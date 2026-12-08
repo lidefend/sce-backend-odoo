@@ -61,10 +61,17 @@
         "frontend/packages/schema/src/systemInitContract.generated.ts",
         "frontend/apps/web/src/app/systemInitContract.ts",
         "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/src/layouts/AppShell.vue",
         "frontend/apps/web/scripts/system_init_contract_test.ts",
+        "frontend/apps/web/scripts/session_system_init_application_test.ts",
+        "frontend/apps/web/scripts/system_init_scene_ready_response_replay.ts",
         "scripts/contract/generate_system_init_contract.py",
         "scripts/verify/system_init_contract_guard.py",
-        "scripts/verify/test_system_init_contract_guard.py"
+        "scripts/verify/test_system_init_contract_guard.py",
+        "scripts/verify/extract_system_init_scene_ready_replay.py",
+        "scripts/verify/test_extract_system_init_scene_ready_replay.py",
+        "addons/smart_construction_acceptance_fixture/tests/test_system_init_scene_ready_response_capture.py",
+        "addons/smart_construction_acceptance_fixture/tests/__init__.py"
       ],
       "risk": "high",
       "frontend": true,

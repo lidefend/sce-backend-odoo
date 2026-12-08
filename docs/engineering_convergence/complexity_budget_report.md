@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5467`
+- Scanned files: `5470`
 - Files requiring split plan: `94`
 - Files above warning threshold: `176`
 
@@ -14,7 +14,7 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- |
 | 7974 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7487 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7265 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7270 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6633 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -55,7 +55,7 @@ Generated from repository source files. This report is informational during the 
 | 2095 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2059 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
-| 2034 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2042 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2014 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2006 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
@@ -294,7 +294,7 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- | --- |
 | 7974 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7487 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7265 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7270 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6633 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -335,7 +335,7 @@ Generated from repository source files. This report is informational during the 
 | 2095 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2059 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
-| 2034 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2042 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2014 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2006 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |

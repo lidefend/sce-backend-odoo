@@ -29,6 +29,7 @@ LOCAL_DECODER_BINDINGS = {
     "navigation.route_authority",
     "navigation.scenario_surface",
 }
+CLIENT_CONSUMER_MODES = {"read", "stored_only"}
 
 
 def _interface_fields(text: str, name: str) -> set[str]:
@@ -60,6 +61,132 @@ def _interface_fields(text: str, name: str) -> set[str]:
                 fields.add(match.group(1))
         depth += line.count("{") - line.count("}")
     return fields
+
+
+def executable_typescript_source(text: str) -> str:
+    """Return executable TypeScript with comments and type declarations blanked."""
+    chars = list(text)
+    index = 0
+    state = "code"
+    while index < len(chars):
+        current = chars[index]
+        following = chars[index + 1] if index + 1 < len(chars) else ""
+        if state == "code":
+            if current == "/" and following == "/":
+                chars[index] = chars[index + 1] = " "
+                index += 2
+                state = "line_comment"
+                continue
+            if current == "/" and following == "*":
+                chars[index] = chars[index + 1] = " "
+                index += 2
+                state = "block_comment"
+                continue
+            if current in {"'", '"', "`"}:
+                state = current
+        elif state == "line_comment":
+            if current == "\n":
+                state = "code"
+            else:
+                chars[index] = " "
+        elif state == "block_comment":
+            if current == "*" and following == "/":
+                chars[index] = chars[index + 1] = " "
+                index += 2
+                state = "code"
+                continue
+            if current != "\n":
+                chars[index] = " "
+        else:
+            if current == "\\" and following:
+                index += 2
+                continue
+            if current == state:
+                state = "code"
+        index += 1
+
+    source = "".join(chars)
+
+    def blank(start: int, end: int) -> None:
+        nonlocal source
+        source = source[:start] + "".join(
+            "\n" if char == "\n" else " " for char in source[start:end]
+        ) + source[end:]
+
+    def matching_brace(start: int) -> int:
+        depth = 0
+        quote = ""
+        cursor = start
+        while cursor < len(source):
+            char = source[cursor]
+            if quote:
+                if char == "\\":
+                    cursor += 2
+                    continue
+                if char == quote:
+                    quote = ""
+            elif char in {"'", '"', "`"}:
+                quote = char
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return cursor + 1
+            cursor += 1
+        return len(source)
+
+    cursor = 0
+    while True:
+        match = re.search(r"\binterface\s+[A-Za-z_$][A-Za-z0-9_$]*(?:\s+extends\s+[^{]+)?\s*\{", source[cursor:])
+        if not match:
+            break
+        start = cursor + match.start()
+        brace = cursor + match.end() - 1
+        end = matching_brace(brace)
+        blank(start, end)
+        cursor = end
+
+    cursor = 0
+    while True:
+        match = re.search(r"\btype\s+[A-Za-z_$][A-Za-z0-9_$]*(?:\s*<[^;=]+>)?\s*=", source[cursor:])
+        if not match:
+            break
+        start = cursor + match.start()
+        scan = cursor + match.end()
+        depths = {"{": 0, "[": 0, "(": 0, "<": 0}
+        pairs = {"}": "{", "]": "[", ")": "(", ">": "<"}
+        quote = ""
+        end = len(source)
+        while scan < len(source):
+            char = source[scan]
+            if quote:
+                if char == "\\":
+                    scan += 2
+                    continue
+                if char == quote:
+                    quote = ""
+            elif char in {"'", '"', "`"}:
+                quote = char
+            elif char in depths:
+                depths[char] += 1
+            elif char in pairs and depths[pairs[char]] > 0:
+                depths[pairs[char]] -= 1
+            elif char == ";" and not any(depths.values()):
+                end = scan + 1
+                break
+            scan += 1
+        blank(start, end)
+        cursor = end
+    return source
+
+
+def _consumer_token_errors(relative: str, text: str, token: str) -> list[str]:
+    if token not in executable_typescript_source(text):
+        return [
+            f"consumer token is missing from executable TypeScript in {relative}: {token}"
+        ]
+    return []
 
 
 def client_boundary_errors(schema: dict, root: Path = ROOT) -> list[str]:
@@ -120,13 +247,17 @@ def client_boundary_errors(schema: dict, root: Path = ROOT) -> list[str]:
                 errors.append(f"{field} client consumers must be a non-empty array")
                 continue
             for index, entry in enumerate(field_consumers):
-                if not isinstance(entry, dict) or set(entry) != {"path", "token"}:
-                    errors.append(f"{field} consumer[{index}] must declare exactly path/token")
+                if not isinstance(entry, dict) or set(entry) != {"path", "token", "mode"}:
+                    errors.append(f"{field} consumer[{index}] must declare exactly path/token/mode")
                     continue
                 relative = entry.get("path")
                 token = entry.get("token")
+                mode = entry.get("mode")
                 if not isinstance(relative, str) or not relative or not isinstance(token, str) or not token:
                     errors.append(f"{field} consumer[{index}] path/token must be non-empty strings")
+                    continue
+                if mode not in CLIENT_CONSUMER_MODES:
+                    errors.append(f"{field} consumer[{index}] mode must be one of {sorted(CLIENT_CONSUMER_MODES)}")
                     continue
                 relative_path = Path(relative)
                 if relative_path.is_absolute() or ".." in relative_path.parts:
@@ -136,8 +267,9 @@ def client_boundary_errors(schema: dict, root: Path = ROOT) -> list[str]:
                 if not candidate.is_file():
                     errors.append(f"{field} consumer path does not exist: {relative}")
                     continue
-                if token not in candidate.read_text(encoding="utf-8"):
-                    errors.append(f"{field} consumer token is missing from {relative}: {token}")
+                errors.extend(
+                    _consumer_token_errors(relative, candidate.read_text(encoding="utf-8"), token)
+                )
         elif not isinstance(disposition, str) or not disposition.strip():
             errors.append(
                 f"{field} must declare a client consumer or a backend-only disposition"
@@ -157,17 +289,43 @@ def client_boundary_errors(schema: dict, root: Path = ROOT) -> list[str]:
 def backend_only_session_errors(schema: dict, session_text: str) -> list[str]:
     errors: list[str] = []
     backend_only = schema.get("x-sce-backend-only-dispositions") or {}
+    session_text = executable_typescript_source(session_text)
+    aliases = {"result"}
+    alias_pattern = r"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*\(?\s*result\b"
+    aliases.update(match.group(1) for match in re.finditer(alias_pattern, session_text))
+
+    def destructured_fields(alias: str) -> set[str]:
+        fields: set[str] = set()
+        pattern = (
+            rf"\b(?:const|let|var)\s*\{{([^{{}}]*)\}}\s*=\s*{re.escape(alias)}\b"
+        )
+        for match in re.finditer(pattern, session_text, flags=re.DOTALL):
+            for item in match.group(1).split(","):
+                key = item.split(":", 1)[0].split("=", 1)[0].strip()
+                if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", key):
+                    fields.add(key)
+        return fields
+
     for field in sorted(backend_only):
-        if re.search(rf"\bresult\.{re.escape(field)}\b", session_text):
+        read = False
+        escaped = re.escape(field)
+        for alias in aliases:
+            if field in destructured_fields(alias):
+                read = True
+                break
+            escaped_alias = re.escape(alias)
+            if re.search(rf"\b{escaped_alias}\s*\??\.\s*{escaped}\b", session_text):
+                read = True
+                break
+            if re.search(
+                rf"\b{escaped_alias}\s*\[\s*(['\"]){escaped}\1\s*\]",
+                session_text,
+            ):
+                read = True
+                break
+        if read:
             errors.append(
                 f"{field} is declared backend-only but Session reads result.{field}"
-            )
-        cast_pattern = (
-            rf"result\s+as\s+AppInitResponse\s*&[^\n]*\b{re.escape(field)}\?:"
-        )
-        if re.search(cast_pattern, session_text):
-            errors.append(
-                f"{field} is declared backend-only but Session declares a client cast for it"
             )
     return errors
 
@@ -236,6 +394,8 @@ def mode_rule_errors(schema: dict) -> list[str]:
 def object_policy_errors(schema: dict) -> list[str]:
     errors: list[str] = []
     definitions = schema.get("$defs") or {}
+    visited: set[int] = set()
+    resolved_references: set[str] = set()
 
     def require_explicit(rule: dict, path: str) -> None:
         policy = rule.get("additionalProperties", "<missing>")
@@ -244,45 +404,74 @@ def object_policy_errors(schema: dict) -> list[str]:
         elif not isinstance(policy, (bool, dict)):
             errors.append(f"{path}.additionalProperties must be boolean or a schema object")
 
-    def check_reference(rule: dict, path: str) -> bool:
+    def check_reference(rule: dict, path: str) -> str | None:
         reference = rule.get("$ref")
         if not isinstance(reference, str):
-            return False
+            return None
         prefix = "#/$defs/"
         if not reference.startswith(prefix):
             errors.append(f"{path} uses unsupported schema reference {reference}")
-            return True
+            return ""
         name = reference[len(prefix):]
         definition = definitions.get(name)
         if not isinstance(definition, dict):
             errors.append(f"{path} references unknown definition {name}")
-            return True
-        require_explicit(definition, f"$defs.{name}")
-        return True
+            return ""
+        if name not in resolved_references:
+            resolved_references.add(name)
+            walk(definition, f"$defs.{name}")
+        return name
 
-    def check_property(rule: dict, path: str) -> None:
-        if check_reference(rule, path):
+    def walk(rule: dict, path: str) -> None:
+        identity = id(rule)
+        if identity in visited:
             return
+        visited.add(identity)
+        check_reference(rule, path)
         raw_type = rule.get("type")
         types = {raw_type} if isinstance(raw_type, str) else set(raw_type or [])
-        if "object" in types:
+        if "object" in types or "additionalProperties" in rule or "patternProperties" in rule:
             require_explicit(rule, path)
-        if "array" in types and isinstance(rule.get("items"), dict):
-            item = rule["items"]
-            item_type = item.get("type")
-            item_types = {item_type} if isinstance(item_type, str) else set(item_type or [])
-            if "object" in item_types or "$ref" in item:
-                check_property(item, f"{path}.items")
+        for container_name in ("$defs", "properties", "patternProperties"):
+            container = rule.get(container_name)
+            if not isinstance(container, dict):
+                continue
+            for name, child in container.items():
+                if isinstance(child, dict):
+                    if container_name == "$defs":
+                        child_path = f"$defs.{name}"
+                    elif container_name == "properties":
+                        child_path = f"{path}.properties.{name}"
+                    else:
+                        child_path = f"{path}.{container_name}.{name}"
+                    walk(child, child_path)
+        items = rule.get("items")
+        if isinstance(items, dict):
+            walk(items, f"{path}.items")
+        elif isinstance(items, list):
+            for index, item in enumerate(items):
+                if isinstance(item, dict):
+                    walk(item, f"{path}.items[{index}]")
+        for combination in ("allOf", "anyOf", "oneOf"):
+            rows = rule.get(combination)
+            if isinstance(rows, list):
+                for index, child in enumerate(rows):
+                    if isinstance(child, dict):
+                        walk(child, f"{path}.{combination}[{index}]")
+        not_rule = rule.get("not")
+        if isinstance(not_rule, dict):
+            walk(not_rule, f"{path}.not")
+        additional = rule.get("additionalProperties")
+        if isinstance(additional, dict):
+            walk(additional, f"{path}.additionalProperties")
 
     for name, rule in (schema.get("properties") or {}).items():
         if not isinstance(rule, dict):
             continue
-        path = f"$.{name}"
-        check_property(rule, path)
-        if name == "startup_inspect":
-            for child_name, child_rule in (rule.get("properties") or {}).items():
-                if isinstance(child_rule, dict):
-                    check_property(child_rule, f"{path}.{child_name}")
+        walk(rule, f"$.{name}")
+    for name, rule in definitions.items():
+        if isinstance(rule, dict) and name not in resolved_references:
+            walk(rule, f"$defs.{name}")
     return errors
 
 
@@ -321,8 +510,7 @@ def local_decoder_binding_errors(schema: dict, root: Path = ROOT) -> list[str]:
             continue
         text = path.read_text(encoding="utf-8")
         for token in tokens:
-            if token not in text:
-                errors.append(f"{binding} decoder token is missing from {relative}: {token}")
+            errors.extend(_consumer_token_errors(relative, text, token))
     session_path = root / SESSION_PATH.relative_to(ROOT)
     session = session_path.read_text(encoding="utf-8")
     decode_index = session.find("decodeSystemInitResponse(await intentRequest")
@@ -422,17 +610,23 @@ def collect_errors(root: Path = ROOT) -> list[str]:
         "normalizeRouteAuthorityContract",
         "parseScenarioSurface",
     ):
-        if required_text not in decoder:
-            errors.append(f"frontend decoder missing {required_text}")
+        errors.extend(
+            _consumer_token_errors(
+                "frontend/apps/web/src/app/systemInitContract.ts",
+                decoder,
+                required_text,
+            )
+        )
     session = session_path.read_text(encoding="utf-8")
-    if "decodeSystemInitResponse(await intentRequest" not in session:
+    executable_session = executable_typescript_source(session)
+    if "decodeSystemInitResponse(await intentRequest" not in executable_session:
         errors.append("session bootstrap does not decode system.init before applying state")
-    if "result.startup_inspect?.scene_governance" not in session:
+    if "result.startup_inspect?.scene_governance" not in executable_session:
         errors.append("session bootstrap does not consume debug scene_governance from startup_inspect")
-    if "result.version.scene_version" not in session:
+    if "result.version.scene_version" not in executable_session:
         errors.append("session bootstrap does not consume version.scene_version")
     handler = handler_path.read_text(encoding="utf-8")
-    if "require_valid_system_init_data(" not in handler:
+    if "require_valid_system_init_data(" not in executable_typescript_source(handler):
         errors.append("system.init handler does not validate the final response")
 
     generator_path = root / "scripts" / "contract" / "generate_system_init_contract.py"

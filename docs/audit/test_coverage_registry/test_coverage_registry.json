@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 252,
+    "odoo_tags": 253,
     "gated": 5,
-    "on_demand": 123,
+    "on_demand": 124,
     "unwired": 124,
-    "odoo_tag_declarations": 502,
+    "odoo_tag_declarations": 503,
     "gated_declarations": 111,
-    "uncovered_declarations": 391,
+    "uncovered_declarations": 392,
     "ci_unit_scripts": 31,
     "ci_unit_scripts_wired": 31,
     "ci_unit_scripts_unwired": 0
@@ -3168,6 +3168,20 @@
       "owner": "construction-product",
       "evidence": [],
       "disposition": "wire-pending"
+    },
+    {
+      "group": "system_init_scene_ready_response_capture",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_acceptance_fixture/tests/test_system_init_scene_ready_response_capture.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.system.init.scene_ready.runtime_replay :: /TestSystemInitSceneReadyResponseCapture (class selection)"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "system_permission_accounting",

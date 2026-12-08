@@ -109,7 +109,7 @@ export const SYSTEM_INIT_V2_CONTRACT = {
     "version",
     "workspace_home_ref"
   ],
-  "schemaSha256": "ead3e8bcf777c88554842e95471d4ace31a8e30d180745cc490ff367f2bc78de",
+  "schemaSha256": "7b7cb4c2d4101cdbb49e3b54567688f7fbbfa2e500ea7fa1daac5c72f56a95ca",
   "types": {
     "capabilities": [
       "array"

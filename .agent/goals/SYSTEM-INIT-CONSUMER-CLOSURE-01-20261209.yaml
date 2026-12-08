@@ -24,9 +24,21 @@
         "frontend/packages/schema/src/systemInitContract.generated.ts",
         "frontend/apps/web/src/app/systemInitContract.ts",
         "frontend/apps/web/scripts/system_init_contract_test.ts",
+        "frontend/apps/web/scripts/session_system_init_application_test.ts",
+        "frontend/apps/web/scripts/system_init_scene_ready_response_replay.ts",
+        "frontend/apps/web/src/layouts/AppShell.vue",
+        "scripts/verify/extract_system_init_scene_ready_replay.py",
+        "scripts/verify/test_extract_system_init_scene_ready_replay.py",
+        "addons/smart_construction_acceptance_fixture/tests/test_system_init_scene_ready_response_capture.py",
+        "addons/smart_construction_acceptance_fixture/tests/__init__.py",
         "scripts/contract/generate_system_init_contract.py",
         "scripts/verify/system_init_contract_guard.py",
         "scripts/verify/test_system_init_contract_guard.py",
+        "scripts/verify/test_coverage_registry.yaml",
+        "docs/audit/test_coverage_registry/test_coverage_registry.json",
+        "scripts/verify/frontend_dev_incremental.py",
+        "make/frontend.mk",
+        "make/dev.mk",
         "scripts/ci/backend_suite_plan.py",
         "scripts/ci/test_backend_suite_plan.py",
         "config/ci/backend_module_runtime_weights_v1.json",
@@ -41,7 +53,10 @@
       "Every field without a Web consumer has an explicit backend-only disposition.",
       "On-demand fields cannot be boot-required and workspace_home remains required only by preload demand.",
       "Generated Python and TypeScript artifacts remain current while governance-only consumer metadata stays out of the browser runtime constant.",
-      "The existing SystemInit guard rejects missing, duplicate or stale lifecycle/consumer declarations."
+      "The existing SystemInit guard rejects missing, duplicate or stale lifecycle/consumer declarations.",
+      "Object policy validation recursively covers definitions, properties, items, references and schema combinators.",
+      "Consumer evidence ignores comments and type declarations and backend-only read detection covers direct, optional, bracket, destructured and alias reads.",
+      "A real read-only system.init replay covers administrator, project manager and restricted project user responses through the production decoder."
       ,"The backend planner selects the reviewing audit for generation-only inputs once all changed contract-generation paths are explicitly covered."
     ],
     "exclusions": [

@@ -2,7 +2,7 @@
 
 ## Scope
 
-Current main: `3bc56796a8b672b63fdacf4a7a0d6fac04bb20c1`.
+Current main: `3830c9e086315d5c4c44281ff51a45b1ad7b26df`.
 
 This P0 governance batch classifies every SystemInit top-level field by client
 lifecycle and binds declared Web consumers to actual source reads.
@@ -65,8 +65,8 @@ The existing `verify.system_init.contract.schema.guard` checks:
 
 Focused validation:
 
-- `verify.system_init.contract.schema.guard`: 28 tests passed.
-- `verify.frontend.system_init.contract.unit`: 21 tests passed.
+- `verify.system_init.contract.schema.guard`: 31 tests passed.
+- `verify.frontend.system_init.contract.unit`: 22 tests passed.
 - `verify.frontend.typecheck.strict`: passed.
 - `scripts/ci/test_backend_suite_plan.py`: 95 tests passed.
 
@@ -90,3 +90,36 @@ startup decoders to the Schema. The frontend decoder suite rises to 21 tests by
 making Scene identity, duplicate identity, count metadata and active-Scene
 consistency fail before registry publication instead of silently dropping rows,
 including when the Scene collection itself is absent.
+
+## Second review remediation
+
+The object-policy guard now recursively traverses `$defs`, properties, array
+items, `$ref`, `allOf`, `anyOf`, `oneOf`, `not` and object-valued
+`additionalProperties`. Deep object carriers found by the new traversal declare
+their extension policy explicitly; a missing nested policy now fails the guard.
+
+Client-consumer evidence is evaluated against executable TypeScript after
+comments, interfaces and type aliases are blanked. Consumer entries declare
+`read` or `stored_only`. `role_surface_map` and `workspace_home_ref` are
+explicitly `stored_only`; they are not described as complete business
+consumers. Backend-only field detection now covers direct member access,
+optional chaining, string bracket access, destructuring and local aliases.
+
+The frontend suite adds a Session-store behavior test proving decoded startup
+fields reach their concrete state, including user, capabilities, capability
+groups, role surface map, record context, page contracts, Scene-ready contract,
+workspace home, product facts, route authority and Scenario Surface.
+
+The read-only runtime replay runs on the disposable `local.test` template and
+covers administrator, project manager and restricted project user principals.
+Each principal's real `system.init` response is compressed into the test log,
+extracted on the host and passed through the production frontend decoder. The
+successful replay observed 7 Scenes for the administrator, 80 for the project
+manager and 13 for the restricted project user, with unique Scene identities,
+matching `scene_count` metadata and valid principal scope. The attempt database
+is a fresh disposable clone; no persistent development data, migration,
+deployment or product business data was modified.
+
+The published topic was synchronized with exact main while preserving reviewed
+history. The only conflict was a generated inventory; the governed merge used
+the mainline version and the combined tree is regenerated before publication.

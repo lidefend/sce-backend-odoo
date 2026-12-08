@@ -52,6 +52,35 @@ export interface AppInitResponse {
         errors = guard.client_boundary_errors(schema)
         self.assertTrue(any("consumer token is missing" in error for error in errors), errors)
 
+        schema = copy.deepcopy(self.schema())
+        schema["x-sce-client-consumers"]["user"][0]["mode"] = "declared"
+        errors = guard.client_boundary_errors(schema)
+        self.assertTrue(any("mode must be one of" in error for error in errors), errors)
+
+    def test_consumer_tokens_ignore_comments_and_type_declarations(self):
+        self.assertTrue(
+            guard._consumer_token_errors(
+                "fixture.ts",
+                "// result.user\nconst value = payload.user;",
+                "result.user",
+            )
+        )
+        self.assertTrue(
+            guard._consumer_token_errors(
+                "fixture.ts",
+                "interface Fixture { User: string; }\nconst value = 1;",
+                "User:",
+            )
+        )
+        self.assertEqual(
+            guard._consumer_token_errors(
+                "fixture.ts",
+                "const value = result.user;",
+                "result.user",
+            ),
+            [],
+        )
+
     def test_on_demand_field_cannot_be_boot_required(self):
         schema = copy.deepcopy(self.schema())
         schema["required"].append("workspace_home")
@@ -66,6 +95,39 @@ export interface AppInitResponse {
         )
         self.assertTrue(any("backend-only but Session reads result.intents" in error for error in errors), errors)
         self.assertTrue(any("edition_runtime" in error for error in errors), errors)
+
+    def test_backend_only_read_forms_are_detected(self):
+        schema = self.schema()
+        snippets = (
+            "const value = result.intents;",
+            "const value = result?.intents;",
+            "const value = result['intents'];",
+            'const value = result["intents"];',
+            "const { intents } = result;",
+            "const { intents: startupIntents } = result;",
+            "const source = result; const value = source.intents;",
+            "const source = result; const value = source?.intents;",
+        )
+        for snippet in snippets:
+            with self.subTest(snippet=snippet):
+                errors = guard.backend_only_session_errors(schema, snippet)
+                self.assertTrue(
+                    any("backend-only but Session reads result.intents" in error for error in errors),
+                    errors,
+                )
+
+        ignored = guard.backend_only_session_errors(
+            schema,
+            """
+// result.intents
+/* result?.intents */
+interface AppInitResponse {
+  intents: string[];
+}
+const value = payload.intents;
+""",
+        )
+        self.assertFalse(any("backend-only" in error for error in ignored), ignored)
 
     def test_json_schema_and_declared_mode_rules_must_match(self):
         schema = copy.deepcopy(self.schema())
@@ -89,6 +151,42 @@ export interface AppInitResponse {
         errors = guard.object_policy_errors(schema)
         self.assertTrue(any("$defs.version must declare additionalProperties" in error for error in errors), errors)
 
+    def test_object_policy_recurses_through_definitions_arrays_and_combinators(self):
+        schema = copy.deepcopy(self.schema())
+        schema["$defs"]["scenarioSurface"]["properties"]["tree"]["properties"]["centers"]["items"].pop(
+            "additionalProperties"
+        )
+        errors = guard.object_policy_errors(schema)
+        self.assertTrue(
+            any(
+                "$defs.scenarioSurface.properties.tree.properties.centers.items "
+                "must declare additionalProperties" in error
+                for error in errors
+            ),
+            errors,
+        )
+
+        schema = copy.deepcopy(self.schema())
+        schema["$defs"]["composedPolicyProbe"] = {
+            "allOf": [{"type": "object"}],
+            "anyOf": [{"type": "object"}],
+        }
+        errors = guard.object_policy_errors(schema)
+        self.assertTrue(
+            any(
+                "$defs.composedPolicyProbe.allOf[0] must declare additionalProperties" in error
+                for error in errors
+            ),
+            errors,
+        )
+        self.assertTrue(
+            any(
+                "$defs.composedPolicyProbe.anyOf[0] must declare additionalProperties" in error
+                for error in errors
+            ),
+            errors,
+        )
+
     def test_local_decoder_bindings_must_be_complete_and_live(self):
         schema = copy.deepcopy(self.schema())
         schema["x-sce-local-decoder-bindings"].pop("scene_ready_contract")
@@ -100,7 +198,7 @@ export interface AppInitResponse {
             "decodeRemovedRecordContext(data.record_context)"
         ]
         errors = guard.local_decoder_binding_errors(schema)
-        self.assertTrue(any("record_context decoder token is missing" in error for error in errors), errors)
+        self.assertTrue(any("consumer token is missing" in error for error in errors), errors)
 
 
 if __name__ == "__main__":

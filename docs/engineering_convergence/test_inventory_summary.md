@@ -4,10 +4,10 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1787`
+- Total assets: `1788`
 - Review queue: `4`
 - Unknown runtime: `3`
-- Long-running assets: `255`
+- Long-running assets: `256`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
 - PR dedupe candidates: `1307`
@@ -23,15 +23,15 @@ Generated from `test_inventory.csv`.
 | e2e | 58 |
 | security | 57 |
 | frontend_acceptance | 49 |
+| data_migration | 3 |
 | gate | 2 |
-| data_migration | 2 |
 
 ## By Decision Gate
 
 | Decision Gate | Count |
 | --- | ---: |
 | pr_candidate | 1526 |
-| integration_candidate | 196 |
+| integration_candidate | 197 |
 | release_candidate | 56 |
 | manual_review | 4 |
 | release_required | 2 |
@@ -45,7 +45,7 @@ Generated from `test_inventory.csv`.
 | --- | ---: |
 | deduplicate_before_required | 1307 |
 | covered_by_aggregate | 220 |
-| keep_integration_or_release_only | 195 |
+| keep_integration_or_release_only | 196 |
 | keep_release_only | 56 |
 | canonical_entry | 5 |
 | review_or_archive | 4 |
@@ -143,7 +143,7 @@ Generated from `test_inventory.csv`.
 | Runtime | Count |
 | --- | ---: |
 | <5m | 1528 |
-| 10-30m | 197 |
+| 10-30m | 198 |
 | 30-60m | 58 |
 | unknown | 3 |
 | 10-15m | 1 |
@@ -159,13 +159,13 @@ Generated from `test_inventory.csv`.
 | qa owner | 58 |
 | security owner | 57 |
 | frontend owner | 50 |
-| data owner | 2 |
+| data owner | 3 |
 
 ## By Directory
 
 | Directory | Count |
 | --- | ---: |
-| scripts/verify | 1510 |
+| scripts/verify | 1511 |
 | scripts/ops | 132 |
 | frontend/apps/web/scripts | 62 |
 | scripts/ci | 53 |
