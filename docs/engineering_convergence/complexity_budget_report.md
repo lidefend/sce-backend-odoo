@@ -248,6 +248,7 @@ Generated from repository source files. This report is informational during the 
 | 843 | Python source | `scripts/verify/contract_evidence_guard.py` |
 | 843 | Python source | `scripts/verify/test_scene_r3_action_target_scene_resolution.py` |
 | 841 | Python source | `scripts/verify/test_sc_data_scope_rule_coverage_guard.py` |
+| 839 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 839 | Python source | `scripts/contract/generate_semantic_registry.py` |
 | 837 | Python source | `addons/smart_construction_core/core_extension_system_init_rows.py` |
 | 833 | JavaScript source | `scripts/verify/frontend_geometry_scroll_audit.mjs` |
@@ -256,7 +257,6 @@ Generated from repository source files. This report is informational during the 
 | 828 | Python source | `scripts/verify/form_orchestration_business_usability_audit.py` |
 | 828 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 826 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
-| 825 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 825 | Python source | `scripts/verify/frontend_product_page_header_guard.py` |
 | 822 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
 | 822 | Python source | `scripts/verify/test_frontend_acceptance_runtime_profile.py` |

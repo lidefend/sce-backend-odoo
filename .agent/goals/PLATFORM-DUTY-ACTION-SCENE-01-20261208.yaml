@@ -1,0 +1,42 @@
+schema_version: 1
+goal:
+  id: PLATFORM-DUTY-ACTION-SCENE-01-20261208
+  title: Carry Scene identity on platform duty action routes
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: 030dbbeeea67174c81baf225dde08f8e81aa37ee
+  formal_product_layer: P0 platform contract mechanism
+  layer_target: Platform administration duty action routes
+  module: smart_core
+  standard_vs_user_specific: platform standard behavior
+  why_here: >
+    Platform duty routes are produced by the P0 platform duty contract and
+    consumed by the shared Contract V2 action shell.
+  why_not_elsewhere: >
+    The frontend must not infer or invent Scene identity. Industry modules do
+    not own platform administration duties.
+  blast_radius:
+    - platform tenant onboarding and registry actions
+    - maintenance request and access actions
+    - platform operations jobs, module management and subscriptions
+    - Contract V2 action page delivery
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/PLATFORM-DUTY-ACTION-SCENE-01-20261208.yaml
+    - .agent/runs/PLATFORM-DUTY-ACTION-SCENE-01-20261208/run.json
+    - addons/smart_core/core/platform_duty_contract.py
+    - addons/smart_core/tests/test_platform_admin_duty_contract.py
+    - docs/ops/iterations/platform_duty_action_scene_01_20261208.md
+  acceptance:
+    - every action-backed platform duty declares a stable Scene key
+    - the projected route carries the exact Scene key
+    - a missing Scene key fails closed during projection
+    - platform action pages open through Contract V2 after merged-main deployment
+  exclusions:
+    - no permission executor change
+    - no frontend Scene inference
+    - no industry product change
+  rollback:
+    action: revert platform duty Scene declarations and route query projection
+    production_effect: action-backed platform duties expose bare routes again
+  next_exact_step: run platform duty contract checks and publish through protected PR

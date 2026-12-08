@@ -501,7 +501,10 @@ class ProjectionAndRouteTests(unittest.TestCase):
         )
         job = next(row for row in surface["duties"] if row["key"] == "platform.job_status")
         self.assertEqual(job["action_xmlid"], "smart_core.action_sc_ops_job")
-        self.assertEqual(job["route"], "/a/321")
+        self.assertEqual(
+            job["route"],
+            "/a/321?scene_key=entry.smart_core.action_sc_ops_job",
+        )
 
         web = Path(__file__).resolve().parents[3] / "frontend" / "apps" / "web" / "src"
         action_source = (web / "components" / "platform-duty" / "dutyAction.ts").read_text(encoding="utf-8")
@@ -566,7 +569,10 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertEqual(
             registry["action_xmlid"], "smart_core.action_sc_platform_namespace"
         )
-        self.assertEqual(registry["route"], "/a/222")
+        self.assertEqual(
+            registry["route"],
+            "/a/222?scene_key=entry.smart_core.action_sc_platform_namespace",
+        )
 
         web = Path(__file__).resolve().parents[3] / "frontend" / "apps" / "web" / "src"
         panel_source = (web / "components" / "platform-duty" / "PlatformDutyPanel.vue").read_text(encoding="utf-8")
@@ -783,6 +789,14 @@ class ProjectionAndRouteTests(unittest.TestCase):
             self.assertTrue(route.startswith("/"), duty)
             self.assertFalse(route.startswith("/api/"), duty)
             self.assertNotIn("intent", duty, duty)
+            if duty.get("action_xmlid"):
+                expected_scene_key = "entry.%s" % duty["action_xmlid"]
+                self.assertEqual(duty.get("scene_key"), expected_scene_key)
+                self.assertIn(
+                    "scene_key=%s" % expected_scene_key,
+                    route,
+                    duty,
+                )
 
         views = (ROOT / "views" / "platform_company_access_views.xml").read_text(encoding="utf-8")
         self.assertIn('id="view_sc_platform_maintenance_access_tree"', views)
