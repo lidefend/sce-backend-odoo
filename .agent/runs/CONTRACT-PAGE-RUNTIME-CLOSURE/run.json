@@ -3,7 +3,7 @@
   "id": "CONTRACT-PAGE-RUNTIME-CLOSURE",
   "status": "active",
   "branch": "fix/contract-page-runtime-closure",
-  "baseline_sha": "6c38c5680e12b40d22779d0c878402405bd80357",
+  "baseline_sha": "3bc56796a8b672b63fdacf4a7a0d6fac04bb20c1",
   "goal": ".agent/goals/CONTRACT-PAGE-RUNTIME-CLOSURE.yaml",
   "record": "docs/ops/iterations/contract_page_runtime_closure.md",
   "current_batch": "Close record-free native form creation semantics and Contract V2 consumer initialization",
