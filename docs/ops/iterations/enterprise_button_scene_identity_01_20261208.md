@@ -24,10 +24,11 @@ demo 企业配置管理员在企业初始化页面点击“企业信息”后进
 
 ## 修复
 
-`execute_button` 将当前权威 Scene 身份写入返回的 `entry_target`；Contract Form
-同时将当前 Scene 传给统一 action response navigation。响应导航无论打开 Action、
-record 还是 form，都携带同一个 `scene_key`。路由层再提供连续性兜底：Action 和
-record 路由若未声明 Scene，只继承当前已准入路由的 Scene，不推导新身份。
+`execute_button` 根据返回的原生 Action XMLID、Action ID 和 Menu ID 派生目标
+native-delegate Scene 身份，并写入 `entry_target`。例如企业信息动作 965 得到
+`entry.smart_construction_core.action_sc_enterprise_company`，而不是错误地沿用
+来源 Scene。Contract Form 优先消费该目标身份；只有目标未声明 Scene 时，路由层
+连续性兜底才继承当前已准入路由的 Scene，且不推导新的业务身份。
 
 不修改原生 Action、view、domain、context、ACL、Record Rule 或 Scene admission。
 

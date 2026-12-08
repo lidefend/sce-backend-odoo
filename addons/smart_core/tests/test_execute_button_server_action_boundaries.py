@@ -775,7 +775,7 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
         self.assertEqual(raw_action["entry_target"]["route"], "/f/x.share.wizard/new")
         self.assertEqual(
             raw_action["entry_target"]["scene_key"],
-            "config.enterprise_initialization",
+            "entry.runtime.menu_0_action_338",
         )
         self.assertEqual(result["data"]["effect"]["target"]["kind"], "entry_target")
 

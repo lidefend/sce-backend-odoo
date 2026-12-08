@@ -92,7 +92,7 @@ class TestNavigationEntryTarget(unittest.TestCase):
             },
         )
 
-    def test_action_result_carries_current_scene_identity(self):
+    def test_action_result_carries_declared_native_scene_identity(self):
         action = navigation_entry_target.normalize_odoo_action_result(
             None,
             {
@@ -104,12 +104,12 @@ class TestNavigationEntryTarget(unittest.TestCase):
             },
             source_model="res.company",
             source_record_id=1,
-            scene_key="config.enterprise_initialization",
+            scene_key="entry.smart_core.action_sc_enterprise_company",
         )
 
         self.assertEqual(
             action["entry_target"]["scene_key"],
-            "config.enterprise_initialization",
+            "entry.smart_core.action_sc_enterprise_company",
         )
 
     def test_plain_business_result_does_not_invent_navigation(self):
