@@ -23,6 +23,9 @@
     "scripts/verify/frontend_page_contract_orchestration_consumption_guard.py",
     "scripts/verify/frontend_product_contract_consumption_guard.py",
     "scripts/verify/frontend_scene_contract_auto_render_guard.py",
+    "scripts/verify/business_entry_matrix_browser.mjs",
+    "scripts/verify/business_entry_matrix_model.mjs",
+    "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
     "docs/ops/iterations/contract_page_runtime_closure.md",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "frontend/apps/web/dist-debug/"
@@ -120,9 +123,22 @@
       "executed_targets": 2,
       "note": "Post-.gitignore affected-set pass; executed=2, reused=34.",
       "receipt": ".runtime/frontend-dev-validation/executions/20261208T203002Z-3124410-372008115/receipt.json"
+    },
+    {
+      "command": "node scripts/verify/business_entry_matrix_runtime_route.test.mjs",
+      "status": "passed",
+      "tests": 49
+    },
+    {
+      "command": "make verify.frontend.business_entry.matrix.browser",
+      "status": "passed",
+      "entries": 2,
+      "problems": 0,
+      "console_errors": 0,
+      "evidence": ".runtime/acceptance/2a9746e0-scene-routes-pm-probe-v2/summary.json"
         }
     ],
   "blockers": [],
-  "next_exact_step": "Commit the clean candidate, redeploy the exact SHA, and rerun the two affected product entries against the deployed runtime.",
+  "next_exact_step": "Commit the probe identity correction, publish the clean candidate, and wait for exact-head required remote CI before protected merge.",
   "excluded_preexisting_changes": "The worktree was clean at the recorded merged-main baseline."
 }

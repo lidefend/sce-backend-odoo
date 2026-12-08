@@ -44,6 +44,14 @@ runtime still exposed two deeper producer/consumer defects:
   `.gitignore`-only affected set passed with 2 executed and 34 reused.
 - After the record-form correction, `make ci.local.iteration` passed all 36
   affected targets.
+- The runtime matrix then proved both product surfaces, but its probe still
+  classified Scene wrapper requests as having no action/model. The probe now
+  normalizes request identity from the authoritative contract response
+  (`sceneEnvelope.nativeTarget`, `pageInfo`, and `sourceContext`).
+- `node scripts/verify/business_entry_matrix_runtime_route.test.mjs`: passed,
+  49 cases.
+- `make verify.frontend.business_entry.matrix.browser` on deployed
+  `2a9746e0f` / RC 80: passed with 2 entries, 0 problems and 0 console errors.
 - `frontend/apps/web` lint and strict typecheck: passed.
 - `frontend/apps/web` production build: passed.
 - `git diff --check`: passed.

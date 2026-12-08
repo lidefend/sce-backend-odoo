@@ -42,6 +42,7 @@ import {
   loadOverlay,
   matrixSucceeded,
   negativePlanByCandidate,
+  observedContractIdentity,
   runtimeRoleSceneTarget,
   sceneNavigationMatchesUrl,
   sceneBehaviour,
@@ -254,15 +255,11 @@ function attachCapture(page, state) {
       const createRule = actionRules.find((rule) => (
         rule.actionKey === 'list.create' || rule.actionId === 'action.list.create'
       )) || null;
+      const identity = observedContractIdentity(params, data);
       state.contracts.push({
         url: response.url(),
-        op: String(params.op || ''),
-        action_id: Number(params.action_id || 0),
-        menu_id: Number(params.menu_id || 0),
+        ...identity,
         record_id: Number(params.record_id || 0),
-        model: String(params.model || ''),
-        view_type: String(params.view_type || ''),
-        render_profile: String(params.render_profile || ''),
         mainData,
         mainDataKeys: Object.keys(mainData),
         globalStatus,
