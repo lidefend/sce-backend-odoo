@@ -828,6 +828,11 @@ class TestBusinessRole(BusinessTransactionCase):
 
         action = role.with_user(self.admin).action_new_version()
         configured = self.env['sc.business.role.version'].browse(action['res_id'])
+        self.assertTrue(configured.capability_line_ids)
+        self.assertIn(
+            'smart_construction_core.group_sc_role_project_user',
+            configured.sudo().base_group_xmlids,
+        )
         configured.with_user(self.admin).write({
             'capability_line_ids': [
                 (0, 0, {'capability_key': 'finance.view'}),
@@ -843,6 +848,8 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(assignment.state, 'active')
         self.assertEqual(role.with_user(self.admin).pending_user_count, 0)
         self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_finance_read'))
+        self.assertTrue(user.has_group('smart_construction_core.group_sc_role_project_user'))
+        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_data_read'))
 
     def test_custom_role_assignment_wizard_authorizes_multiple_users(self):
         role = self._role()
