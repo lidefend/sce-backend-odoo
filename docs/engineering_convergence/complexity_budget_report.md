@@ -66,6 +66,7 @@ Generated from repository source files. This report is informational during the 
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
+| 1894 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1866 | Python source | `addons/smart_core/core/page_contracts_builder.py` |
 | 1847 | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1834 | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |
@@ -77,7 +78,6 @@ Generated from repository source files. This report is informational during the 
 | 1770 | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1766 | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1760 | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
-| 1745 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1730 | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1722 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
@@ -126,6 +126,7 @@ Generated from repository source files. This report is informational during the 
 | 1363 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |
 | 1353 | Python source | `scripts/ops/local_quick_evidence.py` |
+| 1340 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1339 | Python source | `scripts/verify/acceptance_evolution_binding_guard.py` |
 | 1339 | Python source | `scripts/verify/release_v2_0_0_control_docs_guard.py` |
 | 1329 | Python source | `scripts/ops/test_safe_branch_sync_main.py` |
@@ -192,7 +193,6 @@ Generated from repository source files. This report is informational during the 
 | 1071 | Python source | `scripts/ops/agent_run_context.py` |
 | 1065 | Python source | `addons/smart_core/tests/test_platform_capability_explorer.py` |
 | 1062 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
-| 1028 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
 | 1013 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |
@@ -345,6 +345,7 @@ Generated from repository source files. This report is informational during the 
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
+| 1894 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1866 | split_plan_required | Python source | `addons/smart_core/core/page_contracts_builder.py` |
 | 1847 | split_plan_required | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1834 | split_plan_required | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |
@@ -356,7 +357,6 @@ Generated from repository source files. This report is informational during the 
 | 1770 | split_plan_required | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1766 | split_plan_required | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1760 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
-| 1745 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1730 | split_plan_required | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1730 | split_plan_required | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1722 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |

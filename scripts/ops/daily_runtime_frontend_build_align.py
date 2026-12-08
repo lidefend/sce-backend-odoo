@@ -250,7 +250,7 @@ def run_make(*args):
         # The daily host is a shared 7.4 GiB runtime. Vite's default heap can
         # make the kernel OOM-kill a build that succeeds under a bounded heap.
         # This is a build-mechanism limit, not a product declaration.
-        "NODE_OPTIONS": "--max-old-space-size=1536",
+        "NODE_OPTIONS": "--max-old-space-size=3072",
     }
     result = subprocess.run(
         ["make", *args], cwd=root, text=True, env=environment,

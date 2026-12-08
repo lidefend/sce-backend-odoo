@@ -167,6 +167,56 @@ def _native_child_inverse_name(parent, child, relation_field):
     return None
 
 
+def _many2one_id(value):
+    if value in (False, None):
+        return False
+    if type(value) is int:
+        return value
+    if isinstance(value, (list, tuple)) and value and type(value[0]) is int:
+        return value[0]
+    if isinstance(value, dict) and type(value.get("id")) is int:
+        return value["id"]
+    raise NativeOnchangeSpecError("invalid parent relation identity")
+
+
+def _native_related_child_binding(parent, child, relation_field):
+    """Resolve one writable related one2many through its declared parent link."""
+    related = getattr(relation_field, "related", None)
+    if not isinstance(related, str):
+        return None
+    parts = related.split(".")
+    if len(parts) != 2:
+        return None
+    parent_field_name, target_relation_name = parts
+    parent_field = parent._fields.get(parent_field_name)
+    if not parent_field or parent_field.type != "many2one":
+        return None
+    intermediate_model = parent.env[parent_field.comodel_name]
+    target_relation = intermediate_model._fields.get(target_relation_name)
+    if (
+        not target_relation
+        or target_relation.type != "one2many"
+        or target_relation.comodel_name != child._name
+    ):
+        return None
+    inverse_name = (
+        getattr(target_relation, "inverse_name", None)
+        or getattr(target_relation, "relation_field", None)
+    )
+    inverse_field = child._fields.get(inverse_name)
+    if (
+        not inverse_name
+        or not inverse_field
+        or inverse_field.type != "many2one"
+        or inverse_field.comodel_name != parent_field.comodel_name
+    ):
+        return None
+    return {
+        "inverse_name": inverse_name,
+        "owner_field_name": parent_field_name,
+    }
+
+
 def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id, *, initialize):
     """Run child ORM semantics with the authorized parent view and inverse."""
     keys = {'field', 'fields', 'values'} if initialize else {'field', 'fields', 'values', 'changed_fields', 'record_id'}
@@ -181,13 +231,20 @@ def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id,
     child = parent.env[field.comodel_name]
     child.check_access_rights('read')
     inverse = _native_child_inverse_name(parent, child, field)
+    related_binding = None
+    if not inverse:
+        related_binding = _native_related_child_binding(parent, child, field)
+        inverse = (related_binding or {}).get("inverse_name")
     inverse_field = child._fields.get(inverse)
     parent_models = {parent._name, *(getattr(parent, "_inherits", None) or {})}
     if (
         not inverse
         or not inverse_field
         or inverse_field.type != 'many2one'
-        or inverse_field.comodel_name not in parent_models
+        or (
+            related_binding is None
+            and inverse_field.comodel_name not in parent_models
+        )
     ):
         raise NativeOnchangeSpecError('invalid inverse relation')
     allowed = parent_spec[name].get('fields', {})
@@ -209,6 +266,15 @@ def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id,
                            or any(type(n) is not str or n not in names or n not in values for n in changed)
                            or len(set(changed)) != len(changed)):
         raise NativeOnchangeSpecError('invalid changed child fields')
+    owner_id = parent_id
+    if related_binding:
+        owner_field_name = related_binding["owner_field_name"]
+        if owner_field_name not in parent_spec or owner_field_name not in parent_values:
+            raise NativeOnchangeSpecError('related child owner absent from parent view')
+        parent.check_field_access_rights('read', [owner_field_name])
+        owner_id = _many2one_id(parent_values[owner_field_name])
+        if not owner_id:
+            raise NativeOnchangeSpecError('related child owner is empty')
     if child_id:
         if not parent_id:
             raise NativeOnchangeSpecError('existing child requires persisted parent')
@@ -216,7 +282,7 @@ def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id,
         if not child:
             raise NativeOnchangeSpecError('child does not exist')
         child.check_access_rule('read')
-        if child[inverse].id != parent_id:
+        if child[inverse].id != owner_id:
             raise NativeOnchangeSpecError('child belongs to another parent')
     else:
         child.check_access_rights('create')
@@ -232,5 +298,8 @@ def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id,
     }
     if parent_id:
         parent_draft['id'] = parent_id
-    child_values = {**values, inverse: parent_draft}
+    child_values = {
+        **values,
+        inverse: owner_id if related_binding else parent_draft,
+    }
     return child, child.onchange(child_values, changed, {n: allowed[n] for n in names})

@@ -1,0 +1,59 @@
+schema_version: 1
+goal:
+  id: ENTERPRISE-ROLE-USER-WORKFLOW-01-20261208
+  title: Close the enterprise administrator role and user authorization workflow
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: 63ea5a5852f4f94f4cd59b9f778966cebf0a4268
+  formal_product_layer: P0 platform contract mechanism plus P1 industry product
+  layer_target: Native related-x2many onchange resolution and enterprise role operations
+  module: smart_core, smart_construction_core
+  standard_vs_user_specific: standard construction product behavior
+  why_here: >
+    The role page belongs to the construction product, while writable related
+    one2many child-onchange resolution is a generic Contract V2 native mechanism
+    used by any form with a relation through an intermediate owning record.
+  why_not_elsewhere: >
+    The role model must not acquire a duplicate inverse relation merely to make
+    the form render. Frontend code must not special-case the role page or infer
+    role and permission semantics.
+  blast_radius:
+    - product-default role customization and restoring product defaults
+    - enterprise custom role creation and business-duty configuration
+    - role company and operation-strategy scope
+    - assigning multiple users to one role
+    - applying current role duties to already assigned users
+    - removing role duties and preserving other authorization sources
+    - writable related one2many child onchange through an intermediate owner
+  scope:
+    - .agent/EXECUTION_PITFALLS.md
+    - .agent/active-runs.json
+    - .agent/goals/ENTERPRISE-ROLE-USER-WORKFLOW-01-20261208.yaml
+    - .agent/runs/ENTERPRISE-ROLE-USER-WORKFLOW-01-20261208/run.json
+    - addons/smart_construction_core/models/support/business_role.py
+    - addons/smart_construction_core/models/support/business_role_change.py
+    - addons/smart_construction_core/security/ir.model.access.csv
+    - addons/smart_construction_core/tests/test_business_role.py
+    - addons/smart_construction_core/views/support/business_role_views.xml
+    - addons/smart_core/core/native_onchange_spec.py
+    - addons/smart_core/tests/test_api_onchange_record_id_boundaries.py
+    - docs/ops/iterations/enterprise_role_user_workflow_01_20261208.md
+    - scripts/ops/daily_runtime_frontend_build_align.py
+    - scripts/ops/test_daily_runtime_frontend_build_align.py
+  acceptance:
+    - enterprise administrators can customize a product-default role and publish the new business duties
+    - the role page shows the affected assigned-user count and applies current duties without exposing versions
+    - enterprise administrators can create a custom role, choose duties and company/operation scopes
+    - enterprise administrators can assign multiple users to a role in one operation
+    - role assignment and adjustment use the existing preview, approval, native-group and rollback path
+    - version identifiers and lifecycle controls are absent from the operator workflow
+    - affected ORM tests and exact-head CI pass
+  exclusions:
+    - no new permission execution engine
+    - no changes to Odoo ACL, record rules or native group semantics
+    - no Scene ownership or physical migration changes
+    - no persistent Practice database mutation as source verification
+  rollback:
+    action: revert the role workflow model/view/ACL/test changes
+    production_effect: role administration returns to the existing version-oriented internal surfaces
+  next_exact_step: run native onchange and role ORM checks, publish through the protected PR, then deploy main

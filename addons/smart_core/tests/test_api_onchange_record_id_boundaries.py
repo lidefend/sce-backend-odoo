@@ -489,6 +489,114 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
             },
         )
 
+    def test_child_onchange_resolves_related_one2many_parent_relation(self):
+        parent = _OnchangeModel()
+        parent._name = 'x.model'
+        parent._fields = {
+            'draft_version_id': _Field('many2one', 'x.version'),
+            'draft_line_ids': _Field(
+                'one2many',
+                'x.line',
+                related='draft_version_id.line_ids',
+            ),
+        }
+        version = _Model()
+        version._name = 'x.version'
+        version._fields = {
+            'line_ids': _Field(
+                'one2many',
+                'x.line',
+                inverse_name='version_id',
+            ),
+        }
+        child = _LineModel()
+        child._name = 'x.line'
+        child._fields = {
+            'name': _Field('char'),
+            'version_id': _Field('many2one', 'x.version'),
+        }
+        parent.env = _Env({'x.line': child, 'x.version': version})
+        parent_spec = {
+            'draft_version_id': {'fields': {'display_name': {}}},
+            'draft_line_ids': {'fields': {'name': {}}},
+        }
+        block = {
+            'field': 'draft_line_ids',
+            'fields': ['name'],
+            'values': {'name': 'Native'},
+            'changed_fields': ['name'],
+            'record_id': 0,
+        }
+        with patch.object(
+            child,
+            'onchange',
+            create=True,
+            return_value={'value': {'name': 'Native'}},
+        ) as native:
+            result = self.module.onchange_native_child(
+                parent,
+                {
+                    'id': 7,
+                    'draft_version_id': 9,
+                    'draft_line_ids': [],
+                },
+                parent_spec,
+                block,
+                parent_id=7,
+            )
+        native.assert_called_once_with(
+            {'name': 'Native', 'version_id': 9},
+            ['name'],
+            {'name': {}},
+        )
+        self.assertEqual(result[1], {'value': {'name': 'Native'}})
+
+    def test_child_onchange_related_one2many_requires_authorized_owner_link(self):
+        parent = _OnchangeModel()
+        parent._name = 'x.model'
+        parent._fields = {
+            'draft_version_id': _Field('many2one', 'x.version'),
+            'draft_line_ids': _Field(
+                'one2many',
+                'x.line',
+                related='draft_version_id.line_ids',
+            ),
+        }
+        version = _Model()
+        version._name = 'x.version'
+        version._fields = {
+            'line_ids': _Field(
+                'one2many',
+                'x.line',
+                inverse_name='version_id',
+            ),
+        }
+        child = _LineModel()
+        child._name = 'x.line'
+        child._fields = {
+            'name': _Field('char'),
+            'version_id': _Field('many2one', 'x.version'),
+        }
+        parent.env = _Env({'x.line': child, 'x.version': version})
+        with self.assertRaises(self.module.NativeOnchangeSpecError):
+            self.module.onchange_native_child(
+                parent,
+                {
+                    'id': 7,
+                    'draft_version_id': 9,
+                    'draft_line_ids': [],
+                },
+                {'draft_line_ids': {'fields': {'name': {}}}},
+                {
+                    'field': 'draft_line_ids',
+                    'fields': ['name'],
+                    'values': {'name': 'Native'},
+                    'changed_fields': ['name'],
+                    'record_id': 0,
+                },
+                parent_id=7,
+            )
+
     def test_child_initialization_rejects_invalid_scope(self):
         for block in [
             {'field': 'missing', 'fields': ['name'], 'values': {}},

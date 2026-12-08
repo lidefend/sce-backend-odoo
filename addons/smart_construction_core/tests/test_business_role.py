@@ -14,6 +14,10 @@ from ..services.product_default_roles import (
 
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.smart_core.core import unified_page_contract_v2_assembler
+from odoo.addons.smart_core.core.native_onchange_spec import (
+    build_native_onchange_spec,
+    onchange_native_child,
+)
 from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
@@ -101,29 +105,29 @@ class TestBusinessRole(BusinessTransactionCase):
             for row in contract["actionContract"]["actionRuleList"]
         ))
 
-    def test_role_version_action_keeps_declared_route_identity(self):
+    def test_role_configuration_action_stays_on_role_route(self):
         role = self._role()
         action = role.with_user(self.admin).action_new_version()
         declared_action = self.env.ref(
-            'smart_construction_core.action_business_role_version'
+            'smart_construction_core.action_business_role'
         )
         declared_menu = self.env.ref(
-            'smart_construction_core.menu_business_role_version_config'
+            'smart_construction_core.menu_business_role'
         )
-        version = self.env['sc.business.role.version'].browse(action['res_id'])
+        version = role.draft_version_id
         self.assertEqual(action['id'], declared_action.id)
         self.assertEqual(action['menu_id'], declared_menu.id)
-        self.assertEqual(action['name'], '业务权限配置')
-        self.assertEqual(action['res_model'], version._name)
+        self.assertEqual(action['name'], 'Project observer：配置业务职责')
+        self.assertEqual(action['res_model'], role._name)
+        self.assertEqual(action['res_id'], role.id)
         self.assertEqual(action['view_mode'], 'form')
         self.assertEqual(
             action['views'][0][0],
             self.env.ref(
-                'smart_construction_core.view_business_role_version_form'
+                'smart_construction_core.view_business_role_form'
             ).id,
         )
         self.assertEqual(version.role_id, role)
-        self.assertFalse(declared_menu.active)
         self.assertEqual(declared_menu.action, declared_action)
 
         from odoo.addons.smart_core.core.navigation_entry_target import (
@@ -138,11 +142,67 @@ class TestBusinessRole(BusinessTransactionCase):
         refs = normalized["entry_target"]["compatibility_refs"]
         self.assertEqual(refs["action_id"], declared_action.id)
         self.assertEqual(refs["menu_id"], declared_menu.id)
-        self.assertEqual(refs["model"], version._name)
+        self.assertEqual(refs["model"], role._name)
         self.assertEqual(refs["view_modes"], ["form"])
         self.assertEqual(
             normalized["entry_target"]["record_entry"]["record_id"],
-            version.id,
+            role.id,
+        )
+
+    def test_role_configuration_can_discard_an_unsaved_adjustment(self):
+        role = self._role()
+        version = self._version(role)
+        version.action_publish()
+        current_version = role.current_version_id
+        role.with_user(self.admin).action_new_version()
+        draft = role.draft_version_id
+        self.assertTrue(draft)
+        self.assertEqual(role.configuration_state, 'pending')
+
+        role.with_user(self.admin).action_discard_draft()
+
+        self.assertFalse(role.draft_version_id)
+        self.assertFalse(draft.exists())
+        self.assertEqual(role.current_version_id, current_version)
+        self.assertEqual(role.configuration_state, 'effective')
+
+    def test_role_draft_capability_child_onchange_uses_version_relation(self):
+        role = self._role()
+        version = self._version(role)
+        version.action_publish()
+        role.with_user(self.admin).action_new_version()
+        draft = role.draft_version_id
+        role_view = self.env.ref(
+            'smart_construction_core.view_business_role_form'
+        )
+        spec = build_native_onchange_spec(
+            role.with_user(self.admin),
+            view_id=role_view.id,
+        )
+        self.assertIn('draft_capability_line_ids', spec)
+        _, result = onchange_native_child(
+            role.with_user(self.admin),
+            {
+                'id': role.id,
+                'draft_version_id': draft.id,
+                'draft_capability_line_ids': [],
+            },
+            spec,
+            {
+                'field': 'draft_capability_line_ids',
+                'fields': ['business_surface', 'capability_key'],
+                'values': {
+                    'business_surface': '',
+                    'capability_key': 'quality.inspect',
+                },
+                'changed_fields': ['capability_key'],
+                'record_id': 0,
+            },
+            parent_id=role.id,
+        )
+        self.assertEqual(
+            result['value']['business_surface'],
+            '项目中心',
         )
 
     def test_atomic_capability_maturity_is_derived_from_database_facts(self):
@@ -209,10 +269,10 @@ class TestBusinessRole(BusinessTransactionCase):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 
         role = self._role()
-        version_action = role.action_new_version()
+        role.action_new_version()
         role_action = self.env.ref("smart_construction_core.action_business_role")
         role_menu = self.env.ref("smart_construction_core.menu_business_role")
-        version = self.env["sc.business.role.version"].browse(version_action["res_id"])
+        version = role.draft_version_id
         version_action_record = self.env.ref(
             "smart_construction_core.action_business_role_version"
         )
@@ -813,6 +873,95 @@ class TestBusinessRole(BusinessTransactionCase):
             self.assertEqual(assignment.version_id, v1)
             self.assertEqual(user.sc_group_authority_state, before)
             self.assertEqual(self._assignment(role, self._subject('new_version_user')).version_id, v2)
+
+    def test_default_role_adjustment_updates_assigned_users(self):
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id],
+        )
+        role = self.env['sc.business.role'].search([
+            ("company_id", "=", self.company.id),
+            ("code", "=", "project_member"),
+        ], limit=1)
+        self.assertTrue(role.current_capabilities_text.strip())
+        user = self._subject('default_role_workflow_subject')
+        assignment = self._assignment(role, user)
+        assignment.action_activate()
+
+        action = role.with_user(self.admin).action_new_version()
+        configured = role.draft_version_id
+        self.assertEqual(action['res_model'], role._name)
+        self.assertEqual(action['res_id'], role.id)
+        self.assertTrue(configured.capability_line_ids)
+        self.assertIn(
+            'smart_construction_core.group_sc_role_project_user',
+            configured.sudo().base_group_xmlids,
+        )
+        configured.with_user(self.admin).write({
+            'capability_line_ids': [
+                (0, 0, {'capability_key': 'finance.view'}),
+            ],
+        })
+        configured.action_publish()
+        self.assertEqual(role.with_user(self.admin).pending_user_count, 1)
+
+        role.with_user(self.admin).action_update_assigned_users()
+
+        assignment.invalidate_recordset()
+        self.assertEqual(assignment.version_id, role.current_version_id)
+        self.assertEqual(assignment.state, 'active')
+        self.assertEqual(role.with_user(self.admin).pending_user_count, 0)
+        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_finance_read'))
+        self.assertTrue(user.has_group('smart_construction_core.group_sc_role_project_user'))
+        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_data_read'))
+
+    def test_custom_role_assignment_wizard_authorizes_multiple_users(self):
+        role = self._role()
+        version = self._version(role)
+        version.action_publish()
+        users = self._subject('role_wizard_one') | self._subject('role_wizard_two')
+        wizard = self.env['sc.business.role.assignment.wizard'].with_user(
+            self.admin
+        ).with_context(allowed_company_ids=self.company.ids).create({
+            'role_id': role.id,
+            'user_ids': [(6, 0, users.ids)],
+        })
+
+        wizard.action_confirm()
+
+        assignments = self.env['sc.user.role.assignment'].search([
+            ('role_id', '=', role.id),
+            ('user_id', 'in', users.ids),
+        ])
+        self.assertEqual(len(assignments), 2)
+        self.assertEqual(set(assignments.mapped('state')), {'active'})
+        for user in users:
+            self.assertTrue(
+                user.has_group('smart_construction_core.group_sc_cap_project_read')
+            )
+
+    def test_role_operator_views_do_not_expose_version_management(self):
+        role_view = etree.fromstring(self.env.ref(
+            'smart_construction_core.view_business_role_form'
+        ).arch)
+        role_fields = set(role_view.xpath('.//field/@name'))
+        self.assertNotIn('version_ids', role_fields)
+        self.assertNotIn('current_version_id', role_fields)
+        role_buttons = set(role_view.xpath('.//button/@name'))
+        self.assertTrue({
+            'action_new_version',
+            'action_publish_draft',
+            'action_discard_draft',
+            'action_assign_users',
+            'action_update_assigned_users',
+            'action_open_role_assignments',
+        }.issubset(role_buttons))
+
+        assignment_view = etree.fromstring(self.env.ref(
+            'smart_construction_core.view_user_role_assignment_form'
+        ).arch)
+        version_fields = assignment_view.xpath('.//field[@name="version_id"]')
+        self.assertEqual(len(version_fields), 1)
+        self.assertEqual(version_fields[0].get('invisible'), '1')
 
     def test_published_version_and_its_lines_are_immutable(self):
         with self._qualified_mapping():
