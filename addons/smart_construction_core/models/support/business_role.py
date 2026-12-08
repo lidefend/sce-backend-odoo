@@ -118,6 +118,20 @@ class BusinessRole(models.Model):
         copy=False,
         ondelete='set null',
     )
+    draft_capability_line_ids = fields.One2many(
+        related='draft_version_id.capability_line_ids',
+        readonly=False,
+    )
+    draft_company_scope_mode = fields.Selection(
+        COMPANY_SCOPE_MODES,
+        related='draft_version_id.company_scope_mode',
+        readonly=False,
+    )
+    draft_operation_strategy_scope = fields.Selection(
+        OPERATION_STRATEGY_SCOPES,
+        related='draft_version_id.operation_strategy_scope',
+        readonly=False,
+    )
     _sql_constraints = [('company_code_unique', 'unique(company_id,code)', '角色编码在公司内必须唯一。')]
 
     @api.depends('current_version_id', 'version_ids.state')
@@ -133,6 +147,7 @@ class BusinessRole(models.Model):
     @api.depends(
         'current_version_id',
         'current_version_id.authority_snapshot',
+        'current_version_id.capability_line_ids.capability_key',
         'assignment_ids.state',
         'assignment_ids.version_id',
     )
@@ -148,6 +163,14 @@ class BusinessRole(models.Model):
                 for row in capability_facts.values()
                 if isinstance(row, dict) and str(row.get('label') or '').strip()
             ]
+            if not labels and role.current_version_id:
+                for line in role.current_version_id.capability_line_ids:
+                    fact = business_capability_catalog.business_fact(
+                        line.capability_key
+                    )
+                    label = str((fact or {}).get('label') or '').strip()
+                    if label:
+                        labels.append(label)
             role.current_capabilities_text = '\n'.join(dict.fromkeys(labels))
             active = role.assignment_ids.filtered(lambda assignment: assignment.state == 'active')
             role.active_user_count = len(active)
@@ -291,26 +314,7 @@ class BusinessRole(models.Model):
                     'base_group_xmlids': base_group_xmlids,
                 })
         super(BusinessRole, self).write({'draft_version_id': version.id})
-        wizard = self.env['sc.business.role.duty.wizard'].with_user(
-            self.env.user
-        ).create({
-            'role_id': self.id,
-            'company_scope_mode': version.company_scope_mode,
-            'operation_strategy_scope': version.operation_strategy_scope,
-            'capability_line_ids': [
-                (0, 0, {'capability_key': key})
-                for key in version.capability_line_ids.mapped('capability_key')
-            ],
-        })
-        action = self.env['ir.actions.act_window']._for_xml_id(
-            'smart_construction_core.action_business_role_duty_wizard'
-        )
-        action.update({
-            'name': _('%s：配置业务职责') % self.name,
-            'res_id': wizard.id,
-            'context': {**self.env.context, 'default_role_id': self.id},
-        })
-        return action
+        return self._workflow_action(_('%s：配置业务职责') % self.name)
 
     def action_publish_draft(self):
         self.ensure_one()
@@ -321,6 +325,19 @@ class BusinessRole(models.Model):
         draft.action_publish()
         super(BusinessRole, self).write({'draft_version_id': False})
         return self._workflow_action(_('%s：业务职责已生效') % self.name)
+
+    def action_discard_draft(self):
+        """Discard an unsaved duty adjustment without touching live authority."""
+        self.ensure_one()
+        self._check_management()
+        draft = self.draft_version_id.exists()
+        if not draft:
+            return self._workflow_action(self.name)
+        if draft.state != 'draft':
+            raise UserError(_('当前调整已经生效，不能作为未保存调整取消。'))
+        super(BusinessRole, self).write({'draft_version_id': False})
+        draft.unlink()
+        return self._workflow_action(_('%s：已取消未保存的职责调整') % self.name)
 
     def action_assign_users(self):
         """Open the operator-facing multi-user assignment dialog."""
@@ -1226,96 +1243,6 @@ class UserRoleAssignment(models.Model):
                 assignment.role_id._event('revoke', assignment.version_id, assignment)
         self.env.registry.clear_cache()
         return True
-
-
-class BusinessRoleDutyWizardLine(models.TransientModel):
-    _name = 'sc.business.role.duty.wizard.line'
-    _description = '企业角色职责配置行'
-    _order = 'id'
-
-    wizard_id = fields.Many2one(
-        'sc.business.role.duty.wizard',
-        required=True,
-        ondelete='cascade',
-    )
-    capability_key = fields.Selection(
-        _capability_choices,
-        required=True,
-        string='业务办理事项',
-    )
-    business_surface = fields.Char(
-        '业务办理面',
-        compute='_compute_business_surface',
-    )
-
-    @api.depends('capability_key')
-    def _compute_business_surface(self):
-        for line in self:
-            fact = business_capability_catalog.business_fact(line.capability_key)
-            line.business_surface = str((fact or {}).get('surface_label') or '')
-
-
-class BusinessRoleDutyWizard(models.TransientModel):
-    _name = 'sc.business.role.duty.wizard'
-    _description = '企业角色业务职责配置'
-
-    role_id = fields.Many2one(
-        'sc.business.role',
-        required=True,
-        readonly=True,
-        ondelete='cascade',
-    )
-    capability_line_ids = fields.One2many(
-        'sc.business.role.duty.wizard.line',
-        'wizard_id',
-        string='可办理业务',
-        required=True,
-    )
-    company_scope_mode = fields.Selection(
-        COMPANY_SCOPE_MODES,
-        required=True,
-        default='role_company',
-    )
-    operation_strategy_scope = fields.Selection(
-        OPERATION_STRATEGY_SCOPES,
-        required=True,
-        default='all',
-    )
-    current_capabilities_text = fields.Text(
-        related='role_id.current_capabilities_text',
-        string='当前已生效业务职责',
-        readonly=True,
-    )
-    active_user_count = fields.Integer(
-        related='role_id.active_user_count',
-        string='已授权人员',
-        readonly=True,
-    )
-
-    def action_apply(self):
-        self.ensure_one()
-        role = self.role_id
-        role._check_management()
-        draft = role.draft_version_id.exists()
-        if not draft or draft.state != 'draft':
-            raise UserError(_('当前没有可保存的角色职责调整，请重新打开配置。'))
-        keys = list(dict.fromkeys(
-            self.capability_line_ids.mapped('capability_key')
-        ))
-        if not keys:
-            raise UserError(_('请至少选择一项可办理业务。'))
-        draft.write({
-            'capability_line_ids': [
-                (5, 0, 0),
-                *[(0, 0, {'capability_key': key}) for key in keys],
-            ],
-            'company_scope_mode': self.company_scope_mode,
-            'operation_strategy_scope': self.operation_strategy_scope,
-        })
-        role.action_publish_draft()
-        if role.pending_user_count:
-            return role.action_update_assigned_users()
-        return role._workflow_action(_('%s：业务职责已生效') % role.name)
 
 
 class BusinessRoleAssignmentWizard(models.TransientModel):
