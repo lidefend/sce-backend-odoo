@@ -105,45 +105,25 @@ class TestBusinessRole(BusinessTransactionCase):
         role = self._role()
         action = role.with_user(self.admin).action_new_version()
         declared_action = self.env.ref(
-            'smart_construction_core.action_business_role'
-        )
-        declared_menu = self.env.ref(
-            'smart_construction_core.menu_business_role'
+            'smart_construction_core.action_business_role_duty_wizard'
         )
         version = role.draft_version_id
         self.assertEqual(action['id'], declared_action.id)
-        self.assertEqual(action['menu_id'], declared_menu.id)
         self.assertEqual(action['name'], 'Project observer：配置业务职责')
-        self.assertEqual(action['res_model'], role._name)
-        self.assertEqual(action['res_id'], role.id)
+        self.assertEqual(action['res_model'], 'sc.business.role.duty.wizard')
+        self.assertEqual(
+            self.env['sc.business.role.duty.wizard'].browse(action['res_id']).role_id,
+            role,
+        )
         self.assertEqual(action['view_mode'], 'form')
         self.assertEqual(
             action['views'][0][0],
             self.env.ref(
-                'smart_construction_core.view_business_role_form'
+                'smart_construction_core.view_business_role_duty_wizard_form'
             ).id,
         )
         self.assertEqual(version.role_id, role)
-        self.assertEqual(declared_menu.action, declared_action)
-
-        from odoo.addons.smart_core.core.navigation_entry_target import (
-            normalize_odoo_action_result,
-        )
-        normalized = normalize_odoo_action_result(
-            self.env,
-            action,
-            source_model=role._name,
-            source_record_id=role.id,
-        )
-        refs = normalized["entry_target"]["compatibility_refs"]
-        self.assertEqual(refs["action_id"], declared_action.id)
-        self.assertEqual(refs["menu_id"], declared_menu.id)
-        self.assertEqual(refs["model"], role._name)
-        self.assertEqual(refs["view_modes"], ["form"])
-        self.assertEqual(
-            normalized["entry_target"]["record_entry"]["record_id"],
-            role.id,
-        )
+        self.assertEqual(action['target'], 'new')
 
     def test_atomic_capability_maturity_is_derived_from_database_facts(self):
         capability_keys = (
@@ -827,21 +807,20 @@ class TestBusinessRole(BusinessTransactionCase):
         assignment.action_activate()
 
         action = role.with_user(self.admin).action_new_version()
-        configured = role.draft_version_id
+        wizard = self.env['sc.business.role.duty.wizard'].browse(action['res_id'])
+        wizard.with_user(self.admin).write({
+            'capability_line_ids': [
+                (0, 0, {'capability_key': 'finance.view'}),
+            ],
+        })
+        self.assertTrue(wizard.capability_line_ids)
+        wizard.with_user(self.admin).action_apply()
+        configured = role.current_version_id
         self.assertTrue(configured.capability_line_ids)
         self.assertIn(
             'smart_construction_core.group_sc_role_project_user',
             configured.sudo().base_group_xmlids,
         )
-        configured.with_user(self.admin).write({
-            'capability_line_ids': [
-                (0, 0, {'capability_key': 'finance.view'}),
-            ],
-        })
-        configured.action_publish()
-        self.assertEqual(role.with_user(self.admin).pending_user_count, 1)
-
-        role.with_user(self.admin).action_update_assigned_users()
 
         assignment.invalidate_recordset()
         self.assertEqual(assignment.version_id, configured)
@@ -886,7 +865,6 @@ class TestBusinessRole(BusinessTransactionCase):
         role_buttons = set(role_view.xpath('.//button/@name'))
         self.assertTrue({
             'action_new_version',
-            'action_publish_draft',
             'action_assign_users',
             'action_update_assigned_users',
             'action_open_role_assignments',
