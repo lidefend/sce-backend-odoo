@@ -4,30 +4,68 @@ This is a design only. No schema or source was modified.
 
 ## Current implementation facts
 
+The coverage concepts below are intentionally separate. They must not be
+collapsed into a generic “fields are missing” task.
+
+### 1. YAML top-level coverage
+
 - The current isolated response contains 28 top-level data fields.
-- `contracts/schemas/system-init.yaml` defines only four root properties:
+- `contracts/schemas/system-init.yaml` declares 4 of those 28:
   `navigation`, `user`, `scene_ready_contract`, `page_contracts`.
 - Only `navigation` and `user` are required.
 - It does not set `additionalProperties: false`.
-- `scene_ready_contract` and `page_contracts` are unconstrained objects.
-- Navigation and Route Authority shells are typed, but nav items and route bucket
-  entries are unconstrained arrays.
-- `AppInitResponse` currently declares 19 top-level properties. The handler and
-  builders can emit additional startup fields, including `nav_meta`,
-  `navigation`, `scenes`, `scene_ready_contract`, `page_contracts`,
-  `edition_runtime`, `scene_validation_recovery_strategy`,
-  `workspace_home_ref`, `record_context`, `contract_negotiation` and others.
-- `session.ts` uses extra intersection types and casts for fields absent from
-  `AppInitResponse`, including `scenes`, `scene_version`, `page_contracts`,
-  `scene_ready_contract`, `scene_governance`, `workspace_home`, `nav_meta`,
-  `default_route`, `scene_validation_recovery_strategy` and navigation details.
-- No runtime validation against `system-init.yaml` was found. There is no full
-  frontend startup decoder equivalent to `decodeContractV2Snapshot`.
+- The other 24 actual top-level fields are undefined by the YAML root.
+- The current full sample validates with zero errors because unknown top-level
+  fields are allowed. This pass does not mean the YAML covers the payload.
+
+### 2. `AppInitResponse` top-level coverage
+
+- `AppInitResponse` declares 19 top-level properties.
+- 15 of those intersect the current 28-field sample:
+  `capabilities`, `capability_groups`, `default_route`, `ext_facts`,
+  `feature_flags`, `intents`, `navigation`, `product_version`,
+  `record_context`, `role_surface`, `role_surface_map`, `source_revision`,
+  `user`, `workspace_home`, `workspace_home_ref`.
+- 13 sample fields are not declared by the interface:
+  `contract_mode`, `dictionary_data_meta`, `edition_runtime`, `init_meta`,
+  `nav_meta`, `page_contracts`, `role_surface_provider_meta`,
+  `scene_action_surface_strategy`, `scene_channel`, `scene_contract_ref`,
+  `scene_ready_contract`, `scenes`, `version`.
+- 4 interface fields do not occur in this sample: `meta`, `intents_meta`,
+  `intent_catalog`, `intent_catalog_ref`. `meta` is also an envelope-level
+  concept, so it must not be blindly added to the data schema; it needs an
+  explicit placement decision.
+- `session.ts` uses intersection types/casts for undeclared fields including
+  `scenes`, `scene_version` in other modes, `page_contracts`,
+  `scene_ready_contract`, `scene_governance` in diagnostic modes, `nav_meta`,
+  `scene_validation_recovery_strategy`, `edition_runtime` and `init_meta`.
+
+### 3. Declared but internally loose
+
+- `default_route` is top-level declared but has a broad `object | string`
+  shape.
+- `workspace_home` is top-level declared as `Record<string, unknown>` rather
+  than a typed data projection.
+- Navigation and Route Authority shells are typed, but nav items and route
+  bucket entries are unconstrained arrays.
+- `scene_ready_contract` and `page_contracts` are unconstrained objects in the
+  YAML root model.
+- Capability items have only a partial interface; capability groups retain
+  nested records.
+
+These fields do not need duplicate top-level type declarations. They need
+internal shape contracts and consumer-backed field classification.
+
+### 4. Runtime decoding
+
+- No validator enforces the complete response against `system-init.yaml`.
+- No complete frontend startup decoder equivalent to
+  `decodeContractV2Snapshot` exists.
+- Partial decoders already exist and should be reused: Route Authority
+  normalization/principal binding, Page Orchestration decoding, Scene registry
+  validation, Scene-ready resolution and structured capability assertions.
 - `IntentDispatcher` advertises `system.init` contract/schema `2.0.0`, but that
   advertisement is not backed by whole-payload validation.
-- The current 28-field sample validates against the sparse YAML because unknown
-  top-level fields are allowed; 24 actual fields are absent from the schema
-  definitions. Thirteen actual fields are absent from `AppInitResponse`.
 
 ## Required V2 shape
 

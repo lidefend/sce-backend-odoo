@@ -69,6 +69,17 @@ CG-01 through CG-06 are complete. The audit additionally captured a current full
 8. `system.init` has no complete JSON Schema runtime validation and no complete
    frontend runtime decoder.
 
+Schema coverage correction:
+
+- YAML declares 4/28 current top-level data fields.
+- `AppInitResponse` declares 19 fields; 15/28 intersect the sample, 13 sample
+  fields are undeclared by the type, and 4 type fields are absent from the
+  sample.
+- `default_route` and `workspace_home` are top-level declared. Their issue is
+  internally loose shape, not duplicate top-level type declaration.
+- Partial runtime decoders exist; the missing layer is a complete startup
+  envelope decoder.
+
 ## Current full sample
 
 - Environment: `sc-contract-governance-clean/sc_contract_governance_clean`
