@@ -25,6 +25,8 @@
   避免把叶子模型字段注入基模型 `new()`。
 - P4 本地选测：把原生 onchange 规格及边界测试显式映射到
   `verify.onchange.feedback_evaluation.unit`，避免新增机制输入落成未映射路径。
+- P4 远端选测：在 backend runtime weights 中登记同一 Python 边界类及其 runtime
+  inputs，确保精确 PR 计划不把 `native_onchange_spec.py` 判为未映射输入。
 - P1 施工模型和视图无需修改；`construction.contract.line.price_contract` 已正确声明
   `currency_id`。
 

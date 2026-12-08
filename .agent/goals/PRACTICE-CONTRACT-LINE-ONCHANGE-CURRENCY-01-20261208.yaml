@@ -30,6 +30,7 @@ goal:
     - .agent/runs/PRACTICE-CONTRACT-LINE-ONCHANGE-CURRENCY-01-20261208/run.json
     - addons/smart_core/core/native_onchange_spec.py
     - addons/smart_core/tests/test_api_onchange_record_id_boundaries.py
+    - config/ci/backend_module_runtime_weights_v1.json
     - docs/ops/iterations/practice_contract_line_onchange_currency_01_20261208.md
     - scripts/verify/frontend_dev_incremental.py
   acceptance:
