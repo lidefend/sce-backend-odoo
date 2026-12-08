@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "cea1d4297141b42ce7c3185780083e46fedb1874",
+  "baseline_sha": "e87c8ff6e4586da8fab25c1ace334753f83fe7a7",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208.yaml",
@@ -16,7 +16,8 @@
     "docs/audit/system-init-contract-integrity-01/system_init_contract_integrity_backlog.md",
     "docs/audit/system-init-contract-integrity-01/system_init_contract_integrity_audit.md",
     "docs/audit/system-init-contract-integrity-01/navigation_authority_audit.md",
-    "docs/audit/system-init-contract-integrity-01/route_authority_field_usage_matrix.csv"
+    "docs/audit/system-init-contract-integrity-01/route_authority_field_usage_matrix.csv",
+    "docs/audit/frontend_first_release_violation_closure.md"
   ],
   "environment": {
     "kind": "offline",

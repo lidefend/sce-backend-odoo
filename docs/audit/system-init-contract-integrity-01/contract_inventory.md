@@ -2,7 +2,8 @@
 
 ## Sample identity
 
-- Baseline: `cea1d4297141b42ce7c3185780083e46fedb1874`
+- Audit/consumer baseline: `e87c8ff6e4586da8fab25c1ace334753f83fe7a7`
+- Runtime sample source commit: `cea1d4297141b42ce7c3185780083e46fedb1874`
 - Database: disposable `sc-local-clean/sc_clean`
 - Login: active `base.user_admin`
 - Request: `contract_mode=user`, boot, `with=["workspace_home"]`

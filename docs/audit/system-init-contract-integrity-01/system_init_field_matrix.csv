@@ -1,6 +1,6 @@
 field,sample_type,sample_bytes,lifecycle,allowed_modes,yaml_status,app_init_status,producer,consumer,decoder,guard
 user,object,2337,startup_core,all,required_object,direct,SystemInitIdentityPayload.build,session.user; AppShell; intent API,direct property access; no response schema,partial navigation delivery
-nav_meta,object,310,startup_context,all,absent,absent,SystemInitHandler.handle; SystemInitPayloadBuilder,session.initMeta.nav_meta; AppShell; SceneView; useWorkspaceHome,object cast; selected values normalized,partial payload/release-preview tests
+nav_meta,object,310,startup_context,all,absent,absent,SystemInitHandler.handle; SystemInitPayloadBuilder,session.initMeta.nav_meta; AppShell; useWorkspaceHome,object cast; selected values normalized,partial payload/release-preview tests
 default_route,object,180,startup_core,all,absent,direct_union,SystemInitHandler.handle; PayloadBuilder._normalize_default_route,session.defaultRoute,manual object normalization,partial payload semantics
 intents,array[6],86,startup_context,all,absent,direct,IntentSurfaceBuilder.collect; _build_minimal_intent_surface,no web startup consumer found,none,none
 feature_flags,object,19,startup_core,all,absent,direct,resolve_system_feature_flags; platform_feature_flags_for_user_readonly,session.featureFlags; ActionView; ContractFormPage,object guard,none at top-level
@@ -14,7 +14,7 @@ init_meta,object,538,startup_context,all,absent,absent,PayloadBuilder._build_min
 ext_facts,object,1831,startup_context,all,absent,direct,extension fact contributions; system_init_extension_fact_merger,session.productFacts; scene validation strategy fallback,manual object narrowing,partial extension merger tests
 scene_action_surface_strategy,object,2,diagnostic,all,absent,absent,SystemInitHandler._load_scene_action_surface_strategy,no system.init web consumer,none,dedicated strategy payload guard
 edition_runtime,object,2086,diagnostic,all,absent,absent,SystemInitHandler release services,no frontend consumer; release preview consumes nav_meta gate,none,partial release-preview tests
-scene_ready_contract,object,1273,startup_context,boot/debug compact; preload full,loose_object,absent,SceneRuntimeSurfaceBuilder; SceneShellCompiler,session.sceneReadyContract; SceneView; ActionView; record semantics,type assertion and nested merge,partial navigation/scene delivery
+scene_ready_contract,object,1273,startup_context,boot/debug compact; preload full,loose_object,absent,SceneRuntimeSurfaceBuilder; SceneShellCompiler,session.sceneReadyContract; ActionView; ContractFormPage; record semantics,type assertion and nested merge,partial navigation/scene delivery
 capabilities,array[46],32944,startup_capability,all,absent,direct,capability_provider; license extension; platform duty merge,session.capabilities/capabilityCatalog/sceneActionHints; AppShell; router,required structured + manual reduce,covered capability/navigation tests
 capability_groups,array[5],3694,startup_capability,all,absent,direct,capability_provider; final user projection,session.capabilityGroups,manual map/filter,covered capability/navigation tests
 scenes,array[12],9346,startup_context,all,absent,absent,SceneRuntimeOrchestrator; scene fallback/merge,session.scenes; scene registry; AppShell,type assertion only,partial scene delivery

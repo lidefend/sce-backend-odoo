@@ -7,6 +7,11 @@ envelope is not governed as one contract. Navigation has strong subsection
 checks, while the overall response has no complete live Schema and no unified
 runtime decoder.
 
+The runtime sample was generated from backend source
+`cea1d4297141b42ce7c3185780083e46fedb1874`. Consumer and validation facts were
+rechecked against current main `e87c8ff6e4586da8fab25c1ace334753f83fe7a7`,
+including the product-page Scene contract convergence.
+
 ## Findings
 
 ### SI-01 — Top-level Schema is incomplete

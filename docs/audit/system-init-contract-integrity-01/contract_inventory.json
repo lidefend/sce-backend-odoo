@@ -1,6 +1,7 @@
 {
   "schema": "system_init_contract_inventory/v1",
-  "baseline_sha": "cea1d4297141b42ce7c3185780083e46fedb1874",
+  "baseline_sha": "e87c8ff6e4586da8fab25c1ace334753f83fe7a7",
+  "sample_source_commit": "cea1d4297141b42ce7c3185780083e46fedb1874",
   "sample": {
     "kind": "system_init_handler_isolated_clean",
     "database": "sc_clean",
@@ -14,8 +15,9 @@
   "coverage": {
     "yaml_declared": 4,
     "yaml_required": 2,
-    "app_init_declared": 15,
-    "app_init_missing": 13,
+    "app_init_declared_total": 19,
+    "app_init_observed_intersections": 15,
+    "app_init_observed_missing": 13,
     "app_init_type_only_not_observed": [
       "intent_catalog",
       "intent_catalog_ref",
@@ -60,7 +62,7 @@
       "yaml_shape": "",
       "app_init_status": "absent",
       "producer": "SystemInitHandler.handle; SystemInitPayloadBuilder",
-      "consumer": "session.initMeta.nav_meta; AppShell; SceneView; useWorkspaceHome",
+      "consumer": "session.initMeta.nav_meta; AppShell; useWorkspaceHome",
       "decoder": "object cast; selected values normalized",
       "guard": "partial payload/release-preview tests"
     },
@@ -270,7 +272,7 @@
       "yaml_shape": "type=object only",
       "app_init_status": "absent",
       "producer": "SceneRuntimeSurfaceBuilder; SceneShellCompiler",
-      "consumer": "session.sceneReadyContract; SceneView; ActionView; record semantics",
+      "consumer": "session.sceneReadyContract; ActionView; ContractFormPage; record semantics",
       "decoder": "type assertion and nested merge",
       "guard": "partial navigation/scene delivery"
     },

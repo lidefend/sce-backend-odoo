@@ -5,7 +5,8 @@
 This audit is read-only and uses the same current-schema SystemInit sample as the
 rest of this batch:
 
-- baseline: `cea1d4297141b42ce7c3185780083e46fedb1874`
+- consumer/source baseline: `e87c8ff6e4586da8fab25c1ace334753f83fe7a7`
+- runtime sample source commit: `cea1d4297141b42ce7c3185780083e46fedb1874`
 - database: disposable `sc-local-clean/sc_clean`
 - login: `base.user_admin`
 - response identity: `contract_mode=user`, boot with `workspace_home`
@@ -101,11 +102,13 @@ The earlier architecture document
 `docs/architecture/route_entry_contract_field_layering_v1.md` remains the
 migration design, but two of its statements are not current consumer facts:
 
-1. `domain` and `context` are not "no consumer". `router/index.ts` copies both
-   into `session.currentAction`; `ActionView.vue`, `actionResolver.ts` and the
-   request runtimes consume the resulting context/domain. They are page-level
-   transitional fields today and cannot be removed before the entry-level data
-   protocol replaces the model-level request contract.
+1. `domain` and `context` are still projected for the page action path.
+   `router/index.ts` copies both into `session.currentAction`;
+   `ActionView.vue` consumes the context and passes action meta through
+   `actionResolver.ts` and the request runtimes. Product collection/form pages
+   now load Contract V2 through `/p/:sceneKey`, but the current action-meta path
+   has not been fully removed. They remain page-level transitional fields until
+   the entry-level request protocol replaces that path.
 2. `source` is not only diagnostic. `canonicalNavigation.ts` copies
    `route_authority.<bucket>[].source` into the canonical navigation authority
    carrier and compares it with the server carrier. It must remain until that
