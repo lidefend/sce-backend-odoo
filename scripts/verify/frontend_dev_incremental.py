@@ -2253,6 +2253,7 @@ RULES = (
         "/pages/ListPage.vue",
         "/pages/ContractFormPage.vue",
         "/pages/ContractFormRoute.vue",
+        "/pages/ContractPageRoute.vue",
         "/views/ActionView.vue",
         "scripts/verify/line_budgets.py",
     ), (

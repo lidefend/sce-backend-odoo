@@ -119,6 +119,8 @@ class ImpactSelectionTest(unittest.TestCase):
 
     def test_acceptance_contract_inputs_select_exact_checks_without_full_backend(self):
         expected = {
+            'config/acceptance/evolution_binding.v1.json':
+                ['verify.acceptance.evolution.binding.unit'],
             'config/acceptance/backend_contract_instance_v1.json':
                 ['verify.frontend.acceptance.environment.guard'],
             'config/acceptance/backend_contract_instance_daily_v1.json':

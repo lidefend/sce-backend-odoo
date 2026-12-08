@@ -436,7 +436,7 @@
     },
     {
       "category": "other",
-      "digest": "6edd9b70f7ad4f26b152efab1cab82c3035e5b9226e480f9835b512214a67e8e",
+      "digest": "018b6a455689d59f70fa72646b7913c3073c61103962afab511983d2ed008979",
       "nativeStyleSelectors": [],
       "path": "components/business/NativeImportWizard.vue",
       "referenceNativeStyleSelectors": [],
@@ -2366,7 +2366,7 @@
     },
     {
       "category": "other",
-      "digest": "2e425f373397c073a9469edb40cb755e050a3d9ce312f9074e6f7d203027cb23",
+      "digest": "bb1300186ec71d262826bf9ceeca31b61c1e275ba5248672309e0cfeb5097a50",
       "nativeStyleSelectors": [],
       "path": "pages/ContractPageRoute.vue",
       "referenceNativeStyleSelectors": [],
@@ -2576,7 +2576,7 @@
     },
     {
       "category": "overlay",
-      "digest": "55ad2ab451a5c7220df894681549b81e2c0c7efdee4c6a41743a622b5b42e359",
+      "digest": "766ae0e9702aed19ccc8c0caafd35f4a02368a785181b8bb6bfed54cb7baef15",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ContractReasonDialog.vue",
       "referenceNativeStyleSelectors": [],
@@ -2825,7 +2825,7 @@
     },
     {
       "category": "collection",
-      "digest": "de003dbddaa1bfe28be5611aff808a3a45ea8901ced44a1a540bf738230c80bf",
+      "digest": "737e1aed969e0cb9439aac8dd1237a7d134155e3f0cda6bb1f126789f5984ac9",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3384,7 +3384,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "deceb0a9bab789966573fefca6ae6c78d29fcd6dc54af70da633dd732d0f3267",
+  "currentInputDigest": "f5f317829d56b7f8ff30bb7ab6a14443730ab654046b70d64848cdc91b62526b",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "e1db5fdd2a58cef93357d6e93a8cb297801e185a",
+  "baseline_sha": "b8042873795c77cf98073d9323d3ebdbdad4a9b2",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/SCENE-CONTRACT-SINGLE-PATH-01-20261208.yaml",
@@ -114,6 +114,7 @@
     "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
     "scripts/ci/test_ci_path_ownership.py",
     "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/test_backend_impact_plan.py",
     "scripts/ci/test_backend_suite_plan.py",
     "scripts/verify/action_view_contract_action_runtime_smoke.js",
     "scripts/verify/action_view_route_runtime_smoke.js",
@@ -129,6 +130,7 @@
     "scripts/verify/frontend_page_contract_boundary_guard.py",
     "scripts/verify/frontend_page_contract_orchestration_consumption_guard.py",
     "scripts/verify/frontend_page_identity_guard.py",
+    "scripts/verify/frontend_rendering_detail_state_browser.mjs",
     "scripts/verify/frontend_platform_runtime_config_guard.py",
     "scripts/verify/frontend_product_contract_consumption_guard.py",
     "scripts/verify/frontend_product_page_header_guard.py",
@@ -230,14 +232,14 @@
     },
     "frontend_build": {
       "status": "passed",
-      "fingerprint": "0397bb9b13e2bdf876c80082ac7bb531cbc2efb89b7bbd44e994b97bd26ecb60",
+      "fingerprint": "b61306a4febe7c3e82b2ac66b54660f310b56da54941380b2890932e730e7cb9",
       "command": "make verify.frontend.build"
     },
     "local_iteration": {
       "status": "passed",
-      "changed_path_count": 139,
-      "executed_target_count": 2,
-      "receipt": ".runtime/frontend-dev-validation/executions/20261208T162020Z-695913-12242319/receipt.json",
+      "changed_path_count": 141,
+      "executed_target_count": 37,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T164929Z-1031462-95476490/receipt.json",
       "command": "make ci.local.iteration"
     },
     "path_ownership_mapping": {
@@ -254,6 +256,21 @@
       "test_count": 94,
       "command": "PYTHONPATH=scripts/ci python3 scripts/ci/test_backend_suite_plan.py",
       "reason": "A frontend deletion must not force the backend test-only plan out of focused scope."
+    },
+    "frontend_incremental_selection": {
+      "status": "passed",
+      "test_count": 378,
+      "command": "make verify.frontend.dev.incremental.unit"
+    },
+    "rendering_detail_regression": {
+      "status": "passed",
+      "test_count": 79,
+      "commands": [
+        "make verify.frontend.rendering_detail_state.unit",
+        "make verify.frontend.rendering_detail_state.browser",
+        "make verify.frontend.contract_reason_dialog.browser",
+        "make verify.frontend.component_driver_takeover.unit"
+      ]
     },
     "delivery_freeze_prepare": {
       "status": "passed",

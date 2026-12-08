@@ -126,7 +126,7 @@ BATCH_BINDINGS = {
     "frontend/apps/web/src/pages/contractForm/BoundFormSettingsPanel.vue": {"scinlinestate": {"states": {"error"}, "attrs": {"state": "error"}, "minimum": 5}},
     "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue": {"scinlinestate": {"states": {"info"}, "attrs": {"density": "compact"}, "minimum": 1}},
     "frontend/apps/web/src/components/business/NativeImportWizard.vue": {
-        "scdialog": {"attrs": {"data-dialog-purpose": "native-import", "data-state": "interactive"}, "minimum": 1},
+        "scdialog": {"attrs": {"data-dialog-purpose": "native-import"}, "minimum": 1},
     },
     "frontend/apps/web/src/pages/CalendarPage.vue": {
         "section": {"attrs": {":data-state": "loading ? 'loading' : !model.ok ? 'error' : model.events.length ? 'ready' : 'empty'"}},
@@ -291,7 +291,7 @@ BATCH_BINDINGS = {
             "span": {"attrs": {"data-semantic-component": "ActionReasonTrigger", ":data-state": "reason ? 'disabled' : 'ready'"}},
         },
         "frontend/apps/web/src/pages/contractForm/ContractReasonDialog.vue": {
-            "scdialog": {"attrs": {"data-contract-reason-dialog": "true", "data-dialog-purpose": "action-reason", "data-state": "interactive"}},
+            "scdialog": {"attrs": {"data-contract-reason-dialog": "true", "data-dialog-purpose": "action-reason"}},
             "scformfield": {"minimum": 1},
             "sctextarea": {"minimum": 1},
             "scbutton": {"minimum": 2},

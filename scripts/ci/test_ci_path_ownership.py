@@ -218,6 +218,8 @@ class PathOwnershipRegistryTest(unittest.TestCase):
 
     def test_acceptance_contract_inputs_have_exact_nonruntime_owners(self):
         expected = {
+            "config/acceptance/evolution_binding.v1.json":
+                "acceptance_evolution_binding_config",
             "config/acceptance/backend_contract_instance_v1.json":
                 "acceptance_contract_instance_config",
             "config/acceptance/backend_contract_instance_daily_v1.json":
@@ -326,7 +328,6 @@ class PathOwnershipRegistryTest(unittest.TestCase):
 
     def test_product_configuration_fact_owners_are_precise_control_plane(self):
         paths = {
-            "config/acceptance/evolution_binding.v1.json",
             "config/frontend/candidate_contract_receipt_v1.schema.json",
             "config/p1_payment_request_capability_contract_v1.json",
             "config/product_menu_contract_v1.json",

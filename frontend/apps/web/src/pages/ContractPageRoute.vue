@@ -7,7 +7,7 @@
   >
     <ProductFormLoadingSkeleton loading-label="正在载入业务页面" />
   </section>
-  <section v-else-if="errorMessage" class="contract-page-route__error" data-state="error">
+  <section v-else-if="errorMessage" data-state="error">
     <ScErrorState title="业务页面加载失败" :description="errorMessage">
       <template #actions>
         <ScButton @click="reload">重新加载页面</ScButton>
@@ -117,9 +117,3 @@ watch(
   { immediate: true },
 );
 </script>
-
-<style scoped>
-.contract-page-route__error {
-  max-width: 640px;
-}
-</style>

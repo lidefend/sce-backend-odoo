@@ -64,7 +64,17 @@ scene_key
 精确后端规划还把前端旧文件删除误判为后端运行态删除。已把 focused 阻断条件收紧为
 仅后端删除路径，并增加回归测试，避免无关前端删除迫使后端扩大到完整模块集。
 后端规划测试 94 项通过；修复后的受影响迭代回执为
-`.runtime/frontend-dev-validation/executions/20261208T162020Z-695913-12242319/receipt.json`。
+`.runtime/frontend-dev-validation/executions/20261208T164929Z-1031462-95476490/receipt.json`。
+
+主线同步后的浏览器回归暴露两个验证缺口：dialog 调用方重新传入了会覆盖 primitive
+`open/closed` 状态的 `data-state="interactive"`，以及渲染详情 harness 缺少当前
+`one2manyColumnInputValue` adapter 方法。已分别移除状态覆盖并补齐 harness 契约；
+确认框浏览器测试 21 项断言已恢复通过。
+
+主线已从 `cea1d429` 重放到当前分支基线，使用受管 branch sync 生成恢复 bundle，并将
+本轮起始基线更新为重放后的前序责任提交 `b8042873`。最终受影响迭代通过 37 个目标，
+当前构建指纹为
+`b61306a4febe7c3e82b2ac66b54660f310b56da54941380b2890932e730e7cb9`。
 
 ## 未执行
 
