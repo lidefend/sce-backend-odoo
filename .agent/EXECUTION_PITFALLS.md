@@ -1004,3 +1004,11 @@
 - 必须：Writable related child guards must accept a same-owner many2one write while the target draft remains editable, and must continue rejecting cross-version or cross-company transfers.
 - 验证：make verify.business_role.orm with the role parent related-write test passing through the real related inverse.
 - 来源：PR #1164 main 7bfa94e60; Practice role save returned 403 and ORM test_role_parent_write_routes_only_controlled_draft_fields failed at business.role.capability.write version_id guard.
+
+### PIT-124 — Release gate references require an available fact fallback
+
+- 现象：In user mode, nav_meta could omit platform_release_gate while edition_runtime.diagnostics still held the real gate; final projection then emitted a compact reference with zero snapshot_id and empty product/version.
+- 根因：The final response projection derived the summary only from nav_meta but unconditionally rewrote the diagnostic carrier, without selecting the available diagnostic gate fact or refusing an empty reference.
+- 必须：Resolve the release-gate summary from nav_meta first, then edition_runtime.diagnostics; write the same summary to nav_meta and the compact diagnostic reference only when a non-empty fact exists; never fabricate an empty reference.
+- 验证：test_release_gate_falls_back_to_diagnostics_for_platform_minimum, test_release_gate_reference_is_not_fabricated_without_a_fact, navigation delivery and release preview unit/ORM checks, plus local.clean runtime preview versus direct system.init navigation.
+- 来源：PR #1173 review at 9551cb203d2600bb7ac409aa8537140003d413fa; addons/smart_core/core/system_init_payload_builder.py and addons/smart_core/handlers/system_init.py conditional publication path.

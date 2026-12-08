@@ -577,6 +577,84 @@ class TestSystemInitPayloadBuilderSemantics(unittest.TestCase):
         self.assertEqual(edition_runtime_source, original_edition_runtime)
         self.assertEqual(navigation_source, original_navigation)
 
+    def test_release_gate_falls_back_to_diagnostics_for_platform_minimum(self):
+        diagnostic_gate = {
+            "snapshot_id": 24,
+            "version": "release-v24",
+            "product_key": "construction.standard",
+            "page_count": 12,
+            "total_page_count": 12,
+            "applied": True,
+            "reason": "OK",
+            "fingerprint": "d" * 64,
+        }
+        edition_runtime_source = {
+            "effective": {"product_key": "construction.standard"},
+            "diagnostics": {"platform_release_gate": diagnostic_gate},
+        }
+        original_edition_runtime = deepcopy(edition_runtime_source)
+        data = {
+            "capability_groups": [],
+            "nav_meta": {
+                "nav_source": "platform_minimum_surface",
+                "platform_minimum_surface": True,
+            },
+            "edition_runtime": edition_runtime_source,
+            "navigation": {"meta": {}},
+        }
+
+        result = target.SystemInitPayloadBuilder.project_user_response_surface(
+            data,
+            contract_mode="user",
+        )
+
+        expected_summary = {
+            "source": "",
+            "applied": True,
+            "reason": "OK",
+            "product_key": "construction.standard",
+            "snapshot_id": 24,
+            "version": "release-v24",
+            "page_count": 12,
+            "total_page_count": 12,
+            "fingerprint": "d" * 64,
+        }
+        self.assertEqual(result["nav_meta"]["platform_release_gate"], expected_summary)
+        self.assertEqual(
+            result["edition_runtime"]["diagnostics"]["platform_release_gate"],
+            {
+                "source": "system_init.nav_meta.platform_release_gate",
+                "product_key": "construction.standard",
+                "snapshot_id": 24,
+                "version": "release-v24",
+            },
+        )
+        self.assertEqual(edition_runtime_source, original_edition_runtime)
+
+    def test_release_gate_reference_is_not_fabricated_without_a_fact(self):
+        data = {
+            "capability_groups": [],
+            "nav_meta": {
+                "nav_source": "platform_minimum_surface",
+                "platform_minimum_surface": True,
+            },
+            "edition_runtime": {
+                "diagnostics": {"platform_release_gate": {}},
+            },
+            "navigation": {"meta": {}},
+        }
+
+        result = target.SystemInitPayloadBuilder.project_user_response_surface(
+            data,
+            contract_mode="user",
+        )
+
+        self.assertNotIn("platform_release_gate", result["nav_meta"])
+        self.assertEqual(
+            result["edition_runtime"]["diagnostics"]["platform_release_gate"],
+            {},
+        )
+
     def test_build_startup_surface_exposes_scenes_by_explicit_with_token(self):
         payload = target.SystemInitPayloadBuilder.build_startup_surface(
             {

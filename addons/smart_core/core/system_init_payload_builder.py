@@ -734,12 +734,30 @@ class SystemInitPayloadBuilder:
             )
 
         nav_meta = deepcopy(data.get("nav_meta")) if isinstance(data.get("nav_meta"), dict) else {}
-        release_summary = build_platform_release_gate_summary(
-            nav_meta.get("platform_release_gate")
-            if isinstance(nav_meta.get("platform_release_gate"), dict)
+        edition_runtime = (
+            deepcopy(data.get("edition_runtime"))
+            if isinstance(data.get("edition_runtime"), dict)
             else {}
         )
-        if "platform_release_gate" in nav_meta:
+        diagnostics = edition_runtime.get("diagnostics")
+        navigation_release_gate = nav_meta.get("platform_release_gate")
+        diagnostic_release_gate = (
+            diagnostics.get("platform_release_gate")
+            if isinstance(diagnostics, dict)
+            else {}
+        )
+        release_gate_fact = (
+            navigation_release_gate
+            if isinstance(navigation_release_gate, dict) and navigation_release_gate
+            else diagnostic_release_gate
+            if isinstance(diagnostic_release_gate, dict) and diagnostic_release_gate
+            else {}
+        )
+        has_release_gate_fact = (
+            isinstance(release_gate_fact, dict) and bool(release_gate_fact)
+        )
+        release_summary = build_platform_release_gate_summary(release_gate_fact)
+        if has_release_gate_fact:
             nav_meta["platform_release_gate"] = release_summary
         data["nav_meta"] = nav_meta
 
@@ -766,14 +784,10 @@ class SystemInitPayloadBuilder:
         if navigation:
             data["navigation"] = navigation
 
-        edition_runtime = (
-            deepcopy(data.get("edition_runtime"))
-            if isinstance(data.get("edition_runtime"), dict)
-            else {}
-        )
-        diagnostics = edition_runtime.get("diagnostics")
-        if isinstance(diagnostics, dict) and isinstance(
-            diagnostics.get("platform_release_gate"), dict
+        if (
+            has_release_gate_fact
+            and isinstance(diagnostics, dict)
+            and isinstance(diagnostics.get("platform_release_gate"), dict)
         ):
             diagnostics["platform_release_gate"] = build_platform_release_gate_reference(
                 release_summary

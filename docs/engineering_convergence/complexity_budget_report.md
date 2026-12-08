@@ -155,6 +155,7 @@ Generated from repository source files. This report is informational during the 
 | 1218 | Python source | `addons/smart_construction_core/tests/test_role_surface_project_member.py` |
 | 1218 | Python source | `scripts/ops/daily_candidate_clone_upgrade_executor.py` |
 | 1217 | Vue source | `frontend/apps/web/src/views/MenuConfigView.vue` |
+| 1216 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
 | 1209 | JavaScript source | `scripts/verify/local_dev_workspace_feedback.mjs` |
 | 1208 | Python source | `scripts/ops/daily_candidate_data_sentinel.py` |
 | 1207 | Python source | `addons/smart_construction_core/models/core/payment_execution.py` |
@@ -173,7 +174,6 @@ Generated from repository source files. This report is informational during the 
 | 1145 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1145 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
 | 1144 | Python source | `addons/smart_core/handlers/execute_button.py` |
-| 1138 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
 | 1134 | Python source | `addons/smart_core/handlers/ui_contract_v2_projection.py` |
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
@@ -237,6 +237,7 @@ Generated from repository source files. This report is informational during the 
 | 874 | Python source | `scripts/audit/p1_core_scene_ownership_audit.py` |
 | 870 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |
+| 862 | Python source | `addons/smart_core/core/system_init_payload_builder.py` |
 | 862 | Python source | `scripts/release/release_candidate.py` |
 | 859 | JavaScript source | `scripts/verify/record_relation_roundtrip_acceptance.js` |
 | 858 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
@@ -244,7 +245,6 @@ Generated from repository source files. This report is informational during the 
 | 854 | Python source | `scripts/ops/test_daily_runtime_duty_operator_grant.py` |
 | 849 | Python source | `scripts/verify/guard_registry_audit.py` |
 | 849 | Python source | `scripts/verify/test_system_performance_baseline.py` |
-| 848 | Python source | `addons/smart_core/core/system_init_payload_builder.py` |
 | 847 | Python source | `scripts/ops/r10_performance_ab_lifecycle.py` |
 | 847 | Python source | `scripts/ops/registry_audit/registry_export.py` |
 | 845 | Python source | `scripts/release/test_production_admin_identity_baseline.py` |

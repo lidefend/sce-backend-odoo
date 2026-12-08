@@ -17,6 +17,7 @@
   "scripts/verify/frontend_dev_incremental.py",
   "scripts/verify/test_frontend_dev_incremental.py",
   "config/ci/backend_module_runtime_weights_v1.json",
+  ".agent/EXECUTION_PITFALLS.md",
   "docs/engineering_convergence/complexity_budget_report.md",
   "docs/engineering_convergence/split_plan_queue.md",
     "docs/ops/iterations/contract_governance_reduction_01_20261208.md"
@@ -85,7 +86,8 @@
       "inputs": [
         "addons/smart_core/handlers/system_init.py",
         "addons/smart_core/delivery/release_runtime_user_probe_service.py",
-      "addons/smart_core/core/platform_release_gate_summary.py",
+        "addons/smart_core/core/system_init_payload_builder.py",
+        "addons/smart_core/core/platform_release_gate_summary.py",
         "addons/smart_core/tests/test_release_runtime_user_preview.py"
       ],
       "kind": "offline"
@@ -94,6 +96,7 @@
       "target": "verify.p0.user_navigation_preview.orm",
       "inputs": [
         "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+        "addons/smart_core/core/system_init_payload_builder.py",
         "addons/smart_core/core/platform_release_gate_summary.py",
         "addons/smart_core/tests/test_release_runtime_user_preview.py"
       ],
@@ -115,10 +118,8 @@
       "kind": "offline"
     }
   },
-  "blockers": [
-    "verify.p0.user_navigation_preview.runtime is not_run on the current local demo database: the existing installation requires an owner-authorized identity-fact migration before the current schema can load; no migration was performed."
-  ],
-  "next_exact_step": "Commit the focused reduction, push the governed branch, create a PR, and read exact-head CI.",
+  "blockers": [],
+  "next_exact_step": "Commit the release-gate fallback fix, push PR #1173, and read exact-head CI.",
   "id": "CONTRACT-REDUCTION-01-20261208",
   "branch": "fix/contract-governance-reduction-01-20261208",
   "status": "verification_pending",

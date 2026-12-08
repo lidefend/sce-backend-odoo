@@ -104,3 +104,57 @@ database release gate loaded by the production `_load_platform_release_gate` pat
 
 Commit and publish the focused P0 candidate as a PR. Local results do not establish
 exact-head PR integration; independent review and required remote CI remain pending.
+
+## Review remediation: release-gate fact fallback
+
+Independent review of PR #1173 found one P2 projection-integrity defect. In
+`contract_mode=user`, `nav_meta.platform_release_gate` can be absent in
+platform-minimum mode while `edition_runtime.diagnostics.platform_release_gate`
+still contains the real release fact. The previous projection read only
+`nav_meta`, then replaced the real diagnostic object with a compact reference
+whose snapshot identity was empty.
+
+The final projection now selects one complete fact in priority order:
+
+1. `nav_meta.platform_release_gate`;
+2. `edition_runtime.diagnostics.platform_release_gate`;
+3. no gate fact, in which case no summary or reference is fabricated.
+
+When a fact exists, the same nine-field summary is written to `nav_meta` and the
+Edition diagnostic becomes a reference to that summary. Regression coverage adds:
+
+- `test_release_gate_falls_back_to_diagnostics_for_platform_minimum`;
+- `test_release_gate_reference_is_not_fabricated_without_a_fact`.
+
+The defect is recorded as `PIT-124`.
+
+### Review-fix validation
+
+| Check | Result |
+| --- | --- |
+| startup payload semantics | 33 tests passed |
+| navigation delivery family | 222 tests passed |
+| capability catalog family | 28 tests passed |
+| release preview unit family | 24 tests passed |
+| release preview ORM family | 7 tests passed |
+| current-schema runtime preview | passed on `sc-local-clean/sc_clean` |
+
+The current-schema runtime probe used active `base.user_admin`, product
+`construction.standard`, and the existing `ReleaseRuntimeUserPreviewService`.
+It proved:
+
+- preview status `pass`;
+- snapshot id `1`, version `system-baseline-3fd3aab97296`, fingerprint and page
+  counts present;
+- preview tree exactly equals direct target-user `system.init.navigation.nav`;
+- four navigation nodes / two leaves.
+
+Evidence:
+
+- `.runtime/agent-runs/CONTRACT-REDUCTION-01-20261208/logs/runtime_preview_local_clean.review-fix.log`
+- `.runtime/contract-reduction-01/system-init-after-review-fix.compact.json`
+
+The stale demo database migration remains intentionally unexecuted. It is no
+longer a coverage blocker because the same release-preview consumer and direct
+`system.init` path were verified against the current-schema disposable
+`local.clean` environment.
