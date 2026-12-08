@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "e846303c95755fafa90fd0dea13f698bf3fdb8c1",
+  "baseline_sha": "931c0b08d065554192223f156aa1e15d2e85bd96",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/CONTRACT-GOVERNANCE-01-20261208.yaml",
@@ -44,13 +44,35 @@
         "scripts/verify/test_agent_run_context.py"
       ],
       "kind": "offline"
+    },
+    "docs": {
+      "target": "verify.docs.all",
+      "inputs": [
+        "docs/audit/contract_governance_01/",
+        "docs/ops/iterations/contract_governance_01_20261208.md",
+        "make/dev_test.mk",
+        "scripts/verify/docs_inventory.py",
+        "scripts/verify/test_docs_links.py",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/docs_temp_guard.py",
+        "scripts/verify/identity_architecture_audit_guard.py",
+        "scripts/verify/test_identity_architecture_audit_guard.py",
+        "scripts/verify/docs_contract_sync.py",
+        "scripts/verify/test_product_boundary_catalog_guard.py",
+        "scripts/verify/product_boundary_catalog_guard.py",
+        "scripts/audit/native_scene_inventory.py",
+        "scripts/audit/test_native_scene_inventory.py"
+      ],
+      "kind": "offline"
     }
   },
-  "blockers": [],
-  "next_exact_step": "Trace CG-01 through CG-06 from current mainline entry points and locate the matching user-provided system.init payload before producing audit matrices.",
+  "blockers": [
+    "The matching current system.init payload is not present in the shared filesystem; sample-dependent metrics remain owner_reported."
+  ],
+  "next_exact_step": "Obtain the matching current system.init artifact, revalidate sample-dependent metrics, then submit the first-batch audit for independent review.",
   "id": "CONTRACT-GOVERNANCE-01-20261208",
   "branch": "audit/CONTRACT-GOVERNANCE-01-20261208",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/CONTRACT-GOVERNANCE-01-20261208.yaml",
   "record": "docs/ops/iterations/contract_governance_01_20261208.md"
 }
