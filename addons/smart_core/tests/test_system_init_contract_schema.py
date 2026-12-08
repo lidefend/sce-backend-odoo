@@ -161,6 +161,30 @@ class TestSystemInitContractSchema(unittest.TestCase):
         payload["startup_inspect"] = {"scene_governance": {}}
         self.assertEqual(self.validate(payload, build_mode="debug"), [])
 
+    def test_debug_and_hud_mode_fixture_is_valid(self):
+        payload = base_payload()
+        payload.update({
+            "contract_mode": "hud",
+            "hud": {"trace_id": "trace"},
+            "scene_diagnostics": {},
+            "scene_channel_selector": "env",
+            "scene_channel_source_ref": "SCENE_CHANNEL",
+            "startup_inspect": {"scene_governance": {}},
+        })
+        self.assertEqual(
+            self.validate(payload, contract_mode="hud", build_mode="debug"),
+            [],
+        )
+
+    def test_debug_and_hud_mode_still_requires_hud_carriers(self):
+        payload = base_payload()
+        payload.update({
+            "contract_mode": "hud",
+            "startup_inspect": {"scene_governance": {}},
+        })
+        errors = self.validate(payload, contract_mode="hud", build_mode="debug")
+        self.assertTrue(any("$.hud" in error for error in errors), errors)
+
     def test_preload_requires_workspace_home(self):
         errors = self.validate(base_payload(), build_mode="preload", include_workspace_home=True)
         self.assertTrue(any("workspace_home is required" in error for error in errors), errors)

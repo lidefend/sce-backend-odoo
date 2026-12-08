@@ -137,6 +137,90 @@ def client_boundary_errors(schema: dict, root: Path = ROOT) -> list[str]:
             errors.append(f"{field} is {category} but has no declared client consumer")
         if category in {"startup", "on_demand"} and field in backend_only:
             errors.append(f"{field} is {category} and cannot be backend-only")
+    session_path = root / SESSION_PATH.relative_to(ROOT)
+    if session_path.is_file():
+        errors.extend(
+            backend_only_session_errors(schema, session_path.read_text(encoding="utf-8"))
+        )
+    return errors
+
+
+def backend_only_session_errors(schema: dict, session_text: str) -> list[str]:
+    errors: list[str] = []
+    backend_only = schema.get("x-sce-backend-only-dispositions") or {}
+    for field in sorted(backend_only):
+        if re.search(rf"\bresult\.{re.escape(field)}\b", session_text):
+            errors.append(
+                f"{field} is declared backend-only but Session reads result.{field}"
+            )
+        cast_pattern = (
+            rf"result\s+as\s+AppInitResponse\s*&[^\n]*\b{re.escape(field)}\?:"
+        )
+        if re.search(cast_pattern, session_text):
+            errors.append(
+                f"{field} is declared backend-only but Session declares a client cast for it"
+            )
+    return errors
+
+
+def json_schema_mode_rules(schema: dict) -> tuple[dict[str, dict[str, list[str]]], list[str]]:
+    errors: list[str] = []
+    rules: dict[str, dict[str, list[str]]] = {}
+    for index, row in enumerate(schema.get("allOf") or []):
+        if not isinstance(row, dict) or set(row) != {"if", "then"}:
+            errors.append(f"allOf[{index}] must contain exactly if/then")
+            continue
+        condition = row.get("if") or {}
+        properties = condition.get("properties") or {}
+        mode_rule = properties.get("contract_mode") or {}
+        mode = mode_rule.get("const")
+        if not isinstance(mode, str) or mode in rules:
+            errors.append(f"allOf[{index}] has an invalid or duplicate contract_mode")
+            continue
+        consequence = row.get("then") or {}
+        if not isinstance(consequence, dict):
+            errors.append(f"allOf[{index}].then must be an object")
+            continue
+        required = list(consequence.get("required") or [])
+        forbidden: list[str] = []
+        for item in consequence.get("allOf") or []:
+            negative = item.get("not") if isinstance(item, dict) else None
+            if not isinstance(negative, dict) or not isinstance(negative.get("required"), list):
+                errors.append(f"allOf[{index}] contains an unsupported then condition")
+                continue
+            forbidden.extend(str(field) for field in negative["required"])
+        if set(consequence) - {"required", "allOf"}:
+            errors.append(f"allOf[{index}].then contains unsupported keys")
+        rules[mode] = {
+            "required": sorted(str(field) for field in required),
+            "forbidden": sorted(forbidden),
+        }
+    return rules, errors
+
+
+def mode_rule_errors(schema: dict) -> list[str]:
+    json_rules, errors = json_schema_mode_rules(schema)
+    declared = schema.get("x-sce-contract-modes") or {}
+    normalized_declared = {
+        str(mode): {
+            "required": sorted(str(field) for field in (rule.get("required") or [])),
+            "forbidden": sorted(str(field) for field in (rule.get("forbidden") or [])),
+        }
+        for mode, rule in declared.items()
+        if isinstance(rule, dict)
+    }
+    if set(normalized_declared) != set(json_rules):
+        errors.append(
+            "contract mode declarations differ between JSON Schema allOf and "
+            f"x-sce-contract-modes: schema={sorted(json_rules)} "
+            f"declared={sorted(normalized_declared)}"
+        )
+    for mode in sorted(set(json_rules) & set(normalized_declared)):
+        if json_rules[mode] != normalized_declared[mode]:
+            errors.append(
+                f"contract mode {mode} differs between JSON Schema allOf and "
+                "x-sce-contract-modes"
+            )
     return errors
 
 
@@ -210,6 +294,7 @@ def collect_errors(root: Path = ROOT) -> list[str]:
     if scenario_nav.get("type") != "array":
         errors.append("scenario_surface.nav must remain an array")
     errors.extend(client_boundary_errors(schema, root))
+    errors.extend(mode_rule_errors(schema))
 
     decoder = decoder_path.read_text(encoding="utf-8")
     for required_text in (
@@ -258,6 +343,18 @@ def collect_errors(root: Path = ROOT) -> list[str]:
             actual = generated_path.read_text(encoding="utf-8") if generated_path.exists() else ""
             if actual != expected:
                 errors.append(f"generated SystemInit contract is stale: {relative}")
+    generated_ts = (
+        root / "frontend/packages/schema/src/systemInitContract.generated.ts"
+    ).read_text(encoding="utf-8")
+    for governance_field in (
+        "clientLifecycle",
+        "clientConsumers",
+        "backendOnlyDispositions",
+    ):
+        if governance_field in generated_ts:
+            errors.append(
+                f"governance-only {governance_field} must not enter the browser runtime constant"
+            )
     return errors
 
 

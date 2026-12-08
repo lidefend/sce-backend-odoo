@@ -110,6 +110,21 @@ test('accepts complete HUD carriers', () => {
   assert.equal(decodeSystemInitResponse(payload).contract_mode, 'hud');
 });
 
+test('accepts combined HUD and debug carriers', () => {
+  const payload = {
+    ...basePayload(),
+    contract_mode: 'hud',
+    hud: { trace_id: 'trace' },
+    scene_diagnostics: {},
+    scene_channel_selector: 'env',
+    scene_channel_source_ref: 'SCENE_CHANNEL',
+    startup_inspect: { scene_governance: {} },
+  };
+  const result = decodeSystemInitResponse(payload);
+  assert.equal(result.contract_mode, 'hud');
+  assert.deepEqual(result.startup_inspect?.scene_governance, {});
+});
+
 test('requires debug scene governance at its declared nested path', () => {
   const payload = { ...basePayload(), startup_inspect: {} };
   assertGap(() => decodeSystemInitResponse(payload));

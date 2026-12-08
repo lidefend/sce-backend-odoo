@@ -55,6 +55,16 @@ The existing `verify.system_init.contract.schema.guard` checks:
 Focused validation:
 
 - `verify.system_init.contract.schema.guard`: 22 tests passed.
-- `verify.frontend.system_init.contract.unit`: 12 tests passed.
+- `verify.frontend.system_init.contract.unit`: 13 tests passed.
 - `verify.frontend.typecheck.strict`: passed.
 - `scripts/ci/test_backend_suite_plan.py`: 95 tests passed.
+
+The follow-up mode-condition hardening raises the SystemInit guard to 26 tests
+and verifies:
+
+- JSON Schema `allOf` contract-mode rules exactly match
+  `x-sce-contract-modes`;
+- backend-only fields do not gain an undeclared Session read or cast;
+- Debug and HUD mode carriers can coexist;
+- Debug+HUD still fails when required HUD carriers are absent;
+- governance-only consumer metadata is absent from the browser runtime constant.

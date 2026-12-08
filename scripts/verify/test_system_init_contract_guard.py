@@ -58,6 +58,21 @@ export interface AppInitResponse {
         errors = guard.client_boundary_errors(schema)
         self.assertTrue(any("cannot be boot-required" in error for error in errors), errors)
 
+    def test_backend_only_fields_cannot_gain_an_undeclared_session_read(self):
+        schema = self.schema()
+        errors = guard.backend_only_session_errors(
+            schema,
+            "const value = result.intents; const cast = result.edition_runtime;",
+        )
+        self.assertTrue(any("backend-only but Session reads result.intents" in error for error in errors), errors)
+        self.assertTrue(any("edition_runtime" in error for error in errors), errors)
+
+    def test_json_schema_and_declared_mode_rules_must_match(self):
+        schema = copy.deepcopy(self.schema())
+        schema["x-sce-contract-modes"]["user"]["forbidden"].append("feature_flags")
+        errors = guard.mode_rule_errors(schema)
+        self.assertTrue(any("contract mode user differs" in error for error in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()
