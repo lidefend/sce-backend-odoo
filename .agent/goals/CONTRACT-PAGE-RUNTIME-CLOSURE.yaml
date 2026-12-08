@@ -1,0 +1,36 @@
+schema_version: 1
+goal:
+  id: CONTRACT-PAGE-RUNTIME-CLOSURE
+  title: Close Contract V2 page value projection and collection consumption
+  status: active
+  implementation_authorized: true
+  formal_product_layer: P0
+  layer_target: Contract V2 relation values and product-page renderer selection
+  module:
+    - smart_core
+    - frontend
+  standard_vs_user_specific: platform
+  objective: >-
+    Project every Many2one value in Contract V2 mainData as an authoritative
+    identity/display-name pair, and make the Scene product route consume the
+    collection Contract V2 directly through ActionView without entering the
+    legacy ActionViewShell session branch.
+  why_here: >-
+    Both defects are in the shared Contract V2 producer/consumer boundary.
+  why_not_elsewhere:
+    - Industry modules must not patch relation labels or page renderer choice.
+    - Native ACL and business models are unchanged.
+  blast_radius: >-
+    Contract V2 relation value projection and `/p/:sceneKey` collection renderer
+    selection. No permission, schema, persistence or native view change.
+  exclusions:
+    - ACL or record-rule changes
+    - new Scene mappings
+    - business model changes
+    - deployment
+  acceptance:
+    - Scalar Many2one values in mainData are projected to [id, displayName].
+    - Product collection pages render ActionView directly from Contract V2.
+    - Existing collection route guards reflect the single consumer path.
+  run: .agent/runs/CONTRACT-PAGE-RUNTIME-CLOSURE/run.json
+  record: docs/ops/iterations/contract_page_runtime_closure.md

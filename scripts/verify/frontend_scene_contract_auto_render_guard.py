@@ -31,7 +31,7 @@ def main() -> int:
         "loadSceneContractV2(",
         "providePageContractBootstrap(",
         "resolvePageContractRenderKind(",
-        "<ActionViewShell",
+        "<ActionView",
         "<ContractFormPage",
     ]
     scene_forbidden_tokens = [
