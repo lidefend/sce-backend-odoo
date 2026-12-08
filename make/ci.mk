@@ -2032,6 +2032,21 @@ verify.configuration.database_facts: guard.prod.forbid
 verify.ci.precise_selection.unit: guard.prod.forbid
 	@PYTHONPATH=scripts/ci python3 -m unittest scripts/ci/test_backend_iteration_lanes.py scripts/ci/test_backend_suite_plan.py scripts/ci/test_ci_risk_classifier.py scripts/ci/test_contract_mechanism_impact.py scripts/ci/test_ci_risk_workflow_contract.py
 
+BACKEND_PLAN_BASE ?= $(shell git merge-base origin/main HEAD)
+BACKEND_PLAN_HEAD ?= $(shell git rev-parse HEAD)
+BACKEND_PLAN_SUITE ?= product
+
+.PHONY: verify.ci.backend_plan.exact
+verify.ci.backend_plan.exact: guard.prod.forbid
+	@plan_dir="$$(mktemp -d)"; trap 'rm -rf "$$plan_dir"' EXIT; \
+	python3 scripts/ci/backend_suite_plan.py \
+	  --base "$(BACKEND_PLAN_BASE)" \
+	  --head "$(BACKEND_PLAN_HEAD)" \
+	  --suite "$(BACKEND_PLAN_SUITE)" \
+	  --output "$$plan_dir/backend-plan.json" \
+	  --focused \
+	  --discover-receipts
+
 # Explicit generation-baseline rebuild after removing product-specific overlays.
 # This is not a prerequisite for unchanged-mechanism configuration iterations.
 .PHONY: verify.contract.generation.baseline.unit verify.contract.generation.baseline.installed verify.contract.generation.baseline

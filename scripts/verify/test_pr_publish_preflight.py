@@ -115,6 +115,15 @@ pr.create: pr.publish.preflight
         self.assertIn(reuse, recipe)
         self.assertLess(recipe.index(reuse), recipe.index("ci.local.iteration"))
 
+    def test_backend_candidate_replays_the_exact_focused_plan_before_publish(self):
+        makefile = (ROOT / "make" / "codex.mk").read_text(encoding="utf-8")
+        block = re.search(r"(?m)^pr\.publish\.preflight:[^\n]*\n(?:\t[^\n]*\n)+", makefile)
+        self.assertIsNotNone(block)
+        recipe = block.group()
+        self.assertIn("verify.ci.backend_plan.exact", recipe)
+        self.assertIn("PR_BACKEND_PLAN_BASE", recipe)
+        self.assertIn("PR_BACKEND_PLAN_HEAD", recipe)
+
     def test_stacked_pr_retarget_is_exact_and_readback_bound(self):
         makefile = (ROOT / "make" / "codex.mk").read_text(encoding="utf-8")
         block = re.search(r"(?m)^pr\.retarget:[^\n]*\n(?:\t[^\n]*\n)+", makefile)

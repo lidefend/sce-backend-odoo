@@ -43,3 +43,6 @@ record 路由若未声明 Scene，只继承当前已准入路由的 Scene，不�
 远端精准选测同时登记 `execute_button` 和 `navigation_entry_target` 的运行输入，
 分别由 `TestExecuteButtonServerActionBoundaries` 与
 `TestNavigationEntryTarget` 承接，避免 planner 因新增身份字段再次出现选测缺口。
+`pr.publish.preflight` 对含后端路径的候选自动回放
+`verify.ci.backend_plan.exact`，使真实 diff 的 planner 结果成为发布前置条件，
+不再依赖执行者记得单独运行静态选测单测。
