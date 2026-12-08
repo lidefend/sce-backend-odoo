@@ -326,7 +326,7 @@ export function actionResponseNavQuery(
     view_id: payload.view_id || rawAction.view_id || refs.view_id,
     domain_raw: payload.domain_raw || rawAction.domain_raw || refs.domain_raw,
     context_raw: payload.context_raw || rawAction.context_raw || refs.context_raw,
-    scene_key: String(options.sceneKey || '').trim() || undefined,
+    scene_key: String(entryTarget.scene_key || options.sceneKey || '').trim() || undefined,
     ...(extra || {}),
   });
 }

@@ -68,6 +68,7 @@ const crossModelResult = {
   entry_target: {
     type: 'compatibility',
     route: '/f/x.target/new',
+    scene_key: 'entry.runtime.menu_627_action_626',
     presentation: {
       title: 'Create target settlement',
       title_authority: 'odoo_action_result',
@@ -88,7 +89,7 @@ assert.equal(crossModelQuery.hud, '1', 'shell diagnostics may cross a model boun
 assert.equal(crossModelQuery.action_id, 626, 'backend target action replaces the source action');
 assert.equal(crossModelQuery.menu_id, 627, 'backend target menu replaces the source menu');
 assert.equal(crossModelQuery.context_raw, crossModelResult.context_raw, 'backend target context stays authoritative and opaque');
-assert.equal(crossModelQuery.scene_key, 'config.enterprise_initialization', 'path-owned Scene identity survives action response navigation');
+assert.equal(crossModelQuery.scene_key, 'entry.runtime.menu_627_action_626', 'the returned native target provides the Scene identity');
 for (const key of [
   'search',
   'field_filter',
@@ -187,7 +188,7 @@ const pushedQuery = pushed.query as Record<string, unknown>;
 assert.equal(pushedQuery.action_id, 626, 'the real navigation route uses the target action');
 assert.equal(pushedQuery.menu_id, 627, 'the real navigation route uses the target menu');
 assert.equal(pushedQuery.context_raw, crossModelResult.context_raw, 'the real navigation route preserves backend context');
-assert.equal(pushedQuery.scene_key, 'config.enterprise_initialization', 'the real navigation route preserves the source Scene identity');
+assert.equal(pushedQuery.scene_key, 'entry.runtime.menu_627_action_626', 'the real navigation route preserves the returned native target Scene identity');
 assert.equal(pushedQuery.entry_title, undefined, 'the normalized target does not carry a presentation title');
 
 const targetPageIdentity = resolveProductPageIdentity(buildContractFormPageIdentity({

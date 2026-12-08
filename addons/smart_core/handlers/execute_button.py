@@ -23,6 +23,7 @@ from ..core.page_block_action_contract import build_action_feedback_from_result
 from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from ..core.request_params import parse_bool
 from ..core.native_operation_proxy import NativeOperationProxy
+from ..delivery.scene_shell_compiler import native_delegate_scene_key
 from odoo.exceptions import AccessError, UserError
 from odoo import fields
 import logging
@@ -309,7 +310,6 @@ class ExecuteButtonHandler(BaseIntentHandler):
             raise AccessError(str(status.get("reasonCode") or "ACTION_STATUS_NOT_AUTHORIZED"))
         return {
             **rule,
-            "_validated_scene_key": scene_key,
             "_validated_work_item_access_mode": work_access_mode,
         }
 
@@ -538,7 +538,6 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     button,
                     model=model,
                     res_ids=res_ids,
-                    scene_key=str(authorized_rule.get("_validated_scene_key") or ""),
                 )
                 if server_action_result is not None:
                     return server_action_result
@@ -608,7 +607,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     result,
                     source_model=model,
                     source_record_id=res_ids[0],
-                    scene_key=str(authorized_rule.get("_validated_scene_key") or ""),
+                    scene_key=_native_action_scene_key(result),
                 ) or result
                 _enrich_payload_with_action_navigation(payload, normalized_action)
                 payload["raw_action"] = normalized_action
@@ -659,7 +658,6 @@ class ExecuteButtonHandler(BaseIntentHandler):
         *,
         model: str,
         res_ids: List[int],
-        scene_key: str = "",
     ):
         server_action_id = button.get("server_action_id") or button.get("serverActionId")
         xml_id = str(button.get("xml_id") or button.get("xmlId") or button.get("name") or "").strip()
@@ -712,7 +710,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 result,
                 source_model=model,
                 source_record_id=res_ids[0] if res_ids else None,
-                scene_key=scene_key,
+                scene_key=_native_action_scene_key(result),
             ) or result
             _enrich_payload_with_action_navigation(payload, normalized_action)
             payload["raw_action"] = normalized_action
@@ -790,7 +788,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             raw_action,
             source_model=model,
             source_record_id=res_ids[0] if res_ids else None,
-            scene_key=str(rule.get("_validated_scene_key") or ""),
+            scene_key=_native_action_scene_key(raw_action),
         ) or raw_action
         payload = {
             "type": "refresh",
@@ -962,6 +960,16 @@ def _positive_int(value) -> int:
     except Exception:
         return 0
     return parsed if parsed > 0 else 0
+
+
+def _native_action_scene_key(action: dict) -> str:
+    row = action if isinstance(action, dict) else {}
+    return native_delegate_scene_key(
+        menu_id=_positive_int(row.get("menu_id")),
+        action_id=_positive_int(row.get("id") or row.get("action_id")),
+        menu_xmlid=str(row.get("menu_xmlid") or "").strip(),
+        action_xmlid=str(row.get("xml_id") or row.get("action_xmlid") or "").strip(),
+    )
 
 
 def _normalized_button_type(value: Any) -> str:

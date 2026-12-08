@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e846303c95755fafa90fd0dea13f698bf3fdb8c1",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-ACTION-TARGET-SCENE-IDENTITY-02-20261208.yaml",
+    ".agent/goals/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208.yaml",
+    ".agent/runs/ENTERPRISE-ACTION-TARGET-SCENE-IDENTITY-02-20261208/run.json",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_core/tests/test_navigation_entry_target.py",
+    "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+    "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/ops/iterations/enterprise_action_target_scene_identity_02_20261208.md"
+    ,
+    "docs/ops/iterations/enterprise_button_scene_identity_01_20261208.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "native action result identity producer and consumer"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.execute_button.authority.unit verify.backend.navigation_delivery.unit verify.frontend.cross_model_action_navigation.unit verify.unified_page_contract.v2.assembler",
+      "reason": "The producer, consumer and cache pin of action-result identity change together."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The candidate must pass exact-head integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "Focused P0 contract correction."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The backend now owns the returned native action Scene identity."
+    }
+  },
+  "checks": {
+    "execute_button_authority": {
+      "target": "verify.execute_button.authority.unit",
+      "inputs": [
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py"
+      ],
+      "kind": "offline"
+    },
+    "navigation_delivery": {
+      "target": "verify.backend.navigation_delivery.unit",
+      "inputs": [
+        "addons/smart_core/tests/test_navigation_entry_target.py"
+      ],
+      "kind": "offline"
+    },
+    "frontend_navigation": {
+      "target": "verify.frontend.cross_model_action_navigation.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+        "frontend/apps/web/scripts/cross_model_action_navigation_test.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the target-identity correction, deploy, and verify enterprise information.",
+  "id": "ENTERPRISE-ACTION-TARGET-SCENE-IDENTITY-02-20261208",
+  "branch": "fix/enterprise-action-target-scene-identity-20261208",
+  "status": "active",
+  "goal": ".agent/goals/ENTERPRISE-ACTION-TARGET-SCENE-IDENTITY-02-20261208.yaml",
+  "record": "docs/ops/iterations/enterprise_action_target_scene_identity_02_20261208.md"
+}

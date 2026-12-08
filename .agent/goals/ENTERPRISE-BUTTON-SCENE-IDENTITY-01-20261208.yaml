@@ -41,7 +41,7 @@ goal:
     - scripts/verify/unified_page_contract_v2_assembler_guard.py
     - docs/ops/iterations/enterprise_button_scene_identity_01_20261208.md
   acceptance:
-    - execute_button emits the current Scene key in every entry_target
+    - execute_button derives each returned action's native-delegate Scene key in entry_target
     - form action response navigation preserves the current Scene key
     - all Action and record route hops inherit the current authorized Scene identity
     - action 965 opens the company form with the originating Scene identity

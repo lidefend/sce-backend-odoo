@@ -1,0 +1,36 @@
+schema_version: 1
+goal:
+  id: ENTERPRISE-ACTION-TARGET-SCENE-IDENTITY-02-20261208
+  title: Derive returned native Action Scene identity
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: e846303c95755fafa90fd0dea13f698bf3fdb8c1
+  formal_product_layer: P0 contract production and consumption
+  layer_target: Odoo action-result navigation identity
+  module: smart_core
+  standard_vs_user_specific: platform standard behavior
+  why_here: >
+    The returned Odoo action owns its native Action and Menu identity, so its
+    native-delegate Scene key must be derived at the backend producer.
+  why_not_elsewhere: >
+    Carrying the source Scene would satisfy syntax but violate the target
+    Action admission identity. Frontend inference would create a second owner.
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/ENTERPRISE-ACTION-TARGET-SCENE-IDENTITY-02-20261208.yaml
+    - .agent/goals/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208.yaml
+    - .agent/runs/ENTERPRISE-ACTION-TARGET-SCENE-IDENTITY-02-20261208/run.json
+    - addons/smart_core/handlers/execute_button.py
+    - addons/smart_core/handlers/ui_contract_v2.py
+    - addons/smart_core/tests/test_execute_button_server_action_boundaries.py
+    - addons/smart_core/tests/test_navigation_entry_target.py
+    - frontend/apps/web/src/pages/contractForm/actionContract.ts
+    - frontend/apps/web/scripts/cross_model_action_navigation_test.ts
+    - scripts/verify/unified_page_contract_v2_assembler_guard.py
+    - docs/ops/iterations/enterprise_action_target_scene_identity_02_20261208.md
+    - docs/ops/iterations/enterprise_button_scene_identity_01_20261208.md
+  acceptance:
+    - returned Action Scene key is derived from Action XMLID, Action ID and Menu ID
+    - frontend prefers the explicit target key over source continuity
+    - enterprise information action 965 passes Scene admission
+  next_exact_step: validate target identity producer and consumer, publish, deploy, and click enterprise information
