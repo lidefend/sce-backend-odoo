@@ -14,6 +14,10 @@ from ..services.product_default_roles import (
 
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.smart_core.core import unified_page_contract_v2_assembler
+from odoo.addons.smart_core.core.native_onchange_spec import (
+    build_native_onchange_spec,
+    onchange_native_child,
+)
 from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
@@ -161,6 +165,45 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertFalse(draft.exists())
         self.assertEqual(role.current_version_id, current_version)
         self.assertEqual(role.configuration_state, 'effective')
+
+    def test_role_draft_capability_child_onchange_uses_version_relation(self):
+        role = self._role()
+        version = self._version(role)
+        version.action_publish()
+        role.with_user(self.admin).action_new_version()
+        draft = role.draft_version_id
+        role_view = self.env.ref(
+            'smart_construction_core.view_business_role_form'
+        )
+        spec = build_native_onchange_spec(
+            role.with_user(self.admin),
+            view_id=role_view.id,
+        )
+        self.assertIn('draft_capability_line_ids', spec)
+        _, result = onchange_native_child(
+            role.with_user(self.admin),
+            {
+                'id': role.id,
+                'draft_version_id': draft.id,
+                'draft_capability_line_ids': [],
+            },
+            spec,
+            {
+                'field': 'draft_capability_line_ids',
+                'fields': ['business_surface', 'capability_key'],
+                'values': {
+                    'business_surface': '',
+                    'capability_key': 'quality.inspect',
+                },
+                'changed_fields': ['capability_key'],
+                'record_id': 0,
+            },
+            parent_id=role.id,
+        )
+        self.assertEqual(
+            result['value']['business_surface'],
+            '项目中心',
+        )
 
     def test_atomic_capability_maturity_is_derived_from_database_facts(self):
         capability_keys = (

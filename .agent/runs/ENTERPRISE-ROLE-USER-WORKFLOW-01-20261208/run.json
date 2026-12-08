@@ -11,6 +11,8 @@
     "addons/smart_construction_core/security/ir.model.access.csv",
     "addons/smart_construction_core/tests/test_business_role.py",
     "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_core/core/native_onchange_spec.py",
+    "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
     "docs/ops/iterations/enterprise_role_user_workflow_01_20261208.md",
     "scripts/ops/daily_runtime_frontend_build_align.py",
     "scripts/ops/test_daily_runtime_frontend_build_align.py"
@@ -22,8 +24,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.business_role.orm",
-      "reason": "Role model, native view and authority workflow are changed together."
+      "entrypoint": "make verify.onchange.feedback_evaluation.unit && make verify.business_role.orm",
+      "reason": "The related-x2many mechanism, role model, native view and authority workflow are changed together."
     },
     "remote_integration": {
       "status": "required",
@@ -51,16 +53,25 @@
         "addons/smart_construction_core/models/support/business_role_change.py",
         "addons/smart_construction_core/security/ir.model.access.csv",
         "addons/smart_construction_core/tests/test_business_role.py",
-        "addons/smart_construction_core/views/support/business_role_views.xml"
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_core/core/native_onchange_spec.py"
       ],
       "kind": "runtime",
       "readback": {
         "artifact": ".runtime/agent-runs/ENTERPRISE-ROLE-USER-WORKFLOW-01-20261208/business-role-readback.txt"
       }
+    },
+    "onchange_related_child": {
+      "target": "verify.onchange.feedback_evaluation.unit",
+      "inputs": [
+        "addons/smart_core/core/native_onchange_spec.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Finalize generated evidence, deploy the exact branch to Practice, and verify default-role update, custom-role creation and multi-user authorization through the real UI.",
+  "next_exact_step": "Run affected validation, publish the exact branch through protected PR, merge to main, then deploy main to Practice.",
   "id": "ENTERPRISE-ROLE-USER-WORKFLOW-01-20261208",
   "branch": "fix/enterprise-role-user-workflow-20261208",
   "status": "active",
