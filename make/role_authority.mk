@@ -240,7 +240,7 @@ verify.group_authority.sources.orm: guard.prod.forbid
 
 .PHONY: verify.business_role.orm
 verify.business_role.orm: guard.prod.forbid
-	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=business_role,role_capability_authority
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=business_role,role_capability_authority,group_authority_reconciliation
 
 .PHONY: verify.business_role.menu_scene_authority.orm
 verify.business_role.menu_scene_authority.orm: guard.prod.forbid

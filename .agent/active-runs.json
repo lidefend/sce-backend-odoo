@@ -290,6 +290,7 @@
     "fix/practice-payment-approval-closure-20261208": ".agent/runs/PRACTICE-PAYMENT-APPROVAL-CLOSURE-01-20261208/run.json",
     "fix/practice-contract-line-onchange-currency-20261208": ".agent/runs/PRACTICE-CONTRACT-LINE-ONCHANGE-CURRENCY-01-20261208/run.json",
     "fix/enterprise-role-user-workflow-20261208": ".agent/runs/ENTERPRISE-ROLE-USER-WORKFLOW-01-20261208/run.json",
-    "fix/enterprise-role-related-write-20261208": ".agent/runs/ENTERPRISE-ROLE-RELATED-WRITE-01-20261208/run.json"
+    "fix/enterprise-role-related-write-20261208": ".agent/runs/ENTERPRISE-ROLE-RELATED-WRITE-01-20261208/run.json",
+    "fix/role-authority-exact-source-recovery-20261208": ".agent/runs/ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208/run.json"
   }
 }

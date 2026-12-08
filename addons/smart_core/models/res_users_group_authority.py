@@ -3,7 +3,8 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 from ..security.group_assignment import (
     GroupAuthorityGap, apply_commands, verified_roots, replace_roles,
-    verified_sources, source_union, replace_source, apply_native_source_commands,
+    verified_sources, recorded_sources, source_union, replace_source,
+    apply_native_source_commands,
 )
 
 STATE_FIELD = 'sc_group_authority_state'
@@ -59,6 +60,35 @@ class ResUsersGroupAuthority(models.Model):
         state = user.sc_group_authority_state or {}
         groups = self.env['res.groups'].sudo().browse(state.get('roots') or []).exists()
         return verified_roots(state, user.groups_id.ids, (groups | groups.trans_implied_ids).ids)
+
+    def _sc_recover_exact_recorded_sources(self, *, lock=True):
+        """Restore tracked provenance only when recorded sources explain all groups."""
+        self.ensure_one()
+        if lock:
+            self._sc_lock_group_authority()
+        user = self.sudo()
+        state = user.sc_group_authority_state or {}
+        if state.get('status') == 'tracked':
+            return True
+        if state.get('version') != 2:
+            return False
+        try:
+            sources = recorded_sources(state)
+        except GroupAuthorityGap:
+            return False
+        if not any(name != 'native' and roots for name, roots in sources.items()):
+            return False
+        roots = source_union(sources)
+        if not roots or roots != set(state.get('roots') or []):
+            return False
+        groups = self.env['res.groups'].sudo().browse(sorted(roots)).exists()
+        if set(groups.ids) != roots:
+            return False
+        closure = set((groups | groups.trans_implied_ids).ids)
+        if closure != set(user.groups_id.ids):
+            return False
+        self._sc_store_group_authority(roots, sources=sources)
+        return (self.sudo().sc_group_authority_state or {}).get('status') == 'tracked'
 
     def _sc_replace_group_authority_source(self, source, group_ids):
         """Private service boundary: caller owns business authorization and company scope."""

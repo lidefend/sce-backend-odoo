@@ -151,6 +151,7 @@ class BusinessRoleChange(models.Model):
                 if assignment.version_id == target:
                     raise UserError(_('所选用户已采用当前角色职责，无需重复调整。'))
             try:
+                user._sc_recover_exact_recorded_sources(lock=False)
                 roots = user._sc_explicit_group_roots()
                 sources = verified_sources(user.sudo().sc_group_authority_state)
                 present = assignment._source() in sources

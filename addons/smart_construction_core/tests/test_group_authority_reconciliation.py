@@ -233,3 +233,65 @@ class TestGroupAuthorityReconciliation(BusinessTransactionCase):
         self.assertEqual(len(audit), 1)
         self.assertEqual(audit.note, note)
         self.assertEqual(set(audit.root_group_ids_json), set(roots.ids))
+
+    def test_exact_recorded_managed_sources_recover_after_invalidation(self):
+        roots = self.internal | self.role
+        self.subject._sc_store_group_authority(
+            roots.ids,
+            sources={
+                'native': self.internal.ids,
+                'business_role_assignment:test': self.role.ids,
+            },
+        )
+        self.assertEqual(
+            self.subject.sc_group_authority_state['status'],
+            'tracked',
+        )
+        self.subject._sc_store_group_authority(
+            None, 'GROUP_AUTHORITY_GROUP_DELETED'
+        )
+        self.assertEqual(
+            self.subject.sc_group_authority_state['status'],
+            'unresolved',
+        )
+
+        self.assertTrue(
+            self.subject._sc_recover_exact_recorded_sources()
+        )
+        self.assertEqual(
+            self.subject.sc_group_authority_state['status'],
+            'tracked',
+        )
+        self.assertEqual(
+            set(self.subject.sc_group_authority_state['roots']),
+            set(roots.ids),
+        )
+
+    def test_exact_source_recovery_rejects_an_unrecorded_native_group(self):
+        roots = self.internal | self.role
+        self.subject._sc_store_group_authority(
+            roots.ids,
+            sources={
+                'native': self.internal.ids,
+                'business_role_assignment:test': self.role.ids,
+            },
+        )
+        self.subject._sc_store_group_authority(
+            None, 'GROUP_AUTHORITY_GROUP_DELETED'
+        )
+        extra = self.env.ref(
+            'smart_construction_core.group_sc_role_material_user'
+        )
+        self.env.cr.execute(
+            'INSERT INTO res_groups_users_rel (gid, uid) VALUES (%s, %s)',
+            [extra.id, self.subject.id],
+        )
+        self.subject.invalidate_recordset(['groups_id'])
+
+        self.assertFalse(
+            self.subject._sc_recover_exact_recorded_sources()
+        )
+        self.assertEqual(
+            self.subject.sc_group_authority_state['status'],
+            'unresolved',
+        )

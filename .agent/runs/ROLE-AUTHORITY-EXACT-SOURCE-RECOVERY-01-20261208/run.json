@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7134a4239f59dc4c754e2d7672d7fcb93010e34b",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208.yaml",
+    ".agent/runs/ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208/run.json",
+    "addons/smart_core/models/res_users_group_authority.py",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/tests/test_group_authority_reconciliation.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "make/role_authority.mk",
+    "docs/ops/iterations/role_authority_exact_source_recovery_01_20261208.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "repository local.test disposable carrier via focused authority ORM"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.business_role.orm",
+      "reason": "Native provenance recovery and the role assignment consumer must be proven together."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The candidate must pass focused backend planning and required integration gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This run qualifies a protected product fix, not release eligibility."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The role update action consumes the recovered authority state."
+    }
+  },
+  "checks": {
+    "authority_reconciliation": {
+      "target": "verify.business_role.orm",
+      "inputs": [
+        "addons/smart_core/models/res_users_group_authority.py",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/tests/test_group_authority_reconciliation.py",
+        "addons/smart_construction_core/tests/test_business_role.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208/authority-readback.txt"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run focused authority ORM, publish protected PR, merge main, deploy main and verify role user update.",
+  "id": "ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208",
+  "branch": "fix/role-authority-exact-source-recovery-20261208",
+  "status": "active",
+  "goal": ".agent/goals/ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208.yaml",
+  "record": "docs/ops/iterations/role_authority_exact_source_recovery_01_20261208.md"
+}
