@@ -1,0 +1,29 @@
+field,yaml_declared,yaml_shape,app_init_declared,runtime_decoder,coverage_verdict
+user,required_object,type=object only,direct,direct property access; no response schema,both_loose
+nav_meta,absent,,absent,object cast; selected values normalized,neither
+default_route,absent,,direct_union,manual object normalization,type_only
+intents,absent,,direct,none,type_only
+feature_flags,absent,,direct,object guard,type_only
+role_surface,absent,,partial,partial mapping/assertion,type_only
+role_surface_map,absent,,direct,type assertion only,type_only
+role_surface_provider_meta,absent,,absent,none,neither
+scene_channel,absent,,absent,none,neither
+scene_contract_ref,absent,,absent,none,neither
+version,absent,,absent,mismatched/none,neither
+init_meta,absent,,absent,none,neither
+ext_facts,absent,,direct,manual object narrowing,type_only
+scene_action_surface_strategy,absent,,absent,none,neither
+edition_runtime,absent,,absent,none,neither
+scene_ready_contract,loose_object,type=object only,absent,type assertion and nested merge,yaml_only
+capabilities,absent,,direct,required structured + manual reduce,type_only
+capability_groups,absent,,direct,manual map/filter,type_only
+scenes,absent,,absent,type assertion only,neither
+page_contracts,loose_object,type=object only,absent,type assertion + page selection,yaml_only
+workspace_home_ref,absent,,direct,manual object normalization,type_only
+workspace_home,absent,,loose_record,type assertion + domain helpers,type_only
+product_version,absent,,direct,direct string coercion,type_only
+source_revision,absent,,direct,direct string coercion,type_only
+dictionary_data_meta,absent,,absent,none,neither
+record_context,absent,,direct,dedicated normalizeRecordContext,type_only
+navigation,required_object,strict navigation subsection,direct,manual integrity + route authority conversion,both_loose
+contract_mode,absent,,absent,none,neither

@@ -6,7 +6,7 @@
 - 允许扫描文件：
   - `frontend/apps/web/src/views/ActionView.vue`
   - `frontend/apps/web/src/views/HomeView.vue`
-  - `frontend/apps/web/src/views/SceneView.vue`
+  - historical `frontend/apps/web/src/views/SceneView.vue` (removed by the product-page Scene contract convergence)
   - `frontend/apps/web/src/layouts/AppShell.vue`
 - 说明：
   - 用户清单中的 `frontend/apps/web/src/AppShell.vue` 与仓库实际路径不一致，实际文件为 `frontend/apps/web/src/layouts/AppShell.vue`
@@ -27,8 +27,9 @@
 
 - [ActionView.vue](../../frontend/apps/web/src/views/ActionView.vue#L2678)
   - `load()`、`runContractAction()`、batch runtime 仍偏重，属于页面运行时过载
-- [SceneView.vue](../../frontend/apps/web/src/views/SceneView.vue#L280)
-  - scene resolve + route rewrite 仍耦合
+- Historical pre-refactor `SceneView.vue`
+  - scene resolve + route rewrite was coupled; current product pages load through
+    `ContractPageRoute.vue` and `ContractFormPage.vue`
 - [AppShell.vue](../../frontend/apps/web/src/layouts/AppShell.vue#L296)
   - role/delivery 文案归一、topbar 形态 heuristics 仍在 shell 内
 
@@ -45,9 +46,9 @@
     - 缺失时仅使用中性 fallback `进入处理`
   - [HomeView.vue](../../frontend/apps/web/src/views/HomeView.vue#L1064)
   - `concreteTodos`、`entries` 增补 `actionLabel` 字段承接 contract/数据侧标签
-- [SceneView.vue](../../frontend/apps/web/src/views/SceneView.vue#L304)
+- Historical pre-refactor `SceneView.vue`
   - `scene not found` 不再直接打到错误页
-  - 改为统一走 `workbench` 诊断降级，保持首发链路异常处理口径一致
+  - 改为统一走 `workbench` 诊断降级；该文件已由产品页 Scene 契约收敛替代
 - [AppShell.vue](../../frontend/apps/web/src/layouts/AppShell.vue#L319)
   - `normalizeDeliveryText()` 不再做角色业务映射，只保留中性展示清洗
   - `resolveDeliveryRoleLabel()` 不再按 role code 推导“项目经理/财务主管/采购经理”等业务角色名
@@ -58,8 +59,9 @@
 - [ActionView.vue](../../frontend/apps/web/src/views/ActionView.vue)
   - 运行时装配仍重
   - 但当前文件已明显拆到 runtime/composable 驱动，库存文档行号与现状有漂移，不适合作为本轮最短收口目标
-- [SceneView.vue](../../frontend/apps/web/src/views/SceneView.vue)
-  - 路由/目标解析仍偏厚
+- Historical pre-refactor `SceneView.vue`
+  - 路由/目标解析曾偏厚；当前入口已迁至
+    `ContractPageRoute.vue`、`ContractFormPage.vue` 和 `ActionViewShell.vue`
 
 ## 风险评估
 
