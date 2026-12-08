@@ -107,5 +107,9 @@ consumer boundary only.
   `meta`, `nav_meta`, `product_version` and `source_revision`.
 - `preload` is attached by the handler in preload/debug paths but did not appear
   in any sampled top-level response.
-- `scene_governance` has a debug producer branch but did not appear in the
-  sampled debug response.
+- Debug `scene_governance` is first assigned as an intermediate top-level
+  object, then transported only as `startup_inspect.scene_governance`.
+  `session.ts` reads the nonexistent top-level `result.scene_governance`, while
+  `AppShell.vue` and `SceneHealthView.vue` read the store. The producer → store
+  assignment is therefore disconnected, and UI read sites alone are not a
+  working consumer proof.

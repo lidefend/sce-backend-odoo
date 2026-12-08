@@ -8,7 +8,7 @@ These items are ordered by dependency. No item authorizes field removal by itsel
 | SI-02 | P0 | Align/generate `AppInitResponse` from the selected schema | SI-01 |
 | SI-03 | P0 | Add one runtime response decoder that composes existing local decoders | SI-01, SI-02 |
 | SI-04 | P0 | Encode boot/preload/debug and user/HUD conditional requirements | Conditional matrix reviewed |
-| SI-05 | P1 | Resolve `preload` and `scene_governance` producer/consumer mismatch | Owner decides declare, repair or retire |
+| SI-05 | P1 | Resolve `preload` delivery and the disconnected `scene_governance` producer → `startup_inspect` → store → UI chain | Owner decides reconnect or retire the old diagnostic chain |
 | SI-06 | P1 | Resolve `version.scene_version` versus frontend top-level `scene_version` | Confirm no compatibility consumer needs the wrong alias |
 | SI-07 | P1 | Classify fields with no current web consumer by actual owning client | Confirm other clients and diagnostics |
 | SI-08 | P1 | Add producer-consumer field registry and automatic consistency guard | SI-01 through SI-04 |
@@ -29,6 +29,17 @@ These items are ordered by dependency. No item authorizes field removal by itsel
 - Missing required fields fail before the session store mutates state.
 - Existing `normalizeRecordContext`, Scenario Surface and partial capability
   handling become sub-decoders rather than competing contract authorities.
+
+## SI-05 acceptance
+
+- Choose one canonical delivery path for debug `scene_governance`.
+- If retained, the backend carries it at the declared path, the store assigns
+  from that exact path and an end-to-end Guard proves producer → transport →
+  store → UI.
+- If retired, remove or explicitly retire the producer, store state and UI read
+  sites without leaving a false consumer claim.
+- Resolve whether `preload` should be a declared field, a debug-only carrier or
+  a removed producer branch.
 
 ## SI-08 acceptance
 

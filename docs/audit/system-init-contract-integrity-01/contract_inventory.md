@@ -52,7 +52,15 @@ The plain boot sample does not contain:
 
 Mode sampling is recorded in `system_init_mode_matrix.csv`. HUD adds `hud`,
 `scene_diagnostics`, channel selector/source and the Scenario nav mirror. Debug
-adds `startup_inspect`. `preload` and `scene_governance` were not observed in
-their declared conditional paths, so they require explicit disposition in the
-next implementation batch. The conditional producer/consumer boundary is in
-`system_init_conditional_field_matrix.csv`.
+adds the top-level `startup_inspect` carrier.
+
+The debug `scene_governance` producer first assigns an intermediate top-level
+value, but `SystemInitPayloadBuilder.build_startup_surface()` transports it only
+as `startup_inspect.scene_governance`. `session.ts` defines scene governance
+state and reads `result.scene_governance`; `AppShell.vue` and
+`SceneHealthView.vue` read that store state. No effective assignment connects
+the nested payload to the store, so UI reads alone do not prove a working Web
+consumer. `preload` and `scene_governance` require an explicit
+reconnect-or-retire decision in the next implementation batch. The conditional
+producer/consumer boundary is in `system_init_conditional_field_matrix.csv` and
+the machine-readable `conditional_findings` section of `contract_inventory.json`.

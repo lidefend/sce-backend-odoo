@@ -35,6 +35,46 @@
       "preload"
     ]
   },
+  "conditional_findings": [
+    {
+      "id": "SI-05-SCENE-GOVERNANCE",
+      "field": "scene_governance",
+      "priority": "P1",
+      "observed_modes": [
+        "debug producer branch"
+      ],
+      "producer": {
+        "file": "addons/smart_core/handlers/system_init.py",
+        "branch": "build_mode == BUILD_MODE_DEBUG",
+        "intermediate_assignment": "data.scene_governance"
+      },
+      "transport": {
+        "final_top_level_field_present": false,
+        "final_debug_path": "startup_inspect.scene_governance",
+        "payload_builder": "SystemInitPayloadBuilder.build_startup_surface"
+      },
+      "web_store": {
+        "file": "frontend/apps/web/src/stores/session.ts",
+        "state_declared": true,
+        "bootstrap_read_path": "result.scene_governance",
+        "effective_assignment": false,
+        "reason": "the final debug response transports the payload under startup_inspect, not at the top level"
+      },
+      "ui_readers": [
+        "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/views/SceneHealthView.vue"
+      ],
+      "connection_status": "producer_to_store_disconnected",
+      "sample_status": {
+        "top_level_in_boot_user": false,
+        "top_level_in_debug_user": false,
+        "debug_startup_inspect_present": true,
+        "nested_scene_governance_measured": false
+      },
+      "disposition": "owner_decide_reconnect_or_retire",
+      "decision_required": "Choose a canonical delivery path and either wire the store to it or retire the Producer, Store and UI chain."
+    }
+  ],
   "fields": [
     {
       "field": "user",

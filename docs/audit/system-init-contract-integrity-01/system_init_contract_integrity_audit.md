@@ -42,12 +42,19 @@ including the product-page Scene contract convergence.
 - Risk: diagnostics can leak into user mode or startup fields can disappear
   without a contract error.
 
-### SI-05 — `preload` and debug governance carriers are not observable
+### SI-05 — `preload` and debug governance delivery are disconnected
 
 - Priority: P1
-- Evidence: source attaches `preload` and has a debug `scene_governance` branch,
-  but sampled responses do not contain either field.
-- Risk: producer code suggests a capability that consumers cannot receive.
+- Evidence: source attaches `preload` but it was not observed in the delivered
+  responses. In debug mode, `scene_governance` is produced first as an
+  intermediate top-level object, then transported only as
+  `startup_inspect.scene_governance`. `session.ts` defines `sceneGovernance` and
+  reads `result.scene_governance`; `AppShell.vue` and `SceneHealthView.vue` read
+  the store value. No effective assignment connects the nested transport to the
+  store.
+- Risk: the UI has read sites but no demonstrated data path. Keeping the store
+  and UI while missing the assignment can make a diagnostic feature appear
+  implemented when it is disconnected.
 
 ### SI-06 — Version carrier mismatch
 
@@ -115,6 +122,7 @@ including the product-page Scene contract convergence.
 | frontend nested home/page consumers | passed | both nested orchestration guards |
 | navigation and Route Authority source audit | passed | `navigation_authority_audit.md`; sampled buckets and current consumers traced |
 | action-surface strategy payload | static pass; live not run | live branch skipped because no governed `E2E_BASE_URL` was supplied |
+| `scene_governance` consumer-chain source audit | passed | producer, transport, store and UI read sites traced; end-to-end assignment is disconnected |
 | documentation links | passed | `verify.docs.links` |
 | affected incremental iteration | passed | backend/governance planner and all selected targets exited zero |
 
