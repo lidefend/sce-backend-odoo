@@ -477,6 +477,12 @@ router.beforeEach(async (to) => {
     const menuId = positiveInteger(to.query.menu_id);
     const sceneKey = querySceneKey;
     if (!sceneKey) return true;
+    const registeredScene = getSceneByKey(sceneKey)
+      || session.scenes.some((scene) => (
+        String(scene.key || '').trim() === sceneKey
+        || String(scene.code || '').trim() === sceneKey
+      ));
+    if (!registeredScene) return true;
     return buildCanonicalSceneRouteTarget(sceneKey, {
       scene: getSceneByKey(sceneKey),
       query: to.query,

@@ -818,6 +818,8 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertNotIn("apiRequest", panel_source)
         self.assertNotIn("<pre", panel_source)
         self.assertNotIn("JSON.stringify", panel_source)
+        router_source = (web / "router" / "index.ts").read_text(encoding="utf-8")
+        self.assertIn("if (!registeredScene) return true;", router_source)
 
     def test_demo_tenant_name_is_declared_in_the_platform_registry(self):
         seed = (ROOT / "data" / "sc_platform_namespace_seed.xml").read_text(encoding="utf-8")

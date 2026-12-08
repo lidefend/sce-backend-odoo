@@ -7,6 +7,7 @@
     ".agent/runs/PLATFORM-DUTY-ACTION-SCENE-01-20261208/run.json",
     "addons/smart_core/core/platform_duty_contract.py",
     "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+    "frontend/apps/web/src/router/index.ts",
     "config/ci/backend_module_runtime_weights_v1.json",
     "docs/ops/iterations/platform_duty_action_scene_01_20261208.md"
   ],
@@ -43,7 +44,8 @@
       "target": "verify.platform.duty.contract.unit",
       "inputs": [
         "addons/smart_core/core/platform_duty_contract.py",
-        "addons/smart_core/tests/test_platform_admin_duty_contract.py"
+        "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+        "frontend/apps/web/src/router/index.ts"
       ],
       "kind": "offline"
     }
