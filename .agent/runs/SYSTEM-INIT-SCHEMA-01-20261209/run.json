@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "862debfd0b8f9fa3883f04253cffd87dafd319d3",
+  "baseline_sha": "88b60bb16a65547c1c82c7e6ed5b482190d9a904",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/SYSTEM-INIT-SCHEMA-01-20261209.yaml",

@@ -2,7 +2,7 @@
 
 ## Scope
 
-Current main: `862debfd0b8f9fa3883f04253cffd87dafd319d3`.
+Current main: `88b60bb16a65547c1c82c7e6ed5b482190d9a904`.
 
 This P0 batch establishes one formal SystemInit V2 schema, mode-specific
 required/optional/forbidden fields, TypeScript parity, backend response
