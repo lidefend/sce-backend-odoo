@@ -236,6 +236,16 @@ def declared_platform_action_xmlids() -> list[str]:
     return sorted(action_xmlids)
 
 
+def declared_platform_action_scene_keys() -> dict[str, str]:
+    """Return the declared native-delegate scene key for each action duty."""
+
+    return {
+        str(duty["action_xmlid"]): str(duty["scene_key"])
+        for duty in PLATFORM_DUTIES
+        if duty.get("action_xmlid") and duty.get("scene_key")
+    }
+
+
 def build_platform_duty_route_authority_entries(*, env, surface: dict | None) -> list[dict]:
     """Project declared duty actions into executable route-authority entries.
 
@@ -348,17 +358,31 @@ def _project_duties(duties, action_routes=None) -> list[dict]:
         resolved_route = str(action_routes.get(action_xmlid) or "")
         route = resolved_route or str(duty.get("route") or "")
         scene_key = str(duty.get("scene_key") or "")
-        if action_xmlid and route.startswith("/a/"):
+        if action_xmlid:
             if not scene_key:
                 raise ValueError(
                     "platform action duty requires explicit scene_key: %s"
                     % action_xmlid
                 )
-            route = "%s%sscene_key=%s" % (
-                route,
-                "&" if "?" in route else "?",
-                quote(scene_key, safe=""),
-            )
+            expected_route = "/s/%s" % quote(scene_key, safe="")
+            if resolved_route and resolved_route != expected_route:
+                raise ValueError(
+                    "platform action duty must use unified scene route: %s"
+                    % action_xmlid
+                )
+            if resolved_route:
+                route = expected_route
+                row["entry_target"] = {
+                    "type": "scene",
+                    "scene_key": scene_key,
+                    "route": expected_route,
+                    "content_kind": "native_delegate",
+                }
+            elif route.startswith("/a/"):
+                raise ValueError(
+                    "platform action duty bypasses unified scene delivery: %s"
+                    % action_xmlid
+                )
         if route:
             row["route"] = route
         if action_xmlid:
@@ -476,6 +500,8 @@ def build_capability_rows(surface: dict) -> list[dict]:
             if duty.get("scene_key"):
                 entry_target["scene_key"] = str(duty["scene_key"])
                 entry_target["route"] = str(duty.get("route") or "/")
+                entry_target["type"] = "scene"
+                entry_target["content_kind"] = "native_delegate"
             elif duty.get("route"):
                 entry_target["route"] = str(duty["route"])
             if entry_target:

@@ -222,6 +222,7 @@ Generated from repository source files. This report is informational during the 
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
 | 905 | Python source | `scripts/ci/backend_iteration_lanes.py` |
+| 903 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 900 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 897 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 897 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
@@ -247,7 +248,6 @@ Generated from repository source files. This report is informational during the 
 | 845 | Python source | `scripts/release/test_production_admin_identity_baseline.py` |
 | 843 | Python source | `scripts/verify/contract_evidence_guard.py` |
 | 843 | Python source | `scripts/verify/test_scene_r3_action_target_scene_resolution.py` |
-| 841 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 841 | Python source | `scripts/verify/test_sc_data_scope_rule_coverage_guard.py` |
 | 839 | Python source | `scripts/contract/generate_semantic_registry.py` |
 | 837 | Python source | `addons/smart_construction_core/core_extension_system_init_rows.py` |

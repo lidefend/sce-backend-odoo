@@ -3,7 +3,7 @@ import { useSessionStore } from '../stores/session';
 import LoginView from '../views/LoginView.vue';
 import AccountActivationView from '../views/AccountActivationView.vue';
 import PasswordRecoveryView from '../views/PasswordRecoveryView.vue';
-import { buildCanonicalSceneRouteTarget, normalizeEmbeddedSceneQuery, normalizeLegacyWorkbenchPath, parseSceneKeyFromQuery } from '../app/routeQuery';
+import { normalizeEmbeddedSceneQuery, normalizeLegacyWorkbenchPath } from '../app/routeQuery';
 import { getSceneByKey } from '../app/resolvers/sceneRegistry';
 import { resolveCreateFormActivityRedirect } from '../app/recordFormActivityRoute';
 import { findActionMeta, findActionMetaByMenu, findActionNodeByModel, findMenuNode } from '../app/menu';
@@ -471,25 +471,9 @@ router.beforeEach(async (to) => {
     createActivityInstanceId,
   });
   if (createFormActivityRedirect) return createFormActivityRedirect as never;
-  const querySceneKey = parseSceneKeyFromQuery(to.query);
-  if (to.name === 'action') {
-    const actionId = positiveInteger(to.params.actionId || to.query.action_id);
-    const menuId = positiveInteger(to.query.menu_id);
-    const sceneKey = querySceneKey;
-    if (!sceneKey) return true;
-    const registeredScene = getSceneByKey(sceneKey)
-      || session.scenes.some((scene) => (
-        String(scene.key || '').trim() === sceneKey
-        || String(scene.code || '').trim() === sceneKey
-      ));
-    if (!registeredScene) return true;
-    return buildCanonicalSceneRouteTarget(sceneKey, {
-      scene: getSceneByKey(sceneKey),
-      query: to.query,
-      actionId,
-      menuId,
-    });
-  }
+  // /a is the native Action track. A scene_key carried as an admission hint
+  // must not promote the route into the Scene track.
+  if (to.name === 'action') return true;
   if (isAdminRouteAccessDenied(to.meta, session.user)) {
     return { path: session.resolveLandingPath('/') };
   }

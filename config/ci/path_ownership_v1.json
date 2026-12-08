@@ -713,7 +713,7 @@
       "local_targeted": true
     },
     {
-      "id": "release_gate_fail_closed",
+      "id": "effective_delivery_release_and_scene_authority",
       "patterns": [
         "addons/smart_core/delivery/effective_delivery_service.py"
       ],
@@ -724,7 +724,7 @@
       "control_plane": true,
       "tool_checks": [],
       "local_runtime_checks": [
-        "verify.local.dev.snapshot_gate_fail_closed.orm"
+        "verify.scene.company_route_scope_cache.orm"
       ],
       "local_targeted": true
     },
