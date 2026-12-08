@@ -36,7 +36,8 @@ Implementation started from the reviewed CG-01 through CG-06 audit package in PR
 ## Impact and reuse
 
 - Changed inputs: final `system.init` user-response projection, capability-group schema type,
-  focused pure tests, release-preview consumer test and the affected local selection mapping.
+  focused pure tests, release-preview consumer test and both local and remote affected
+  selection mappings.
 - Preserved authorities: license filtering, platform-duty merge, Scene compilation,
   released navigation snapshot and Route Authority.
 - Reuse after the first mutation is limited to unaffected inputs; all registered
@@ -54,6 +55,8 @@ Implementation started from the reviewed CG-01 through CG-06 audit package in PR
 | frontend navigation consumer | passed, 282 tests | `.runtime/agent-runs/CONTRACT-REDUCTION-01-20261208/logs/frontend_consumer.log` |
 | frontend strict typecheck | passed, exit 0 | `.runtime/agent-runs/CONTRACT-REDUCTION-01-20261208/logs/frontend_typecheck.log` |
 | affected local selector | passed | `test_startup_release_summary_selects_producer_and_preview_consumers` |
+| remote precise selection | passed, 231 tests | `.runtime/agent-runs/CONTRACT-REDUCTION-01-20261208/logs/precise_selection.log` |
+| exact backend plan replay | passed | The plan selected the `TestReleaseRuntimeUserPreview` ORM class and the two affected Python test files; no unmapped runtime inputs remained. |
 | `ci.local.iteration` | partially passed; runtime preview not_run | Static, contract, ORM and frontend targets passed before the local demo identity blocker. Remaining sibling targets also passed in `.runtime/agent-runs/CONTRACT-REDUCTION-01-20261208/logs/ci.local.remaining-targets.log`. |
 | runtime user preview | not_run + environment/migration authority | `sc_dev_demo` is behind the current schema and its upgrade stopped at the declared explicit identity-fact migration boundary. No migration was bypassed. |
 

@@ -339,6 +339,17 @@
           "addons/smart_core/core/system_init_identity_payload.py",
           "addons/smart_core/delivery/effective_delivery_service.py"
         ]
+    },
+    {
+      "class": "TestReleaseRuntimeUserPreview",
+      "path": "addons/smart_core/tests/test_release_runtime_user_preview.py",
+      "target": "verify.p0.user_navigation_preview.orm",
+      "runtime_inputs": [
+        "addons/smart_core/core/platform_release_gate_summary.py",
+        "addons/smart_core/core/system_init_payload_builder.py",
+        "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+        "addons/smart_core/handlers/system_init.py"
+      ]
       }
     ],
     "smart_construction_acceptance_fixture": [

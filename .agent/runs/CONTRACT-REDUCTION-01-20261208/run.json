@@ -16,6 +16,7 @@
     "frontend/packages/schema/src/index.ts",
   "scripts/verify/frontend_dev_incremental.py",
   "scripts/verify/test_frontend_dev_incremental.py",
+  "config/ci/backend_module_runtime_weights_v1.json",
   "docs/engineering_convergence/complexity_budget_report.md",
   "docs/engineering_convergence/split_plan_queue.md",
     "docs/ops/iterations/contract_governance_reduction_01_20261208.md"
