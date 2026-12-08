@@ -125,6 +125,23 @@ BATCH_BINDINGS = {
     "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue": {"scinlinestate": {"states": {"loading", "empty"}, "minimum": 1}},
     "frontend/apps/web/src/pages/contractForm/BoundFormSettingsPanel.vue": {"scinlinestate": {"states": {"error"}, "attrs": {"state": "error"}, "minimum": 5}},
     "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue": {"scinlinestate": {"states": {"info"}, "attrs": {"density": "compact"}, "minimum": 1}},
+    "frontend/apps/web/src/components/business/NativeImportWizard.vue": {
+        "scdialog": {"attrs": {"data-dialog-purpose": "native-import"}, "minimum": 1},
+    },
+    "frontend/apps/web/src/pages/CalendarPage.vue": {
+        "section": {"attrs": {":data-state": "loading ? 'loading' : !model.ok ? 'error' : model.events.length ? 'ready' : 'empty'"}},
+        "scloading": {"minimum": 1},
+        "scerrorstate": {"minimum": 1},
+        "scemptystate": {"minimum": 1},
+    },
+    "frontend/apps/web/src/pages/ContractPageRoute.vue": {
+        "productformloadingskeleton": {"attrs": {"loading-label": "正在载入业务页面"}, "minimum": 1},
+        "scerrorstate": {"attrs": {"title": "业务页面加载失败"}, "minimum": 1},
+    },
+    "frontend/apps/web/src/views/RouteErrorView.vue": {
+        "scpage": {"attrs": {"data-state": "error"}, "minimum": 1},
+        "scerrorstate": {"minimum": 1},
+    },
     },
     "p0-collection-state-control-completion-v1": {
         "frontend/apps/web/src/components/product-list/ProductListSurface.vue": {"sccard": {"attrs": {"appearance": "table", ":bordered": "false", "data-list-card-container": "official", "data-semantic-component": "ProductListSurface"}}, "slot": {}},
@@ -144,7 +161,6 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/components/product-list/ProductLoadingSkeleton.vue": {"section": {"attrs": {"data-semantic-component": "ProductLoadingSkeleton", "data-state": "loading"}}},
         "frontend/apps/web/src/pages/KanbanPage.vue": {"section": {"attrs": {"data-semantic-component": "KanbanPage", ":data-collection-state": "status"}}},
         "frontend/apps/web/src/pages/ListPage.vue": {"section": {"attrs": {"data-semantic-component": "ListPage", ":data-list-status": "status"}}},
-        "frontend/apps/web/src/pages/ModelListPage.vue": {"main": {"attrs": {"data-semantic-component": "ModelListCompatibilityRedirect", "data-state": "redirecting"}}},
         "frontend/apps/web/src/views/ActionView.vue": {"scpage": {"attrs": {"data-semantic-component": "ActionView", ":data-collection-state": "status"}}},
         "frontend/apps/web/src/components/GroupSummaryBar.vue": {"section": {"attrs": {"data-semantic-component": "GroupSummaryBar"}}},
     },
@@ -222,8 +238,6 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/views/NotFoundView.vue": {"scpage": {"attrs": {"data-semantic-component": "NotFoundView", "data-state": "error"}}},
         "frontend/apps/web/src/views/PasswordRecoveryView.vue": {"main": {"attrs": {"data-semantic-component": "PasswordRecoveryView"}}},
         "frontend/apps/web/src/views/PlaceholderView.vue": {"main": {"attrs": {"data-semantic-component": "PlaceholderView"}}},
-        "frontend/apps/web/src/views/SceneContractBlockGridView.vue": {"section": {"attrs": {"data-semantic-component": "SceneContractBlockGridView", ":data-state": "status"}}},
-        "frontend/apps/web/src/views/SceneView.vue": {"section": {"attrs": {"data-semantic-component": "SceneView", ":aria-busy": "isLoading || undefined"}}},
         "frontend/apps/web/src/views/WorkbenchView.vue": {"pagerenderer": {"attrs": {"data-semantic-component": "WorkbenchView", "data-state": "unified"}}, "section": {"attrs": {"data-semantic-component": "WorkbenchView", "data-state": "fallback"}}},
     },
     "p0-dataset-editor-analysis-ownership-v1": {
@@ -277,7 +291,7 @@ BATCH_BINDINGS = {
             "span": {"attrs": {"data-semantic-component": "ActionReasonTrigger", ":data-state": "reason ? 'disabled' : 'ready'"}},
         },
         "frontend/apps/web/src/pages/contractForm/ContractReasonDialog.vue": {
-            "scdialog": {"attrs": {"data-contract-reason-dialog": "true", "data-dialog-purpose": "action-reason", "data-state": "interactive"}},
+            "scdialog": {"attrs": {"data-contract-reason-dialog": "true", "data-dialog-purpose": "action-reason"}},
             "scformfield": {"minimum": 1},
             "sctextarea": {"minimum": 1},
             "scbutton": {"minimum": 2},

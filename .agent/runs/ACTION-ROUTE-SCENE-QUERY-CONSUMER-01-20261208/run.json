@@ -1,0 +1,92 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "931c0b08d065554192223f156aa1e15d2e85bd96",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ACTION-ROUTE-SCENE-QUERY-CONSUMER-01-20261208.yaml",
+    ".agent/runs/ACTION-ROUTE-SCENE-QUERY-CONSUMER-01-20261208/run.json",
+    "docs/ops/iterations/action_route_scene_query_consumer_01_20261208.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewSceneIdentityRuntime.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "docs/frontend_productization/rendering-detail/overlay-lifecycle-coverage-v1.json",
+    "scripts/verify/frontend_overlay_lifecycle_guard.py",
+    "scripts/verify/frontend_action_view_page_actions_guard.py",
+    "scripts/verify/test_frontend_overlay_lifecycle_guard.py",
+    "scripts/verify/test_frontend_action_view_page_actions_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local frontend Make tools; deployed button-matrix acceptance is recorded after the exact-head merged release"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Prove the ActionView route consumer preserves the backend-declared Scene identity with non-zero focused tests, lint and strict typecheck."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The frontend consumer change must pass integration against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is assessed only after protected mainline integration; it neither substitutes for exact-head PR CI nor proves deployed button acceptance."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumes the backend-declared native action target Scene identity; no backend target is changed in this candidate."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "frontend"
+  },
+  "checks": {
+    "action_route_scene_identity": {
+      "target": "verify.frontend.cross_model_action_navigation.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewSceneIdentityRuntime.ts",
+        "frontend/apps/web/src/views/ActionView.vue"
+      ],
+      "kind": "offline"
+    },
+    "action_view_page_actions_guard": {
+      "target": "verify.frontend.action_view_page_actions.unit",
+      "inputs": [
+        "frontend/apps/web/src/views/ActionView.vue",
+        "scripts/verify/frontend_action_view_page_actions_guard.py",
+        "scripts/verify/test_frontend_action_view_page_actions_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "overlay_lifecycle_guard": {
+      "target": "verify.frontend.overlay_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/src/views/ActionView.vue",
+        "docs/frontend_productization/rendering-detail/overlay-lifecycle-coverage-v1.json",
+        "scripts/verify/frontend_overlay_lifecycle_guard.py",
+        "scripts/verify/test_frontend_overlay_lifecycle_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the exact frontend consumer candidate, push it through the governed PR entrypoint, and require current-head CI before merge.",
+  "id": "ACTION-ROUTE-SCENE-QUERY-CONSUMER-01-20261208",
+  "branch": "fix/action-route-scene-query-consumption-20261208",
+  "status": "verification_pending",
+  "goal": ".agent/goals/ACTION-ROUTE-SCENE-QUERY-CONSUMER-01-20261208.yaml",
+  "record": "docs/ops/iterations/action_route_scene_query_consumer_01_20261208.md"
+}

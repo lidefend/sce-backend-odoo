@@ -58,6 +58,7 @@ BASELINES: dict[str, int] = {
     "frontend/apps/web/src/layouts/AppShell.vue": 1597,
     "frontend/apps/web/src/pages/ListPage.vue": 2155,
     "frontend/apps/web/src/pages/ContractFormPage.vue": 1894,
+    "frontend/apps/web/src/pages/ContractPageRoute.vue": 125,
     # The route shell now renders a generic loading/error surface while the
     # heavy contract form chunk is loaded behind it.
     "frontend/apps/web/src/pages/ContractFormRoute.vue": 73,

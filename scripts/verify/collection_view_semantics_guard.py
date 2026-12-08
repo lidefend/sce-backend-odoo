@@ -73,9 +73,9 @@ assert kanban_page.count('<slot name="toolbar"></slot>') == 1
 
 # Every embedded business collection owns one global canvas boundary. Scene
 # keys and optional content-layout hints must not create module-specific gaps.
-scene_view = (ROOT / "frontend/apps/web/src/views/SceneView.vue").read_text(encoding="utf-8")
-assert "compactSceneControls = computed(() => embeddedActionId.value > 0)" in scene_view
-assert "currentSceneKey.value === 'projects.list'" not in scene_view
+page_ingress = (ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue").read_text(encoding="utf-8")
+assert "loadSceneContractV2(" in page_ingress
+assert "projects.list" not in page_ingress
 
 shell_css = (ROOT / "frontend/apps/web/src/layouts/AppShell.css").read_text(encoding="utf-8")
 assert ".router-host > [data-product-page-mode]" in shell_css

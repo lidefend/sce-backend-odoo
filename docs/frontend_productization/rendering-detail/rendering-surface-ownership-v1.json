@@ -14,6 +14,10 @@
         "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
         "frontend/apps/web/src/pages/contractForm/BoundFormSettingsPanel.vue",
     "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+        "frontend/apps/web/src/components/business/NativeImportWizard.vue",
+        "frontend/apps/web/src/pages/CalendarPage.vue",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "frontend/apps/web/src/views/RouteErrorView.vue",
         "frontend/apps/web/src/App.vue"
       ]
     },
@@ -36,7 +40,6 @@
         "frontend/apps/web/src/components/product-list/ProductLoadingSkeleton.vue",
         "frontend/apps/web/src/pages/KanbanPage.vue",
         "frontend/apps/web/src/pages/ListPage.vue",
-        "frontend/apps/web/src/pages/ModelListPage.vue",
         "frontend/apps/web/src/views/ActionView.vue",
         "frontend/apps/web/src/components/GroupSummaryBar.vue",
         "frontend/apps/web/src/components/product-list/ProductListSurface.vue"
@@ -113,8 +116,6 @@
         "frontend/apps/web/src/views/NotFoundView.vue",
         "frontend/apps/web/src/views/PasswordRecoveryView.vue",
         "frontend/apps/web/src/views/PlaceholderView.vue",
-        "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
-        "frontend/apps/web/src/views/SceneView.vue",
         "frontend/apps/web/src/views/WorkbenchView.vue"
       ]
     },

@@ -49,6 +49,7 @@ const server = await createServer({
               busy: false,
               one2manyCanInlineEdit: () => true,
               one2manyColumnInputType: () => 'text',
+              one2manyColumnInputValue: (_column, value) => String(value ?? ''),
               one2manyColumnDisplayValue: (_column, value) => String(value ?? ''),
               selectPlaceholder: (label) => '请选择' + label,
             };

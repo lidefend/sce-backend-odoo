@@ -581,7 +581,6 @@
       "id": "frontend-relation-consumer",
       "paths": [
         "frontend/apps/web/src/app/nativeModifierRelationValue.ts",
-        "frontend/apps/web/src/app/relationReadRouteAuthority.ts",
         "frontend/apps/web/src/app/runtime/relationRendererDataRuntime.ts",
         "frontend/apps/web/src/components/design-system/ScRelationField.vue",
         "frontend/apps/web/src/components/design-system/ScRelationshipFlow.vue",

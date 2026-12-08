@@ -4,8 +4,8 @@ import type {
   SuggestedActionExecuteOptions,
   SuggestedActionParsed,
 } from './types';
-import { normalizeLegacyRecordOpenIntent, resolveRecordOpenTarget } from '../runtime/recordEntryContract';
 import { entryScopedPath, resolveEntryBasePath, stripEntryBasePath } from '../../services/entryNamespace';
+import { buildPagePath } from '../contracts/v2/pageEntry';
 
 const ROUTE_ACTIONS = new Set<SuggestedActionKind>(['open_route', 'open_url']);
 const RETRY_ACTIONS = new Set<SuggestedActionKind>(['refresh', 'retry']);
@@ -247,30 +247,21 @@ export function executeSuggestedAction(
     return finish(safeNavigate(appendQuery('/admin/scene-packages', parsed.query)));
   }
   if (parsed.kind === 'open_scene' && parsed.sceneKey) {
-    return finish(safeNavigate(appendHash(appendQuery(`/s/${encodeURIComponent(parsed.sceneKey)}`, parsed.query), parsed.hash)));
+    return finish(safeNavigate(appendHash(buildPagePath(parsed.sceneKey, parsed.query), parsed.hash)));
   }
   if (parsed.kind === 'open_menu' && parsed.menuId) {
     return finish(safeNavigate(appendHash(appendQuery(`/m/${parsed.menuId}`, parsed.query), parsed.hash)));
   }
   if (parsed.kind === 'open_action' && parsed.actionId) {
-    return finish(safeNavigate(appendHash(appendQuery(`/a/${parsed.actionId}`, parsed.query), parsed.hash)));
+    return finish(false);
   }
   if (parsed.kind === 'open_record' && parsed.model && parsed.recordId) {
     const authorityQuery = new URLSearchParams(String(parsed.query || ''));
-    const target = resolveRecordOpenTarget({
-      model: parsed.model,
-      recordId: parsed.recordId,
-      entryIntent: normalizeLegacyRecordOpenIntent(
-        authorityQuery.get('open_intent') || authorityQuery.get('intent') || authorityQuery.get('entry_intent'),
-      ),
-      // Query strings may request an opening intent, but cannot assert permissions.
-      modelWriteAuthority: null,
-    });
-    return finish(
-      safeNavigate(
-        appendHash(appendQuery(target?.path || `/r/${encodeURIComponent(parsed.model)}/${parsed.recordId}`, parsed.query), parsed.hash),
-      ),
-    );
+    const sceneKey = String(parsed.sceneKey || authorityQuery.get('scene_key') || '').trim();
+    if (!sceneKey) return finish(false);
+    const target = buildPagePath(sceneKey, parsed.query);
+    const withRecord = `${target}${target.includes('?') ? '&' : '?'}record_id=${encodeURIComponent(String(parsed.recordId))}`;
+    return finish(safeNavigate(appendHash(withRecord, parsed.hash)));
   }
   if (ROUTE_ACTIONS.has(parsed.kind) && parsed.url) {
     return finish(safeNavigate(appendHash(parsed.url, parsed.hash)));

@@ -33,6 +33,12 @@ export function resolveActivityRouteKey(input: ActivityRouteIdentityInput): stri
     const menuId = positiveInteger(query.menu_id);
     return actionId ? `action:${actionId}:menu:${menuId}:${context}` : '';
   }
+  if (routeName === 'page') {
+    const sceneKey = text(params.sceneKey ?? meta.sceneKey);
+    if (!sceneKey) return '';
+    const recordId = text(query.record_id);
+    return `scene:${sceneKey}:${recordId ? `record:${recordId}` : 'all'}:${context}`;
+  }
   if (routeName === 'record' || routeName === 'model-form') {
     const model = text(params.model);
     const recordId = text(params.id);

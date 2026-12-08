@@ -10,7 +10,7 @@ SESSION_STORE = ROOT / "frontend/apps/web/src/stores/session.ts"
 HOME_VIEW = ROOT / "frontend/apps/web/src/views/HomeView.vue"
 HOME_RUNTIME = ROOT / "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts"
 ACTION_VIEW = ROOT / "frontend/apps/web/src/views/ActionView.vue"
-SCENE_VIEW = ROOT / "frontend/apps/web/src/views/SceneView.vue"
+SCENE_VIEW = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
 WORKBENCH_VIEW = ROOT / "frontend/apps/web/src/views/WorkbenchView.vue"
 USAGE_ANALYTICS_VIEW = ROOT / "frontend/apps/web/src/views/UsageAnalyticsView.vue"
 LOGIN_VIEW = ROOT / "frontend/apps/web/src/views/LoginView.vue"
@@ -120,12 +120,11 @@ def main() -> int:
         "pageSectionEnabled('quick_actions', false)",
     ]
     required_scene_tokens = [
-        "const pageSectionEnabled = pageContract.sectionEnabled;",
-        "const pageSectionStyle = pageContract.sectionStyle;",
-        "const pageSectionTagIs = pageContract.sectionTagIs;",
-        "pageSectionEnabled('status_loading', true)",
-        "pageSectionEnabled('status_error', true)",
-        "pageSectionEnabled('status_forbidden', true)",
+        "loadSceneContractV2(",
+        "providePageContractBootstrap(",
+        "resolvePageContractRenderKind(",
+        "<ActionViewShell",
+        "<ContractFormPage",
     ]
     required_workbench_tokens = [
         "const pageContract = usePageContract('workbench');",
@@ -219,12 +218,7 @@ def main() -> int:
     if not ok_action:
         errors.extend([f"ActionView.vue missing token: {token}" for token in missing_action])
     if not ok_scene:
-        errors.extend([f"SceneView.vue missing token: {token}" for token in missing_scene])
-    if not _has_any(scene_text, [
-        "const pageContract = usePageContract('scene');",
-        "const pageContract = usePageContract('scene', { allowSceneContractFallback: true });",
-    ]):
-        errors.append("SceneView.vue missing scene page contract consumption")
+        errors.extend([f"ContractPageRoute.vue missing token: {token}" for token in missing_scene])
     if not ok_workbench:
         errors.extend([f"WorkbenchView.vue missing token: {token}" for token in missing_workbench])
     if not ok_usage_analytics:

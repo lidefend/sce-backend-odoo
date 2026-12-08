@@ -32,7 +32,6 @@ def validate(sources: dict[str, str] | None = None) -> list[str]:
         if marker not in lifecycle:
             failures.append(f"modal lifecycle lost invariant: {marker}")
     consumers = {
-        "action_view": ("<ScDialog", "business-category-picker-backdrop", 'role="dialog"'),
         "attachment": ("<ScDialog", "attachment-viewer-backdrop", "useModalLifecycle"),
         "messages": ("<ScDrawer", "global-message__backdrop", '<aside v-if="open"'),
         "mobile_navigation": ("<ScDrawer", "mobile-sidebar-backdrop", "useModalLifecycle"),
@@ -44,6 +43,12 @@ def validate(sources: dict[str, str] | None = None) -> list[str]:
         for marker in (forbidden_one, forbidden_two):
             if marker in source:
                 failures.append(f"{key} retains parallel overlay authority: {marker}")
+    action_view = values["action_view"]
+    for retired_marker in ("business-category-picker", "BusinessCategoryPicker"):
+        if retired_marker in action_view:
+            failures.append(
+                f"action_view retains retired overlay consumer: {retired_marker}"
+            )
     messages = values["messages"]
     for marker in ("<ScButton", "<ScInput", "<ScTextarea"):
         if marker not in messages:
@@ -61,4 +66,4 @@ if __name__ == "__main__":
         for error in errors:
             print(f"- {error}")
         raise SystemExit(1)
-    print("[frontend_overlay_lifecycle_guard] PASS canonical=3 consumers=4 formal_gaps=0")
+    print("[frontend_overlay_lifecycle_guard] PASS canonical=3 consumers=3 retired_action_view_overlay=0 formal_gaps=0")

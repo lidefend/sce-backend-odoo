@@ -1,8 +1,9 @@
 import type { LocationQueryRaw, Router } from 'vue-router';
 import { pickContractNavQuery } from '../../app/navigationContext';
+import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
 
 export function useFormNavigationActionsRuntime(params: {
-  actionId: () => number;
+  sceneKey: () => string;
   currentQuery: () => Record<string, unknown>;
   isIntakeCreateMode: () => boolean;
   resolveLandingPath: (fallback: string) => string;
@@ -16,15 +17,13 @@ export function useFormNavigationActionsRuntime(params: {
   }
 
   async function returnToIntakeList(createdId: number | string, navigate?: (target: Parameters<Router['replace']>[0]) => Promise<unknown>) {
-    const queryActionId = Number(params.currentQuery().action_id || params.actionId() || 0) || 0;
-    if (queryActionId > 0) {
-      await (navigate || params.router.replace.bind(params.router))({
-        path: `/a/${queryActionId}`,
-        query: pickContractNavQuery(params.currentQuery(), {
+    if (String(params.sceneKey() || '').trim()) {
+      await (navigate || params.router.replace.bind(params.router))(buildPageRouteTarget(params.sceneKey(), {
+        ...pickContractNavQuery(params.currentQuery(), {
           record_id: String(createdId),
           view_mode: 'tree',
         }),
-      });
+      }) as never);
       return true;
     }
     return false;

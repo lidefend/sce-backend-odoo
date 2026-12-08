@@ -76,26 +76,35 @@ assert.equal(
   '业务备注\n[migration:general_contract] legacy_record_id=e431f445',
   'only an authoritative leading internal marker may be removed',
 );
-assert.deepEqual(
+assert.equal(
   resolveWorkspaceNavigationLink({
     key: 'workspace',
     label: '工作台',
     children: [{ key: 'overview', label: '数据总览', route: '/a/42?menu_id=7' }],
   }),
+  null,
+  'a legacy descendant route without a Scene identity is not a product navigation target',
+);
+assert.deepEqual(
+  resolveWorkspaceNavigationLink({
+    key: 'workspace',
+    label: '工作台',
+    children: [{ key: 'overview', label: '数据总览', scene_key: 'workspace.overview' }],
+  }),
   {
-    key: 'overview:/a/42?menu_id=7',
+    key: 'overview:/p/workspace.overview',
     label: '数据总览',
     detail: '工作台',
-    route: '/a/42?menu_id=7',
+    route: '/p/workspace.overview',
   },
-  'a directory label must not be paired with a descendant route',
+  'a directory label is paired with the descendant Scene page',
 );
 assert.deepEqual(
   mergeWorkspaceNavigationLinks(
-    [{ key: 'overview', label: '数据总览', detail: '工作台', route: '/a/42?menu_id=7' }],
-    [{ key: 'legacy-shortcut', label: '工作台', detail: '数据总览', route: '/a/42?menu_id=7' }],
+    [{ key: 'overview', label: '数据总览', detail: '工作台', route: '/p/workspace.overview' }],
+    [{ key: 'legacy-shortcut', label: '工作台', detail: '数据总览', route: '/p/workspace.overview' }],
   ),
-  [{ key: 'overview', label: '数据总览', detail: '工作台', route: '/a/42?menu_id=7' }],
+  [{ key: 'overview', label: '数据总览', detail: '工作台', route: '/p/workspace.overview' }],
   'a shortcut cannot override the menu-authoritative identity for the same route',
 );
 
@@ -344,13 +353,13 @@ for (const relativePath of AUTHORITY_CONSUMERS) {
   }
 }
 
-const compositeSceneSource = sourceText('views/SceneContractBlockGridView.vue');
-assert.match(compositeSceneSource, /projectContractV2PageRendererView\(contractStore\.value\.snapshot\)/);
+const pageIngressSource = sourceText('pages/ContractPageRoute.vue');
+assert.match(pageIngressSource, /loadSceneContractV2\(/);
 for (const pattern of LOCAL_FORMATTER_PATTERNS) {
   assert.doesNotMatch(
-    compositeSceneSource,
+    pageIngressSource,
     pattern,
-    'Composite Scene must forward contract data to PageRenderer without locally formatting field values',
+    'the Scene page ingress must forward contract data without locally formatting field values',
   );
 }
 

@@ -1,4 +1,5 @@
 type Dict = Record<string, unknown>;
+import { buildPageRouteTarget } from '../contracts/v2/pageEntry';
 
 export function normalizeActionViewRouteQuery(query: unknown): Dict {
   if (!query || typeof query !== 'object') return {};
@@ -112,10 +113,9 @@ export function buildActivityRuntimeRouteState(options: {
 
 export function buildActionActivityRouteKey(options: {
   actionId: unknown;
-  queryActionId: unknown;
   menuId: unknown;
 }): string {
-  const currentActionId = String(options.actionId || options.queryActionId || '').trim();
+  const currentActionId = String(options.actionId || '').trim();
   const currentMenuId = String(options.menuId || '').trim() || '0';
   return currentActionId ? `action:${currentActionId}:menu:${currentMenuId}` : '';
 }
@@ -126,7 +126,7 @@ export function isActionPageIdentityOwner(options: {
   instanceRouteKey: string;
   currentRouteKey: string;
 }): boolean {
-  return options.active && options.routeName === 'action'
+  return options.active && options.routeName === 'page'
     && Boolean(options.instanceRouteKey)
     && options.instanceRouteKey === options.currentRouteKey;
 }
@@ -232,19 +232,11 @@ export function buildPathRouteTarget(path: string, query?: Dict): { path: string
   };
 }
 
-export function buildModelFormRouteTarget<TQuery extends Dict>(options: {
-  model: string;
-  id: string;
+export function buildScenePageRouteTarget<TQuery extends Dict>(options: {
+  sceneKey: string;
   query: TQuery;
-}): { name: 'model-form'; params: { model: string; id: string }; query: TQuery } {
-  return {
-    name: 'model-form',
-    params: {
-      model: options.model,
-      id: options.id,
-    },
-    query: options.query,
-  };
+}) {
+  return buildPageRouteTarget(options.sceneKey, options.query);
 }
 
 export function buildPresetFilterPatch(key?: string): Dict {

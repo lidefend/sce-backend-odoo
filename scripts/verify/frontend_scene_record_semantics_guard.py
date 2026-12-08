@@ -6,16 +6,15 @@ import json
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-SCENE_VIEW = ROOT / "frontend/apps/web/src/views/SceneView.vue"
+SCENE_VIEW = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
 REPORT_JSON = ROOT / "artifacts/backend/frontend_scene_record_semantics_report.json"
 REPORT_MD = ROOT / "docs/audit/frontend_scene_record_semantics_report.md"
 
 SCENE_TOKENS = [
-    "status === 'forbidden'",
-    "variant=\"forbidden_capability\"",
-    "const forbiddenCopy = ref(",
-    "const policy = evaluateCapabilityPolicy",
-    "const meta = session.capabilityCatalog[key];",
+    "loadSceneContractV2(",
+    "contractGapError",
+    "errorMessage",
+    "data-state=\"error\"",
 ]
 
 def _read(path: Path) -> str:
@@ -31,7 +30,7 @@ def main() -> int:
 
     for token in SCENE_TOKENS:
         if scene_text and token not in scene_text:
-            errors.append(f"SceneView missing token: {token}")
+            errors.append(f"ContractPageRoute missing token: {token}")
 
     report = {
         "ok": len(errors) == 0,

@@ -60,12 +60,12 @@ setSceneRegistryFromSceneReadyContract({
 
 const scene = getSceneByKey(sceneKey);
 assert.ok(scene);
-assert.equal(scene.route, `/s/${sceneKey}`);
+assert.equal(scene.route, `/p/${sceneKey}`);
 assert.equal(scene.content_kind, 'native_delegate');
 assert.equal(scene.target.action_id, 506);
 assert.equal(scene.target.menu_id, 379);
 assert.equal(scene.target.model, 'project.project');
-assert.equal(scene.target.route, `/s/${sceneKey}`);
+assert.equal(scene.target.route, `/p/${sceneKey}`);
 assert.deepEqual(scene.target.record_entry, recordEntry);
 assert.deepEqual(declaredSceneRecordEntry(scene.target), recordEntry);
 assert.equal(scene.scene_ready?.permission_surface?.allowed, true);

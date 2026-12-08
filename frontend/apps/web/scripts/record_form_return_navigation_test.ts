@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { ref } from 'vue';
 import { useRecordPageLifecycle } from '../src/pages/contractForm/useRecordPageLifecycle.ts';
-import { readFileSync } from 'node:fs';
-import { relationReadRouteRequest, validateRelationReadRoute } from '../src/app/relationReadRouteAuthority.ts';
 import { resolveCreateFormActivityRedirect } from '../src/app/recordFormActivityRoute.ts';
 import {
   createRecordFormReturnHandler,
@@ -23,16 +21,16 @@ function check(name: string, run: () => void | Promise<void>) {
 
 check('create form gains an activity identity without forcing replace', () => {
   const redirect = resolveCreateFormActivityRedirect({
-    routeName: 'model-form',
-    routeParams: { model: 'sc.receipt.income', id: 'new' },
-    query: { menu_id: '338' },
+    routeName: 'page',
+    routeParams: { sceneKey: 'finance.receipt_create' },
+    query: { render_profile: 'create' },
     hash: '',
     createActivityInstanceId: () => 'ap_abc',
   });
   assert.deepEqual(redirect, {
-    name: 'model-form',
-    params: { model: 'sc.receipt.income', id: 'new' },
-    query: { menu_id: '338', activity_page_id: 'ap_abc' },
+    name: 'page',
+    params: { sceneKey: 'finance.receipt_create' },
+    query: { render_profile: 'create', activity_page_id: 'ap_abc' },
     hash: '',
   });
   assert.equal(Object.prototype.hasOwnProperty.call(redirect as object, 'replace'), false);
@@ -40,9 +38,9 @@ check('create form gains an activity identity without forcing replace', () => {
 
 check('an existing activity identity is left untouched', () => {
   assert.equal(resolveCreateFormActivityRedirect({
-    routeName: 'model-form',
-    routeParams: { model: 'sc.receipt.income', id: 'new' },
-    query: { menu_id: '338', activity_page_id: 'ap_existing' },
+    routeName: 'page',
+    routeParams: { sceneKey: 'finance.receipt_create' },
+    query: { render_profile: 'create', activity_page_id: 'ap_existing' },
     hash: '',
     createActivityInstanceId: () => 'ap_new',
   }), null);
@@ -50,26 +48,26 @@ check('an existing activity identity is left untouched', () => {
 
 check('activity identity redirect only applies to create routes', () => {
   assert.equal(resolveCreateFormActivityRedirect({
-    routeName: 'model-form',
-    routeParams: { model: 'sc.receipt.income', id: '7' },
-    query: { menu_id: '338' },
+    routeName: 'page',
+    routeParams: { sceneKey: 'finance.receipt' },
+    query: { render_profile: 'edit' },
     hash: '',
     createActivityInstanceId: () => 'ap_new',
   }), null);
   assert.equal(resolveCreateFormActivityRedirect({
-    routeName: 'action',
-    routeParams: { actionId: '637' },
-    query: { menu_id: '338' },
+    routeName: 'page',
+    routeParams: {},
+    query: { activity_page_id: 'ap_existing' },
     hash: '',
     createActivityInstanceId: () => 'ap_new',
   }), null);
 });
 
-check('record route name is treated as a create form too', () => {
+check('only a Scene create profile is treated as a create form', () => {
   const redirect = resolveCreateFormActivityRedirect({
-    routeName: 'record',
-    routeParams: { model: 'sc.receipt.income', id: 'new' },
-    query: { menu_id: '338' },
+    routeName: 'page',
+    routeParams: { sceneKey: 'finance.receipt_create' },
+    query: { render_profile: 'create' },
     hash: '#top',
     createActivityInstanceId: () => 'ap_record',
   });
@@ -84,9 +82,9 @@ check('activity identity injection never carries a navigation mode of its own', 
   // a caller that pushes keeps pushing. Asserting the exact key set catches a
   // future `push`/`replace` flag being reintroduced.
   const redirect = resolveCreateFormActivityRedirect({
-    routeName: 'model-form',
-    routeParams: { model: 'sc.receipt.income', id: 'new' },
-    query: { menu_id: '338' },
+    routeName: 'page',
+    routeParams: { sceneKey: 'finance.receipt_create' },
+    query: { render_profile: 'create' },
     hash: '',
     createActivityInstanceId: () => 'ap_mode',
   });
@@ -97,16 +95,16 @@ check('activity identity injection never carries a navigation mode of its own', 
 // --- record form return ----------------------------------------------------
 
 check('in-app history entry is detected from router history state', () => {
-  assert.equal(hasInAppReturnHistory({ back: '/a/637?menu_id=338', current: '/f/sc.receipt.income/new' }), true);
-  assert.equal(hasInAppReturnHistory({ back: null, current: '/f/sc.receipt.income/new' }), false);
-  assert.equal(hasInAppReturnHistory({ back: '', current: '/f/x/new' }), false);
+  assert.equal(hasInAppReturnHistory({ back: '/p/workspace.home', current: '/p/finance.receipt_create' }), true);
+  assert.equal(hasInAppReturnHistory({ back: null, current: '/p/finance.receipt_create' }), false);
+  assert.equal(hasInAppReturnHistory({ back: '', current: '/p/finance.receipt_create' }), false);
   assert.equal(hasInAppReturnHistory(null), false);
   assert.equal(hasInAppReturnHistory(undefined), false);
 });
 
 check('fallback entry comes from the declared contract route only', () => {
-  assert.equal(resolveRecordFormReturnFallbackRoute('/a/637?menu_id=338'), '/a/637?menu_id=338');
-  assert.equal(resolveRecordFormReturnFallbackRoute('  /a/637?menu_id=338 '), '/a/637?menu_id=338');
+  assert.equal(resolveRecordFormReturnFallbackRoute('/p/finance.receipt'), '/p/finance.receipt');
+  assert.equal(resolveRecordFormReturnFallbackRoute('  /p/finance.receipt '), '/p/finance.receipt');
   assert.equal(resolveRecordFormReturnFallbackRoute(''), '');
   assert.equal(resolveRecordFormReturnFallbackRoute(undefined), '');
   assert.equal(resolveRecordFormReturnFallbackRoute('sc.receipt.income'), '');
@@ -121,11 +119,11 @@ check('direct create link returns to the contract entry route', async () => {
     postCancel: () => calls.push('cancel'),
     navigateBack: () => calls.push('back'),
     hasInAppHistoryEntry: () => false,
-    fallbackRoute: () => '/a/637?menu_id=338',
+    fallbackRoute: () => '/p/finance.receipt',
     navigateFallback: (route) => calls.push(`fallback:${route}`),
   });
   assert.equal(mode, 'fallback');
-  assert.deepEqual(calls, ['fallback:/a/637?menu_id=338']);
+  assert.deepEqual(calls, ['fallback:/p/finance.receipt']);
 });
 
 check('in-app create returns through browser history', async () => {
@@ -137,7 +135,7 @@ check('in-app create returns through browser history', async () => {
     postCancel: () => calls.push('cancel'),
     navigateBack: () => calls.push('back'),
     hasInAppHistoryEntry: () => true,
-    fallbackRoute: () => '/a/637?menu_id=338',
+    fallbackRoute: () => '/p/finance.receipt',
     navigateFallback: (route) => calls.push(`fallback:${route}`),
   });
   assert.equal(mode, 'history');
@@ -159,7 +157,7 @@ check('embedded relation dialog still cancels without navigating', async () => {
     postCancel: (message) => calls.push(`cancel:${String((message as { type?: string }).type || '')}`),
     navigateBack: () => calls.push('back'),
     hasInAppHistoryEntry: () => false,
-    fallbackRoute: () => '/a/637?menu_id=338',
+    fallbackRoute: () => '/p/finance.receipt',
     navigateFallback: (route) => calls.push(`fallback:${route}`),
   });
   assert.equal(mode, 'dialog_cancel');
@@ -191,7 +189,7 @@ check('fallback is not used when no fallback handler is supplied', async () => {
     postCancel: () => calls.push('cancel'),
     navigateBack: () => calls.push('back'),
     hasInAppHistoryEntry: () => false,
-    fallbackRoute: () => '/a/637?menu_id=338',
+    fallbackRoute: () => '/p/finance.receipt',
   });
   assert.equal(mode, 'history');
   assert.deepEqual(calls, ['back']);
@@ -230,72 +228,6 @@ check('return handler consumes live authority only after unsaved confirmation', 
   }
 });
 
-const relationRoute = () => ({ name:'record', path:'/r/x.partner/56', params:{model:'x.partner',id:'56'},
-  query:{action_id:'324',menu_id:'164',return_model:'x.payment',return_record_id:'1813',return_field:'partner_id',return_action_id:'775',return_menu_id:'545'} });
-check('relation read navigation transports exact provenance without trusting can_open or return URL', async () => {
-  const route = relationRoute();
-  const params = relationReadRouteRequest(route)!;
-  assert.equal(params.access_mode, 'read'); assert.equal(params.render_profile, 'readonly');
-  assert.equal(params.relation_origin.record_id,1813);
-  assert.equal(await validateRelationReadRoute(route,()=> 'actor30/company8/epoch1',async request => ({...request,allowed:true})),true);
-  assert.deepEqual(route,relationRoute());
-});
-check('relation read receipt requires every target identity field and read mode', async () => {
-  const route = relationRoute();
-  for (const [key,value] of Object.entries({model:'x.other',record_id:57,action_id:325,menu_id:165,route_path:'/f/x.partner/56',access_mode:'write',render_profile:'edit',allowed:false})) {
-    assert.equal(await validateRelationReadRoute(route,()=> 'stable',async request=>({...request,allowed:true,[key]:value})),false,key);
-  }
-  assert.equal(await validateRelationReadRoute(route,()=> 'stable',async()=>({allowed:true})),false);
-  assert.equal(await validateRelationReadRoute(route,()=> 'stable',async()=>{throw new Error('revoked');}),false);
-});
-check('relation read request failures cross the guard boundary for error classification', async () => {
-  const failure = Object.assign(new Error('service unavailable'), {
-    status: 503,
-    reasonCode: 'TRANSIENT_TRANSPORT_FAILURE',
-    traceId: 'trace-relation-503',
-  });
-  let observed: unknown = null;
-  assert.equal(await validateRelationReadRoute(
-    relationRoute(),
-    () => 'stable',
-    async () => { throw failure; },
-    (error) => { observed = error; },
-  ), false);
-  assert.equal(observed, failure);
-});
-check('relation origin cannot authorize edit/list/create or coerced IDs', async () => {
-  const route=relationRoute();
-  for (const [name,path] of [['model-form','/f/x.partner/56'],['action','/a/324'],['record','/r/x.partner/new'],['record','/r/x.partner/57']]) {
-    let called=false;
-    assert.equal(await validateRelationReadRoute({...route,name,path},()=> 'stable',async()=>{called=true;return {allowed:true};}),false);
-    assert.equal(called,false);
-  }
-  for (const value of [true,56.5,[],{},'56.0','056','9007199254740992']) {
-    assert.equal(relationReadRouteRequest({...route,params:{...route.params,id:value}}),null);
-    assert.equal(relationReadRouteRequest({...route,query:{...route.query,return_record_id:value}}),null);
-  }
-});
-check('late relation receipt cannot cross actor/company/context lifetime', async () => {
-  for (const changed of ['actor31/company8/epoch1','actor30/company9/epoch1','actor30/company8/epoch2']) {
-    let scope='actor30/company8/epoch1';
-    let resolve!: (value:Record<string,unknown>)=>void;
-    const pending=validateRelationReadRoute(relationRoute(),()=>scope,()=>new Promise(done=>{resolve=done;}));
-    scope=changed; resolve({...relationReadRouteRequest(relationRoute()),allowed:true});
-    assert.equal(await pending,false);
-  }
-});
-check('router uses bounded read validator without mutating session authority; loader retains action and readonly', () => {
-  const router=readFileSync('frontend/apps/web/src/router/index.ts','utf8');
-  assert.match(router,/if \(!routeAuthority && to.name === 'record'\) \{[\s\S]*?validateRelationReadRoute\(to,[\s\S]*?currentContextEpoch\(\)/);
-  const bridge=router.split("if (!routeAuthority && to.name === 'record') {")[1].split("if (to.name === 'action'")[0];
-  assert.doesNotMatch(bridge,/setActionMeta|routeAuthority\s*=/);
-  const loader=readFileSync('frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts','utf8');
-  assert.match(loader,/loadActionContractV2\(actionId.value/);
-  assert.match(loader,/loadModelContractV2\(currentModel,[\s\S]*?actionId: actionId.value[\s\S]*?menuId: menuId.value[\s\S]*?\.\.\.profileOptions/);
-  assert.match(loader,/findActionMeta\(session\?\.menuTree \|\| \[\], currentActionId\)/);
-  assert.match(loader,/routeSceneKey \|\| String\([\s\S]*?actionMeta\?\.scene_key[\s\S]*?session\?\.currentAction\?\.scene_key/);
-});
-
 check('action contract errors retain their authority without a model fallback', async () => {
   for (const status of [403, 404, 409, 500, 0]) {
     const failure = Object.assign(new Error('authoritative failure'), { status });
@@ -332,7 +264,7 @@ check('late record 403 cannot navigate after the page loses ownership', async ()
       actionId: ref(0), recordId: ref(1), menuId: ref(0), model: ref('x.document'),
       contract: ref(null), v2ContractStore: ref(null), v2ContractDecodeError: ref(''),
       contractAccessPolicy: ref({ mode: 'allow' }), coreFieldNames: ref([]), advancedExpanded: ref(false),
-      renderProfile: ref('edit'), route: { query: {}, fullPath: '/r/x.document/1' },
+      renderProfile: ref('edit'), route: { query: {}, fullPath: '/p/document.record' },
       router: { replace: async () => { replaceCalls += 1; }, push: async () => {} },
       buildRouteContractContext: () => ({}), toPositiveInt: (value: unknown) => Number(value || 0),
       loadActionContractV2: async () => { throw new Error('unexpected action contract read'); },
@@ -356,11 +288,7 @@ check('late record 403 cannot navigate after the page loses ownership', async ()
 
 check('ordinary create success uses managed SPA replacement', async () => {
   const replacements: unknown[] = [];
-  const created = {
-    name: 'model-form',
-    params: { model: 'x.document', id: '88' },
-    query: { menu_id: '7', action_id: '9' },
-  };
+  let resolved: unknown = null;
   const runtime = useCreatedRecordNavigationRuntime({
     applyProjectionRefreshPolicy: async () => {},
     currentQuery: () => ({ menu_id: '7', action_id: '9' }),
@@ -370,17 +298,25 @@ check('ordinary create success uses managed SPA replacement', async () => {
     resolveWorkspaceContextQuery: () => ({}),
     returnToIntakeList: async () => false,
     router: {
-      resolve: () => created,
+      resolve: (target: unknown) => {
+        resolved = target;
+        return target;
+      },
       replace: async (target: unknown) => { replacements.push(target); },
     } as never,
   });
   assert.equal(await runtime.navigateCreatedRecord({
     createdId: 88,
     createdLabel: 'Document',
-    nextSceneKey: '',
+    nextSceneKey: 'document.record',
     nextSceneRoute: '',
   }), true);
-  assert.deepEqual(replacements, [created], 'created record handoff stays inside the SPA');
+  assert.deepEqual(resolved, {
+    name: 'page',
+    params: { sceneKey: 'document.record' },
+    query: { record_id: '88' },
+  }, 'created record handoff stays inside the Scene page ingress');
+  assert.deepEqual(replacements, [resolved], 'created record handoff stays inside the SPA');
 });
 
 for (const testCase of cases) {

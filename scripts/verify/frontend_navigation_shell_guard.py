@@ -166,7 +166,10 @@ def validate(root: Path = ROOT) -> list[str]:
     if "createNavigationSelectionSnapshot(node.source, session.routeAuthority)" not in shell:
         errors.append("canonical menu selection must retain the immutable authority snapshot chain")
 
-    if "routeAuthorityContextAllowed(selection.authority, target.query, scope)" not in shell or "router.push(route)" not in shell:
+    if (
+        "routeAuthorityContextAllowed(selection.authority, target.query, scope)" not in shell
+        or "router.push(nextTarget as never)" not in shell
+    ):
         errors.append("canonical menu selection must consume the checked authority snapshot")
 
     for forbidden in ("useSessionStore", "evaluateCapabilityPolicy", "capabilityTooltip", "console.info"):

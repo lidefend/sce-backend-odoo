@@ -87,7 +87,7 @@ def main() -> int:
             for pattern in SESSION_STORE_ONLY_PATTERNS:
                 if pattern in text:
                     violations.append(f"{rel}: forbidden session fallback token: {pattern}")
-        if rel.endswith("views/SceneView.vue"):
+        if rel.endswith("pages/ContractPageRoute.vue"):
             for pattern in SCENE_VIEW_ONLY_PATTERNS:
                 if pattern in text:
                     violations.append(f"{rel}: forbidden scene fallback token: {pattern}")
@@ -103,7 +103,7 @@ def main() -> int:
             for pattern in CONTRACT_ACTION_RUNTIME_PATTERNS:
                 if pattern in text:
                     violations.append(f"{rel}: forbidden action-runtime fallback token: {pattern}")
-        if rel.endswith("views/ReleaseOperatorView.vue"):
+        if rel.endswith("views/ReleaseOperatorView.vue") or rel.endswith("app/releaseOperatorActionContract.ts"):
             violations = [
                 item
                 for item in violations

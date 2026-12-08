@@ -174,7 +174,7 @@ export function resolveSceneActionTarget(
     const explicitSceneKey = (
       nodeSceneKey(explicitNode) || String(target.scene_key || '').trim()
     );
-    if (sceneKey && routePathOnly(targetRoute) === `/s/${sceneKey}`) {
+    if (sceneKey && routePathOnly(targetRoute) === `/p/${sceneKey}`) {
       return withSceneKey(
         { actionId: explicitActionId, menuId: positiveInteger(target.menu_id) || undefined },
         explicitSceneKey || sceneKey,

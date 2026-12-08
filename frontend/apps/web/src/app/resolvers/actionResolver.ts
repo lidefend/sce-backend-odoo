@@ -73,13 +73,31 @@ function mergeMeta(base: NavMeta | null, fallback: NavMeta): NavMeta {
   return merged;
 }
 
+export function resolveActionFromContract(
+  menuTree: NavNode[],
+  actionId: number,
+  currentAction: NavMeta | null | undefined,
+  canonicalStore: ContractV2NormalizedStore,
+  menuId?: number | null,
+): ActionResolution {
+  const currentMatches = Boolean(currentAction && Number(currentAction.action_id || 0) === Number(actionId || 0));
+  const currentMenuId = Number(menuId || currentAction?.menu_id || 0);
+  const metaFromMenu = (
+    currentMenuId > 0
+      ? findActionMetaByMenu(menuTree, currentMenuId, actionId)
+      : null
+  ) || findActionMeta(menuTree, actionId);
+  const meta = mergeMeta(metaFromMenu || (currentMatches ? currentAction : null), resolveMetaFromContract(canonicalStore, actionId));
+  if (!meta.action_id) meta.action_id = Number(actionId || 0);
+  return { meta, contract: canonicalStore };
+}
+
 export async function resolveAction(
   menuTree: NavNode[],
   actionId: number,
   currentAction?: NavMeta | null,
   options?: { sceneKey?: string | null; menuId?: number | null; viewType?: string | null; contextRaw?: string | null; previewToken?: string | null; previewRoleKey?: string | null },
 ): Promise<ActionResolution> {
-  const currentMatches = Boolean(currentAction && Number(currentAction.action_id || 0) === Number(actionId || 0));
   const currentMenuId = Number(options?.menuId || currentAction?.menu_id || 0);
   const contractOptions = {
     sceneKey: String(options?.sceneKey || '').trim() || undefined,
@@ -91,16 +109,12 @@ export async function resolveAction(
     previewToken: String(options?.previewToken || '').trim() || undefined,
     previewRoleKey: String(options?.previewRoleKey || '').trim() || undefined,
   };
-  const metaFromMenu = (
-    currentMenuId > 0
-      ? findActionMetaByMenu(menuTree, currentMenuId, actionId)
-      : null
-  ) || findActionMeta(menuTree, actionId);
-  // Always prefer menuTree meta to avoid stale/incomplete currentAction snapshots.
-  const seedMeta = metaFromMenu || (currentMatches ? currentAction : null);
-
   const canonicalStore = await loadActionContractStore(actionId, contractOptions);
-  const meta = mergeMeta(seedMeta, resolveMetaFromContract(canonicalStore, actionId));
-  if (!meta.action_id) meta.action_id = Number(actionId || 0);
-  return { meta, contract: canonicalStore };
+  return resolveActionFromContract(
+    menuTree,
+    actionId,
+    currentAction,
+    canonicalStore,
+    currentMenuId,
+  );
 }

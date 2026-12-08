@@ -795,7 +795,7 @@ def validate() -> list[str]:
             "my-work compatibility route must redirect to the delivered scene route: "
             "path: '/my-work' -> redirect: '/s/my_work.workspace'",
         )
-    for page_route in ("home", "scene-home", "scene-my-work", "api-key-management", "action", "record", "model-form", "not-found"):
+    for page_route in ("home", "scene-home", "scene-my-work", "api-key-management", "page", "not-found"):
         route_declaration = next(
             (line for line in router.splitlines() if f"name: '{page_route}'" in line),
             "",

@@ -3,6 +3,7 @@ import type { FieldDescriptor } from '@sc/schema';
 import { contractGapError } from '../../app/contract/contractGap';
 import { currentContextEpoch } from '../../app/contextEpoch';
 import { resolveRecordOpenTarget } from '../../app/runtime/recordEntryContract';
+import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
 
 type NavigationDependencies = Record<string, any>;
 
@@ -44,8 +45,8 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
     }
     const entry = relationEntry(descriptor);
     const relationActionId = entry?.actionId || null;
-    const menuId = entry?.menuId || 0;
-    if (!relationActionId) {
+    const relationSceneKey = String(entry?.sceneKey || '').trim();
+    if (!relationActionId || !relationSceneKey) {
       validationErrors.value = [relationUiLabel(descriptor, 'missing_page_entry')];
       return;
     }
@@ -61,25 +62,19 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
       if (value === undefined || value === null || value === '') return;
       defaultQuery[`default_${targetField}`] = value;
     });
-    const nextQuery = pickContractNavQuery(route.query as Record<string, unknown>, {
-      action_id: relationActionId,
-      menu_id: menuId || undefined,
-      view_mode: 'form',
+    const nextQuery = {
       ...defaultQuery,
-    });
+      render_profile: 'create',
+    };
     if (mode === 'dialog') {
       const nonce = window.crypto.randomUUID();
-      const dialogRoute = router.resolve({
-        name: 'model-form',
-        params: { model: relation, id: 'new' },
-        query: {
+      const dialogRoute = router.resolve(buildPageRouteTarget(relationSceneKey, {
           ...nextQuery,
           relation_create_mode: 'dialog',
           relation_dialog_nonce: nonce,
           relation_return_field: fieldName,
           relation_return_model: model.value,
-        },
-      });
+      }) as never);
       openRelationCreateDialog({
         title: relationUiLabel(descriptor, 'create_and_edit', `新建${String((descriptor as Record<string, unknown>)?.string || '')}`),
         src: new URL(dialogRoute.href, window.location.origin).toString(),
@@ -93,18 +88,14 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
     }
     const returnUrl = `${window.location.pathname}${window.location.search}`;
     try {
-      await router.push({
-        name: 'model-form',
-        params: { model: relation, id: 'new' },
-        query: {
+      await router.push(buildPageRouteTarget(relationSceneKey, {
           ...nextQuery,
           return_url: encodeURIComponent(returnUrl),
           return_field: fieldName,
           return_model: model.value,
           return_action_id: actionId.value || undefined,
           return_menu_id: Number(route.query.menu_id || 0) || undefined,
-        },
-      });
+      }) as never);
     } catch (err) {
       validationErrors.value = [sanitizeUiErrorMessage(err instanceof Error ? err.message : err, relationUiLabel(descriptor, 'create_page_failed'))];
     }
@@ -136,6 +127,11 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
     }
     const relationActionId = entry?.actionId || null;
     const menuId = entry?.menuId || 0;
+    const relationSceneKey = String(entry?.sceneKey || '').trim();
+    if (!relationSceneKey) {
+      validationErrors.value = [relationUiLabel(descriptor, 'missing_read_entry')];
+      return;
+    }
     const nextQuery = pickContractNavQuery(route.query as Record<string, unknown>, {
       action_id: relationActionId || undefined,
       menu_id: menuId || undefined,
@@ -148,6 +144,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
         recordId,
         entryIntent: entry?.entryIntent || 'open',
         modelWriteAuthority: entry?.modelWriteAuthority ?? null,
+        sceneKey: relationSceneKey,
         actionId: relationActionId || undefined,
         menuId: menuId || undefined,
         carryQuery: {

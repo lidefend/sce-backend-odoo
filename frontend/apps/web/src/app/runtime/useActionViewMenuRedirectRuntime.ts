@@ -3,6 +3,7 @@ import type { NavMeta, NavNode } from '@sc/schema';
 import { resolveMenuAction } from '../resolvers/menuResolver';
 import { getSceneByKey } from '../resolvers/sceneRegistry';
 import { buildCanonicalSceneRouteTarget, buildEntryTargetRouteTarget } from '../routeQuery';
+import { contractGapError } from '../contract/contractGap';
 
 type ReadRef<T> = { readonly value: T };
 
@@ -64,12 +65,11 @@ export function useActionViewMenuRedirectRuntime(options: {
         }) as never);
         return true;
       }
-      await options.router.replace({
-        name: 'action',
-        params: { actionId: targetActionId },
-        query: options.resolveMenuCarryQuery(result.meta, { menu_id: currentMenuId, action_id: targetActionId }),
-      });
-      return true;
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'menu.entry_target.scene_key',
+        requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+      }, `菜单 ${currentMenuId} 缺少已生效场景入口`);
     }
     if (result.kind === 'redirect') {
       if (result.target.entry_target) {
@@ -94,18 +94,11 @@ export function useActionViewMenuRedirectRuntime(options: {
       }
       const targetActionId = Number(result.target.action_id || 0);
       if (targetActionId > 0) {
-        if (result.target.meta) {
-          options.session.setActionMeta(result.target.meta);
-        }
-        await options.router.replace({
-          name: 'action',
-          params: { actionId: targetActionId },
-          query: options.resolveMenuCarryQuery(result.target.meta, {
-            menu_id: result.target.menu_id || currentMenuId,
-            action_id: targetActionId,
-          }),
-        });
-        return true;
+        throw contractGapError({
+          kind: 'contract_defect',
+          missing: 'menu.redirect.entry_target.scene_key',
+          requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+        }, `菜单重定向 ${targetActionId} 缺少已生效场景入口`);
       }
     }
     return false;

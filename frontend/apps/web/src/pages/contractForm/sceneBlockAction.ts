@@ -1,4 +1,5 @@
 import type { Router } from 'vue-router';
+import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
 
 /** Forward a scene target without changing statusbar, route, and scene precedence. */
 export function dispatchSceneBlockAction(
@@ -24,6 +25,6 @@ export function dispatchSceneBlockAction(
   }
   const sceneKey = String(target.scene_key || '').trim();
   if (sceneKey) {
-    void router.push({ name: 'scene', params: { sceneKey } });
+    void router.push(buildPageRouteTarget(sceneKey) as never);
   }
 }

@@ -240,7 +240,7 @@ assert.equal(advanced[persistedRecordKey], 1, 'close advances the exact key App 
 assert.equal(epochs[persistedRecordKey], 0, 'epoch advancement does not mutate prior state');
 console.log('[activity_page_cache_identity_test] PASS cases=8');
 
-const actionOwner = { active: true, routeName: 'action', instanceRouteKey: 'action:809:menu:559', currentRouteKey: 'action:809:menu:559' };
+const actionOwner = { active: true, routeName: 'page', instanceRouteKey: 'action:809:menu:559', currentRouteKey: 'action:809:menu:559' };
 assert.equal(isActionPageIdentityOwner(actionOwner), true, 'active action can publish its own title');
 assert.equal(isActionPageIdentityOwner({ ...actionOwner, active: false }), false, 'cached action cannot publish');
 assert.equal(isActionPageIdentityOwner({ ...actionOwner, currentRouteKey: 'action:609:menu:660' }), false, 'another action instance cannot publish');

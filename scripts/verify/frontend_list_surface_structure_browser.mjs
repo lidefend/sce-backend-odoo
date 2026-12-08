@@ -969,13 +969,17 @@ function dailyRecordEntry(snapshot, row, source) {
   const target = materialize(action.target || {});
   const formal = dailyRuntime.decodeFormalRecordEntry(target.record_entry);
   if (!formal && (Object.values(target).some(value => value && typeof value === 'object') || target.route)) throw new Error('unsupported non-record row target');
+  const sceneKey = String(target.scene_key || target.entry_target?.scene_key || snapshot.pageInfo.sceneKey || snapshot.pageInfo.scene_key || '').trim();
+  if (!sceneKey) throw new Error('list contract has no effective scene identity');
   const entry = formal || dailyRuntime.recordEntryFromModelRights({ model: snapshot.pageInfo.model, recordId: row.id,
-    modelRights: snapshot.statusContract?.globalStatus?.modelRights, actionId: source.actionId, menuId: source.menuId });
-  const resolved = dailyRuntime.resolveRecordOpenTarget({ ...entry, actionId: entry.actionId || source.actionId,
-    menuId: entry.menuId || source.menuId, carryQuery: { action_id: source.actionId, menu_id: source.menuId } });
+    modelRights: snapshot.statusContract?.globalStatus?.modelRights, sceneKey, actionId: source.actionId, menuId: source.menuId });
+  const resolved = dailyRuntime.resolveRecordOpenTarget({ ...entry, sceneKey, actionId: entry.actionId || source.actionId,
+    menuId: entry.menuId || source.menuId, carryQuery: {} });
   if (!resolved) throw new Error('invalid declared record entry');
-  return { model: entry.model, recordId: Number(entry.recordId), actionId: Number(resolved.query.action_id),
-    menuId: Number(resolved.query.menu_id), path: resolved.path, modelWriteAuthority: entry.modelWriteAuthority, entryIntent: entry.entryIntent };
+  const resolvedSceneKey = String(resolved.params?.sceneKey || sceneKey).trim();
+  return { model: entry.model, recordId: Number(resolved.query.record_id || entry.recordId), actionId: source.actionId,
+    menuId: source.menuId, sceneKey: resolvedSceneKey, path: `/p/${encodeURIComponent(resolvedSceneKey)}`,
+    renderProfile: resolved.query.render_profile, modelWriteAuthority: entry.modelWriteAuthority, entryIntent: entry.entryIntent };
 }
 
 function dailyLandingMatches(currentUrl, defaultRoute, baseUrl) {

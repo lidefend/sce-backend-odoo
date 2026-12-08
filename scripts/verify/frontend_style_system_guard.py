@@ -72,7 +72,7 @@ SIZE_MONITORED_TARGETS = (
     "frontend/apps/web/src/layouts/AppShell.vue",
     "frontend/apps/web/src/pages/ListPage.vue",
     "frontend/apps/web/src/pages/ContractFormPage.vue",
-    "frontend/apps/web/src/pages/ContractFormRoute.vue",
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "frontend/apps/web/src/views/ActionView.vue",
 )
 SIZE_LIMITS = {
@@ -280,8 +280,10 @@ def _check_complexity_and_accessibility(errors: list[str]) -> None:
             errors.append(f"retired compatibility delegate still exists: {_rel(retired)}")
 
     router_text = _read(WEB_SRC / "router/index.ts")
-    if router_text.count("import('../pages/ContractFormRoute.vue')") != 2:
-        errors.append("record and form routes must converge on ContractFormRoute.vue")
+    if router_text.count("import('../pages/ContractPageRoute.vue')") != 1:
+        errors.append("product pages must converge on ContractPageRoute.vue")
+    if "ContractFormRoute.vue" in router_text:
+        errors.append("retired record/form route carriers must not remain in the product router")
 
 
 def main() -> int:

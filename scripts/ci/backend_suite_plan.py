@@ -767,7 +767,7 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
     else:
         focused_coverage = (
             direct_test_modules == set(modules)
-            and not deleted_paths
+            and not backend_deleted_paths
         )
     if (
         mode == 'focused'

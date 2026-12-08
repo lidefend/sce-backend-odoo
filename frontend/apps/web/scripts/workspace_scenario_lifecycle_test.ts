@@ -403,8 +403,8 @@ console.log('[queued_bootstrap_context_test] PASS cases=1 store=actual transport
 // is unknown, failed, or invalidated. Its decisions still come from the server.
 session.clearSession();
 session.menuTree = [
-  { id: 1, name: 'Allowed', scene_key: 'allowed', route: '/s/allowed' },
-  { id: 2, name: 'Denied', scene_key: 'denied', route: '/s/denied' },
+  { id: 1, name: 'Allowed', scene_key: 'allowed', route: '/p/allowed' },
+  { id: 2, name: 'Denied', scene_key: 'denied', route: '/p/denied' },
 ];
 const { useWorkspaceHome } = await import('../src/composables/shared-surface/useWorkspaceHome.ts');
 const app = createApp({});
@@ -413,7 +413,7 @@ const scope = effectScope();
 const home = app.runWithContext(() => scope.run(() => useWorkspaceHome()))!;
 assert.deepEqual(home.quickLinks.value, []);
 session.workspaceScenarioProjection = projection('allowed');
-assert.deepEqual(home.quickLinks.value.map(row => row.route), ['/s/allowed']);
+assert.deepEqual(home.quickLinks.value.map(row => row.route), ['/p/allowed']);
 session.workspaceScenarioProjection = { rows: [], workspace_candidate_count: 0 };
 assert.deepEqual(home.quickLinks.value, []);
 session.invalidateWorkspaceScenarioProjection();
@@ -421,7 +421,7 @@ assert.deepEqual(home.quickLinks.value, []);
 // Standard business surface is authoritative even without a legacy scene row.
 const nativeEntry = (id: number) => ({ menu_xmlid: `test.menu_${id}`, menu_id: id,
   action_id: id + 100, action_xmlid: `test.action_${id}`, model: 'test.model',
-  view_modes: ['list'], route: `/a/${id + 100}?menu_id=${id}`, label: `入口${id}`,
+  view_modes: ['list'], scene_key: `business.${id}`, route: `/p/business.${id}`, label: `入口${id}`,
   intent: 'view', intent_label: '查看', configured: true });
 const nativeScenario = (id: number) => ({ key: `business.${id}`, name: `业务场景${id}`, type: 'business',
   sequence: 10, entries: [nativeEntry(id)] });
@@ -479,7 +479,7 @@ async function readyAndResolve() {
   }
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(session.workspaceScenarioProjection?.rows[0].scene_key, 'allowed');
-  assert.deepEqual(readyHome.quickLinks.value.map(row => row.route), ['/s/allowed']);
+  assert.deepEqual(readyHome.quickLinks.value.map(row => row.route), ['/p/allowed']);
 }
 await readyAndResolve();
 // No token/company change: a fresh ready transition must still fetch again.
@@ -1258,13 +1258,13 @@ const { withEnterpriseSetupReturnTarget } = await import('../src/app/enterpriseS
 const setupSourceQuery = { scene_key: 'enterprise.setup', ctx: 'company-1' };
 const setupReturnQuery = withEnterpriseSetupReturnTarget(setupSourceQuery, {
   sourceSceneKey: 'enterprise.setup',
-  sourcePath: '/s/enterprise.setup?company_id=1&scene_key=enterprise.setup',
+  sourcePath: '/p/enterprise.setup?company_id=1',
   sourceLabel: '企业初始化',
 });
 assert.deepEqual(setupReturnQuery, {
   scene_key: 'enterprise.setup',
   ctx: 'company-1',
-  return_url: '/s/enterprise.setup?company_id=1&scene_key=enterprise.setup',
+  return_url: '/p/enterprise.setup?company_id=1',
 });
 assert.deepEqual(setupSourceQuery, { scene_key: 'enterprise.setup', ctx: 'company-1' });
 assert.equal(
@@ -1284,10 +1284,10 @@ for (const entryKey of [
 ]) {
   const query = withEnterpriseSetupReturnTarget({ entry_key: entryKey }, {
     sourceSceneKey: 'enterprise.setup',
-    sourcePath: `/s/enterprise.setup?entry_key=${entryKey}`,
+    sourcePath: `/p/enterprise.setup?entry_key=${entryKey}`,
     sourceLabel: '企业初始化',
   });
-  assert.equal(query.return_url, `/s/enterprise.setup?entry_key=${entryKey}`);
+  assert.equal(query.return_url, `/p/enterprise.setup?entry_key=${entryKey}`);
   assert.equal(query.return_label, undefined);
 }
 

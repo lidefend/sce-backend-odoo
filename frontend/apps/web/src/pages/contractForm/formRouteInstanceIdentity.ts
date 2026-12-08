@@ -13,7 +13,7 @@ export function normalizeFormRouteOwnerIdentity(input: {
   const recordId = String(input.recordId || '').trim();
   const sceneKey = String(input.sceneKey || '').trim();
   if (routeName === 'scene') return sceneKey ? `scene:${sceneKey}` : '';
-  if (!['record', 'model-form'].includes(routeName) || !model || !recordId) return '';
+  if (!['page', 'record', 'model-form'].includes(routeName) || !model || !recordId) return '';
   if (recordId !== 'new') return `record:${model}:${recordId}`;
   const activityPageId = String(input.activityPageId || '').trim();
   if (activityPageId) return `new:${model}:page:${activityPageId}`;

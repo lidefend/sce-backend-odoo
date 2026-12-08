@@ -1851,12 +1851,63 @@ RULES = (
         "verify.frontend.page_contract_boundary.guard",
     )),
     Rule((
+        "scripts/verify/frontend_contract_runtime_guard.py",
+    ), (
+        "verify.frontend.contract_runtime.guard",
+    )),
+    Rule((
+        "scripts/verify/frontend_contract_text_hardcode_guard.py",
+    ), (
+        "verify.frontend.contract_text_hardcode.guard",
+    )),
+    Rule((
+        "scripts/verify/frontend_page_contract_orchestration_consumption_guard.py",
+    ), (
+        "verify.frontend.page_contract.orchestration_consumption.guard",
+    )),
+    Rule((
+        "scripts/verify/frontend_platform_runtime_config_guard.py",
+    ), (
+        "verify.smart_core.minimum_surface.frontend_runtime_config_guard",
+    )),
+    Rule((
+        "scripts/verify/frontend_product_contract_consumption_guard.py",
+    ), (
+        "verify.frontend.product.contract_consumption.guard",
+    )),
+    Rule((
+        "scripts/verify/frontend_project_management_scene_bridge_guard.py",
+    ), (
+        "verify.frontend.project_management.scene_bridge.guard",
+    )),
+    Rule((
+        "scripts/verify/frontend_scene_contract_auto_render_guard.py",
+    ), (
+        "verify.frontend.scene_contract_auto_render.guard",
+    )),
+    Rule((
+        "scripts/verify/frontend_scene_contract_consumption_guard.py",
+    ), (
+        "verify.frontend.scene_contract.consumption.guard",
+    )),
+    Rule((
+        "scripts/verify/frontend_scene_record_semantics_guard.py",
+    ), (
+        "verify.frontend.scene_record_semantics.guard",
+    )),
+    Rule((
+        "scripts/verify/baselines/frontend_no_new_any.json",
+    ), (
+        "verify.frontend.no_new_any_guard",
+    )),
+    Rule((
         "scripts/verify/web_contract_v2_frontend_architecture_guard.py",
     ), (
         "verify.unified_page_contract.v2.web_architecture",
     )),
     Rule((
         "scripts/verify/action_view_contract_action_runtime_smoke.js",
+        "scripts/verify/action_view_route_runtime_smoke.js",
     ), (
         "verify.action_view_runtime_smoke.behavior",
     )),
@@ -2202,6 +2253,7 @@ RULES = (
         "/pages/ListPage.vue",
         "/pages/ContractFormPage.vue",
         "/pages/ContractFormRoute.vue",
+        "/pages/ContractPageRoute.vue",
         "/views/ActionView.vue",
         "scripts/verify/line_budgets.py",
     ), (
@@ -3591,6 +3643,7 @@ RULES = (
         "frontend/apps/web/src/app/action_runtime/useActionViewModeRuntime.ts",
         "frontend/apps/web/scripts/collection_view_semantics_test.ts",
         "frontend/apps/web/scripts/action_view_field_filter_runtime_test.ts",
+        "scripts/verify/collection_view_semantics_guard.py",
     ), (
         "verify.frontend.contract_record_action_state.unit",
         "verify.frontend.collection_view_semantics.unit",

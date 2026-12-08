@@ -1,3 +1,5 @@
+import { buildPagePath } from './contracts/v2/pageEntry';
+
 export type WorkspaceNavigationNode = {
   id?: string | number;
   key?: string;
@@ -35,13 +37,11 @@ function text(value: unknown): string {
 
 export function workspaceNavigationNodeRoute(node: WorkspaceNavigationNode): string {
   const meta = node.meta && typeof node.meta === 'object' ? node.meta : {};
-  const route = text(node.route || meta.route);
-  if (route) return route;
   const sceneKey = text(node.scene_key || node.sceneKey || meta.scene_key || meta.sceneKey);
-  if (sceneKey) return `/s/${encodeURIComponent(sceneKey)}`;
-  const actionId = Number(node.action_id || node.actionId || meta.action_id || meta.actionId || 0);
+  if (sceneKey) return buildPagePath(sceneKey);
+  const route = text(node.route || meta.route);
+  if (route.startsWith('/p/') || route.startsWith('/admin/') || route.startsWith('/m/') || route.startsWith('/my-work') || route === '/') return route;
   const menuId = Number(node.menu_id || meta.menu_id || meta.menuId || 0);
-  if (actionId > 0) return `/a/${actionId}${menuId > 0 ? `?menu_id=${menuId}&action_id=${actionId}` : ''}`;
   if (menuId > 0 && !node.children?.length) return `/m/${menuId}`;
   return '';
 }

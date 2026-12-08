@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "SCENE-CONTRACT-SINGLE-PATH-01-20261208",
+    "title": "Converge frontend product pages onto the effective Scene contract",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "frontend navigation target consumption and Contract V2 page ingress",
+    "module": ["frontend/apps/web"],
+    "standard_vs_user_specific": "platform_generic_contract_consumption",
+    "objective": "Make effective Scene contracts the only product-page ingress and remove frontend action/form/scene route-runtime distinctions.",
+    "why_here": "The backend already publishes effective Scene identity and the generated Contract V2 page. The frontend must consume that result rather than reconstruct page meaning from legacy route kinds or native fields.",
+    "why_not_elsewhere": [
+      "Navigation, Scene identity and page contract generation are already backend-owned.",
+      "The remaining defect is frontend preservation of historical route-runtime branches.",
+      "This iteration must not add a backend compatibility field."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/app/routeQuery.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/pages/ContractFormPage.vue"
+      ],
+      "product_behavior": "Every product navigation target resolves through one Scene-key page ingress, loads one Scene contract and renders the contract-declared surface."
+    },
+    "acceptance": [
+      "Product navigation is built from an effective scene_key.",
+      "One ContractPageRoute loads one Scene contract before rendering.",
+      "ActionView and ContractFormPage consume the preloaded contract once.",
+      "Missing scene_key fails closed as a contract gap.",
+      "No backend compatibility field is introduced.",
+      "Targeted frontend tests, typecheck and affected local iteration pass."
+    ],
+    "exclusions": [
+      "backend contract or navigation changes",
+      "ACL and Record Rule changes",
+      "database migration",
+      "deployment before protected integration"
+    ],
+    "rollback": "Revert the frontend Scene-contract single-path commits.",
+    "run": ".agent/runs/SCENE-CONTRACT-SINGLE-PATH-01-20261208/run.json"
+  }
+}

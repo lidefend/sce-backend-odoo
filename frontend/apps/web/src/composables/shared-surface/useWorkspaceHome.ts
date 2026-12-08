@@ -6,6 +6,7 @@ import { currentContextEpoch, isCurrentContextEpoch } from '../../app/contextEpo
 import { usePageContract } from '../../app/pageContract';
 import { activityPageBelongsToCompany } from '../../app/activityPageRetention';
 import { mergeWorkspaceNavigationLinks, resolveWorkspaceNavigationLink } from '../../app/workspaceHomeNavigation';
+import { buildPagePath } from '../../app/contracts/v2/pageEntry';
 import {
   isProductCapabilityCatalogGap,
   projectLoginHomeBlocks,
@@ -34,12 +35,23 @@ function text(value: unknown): string {
   return String(value ?? '').trim();
 }
 
+function productRoute(sceneKey: unknown, route: unknown, query: Record<string, unknown> = {}): string {
+  const key = text(sceneKey);
+  if (key) return buildPagePath(key, query);
+  const raw = text(route);
+  if (raw.startsWith('/p/') || raw.startsWith('/admin/') || raw.startsWith('/m/') || raw === '/my-work' || raw === '/') return raw;
+  return '';
+}
+
 function topNodes(nodes: NavNode[]): NavNode[] {
   return nodes.length === 1 && nodes[0]?.children?.length ? nodes[0].children : nodes;
 }
 
 function taskLink(item: ProductMyWorkItem): SurfaceTask | null {
-  const route = text(item.target?.route);
+  const sceneKey = text(item.scene_key || item.target?.scene_key);
+  const route = productRoute(sceneKey, item.target?.route, {
+    record_id: Number(item.target?.record_id || 0) || undefined,
+  });
   const label = text(item.record?.label);
   if (!route || !label) return null;
   return {
@@ -84,18 +96,23 @@ export function useWorkspaceHome() {
     .slice(0, 4));
   const quickLinks = computed<SurfaceLink[]>(() => {
     const workspaceLinks = (workWorkspace.value?.presentation.quick_links || [])
-      .filter((item) => text(item.route) && text(item.label))
-      .map((item) => ({ key: text(item.key) || text(item.route), label: text(item.label), detail: text(item.detail), route: text(item.route) }));
+      .map((item) => ({
+        key: text(item.key) || text(item.route),
+        label: text(item.label),
+        detail: text(item.detail),
+        route: productRoute(item.scene_key, item.route),
+      }))
+      .filter((item) => text(item.route) && text(item.label));
     // The server surface already combines publication, company enablement and
     // native authority. Business keys must not be filtered by the legacy entry registry.
     if (session.scenarioSurface) {
       const navigationLinks = session.scenarioSurface.centers.flatMap(center => center.scenarios)
         .flatMap(scenario => {
           const entry = scenario.entries[0];
-          return entry ? [{ key: scenario.key, label: scenario.name, detail: entry.label, route: entry.route }] : [];
+          return entry ? [{ key: scenario.key, label: scenario.name, detail: entry.label, route: productRoute(entry.scene_key, entry.route) }] : [];
         });
       const horizontalLinks = session.scenarioSurface.centers.flatMap(center => center.entries).map(entry => ({
-        key: entry.menu_xmlid, label: entry.label, detail: '', route: entry.route,
+        key: entry.menu_xmlid, label: entry.label, detail: '', route: productRoute(entry.scene_key, entry.route),
       }));
       return mergeWorkspaceNavigationLinks([...navigationLinks, ...horizontalLinks], workspaceLinks).slice(0, 7);
     }
@@ -126,7 +143,7 @@ export function useWorkspaceHome() {
       key: row.id,
       label: row.title,
       detail: row.description,
-      route: row.path || (row.sceneKey ? `/s/${row.sceneKey}` : ''),
+      route: productRoute(row.sceneKey, row.path, row.query),
       tone: row.tone,
       actionLabel: row.actionLabel,
     }))
@@ -137,7 +154,7 @@ export function useWorkspaceHome() {
       key: row.key || row.id,
       label: row.title,
       detail: [row.kindLabel, row.subtitle, row.stateLabel, row.amountDisplay].filter(Boolean).join(' · '),
-      route: row.route,
+      route: productRoute(row.sceneKey, row.route, { record_id: row.recordId || undefined }),
       state: row.state,
       reason: row.reason,
       kind: row.kind,

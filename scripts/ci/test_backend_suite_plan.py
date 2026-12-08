@@ -1291,8 +1291,9 @@ class ShardPlanTest(unittest.TestCase):
             'changed_paths': [
                 'addons/core/tests/test_flow.py',
                 'docs/ops/iteration.md',
+                'frontend/apps/web/src/retired-product-page.vue',
             ],
-            'changed_deletions': [],
+            'changed_deletions': ['frontend/apps/web/src/retired-product-page.vue'],
             'preparation_groups': [['core', 'scene']],
             'shards': [
                 {'index': 0, 'modules': ['core', 'scene']},

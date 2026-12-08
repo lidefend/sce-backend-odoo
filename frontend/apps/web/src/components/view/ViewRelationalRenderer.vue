@@ -53,6 +53,7 @@ import ScInlineState from '../design-system/ScInlineState.vue';
 import IntentConfirmationDialog from '../business/IntentConfirmationDialog.vue';
 import { useEditTx } from '../../composables/useEditTx';
 import { pickContractNavQuery } from '../../app/navigationContext';
+import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
 import {
   createRelationRendererRecord,
   listRelationRendererRecords,
@@ -129,8 +130,17 @@ async function load() {
 
 function openRecord(id: number) {
   if (!props.model) return;
+  const sceneKey = String(route.params.sceneKey || route.query.scene_key || '').trim();
+  if (!sceneKey) {
+    error.value = '记录入口缺少已生效场景身份';
+    return;
+  }
   const carry = pickContractNavQuery(route.query as Record<string, unknown>);
-  router.push({ name: 'record', params: { model: props.model, id }, query: carry });
+  void router.push(buildPageRouteTarget(sceneKey, {
+    ...carry,
+    record_id: String(id),
+    render_profile: 'readonly',
+  }) as never);
 }
 
 function startCreate() {

@@ -68,9 +68,8 @@ export function useActionViewActionMetaRuntime(options: UseActionViewActionMetaR
     return (
       url === '/'
       || url.startsWith('/s/')
+      || url.startsWith('/p/')
       || url.startsWith('/m/')
-      || url.startsWith('/a/')
-      || url.startsWith('/r/')
       || url.startsWith('/login')
       || url.startsWith('/admin/')
     );
