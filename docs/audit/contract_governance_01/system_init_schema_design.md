@@ -40,7 +40,7 @@ collapsed into a generic “fields are missing” task.
   `scene_ready_contract`, `scene_governance` in diagnostic modes, `nav_meta`,
   `scene_validation_recovery_strategy`, `edition_runtime` and `init_meta`.
 
-### 3. Declared but internally loose
+### 3. Internally loose declarations by owner
 
 - `default_route` is top-level declared but has a broad `object | string`
   shape.
@@ -48,13 +48,17 @@ collapsed into a generic “fields are missing” task.
   than a typed data projection.
 - Navigation and Route Authority shells are typed, but nav items and route
   bucket entries are unconstrained arrays.
-- `scene_ready_contract` and `page_contracts` are unconstrained objects in the
-  YAML root model.
-- Capability items have only a partial interface; capability groups retain
-  nested records.
+- `scene_ready_contract` and `page_contracts` are declared by YAML as
+  unconstrained objects, but neither is a top-level field of
+  `AppInitResponse`. Their current frontend access uses casts/assertions and
+  separate local types.
+- Capability items and groups have partial TypeScript declarations; groups retain
+  nested records whose member shape is not fully typed.
 
-These fields do not need duplicate top-level type declarations. They need
-internal shape contracts and consumer-backed field classification.
+`default_route` and `workspace_home` need internal shape contracts, not duplicate
+top-level type declarations. `scene_ready_contract` and `page_contracts` need
+both a top-level declaration decision and internal shape contracts; their only
+current top-level declaration is in YAML.
 
 ### 4. Runtime decoding
 

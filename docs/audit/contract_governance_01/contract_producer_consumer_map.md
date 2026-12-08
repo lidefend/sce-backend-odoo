@@ -184,11 +184,19 @@ extension hook smart_core_list_capabilities_for_user(_with_timings)
 
 `build_capability_groups` performs `cap_copy = dict(cap)` and appends the full
 copy into `bucket["capabilities"]`. It changes `group_sequence` on the nested
-copy to the capability's index inside that group. This proves payload duplication
+copy to `idx + 1`, where `idx` is the position in the complete input capability
+list. It is not a group-local index: input order `A, B, A` yields A-member values
+`1` and `3`. The group object's own `sequence` is separately normalized to a
+contiguous `1..N` rank after groups are sorted. This proves payload duplication
 and a same-field/different-semantic use independent of any sample artifact.
 
 Frontend projection keeps only group key, label, icon, sequence, count and state
 counts. It does not consume nested `group.capabilities`.
+
+The reduction design must preserve the original input-index semantics that
+currently determines member order. A key-reference group can be accepted only
+if every consumer that needs members can reconstruct that order; the Web session
+itself currently discards the nested members.
 
 ## 6. Unified Page Contract V2
 

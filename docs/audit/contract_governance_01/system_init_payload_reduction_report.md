@@ -59,8 +59,13 @@ bucket["capabilities"].append(cap_copy)
 Therefore every grouped capability is a full duplicate except for group metadata
 and the changed `group_sequence`. The field means:
 
-- top-level capability: source grouping sequence;
-- nested copy: sequence inside its group.
+- top-level capability: the capability source's group-sort sequence;
+- nested copy: `idx + 1`, where `idx` is the position in the complete capability
+  list passed to this invocation;
+- group object: a contiguous `1..N` sequence assigned after group sorting.
+
+The nested value is **not** a group-local rank. For an input order `A, B, A`,
+the two members of group A have `group_sequence` values `1` and `3`.
 
 Current sample: 46 top-level capabilities and 46 nested copies across 5 groups.
 Forty-four copies differ only in `group_sequence`; two are byte-identical. The
@@ -68,8 +73,9 @@ top-level array is 32,944 compact bytes; the nested copies are 32,935 bytes.
 
 `session.ts` consumes only group metadata/counts and discards nested capability
 objects. Recommendation: keep `capabilities` as the entity authority and make
-groups reference capability keys plus a derived group-level sequence. Do not
-delete nested objects until the Group type and guard expectations are migrated.
+groups reference capability keys plus the preserved original input index needed
+to reproduce member order. Do not delete nested objects until the Group type,
+ordering behavior and guard expectations are migrated.
 
 ### 2. Scenario Surface duplicates the final navigation tree
 

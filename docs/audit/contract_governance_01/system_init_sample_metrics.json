@@ -36,7 +36,16 @@
       "nested_bytes": 32935,
       "nested_matching_top_level": 46,
       "nested_exact_copies": 2,
-      "only_group_sequence_differs": 44
+      "only_group_sequence_differs": 44,
+      "nested_group_sequence_semantics": "complete_input_idx_plus_one",
+      "group_object_sequence": [1, 2, 3, 4, 5],
+      "sample_nested_group_sequences": {
+        "project_management": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+        "finance_management": [22, 23, 24, 25, 26, 27, 28, 29],
+        "cost_management": [30, 31, 32, 33, 34],
+        "contract_management": [35, 36],
+        "material_management": [37, 38, 39, 40, 41, 42, 43, 44, 45, 46]
+      }
     },
     "scenario_navigation": {
       "navigation_nav_bytes": 7004,
@@ -147,16 +156,20 @@
       "intents_meta",
       "meta"
     ],
-    "declared_but_internally_loose": [
-      "default_route",
-      "workspace_home",
-      "navigation.nav",
-      "navigation.route_authority entries",
-      "scene_ready_contract",
-      "page_contracts",
-      "capabilities",
-      "capability_groups"
-    ],
+    "declared_but_internally_loose": {
+      "app_init_response": [
+        "default_route",
+        "workspace_home",
+        "capabilities",
+        "capability_groups"
+      ],
+      "yaml": [
+        "navigation.nav",
+        "navigation.route_authority entries",
+        "scene_ready_contract",
+        "page_contracts"
+      ]
+    },
     "partial_runtime_decoders": [
       "route authority normalization and principal binding",
       "page orchestration decoding",

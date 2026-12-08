@@ -80,6 +80,23 @@ Schema coverage correction:
 - Partial runtime decoders exist; the missing layer is a complete startup
   envelope decoder.
 
+Capability grouping correction:
+
+- Nested `group_sequence` is the original complete-input index `idx + 1`, not a
+  group-local rank. Input `A, B, A` produces A-member values `1, 3`.
+- The group object's own `sequence` is a separate contiguous `1..N` rank after
+  group sorting.
+- The sample finding “44 nested copies differ only by `group_sequence`” remains
+  valid, but reduction must preserve the original input-index ordering.
+
+Top-level declaration correction:
+
+- `scene_ready_contract` and `page_contracts` are declared by YAML as object-only
+  fields, but are not top-level fields of `AppInitResponse`.
+- Their frontend access uses casts/local types plus partial runtime resolvers;
+  this is distinct from the internally loose shapes of already-declared
+  `default_route` and `workspace_home`.
+
 ## Current full sample
 
 - Environment: `sc-contract-governance-clean/sc_contract_governance_clean`
