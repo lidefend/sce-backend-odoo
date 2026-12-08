@@ -996,3 +996,11 @@
 - 必须：Resolve a native child inverse from the declared relation metadata or a unique child many2one whose comodel is the leaf parent or one of its _inherits bases; reject ambiguous or unrelated inverses.
 - 验证：Run verify.onchange.feedback_evaluation.unit with a delegated parent model whose one2many inverse points to the inherited base, then rerun the Practice contract-line journey after exact-SHA deployment.
 - 来源：Practice 456f954ab new contract line api.onchange 422; construction.contract.expense._fields.line_ids inverse_name=None, related=contract_id.line_ids; construction.contract.line.contract_id targets construction.contract
+
+### PIT-123 — Related one2many inverse writes the child owner field
+
+- 现象：A controlled write to draft_capability_line_ids reached business.role.capability.write with an unchanged version_id and was rejected as a forbidden relation transfer.
+- 根因：Odoo related-one2many inverse propagation writes the same owning many2one back to existing child rows; the child write guard allowed only business fields and treated every version_id write as a transfer.
+- 必须：Writable related child guards must accept a same-owner many2one write while the target draft remains editable, and must continue rejecting cross-version or cross-company transfers.
+- 验证：make verify.business_role.orm with the role parent related-write test passing through the real related inverse.
+- 来源：PR #1164 main 7bfa94e60; Practice role save returned 403 and ORM test_role_parent_write_routes_only_controlled_draft_fields failed at business.role.capability.write version_id guard.

@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7bfa94e60eccf2adaa1f2556275343128d10c942",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-ROLE-RELATED-WRITE-01-20261208.yaml",
+    ".agent/runs/ENTERPRISE-ROLE-RELATED-WRITE-01-20261208/run.json",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "docs/ops/iterations/enterprise_role_related_write_01_20261208.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "repository local.test disposable carrier via verify.business_role.orm"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.business_role.orm",
+      "reason": "The role parent write guard and its persistence behavior change together."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The candidate must pass focused backend planning and required integration gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This run qualifies a protected product fix, not release eligibility."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The role form consumes the controlled draft write contract."
+    }
+  },
+  "checks": {
+    "business_role_workflow": {
+      "target": "verify.business_role.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/tests/test_business_role.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/ENTERPRISE-ROLE-RELATED-WRITE-01-20261208/business-role-readback.txt"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run role ORM validation, publish through protected PR, merge to main, then deploy main.",
+  "id": "ENTERPRISE-ROLE-RELATED-WRITE-01-20261208",
+  "branch": "fix/enterprise-role-related-write-20261208",
+  "status": "active",
+  "goal": ".agent/goals/ENTERPRISE-ROLE-RELATED-WRITE-01-20261208.yaml",
+  "record": "docs/ops/iterations/enterprise_role_related_write_01_20261208.md"
+}
