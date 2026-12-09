@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "3830c9e086315d5c4c44281ff51a45b1ad7b26df",
+  "baseline_sha": "28c2cf8892dc7268f1070e46ef881c1ffc6118ec",
   "scope": [
     ".agent/active-runs.json",
     ".agent/EXECUTION_PITFALLS.md",
@@ -128,7 +128,7 @@
   ],
   "next_exact_step": "Run the affected local iteration after the pitfall registry update, review the complete capability/profile class matrix, then publish the exact candidate for required remote CI.",
   "id": "ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01",
-  "branch": "fix/enterprise-form-persistence-contract-20261209",
+  "branch": "fix/frontend-capability-authority-closeout-20261209",
   "status": "active",
   "goal": ".agent/goals/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01.yaml",
   "record": "docs/ops/iterations/enterprise_form_persistence_contract_20261209.md"
