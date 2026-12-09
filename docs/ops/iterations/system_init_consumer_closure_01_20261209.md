@@ -213,3 +213,29 @@ Review remediation validation:
 - `verify.frontend.system_init.contract.unit`: 25 decoder tests passed.
 - `verify.smart_core.principal_group_request_scope.orm`: 6 ORM tests passed.
 - Scene-ready replay extractor: deterministic HEAD/attempt selection tests passed.
+
+The clean candidate `56026a76c0cf1b83a098b4f09142fa49cf40267b`
+re-ran the affected local surface after adding the focused backend planner
+mapping for the request-scope ORM test:
+
+- `ci.local.iteration`: passed with 35 affected targets reused from unchanged
+  inputs and no blocked or not-run target.
+- `verify.system_init.contract.schema.guard`: 39 tests passed across the Schema,
+  closure and dictionary-scope guards.
+- `verify.frontend.system_init.contract.unit`: 26 tests passed, including all six
+  Route Authority buckets and malformed Scenario Surface negatives.
+- `verify.ci.backend_plan.exact`: selected only
+  `TestPrincipalGroupSignatureRequestScopeORM` and
+  `TestSystemInitContractSchema` for `smart_core`.
+- `verify.smart_core.principal_group_request_scope.orm`: 6 real ORM tests passed.
+- Scene-ready replay extractor: 2 deterministic selection tests passed.
+
+The three-role runtime replay used the exact receipt
+`.runtime/test-baseline/1796793675472438707/receipt.json`, whose `head` is
+`56026a76c0cf1b83a098b4f09142fa49cf40267b`. The production frontend decoder
+accepted the administrator, project manager and restricted project user
+responses with Scene counts 7, 80 and 13.
+
+Remote integration remains a separate status: PR #1180 stays open until the
+four required checks pass on the published exact HEAD and the owner completes
+review. This record does not claim deployment or browser user acceptance.

@@ -192,7 +192,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run the affected local iteration and governed ORM cache test, prepare generated evidence, commit the clean candidate, rerun exact-head validation and publish PR #1180 for owner review.",
+  "next_exact_step": "Publish the clean exact HEAD through make pr.push, require the four required checks on that same HEAD, and keep PR #1180 open for owner review without merging.",
   "id": "SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209",
   "branch": "fix/system-init-consumer-closure-01-20261209",
   "status": "active",
