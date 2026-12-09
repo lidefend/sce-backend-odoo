@@ -48,6 +48,7 @@ def report(
     *,
     near_median: bool = False,
     omit: tuple[str, ...] = (),
+    git_sha: str = "a" * 40,
 ) -> dict:
     scenarios = {}
     for name in POLICY["scenarios"]:
@@ -61,7 +62,7 @@ def report(
         scenarios[name] = summary(samples)
     return {
         "schema_version": "frontend-performance/v2",
-        "git_sha": "a" * 40,
+        "git_sha": git_sha,
         "generated_at": "2026-12-03T00:00:00Z",
         "environment": {
             "browser": "147.0.7727.15",
@@ -90,6 +91,12 @@ def report(
                 if status == "PASS"
                 else "DEFINITIVE_BUDGET_REGRESSION"
             ),
+        },
+        "execution": {
+            "measurement_completed": True,
+            "probe_exit_code": 0 if status == "PASS" else 75 if status == "INCONCLUSIVE" else 1,
+            "cleanup_exit_code": 0,
+            "command_exit_code": 0 if status == "PASS" else 2,
         },
         "result": status,
     }
@@ -179,6 +186,7 @@ exit "$status"
                 "GATE_FIRST_EXECUTION": str(first_execution_fixture),
                 "GATE_SECOND_EXECUTION": str(second_execution_fixture),
                 "DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON": control_path,
+                "DELIVERY_HARDENING_CONTROL_SHA": "b" * 40,
             }
         )
         result = subprocess.run(
@@ -273,7 +281,7 @@ exit "$status"
         self.assertEqual(output["result"], "FAIL")
 
     def test_control_path_is_passed_to_the_final_aggregator(self):
-        control = report()
+        control = report(git_sha="b" * 40)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         control_path = Path(temporary.name) / "control.json"
@@ -287,6 +295,38 @@ exit "$status"
         self.assertEqual(calls, ["attempt=1"])
         self.assertTrue((output_root / "performance.json").is_file())
         self.assertEqual(output["same_environment_regression"]["status"], "PASS")
+
+    def test_same_environment_control_can_qualify_a_hosted_candidate_absolute_failure(self):
+        control = report(git_sha="b" * 40)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        control_path = Path(temporary.name) / "control.json"
+        control_path.write_text(json.dumps(control), encoding="utf-8")
+        result, calls, _output_root, output = self.run_gate(
+            first_report=report("FAIL"),
+            first_status=2,
+            control_path=str(control_path),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, ["attempt=1"])
+        self.assertEqual(output["absolute_result"], "FAIL")
+        self.assertEqual(output["result"], "PASS")
+        self.assertEqual(output["decision"]["qualification_basis"], "same_environment_control")
+
+    def test_control_evidence_with_same_candidate_sha_cannot_qualify(self):
+        control = report(git_sha="a" * 40)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        control_path = Path(temporary.name) / "control.json"
+        control_path.write_text(json.dumps(control), encoding="utf-8")
+        result, _calls, _output_root, output = self.run_gate(
+            first_report=report("FAIL"),
+            first_status=2,
+            control_path=str(control_path),
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(output["result"], "FAIL")
+        self.assertEqual(output["decision"]["reason"], "CONTROL_PERFORMANCE_EVIDENCE_INVALID")
 
 
 if __name__ == "__main__":

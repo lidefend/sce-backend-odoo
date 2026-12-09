@@ -7,7 +7,9 @@ import {
   evaluatePerformanceAttempt,
   medianUncertaintyBand,
   PERFORMANCE_RESULT,
+  qualifyPerformanceWithControl,
   summarizePerformanceSamples,
+  validatePerformanceControl,
 } from './frontend_performance_decision.mjs';
 
 const policy = {
@@ -48,10 +50,11 @@ function report({
   scenarios,
   cpuModel = 'CPU-A',
   cpuQuota = '400000 100000',
+  gitSha = 'a'.repeat(40),
 } = {}) {
   return {
     schema_version: 'frontend-performance/v2',
-    git_sha: 'a'.repeat(40),
+    git_sha: gitSha,
     generated_at: '2026-12-03T00:00:00Z',
     environment: {
       browser: '147.0.7727.15',
@@ -276,7 +279,7 @@ test('retry limit is enforced and same-environment comparison requires one sessi
   );
   assert.equal(
     compareSameEnvironmentPerformance({
-      control: passing,
+      control: { ...passing, git_sha: 'b'.repeat(40) },
       candidate: passing,
       maximumRegressionPercent: 10,
     }).status,
@@ -302,6 +305,7 @@ test('same-environment comparison rejects empty and insufficient control samples
   });
   const emptyControl = {
     ...candidate,
+    git_sha: 'b'.repeat(40),
     scenarios: Object.fromEntries(Object.keys(candidate.scenarios).map((name) => [
       name,
       summarizePerformanceSamples([]),
@@ -340,7 +344,7 @@ test('valid same-environment control distinguishes pass from regression', () => 
     company_switch: [1000, 1000, 1000, 1000, 1000],
     form_open: [1000, 1000, 1000, 1000, 1000],
   };
-  const control = report({ scenarios: samples });
+  const control = report({ scenarios: samples, gitSha: 'b'.repeat(40) });
   const passing = report({ scenarios: samples });
   assert.equal(
     compareSameEnvironmentPerformance({
@@ -364,6 +368,127 @@ test('valid same-environment control distinguishes pass from regression', () => 
       candidate: regressed,
       maximumRegressionPercent: 10,
       minimumSampleCount: 5,
+    }).status,
+    PERFORMANCE_RESULT.FAIL,
+  );
+});
+
+test('same-environment control qualifies hosted hardware without hiding a regression', () => {
+  const samples = {
+    login_to_interactive: [4000, 4000, 4000, 4000, 4000],
+    company_switch: [1000, 1000, 1000, 1000, 1000],
+    form_open: [1000, 1000, 1000, 1000, 1000],
+  };
+  const control = withExecution(report({
+    scenarios: {
+      login_to_interactive: [4000, 4000, 4000, 4000, 4000],
+      company_switch: [1000, 1000, 1000, 1000, 1000],
+      form_open: [1000, 1000, 1000, 1000, 1000],
+    },
+    gitSha: 'b'.repeat(40),
+  }), PERFORMANCE_RESULT.FAIL);
+  const candidate = withExecution(report({ scenarios: samples }), PERFORMANCE_RESULT.FAIL);
+  const qualified = qualifyPerformanceWithControl({
+    control,
+    candidate,
+    policy,
+    controlSha: 'b'.repeat(40),
+  });
+  assert.equal(qualified.absolute_result, PERFORMANCE_RESULT.FAIL);
+  assert.equal(qualified.result, PERFORMANCE_RESULT.PASS);
+  assert.equal(qualified.decision.qualification_basis, 'same_environment_control');
+
+  const regressed = withExecution(report({
+    scenarios: {
+      ...samples,
+      login_to_interactive: [4401, 4401, 4401, 4401, 4401],
+    },
+  }), PERFORMANCE_RESULT.FAIL);
+  const rejected = qualifyPerformanceWithControl({
+    control,
+    candidate: regressed,
+    policy,
+    controlSha: 'b'.repeat(40),
+  });
+  assert.equal(rejected.result, PERFORMANCE_RESULT.FAIL);
+  assert.equal(rejected.same_environment_regression.reason, 'SAME_ENVIRONMENT_MEDIAN_REGRESSION');
+});
+
+test('control evidence fails closed on identity, environment and sample gaps', () => {
+  const control = withExecution(report({
+    scenarios: {
+      login_to_interactive: [1000, 1000, 1000, 1000, 1000],
+      company_switch: [1000, 1000, 1000, 1000, 1000],
+      form_open: [1000, 1000, 1000, 1000, 1000],
+    },
+    gitSha: 'b'.repeat(40),
+  }), PERFORMANCE_RESULT.PASS);
+  assert.equal(
+    validatePerformanceControl(control, {
+      policy,
+      expectedSha: 'b'.repeat(40),
+      expectedSessionId: 'session-1',
+    }).status,
+    PERFORMANCE_RESULT.PASS,
+  );
+  const aggregatedControl = {
+    ...control,
+    execution: undefined,
+    decision: {
+      ...control.decision,
+      attempts: [{
+        execution: {
+          status: 'completed',
+          valid: true,
+          reason: 'EXECUTION_COMPLETED',
+        },
+      }],
+    },
+  };
+  assert.equal(
+    validatePerformanceControl(aggregatedControl, {
+      policy,
+      expectedSha: 'b'.repeat(40),
+      expectedSessionId: 'session-1',
+    }).status,
+    PERFORMANCE_RESULT.PASS,
+  );
+  assert.equal(
+    validatePerformanceControl(control, {
+      policy,
+      expectedSha: 'c'.repeat(40),
+      expectedSessionId: 'session-1',
+    }).status,
+    PERFORMANCE_RESULT.FAIL,
+  );
+  const differentRunner = report({
+    scenarios: {
+      login_to_interactive: [1000, 1000, 1000, 1000, 1000],
+      company_switch: [1000, 1000, 1000, 1000, 1000],
+      form_open: [1000, 1000, 1000, 1000, 1000],
+    },
+    cpuModel: 'CPU-B',
+  });
+  assert.equal(
+    compareSameEnvironmentPerformance({
+      control,
+      candidate: differentRunner,
+      maximumRegressionPercent: 10,
+    }).status,
+    PERFORMANCE_RESULT.INCONCLUSIVE,
+  );
+  const incomplete = {
+    ...control,
+    scenarios: {
+      ...control.scenarios,
+      company_switch: summarizePerformanceSamples([1000, 1000]),
+    },
+  };
+  assert.equal(
+    validatePerformanceControl(incomplete, {
+      policy,
+      expectedSha: 'b'.repeat(40),
+      expectedSessionId: 'session-1',
     }).status,
     PERFORMANCE_RESULT.FAIL,
   );

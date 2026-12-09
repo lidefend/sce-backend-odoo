@@ -1,0 +1,42 @@
+schema_version: 1
+goal:
+  id: GITHUB-HOSTED-PERFORMANCE-PARITY-01
+  title: Qualify frontend performance on GitHub-hosted runners
+  status: active
+  implementation_authorized: true
+  formal_product_layer: P4
+  layer_target: GitHub frontend release performance qualification
+  module:
+    - release_verification
+  standard_vs_user_specific: platform
+  objective: >-
+    Keep the governed frontend release gate on GitHub-hosted runners and
+    qualify performance with an expanded pre-change Base control measured in
+    the same job, database, browser and measurement session as the candidate.
+  why_here: >-
+    The absolute performance baseline was captured on 18 CPUs, while the
+    GitHub-hosted release runner exposes four CPUs. Cross-hardware absolute
+    comparison is not a valid regression decision. The existing release tooling
+    owns measurement identity, execution evidence and the final qualification.
+  why_not_elsewhere:
+    - Do not move the release gate to self-hosted hardware.
+    - Do not weaken or replace the 18-core absolute baseline used by matching hardware.
+    - Do not treat a candidate-only hosted measurement as a release qualification.
+    - Do not change product runtime, contracts, permissions or Odoo data.
+  blast_radius: >-
+    GitHub release workflow sequencing, frontend performance decision logic,
+    the performance gate wrapper and their static/unit guards.
+  exclusions:
+    - Product code and business data
+    - Absolute performance budget changes
+    - Self-hosted runner configuration
+    - Database or deployment migration
+  acceptance:
+    - Schedule and dispatch full qualification remain on ubuntu-latest.
+    - The same job measures an expanded Base SHA before the candidate.
+    - Base and candidate share database, browser, URL and measurement session identity.
+    - A proven same-environment relative pass qualifies hosted execution while retaining the candidate absolute result for audit.
+    - Missing, incomplete, same-SHA or environment-mismatched control evidence fails closed.
+    - Matching-hardware execution without a control still applies the existing absolute budgets.
+  run: .agent/runs/GITHUB-HOSTED-PERFORMANCE-PARITY-01/run.json
+  record: docs/ops/iterations/github_hosted_performance_parity_20261209.md
