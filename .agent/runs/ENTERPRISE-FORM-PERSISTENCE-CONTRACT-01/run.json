@@ -12,6 +12,7 @@
     "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
     "addons/smart_core/tests/test_node_component_validation.py",
     "addons/smart_core/utils/contract_governance_form_render.py",
+    "config/ci/backend_module_runtime_weights_v1.json",
     "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
     "docs/ops/iterations/enterprise_form_persistence_contract_20261209.md",
     "scripts/verify/data_scope_declarations.json",
@@ -20,6 +21,7 @@
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/layout_vocabulary_lint.py",
     "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/ci/test_backend_suite_plan.py",
     "scripts/verify/test_layout_vocabulary_lint.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],

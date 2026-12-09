@@ -58,8 +58,8 @@ Generated from repository source files. This report is informational during the 
 | 2034 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2014 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
+| 2004 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1980 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
-| 1974 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1962 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1955 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
@@ -338,8 +338,8 @@ Generated from repository source files. This report is informational during the 
 | 2034 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2014 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
+| 2004 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1980 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
-| 1974 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1962 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1955 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |

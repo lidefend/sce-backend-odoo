@@ -86,6 +86,12 @@ form profile must reconcile native view and context create denials) and
 `PIT-126` (new company-scoped relation models must register their existing
 global company rule in the data-scope declaration).
 
+Publishing preflight also found the PIT-113 recurrence in the remote backend
+planner: the changed form-profile producer and generated scoped-model carrier
+were not owned by an exact independent audit. The weights now map their existing
+real ORM tests, so the planner can select the focused coverage instead of failing
+with `precise_validation_mapping_required`.
+
 The real ORM regression asserts:
 
 - `effectiveRenderProfile=readonly`;
