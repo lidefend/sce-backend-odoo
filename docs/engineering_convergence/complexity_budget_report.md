@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5470`
+- Scanned files: `5473`
 - Files requiring split plan: `94`
 - Files above warning threshold: `176`
 
@@ -13,8 +13,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 7982 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7489 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7272 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7493 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7282 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6772 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -181,7 +181,7 @@ Generated from repository source files. This report is informational during the 
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1114 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1113 | Python source | `addons/smart_core/handlers/load_contract.py` |
-| 1098 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
+| 1104 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1096 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
 | 1096 | JavaScript source | `scripts/verify/local_dev_project_create_contract_driver_probe.mjs` |
 | 1095 | Python source | `addons/smart_construction_core/models/core/payment_ledger.py` |
@@ -293,8 +293,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 7982 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7489 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7272 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7493 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7282 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6772 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |

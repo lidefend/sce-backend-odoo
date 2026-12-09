@@ -430,8 +430,12 @@
     {
       "id": "contract_web_consumer_guard",
       "patterns": [
+        "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
+        "scripts/verify/test_unified_page_contract_v2_web_consumer_guard.py",
         "scripts/verify/web_unified_page_contract_v2_guard.py",
-        "scripts/verify/test_web_unified_page_contract_v2_guard*.py"
+        "scripts/verify/test_web_unified_page_contract_v2_guard*.py",
+        "scripts/verify/typescript_source_evidence.py",
+        "scripts/verify/test_typescript_source_evidence.py"
       ],
       "risk": "standard",
       "frontend": false,
@@ -440,6 +444,21 @@
       "control_plane": true,
       "tool_checks": [
         "verify.unified_page_contract.v2.web_consumer"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "contract_guard_inventory",
+      "patterns": [
+        "scripts/verify/unified_page_contract_v2_guard_inventory.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.unified_page_contract.v2.guard_inventory"
       ],
       "local_targeted": true
     },

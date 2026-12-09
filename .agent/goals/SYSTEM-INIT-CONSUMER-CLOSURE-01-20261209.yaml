@@ -2,13 +2,13 @@
   "schema_version": 1,
   "goal": {
     "id": "SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209",
-    "title": "Close SystemInit client lifecycle and producer-consumer boundaries",
+    "title": "Close SystemInit and UI Contract V2 consumer evidence boundaries",
     "status": "active",
     "formal_product_layer": "P0",
-    "layer_target": "SystemInit V2 top-level client lifecycle and consumer evidence",
+    "layer_target": "SystemInit V2 lifecycle and executable UI Contract V2 consumer evidence",
     "module": ["smart_core", "frontend"],
     "standard_vs_user_specific": "platform_generic_contract_governance",
-    "objective": "Classify every SystemInit top-level field as startup, on-demand, diagnostic or extension; bind declared Web consumers to real source reads and require explicit backend-only dispositions otherwise.",
+    "objective": "Classify every SystemInit top-level field as startup, on-demand, diagnostic or extension; bind declared Web consumers to real source reads; require explicit backend-only dispositions otherwise; and reject comment-only evidence in the shared UI Contract V2 consumer guards.",
     "why_here": "P0 owns the SystemInit envelope and P4 guards verify that the same declaration is produced and consumed without creating a second contract authority.",
     "why_not_elsewhere": [
       "P1/P2 product modules must not redefine startup transport categories.",
@@ -34,6 +34,16 @@
         "scripts/contract/generate_system_init_contract.py",
         "scripts/verify/system_init_contract_guard.py",
         "scripts/verify/test_system_init_contract_guard.py",
+        "scripts/verify/typescript_source_evidence.py",
+        "scripts/verify/test_typescript_source_evidence.py",
+        "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
+        "scripts/verify/test_unified_page_contract_v2_web_consumer_guard.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+        "scripts/verify/unified_page_contract_v2_guard_inventory.py",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/ci.mk",
         "scripts/verify/test_coverage_registry.yaml",
         "docs/audit/test_coverage_registry/test_coverage_registry.json",
         "scripts/verify/frontend_dev_incremental.py",
@@ -56,8 +66,9 @@
       "The existing SystemInit guard rejects missing, duplicate or stale lifecycle/consumer declarations.",
       "Object policy validation recursively covers definitions, properties, items, references and schema combinators.",
       "Consumer evidence ignores comments and type declarations and backend-only read detection covers direct, optional, bracket, destructured and alias reads.",
-      "A real read-only system.init replay covers administrator, project manager and restricted project user responses through the production decoder."
-      ,"The backend planner selects the reviewing audit for generation-only inputs once all changed contract-generation paths are explicitly covered."
+      "A real read-only system.init replay covers administrator, project manager and restricted project user responses through the production decoder.",
+      "UI Contract V2 web consumer and frontend cache-boundary evidence rejects comment-only TypeScript/Vue tokens and retains executable-token positives.",
+      "The backend planner selects the reviewing audit for generation-only inputs once all changed contract-generation paths are explicitly covered."
     ],
     "exclusions": [
       "Top-level field deletion or payload-size reduction",

@@ -19,6 +19,8 @@ OFFLINE_TARGETS = {
     ),
     "verify.unified_page_contract.v2.assembler": (
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "scripts/verify/typescript_source_evidence.py",
+        "scripts/verify/test_typescript_source_evidence.py",
         "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
     ),
     "verify.unified_page_contract.v2.status": (
@@ -55,7 +57,10 @@ OFFLINE_TARGETS = {
     ),
     "verify.unified_page_contract.v2.web_consumer": (
         "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
+        "scripts/verify/test_unified_page_contract_v2_web_consumer_guard.py",
         "scripts/verify/web_unified_page_contract_v2_guard.py",
+        "scripts/verify/typescript_source_evidence.py",
+        "scripts/verify/test_typescript_source_evidence.py",
     ),
     "verify.unified_page_contract.v2.web_architecture": (
         "scripts/verify/web_contract_v2_frontend_architecture_guard.py",

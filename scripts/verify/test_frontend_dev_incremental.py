@@ -2655,6 +2655,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ]),
             ["verify.unified_page_contract.v2.assembler"],
         )
+        self.assertEqual(
+            select_targets(["scripts/verify/unified_page_contract_v2_guard_inventory.py"]),
+            ["verify.unified_page_contract.v2.guard_inventory"],
+        )
         self.assertIn(
             "verify.unified_page_contract.v2.assembler",
             select_targets(["addons/smart_core/core/unified_page_contract_v2_assembler.py"]),

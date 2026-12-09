@@ -82,6 +82,25 @@ class FrontendContractCacheBoundaryTest(unittest.TestCase):
         )
         self.assertTrue(any("online ETag revalidation" in error for error in self.check(broken)))
 
+    def test_comment_only_online_revalidation_admission_fails(self) -> None:
+        marker = "supportsContractV2CollectionEtagRevalidation(candidate.result.snapshot, admission)"
+        broken = self.client_text.replace(marker, f"/* {marker} */", 1)
+        self.assertTrue(any("online ETag revalidation" in error for error in self.check(broken)))
+
+    def test_comment_only_collection_policy_does_not_supply_etag_evidence(self) -> None:
+        marker = (
+            "        policy: 'etag',\n"
+            "        etag: String(result.snapshot.meta.etag || '').trim(),"
+        )
+        replacement = (
+            "        /* policy: 'etag', */\n"
+            "        etag: String(result.snapshot.meta.etag || '').trim(),"
+        )
+        broken = self.client_text.replace(marker, replacement, 1)
+        self.assertTrue(
+            any("collection candidate must be ETag revalidation-only" in error for error in self.check(broken))
+        )
+
     def test_list_ttl_reuse_fails(self) -> None:
         broken = self.client_text.replace(
             "policy: 'etag',\n        etag: String(result.snapshot.meta.etag || '').trim(),",

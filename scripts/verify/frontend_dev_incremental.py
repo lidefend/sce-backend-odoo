@@ -3656,8 +3656,16 @@ RULES = (
     )),
     Rule((
         "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
+        "scripts/verify/test_unified_page_contract_v2_web_consumer_guard.py",
+        "scripts/verify/typescript_source_evidence.py",
+        "scripts/verify/test_typescript_source_evidence.py",
     ), (
         "verify.unified_page_contract.v2.web_consumer",
+    )),
+    Rule((
+        "scripts/verify/unified_page_contract_v2_guard_inventory.py",
+    ), (
+        "verify.unified_page_contract.v2.guard_inventory",
     )),
     Rule((
         "frontend/apps/web/src/app/modifierEngine.ts",
@@ -4038,6 +4046,8 @@ RULES = (
     Rule((
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
         "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+        "scripts/verify/typescript_source_evidence.py",
+        "scripts/verify/test_typescript_source_evidence.py",
     ), (
         "verify.unified_page_contract.v2.assembler",
     )),

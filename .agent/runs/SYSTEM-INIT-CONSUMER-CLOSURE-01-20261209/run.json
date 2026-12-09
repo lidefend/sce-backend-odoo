@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "28c2cf8892dc7268f1070e46ef881c1ffc6118ec",
+  "baseline_sha": "399481f33883cc66363237b574008b7686515970",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209.yaml",
@@ -21,6 +21,16 @@
     "scripts/contract/generate_system_init_contract.py",
     "scripts/verify/system_init_contract_guard.py",
     "scripts/verify/test_system_init_contract_guard.py",
+    "scripts/verify/typescript_source_evidence.py",
+    "scripts/verify/test_typescript_source_evidence.py",
+    "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
+    "scripts/verify/test_unified_page_contract_v2_web_consumer_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/unified_page_contract_v2_guard_inventory.py",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "make/ci.mk",
     "scripts/verify/test_coverage_registry.yaml",
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
     "scripts/verify/frontend_dev_incremental.py",
@@ -109,10 +119,41 @@
       "readback": {
         "artifact": ".runtime/system-init-scene-ready-replay/summary.json"
       }
+    },
+    "ui_contract_consumer_evidence": {
+      "target": "verify.unified_page_contract.v2.web_consumer",
+      "inputs": [
+        "scripts/verify/typescript_source_evidence.py",
+        "scripts/verify/test_typescript_source_evidence.py",
+        "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
+        "scripts/verify/test_unified_page_contract_v2_web_consumer_guard.py",
+        "scripts/verify/unified_page_contract_v2_guard_inventory.py"
+      ],
+      "kind": "offline"
+    },
+    "ui_contract_assembler_boundary": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "scripts/verify/typescript_source_evidence.py",
+        "scripts/verify/test_typescript_source_evidence.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+        "frontend/apps/web/src/app/contracts/v2/client.ts"
+      ],
+      "kind": "offline"
+    },
+    "ui_contract_guard_inventory": {
+      "target": "verify.unified_page_contract.v2.guard_inventory",
+      "inputs": [
+        "scripts/verify/unified_page_contract_v2_guard_inventory.py",
+        "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the consumer-closure candidate, run the clean exact-head local iteration, then publish for review.",
+  "next_exact_step": "Run the affected local iteration and generated-evidence preparation, commit the clean candidate, rerun validation at the exact HEAD, then publish PR #1180 for owner review.",
   "id": "SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209",
   "branch": "fix/system-init-consumer-closure-01-20261209",
   "status": "active",

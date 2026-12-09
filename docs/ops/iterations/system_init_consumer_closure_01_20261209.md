@@ -2,7 +2,7 @@
 
 ## Scope
 
-Current main: `28c2cf8892dc7268f1070e46ef881c1ffc6118ec`.
+Current main: `399481f33883cc66363237b574008b7686515970`.
 
 This P0 governance batch classifies every SystemInit top-level field by client
 lifecycle and binds declared Web consumers to actual source reads.
@@ -128,3 +128,23 @@ deployment or product business data was modified.
 The published topic was synchronized with exact main while preserving reviewed
 history. The only conflict was a generated inventory; the governed merge used
 the mainline version and the combined tree is regenerated before publication.
+
+## UI Contract V2 consumer evidence
+
+The same governance batch now hardens the existing Unified Page Contract V2
+consumer checks. Required TypeScript and Vue evidence is evaluated after
+line, block and HTML comments are blanked. Existing executable-token checks and
+the complete frontend cache-boundary contract use the shared evidence helper,
+so an old call or cache policy retained only in a comment no longer proves
+consumption.
+
+This is verification-tooling governance only. No UI Contract V2 Schema,
+renderer, action, permission or business execution behavior changes.
+
+Focused validation:
+
+- `verify.unified_page_contract.v2.web_consumer`: 17 tests and guard passed.
+- `verify.unified_page_contract.v2.assembler`: 63 tests and guard passed.
+- `verify.unified_page_contract.v2.guard_inventory`: passed.
+- The guard-inventory source is explicitly selected by both the local planner and
+  path-ownership registry instead of falling through to an unmapped path.
