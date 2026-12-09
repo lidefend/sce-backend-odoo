@@ -16,6 +16,8 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
+from typescript_source_evidence import contains_source_evidence, strip_source_comments
+
 
 ROOT = Path(__file__).resolve().parents[2]
 CORE_DIR = ROOT / "addons/smart_core/core"
@@ -153,6 +155,7 @@ def check_frontend_contract_cache_boundary(errors: list[str]) -> None:
         fail(errors, f"frontend contract client is missing: {FRONTEND_CONTRACT_CLIENT}")
         return
     client_text = client_path.read_text(encoding="utf-8")
+    client_code = strip_source_comments(client_text)
 
     # The existing create path retains its explicit snapshot/etag policy. It is
     # not a generic browser contract cache and must stay record-free.
@@ -161,16 +164,16 @@ def check_frontend_contract_cache_boundary(errors: list[str]) -> None:
         "&& !normalizedRecordId(options.recordId)",
         "&& !hasConfigurationPreviewContext(options.previewToken)",
     ):
-        if marker not in client_text:
+        if not contains_source_evidence(client_text, marker):
             fail(
                 errors,
                 "the frontend create contract cache must stay limited to record-free "
                 f"non-preview contracts ({marker!r} is missing)",
             )
 
-    key_start = client_text.find("function createContractCacheKey")
-    key_end = client_text.find("function pruneContractCache", key_start)
-    cache_key_body = client_text[key_start:key_end] if key_start >= 0 and key_end > key_start else ""
+    key_start = client_code.find("function createContractCacheKey")
+    key_end = client_code.find("function pruneContractCache", key_start)
+    cache_key_body = client_code[key_start:key_end] if key_start >= 0 and key_end > key_start else ""
     if not cache_key_body:
         fail(errors, "the frontend contract cache key builder is missing")
     else:
@@ -180,7 +183,7 @@ def check_frontend_contract_cache_boundary(errors: list[str]) -> None:
             "currentContextEpoch()",
             "JSON.stringify(params)",
         ):
-            if marker not in cache_key_body:
+            if not contains_source_evidence(cache_key_body, marker):
                 fail(
                     errors,
                     "the frontend contract cache key must bind the active session "
@@ -199,34 +202,37 @@ def check_frontend_contract_cache_boundary(errors: list[str]) -> None:
         "restoreCachedResult(candidate.result, response.traceId)",
         "hasConfigurationPreviewContext(options.previewToken)",
     ):
-        if marker not in client_text:
+        if not contains_source_evidence(client_text, marker):
             fail(
                 errors,
                 "the frontend collection contract path must preserve online ETag "
                 f"revalidation, scope and current-trace boundaries ({marker!r} is missing)",
             )
 
-    start = client_text.find("export function loadActionContractV2")
-    end = client_text.find("export function loadModelContractV2", start)
-    collection_body = client_text[start:end] if start >= 0 and end > start else ""
+    start = client_code.find("export function loadActionContractV2")
+    end = client_code.find("export function loadModelContractV2", start)
+    collection_body = client_code[start:end] if start >= 0 and end > start else ""
     if not collection_body:
         fail(errors, "the frontend action contract loader is missing")
     else:
-        if "policy: 'etag'" not in collection_body:
+        if not contains_source_evidence(collection_body, "policy: 'etag'"):
             fail(errors, "the frontend collection candidate must be ETag revalidation-only")
-        if "expiresAt" in collection_body:
+        if contains_source_evidence(collection_body, "expiresAt"):
             fail(
                 errors,
                 "a list contract must not gain local TTL/snapshot reuse; only online "
                 "ETag revalidation is admitted",
             )
-        if "createContractCache.set(" in collection_body or "createContractCache.get(" in collection_body:
+        if (
+            contains_source_evidence(collection_body, "createContractCache.set(")
+            or contains_source_evidence(collection_body, "createContractCache.get(")
+        ):
             fail(
                 errors,
                 "the collection path must not share the legacy create-only cache name",
             )
 
-    if "cachePolicy === 'etag'" in client_text:
+    if contains_source_evidence(client_text, "cachePolicy === 'etag'"):
         fail(
             errors,
             "frontend collection cache admission must go through the shared runtime "

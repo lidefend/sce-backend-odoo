@@ -336,15 +336,17 @@ verify.unified_page_contract.v2.schema: guard.prod.forbid
 
 .PHONY: verify.unified_page_contract.v2.guard_inventory
 verify.unified_page_contract.v2.guard_inventory: guard.prod.forbid
-	@python3 -m py_compile scripts/verify/unified_page_contract_v2_guard_inventory.py
+	@python3 -m py_compile scripts/verify/unified_page_contract_v2_guard_inventory.py scripts/verify/test_unified_page_contract_v2_guard_inventory.py
+	@PYTHONPATH=scripts/verify python3 -m unittest scripts.verify.test_unified_page_contract_v2_guard_inventory
 	@python3 scripts/verify/unified_page_contract_v2_guard_inventory.py
 
 .PHONY: verify.unified_page_contract.v2.assembler
 verify.unified_page_contract.v2.assembler: guard.prod.forbid
-	@python3 -m py_compile addons/smart_core/core/unified_page_contract_v2_assembler.py addons/smart_core/core/unified_page_contract_v2_delivery_requirements.py addons/smart_core/tests/test_unified_page_contract_v2_calendar_hierarchy.py addons/smart_core/tests/test_unified_page_contract_v2_delivery_requirements.py addons/smart_construction_core/core_extension_project_layout.py scripts/verify/unified_page_contract_v2_assembler_guard.py
+	@python3 -m py_compile addons/smart_core/core/unified_page_contract_v2_assembler.py addons/smart_core/core/unified_page_contract_v2_delivery_requirements.py addons/smart_core/tests/test_unified_page_contract_v2_calendar_hierarchy.py addons/smart_core/tests/test_unified_page_contract_v2_delivery_requirements.py addons/smart_construction_core/core_extension_project_layout.py scripts/verify/unified_page_contract_v2_assembler_guard.py scripts/verify/typescript_source_evidence.py scripts/verify/test_typescript_source_evidence.py
 	@python3 addons/smart_core/tests/test_unified_page_contract_v2_calendar_hierarchy.py
 	@python3 addons/smart_core/tests/test_unified_page_contract_v2_delivery_requirements.py
-	@python3 -m unittest scripts.verify.test_unified_page_contract_v2_assembler_guard scripts.verify.test_contract_content_extensions scripts.verify.test_formal_list_configuration_baseline scripts.verify.test_native_subview_descriptors
+	@PYTHONPATH=scripts/verify python3 -m unittest scripts.verify.test_unified_page_contract_v2_assembler_guard scripts.verify.test_contract_content_extensions scripts.verify.test_formal_list_configuration_baseline scripts.verify.test_native_subview_descriptors
+	@PYTHONPATH=scripts/verify python3 -m unittest scripts.verify.test_typescript_source_evidence
 	@python3 scripts/verify/unified_page_contract_v2_assembler_guard.py --fixtures docs/architecture/unified_page_contract_v2/fixtures --snapshot docs/architecture/unified_page_contract_v2/snapshots/assembler_mapping_snapshot_v2.json --enum-registry docs/architecture/unified_page_contract_v2/enum_registry.json --schema docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json
 
 .PHONY: verify.unified_page_contract.v2.status
@@ -580,9 +582,11 @@ verify.unified_page_contract.v2.regression_audit.host: guard.prod.forbid
 
 .PHONY: verify.unified_page_contract.v2.web_consumer
 verify.unified_page_contract.v2.web_consumer: guard.prod.forbid
-	@python3 -m py_compile scripts/verify/js_contract_consumer_markers.py scripts/verify/test_js_contract_consumer_markers.py scripts/verify/unified_page_contract_v2_web_consumer_guard.py scripts/verify/web_unified_page_contract_v2_guard.py scripts/verify/test_web_unified_page_contract_v2_guard_row_identity.py
+	@python3 -m py_compile scripts/verify/js_contract_consumer_markers.py scripts/verify/test_js_contract_consumer_markers.py scripts/verify/unified_page_contract_v2_web_consumer_guard.py scripts/verify/test_unified_page_contract_v2_web_consumer_guard.py scripts/verify/web_unified_page_contract_v2_guard.py scripts/verify/test_web_unified_page_contract_v2_guard_row_identity.py scripts/verify/typescript_source_evidence.py scripts/verify/test_typescript_source_evidence.py
 	@PYTHONPATH=scripts/verify python3 scripts/verify/test_js_contract_consumer_markers.py
 	@PYTHONPATH=scripts/verify python3 scripts/verify/test_web_unified_page_contract_v2_guard_row_identity.py
+	@PYTHONPATH=scripts/verify python3 -m unittest scripts.verify.test_unified_page_contract_v2_web_consumer_guard
+	@PYTHONPATH=scripts/verify python3 -m unittest scripts.verify.test_typescript_source_evidence
 	@python3 scripts/verify/unified_page_contract_v2_web_consumer_guard.py
 	@python3 scripts/verify/web_unified_page_contract_v2_guard.py
 

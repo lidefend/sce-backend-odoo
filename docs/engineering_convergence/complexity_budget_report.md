@@ -4,17 +4,17 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5469`
-- Files requiring split plan: `93`
-- Files above warning threshold: `178`
+- Scanned files: `5478`
+- Files requiring split plan: `94`
+- Files above warning threshold: `177`
 
 ## Split Plan Required
 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 7982 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7491 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7269 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7512 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7295 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6772 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -55,10 +55,10 @@ Generated from repository source files. This report is informational during the 
 | 2095 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2059 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
-| 2034 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2055 | Python source | `scripts/ci/test_backend_suite_plan.py` |
+| 2042 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2014 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
-| 2004 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1980 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1962 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1955 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
@@ -98,6 +98,7 @@ Generated from repository source files. This report is informational during the 
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1525 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1518 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
+| 1507 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 998 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
@@ -112,7 +113,6 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- |
 | 1491 | Python source | `scripts/verify/local_dev_runtime_contract_request_probe.py` |
 | 1487 | Python source | `addons/smart_construction_core/tests/test_workflow_contract_backend.py` |
-| 1459 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1449 | Python source | `addons/smart_core/utils/contract_governance.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1424 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
@@ -181,7 +181,7 @@ Generated from repository source files. This report is informational during the 
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1114 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1113 | Python source | `addons/smart_core/handlers/load_contract.py` |
-| 1098 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
+| 1104 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1096 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
 | 1096 | JavaScript source | `scripts/verify/local_dev_project_create_contract_driver_probe.mjs` |
 | 1095 | Python source | `addons/smart_construction_core/models/core/payment_ledger.py` |
@@ -294,8 +294,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 7982 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7491 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7269 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7512 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7295 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6772 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -336,10 +336,10 @@ Generated from repository source files. This report is informational during the 
 | 2095 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2059 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
-| 2034 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2055 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
+| 2042 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2014 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
-| 2004 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1980 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1962 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1955 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |

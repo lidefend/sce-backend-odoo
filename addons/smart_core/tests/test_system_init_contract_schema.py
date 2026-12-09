@@ -120,6 +120,24 @@ class TestSystemInitContractSchema(unittest.TestCase):
         errors = self.validate(payload)
         self.assertTrue(any("delivery_engine.route_authority" in error for error in errors), errors)
 
+    def test_scenario_surface_requires_a_successful_tree_contract(self):
+        for scenario_surface in (
+            {"ok": True},
+            {"ok": False, "tree": {"centers": []}},
+            {"ok": True, "tree": {"centers": None}},
+        ):
+            payload = base_payload()
+            payload["navigation"]["scenario_surface"] = scenario_surface
+            errors = self.validate(payload)
+            self.assertTrue(
+                any("scenario_surface" in error for error in errors),
+                (scenario_surface, errors),
+            )
+
+        payload = base_payload()
+        payload["navigation"]["scenario_surface"] = {"ok": True, "tree": {"centers": []}}
+        self.assertEqual(self.validate(payload), [])
+
     def test_unknown_top_level_field_fails_closed(self):
         payload = base_payload()
         payload["legacy_scene_version"] = "v1"
@@ -160,6 +178,30 @@ class TestSystemInitContractSchema(unittest.TestCase):
         payload = base_payload()
         payload["startup_inspect"] = {"scene_governance": {}}
         self.assertEqual(self.validate(payload, build_mode="debug"), [])
+
+    def test_debug_and_hud_mode_fixture_is_valid(self):
+        payload = base_payload()
+        payload.update({
+            "contract_mode": "hud",
+            "hud": {"trace_id": "trace"},
+            "scene_diagnostics": {},
+            "scene_channel_selector": "env",
+            "scene_channel_source_ref": "SCENE_CHANNEL",
+            "startup_inspect": {"scene_governance": {}},
+        })
+        self.assertEqual(
+            self.validate(payload, contract_mode="hud", build_mode="debug"),
+            [],
+        )
+
+    def test_debug_and_hud_mode_still_requires_hud_carriers(self):
+        payload = base_payload()
+        payload.update({
+            "contract_mode": "hud",
+            "startup_inspect": {"scene_governance": {}},
+        })
+        errors = self.validate(payload, contract_mode="hud", build_mode="debug")
+        self.assertTrue(any("$.hud" in error for error in errors), errors)
 
     def test_preload_requires_workspace_home(self):
         errors = self.validate(base_payload(), build_mode="preload", include_workspace_home=True)

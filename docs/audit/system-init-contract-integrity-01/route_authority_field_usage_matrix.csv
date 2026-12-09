@@ -1,7 +1,7 @@
 field,sample_occurrences,observed_buckets_or_scope,backend_producer,actual_web_consumer,boundary_class,current_conclusion
 contract_version,1,route_authority envelope,MenuService.build_route_authority,frontend/apps/web/src/app/routeAuthority.ts normalizeRouteAuthorityContract,startup_required,keep and fail closed on mismatch
 schema_version,1,route_authority envelope,MenuService.build_route_authority,frontend/apps/web/src/app/routeAuthority.ts normalizeRouteAuthorityContract,startup_required,keep and fail closed on mismatch
-route_authority.source,1,route_authority envelope,MenuService.build_route_authority,frontend/apps/web/src/app/routeAuthority.ts normalize only,diagnostic,no direct web decision; retain pending other-client review
+route_authority.source,1,route_authority envelope,MenuService.build_route_authority,frontend/apps/web/src/app/routeAuthority.ts normalizeRouteAuthorityContract fixed-value check,authority_provenance,keep; must equal delivery_engine.route_authority and mismatch blocks startup
 principal_scope.user_id,1,route_authority envelope,MenuService.build_route_authority,routeAuthorityForPrincipal,session_identity,keep
 principal_scope.company_id,1,route_authority envelope,MenuService.build_route_authority,routeAuthorityForPrincipal,session_identity,keep
 principal_scope.role_code,1,route_authority envelope,MenuService.build_route_authority,routeAuthorityForPrincipal,session_identity,keep
@@ -31,7 +31,7 @@ entry_target,5,primary_actions|role_home_actions|admin_actions,MenuService route
 allowed_operation,90,all route buckets,MenuService route-entry builders,actionRoutePolicy.ts scene admission,authority_semantics,keep; denied rows use none
 required_capability,90,all route buckets,MenuService route-entry builders,no direct frontend decision consumer found,backend_or_diagnostic,retain pending capability and native ACL closure review
 context_requirements,90,all route buckets,MenuService route-entry builders,routeAuthority.ts router/index.ts actionRoutePolicy.ts,startup_required,keep explicit context admission
-entry.source,90,all route buckets,MenuService route-entry builders,canonicalNavigation.ts compares server and client authority source,authority_provenance,keep while canonical carrier uses it
+entry.source,90,all route buckets,MenuService route-entry builders,canonicalNavigation.ts compares entry.source with the navigation authority source,authority_provenance,keep while canonical navigation uses entry-level source consistency comparison
 reason_code,85,denied_actions,MenuService denial builders,no direct route_authority frontend consumer found,diagnostic_or_authority_evidence,retain explicit denial evidence
 business_scene_composition,1,route_authority object,delivery_engine route_authority composition,no direct Web startup consumer found,backend_or_release,retain pending release-operator consumer review
 scenario_composition,1,route_authority object,delivery_engine route_authority composition,no direct Web startup consumer found,backend_or_release,retain pending release-operator consumer review

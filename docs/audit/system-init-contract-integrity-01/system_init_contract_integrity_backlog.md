@@ -1,21 +1,23 @@
 # SystemInit Contract Integrity Backlog
 
 These items are ordered by dependency. No item authorizes field removal by itself.
+The implementation evidence below closes the SystemInit contract-integrity plan;
+owner review is still required before merge.
 
-| ID | Priority | Work | Required before implementation |
-| --- | --- | --- | --- |
-| SI-01 | P0 | Choose one formal SystemInit envelope schema source and define unknown-field policy | Owner confirms extension and diagnostic namespaces |
-| SI-02 | P0 | Align/generate `AppInitResponse` from the selected schema | SI-01 |
-| SI-03 | P0 | Add one runtime response decoder that composes existing local decoders | SI-01, SI-02 |
-| SI-04 | P0 | Encode boot/preload/debug and user/HUD conditional requirements | Conditional matrix reviewed |
-| SI-05 | P1 | Resolve `preload` delivery and the disconnected `scene_governance` producer → `startup_inspect` → store → UI chain | Owner decides reconnect or retire the old diagnostic chain |
-| SI-06 | P1 | Resolve `version.scene_version` versus frontend top-level `scene_version` | Confirm no compatibility consumer needs the wrong alias |
-| SI-07 | P1 | Classify fields with no current web consumer by actual owning client | Confirm other clients and diagnostics |
-| SI-08 | P1 | Add producer-consumer field registry and automatic consistency guard | SI-01 through SI-04 |
-| SI-09 | P1 | Add final response validation on the backend and decode failure tests on the frontend | SI-03 |
-| SI-10 | P2 | Assess cache identity and incremental update only after envelope closure | SI-01 through SI-09 |
-| SI-11 | P1 | Define the Route Authority migration by actual field consumers, not the older no-consumer labels | `route_authority_field_usage_matrix.csv` review |
-| SI-12 | P1 | Separate backend Scenario Surface compile inputs from user-response presentation carriers | `navigation_authority_audit.md` review |
+| ID | Priority | Work | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| SI-01 | P0 | Choose one formal SystemInit envelope schema source and define unknown-field policy | passed | `contracts/schemas/system-init.yaml`; `verify.system_init.contract.schema.guard` |
+| SI-02 | P0 | Align/generate `AppInitResponse` from the selected schema | passed | Generated TypeScript carrier and nested binding checks |
+| SI-03 | P0 | Add one runtime response decoder that composes existing local decoders | passed | `frontend/apps/web/src/app/systemInitContract.ts`; frontend contract tests |
+| SI-04 | P0 | Encode boot/preload/debug and user/HUD conditional requirements | passed | Schema `allOf` mode rules and combined Debug+HUD tests |
+| SI-05 | P1 | Resolve preload and the debug governance delivery chain | passed | Debug `startup_inspect.scene_governance` assignment and retired top-level preload carrier |
+| SI-06 | P1 | Resolve the scene version carrier | passed | Session reads `result.version.scene_version` |
+| SI-07 | P1 | Classify fields without a current Web consumer | passed | Schema lifecycle and backend-only/extension dispositions |
+| SI-08 | P1 | Add a producer-consumer field registry and consistency guard | passed | `x-sce-client-consumers` and executable consumer evidence |
+| SI-09 | P1 | Add final backend response validation and frontend decode failure tests | passed | `SystemInitHandler` final validation and decoder tests |
+| SI-10 | P2 | Assess cache identity and incremental update | passed | Route-authority ORM cache binds database, user, company, allowed companies, product context and principal group signature; no incremental startup patch is implemented |
+| SI-11 | P1 | Define Route Authority migration by actual consumers | passed | `route_authority_field_layering_v1.json`; `verify.system_init.contract.closure.guard` |
+| SI-12 | P1 | Separate Scenario Surface compile inputs from user response carriers | passed | Compiler nav retention, user projection removal, non-user retention and frontend `tree.centers` guards |
 
 ## SI-01 acceptance
 

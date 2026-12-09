@@ -278,6 +278,7 @@
     "fix/smart-core-cache-token-test-20261108": ".agent/runs/SMART-CORE-CACHE-TOKEN-TEST-20261108/run.json",
     "fix/smart-core-request-cache-performance": ".agent/runs/SMART-CORE-REQUEST-CACHE-PERF-20261108/run.json",
     "fix/stale-scene-contract-source-20261207": ".agent/runs/STALE-SCENE-CONTRACT-AUTHORITY-01-20261207/run.json",
+    "fix/system-init-consumer-closure-01-20261209": ".agent/runs/SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209/run.json",
     "fix/system-init-schema-01-20261209": ".agent/runs/SYSTEM-INIT-SCHEMA-01-20261209/run.json",
     "fix/system-product-release-source-db-20261124": ".agent/runs/SYSTEM-PRODUCT-RELEASE-SOURCE-IDENTITY-20261124/run.json",
     "fix/tenant-customer-bootstrap-cache-signal-20261205": ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205/run.json",

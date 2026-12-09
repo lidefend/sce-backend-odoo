@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from js_contract_consumer_markers import has_contract_page_info_view_type_access
+from typescript_source_evidence import contains_source_evidence
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,7 +30,7 @@ def fail(errors: list[str], message: str) -> None:
 
 def require_tokens(errors: list[str], source: str, label: str, tokens: tuple[str, ...]) -> None:
     for token in tokens:
-        if token not in source:
+        if not contains_source_evidence(source, token):
             fail(errors, f"{label} missing token: {token}")
 
 
@@ -155,7 +156,10 @@ def main() -> int:
         "v2ShadowFormStructureSlotCount",
     ))
     for token in FORBIDDEN_FRONTEND_STRUCTURE_TITLE_TOKENS:
-        if token in contract_form_source or token in contract_source:
+        if (
+            contains_source_evidence(contract_form_source, token)
+            or contains_source_evidence(contract_source, token)
+        ):
             fail(errors, f"web v2 form structure must not hard-code business title: {token}")
 
     if errors:

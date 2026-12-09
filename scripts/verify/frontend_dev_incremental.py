@@ -1588,6 +1588,11 @@ RULES = (
         "addons/smart_core/tests/test_system_init_contract_schema.py",
         "frontend/apps/web/src/app/systemInitContract.ts",
         "frontend/apps/web/scripts/system_init_contract_test.ts",
+        "frontend/apps/web/scripts/session_system_init_application_test.ts",
+        "frontend/apps/web/scripts/system_init_scene_ready_response_replay.ts",
+        "scripts/verify/extract_system_init_scene_ready_replay.py",
+        "scripts/verify/test_extract_system_init_scene_ready_replay.py",
+        "addons/smart_construction_acceptance_fixture/tests/test_system_init_scene_ready_response_capture.py",
         "scripts/contract/generate_system_init_contract.py",
         "scripts/verify/system_init_contract_guard.py",
         "scripts/verify/test_system_init_contract_guard.py",
@@ -1595,6 +1600,15 @@ RULES = (
         "verify.system_init.contract.schema.guard",
         "verify.frontend.system_init.contract.unit",
         "verify.frontend.typecheck.strict",
+    )),
+    Rule((
+        "docs/architecture/route_authority_field_layering_v1.json",
+        "docs/architecture/route_entry_contract_field_layering_v1.md",
+        "docs/audit/system-init-contract-integrity-01/route_authority_field_usage_matrix.csv",
+        "scripts/verify/system_init_contract_closure_guard.py",
+        "scripts/verify/test_system_init_contract_closure_guard.py",
+    ), (
+        "verify.system_init.contract.closure.guard",
     )),
     Rule((
         "addons/smart_core/model/ui_menu_config_policy.py",
@@ -3653,8 +3667,17 @@ RULES = (
     )),
     Rule((
         "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
+        "scripts/verify/test_unified_page_contract_v2_web_consumer_guard.py",
+        "scripts/verify/typescript_source_evidence.py",
+        "scripts/verify/test_typescript_source_evidence.py",
     ), (
         "verify.unified_page_contract.v2.web_consumer",
+    )),
+    Rule((
+        "scripts/verify/unified_page_contract_v2_guard_inventory.py",
+        "scripts/verify/test_unified_page_contract_v2_guard_inventory.py",
+    ), (
+        "verify.unified_page_contract.v2.guard_inventory",
     )),
     Rule((
         "frontend/apps/web/src/app/modifierEngine.ts",
@@ -4019,6 +4042,7 @@ RULES = (
         "addons/smart_core/tests/test_principal_group_signature_request_scope_orm.py",
     ), (
         "verify.product.entry_publication.unit",
+        "verify.smart_core.principal_group_request_scope.orm",
     )),
     Rule((
         "addons/smart_core/tests/test_load_contract_response_cache.py",
@@ -4035,6 +4059,8 @@ RULES = (
     Rule((
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
         "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+        "scripts/verify/typescript_source_evidence.py",
+        "scripts/verify/test_typescript_source_evidence.py",
     ), (
         "verify.unified_page_contract.v2.assembler",
     )),
