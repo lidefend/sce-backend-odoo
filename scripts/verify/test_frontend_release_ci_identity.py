@@ -89,6 +89,94 @@ class FrontendReleaseCIIdentityTests(unittest.TestCase):
     def test_exact_identity_passes(self) -> None:
         self.assertEqual(self.run_validator().returncode, 0)
 
+    def run_validator_at(
+        self,
+        root: Path,
+        overrides: dict[str, str] | None = None,
+    ) -> subprocess.CompletedProcess[str]:
+        env = {
+            **os.environ,
+            **self.values,
+            "GITHUB_ACTIONS": "true",
+            "CI": "true",
+            "GITHUB_REPOSITORY": "lidefend/sce-backend-odoo",
+            "GITHUB_WORKSPACE": str(root),
+            "GITHUB_RUN_ID": self.run_id,
+            "GITHUB_RUN_ATTEMPT": self.run_attempt,
+            "CI_PROJECT_NAME": self.project,
+            "CHECKOUT_SHA": self.head,
+            "RUNNER_TEMP": str(self.runner_temp),
+            "SC_FRONTEND_RELEASE_IDENTITY_FILE": str(self.identity_file),
+        }
+        for key in (
+            "COMPOSE_BIN", "PROJECT", "SC_CUSTOMER_ADDONS_ROOT", "COMPOSE_FILE", "COMPOSE_FILES",
+            "COMPOSE_FILE_BASE", "COMPOSE_TEST_FILES", "COMPOSE_CI_FILES", "CI_FILES",
+            "COMPOSE_PROFILES", "COMPOSE_ENV_FILES", "DOCKER_HOST", "DOCKER_CONTEXT",
+        ):
+            env.pop(key, None)
+        env.update(overrides or {})
+        return subprocess.run(
+            ["bash", "-c", f'source "{VALIDATOR}"; validate_frontend_release_ci_identity "{root}"'],
+            cwd=ROOT,
+            env=env,
+            text=True,
+            capture_output=True,
+        )
+
+    def test_explicit_control_allows_only_the_declared_ancestor_working_tree(self) -> None:
+        repository = Path(self.temp.name) / "control-repository"
+        repository.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=repository, check=True)
+        subprocess.run(["git", "config", "user.name", "synthetic"], cwd=repository, check=True)
+        subprocess.run(["git", "config", "user.email", "synthetic@example.test"], cwd=repository, check=True)
+        (repository / "base.txt").write_text("base\n", encoding="utf-8")
+        subprocess.run(["git", "add", "base.txt"], cwd=repository, check=True)
+        subprocess.run(["git", "commit", "-qm", "base"], cwd=repository, check=True)
+        control_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repository, text=True).strip()
+        (repository / "candidate.txt").write_text("candidate\n", encoding="utf-8")
+        subprocess.run(["git", "add", "candidate.txt"], cwd=repository, check=True)
+        subprocess.run(["git", "commit", "-qm", "candidate"], cwd=repository, check=True)
+        candidate_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repository, text=True).strip()
+        self.values["SC_SOURCE_REVISION"] = candidate_sha
+        self.write_env()
+        subprocess.run(["git", "switch", "--detach", control_sha], cwd=repository, check=True, capture_output=True)
+        common = {
+            "CHECKOUT_SHA": candidate_sha,
+            "SC_SOURCE_REVISION": candidate_sha,
+        }
+
+        self.assertEqual(self.run_validator_at(repository, common).returncode, 2)
+        self.assertEqual(
+            self.run_validator_at(
+                repository,
+                {**common, "SC_FRONTEND_RELEASE_CONTROL_SHA": control_sha},
+            ).returncode,
+            0,
+        )
+        for invalid in ("not-a-sha", candidate_sha):
+            self.assertEqual(
+                self.run_validator_at(
+                    repository,
+                    {**common, "SC_FRONTEND_RELEASE_CONTROL_SHA": invalid},
+                ).returncode,
+                2,
+            )
+
+        tree = subprocess.check_output(["git", "rev-parse", f"{candidate_sha}^{{tree}}"], cwd=repository, text=True).strip()
+        side_sha = subprocess.check_output(
+            ["git", "commit-tree", tree, "-m", "side"],
+            cwd=repository,
+            text=True,
+        ).strip()
+        subprocess.run(["git", "switch", "--detach", side_sha], cwd=repository, check=True, capture_output=True)
+        self.assertEqual(
+            self.run_validator_at(
+                repository,
+                {**common, "SC_FRONTEND_RELEASE_CONTROL_SHA": side_sha},
+            ).returncode,
+            2,
+        )
+
     def run_identity_command(self, command: str, overrides: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         env = {
             **os.environ,

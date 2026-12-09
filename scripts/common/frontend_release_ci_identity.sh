@@ -16,7 +16,7 @@ _frontend_release_ci_expected_project() {
 
 validate_frontend_release_ci_identity() {
   local root="${1:?repository root required}"
-  local expected_project resolved_env resolved_temp expected_env expected_head line key value route_variable
+  local expected_project resolved_env resolved_temp expected_env expected_head control_sha line key value route_variable
   local safe_line_re='^[A-Z][A-Z0-9_]*=[A-Za-z0-9_./:^-]+$'
   local -A allowed_keys seen_keys file_values
   for key in ENV ENV_FILE COMPOSE_PROJECT_NAME DB_USER DB_PASSWORD DB_NAME ADMIN_PASSWD \
@@ -96,9 +96,23 @@ validate_frontend_release_ci_identity() {
     echo "DENY: isolated frontend release project alias mismatch" >&2; return 2;
   }
   expected_head="$(git -C "$root" rev-parse HEAD)"
-  [[ "${CHECKOUT_SHA:-}" == "$expected_head" && "${SC_SOURCE_REVISION:-}" == "$expected_head" ]] || {
-    echo "DENY: isolated frontend release checkout identity mismatch" >&2; return 2;
-  }
+  control_sha="${SC_FRONTEND_RELEASE_CONTROL_SHA:-}"
+  if [[ -n "$control_sha" ]]; then
+    [[ "$control_sha" =~ ^[0-9a-f]{40}$ \
+      && "${CHECKOUT_SHA:-}" =~ ^[0-9a-f]{40}$ \
+      && "${SC_SOURCE_REVISION:-}" == "$CHECKOUT_SHA" \
+      && "$control_sha" != "$CHECKOUT_SHA" \
+      && "$expected_head" == "$control_sha" ]] || {
+      echo "DENY: isolated frontend release control identity mismatch" >&2; return 2;
+    }
+    git -C "$root" merge-base --is-ancestor "$control_sha" "$CHECKOUT_SHA" || {
+      echo "DENY: isolated frontend release control is not an ancestor of the candidate" >&2; return 2;
+    }
+  else
+    [[ "${CHECKOUT_SHA:-}" == "$expected_head" && "${SC_SOURCE_REVISION:-}" == "$expected_head" ]] || {
+      echo "DENY: isolated frontend release checkout identity mismatch" >&2; return 2;
+    }
+  fi
   [[ "${DB_NAME:-}" == "sc_frontend_acceptance" \
     && "${ODOO_DBFILTER:-}" == '^sc_frontend_acceptance$' \
     && "${ODOO_PORT:-}" == "18082" \

@@ -1236,9 +1236,11 @@ RULES = (
         "verify.ci.scheduled_gates",
     )),
     Rule((
+        "scripts/common/frontend_release_ci_identity.sh",
         "scripts/dev/frontend_acceptance_operation_entry.sh",
         "scripts/verify/frontend_release_ci_guard.py",
         "scripts/verify/test_frontend_release_ci_guard.py",
+        "scripts/verify/test_frontend_release_ci_identity.py",
     ), (
         "verify.ci.scheduled_gates",
     )),

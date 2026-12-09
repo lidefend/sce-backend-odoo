@@ -3,17 +3,22 @@
   "baseline_sha": "6d591121143172a018367c0a5b7172cbbaa374f6",
   "scope": [
     ".agent/active-runs.json",
+    ".agent/EXECUTION_PITFALLS.md",
     ".agent/goals/GITHUB-HOSTED-PERFORMANCE-PARITY-01.yaml",
     ".agent/runs/GITHUB-HOSTED-PERFORMANCE-PARITY-01/run.json",
     ".github/workflows/frontend_release_gate.yml",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/ops/iterations/github_hosted_performance_parity_20261209.md",
+    "scripts/common/frontend_release_ci_identity.sh",
+    "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/frontend_delivery_hardening_guard.py",
     "scripts/verify/frontend_performance_decision.mjs",
     "scripts/verify/frontend_performance_decision.test.mjs",
     "scripts/verify/frontend_performance_gate.sh",
     "scripts/verify/test_frontend_delivery_hardening_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_release_ci_identity.py",
     "scripts/verify/test_frontend_performance_gate.py"
   ],
   "environment": {
@@ -79,12 +84,22 @@
         "scripts/verify/test_frontend_delivery_hardening_guard.py"
       ],
       "kind": "offline"
+    },
+    "release_ci_identity": {
+      "target": "verify.ci.scheduled_gates",
+      "inputs": [
+        ".github/workflows/frontend_release_gate.yml",
+        "scripts/common/frontend_release_ci_identity.sh",
+        "scripts/dev/frontend_acceptance_operation_entry.sh",
+        "scripts/verify/test_frontend_release_ci_identity.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Run freeze preparation, commit the clean candidate, publish the exact PR HEAD and inspect GitHub-hosted CI.",
+  "next_exact_step": "Commit the verified control-identity fix, publish and merge its exact-head PR, then repeat the exact-main full release.",
   "id": "GITHUB-HOSTED-PERFORMANCE-PARITY-01",
-  "branch": "fix/github-full-performance-profile-20261209",
+  "branch": "fix/github-hosted-performance-control-identity-20261209",
   "status": "verification_pending",
   "goal": ".agent/goals/GITHUB-HOSTED-PERFORMANCE-PARITY-01.yaml",
   "record": "docs/ops/iterations/github_hosted_performance_parity_20261209.md"

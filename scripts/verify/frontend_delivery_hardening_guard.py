@@ -389,6 +389,7 @@ workflow = require(
     "validate-control",
     "DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON",
     "DELIVERY_HARDENING_CONTROL_SHA",
+    "SC_FRONTEND_RELEASE_CONTROL_SHA",
     "artifacts/frontend-delivery-hardening/control/performance.json",
     "- name: Run bounded frontend performance gate",
     "- name: Run the single authoritative frontend release command",

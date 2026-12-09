@@ -2569,8 +2569,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
 
     def test_acceptance_login_route_inputs_select_scheduled_gates(self) -> None:
         for path in (
+            "scripts/common/frontend_release_ci_identity.sh",
             "scripts/verify/frontend_release_ci_guard.py",
             "scripts/verify/test_frontend_release_ci_guard.py",
+            "scripts/verify/test_frontend_release_ci_identity.py",
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), ["verify.ci.scheduled_gates"])
