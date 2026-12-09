@@ -17,6 +17,8 @@ class Env:
     def __init__(self, record):
         self.record = record
         self.user = SimpleNamespace(id=1, groups_id=SimpleNamespace(ids=[]))
+    def __contains__(self, model):
+        return model == self.record._name
     def __getitem__(self, model):
         if model != self.record._name: raise KeyError(model)
         return self

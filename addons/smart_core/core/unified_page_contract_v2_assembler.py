@@ -51,6 +51,10 @@ try:
     from ..utils.contract_governance_field_semantics import project_declared_field_temporal
 except ImportError:  # pragma: no cover - standalone core tests import this package as ``core``
     from utils.contract_governance_field_semantics import project_declared_field_temporal
+try:
+    from ..utils.contract_governance_form_render import reconcile_render_profile
+except ImportError:  # pragma: no cover - standalone core tests import this package as ``core``
+    from utils.contract_governance_form_render import reconcile_render_profile
 
 CONTRACT_VERSION = "2.7.0"
 SOURCE_KIND = "unified_page_contract_v2_assembler_projection"
@@ -2631,29 +2635,33 @@ def _assemble_ui_contract(
         contract["statusContract"]["globalStatus"]["recordDeniedReasons"] = deepcopy(
             record_denied_reasons
         )
-    effective_render_profile = _text(
-        form_capabilities.get("effectiveRenderProfile") or render_profile
-    ).lower()
-    if effective_render_profile in {"create", "edit", "readonly"}:
-        contract["statusContract"]["globalStatus"]["effectiveRenderProfile"] = effective_render_profile
     effective_record_capabilities = _ui_contract_permission_rights(_dict(source), _dict(ui))
     if effective_record_capabilities:
         contract["statusContract"]["globalStatus"]["effectiveRecordCapabilities"] = deepcopy(
             effective_record_capabilities
         )
-        if (
-            view_type == "form"
-            and effective_render_profile == "edit"
-            and effective_record_capabilities.get("write") is not True
-        ):
-            effective_render_profile = "readonly"
-            contract["statusContract"]["globalStatus"][
-                "effectiveRenderProfile"
-            ] = effective_render_profile
         align_collection_import_with_effective_create(
             contract,
             effective_record_capabilities,
         )
+    view_capabilities = _dict(form_capabilities.get("viewCapabilities"))
+    if "create" not in view_capabilities and "can_create" in form_capabilities:
+        view_capabilities["create"] = _modifier_true(form_capabilities.get("can_create"))
+    entry_capabilities = _dict(form_capabilities.get("entryCapabilities"))
+    if "create" not in entry_capabilities:
+        context = _dict(source_context_context)
+        entry_capabilities["create"] = not (
+            ("create" in context and not _modifier_true(context.get("create")))
+            or _modifier_true(context.get("no_create"))
+        )
+    effective_render_profile = reconcile_render_profile(
+        _text(form_capabilities.get("effectiveRenderProfile") or render_profile),
+        effective_record_capabilities,
+        view_capabilities=view_capabilities,
+        entry_capabilities=entry_capabilities,
+    )
+    if effective_render_profile in {"create", "edit", "readonly"}:
+        contract["statusContract"]["globalStatus"]["effectiveRenderProfile"] = effective_render_profile
     if effective_render_profile == "create" and effective_record_capabilities.get("create") is not True:
         contract["statusContract"]["globalStatus"]["pageVisible"] = False
         contract["statusContract"]["globalStatus"]["pageAuth"] = "none"

@@ -1,0 +1,122 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "3830c9e086315d5c4c44281ff51a45b1ad7b26df",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/goals/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01.yaml",
+    ".agent/runs/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01/run.json",
+    "addons/smart_construction_core/data/tenant/scoped_business_models.v1.json",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "addons/smart_core/tests/test_node_component_validation.py",
+    "addons/smart_core/utils/contract_governance_form_render.py",
+    "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
+    "docs/ops/iterations/enterprise_form_persistence_contract_20261209.md",
+    "scripts/verify/data_scope_declarations.json",
+    "scripts/verify/contract_governance_form_render_split_guard.py",
+    "scripts/verify/construction_core_extension_relation_entry_policy_split_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/layout_vocabulary_lint.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_layout_vocabulary_lint.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing worktree-scoped frontend/contract units and disposable local.test ORM carrier; no persistent database, deployment or remote mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "P0 form capability reconciliation, Contract V2 assembly, cache pin and a real ORM action/view regression."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The P0 mechanism and real industry form path must be evaluated on one exact candidate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This batch fixes an ordinary PR candidate; scheduled mainline release qualification remains separate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend form composition consumes the backend effective profile and action contract."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "contract_runtime": {
+      "target": "verify.unified_page_contract.v2.runtime",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/utils/contract_governance_form_render.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py"
+      ],
+      "kind": "offline"
+    },
+    "assembler_pin": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/utils/contract_governance_form_render.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "enterprise_form_orm": {
+      "target": "verify.p0_contract_producer.p0a.descriptor_conformance",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/utils/contract_governance_form_render.py",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/p0-contract-producer-evidence/ui-contract-v2-project-form.json"
+      }
+    }
+  },
+  "blockers": [
+    {
+      "id": "SC-DATA-SCOPE-ROLE-CAPABILITY-GROUP",
+      "status": "resolved",
+      "owner": "P1",
+      "fact": "Current main rejects sc.business.role.capability.group because its company_id field has no data-scope declaration even though rule_sc_business_role_capability_group_company already enforces the native global ceiling.",
+      "resolution": "Registered the existing native rule as source_bounded and synchronized the generated scoped-model carrier; verify.sc_data_scope.rule_coverage passed 38 tests, with no ACL or record-rule behavior changes."
+    },
+    {
+      "id": "FORM-RENDER-GUARD-LEGACY-CREATE",
+      "status": "resolved",
+      "owner": "P4",
+      "fact": "The form-render architecture guard still required an edit-only native form to retain a create profile when only the native view denied creation.",
+      "resolution": "The guard now checks native-view denial, action-context denial and ACL-only denial as distinct cases; the product mechanism remains the single owner of the decision."
+    },
+    {
+      "id": "RELATION-ENTRY-GUARD-LEGACY-CATEGORY-CODES",
+      "status": "resolved",
+      "owner": "P4",
+      "fact": "The relation-entry architecture guard still searched retired business-category code literals that were replaced by funding, handling and contract-direction facts.",
+      "resolution": "The guard now checks the current semantic branch tokens and exercises refund, deduction, incoming-contract and outgoing-contract behavior."
+    }
+  ],
+  "next_exact_step": "Run the affected local iteration after the pitfall registry update, review the complete capability/profile class matrix, then publish the exact candidate for required remote CI.",
+  "id": "ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01",
+  "branch": "fix/enterprise-form-persistence-contract-20261209",
+  "status": "active",
+  "goal": ".agent/goals/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01.yaml",
+  "record": "docs/ops/iterations/enterprise_form_persistence_contract_20261209.md"
+}
