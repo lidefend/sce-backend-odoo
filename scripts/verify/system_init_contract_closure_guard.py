@@ -174,6 +174,31 @@ def usage_matrix_errors(root: Path) -> list[str]:
         missing.append("entry.source")
     if missing:
         errors.append(f"route authority usage matrix omits current fields: {missing}")
+    rows_by_field = {
+        str(row.get("field") or "").strip(): row
+        for row in rows
+        if str(row.get("field") or "").strip()
+    }
+    route_source = rows_by_field.get("route_authority.source")
+    if route_source is None:
+        errors.append("route authority usage matrix omits route_authority.source")
+    else:
+        route_source_conclusion = str(
+            route_source.get("current_conclusion") or ""
+        ).lower()
+        if "delivery_engine.route_authority" not in route_source_conclusion:
+            errors.append("route_authority.source must document its fixed launch value")
+        if "startup" not in route_source_conclusion:
+            errors.append("route_authority.source must document that mismatch blocks startup")
+    entry_source = rows_by_field.get("entry.source")
+    if entry_source is None:
+        errors.append("route authority usage matrix omits entry.source")
+    else:
+        entry_source_conclusion = str(
+            entry_source.get("current_conclusion") or ""
+        ).lower()
+        if "entry-level" not in entry_source_conclusion or "compar" not in entry_source_conclusion:
+            errors.append("entry.source must document navigation source consistency comparison")
     for row in rows:
         field = str(row.get("field") or "").strip()
         boundary = str(row.get("boundary_class") or "").strip()

@@ -1729,14 +1729,21 @@ local.dev.runtime.startup_fact_reuse.probe: guard.prod.forbid local.dev.ready
 .PHONY: verify.system.init.scene_ready.runtime_replay
 verify.system.init.scene_ready.runtime_replay: guard.prod.forbid
 	@python3 -m unittest scripts.verify.test_extract_system_init_scene_ready_replay
-	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_acceptance_fixture \
+	@mkdir -p .runtime/system-init-scene-ready-replay
+	@set -o pipefail; \
+	  LOCAL_TEST_TEMPLATE_MODULE=smart_construction_acceptance_fixture \
 	  $(MAKE) --no-print-directory local.test.test \
 	  MODULE=smart_construction_acceptance_fixture \
-	  TEST_TAGS=/smart_construction_acceptance_fixture:TestSystemInitSceneReadyResponseCapture
-	@mkdir -p .runtime/system-init-scene-ready-replay
-	@python3 scripts/verify/extract_system_init_scene_ready_replay.py \
-	  --expected-head "$$(git rev-parse HEAD)" \
-	  --output .runtime/system-init-scene-ready-replay/responses.json
+	  TEST_TAGS=/smart_construction_acceptance_fixture:TestSystemInitSceneReadyResponseCapture \
+	  2>&1 | tee .runtime/system-init-scene-ready-replay/capture.log
+	@receipt="$$(sed -n 's/^\[local.test\] receipt=//p' \
+	    .runtime/system-init-scene-ready-replay/capture.log | tail -n 1)"; \
+	  test -n "$$receipt"; \
+	  test -f "$$receipt"; \
+	  python3 scripts/verify/extract_system_init_scene_ready_replay.py \
+	    --expected-head "$$(git rev-parse HEAD)" \
+	    --receipt "$$receipt" \
+	    --output .runtime/system-init-scene-ready-replay/responses.json
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/system_init_scene_ready_response_replay.ts --bundle --platform=node --format=esm --define:import.meta.env={} --alias:vue=$(ROOT_DIR)/frontend/apps/web/node_modules/vue/dist/vue.runtime.esm-bundler.js --outfile=/tmp/system-init-scene-ready-response-replay.mjs >/dev/null
 	@SYSTEM_INIT_REPLAY_INPUT=$(ROOT_DIR)/.runtime/system-init-scene-ready-replay/responses.json \
 	  SYSTEM_INIT_REPLAY_SUMMARY=$(ROOT_DIR)/.runtime/system-init-scene-ready-replay/summary.json \

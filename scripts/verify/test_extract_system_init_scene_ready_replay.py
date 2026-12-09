@@ -12,6 +12,26 @@ from scripts.verify.extract_system_init_scene_ready_replay import extract
 
 
 class TestExtractSystemInitSceneReadyReplay(unittest.TestCase):
+    def test_runtime_replay_make_entry_passes_the_captured_receipt(self):
+        makefile = (
+            Path(__file__).resolve().parents[2] / "make" / "dev.mk"
+        ).read_text(encoding="utf-8")
+        target = makefile.split(
+            "verify.system.init.scene_ready.runtime_replay:",
+            1,
+        )[1].split("\n\n", 1)[0]
+        self.assertIn(
+            "2>&1 | tee .runtime/system-init-scene-ready-replay/capture.log",
+            target,
+        )
+        self.assertIn(
+            "sed -n 's/^\\[local.test\\] receipt=//p'",
+            target,
+        )
+        self.assertIn("test -f \"$$receipt\"", target)
+        self.assertIn("--receipt \"$$receipt\"", target)
+        self.assertIn("--expected-head \"$$(git rev-parse HEAD)\"", target)
+
     def test_extracts_latest_attempt_for_the_expected_head(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

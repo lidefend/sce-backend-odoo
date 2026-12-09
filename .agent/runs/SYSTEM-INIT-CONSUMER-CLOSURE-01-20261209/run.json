@@ -192,7 +192,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish the clean exact HEAD through make pr.push, require the four required checks on that same HEAD, and keep PR #1180 open for owner review without merging.",
+  "next_exact_step": "After the standard replay, local iteration and required checks pass on the pushed exact HEAD, hand PR #1180 to the owner for merge decision without merging it in this task.",
   "id": "SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209",
   "branch": "fix/system-init-consumer-closure-01-20261209",
   "status": "active",

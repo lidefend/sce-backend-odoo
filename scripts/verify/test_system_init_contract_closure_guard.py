@@ -12,6 +12,43 @@ class SystemInitContractClosureGuardTest(unittest.TestCase):
     def test_current_repository_closes_the_final_backlog_boundaries(self) -> None:
         self.assertEqual(guard.closure_errors(), [])
 
+    def test_usage_matrix_distinguishes_route_authority_and_entry_source(self) -> None:
+        source = (
+            guard.ROOT / guard.USAGE_MATRIX_PATH
+        ).read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            matrix = root / guard.USAGE_MATRIX_PATH
+            matrix.parent.mkdir(parents=True)
+            matrix.write_text(
+                source.replace(
+                    "keep; must equal delivery_engine.route_authority and mismatch blocks startup",
+                    "diagnostic; no direct web decision",
+                ),
+                encoding="utf-8",
+            )
+            errors = guard.usage_matrix_errors(root)
+        self.assertTrue(
+            any("route_authority.source must document" in error for error in errors),
+            errors,
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            matrix = root / guard.USAGE_MATRIX_PATH
+            matrix.parent.mkdir(parents=True)
+            matrix.write_text(
+                source.replace(
+                    "keep while canonical navigation uses entry-level source consistency comparison",
+                    "keep while canonical carrier uses it",
+                ),
+                encoding="utf-8",
+            )
+            errors = guard.usage_matrix_errors(root)
+        self.assertTrue(
+            any("entry.source must document" in error for error in errors),
+            errors,
+        )
+
     def test_route_authority_and_entry_source_are_separate_facts(self) -> None:
         self.assertIn("route_authority.source", guard.CRITICAL_FIELDS)
         self.assertIn("entry.source", guard.CRITICAL_FIELDS)

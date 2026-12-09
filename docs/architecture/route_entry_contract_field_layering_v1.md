@@ -45,7 +45,7 @@
 | --- | --- | --- | --- |
 | `contract_version` / `schema_version` | 版本校验（`normalizeRouteAuthorityContract`） | 启动必需 | 保留；不匹配应报契约缺口，不得静默降级 |
 | `principal_scope.{user_id,company_id,role_code}` | 主体绑定校验（`routeAuthorityForPrincipal`） | 启动必需 | 保留；是“这份裁定属于谁”的显式声明 |
-| `source` | 导航权威来源一致性比较 | 权威来源声明 | 在 canonical navigation carrier 重新设计前保留 |
+| `route_authority.source` | `normalizeRouteAuthorityContract` 固定值校验 | 启动必需 | 保留；必须等于 `delivery_engine.route_authority`，不匹配会阻止启动 |
 | 六个 bucket（`primary_actions`/`role_home_actions`/`contextual_actions`/`admin_actions`/`denied_actions`/`menu_containers`） | 路由准入与导航模型（`canonicalNavigation.ts`、`router/index.ts`） | 启动必需 | 保留；bucket 名即裁定语义，不得由前端合并或推导 |
 
 ### 2.2 `route_authority` 条目
@@ -60,6 +60,7 @@
 | `allowed_operation` | `actionRoutePolicy` 判定 read/write | 启动必需 | 保留；这是显式裁定值，不是前端推导 |
 | `context_requirements` | `routeAuthorityContextAllowed` | 启动必需 | 保留；显式声明所需 query 键 |
 | `scene_key`、`entry_target` | 声明式目标入口 | 启动必需 | 保留 |
+| `entry.source` | `canonicalNavigation.ts` 与导航权威来源比较 | 权威来源声明 | 保留；条目级 `entry.source` 参与导航来源一致性比较 |
 | `model` | `session.setActionMeta`、`actionRoutePolicy` | **页面必需（过渡）** | 今天仍承载数据调用，**不能只删字段**；见 §4.1 |
 | `view_modes`、`view_id` | 复制进 action meta | **页面必需（过渡）** | 同上：应逐步改为后端按入口解析视图 |
 | `domain`、`context` | `router/index.ts` 写入 `currentAction`，供页面动作请求继续消费 | **页面必需（过渡）** | 入口级数据协议接管前不得删除 |
