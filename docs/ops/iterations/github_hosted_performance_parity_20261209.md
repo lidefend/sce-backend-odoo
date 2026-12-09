@@ -80,6 +80,16 @@ The follow-up verification passed:
 - `make ci.local.iteration`: 30 affected targets passed with no unmapped paths,
   receipt
   `.runtime/frontend-dev-validation/executions/20261209T052546Z-4070047-111422521/receipt.json`.
+- Remote PR #1187 then exposed the CI ownership layer: the identity implementation
+  was locally mapped but not registered in `config/ci/path_ownership_v1.json`.
+  It is now owned by the existing `frontend_acceptance_ci_tooling` control-plane
+  category, covered by `verify.ci.path_ownership.unit` and
+  `verify.ci.scheduled_gates`. A local replay returns `ownership_blocked=false`
+  with no unknown paths.
+- `pr.publish.preflight` now replays `scripts/ci/ci_path_ownership.py` over the
+  exact `PR_BACKEND_PLAN_BASE..PR_BACKEND_PLAN_HEAD` path set. An unknown path now
+  blocks publication locally before push, using the same ownership registry that
+  the remote professional authorization job consumes.
 
 ## Rollback
 

@@ -7,10 +7,13 @@
     ".agent/goals/GITHUB-HOSTED-PERFORMANCE-PARITY-01.yaml",
     ".agent/runs/GITHUB-HOSTED-PERFORMANCE-PARITY-01/run.json",
     ".github/workflows/frontend_release_gate.yml",
+    "config/ci/path_ownership_v1.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/ops/iterations/github_hosted_performance_parity_20261209.md",
+    "make/codex.mk",
     "scripts/common/frontend_release_ci_identity.sh",
+    "scripts/ci/test_ci_path_ownership.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/frontend_delivery_hardening_guard.py",
     "scripts/verify/frontend_performance_decision.mjs",
@@ -19,6 +22,7 @@
     "scripts/verify/test_frontend_delivery_hardening_guard.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_frontend_release_ci_identity.py",
+    "scripts/verify/test_pr_publish_preflight.py",
     "scripts/verify/test_frontend_performance_gate.py"
   ],
   "environment": {
