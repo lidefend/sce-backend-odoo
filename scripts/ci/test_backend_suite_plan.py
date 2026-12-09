@@ -117,10 +117,12 @@ class ShardPlanTest(unittest.TestCase):
             excluded[module],
             [
                 'ProjectIntakeContractGovernanceCase',
+                'TestBusinessDataOwnershipGate',
                 'TestBusinessRole',
                 'TestCoreExtensionV2Finalize',
                 'TestFormalFormLowcode',
                 'TestNativeMenuSceneAuthority',
+                'TestP0ContractDescriptorConformanceEvidence',
                 'TestPaymentDomainPermissionIsolation',
                 'TestProductCapabilityContractMatrix',
                 'TestProductSystemParameterChange',
@@ -150,10 +152,12 @@ class ShardPlanTest(unittest.TestCase):
             tasks[0]['test_tags'],
             '/smart_construction_core,'
             '-*/smart_construction_core:ProjectIntakeContractGovernanceCase,'
+            '-*/smart_construction_core:TestBusinessDataOwnershipGate,'
             '-*/smart_construction_core:TestBusinessRole,'
             '-*/smart_construction_core:TestCoreExtensionV2Finalize,'
             '-*/smart_construction_core:TestFormalFormLowcode,'
             '-*/smart_construction_core:TestNativeMenuSceneAuthority,'
+            '-*/smart_construction_core:TestP0ContractDescriptorConformanceEvidence,'
             '-*/smart_construction_core:TestPaymentDomainPermissionIsolation,'
             '-*/smart_construction_core:TestProductCapabilityContractMatrix,'
             '-*/smart_construction_core:TestProductSystemParameterChange,'
@@ -329,6 +333,32 @@ class ShardPlanTest(unittest.TestCase):
                 for audit in policy['audits']
                 if audit['included']
             },
+        )
+
+    def test_form_persistence_runtime_inputs_have_exact_audit_coverage(self):
+        runtime_paths = [
+            'addons/smart_core/core/unified_page_contract_v2_assembler.py',
+            'addons/smart_core/handlers/ui_contract_v2.py',
+            'addons/smart_core/utils/contract_governance_form_render.py',
+            'addons/smart_construction_core/data/tenant/scoped_business_models.v1.json',
+        ]
+        policy = planner.independent_audit_policy(
+            'base', runtime_paths, ['smart_construction_core'],
+        )
+        covered = {
+            path
+            for audit in policy['audits']
+            if audit['included']
+            for path in audit['covered_runtime_inputs']
+        }
+        self.assertTrue(set(runtime_paths).issubset(covered))
+        self.assertIn(
+            'TestP0ContractDescriptorConformanceEvidence',
+            {audit['class'] for audit in policy['audits'] if audit['included']},
+        )
+        self.assertIn(
+            'TestBusinessDataOwnershipGate',
+            {audit['class'] for audit in policy['audits'] if audit['included']},
         )
 
     def test_focused_gap_reports_runtime_inputs_without_audit_coverage(self):

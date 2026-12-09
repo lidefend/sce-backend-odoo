@@ -1,0 +1,39 @@
+schema_version: 1
+goal:
+  id: ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01
+  title: Converge form render profiles with native capabilities and persistence actions
+  status: active
+  implementation_authorized: true
+  formal_product_layer: P0
+  layer_target: Contract V2 effective form profile and form.save projection
+  module:
+    - smart_core
+  standard_vs_user_specific: platform
+  objective: >-
+    Ensure every form contract publishes one consistent effective render profile:
+    native view and action-context create/edit denials become readonly, while
+    create ACL denials on an actually creatable form remain explicit page denials.
+    A form.save action is projected only for a form whose effective capability
+    permits create or write.
+  why_here: >-
+    The disagreement is inside the shared Contract V2 capability reconciler.
+    Provider pages cannot compensate for contradictory platform verdicts.
+  why_not_elsewhere:
+    - Do not special-case enterprise initialization in the frontend or P1.
+    - Do not add page-level writable flags outside native view, action context and ACL.
+  blast_radius: >-
+    Contract V2 effectiveRenderProfile, effectiveRecordCapabilities and form.save
+    action projection for all native forms, with enterprise initialization as one
+    concrete regression and the mechanism matrix covering the remaining classes.
+  exclusions:
+    - ACL or record-rule changes
+    - Native action or view business redesign
+    - Frontend fallback semantics
+    - Persistent database migration outside the registered disposable ORM test
+  acceptance:
+    - Native create/edit denials without a record publish effectiveRenderProfile=readonly.
+    - Explicit create denial on a create-capable form remains fail-closed with no form.save.
+    - A normal create form still publishes create and a form.save action.
+    - Enterprise initialization publishes readonly, remains visible, keeps native action buttons and has no form.save action.
+  run: .agent/runs/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01/run.json
+  record: docs/ops/iterations/enterprise_form_persistence_contract_20261209.md

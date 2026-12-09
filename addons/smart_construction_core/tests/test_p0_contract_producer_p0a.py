@@ -742,6 +742,72 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
             "edit",
         )
 
+    def test_enterprise_initialization_native_launcher_is_readonly_without_form_save(self):
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+
+        action = self.env.ref(
+            "smart_construction_core.action_sc_enterprise_initialization"
+        )
+        menu = self.env.ref(
+            "smart_construction_core.menu_sc_enterprise_initialization"
+        )
+        scene_key = (
+            "entry.smart_construction_core.menu_sc_enterprise_initialization"
+        )
+        handler = UiContractV2Handler(
+            self.env,
+            su_env=self.env["ir.model"].sudo().env,
+        )
+        handler._scene_declaration = lambda key: {
+            "code": key,
+            "target": {
+                "action_id": action.id,
+                "menu_id": menu.id,
+                "action_xmlid": (
+                    "smart_construction_core.action_sc_enterprise_initialization"
+                ),
+                "menu_xmlid": (
+                    "smart_construction_core.menu_sc_enterprise_initialization"
+                ),
+                "model": "res.company",
+                "view_type": "form",
+            },
+        }
+        result = handler.handle({
+            "params": {
+                "source_type": "scene_contract",
+                "scene_key": scene_key,
+                "delivery_profile": "full",
+                "client_type": "web_pc",
+                "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(
+                    WEB_CLIENT_CONTRACT_CAPABILITIES
+                ),
+                "context": {"company_id": self.env.company.id},
+            },
+        })
+        result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
+        self.assertTrue(result.get("ok", True), result.get("error"))
+        contract = result["data"]
+        status = contract["statusContract"]["globalStatus"]
+        self.assertEqual(status["effectiveRenderProfile"], "readonly")
+        self.assertTrue(status["pageVisible"])
+        self.assertFalse(status["effectiveRecordCapabilities"]["create"])
+        self.assertFalse(status["effectiveRecordCapabilities"]["write"])
+        self.assertNotIn(
+            "form.save",
+            [
+                row["actionId"]
+                for row in contract["actionContract"]["actionRuleList"]
+            ],
+        )
+        native_actions = [
+            row
+            for row in contract["actionContract"]["actionRuleList"]
+            if str(row.get("intent") or "") == "execute_button"
+        ]
+        self.assertTrue(native_actions)
+
     def test_scene_record_open_derives_form_view_from_record_identity(self):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 

@@ -48,6 +48,7 @@ PAYLOAD_RELS = (
     Path("addons/smart_core/handlers/ui_contract_v2.py"),
     Path("addons/smart_core/handlers/ui_contract_v2_projection.py"),
     Path("addons/smart_core/core/unified_page_contract_v2_assembler.py"),
+    Path("addons/smart_core/handlers/ui_contract_v2_form_structure.py"),
     Path("addons/smart_core/core/unified_page_contract_v2_runtime.py"),
     Path("addons/smart_core/core/unified_page_contract_v2_client.py"),
     DECODER_REL,

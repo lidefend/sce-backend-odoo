@@ -176,8 +176,11 @@ def main() -> int:
         if edit_only_edit["effectiveRenderProfile"] != "edit" or edit_only_edit["effectiveRecordCapabilities"]["create"]:
             errors.append("edit-only native form must retain edit while denying create")
         edit_only_create = project(profile="create", record_id="new", native={"can_write": True, "can_create": False})
-        if edit_only_create["effectiveRenderProfile"] != "create" or edit_only_create["effectiveRecordCapabilities"]["create"]:
-            errors.append("edit-only native form must explicitly reject a create entry")
+        if edit_only_create["effectiveRenderProfile"] != "readonly" or edit_only_create["effectiveRecordCapabilities"]["create"]:
+            errors.append("edit-only native form must project a readonly entry")
+        context_create_denied = project(profile="create", record_id="new", context={"create": False})
+        if context_create_denied["effectiveRenderProfile"] != "readonly" or context_create_denied["effectiveRecordCapabilities"]["create"]:
+            errors.append("create-denied action context must project a readonly entry")
         record_denied = project(record={"write": False, "unlink": False, "duplicate": False})["effectiveRecordCapabilities"]
         if record_denied["write"] or record_denied["unlink"] or record_denied["duplicate"]:
             errors.append("record-rule denial must survive permissive model/view/entry layers")

@@ -1012,3 +1012,19 @@
 - 必须：Resolve the release-gate summary from nav_meta first, then edition_runtime.diagnostics; write the same summary to nav_meta and the compact diagnostic reference only when a non-empty fact exists; never fabricate an empty reference.
 - 验证：test_release_gate_falls_back_to_diagnostics_for_platform_minimum, test_release_gate_reference_is_not_fabricated_without_a_fact, navigation delivery and release preview unit/ORM checks, plus local.clean runtime preview versus direct system.init navigation.
 - 来源：PR #1173 review at 9551cb203d2600bb7ac409aa8537140003d413fa; addons/smart_core/core/system_init_payload_builder.py and addons/smart_core/handlers/system_init.py conditional publication path.
+
+### PIT-125 — No-record form profile must reconcile native view and context create denials
+
+- 现象：Enterprise initialization published effectiveRenderProfile=create while its native form declared create=0/edit=0 and the action context declared create=false, so the page failed with a missing form.save action.
+- 根因：The shared render-profile resolver selected create from model ACL before intersecting the native view and action-context capability verdicts; the assembler and handler also continued from the stale profile.
+- 必须：For a no-record form, create is valid only when model ACL, native view and action context all permit it. Explicit native-view or action-context denial publishes readonly; ACL-only denial keeps create identity for a fail-closed page denial. Never synthesize form.save when creation is not effective.
+- 验证：make verify.unified_page_contract.v2.runtime (165 tests), make verify.unified_page_contract.v2.assembler (57 tests), make verify.p0_contract_producer.p0a.descriptor_conformance (5 real ORM tests), and python3 scripts/verify/contract_governance_form_render_split_guard.py passed.
+- 来源：.runtime/enterprise-form-persistence-contract/enterprise-initialization-contract-capture.json; addons/smart_core/utils/contract_governance_form_render.py; addons/smart_core/core/unified_page_contract_v2_assembler.py
+
+### PIT-126 — New company-scoped relation models must register their existing company rule
+
+- 现象：The data-scope guard rejected sc.business.role.capability.group on current main because it declares company_id but had no enforced, deferred, exempt or source_bounded declaration.
+- 根因：The model and its native global rule rule_sc_business_role_capability_group_company were added, but the authoritative data-scope declaration and generated scoped-model carrier were not updated with the new model.
+- 必须：Every product model that declares company_id must have exactly one data-scope decision. When its global company rule already exists, register that rule as source_bounded and synchronize the generated scoped-model carrier; never weaken the guard or add a second rule.
+- 验证：A clean HEAD archive reproduced the failure; after registering the existing rule, make verify.sc_data_scope.rule_coverage passed 38 tests and make verify.sc_data_scope.ceiling.check passed 15 tests.
+- 来源：addons/smart_construction_core/models/support/business_role.py:BusinessRoleCapabilityGroup; addons/smart_construction_core/security/business_role_security.xml; scripts/verify/data_scope_declarations.json

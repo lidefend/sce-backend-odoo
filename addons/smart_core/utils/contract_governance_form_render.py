@@ -85,6 +85,30 @@ def resolve_render_profile(data: dict) -> str:
     return _RENDER_PROFILE_EDIT if has_record else _RENDER_PROFILE_CREATE
 
 
+def reconcile_render_profile(
+    requested_profile: str,
+    effective_capabilities: dict,
+    *,
+    view_capabilities: dict | None = None,
+    entry_capabilities: dict | None = None,
+) -> str:
+    """Make the rendered profile agree with the effective capability verdict."""
+    profile = _safe_text(requested_profile).lower()
+    if profile not in _RENDER_PROFILES:
+        profile = _RENDER_PROFILE_READONLY
+    if profile == _RENDER_PROFILE_EDIT and not effective_capabilities.get("write"):
+        return _RENDER_PROFILE_READONLY
+    if profile == _RENDER_PROFILE_CREATE and not effective_capabilities.get("create"):
+        view = _as_dict(view_capabilities)
+        entry = _as_dict(entry_capabilities)
+        if view.get("create") is False or entry.get("create") is False:
+            # An entry or native view that explicitly disables creation is a
+            # read-only form surface. It must not inherit "create" merely
+            # because the model ACL permits writes through another operation.
+            return _RENDER_PROFILE_READONLY
+    return profile
+
+
 def apply_form_view_capabilities(data: dict) -> None:
     form = _as_dict(_as_dict(data.get("views")).get("form"))
     capabilities = _as_dict(form.get("capabilities"))
@@ -140,9 +164,12 @@ def apply_form_view_capabilities(data: dict) -> None:
         effective_capabilities["unlink"] = False
         effective_capabilities["duplicate"] = False
     requested_profile = resolve_render_profile(data)
-    effective_profile = requested_profile
-    if requested_profile == _RENDER_PROFILE_EDIT and not effective_capabilities["write"]:
-        effective_profile = _RENDER_PROFILE_READONLY
+    effective_profile = reconcile_render_profile(
+        requested_profile,
+        effective_capabilities,
+        view_capabilities=view_capabilities,
+        entry_capabilities=entry_capabilities,
+    )
 
     capabilities["modelRights"] = model_rights
     capabilities["recordRights"] = record_rights

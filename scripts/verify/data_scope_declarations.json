@@ -1101,6 +1101,13 @@
       "reason": "Enterprise role administration and historical authorization facts use one native global rule enforcing licensed company and data-purpose scope."
     },
     {
+      "model": "sc.business.role.capability.group",
+      "anchor": "company_id",
+      "rule": "rule_sc_business_role_capability_group_company",
+      "file": "addons/smart_construction_core/security/business_role_security.xml",
+      "reason": "Enterprise role administration and historical authorization facts use one native global rule enforcing licensed company and data-purpose scope."
+    },
+    {
       "model": "sc.user.role.assignment",
       "anchor": "company_id",
       "rule": "rule_sc_user_role_assignment_company",
