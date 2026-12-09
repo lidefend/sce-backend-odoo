@@ -59,7 +59,10 @@ The next forced run opened the complete payment request page but found that
 returning and re-entering the same record remounted its KeepAlive instance and
 reloaded the primary contract five times. A Contract V2 record page's cache
 identity is now the Scene plus record id; only record-free Scene pages include
-the mutable record-context seat.
+the mutable record-context seat. `ContractPageRoute` also now ignores activity
+routes that do not belong to its own Scene and records the exact loaded identity,
+so deactivation, My Work navigation and reactivation do not refetch the same
+record contract.
 
 ## Rollback
 

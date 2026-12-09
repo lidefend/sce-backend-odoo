@@ -68,6 +68,18 @@ class ReleaseHardeningRouteContractTest(unittest.TestCase):
         )[0]
         self.assertNotIn("data-form-menu-id", ready_selector)
 
+    def test_scene_page_route_ignores_other_activity_routes(self):
+        page = (
+            ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
+        ).read_text(encoding="utf-8")
+        self.assertIn("const ownSceneKey = resolveScenePageKey(route.params.sceneKey);", page)
+        self.assertIn(
+            "route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey",
+            page,
+        )
+        self.assertIn("identityKey === loadedIdentity.value", page)
+        self.assertNotIn("() => route.fullPath,\n  () => { void loadPageContract(); }", page)
+
 
 class AuthenticatedIntentProbeTest(unittest.TestCase):
     def test_request_identity_and_failures(self):

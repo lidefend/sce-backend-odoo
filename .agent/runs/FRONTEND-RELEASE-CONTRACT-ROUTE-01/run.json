@@ -11,6 +11,7 @@
     "docs/ops/iterations/frontend_release_contract_route_20261209.md",
     "frontend/apps/web/scripts/activity_page_retention_test.ts",
     "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "scripts/verify/frontend_delivery_hardening_browser.mjs",
     "scripts/verify/frontend_delivery_hardening_guard.py",
     "scripts/verify/test_frontend_release_local_entry.py",
@@ -54,7 +55,8 @@
       "inputs": [
         "scripts/verify/frontend_delivery_hardening_browser.mjs",
         "scripts/verify/frontend_delivery_hardening_guard.py",
-        "scripts/verify/test_frontend_delivery_hardening_guard.py"
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue"
       ],
       "kind": "offline"
     },
@@ -78,7 +80,8 @@
       "target": "verify.frontend.state_dashboard.unit",
       "inputs": [
         "frontend/apps/web/scripts/activity_page_retention_test.ts",
-        "frontend/apps/web/src/app/activityPageCacheIdentity.ts"
+        "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue"
       ],
       "kind": "offline"
     }

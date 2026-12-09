@@ -394,6 +394,17 @@ forbid(
     ':key="routeIdentity"',
     "useRoute()",
 )
+require(
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "const ownSceneKey = resolveScenePageKey(route.params.sceneKey);",
+    "route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey",
+    "const loadedIdentity = ref('');",
+    "identityKey === loadedIdentity.value",
+)
+forbid(
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "() => route.fullPath,\n  () => { void loadPageContract(); }",
+)
 
 delivery_hardening_browser = require(
     "scripts/verify/frontend_delivery_hardening_browser.mjs",
