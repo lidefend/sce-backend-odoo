@@ -61,10 +61,10 @@ def main() -> int:
             "def smart_core_relation_entry_policy(",
             '"type_tax_use": "none"',
             '"amount_type": "percent"',
-            "finance.self_funding.refund",
-            "finance.deduction.bill",
-            "contract.income.supplement",
-            "contract.expense.supplement",
+            'funding_type == "refund"',
+            'handling_kind == "deduction_bill"',
+            'contract_type not in {"out", "in"}',
+            '[["type", "=", contract_type]]',
             '"search_more": "搜索承包人..."',
             '"search_more": "搜索责任方..."',
             '"search_more": "搜索原合同..."',
@@ -94,6 +94,49 @@ def main() -> int:
         )
         if not isinstance(contract, dict) or contract.get("domain") != [["type", "=", "in"]]:
             errors.append(f"contract supplement relation must stay direction-scoped: {contract}")
+        contract_out = policy.smart_core_relation_entry_policy(
+            None,
+            {
+                "model": "construction.contract",
+                "relation": "construction.contract",
+                "field_name": "original_contract_id",
+                "context": {"default_type": "out"},
+            },
+        )
+        if not isinstance(contract_out, dict) or contract_out.get("domain") != [["type", "=", "out"]]:
+            errors.append(f"outgoing contract supplement must stay direction-scoped: {contract_out}")
+        if policy.smart_core_relation_entry_policy(
+            None,
+            {
+                "model": "construction.contract",
+                "relation": "construction.contract",
+                "field_name": "original_contract_id",
+                "context": {},
+            },
+        ) is not None:
+            errors.append("contract supplement without a direction must return None")
+        refund = policy.smart_core_relation_entry_policy(
+            None,
+            {
+                "model": "sc.self.funding.registration",
+                "relation": "res.partner",
+                "field_name": "partner_id",
+                "context": {"default_funding_type": "refund"},
+            },
+        )
+        if not isinstance(refund, dict) or refund.get("domain") != [["id", "in", [0]]]:
+            errors.append(f"refund funding entry must stay contractor-scoped: {refund}")
+        deduction = policy.smart_core_relation_entry_policy(
+            None,
+            {
+                "model": "sc.expense.claim",
+                "relation": "res.partner",
+                "field_name": "partner_id",
+                "record": {"handling_kind": "deduction_bill"},
+            },
+        )
+        if not isinstance(deduction, dict) or deduction.get("domain") != [["id", "in", [0]]]:
+            errors.append(f"deduction entry must stay responsible-party scoped: {deduction}")
     if errors:
         print("[construction_core_extension_relation_entry_policy_split_guard] FAIL")
         for error in errors:

@@ -41,6 +41,7 @@
     "sc.business.entity",
     "sc.business.role",
     "sc.business.role.capability",
+    "sc.business.role.capability.group",
     "sc.business.role.change",
     "sc.business.role.event",
     "sc.business.role.version",

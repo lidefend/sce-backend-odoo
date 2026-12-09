@@ -4177,6 +4177,76 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         )
         self.assertEqual(status["effectiveRenderProfile"], "readonly")
 
+    def test_form_native_create_false_without_record_is_a_readonly_launcher(self):
+        source = {
+            "model": "res.company",
+            "view_type": "form",
+            "render_profile": "create",
+            "context": {"create": False, "no_create": True},
+            "fields": {
+                "name": {"name": "name", "type": "char", "string": "企业名称"},
+            },
+            "head": {
+                "permissions": {
+                    "read": True,
+                    "write": True,
+                    "create": False,
+                    "unlink": False,
+                },
+            },
+            "views": {
+                "form": {
+                    "capabilities": {
+                        "can_create": False,
+                        "can_write": False,
+                        "can_delete": False,
+                        "viewCapabilities": {
+                            "read": True,
+                            "write": False,
+                            "create": False,
+                            "unlink": False,
+                            "duplicate": False,
+                        },
+                        "entryCapabilities": {
+                            "read": True,
+                            "write": False,
+                            "create": False,
+                            "unlink": False,
+                            "duplicate": False,
+                        },
+                        "effectiveRecordCapabilities": {
+                            "read": True,
+                            "write": False,
+                            "create": False,
+                            "unlink": False,
+                            "duplicate": False,
+                        },
+                        "effectiveRenderProfile": "create",
+                    },
+                    "layout": [],
+                },
+            },
+        }
+        full = assembler.assemble_unified_page_contract_v2(
+            source,
+            source_type="ui.contract",
+            client_type="web_pc",
+            request_id="test.form.native.create.false.launcher",
+        )
+        status = full["statusContract"]["globalStatus"]
+        self.assertEqual(status["effectiveRenderProfile"], "readonly")
+        self.assertTrue(status["pageVisible"])
+        self.assertFalse(status["effectiveRecordCapabilities"]["create"])
+        self.assertFalse(status["effectiveRecordCapabilities"]["write"])
+        self.assertNotIn(
+            "FORM_CREATE_NOT_ALLOWED",
+            status.get("reasonCode", ""),
+        )
+        self.assertNotIn(
+            "form.save",
+            [row["actionId"] for row in full["actionContract"]["actionRuleList"]],
+        )
+
     def test_collection_create_preserves_effective_verdict_and_tree_alias(self):
         source = {
             "model": "res.partner", "view_type": "list", "context": {"create": True},

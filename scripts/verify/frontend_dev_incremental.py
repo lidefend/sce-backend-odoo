@@ -965,7 +965,9 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/utils/contract_governance.py",
+        "addons/smart_core/utils/contract_governance_form_render.py",
         "docs/engineering_convergence/ui_contract_v2_responsibility_map.md",
+        "scripts/verify/contract_governance_form_render_split_guard.py",
     ), (
         "verify.contract.architecture.suite",
         "verify.unified_page_contract.v2.assembler",
