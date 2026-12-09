@@ -62,6 +62,9 @@ test template:
 - The accounting-chart product entry now uses a product-owned action with the
   same accounting-read group as its menu, and all product/scenario navigation
   sources reference that wrapper identity.
+- The incremental selector test now mirrors the already-effective projection
+  for `authoritative_navigation.json`: navigation policy, navigation shell,
+  release tools, role-surface exposure and capability-group authority.
 
 ## Local Evidence
 
@@ -73,6 +76,9 @@ test template:
 - `verify.system.init.scene_ready.runtime_replay`: PASS, ORM capture 1 test and
   response replay `roles=3`.
 - Product role/runtime-carrier static alignment: PASS, 11 tests.
+- `verify.frontend.dev.incremental.unit`: PASS, 378 tests.
+- `ci.local.iteration`: PASS, 51 affected targets across frontend, backend,
+  contract and governance layers.
 
 The local evidence is bound to the current dirty source fingerprint. Remote
 product, demo and acceptance lanes remain required on the committed exact HEAD.
