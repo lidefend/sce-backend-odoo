@@ -31,7 +31,22 @@
       ]
     },
     {
-      "field": "source",
+      "field": "route_authority.source",
+      "boundary": "authority_provenance",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "row.source"
+        },
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "route_authority.source 必须为 delivery_engine.route_authority"
+        }
+      ],
+      "removal_gate": "the fixed route authority envelope source is replaced by a versioned provenance contract"
+    },
+    {
+      "field": "entry.source",
       "boundary": "authority_provenance",
       "consumers": [
         {

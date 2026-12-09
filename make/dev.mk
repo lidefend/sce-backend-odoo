@@ -1735,6 +1735,7 @@ verify.system.init.scene_ready.runtime_replay: guard.prod.forbid
 	  TEST_TAGS=/smart_construction_acceptance_fixture:TestSystemInitSceneReadyResponseCapture
 	@mkdir -p .runtime/system-init-scene-ready-replay
 	@python3 scripts/verify/extract_system_init_scene_ready_replay.py \
+	  --expected-head "$$(git rev-parse HEAD)" \
 	  --output .runtime/system-init-scene-ready-replay/responses.json
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/system_init_scene_ready_response_replay.ts --bundle --platform=node --format=esm --define:import.meta.env={} --alias:vue=$(ROOT_DIR)/frontend/apps/web/node_modules/vue/dist/vue.runtime.esm-bundler.js --outfile=/tmp/system-init-scene-ready-response-replay.mjs >/dev/null
 	@SYSTEM_INIT_REPLAY_INPUT=$(ROOT_DIR)/.runtime/system-init-scene-ready-replay/responses.json \

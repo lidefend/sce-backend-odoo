@@ -85,3 +85,38 @@ class TestPrincipalGroupSignatureRequestScopeORM(TransactionCase):
         self.assertEqual(first_xmlids, second_xmlids)
         self.assertEqual(first_signature, second_signature)
         self.assertEqual(len(second_signature), 40)
+
+    def test_unavailable_signature_bypasses_cached_authority(self):
+        from ..delivery import runtime_route_authority
+
+        self.env.registry.clear_cache()
+        cached_authority = {"source": "cached"}
+        fresh_authority = {"source": "fresh"}
+        with patch.object(
+            runtime_route_authority,
+            "_request_cached_user_group_xmlids",
+            return_value={"base.group_user"},
+        ), patch.object(
+            runtime_route_authority,
+            "_build_runtime_route_authority",
+            return_value=cached_authority,
+        ):
+            self.assertEqual(
+                runtime_route_authority.published_route_authority(self.env),
+                cached_authority,
+            )
+
+        with patch.object(
+            runtime_route_authority,
+            "_request_cached_user_group_xmlids",
+            side_effect=RuntimeError("group resolution unavailable"),
+        ), patch.object(
+            runtime_route_authority,
+            "_build_runtime_route_authority",
+            return_value=fresh_authority,
+        ) as build:
+            self.assertEqual(
+                runtime_route_authority.published_route_authority(self.env),
+                fresh_authority,
+            )
+            build.assert_called_once()

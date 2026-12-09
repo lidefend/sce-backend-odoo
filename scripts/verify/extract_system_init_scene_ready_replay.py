@@ -5,6 +5,7 @@ import argparse
 import base64
 import json
 import re
+import subprocess
 import zlib
 from pathlib import Path
 
@@ -12,29 +13,56 @@ from pathlib import Path
 MARKER = re.compile(r"SYSTEM_INIT_SCENE_READY_REPLAY=([A-Za-z0-9_=-]+)")
 
 
-def extract(runtime_root: str, output_path: str) -> dict:
+def _attempt_key(path: Path) -> tuple[int, str]:
+    try:
+        return (int(path.parent.name), path.as_posix())
+    except ValueError:
+        return (-1, path.as_posix())
+
+
+def _current_head() -> str:
+    result = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def extract(
+    runtime_root: str,
+    output_path: str,
+    *,
+    receipt: str = "",
+    expected_head: str = "",
+) -> dict:
     receipts = []
-    for path in Path(runtime_root).glob("*/receipt.json"):
+    paths = [Path(receipt)] if receipt else list(Path(runtime_root).glob("*/receipt.json"))
+    for path in paths:
         try:
-            receipt = json.loads(path.read_text(encoding="utf-8"))
+            receipt_data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        if expected_head and receipt_data.get("head") != expected_head:
+            continue
         if (
-            receipt.get("module") == "smart_construction_acceptance_fixture"
-            and receipt.get("status") == "passed"
+            receipt_data.get("module") == "smart_construction_acceptance_fixture"
+            and receipt_data.get("status") == "passed"
             and any(
                 case.endswith(
                     "smart_construction_acceptance_fixture.tests.test_system_init_scene_ready_response_capture:"
                     "TestSystemInitSceneReadyResponseCapture.test_capture_declared_principals"
                 )
-                for case in receipt.get("cases") or []
+                for case in receipt_data.get("cases") or []
             )
         ):
-            receipts.append((path.stat().st_mtime_ns, path, receipt))
+            receipts.append((_attempt_key(path), path, receipt_data))
     if not receipts:
-        raise SystemExit("matching system.init runtime capture receipt not found")
-    _, receipt_path, receipt = max(receipts)
-    log_path = Path(receipt["log"])
+        identity = f" head={expected_head}" if expected_head else ""
+        raise SystemExit(f"matching system.init runtime capture receipt not found{identity}")
+    _, receipt_path, receipt_data = max(receipts, key=lambda item: item[0])
+    log_path = Path(receipt_data["log"])
     match = MARKER.search(log_path.read_text(encoding="utf-8"))
     if not match:
         raise SystemExit("system.init runtime capture marker not found")
@@ -54,9 +82,16 @@ def extract(runtime_root: str, output_path: str) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--runtime-root", default=".runtime/test-baseline")
+    parser.add_argument("--receipt", default="")
+    parser.add_argument("--expected-head", default="")
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    extract(args.runtime_root, args.output)
+    extract(
+        args.runtime_root,
+        args.output,
+        receipt=args.receipt,
+        expected_head=args.expected_head or _current_head(),
+    )
     return 0
 
 

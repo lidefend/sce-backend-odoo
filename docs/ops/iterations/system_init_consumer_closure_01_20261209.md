@@ -179,3 +179,37 @@ Additional validation:
 - Principal group request-scope unit: 5 tests passed.
 - `verify.smart_core.principal_group_request_scope.orm`: 5 ORM tests passed.
 - `ci.local.iteration`: passed 28 affected targets.
+
+## Review remediation
+
+Independent review reproduced three contract-boundary gaps:
+
+1. Route Authority bucket absence and `null` were treated as an empty array by
+   the frontend decoder.
+2. The SystemInit Schema accepted malformed Scenario Surface deliveries that the
+   Web parser rejected.
+3. The cache guard searched the whole product-policy source instead of the
+   actual `published_route_authority` decorator, and signature failure returned
+   an empty cache key.
+
+The remediation now:
+
+- requires all six Route Authority buckets to be arrays at the SystemInit decode
+  boundary while preserving `[]` as an authoritative empty partition;
+- splits `route_authority.source` from `entry.source` in the field matrix;
+- requires delivered Scenario Surface values to have `ok=true` and array
+  `tree.centers` in both backend Schema and Web decoder;
+- uses a real HUD payload to prove the compile mirror remains available;
+- validates the actual `published_route_authority` decorator argument by
+  argument, including all six product-context keys;
+- raises when principal group identity cannot be signed so authorization is
+  rebuilt without the process cache;
+- selects replay receipts by exact HEAD and deterministic attempt identity.
+
+Review remediation validation:
+
+- `verify.system_init.contract.closure.guard`: 7 tests and guard passed.
+- `verify.system_init.contract.schema.guard`: 13 Schema tests plus guards passed.
+- `verify.frontend.system_init.contract.unit`: 25 decoder tests passed.
+- `verify.smart_core.principal_group_request_scope.orm`: 6 ORM tests passed.
+- Scene-ready replay extractor: deterministic HEAD/attempt selection tests passed.

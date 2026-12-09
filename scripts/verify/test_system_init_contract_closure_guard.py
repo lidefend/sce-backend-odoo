@@ -12,6 +12,11 @@ class SystemInitContractClosureGuardTest(unittest.TestCase):
     def test_current_repository_closes_the_final_backlog_boundaries(self) -> None:
         self.assertEqual(guard.closure_errors(), [])
 
+    def test_route_authority_and_entry_source_are_separate_facts(self) -> None:
+        self.assertIn("route_authority.source", guard.CRITICAL_FIELDS)
+        self.assertIn("entry.source", guard.CRITICAL_FIELDS)
+        self.assertNotIn("source", guard.CRITICAL_FIELDS)
+
     def test_comment_only_consumer_evidence_is_rejected(self) -> None:
         matrix = {
             "buckets": list(guard.BUCKETS),
@@ -68,15 +73,47 @@ class SystemInitContractClosureGuardTest(unittest.TestCase):
         errors = guard.consumer_evidence_errors(Path("/nonexistent"), matrix)
         self.assertTrue(any("removal gate" in error for error in errors))
 
-    def test_cache_key_must_bind_company_and_principal_signature(self) -> None:
+    def test_cache_key_must_bind_product_context_and_principal_signature(self) -> None:
+        context_keys = (
+            "product_key",
+            "base_product_key",
+            "edition_key",
+            "delivery_product_key",
+            "delivery_base_product_key",
+            "delivery_edition_key",
+        )
+
+        def cache_source(keys):
+            return (
+                "class ScProductPolicy:\n"
+                "    @tools.ormcache(\n"
+                "        \"self.env.cr.dbname\",\n"
+                "        \"self.env.user.id\",\n"
+                "        \"self.env.company.id\",\n"
+                "        \"tuple(self.env.context.get('allowed_company_ids') or ())\",\n"
+                "        \"self.env.su\",\n"
+                "        \"tuple((key, str(self.env.context.get(key) or '')) for key in "
+                + repr(tuple(keys))
+                + ")\",\n"
+                "        \"self._sc_route_authority_cache_key()\",\n"
+                "    )\n"
+                "    def published_route_authority(self):\n"
+                "        return {}\n"
+            )
+
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             release = root / "addons/smart_core/models/release_management.py"
             release.parent.mkdir(parents=True)
-            release.write_text(
-                '@tools.ormcache("self.env.user.id")\n'
-                "def published_route_authority(self):\n"
-                "    return {}\n",
+            release.write_text(cache_source(context_keys), encoding="utf-8")
+            runtime = root / "addons/smart_core/delivery/runtime_route_authority.py"
+            runtime.parent.mkdir(parents=True)
+            runtime.write_text(
+                "def principal_group_signature(env):\n"
+                "    try:\n"
+                "        return 'signature'\n"
+                "    except Exception as exc:\n"
+                "        raise RuntimeError('signature unavailable') from exc\n",
                 encoding="utf-8",
             )
             tests = root / (
@@ -84,10 +121,65 @@ class SystemInitContractClosureGuardTest(unittest.TestCase):
                 "test_principal_group_signature_request_scope_orm.py"
             )
             tests.parent.mkdir(parents=True)
-            tests.write_text("", encoding="utf-8")
+            tests.write_text(
+                "test_native_implied_group_without_xmlid_invalidates_cached_authority\n"
+                "test_transient_resolution_failure_is_not_cached_as_denial\n"
+                "test_unavailable_signature_bypasses_cached_authority\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(guard.cache_identity_errors(root), [])
+
+            release.write_text(
+                cache_source(tuple(key for key in context_keys if key != "edition_key")),
+                encoding="utf-8",
+            )
             errors = guard.cache_identity_errors(root)
-        self.assertTrue(any("self.env.company.id" in error for error in errors))
-        self.assertTrue(any("principal_group_signature" in error for error in errors))
+        self.assertTrue(any("edition_key" in error for error in errors), errors)
+
+    def test_signature_failure_cannot_fall_back_to_an_empty_cache_key(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            release = root / "addons/smart_core/models/release_management.py"
+            release.parent.mkdir(parents=True)
+            release.write_text(
+                "class ScProductPolicy:\n"
+                "    @tools.ormcache(\n"
+                "        \"self.env.cr.dbname\", \"self.env.user.id\", \"self.env.company.id\",\n"
+                "        \"tuple(self.env.context.get('allowed_company_ids') or ())\",\n"
+                "        \"self.env.su\",\n"
+                "        \"tuple((key, str(self.env.context.get(key) or '')) for key in "
+                "('product_key', 'base_product_key', 'edition_key', "
+                "'delivery_product_key', 'delivery_base_product_key', "
+                "'delivery_edition_key'))\",\n"
+                "        \"self._sc_route_authority_cache_key()\",\n"
+                "    )\n"
+                "    def published_route_authority(self):\n"
+                "        return {}\n",
+                encoding="utf-8",
+            )
+            runtime = root / "addons/smart_core/delivery/runtime_route_authority.py"
+            runtime.parent.mkdir(parents=True)
+            runtime.write_text(
+                "def principal_group_signature(env):\n"
+                "    try:\n"
+                "        return 'signature'\n"
+                "    except Exception:\n"
+                "        return ''\n",
+                encoding="utf-8",
+            )
+            tests = root / (
+                "addons/smart_core/tests/"
+                "test_principal_group_signature_request_scope_orm.py"
+            )
+            tests.parent.mkdir(parents=True)
+            tests.write_text(
+                "test_native_implied_group_without_xmlid_invalidates_cached_authority\n"
+                "test_transient_resolution_failure_is_not_cached_as_denial\n"
+                "test_unavailable_signature_bypasses_cached_authority\n",
+                encoding="utf-8",
+            )
+            errors = guard.cache_identity_errors(root)
+        self.assertTrue(any("must not fall back" in error for error in errors), errors)
 
     def test_scenario_user_projection_must_remove_only_the_compile_mirror(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

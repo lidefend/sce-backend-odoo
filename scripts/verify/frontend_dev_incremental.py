@@ -4040,6 +4040,7 @@ RULES = (
         "addons/smart_core/tests/test_principal_group_signature_request_scope_orm.py",
     ), (
         "verify.product.entry_publication.unit",
+        "verify.smart_core.principal_group_request_scope.orm",
     )),
     Rule((
         "addons/smart_core/tests/test_load_contract_response_cache.py",

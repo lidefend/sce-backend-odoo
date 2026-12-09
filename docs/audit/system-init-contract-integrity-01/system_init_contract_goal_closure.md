@@ -57,6 +57,20 @@ the compile mirror for backend/diagnostic use.
 The frontend Scenario Surface parser consumes `tree.centers` and has no fallback
 to the compile-time mirror.
 
+### Review remediation
+
+The closure was revalidated with negative cases at both ends of each boundary:
+
+- every Route Authority bucket must be explicitly delivered as an array;
+- `route_authority.source` and `entry.source` are separate facts with separate
+  consumers;
+- a delivered Scenario Surface requires `ok=true` and array `tree.centers`;
+- the cache guard parses the actual `published_route_authority` decorator and
+  rejects omission of any one of the six product-context keys;
+- an unavailable principal group signature raises and bypasses the process
+  cache instead of reusing an empty-key authority;
+- replay extraction binds the expected HEAD and deterministic attempt identity.
+
 ## Validation
 
 - `make verify.system_init.contract.closure.guard`

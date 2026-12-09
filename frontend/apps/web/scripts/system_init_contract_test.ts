@@ -144,6 +144,34 @@ test('rejects a non-authoritative route authority source', () => {
   assertGap(() => decodeSystemInitResponse(payload));
 });
 
+test('requires every route-authority bucket to be an explicit array', () => {
+  const buckets = [
+    'primary_actions',
+    'role_home_actions',
+    'contextual_actions',
+    'admin_actions',
+    'denied_actions',
+    'menu_containers',
+  ] as const;
+  for (const bucket of buckets) {
+    const missing = basePayload();
+    delete (missing.navigation.route_authority as Record<string, unknown>)[bucket];
+    assertGap(() => decodeSystemInitResponse(missing));
+
+    const nullable = basePayload();
+    (nullable.navigation.route_authority as Record<string, unknown>)[bucket] = null;
+    assertGap(() => decodeSystemInitResponse(nullable));
+
+    const wrongType = basePayload();
+    (wrongType.navigation.route_authority as Record<string, unknown>)[bucket] = {};
+    assertGap(() => decodeSystemInitResponse(wrongType));
+
+    const empty = basePayload();
+    (empty.navigation.route_authority as Record<string, unknown>)[bucket] = [];
+    assert.doesNotThrow(() => decodeSystemInitResponse(empty));
+  }
+});
+
 test('rejects invalid nested page orchestration before state consumption', () => {
   const payload = {
     ...basePayload(),
@@ -278,8 +306,15 @@ test('accepts consistent Scene-ready identity and count metadata', () => {
   assert.equal(ready.meta?.scene_count, 1);
 });
 
-test('predecodes record context and accepts an optional HUD scenario nav mirror', () => {
+test('predecodes record context and accepts the HUD scenario nav mirror', () => {
   const payload = basePayload();
+  payload.contract_mode = 'hud';
+  Object.assign(payload, {
+    hud: { trace_id: 'trace' },
+    scene_diagnostics: {},
+    scene_channel_selector: 'env',
+    scene_channel_source_ref: 'SCENE_CHANNEL',
+  });
   payload.record_context = {
     company_id: 1,
     selector: { limit: 20 },
@@ -291,4 +326,18 @@ test('predecodes record context and accepts an optional HUD scenario nav mirror'
   const result = decodeSystemInitResponse(payload);
   assert.equal(result.record_context?.company_id, 1);
   assert.deepEqual(result.navigation.scenario_surface?.nav, [{ scene_key: 'workspace.home' }]);
+});
+
+test('rejects malformed delivered Scenario Surface values', () => {
+  for (const scenarioSurface of (
+    [
+      { ok: true },
+      { ok: false, tree: { centers: [] } },
+      { ok: true, tree: { centers: null } },
+    ] as const
+  )) {
+    const payload = basePayload();
+    (payload.navigation as Record<string, unknown>).scenario_surface = scenarioSurface;
+    assertGap(() => decodeSystemInitResponse(payload));
+  }
 });

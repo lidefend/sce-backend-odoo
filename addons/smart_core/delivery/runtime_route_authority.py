@@ -182,8 +182,9 @@ def principal_group_signature(env) -> str:
     Effective groups include implied groups, which this Odoo build does not
     signal through ``registry.clear_cache()`` on their own writes. Binding the
     signature into the cache key keeps the cached authority from outliving a
-    group-membership or implied-group change. Never raises: an unavailable
-    signature is an empty string, and the caller keeps the declared cache.
+    group-membership or implied-group change. An unavailable signature raises
+    so the caller bypasses the process cache instead of reusing an unrelated
+    empty-key authority.
     """
     try:
         import hashlib
@@ -193,8 +194,8 @@ def principal_group_signature(env) -> str:
         group_ids = sorted(int(value) for value in env.user.groups_id.ids)
         joined = repr((group_ids, sorted(str(item) for item in (xmlids or ()) if item)))
         return hashlib.sha1(joined.encode("utf-8")).hexdigest()
-    except Exception:
-        return ""
+    except Exception as exc:
+        raise RuntimeError("principal group signature unavailable") from exc
 
 
 def published_route_authority(env, *, request_context=None) -> dict:

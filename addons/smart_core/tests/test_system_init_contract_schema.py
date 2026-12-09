@@ -120,6 +120,24 @@ class TestSystemInitContractSchema(unittest.TestCase):
         errors = self.validate(payload)
         self.assertTrue(any("delivery_engine.route_authority" in error for error in errors), errors)
 
+    def test_scenario_surface_requires_a_successful_tree_contract(self):
+        for scenario_surface in (
+            {"ok": True},
+            {"ok": False, "tree": {"centers": []}},
+            {"ok": True, "tree": {"centers": None}},
+        ):
+            payload = base_payload()
+            payload["navigation"]["scenario_surface"] = scenario_surface
+            errors = self.validate(payload)
+            self.assertTrue(
+                any("scenario_surface" in error for error in errors),
+                (scenario_surface, errors),
+            )
+
+        payload = base_payload()
+        payload["navigation"]["scenario_surface"] = {"ok": True, "tree": {"centers": []}}
+        self.assertEqual(self.validate(payload), [])
+
     def test_unknown_top_level_field_fails_closed(self):
         payload = base_payload()
         payload["legacy_scene_version"] = "v1"

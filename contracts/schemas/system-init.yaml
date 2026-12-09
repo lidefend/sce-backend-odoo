@@ -659,10 +659,10 @@ $defs:
       additionalProperties: true
   scenarioSurface:
     type: object
-    required: [ok]
+    required: [ok, tree]
     properties:
       ok:
-        type: boolean
+        const: true
       tree:
         type: object
         required: [centers]

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import csv
+import ast
 import json
 import sys
 from pathlib import Path
@@ -31,7 +32,8 @@ BUCKETS = (
 CRITICAL_FIELDS = {
     "contract_version",
     "schema_version",
-    "source",
+    "route_authority.source",
+    "entry.source",
     "principal_scope",
     "primary_actions",
     "role_home_actions",
@@ -66,6 +68,14 @@ ALLOWED_USAGE_BOUNDARIES = BOUNDARIES | {
     "diagnostic",
     "diagnostic_or_authority_evidence",
     "backend_or_release",
+}
+PRODUCT_CONTEXT_KEYS = {
+    "product_key",
+    "base_product_key",
+    "edition_key",
+    "delivery_product_key",
+    "delivery_base_product_key",
+    "delivery_edition_key",
 }
 
 
@@ -160,6 +170,8 @@ def usage_matrix_errors(root: Path) -> list[str]:
     } - fields)
     if "route_authority.source" not in fields:
         missing.append("route_authority.source")
+    if "entry.source" not in fields:
+        missing.append("entry.source")
     if missing:
         errors.append(f"route authority usage matrix omits current fields: {missing}")
     for row in rows:
@@ -174,7 +186,7 @@ def usage_matrix_errors(root: Path) -> list[str]:
         if field in {"model", "view_modes", "view_id", "domain", "context"}:
             if not web_consumer or web_consumer.lower().startswith("no direct"):
                 errors.append(f"{field} still has a page consumer and cannot be removed")
-        if field in {"source", "required_capability", "action_model", "menu_key"}:
+        if field in {"route_authority.source", "entry.source", "required_capability", "action_model", "menu_key"}:
             lowered = conclusion.lower()
             if not any(word in lowered for word in ("retain", "keep", "do not")):
                 errors.append(f"{field} has no reviewed removal conclusion")
@@ -197,8 +209,33 @@ def route_authority_consumer_errors(root: Path) -> list[str]:
     return errors
 
 
+def _published_route_authority_cache_keys(source: str) -> list[str]:
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef) or node.name != "ScProductPolicy":
+            continue
+        for method in node.body:
+            if not isinstance(method, ast.FunctionDef) or method.name != "published_route_authority":
+                continue
+            for decorator in method.decorator_list:
+                if not isinstance(decorator, ast.Call):
+                    continue
+                target = decorator.func
+                if not isinstance(target, ast.Attribute) or target.attr != "ormcache":
+                    continue
+                return [
+                    str(arg.value)
+                    for arg in decorator.args
+                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+                ]
+    return []
+
+
 def cache_identity_errors(root: Path) -> list[str]:
     source = _read(root, "addons/smart_core/models/release_management.py")
+    cache_keys = _published_route_authority_cache_keys(source)
+    if not cache_keys:
+        return ["published_route_authority must declare a scoped tools.ormcache key"]
     required = (
         "self.env.cr.dbname",
         "self.env.user.id",
@@ -206,13 +243,62 @@ def cache_identity_errors(root: Path) -> list[str]:
         "tuple(self.env.context.get('allowed_company_ids') or ())",
         "self.env.su",
         "self._sc_route_authority_cache_key()",
-        "principal_group_signature(self.env)",
     )
     errors = [
         f"published route-authority cache key is missing {token}"
         for token in required
-        if not contains_source_evidence(source, token)
+        if token not in cache_keys
     ]
+    product_context = next(
+        (
+            key
+            for key in cache_keys
+            if "self.env.context.get(key)" in key and "for key in" in key
+        ),
+        "",
+    )
+    if not product_context:
+        errors.append("published route-authority cache key is missing the product-context tuple")
+    else:
+        missing_context_keys = sorted(
+            field
+            for field in PRODUCT_CONTEXT_KEYS
+            if f"'{field}'" not in product_context and f'"{field}"' not in product_context
+        )
+        if missing_context_keys:
+            errors.append(
+                "published route-authority product context omits: "
+                f"{missing_context_keys}"
+            )
+    if not any("_sc_route_authority_cache_key()" in key for key in cache_keys):
+        errors.append("published route-authority cache key is missing the principal group signature")
+
+    runtime_source = _read(
+        root,
+        "addons/smart_core/delivery/runtime_route_authority.py",
+    )
+    runtime_tree = ast.parse(runtime_source)
+    signature_node = next(
+        (
+            node
+            for node in ast.walk(runtime_tree)
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "principal_group_signature"
+        ),
+        None,
+    )
+    if signature_node is None:
+        errors.append("principal_group_signature must remain identifiable")
+    else:
+        if not any(isinstance(node, ast.Raise) for node in ast.walk(signature_node)):
+            errors.append("unavailable principal group signature must raise, not return an empty key")
+        if any(
+            isinstance(node, ast.Return)
+            and isinstance(node.value, ast.Constant)
+            and node.value.value == ""
+            for node in ast.walk(signature_node)
+        ):
+            errors.append("principal group signature must not fall back to an empty cache key")
     tests = _read(
         root,
         "addons/smart_core/tests/test_principal_group_signature_request_scope_orm.py",
@@ -220,6 +306,7 @@ def cache_identity_errors(root: Path) -> list[str]:
     for token in (
         "test_native_implied_group_without_xmlid_invalidates_cached_authority",
         "test_transient_resolution_failure_is_not_cached_as_denial",
+        "test_unavailable_signature_bypasses_cached_authority",
     ):
         if not contains_source_evidence(tests, token):
             errors.append(f"route-authority cache identity test is missing: {token}")
