@@ -351,11 +351,10 @@ jobs:
           control_dir="$(dirname "${PERFORMANCE_CONTROL_REPORT}")"
           mkdir -p "${control_dir}"
           restore_candidate_checkout() {
-            git -c advice.detachedHead=false switch --detach "${CHECKOUT_SHA}" >/dev/null 2>&1
+            bash scripts/ci/frontend_performance_control_checkout.sh restore "${CHECKOUT_SHA}"
           }
           trap restore_candidate_checkout EXIT
-          git -c advice.detachedHead=false switch --detach "${control_sha}"
-          test "$(git rev-parse HEAD)" = "${control_sha}"
+          bash scripts/ci/frontend_performance_control_checkout.sh prepare "${CHECKOUT_SHA}" "${control_sha}"
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
             DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="${PERFORMANCE_SESSION_ID}" \

@@ -183,7 +183,7 @@
     "fix/frontend-evidence-truth-recovery-20261118": ".agent/runs/FE-EVIDENCE-TRUTH-RECOVERY-20261118/run.json",
     "fix/frontend-release-login-probe-entry-20261118": ".agent/runs/FE-RELEASE-LOGIN-PROBE-ENTRY-20261118/run.json",
     "fix/frontend-release-contract-route-20261209": ".agent/runs/FRONTEND-RELEASE-CONTRACT-ROUTE-01/run.json",
-    "fix/github-hosted-performance-control-identity-20261209": ".agent/runs/GITHUB-HOSTED-PERFORMANCE-PARITY-01/run.json",
+    "fix/github-hosted-performance-control-harness-20261209": ".agent/runs/GITHUB-HOSTED-PERFORMANCE-PARITY-01/run.json",
     "fix/frontend-scene-consumer-authority-20261206": ".agent/runs/FRONTEND-SCENE-CONSUMER-AUTHORITY-01-20261206/run.json",
     "fix/frontend-static-image-decoupling-20261018": ".agent/runs/FRONTEND-STATIC-IMAGE-DECOUPLING-20261018/run.json",
     "fix/generated-evidence-auto-refresh": ".agent/runs/GENERATED-EVIDENCE-AUTO-REFRESH/run.json",

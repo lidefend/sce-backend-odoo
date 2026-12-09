@@ -1074,6 +1074,12 @@ verify.ci.backend_impact_plan.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/ci/backend_impact_plan.py scripts/ci/test_backend_impact_plan.py
 	@PYTHONPATH=scripts/ci python3 scripts/ci/test_backend_impact_plan.py
 
+.PHONY: verify.ci.frontend_performance_control_checkout.unit
+verify.ci.frontend_performance_control_checkout.unit: guard.prod.forbid
+	@bash -n scripts/ci/frontend_performance_control_checkout.sh
+	@python3 -m py_compile scripts/ci/test_frontend_performance_control_checkout.py
+	@python3 scripts/ci/test_frontend_performance_control_checkout.py
+
 verify.ci.workflow.contract: guard.prod.forbid verify.ci.orm_selection.unit verify.ci.path_ownership.unit verify.test.dependency_baseline.unit
 	@python3 -m py_compile scripts/ci/test_self_hosted_runner_cleanup.py
 	@python3 -m unittest scripts.ci.test_self_hosted_runner_cleanup
@@ -1110,6 +1116,7 @@ verify.ci.scheduled_gates: guard.prod.forbid verify.github_actions.security veri
 	@PYTHONPATH=scripts/verify python3 scripts/verify/test_frontend_release_gate.py
 	@PYTHONPATH=scripts/verify python3 scripts/verify/test_frontend_release_ci_guard.py
 	@python3 scripts/verify/test_frontend_release_ci_identity.py
+	@$(MAKE) --no-print-directory verify.ci.frontend_performance_control_checkout.unit
 	@PYTHONPATH=scripts/verify python3 scripts/verify/test_ci_artifact_host_write_guard.py
 	@python3 scripts/ci/test_ci_risk_workflow_contract.py
 	@python3 scripts/ci/test_merge_policy_gate.py

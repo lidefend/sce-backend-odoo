@@ -12,7 +12,10 @@
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/ops/iterations/github_hosted_performance_parity_20261209.md",
     "make/codex.mk",
+    "make/ci.mk",
+    "scripts/ci/frontend_performance_control_checkout.sh",
     "scripts/common/frontend_release_ci_identity.sh",
+    "scripts/ci/test_frontend_performance_control_checkout.py",
     "scripts/ci/test_ci_path_ownership.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/frontend_delivery_hardening_guard.py",
@@ -93,6 +96,9 @@
       "target": "verify.ci.scheduled_gates",
       "inputs": [
         ".github/workflows/frontend_release_gate.yml",
+        "make/ci.mk",
+        "scripts/ci/frontend_performance_control_checkout.sh",
+        "scripts/ci/test_frontend_performance_control_checkout.py",
         "scripts/common/frontend_release_ci_identity.sh",
         "scripts/dev/frontend_acceptance_operation_entry.sh",
         "scripts/verify/test_frontend_release_ci_identity.py"
@@ -101,9 +107,9 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the verified control-identity fix, publish and merge its exact-head PR, then repeat the exact-main full release.",
+  "next_exact_step": "Run the offline checkout-overlay state machine and affected CI guards, publish the harness fix, merge it, then repeat the exact-main full release.",
   "id": "GITHUB-HOSTED-PERFORMANCE-PARITY-01",
-  "branch": "fix/github-hosted-performance-control-identity-20261209",
+  "branch": "fix/github-hosted-performance-control-harness-20261209",
   "status": "verification_pending",
   "goal": ".agent/goals/GITHUB-HOSTED-PERFORMANCE-PARITY-01.yaml",
   "record": "docs/ops/iterations/github_hosted_performance_parity_20261209.md"

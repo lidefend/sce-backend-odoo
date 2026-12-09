@@ -91,6 +91,38 @@ The follow-up verification passed:
   blocks publication locally before push, using the same ownership registry that
   the remote professional authorization job consumes.
 
+## Candidate harness bootstrap
+
+The next exact-main run reached the Base checkout but still executed the Base
+commit's older identity harness, so the Base commit failed the newly introduced
+control mode before product measurement could start.
+
+The fix separates product source from measurement harness:
+
+- `frontend_performance_control_checkout.sh prepare` validates Candidate/control
+  ancestry, switches product source to Base, and overlays only the Candidate-owned
+  identity harness by immutable Git blob hash.
+- `restore` restores the Candidate harness and detached Candidate checkout, then
+  verifies both HEAD and harness blob identity.
+- The workflow calls those two tested actions instead of carrying inline checkout
+  mutation.
+
+The offline state-machine test covers Base source plus Candidate harness, exact
+restoration, same-SHA rejection, malformed control, non-ancestor control and a
+missing Candidate object. No remote run is used to discover these local state
+transitions.
+
+Local verification for this batch:
+
+- `make verify.ci.frontend_performance_control_checkout.unit`: 5 tests passed.
+- `python3 scripts/verify/test_frontend_release_ci_identity.py`: 15 tests passed.
+- `make verify.ci.scheduled_gates`: passed.
+- `make verify.frontend.delivery_hardening.guard`: 65 tests passed.
+- `make verify.frontend.dev.incremental.unit`: passed.
+- `make ci.local.iteration`: 18 executed targets passed with 17 reused and no
+  unmapped paths, receipt
+  `.runtime/frontend-dev-validation/executions/20261209T061355Z-461562-579277293/receipt.json`.
+
 ## Rollback
 
 Revert the workflow control step and the performance decision/gate changes. No
