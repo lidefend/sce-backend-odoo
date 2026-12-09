@@ -1,23 +1,28 @@
 # -*- coding: utf-8 -*-
 from odoo.exceptions import AccessError, UserError
-from odoo.tests.common import TransactionCase, tagged
+from odoo.tests.common import tagged
+
+from .business_case import BusinessTransactionCase
 
 
 @tagged("post_install", "-at_install", "sc_gate", "subcontract_cost_registration")
-class TestSubcontractCostRegistration(TransactionCase):
-    def _user(self, login, group_xmlid):
+class TestSubcontractCostRegistration(BusinessTransactionCase):
+    def _user(self, login, *group_xmlids):
+        company = self.env.company
         return self.env["res.users"].with_context(no_reset_password=True).create(
             {
                 "name": login,
                 "login": login,
                 "email": "%s@invalid.local" % login,
+                "company_id": company.id,
+                "company_ids": [(6, 0, [company.id])],
                 "groups_id": [
                     (
                         6,
                         0,
                         [
                             self.env.ref("base.group_user").id,
-                            self.env.ref(group_xmlid).id,
+                            *[self.env.ref(xmlid).id for xmlid in group_xmlids],
                         ],
                     )
                 ],
@@ -32,18 +37,23 @@ class TestSubcontractCostRegistration(TransactionCase):
         project_user = self._user(
             "subcontract_cost_user",
             "smart_construction_core.group_sc_cap_project_user",
+            "smart_construction_core.group_sc_cap_subcontract_user",
         )
         project_manager = self._user(
             "subcontract_cost_manager",
             "smart_construction_core.group_sc_cap_project_manager",
+            "smart_construction_core.group_sc_cap_subcontract_manager",
         )
         project = self.env["project.project"].create(
             {
                 "name": "分包成本登记测试项目",
+                "company_id": self.env.company.id,
                 "user_id": project_user.id,
                 "operation_strategy": "direct",
             }
         )
+        project.message_subscribe(partner_ids=[project_user.partner_id.id])
+        self.env.flush_all()
         subcontractor = self.env["res.partner"].create(
             {"name": "分包成本登记测试单位", "supplier_rank": 1}
         )
@@ -52,6 +62,7 @@ class TestSubcontractCostRegistration(TransactionCase):
             self.env["sc.subcontract.register"].with_user(project_reader).create(
                 {
                     "project_id": project.id,
+                    "responsible_id": project_user.id,
                     "subcontract_scope": "主体结构专业分包",
                     "subcontractor_id": subcontractor.id,
                 }
@@ -105,5 +116,7 @@ class TestSubcontractCostRegistration(TransactionCase):
         self.assertEqual(menu.action, action)
         self.assertEqual(
             action.groups_id,
-            self.env.ref("smart_construction_core.group_sc_cap_project_read"),
+            self.env.ref("smart_construction_core.group_sc_cap_subcontract_read")
+            | self.env.ref("smart_construction_core.group_sc_cap_subcontract_user")
+            | self.env.ref("smart_construction_core.group_sc_cap_subcontract_manager"),
         )

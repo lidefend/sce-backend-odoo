@@ -2208,7 +2208,7 @@ class PaymentRequest(models.Model):
     @api.depends("settlement_id", "settlement_id.compliance_state")
     def _compute_settlement_match_flags(self):
         for rec in self:
-            state = rec.settlement_id.compliance_state if rec.settlement_id else False
+            state = rec.settlement_compliance_state if rec.settlement_id else False
             rec.settlement_match_blocked = state == "block"
             rec.settlement_match_warn = state == "warn"
 
@@ -2794,8 +2794,8 @@ class PaymentRequest(models.Model):
             return
         block_on_block = self._get_bool_param("sc.payment.block_on_settlement_block", True)
         block_on_warn = self._get_bool_param("sc.payment.block_on_settlement_warn", False)
-        state = self.settlement_id.compliance_state
-        msg = self.settlement_id.compliance_message or ""
+        state = self.settlement_compliance_state
+        msg = self.settlement_compliance_message or ""
         if state == "block" and block_on_block:
             raise ValidationError(_("结算单来源匹配未通过，禁止继续：\n%s") % msg)
         if state == "warn" and strict and block_on_warn:

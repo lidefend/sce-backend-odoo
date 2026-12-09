@@ -9,7 +9,7 @@ import odoo
 from odoo import SUPERUSER_ID, api
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
-from .business_case import BusinessTransactionCase
+from .business_case import BusinessTransactionCase, native_contract_scene_key
 from lxml import etree
 
 from odoo.addons.smart_construction_core.services.financial_workspace_contract import (
@@ -392,6 +392,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
                 "record_id": request.id,
                 "action_id": action.id,
                 "menu_id": menu.id,
+                "scene_key": native_contract_scene_key(action, menu),
                 "render_profile": "readonly",
                 "client_type": "web_pc",
                 "accepted_contract_versions": ["2.7.x"],
@@ -459,6 +460,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
                 "record_id": execution.id,
                 "action_id": action.id,
                 "menu_id": menu.id,
+                "scene_key": native_contract_scene_key(action, menu),
                 "render_profile": "readonly",
                 "contract_surface": "user",
                 "source_mode": "governance_pipeline",
@@ -2081,6 +2083,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
                 "record_id": request.id,
                 "action_id": action.id,
                 "menu_id": menu.id,
+                "scene_key": native_contract_scene_key(action, menu),
                 "render_profile": "readonly",
                 "client_type": "web_pc",
                 "accepted_contract_versions": ["2.7.x"],
@@ -2544,6 +2547,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
                 "record_id": draft_request.id,
                 "action_id": action.id,
                 "menu_id": menu.id,
+                "scene_key": native_contract_scene_key(action, menu),
                 "render_profile": "edit",
                 "client_type": "web_pc",
                 "accepted_contract_versions": ["2.7.x"],
@@ -2665,6 +2669,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
                 "record_id": request.id,
                 "action_id": action.id,
                 "menu_id": menu.id,
+                "scene_key": native_contract_scene_key(action, menu),
                 "render_profile": "readonly",
                 "client_type": "web_pc",
                 "accepted_contract_versions": ["2.7.x"],

@@ -2034,8 +2034,17 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         )
 
     def test_navigation_and_release_evidence_tools_select_their_units(self) -> None:
+        self.assertEqual(
+            select_targets(["config/frontend/authoritative_navigation.json"]),
+            [
+                "verify.frontend.navigation_policy.unit",
+                "verify.frontend.navigation_shell.unit",
+                "verify.frontend.release_tools.unit",
+                "verify.frontend.role_surface_exposure_declaration.guard",
+                "verify.role_capability_group_authority.unit",
+            ],
+        )
         for path in (
-            "config/frontend/authoritative_navigation.json",
             "scripts/verify/frontend_navigation_audit.mjs",
             "scripts/verify/frontend_navigation_audit.test.mjs",
             "scripts/verify/frontend_release_navigation_policy_guard.py",

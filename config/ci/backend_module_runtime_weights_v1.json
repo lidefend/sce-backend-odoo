@@ -78,6 +78,16 @@
         ]
       },
       {
+        "class": "TestSystemPermissionAccounting",
+        "path": "addons/smart_construction_core/tests/test_system_permission_accounting.py",
+        "target": "verify.changed_tests.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_core/security/ir.model.access.csv",
+          "addons/smart_construction_core/security/sc_capability_groups.xml",
+          "addons/smart_construction_core/views/menu_product_accounting_foundation.xml"
+        ]
+      },
+      {
         "class": "TestScenarioDirectInitialization",
         "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "target": "verify.daily.permission_truth.capability.orm",
@@ -86,6 +96,8 @@
           "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
           "addons/smart_construction_core/data/product_menu_source.json",
           "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+          "addons/smart_construction_core/data/product_scenario_seed.xml",
+          "addons/smart_construction_core/data/scenario_product_surface.json",
           "addons/smart_construction_core/services/scenario_surface_projection.py"
         ]
       },
@@ -180,6 +192,14 @@
         "target": "verify.payment.authorization_boundary.orm",
         "runtime_inputs": [
           "addons/smart_construction_core/views/core/settlement_views.xml"
+        ]
+      },
+      {
+        "class": "TestP0StateClosure",
+        "path": "addons/smart_construction_core/tests/test_p0_state_closure.py",
+        "target": "verify.payment.authorization_boundary.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_core/models/core/payment_request.py"
         ]
       },
       {

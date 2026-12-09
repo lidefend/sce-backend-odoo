@@ -3085,7 +3085,7 @@
       "result": "形成可使用的会计科目、日记账和分析核算配置。",
       "pages": [
         {
-          "menu_xmlid": "account.menu_action_account_form",
+          "menu_xmlid": "smart_construction_core.menu_sc_account_chart_foundation",
           "purpose": "维护会计科目和核算属性。",
           "mode": "先办",
           "source_menu_name": "会计科目表",

@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """Static contract audit for the five enterprise initialization entries."""
+import ast
 import csv
+import json
 import unittest
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -44,6 +46,34 @@ def _access_rows():
 
 
 class TestEnterpriseSetupNativeContracts(unittest.TestCase):
+    def test_product_identity_declaration_matches_formal_role_catalog(self):
+        formal = json.loads(
+            (CORE_DIR / "data/formal_business_product_menu_policy_v1.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        root = _root("data/product_policy_menu_sync.xml")
+        sync_value = root.find(
+            ".//function[@name='sync_construction_menu_product_policies']/value"
+        )
+        identity_value = root.find(
+            ".//function[@name='initialize_identity_declarations']/value"
+        )
+        self.assertIsNotNone(sync_value)
+        self.assertIsNotNone(identity_value)
+        sync_contract = ast.literal_eval(sync_value.get("eval"))
+        declarations = ast.literal_eval(identity_value.get("eval"))
+        self.assertEqual(
+            sync_contract["payload"]["role_catalog"],
+            formal["role_catalog"],
+        )
+        for product_key in ("construction.standard", "construction.preview"):
+            with self.subTest(product_key=product_key):
+                self.assertEqual(
+                    declarations[product_key]["role_catalog"],
+                    formal["role_catalog"],
+                )
+
     def test_formal_business_roles_have_explicit_assignment_declarations(self):
         roles = _root("security/sc_role_groups.xml").findall(".//record")
         declarations = _root("security/runtime_user_permission_groups.xml")

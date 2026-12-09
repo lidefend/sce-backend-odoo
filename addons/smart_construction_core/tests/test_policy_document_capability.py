@@ -5,6 +5,8 @@ from odoo.exceptions import ValidationError
 from odoo.tests.common import TransactionCase, tagged
 from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 
+from .business_case import native_contract_scene_key
+
 
 @tagged("post_install", "-at_install", "sc_gate", "policy_document")
 class TestPolicyDocumentCapability(TransactionCase):
@@ -62,6 +64,7 @@ class TestDocumentNativeLowcode(TransactionCase):
         action = self.ref(action_key)
         result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
             "op": "model", "model": action.res_model, "action_id": action.id,
+            "scene_key": native_contract_scene_key(action),
             "view_id": 0,
             "view_type": "form", "render_profile": "create", **extra,
         })
@@ -89,7 +92,8 @@ class TestDocumentNativeLowcode(TransactionCase):
         ):
             entry = self.ref(key)
             result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-                "op": "action_open", "action_id": entry.id, "view_type": "tree", "contract_surface": "user",
+                "op": "action_open", "action_id": entry.id, "scene_key": native_contract_scene_key(entry),
+                "view_type": "tree", "contract_surface": "user",
             })
             envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
             self.assertTrue(envelope.get("ok"), envelope)

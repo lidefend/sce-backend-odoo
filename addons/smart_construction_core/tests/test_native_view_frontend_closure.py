@@ -9,6 +9,8 @@ from odoo.tests import TransactionCase, tagged
 
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 
+from .business_case import native_contract_scene_key
+
 
 CLIENT_CAPABILITIES = [
     "container_tree.v2",
@@ -71,6 +73,7 @@ class TestNativeViewFrontendClosure(TransactionCase):
             su_env=self.env["ir.model"].sudo().env,
         ).handle({
             "action_id": action.id,
+            "scene_key": native_contract_scene_key(action),
             "model": model or action.res_model,
             "view_type": view_type,
             "client_type": "web_pc",

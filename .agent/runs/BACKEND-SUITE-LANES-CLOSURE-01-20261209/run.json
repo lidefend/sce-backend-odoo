@@ -1,0 +1,132 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7cc41042587943270c8cef79a31ab9da4bef3efc",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BACKEND-SUITE-LANES-CLOSURE-01-20261209.yaml",
+    ".agent/runs/BACKEND-SUITE-LANES-CLOSURE-01-20261209/run.json",
+    "addons/smart_construction_acceptance_fixture/tests/test_system_init_scene_ready_response_capture.py",
+    "addons/smart_construction_core/tests/test_data_permission_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_light_forms_configuration_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_native_view_frontend_closure.py",
+    "addons/smart_construction_core/tests/test_p1_payment_request_capability.py",
+    "addons/smart_construction_core/tests/test_policy_document_capability.py",
+    "addons/smart_construction_core/tests/test_project_ledger_runtime_contract.py",
+    "addons/smart_construction_core/tests/test_receipt_income_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_subcontract_cost_registration.py",
+    "addons/smart_construction_core/tests/test_tax_filing_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_tax_deduction_native_lowcode.py",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_core/data/product_scenario_seed.xml",
+    "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/security/sc_capability_groups.xml",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "addons/smart_construction_core/services/project_entry_context_service.py",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    "addons/smart_construction_core/tests/test_system_permission_accounting.py",
+    "addons/smart_construction_core/views/menu_product_accounting_foundation.xml",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "docs/ops/iterations/backend_suite_lanes_closure_01_20261209.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/product/product_scenario_organization_v1.md",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "config/ci/contract_mechanism_impact_v1.json",
+    "config/ci/path_ownership_v1.json",
+    "config/frontend/authoritative_navigation.json",
+    "config/product_scenario_organization_v1.json",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/ci/test_backend_suite_plan.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "worktree-scoped disposable local.test databases and exact-main GitHub backend_test_suite product/demo/acceptance workflows"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.changed_tests.orm verify.system.init.scene_ready.runtime_replay",
+      "reason": "Exercise the exact product Contract V2 callers and the acceptance capture in their owning modules."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head backend_test_suite product and auxiliary_backend_suite demo/acceptance",
+      "reason": "The failures were produced by full release-responsibility module grouping and post-install loading."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "After merge, the new exact main must pass the complete release chain and all three dedicated backend suites."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The changes only align tests with the already-required Contract V2 Scene identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_scene_identity_tests": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/business_case.py",
+        "addons/smart_construction_core/tests/test_data_permission_native_lowcode.py",
+        "addons/smart_construction_core/tests/test_light_forms_configuration_native_lowcode.py",
+        "addons/smart_construction_core/tests/test_native_view_frontend_closure.py",
+        "addons/smart_construction_core/tests/test_p1_payment_request_capability.py",
+        "addons/smart_construction_core/tests/test_policy_document_capability.py",
+        "addons/smart_construction_core/tests/test_project_ledger_runtime_contract.py",
+        "addons/smart_construction_core/tests/test_receipt_income_native_lowcode.py",
+        "addons/smart_construction_core/tests/test_subcontract_cost_registration.py",
+        "addons/smart_construction_core/tests/test_system_permission_accounting.py",
+        "addons/smart_construction_core/tests/test_tax_filing_native_lowcode.py",
+        "addons/smart_construction_core/tests/test_tax_deduction_native_lowcode.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/views/menu_product_accounting_foundation.xml",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_core/delivery/scene_shell_compiler.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/BACKEND-SUITE-LANES-CLOSURE-01-20261209/changed-tests-r2.log"
+      }
+    },
+    "acceptance_capture_phase": {
+      "target": "verify.system.init.scene_ready.runtime_replay",
+      "inputs": [
+        "addons/smart_construction_acceptance_fixture/tests/test_system_init_scene_ready_response_capture.py",
+        "addons/smart_construction_acceptance_fixture/tests/test_business_scene_lifecycle.py",
+        "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/system-init-scene-ready-replay/summary.json"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run ci.local.iteration, commit the clean candidate, then dispatch exact-head product/demo/acceptance backend suites.",
+  "id": "BACKEND-SUITE-LANES-CLOSURE-01-20261209",
+  "branch": "fix/backend-suite-lanes-closure-20261209",
+  "status": "verification_pending",
+  "goal": ".agent/goals/BACKEND-SUITE-LANES-CLOSURE-01-20261209.yaml",
+  "record": "docs/ops/iterations/backend_suite_lanes_closure_01_20261209.md"
+}

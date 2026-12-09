@@ -193,7 +193,6 @@
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
         "business_capabilities": [
-          "accounting.view",
           "business.executive_approve",
           "contract.view",
           "cost.view",
@@ -232,7 +231,6 @@
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
         "business_capabilities": [
-          "accounting.view",
           "contract.view",
           "cost.operate",
           "cost.view",
@@ -281,7 +279,6 @@
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
         "business_capabilities": [
-          "accounting.view",
           "cost.view",
           "data.view",
           "finance.approve",
@@ -5867,9 +5864,9 @@
             },
             {
               "access_level": "public",
-              "action_xmlid": "account.action_account_form",
+              "action_xmlid": "smart_construction_core.action_sc_account_chart_foundation",
               "business_entry_contract_version": "business_entry_disposition.v1",
-              "capability_key": "construction.menu.account_menu_action_account_form",
+              "capability_key": "construction.menu.smart_construction_core_menu_sc_account_chart_foundation",
               "capability_maturity": "RELEASED_FOUNDATION",
               "identity_kind": "entry_compatibility_alias",
               "business_capability": false,
@@ -5890,11 +5887,11 @@
               "integration_target": "account.account 会计科目表",
               "label": "会计科目表",
               "locked_data_policy": "odoo_model_acl_and_record_rules",
-              "menu_key": "account.menu_action_account_form",
-              "menu_xmlid": "account.menu_action_account_form",
+              "menu_key": "smart_construction_core.menu_sc_account_chart_foundation",
+              "menu_xmlid": "smart_construction_core.menu_sc_account_chart_foundation",
               "model": "account.account",
               "name": "会计科目表",
-              "page_key": "account.menu_action_account_form",
+              "page_key": "smart_construction_core.menu_sc_account_chart_foundation",
               "page_label": "会计科目表",
               "policy_note": "locked_complete_product_menu_surface",
               "product_domain": "会计账务中心",
@@ -11140,7 +11137,7 @@
         },
         {
           "access_level": "public",
-          "capability_key": "construction.menu.account_menu_action_account_form",
+          "capability_key": "construction.menu.smart_construction_core_menu_sc_account_chart_foundation",
           "capability_maturity": "RELEASED_FOUNDATION",
           "center_key": "construction.center.accounting",
           "identity_kind": "entry_compatibility_alias",
@@ -11159,7 +11156,7 @@
           "group_label": "会计账务中心",
           "integration_target": "account.account 会计科目表",
           "label": "会计科目表",
-          "menu_xmlid": "account.menu_action_account_form",
+          "menu_xmlid": "smart_construction_core.menu_sc_account_chart_foundation",
           "product_domain": "会计账务中心",
           "product_domain_label": "会计账务中心",
           "product_key": "会计账务中心",
@@ -11169,7 +11166,7 @@
           "target_scene_key": "",
           "visible_menu_path": "智慧施工管理平台 / 会计账务中心 / 会计科目表",
           "entry_kind": "user_visible_menu_page",
-          "target_page_key": "account.menu_action_account_form"
+          "target_page_key": "smart_construction_core.menu_sc_account_chart_foundation"
         },
         {
           "access_level": "public",
@@ -17764,9 +17761,9 @@
             },
             {
               "access_level": "public",
-              "action_xmlid": "account.action_account_form",
+              "action_xmlid": "smart_construction_core.action_sc_account_chart_foundation",
               "business_entry_contract_version": "business_entry_disposition.v1",
-              "capability_key": "construction.menu.account_menu_action_account_form",
+              "capability_key": "construction.menu.smart_construction_core_menu_sc_account_chart_foundation",
               "capability_maturity": "RELEASED_FOUNDATION",
               "identity_kind": "entry_compatibility_alias",
               "business_capability": false,
@@ -17787,11 +17784,11 @@
               "integration_target": "account.account 会计科目表",
               "label": "会计科目表",
               "locked_data_policy": "odoo_model_acl_and_record_rules",
-              "menu_key": "account.menu_action_account_form",
-              "menu_xmlid": "account.menu_action_account_form",
+              "menu_key": "smart_construction_core.menu_sc_account_chart_foundation",
+              "menu_xmlid": "smart_construction_core.menu_sc_account_chart_foundation",
               "model": "account.account",
               "name": "会计科目表",
-              "page_key": "account.menu_action_account_form",
+              "page_key": "smart_construction_core.menu_sc_account_chart_foundation",
               "page_label": "会计科目表",
               "policy_note": "locked_complete_product_menu_surface",
               "product_domain": "会计账务中心",
@@ -23037,7 +23034,7 @@
         },
         {
           "access_level": "public",
-          "capability_key": "construction.menu.account_menu_action_account_form",
+          "capability_key": "construction.menu.smart_construction_core_menu_sc_account_chart_foundation",
           "capability_maturity": "RELEASED_FOUNDATION",
           "center_key": "construction.center.accounting",
           "identity_kind": "entry_compatibility_alias",
@@ -23056,7 +23053,7 @@
           "group_label": "会计账务中心",
           "integration_target": "account.account 会计科目表",
           "label": "会计科目表",
-          "menu_xmlid": "account.menu_action_account_form",
+          "menu_xmlid": "smart_construction_core.menu_sc_account_chart_foundation",
           "product_domain": "会计账务中心",
           "product_domain_label": "会计账务中心",
           "product_key": "会计账务中心",
@@ -23066,7 +23063,7 @@
           "target_scene_key": "",
           "visible_menu_path": "智慧施工管理平台 / 会计账务中心 / 会计科目表",
           "entry_kind": "user_visible_menu_page",
-          "target_page_key": "account.menu_action_account_form"
+          "target_page_key": "smart_construction_core.menu_sc_account_chart_foundation"
         },
         {
           "access_level": "public",

@@ -91,6 +91,7 @@
     "fix/architecture-fact-source-guards-20261106": ".agent/runs/ARCHITECTURE-FACT-GUARDS-20261106/run.json",
     "fix/backend-contract-action-authority-20261206": ".agent/runs/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206/run.json",
     "fix/backend-iteration-lane-closure-20261124": ".agent/runs/BACKEND-ITERATION-LANE-CLOSURE-20261124/run.json",
+    "fix/backend-suite-lanes-closure-20261209": ".agent/runs/BACKEND-SUITE-LANES-CLOSURE-01-20261209/run.json",
     "fix/baseline-docs-links-20261020": ".agent/runs/BASELINE-DOCS-LINKS-20261020/run.json",
     "fix/business-collaboration-foundation-r1r2-20261129": ".agent/runs/BUSINESS-COLLABORATION-FOUNDATION-01-R1R2/run.json",
     "fix/business-collaboration-foundation-r5r6-20261129": ".agent/runs/BUSINESS-COLLABORATION-FOUNDATION-01-R5R6/run.json",
