@@ -47,6 +47,9 @@ jobs:
       CI_PROJECT_NAME: sc-fe-release-${{ github.run_id }}-${{ github.run_attempt }}
       CANDIDATE_REQUESTED: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.action == 'labeled' && github.event.label.name == 'ci:candidate' }}
       PAYMENT_REQUEST_DIAGNOSTIC: ${{ inputs.payment_request_diagnostic && '1' || '0' }}
+      PERFORMANCE_CONTROL_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+      PERFORMANCE_CONTROL_REPORT: artifacts/frontend-delivery-hardening/control/performance.json
+      PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
 
     steps:
       - name: Checkout the authoritative code object
@@ -326,9 +329,62 @@ jobs:
           docker compose build odoo
           make db.frontend.acceptance.ensure
 
+      - name: Measure same-environment performance control
+        id: performance_control
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        env:
+          REQUESTED_CONTROL_SHA: ${{ env.PERFORMANCE_CONTROL_SHA }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${CHECKOUT_SHA}"
+          requested_control_sha="${REQUESTED_CONTROL_SHA}"
+          if [ -z "${requested_control_sha}" ]; then
+            requested_control_sha="$(git rev-parse "${CHECKOUT_SHA}^1")"
+          fi
+          printf '%s' "${requested_control_sha}" | grep -Eq '^[0-9a-f]{40}$'
+          git cat-file -e "${requested_control_sha}^{commit}"
+          control_sha="$(git merge-base "${CHECKOUT_SHA}" "${requested_control_sha}")"
+          printf '%s' "${control_sha}" | grep -Eq '^[0-9a-f]{40}$'
+          test "${control_sha}" != "${CHECKOUT_SHA}"
+          git merge-base --is-ancestor "${control_sha}" "${CHECKOUT_SHA}"
+          printf 'sha=%s\n' "${control_sha}" >> "${GITHUB_OUTPUT}"
+          control_dir="$(dirname "${PERFORMANCE_CONTROL_REPORT}")"
+          mkdir -p "${control_dir}"
+          restore_candidate_checkout() {
+            git -c advice.detachedHead=false switch --detach "${CHECKOUT_SHA}" >/dev/null 2>&1
+          }
+          trap restore_candidate_checkout EXIT
+          git -c advice.detachedHead=false switch --detach "${control_sha}"
+          test "$(git rev-parse HEAD)" = "${control_sha}"
+          set +e
+          DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
+            DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="${PERFORMANCE_SESSION_ID}" \
+            make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate
+          control_status=$?
+          set -e
+          printf '{"command_exit_code":%s}\n' "${control_status}" > "${control_dir}/control-execution.json"
+          restore_candidate_checkout
+          trap - EXIT
+          test "$(git rev-parse HEAD)" = "${CHECKOUT_SHA}"
+          test -f "${PERFORMANCE_CONTROL_REPORT}"
+
+      - name: Validate same-environment performance control
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        run: |
+          set -euo pipefail
+          node scripts/verify/frontend_performance_decision.mjs validate-control \
+            --budget config/frontend/release_performance_budgets_v1.json \
+            --report "${PERFORMANCE_CONTROL_REPORT}" \
+            --expected-sha '${{ steps.performance_control.outputs.sha }}' \
+            --expected-session "${PERFORMANCE_SESSION_ID}"
+
       - name: Run bounded frontend performance gate
         id: performance
         if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        env:
+          DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON: ${{ env.PERFORMANCE_CONTROL_REPORT }}
+          DELIVERY_HARDENING_CONTROL_SHA: ${{ steps.performance_control.outputs.sha }}
+          DELIVERY_HARDENING_MEASUREMENT_SESSION_ID: ${{ env.PERFORMANCE_SESSION_ID }}
         run: |
           set -euo pipefail
           make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate
@@ -458,6 +514,10 @@ jobs:
             artifacts/frontend-delivery-hardening/accessibility.json
             artifacts/frontend-delivery-hardening/performance.json
             artifacts/frontend-delivery-hardening/performance-probe.json
+            artifacts/frontend-delivery-hardening/control/performance.json
+            artifacts/frontend-delivery-hardening/control/control-execution.json
+            artifacts/frontend-delivery-hardening/control/attempts/**/performance.json
+            artifacts/frontend-delivery-hardening/control/attempts/**/attempt-execution.json
             artifacts/frontend-delivery-hardening/attempts/**/performance.json
             artifacts/frontend-delivery-hardening/attempts/**/attempt-execution.json
             artifacts/frontend-delivery-hardening/responsive.json

@@ -13,6 +13,10 @@ export const PERFORMANCE_RESULT = Object.freeze({
   INCONCLUSIVE: 'INCONCLUSIVE',
 });
 
+function fullCommitSha(value) {
+  return typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
+}
+
 function finiteNonNegative(value) {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
@@ -481,10 +485,24 @@ export function compareSameEnvironmentPerformance({
 }) {
   const controlEnvironment = performanceEnvironment(control);
   const candidateEnvironment = performanceEnvironment(candidate);
+  const controlSha = String(control?.git_sha || '');
+  const candidateSha = String(candidate?.git_sha || '');
   const sameSession = (
     control?.measurement?.session_id
     && control.measurement.session_id === candidate?.measurement?.session_id
   );
+  if (
+    !fullCommitSha(controlSha)
+    || !fullCommitSha(candidateSha)
+    || controlSha === candidateSha
+  ) {
+    return {
+      status: PERFORMANCE_RESULT.INCONCLUSIVE,
+      reason: 'SAME_ENVIRONMENT_COMMIT_IDENTITY_NOT_PROVEN',
+      control_sha: controlSha || null,
+      candidate_sha: candidateSha || null,
+    };
+  }
   if (
     !controlEnvironment.verified
     || !candidateEnvironment.verified
@@ -515,6 +533,23 @@ export function compareSameEnvironmentPerformance({
   const scenarios = {};
   let status = PERFORMANCE_RESULT.PASS;
   for (const name of scenarioNames) {
+    const controlSkipped = Boolean(control?.skipped_scenarios?.[name]);
+    const candidateSkipped = Boolean(candidate?.skipped_scenarios?.[name]);
+    if (controlSkipped || candidateSkipped) {
+      if (controlSkipped && candidateSkipped) {
+        scenarios[name] = {
+          status: PERFORMANCE_RESULT.PASS,
+          reason: 'DECLARED_SCENARIO_SKIP_IN_BOTH_GROUPS',
+        };
+        continue;
+      }
+      scenarios[name] = {
+        status: PERFORMANCE_RESULT.INCONCLUSIVE,
+        reason: 'COMPARISON_SCENARIO_SKIP_MISMATCH',
+      };
+      status = PERFORMANCE_RESULT.INCONCLUSIVE;
+      continue;
+    }
     const controlSamples = control?.scenarios?.[name]?.samples_ms;
     const candidateSamples = candidate?.scenarios?.[name]?.samples_ms;
     if (
@@ -570,11 +605,153 @@ export function compareSameEnvironmentPerformance({
     status,
     reason: status === PERFORMANCE_RESULT.PASS
       ? 'SAME_ENVIRONMENT_MEDIAN_WITHIN_LIMIT'
-      : 'SAME_ENVIRONMENT_MEDIAN_REGRESSION',
+      : status === PERFORMANCE_RESULT.FAIL
+        ? 'SAME_ENVIRONMENT_MEDIAN_REGRESSION'
+        : 'SAME_ENVIRONMENT_COMPARISON_INCONCLUSIVE',
     maximum_regression_percent: regressionLimit,
     session_id: control.measurement.session_id,
+    control_sha: controlSha,
+    candidate_sha: candidateSha,
     environment_fingerprint: controlEnvironment.fingerprint,
     scenarios,
+  };
+}
+
+export function validatePerformanceControl(report, {
+  policy,
+  expectedSha,
+  expectedSessionId,
+  minimumSampleCount = Number(policy?.minimum_sample_count || 5),
+} = {}) {
+  const reasons = [];
+  const attemptExecutions = Array.isArray(report?.decision?.attempts)
+    ? report.decision.attempts.map((attempt) => attempt?.execution).filter(Boolean)
+    : [];
+  const execution = report?.execution
+    ? performanceExecution(report)
+    : attemptExecutions.length > 0
+      ? {
+        status: attemptExecutions.every((row) => row.valid === true)
+          ? 'completed'
+          : 'failed',
+        valid: attemptExecutions.every((row) => row.valid === true),
+        reason: attemptExecutions.every((row) => row.valid === true)
+          ? 'ALL_ATTEMPT_EXECUTIONS_COMPLETED'
+          : 'ATTEMPT_EXECUTION_EVIDENCE_INVALID',
+        attempts: attemptExecutions,
+      }
+      : performanceExecution(report);
+  const environment = performanceEnvironment(report);
+  const gitSha = String(report?.git_sha || '');
+  const sessionId = String(report?.measurement?.session_id || '');
+  if (!fullCommitSha(gitSha) || gitSha !== String(expectedSha || '')) {
+    reasons.push('CONTROL_SHA_MISMATCH');
+  }
+  if (!expectedSessionId || !sessionId || sessionId !== String(expectedSessionId)) {
+    reasons.push('CONTROL_SESSION_MISMATCH');
+  }
+  if (!execution.valid) {
+    reasons.push('CONTROL_EXECUTION_INVALID');
+  }
+  if (!environment.verified) {
+    reasons.push('CONTROL_ENVIRONMENT_UNVERIFIED');
+  }
+  const scenarios = {};
+  for (const name of Object.keys(policy?.scenarios || {})) {
+    if (report?.skipped_scenarios?.[name]) {
+      scenarios[name] = {
+        status: PERFORMANCE_RESULT.PASS,
+        reason: 'DECLARED_SCENARIO_SKIP',
+      };
+      continue;
+    }
+    const samples = report?.scenarios?.[name]?.samples_ms;
+    if (
+      !Array.isArray(samples)
+      || samples.length < Number(minimumSampleCount)
+      || !samples.every(finiteNonNegative)
+    ) {
+      scenarios[name] = {
+        status: PERFORMANCE_RESULT.INCONCLUSIVE,
+        reason: 'CONTROL_SAMPLES_INCOMPLETE',
+        sample_count: Array.isArray(samples) ? samples.length : 0,
+      };
+      reasons.push(`CONTROL_SAMPLES_INCOMPLETE:${name}`);
+    } else {
+      scenarios[name] = {
+        status: PERFORMANCE_RESULT.PASS,
+        reason: 'CONTROL_SAMPLES_VALID',
+        sample_count: samples.length,
+      };
+    }
+  }
+  return {
+    status: reasons.length === 0 ? PERFORMANCE_RESULT.PASS : PERFORMANCE_RESULT.FAIL,
+    reason: reasons.length === 0
+      ? 'CONTROL_MEASUREMENT_VALID'
+      : 'CONTROL_MEASUREMENT_INVALID',
+    reasons,
+    git_sha: gitSha,
+    session_id: sessionId,
+    execution,
+    environment,
+    scenarios,
+  };
+}
+
+export function qualifyPerformanceWithControl({
+  control,
+  candidate,
+  policy,
+  controlSha,
+  maximumRegressionPercent = Number(policy?.maximum_relative_regression_percent),
+  minimumSampleCount = Number(policy?.minimum_sample_count || 5),
+}) {
+  const absoluteStatus = String(candidate?.result || candidate?.decision?.status || '');
+  const controlEvidence = validatePerformanceControl(control, {
+    policy,
+    expectedSha: controlSha,
+    expectedSessionId: candidate?.measurement?.session_id,
+    minimumSampleCount,
+  });
+  if (controlEvidence.status !== PERFORMANCE_RESULT.PASS) {
+    return {
+      ...candidate,
+      absolute_result: absoluteStatus,
+      absolute_budget_pass: absoluteStatus === PERFORMANCE_RESULT.PASS,
+      result: PERFORMANCE_RESULT.FAIL,
+      control_evidence: controlEvidence,
+      decision: {
+        ...(candidate?.decision || {}),
+        absolute_status: absoluteStatus,
+        absolute_reason: candidate?.decision?.reason || '',
+        status: PERFORMANCE_RESULT.FAIL,
+        reason: 'CONTROL_PERFORMANCE_EVIDENCE_INVALID',
+        qualification_basis: 'same_environment_control',
+      },
+    };
+  }
+  const comparison = compareSameEnvironmentPerformance({
+    control,
+    candidate,
+    maximumRegressionPercent,
+    minimumSampleCount,
+  });
+  return {
+    ...candidate,
+    absolute_result: absoluteStatus,
+    absolute_budget_pass: absoluteStatus === PERFORMANCE_RESULT.PASS,
+    result: comparison.status,
+    control_evidence: controlEvidence,
+    same_environment_regression: comparison,
+    decision: {
+      ...(candidate?.decision || {}),
+      absolute_status: absoluteStatus,
+      absolute_reason: candidate?.decision?.reason || '',
+      status: comparison.status,
+      reason: comparison.reason,
+      qualification_basis: 'same_environment_control',
+    },
   };
 }
 
@@ -619,6 +796,7 @@ function cli() {
     const budgetIndex = args.indexOf('--budget');
     const outputIndex = args.indexOf('--output');
     const controlIndex = args.indexOf('--control');
+    const controlShaIndex = args.indexOf('--control-sha');
     if (budgetIndex < 0 || outputIndex < 0) {
       throw new Error('aggregate requires --budget and --output');
     }
@@ -626,23 +804,24 @@ function cli() {
     const outputPath = args[outputIndex + 1];
     const consumed = new Set([budgetIndex, budgetIndex + 1, outputIndex, outputIndex + 1]);
     if (controlIndex >= 0) consumed.add(controlIndex).add(controlIndex + 1);
+    if (controlShaIndex >= 0) consumed.add(controlShaIndex).add(controlShaIndex + 1);
+    if (controlIndex >= 0 && controlShaIndex < 0) {
+      throw new Error('aggregate with --control requires --control-sha');
+    }
     const reportPaths = args.filter((_, index) => !consumed.has(index));
     const policy = readJson(budgetPath);
     const reports = reportPaths.map(readJson);
-    const result = aggregatePerformanceAttempts(reports, { policy });
+    let result = aggregatePerformanceAttempts(reports, { policy });
     if (controlIndex >= 0) {
       const controlPath = args[controlIndex + 1];
-      result.same_environment_regression = compareSameEnvironmentPerformance({
+      result = qualifyPerformanceWithControl({
         control: readJson(controlPath),
         candidate: result,
+        policy,
+        controlSha: args[controlShaIndex + 1],
         maximumRegressionPercent: Number(policy.maximum_relative_regression_percent),
         minimumSampleCount: Number(policy.minimum_sample_count || 5),
       });
-      if (result.same_environment_regression.status === PERFORMANCE_RESULT.FAIL) {
-        result.result = PERFORMANCE_RESULT.FAIL;
-      } else if (result.same_environment_regression.status === PERFORMANCE_RESULT.INCONCLUSIVE) {
-        result.result = PERFORMANCE_RESULT.INCONCLUSIVE;
-      }
     }
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.writeFileSync(outputPath, `${JSON.stringify(result, null, 2)}\n`);
@@ -650,6 +829,28 @@ function cli() {
     process.exitCode = result.result === PERFORMANCE_RESULT.PASS
       ? 0
       : result.result === PERFORMANCE_RESULT.INCONCLUSIVE ? 75 : 1;
+    return;
+  }
+  if (command === 'validate-control') {
+    const budgetIndex = args.indexOf('--budget');
+    const reportIndex = args.indexOf('--report');
+    const shaIndex = args.indexOf('--expected-sha');
+    const sessionIndex = args.indexOf('--expected-session');
+    if (budgetIndex < 0 || reportIndex < 0 || shaIndex < 0 || sessionIndex < 0) {
+      throw new Error(
+        'validate-control requires --budget, --report, --expected-sha and --expected-session',
+      );
+    }
+    const policy = readJson(args[budgetIndex + 1]);
+    const control = readJson(args[reportIndex + 1]);
+    const result = validatePerformanceControl(control, {
+      policy,
+      expectedSha: args[shaIndex + 1],
+      expectedSessionId: args[sessionIndex + 1],
+      minimumSampleCount: Number(policy.minimum_sample_count || 5),
+    });
+    console.log(`[frontend_performance_decision] control ${result.status} reasons=${result.reasons.join(',') || 'none'}`);
+    process.exitCode = result.status === PERFORMANCE_RESULT.PASS ? 0 : 2;
     return;
   }
   throw new Error(`unknown command: ${command || '(missing)'}`);

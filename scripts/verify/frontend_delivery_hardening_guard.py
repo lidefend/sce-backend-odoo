@@ -293,11 +293,17 @@ require(
     "performanceExecution(",
     "stampPerformanceExecution(",
     "PERFORMANCE_ATTEMPT_EXECUTION_FAILED",
+    "validatePerformanceControl(",
+    "qualifyPerformanceWithControl(",
+    "CONTROL_PERFORMANCE_EVIDENCE_INVALID",
+    "SAME_ENVIRONMENT_COMMIT_IDENTITY_NOT_PROVEN",
 )
 require(
     "scripts/verify/frontend_performance_gate.sh",
     "stamp-execution",
     "attempt-execution.json",
+    "--control-sha",
+    "control SHA is required with control evidence",
 )
 require(
     "frontend/apps/web/src/app/contracts/v2/client.ts",
@@ -374,6 +380,16 @@ require(
 )
 workflow = require(
     ".github/workflows/frontend_release_gate.yml",
+    "runs-on: ubuntu-latest",
+    "PERFORMANCE_CONTROL_SHA:",
+    "PERFORMANCE_CONTROL_REPORT:",
+    "PERFORMANCE_SESSION_ID:",
+    "- name: Measure same-environment performance control",
+    "- name: Validate same-environment performance control",
+    "validate-control",
+    "DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON",
+    "DELIVERY_HARDENING_CONTROL_SHA",
+    "artifacts/frontend-delivery-hardening/control/performance.json",
     "- name: Run bounded frontend performance gate",
     "- name: Run the single authoritative frontend release command",
     "PERFORMANCE_COMMAND_OUTCOME",
@@ -382,6 +398,26 @@ workflow = require(
     "artifacts/frontend-delivery-hardening/attempts/**/attempt-execution.json",
     "steps.performance.outcome != 'skipped'",
 )
+forbid(
+    ".github/workflows/frontend_release_gate.yml",
+    "self-hosted",
+    '"huawei"',
+    "fromJSON('[\"self-hosted\"",
+)
+if workflow.index("- name: Measure same-environment performance control") > workflow.index(
+    "- name: Run bounded frontend performance gate"
+):
+    raise SystemExit(
+        "[frontend_delivery_hardening_guard] FAIL the base performance control "
+        "must run before the candidate performance gate"
+    )
+if workflow.index("- name: Validate same-environment performance control") > workflow.index(
+    "- name: Run bounded frontend performance gate"
+):
+    raise SystemExit(
+        "[frontend_delivery_hardening_guard] FAIL the base performance control "
+        "must be validated before the candidate performance gate"
+    )
 if workflow.index("- name: Run bounded frontend performance gate") > workflow.index(
     "- name: Run the single authoritative frontend release command"
 ):

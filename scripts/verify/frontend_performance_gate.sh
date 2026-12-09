@@ -90,7 +90,14 @@ fi
 
 control_args=()
 if [ -n "${DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON:-}" ]; then
-  control_args=(--control "${DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON}")
+  if [ -z "${DELIVERY_HARDENING_CONTROL_SHA:-}" ]; then
+    echo "[frontend_performance_gate] control SHA is required with control evidence" >&2
+    exit 2
+  fi
+  control_args=(
+    --control "${DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON}"
+    --control-sha "${DELIVERY_HARDENING_CONTROL_SHA}"
+  )
 fi
 
 node scripts/verify/frontend_performance_decision.mjs aggregate \
