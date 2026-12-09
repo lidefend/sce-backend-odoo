@@ -42,6 +42,7 @@ native record-open contract test exists.
   delivery-hardening architecture guard.
 - `make verify.frontend.contract_route.guard`: passed.
 - `make verify.frontend.release_tools.unit`: passed 167 tests.
+- `make verify.frontend.state_dashboard.unit`: passed 92 tests and guards.
 - `make ci.local.iteration`: passed all 23 affected local targets.
 - The recurrence is recorded as `PIT-129`.
 - A forced exact-head full frontend release lane and the new exact-main complete
@@ -53,6 +54,12 @@ It then failed only because the verifier still required the legacy `menu_id`
 route parameter to appear in form DOM identity. That parameter is validated on
 the released navigation target; the DOM assertion now consumes model, record,
 action and form state without duplicating route identity.
+
+The next forced run opened the complete payment request page but found that
+returning and re-entering the same record remounted its KeepAlive instance and
+reloaded the primary contract five times. A Contract V2 record page's cache
+identity is now the Scene plus record id; only record-free Scene pages include
+the mutable record-context seat.
 
 ## Rollback
 

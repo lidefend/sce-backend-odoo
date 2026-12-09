@@ -9,6 +9,8 @@
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/ops/iterations/frontend_release_contract_route_20261209.md",
+    "frontend/apps/web/scripts/activity_page_retention_test.ts",
+    "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
     "scripts/verify/frontend_delivery_hardening_browser.mjs",
     "scripts/verify/frontend_delivery_hardening_guard.py",
     "scripts/verify/test_frontend_release_local_entry.py",
@@ -69,6 +71,14 @@
       "inputs": [
         "scripts/verify/frontend_delivery_hardening_browser.mjs",
         "scripts/verify/test_frontend_release_local_entry.py"
+      ],
+      "kind": "offline"
+    },
+    "page_retention": {
+      "target": "verify.frontend.state_dashboard.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/activity_page_retention_test.ts",
+        "frontend/apps/web/src/app/activityPageCacheIdentity.ts"
       ],
       "kind": "offline"
     }
