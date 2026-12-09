@@ -92,3 +92,9 @@ Focused evidence on HEAD
   generated evidence is current, the assembler cache was re-pinned after the
   permission projection input changed, and the candidate is ready for exact-head
   commit, remote PR integration and required checks.
+- The first publication preflight correctly failed closed because the exact backend
+  planner lacked runtime-input mappings for the native role metadata and
+  equipment/labor/quality capability tests. The mappings now bind those inputs to
+  `verify.role_native_execution.orm`; that focused target passed 6 tests, the exact
+  backend plan passed, path ownership passed 32 tests, and the backend planner suite
+  passed 97 tests.

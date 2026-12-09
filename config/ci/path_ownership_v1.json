@@ -263,9 +263,7 @@
         "addons/smart_construction_core/tests/test_native_business_execution.py",
         "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
         "addons/smart_construction_core/tests/test_smoke_security.py",
-        "addons/smart_construction_core/views/support/business_role_views.xml",
-        "scripts/verify/role_capability_group_authority_guard.py",
-        "scripts/verify/test_role_capability_group_authority_guard.py"
+        "addons/smart_construction_core/views/support/business_role_views.xml"
       ],
       "risk": "high",
       "frontend": false,
@@ -274,6 +272,23 @@
       "control_plane": true,
       "tool_checks": [
         "verify.execute_button.authority.unit",
+        "verify.role_capability_group_authority.unit",
+        "verify.test.coverage.registry"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "role_capability_authority_tooling",
+      "patterns": [
+        "scripts/verify/role_capability_group_authority_guard.py",
+        "scripts/verify/test_role_capability_group_authority_guard.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
         "verify.role_capability_group_authority.unit",
         "verify.test.coverage.registry"
       ],
