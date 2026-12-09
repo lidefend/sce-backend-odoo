@@ -1060,3 +1060,11 @@
 - 必须：Add an explicit SC_FRONTEND_RELEASE_CONTROL_SHA mode that permits only the declared distinct control SHA as the working-tree HEAD while requiring CHECKOUT_SHA and SC_SOURCE_REVISION to remain the Candidate, the control SHA to be an ancestor of the Candidate, and the frozen environment/database/volume identity to remain unchanged; never bypass the identity guard or relabel the Candidate.
 - 验证：Run scripts/verify/test_frontend_release_ci_identity.py with positive control, missing/malformed control, same-SHA, and non-ancestor negative cases; run verify.frontend.delivery_hardening.guard and verify.ci.scheduled_gates, then repeat the exact-main full release.
 - 来源：GitHub run 48234464680 Measure same-environment performance control; logs show HEAD switched to 6d5911211 then DENY: isolated frontend release checkout identity mismatch.
+
+### PIT-131 — Base performance control must run the candidate measurement harness
+
+- 现象：The exact-main run switched to the Base commit and still failed DENY: isolated frontend release checkout identity mismatch after candidate control support had merged, because the Base commit executed its older identity harness.
+- 根因：Switching the worktree to Base replaced both product source and the measurement harness. A newly introduced control capability cannot exist in an arbitrary pre-change Base, so the control run must use the Candidate harness while retaining Base product source and immutable Candidate environment identity.
+- 必须：Before measuring the Base control, overlay the declared candidate-owned identity harness from CHECKOUT_SHA onto the Base checkout, verify the overlay bytes/identity, and restore the exact Candidate checkout after measurement. Never require the Base commit to pre-contain new harness code, never relabel Candidate SC_SOURCE_REVISION, and never disable the control identity guard.
+- 验证：Static delivery guards must require the candidate harness overlay and restore path; run verify.frontend.delivery_hardening.guard and verify.ci.scheduled_gates, then repeat the exact-main full release and confirm the control step completes before candidate measurement.
+- 来源：GitHub run 48240086294 Measure same-environment performance control; HEAD switched to 2fcb8767f (main before the control-identity merge) and its old identity script rejected the declared control working tree.
