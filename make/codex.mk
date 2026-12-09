@@ -497,6 +497,12 @@ pr.publish.preflight: guard.prod.forbid
 	fi; \
 	echo "[pr.publish.preflight] head=$$EXPECTED clean=ok"; \
 	'
+	@changed_paths="$$(git diff --name-only "$(PR_BACKEND_PLAN_BASE)" "$(PR_BACKEND_PLAN_HEAD)")"; \
+	if [ -n "$$changed_paths" ]; then \
+	  mapfile -t ownership_paths <<< "$$changed_paths"; \
+	  echo "[pr.publish.preflight] ownership paths=$${#ownership_paths[@]}"; \
+	  python3 scripts/ci/ci_path_ownership.py "$${ownership_paths[@]}"; \
+	fi
 	@if [ -n "$(strip $(PR_PUBLISH_TARGETED_CHECKS))" ]; then \
 	  for target in $(PR_PUBLISH_TARGETED_CHECKS); do \
 	    case "$$target" in verify.*) ;; \

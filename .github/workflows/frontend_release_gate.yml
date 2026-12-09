@@ -359,6 +359,7 @@ jobs:
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
             DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="${PERFORMANCE_SESSION_ID}" \
+            SC_FRONTEND_RELEASE_CONTROL_SHA="${control_sha}" \
             make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate
           control_status=$?
           set -e
