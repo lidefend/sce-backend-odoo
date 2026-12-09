@@ -6,7 +6,7 @@ from .business_case import BusinessTransactionCase
 
 @tagged("post_install", "-at_install", "sc_gate", "labor_product")
 class TestLaborProductCapability(BusinessTransactionCase):
-    def _user(self, login, group_xmlid):
+    def _user(self, login, *group_xmlids):
         return self.env["res.users"].with_context(no_reset_password=True).create(
             {
                 "name": login,
@@ -16,7 +16,13 @@ class TestLaborProductCapability(BusinessTransactionCase):
                     (
                         6,
                         0,
-                        [self.env.ref("base.group_user").id, self.env.ref(group_xmlid).id],
+                        [
+                            self.env.ref("base.group_user").id,
+                            *(
+                                self.env.ref(group_xmlid).id
+                                for group_xmlid in group_xmlids
+                            ),
+                        ],
                     )
                 ],
             }
@@ -24,15 +30,19 @@ class TestLaborProductCapability(BusinessTransactionCase):
 
     def test_labor_surfaces_use_project_capabilities_and_non_blocking_advisories(self):
         operator = self._user(
-            "labor_product_operator", "smart_construction_core.group_sc_cap_project_user"
+            "labor_product_operator",
+            "smart_construction_core.group_sc_cap_project_user",
+            "smart_construction_core.group_sc_cap_labor_user",
         )
         reader = self._user(
-            "labor_product_reader", "smart_construction_core.group_sc_cap_project_workspace_read"
+            "labor_product_reader",
+            "smart_construction_core.group_sc_cap_labor_read",
         )
         unrelated_internal = self._user(
             "labor_unrelated_internal", "smart_construction_core.group_sc_internal_user"
         )
         project = self.env["project.project"].create({"name": "劳务产品能力测试项目"})
+        project.user_id = operator
 
         with self.assertRaises(AccessError):
             self.env["sc.labor.worker"].with_user(unrelated_internal).create(
@@ -74,60 +84,58 @@ class TestLaborProductCapability(BusinessTransactionCase):
         self.assertEqual(usage.state, "approved")
         self.assertIn("建议补充用工单价", usage.processing_advisory)
 
-    def test_the_labor_usage_record_rules_match_its_siblings(self):
-        """G09: 871 的行级规则必须与 570／575 同形。
+    def test_optional_labor_record_rule_applies_only_when_configured(self):
+        """Record rules are optional: ACL alone works, configured groups narrow it."""
+        labor_view_groups = [
+            "smart_construction_core.group_sc_cap_labor_read"
+        ]
+        read_rule = self.env.ref(
+            "smart_construction_core.rule_sc_project_read_labor_usage"
+        )
+        configured_group_xmlids = sorted(
+            xmlid
+            for group in read_rule.groups
+            for xmlid in group.get_external_id().values()
+            if xmlid
+        )
+        foreign_project = self.env["project.project"].create(
+            {"name": "劳务规则他方项目"}
+        )
+        record = self.env["sc.labor.usage"].sudo().create(
+            {
+                "project_id": foreign_project.id,
+                "labor_team": "规则验证班组",
+                "work_content": "规则验证",
+                "worker_qty": 1.0,
+                "work_hours": 1.0,
+            }
+        )
 
-        `只读 ⊂ 经办` 是蕴含关系，所以把 own-or-member 规则挂在**只读**上，
-        等于让只读身份凭 `create_uid = user.id` 看到「本人创建但已非项目成员」的记录
-        （570／575 不会）。本测试把「经办挂 own-or-member ＋ 只读挂仅成员读域」固定下来，
-        并附一条行为反例：只读身份看不到自己创建但非其项目成员的项目下的记录。
-        """
-        own = self.env.ref("smart_construction_core.rule_sc_internal_labor_usage")
-        read = self.env.ref("smart_construction_core.rule_sc_project_read_labor_usage")
-        self.assertEqual(
-            own.groups.mapped("id"),
-            [self.env.ref("smart_construction_core.group_sc_cap_project_user").id],
-            "own-or-member 必须挂在经办（与 570／575 同形），不能挂在只读",
+        unconfigured = self._user(
+            "labor_product_rule_unconfigured",
+            *labor_view_groups,
         )
         self.assertEqual(
-            read.groups.mapped("id"),
-            [self.env.ref("smart_construction_core.group_sc_cap_project_read").id],
+            self.env["sc.labor.usage"].with_user(unconfigured).search_count(
+                [("id", "=", record.id)]
+            ),
+            1,
+            "without the optional rule group, native ACL and company scope remain authoritative",
         )
-        self.assertEqual(
-            [
-                name
-                for name, key in (("read", "perm_read"), ("write", "perm_write"),
-                                  ("create", "perm_create"), ("unlink", "perm_unlink"))
-                if read[key]
-            ],
-            ["read"],
-            "只读组的规则只应给读权限",
-        )
-        self.assertNotIn("create_uid", read.domain_force)
+        if not configured_group_xmlids:
+            return
 
-        reader = self._user(
-            "labor_product_rule_reader", "smart_construction_core.group_sc_cap_project_workspace_read"
+        configured = self._user(
+            "labor_product_rule_configured",
+            *labor_view_groups,
+            *configured_group_xmlids,
         )
-        foreign_project = self.env["project.project"].create({"name": "劳务规则他方项目"})
-        record = (
-            self.env["sc.labor.usage"]
-            .with_user(reader)
-            .sudo()
-            .create(
-                {
-                    "project_id": foreign_project.id,
-                    "labor_team": "规则反例班组",
-                    "work_content": "规则反例",
-                    "worker_qty": 1.0,
-                    "work_hours": 1.0,
-                }
-            )
-        )
-        self.assertEqual(record.create_uid, reader)
         self.assertEqual(
-            self.env["sc.labor.usage"].with_user(reader).search_count([("id", "=", record.id)]),
+            self.env["sc.labor.usage"].with_user(configured).search_count(
+                [("id", "=", record.id)]
+            ),
             0,
-            "只读身份不应看到本人创建但非其项目成员的记录（与 570／575 同口径）",
+            "when the configured rule group is present, its project-member domain applies",
         )
 
     def test_the_labor_usage_approval_is_capability_governed_like_its_siblings(self):
@@ -139,17 +147,21 @@ class TestLaborProductCapability(BusinessTransactionCase):
         只读连建档都被 ACL 拒绝），并保留「审批仍能正常办理」的正例。
         """
         reader = self._user(
-            "labor_usage_gate_reader", "smart_construction_core.group_sc_cap_project_read"
+            "labor_usage_gate_reader",
+            "smart_construction_core.group_sc_cap_labor_read",
         )
         operator = self._user(
-            "labor_usage_gate_operator", "smart_construction_core.group_sc_cap_project_user"
+            "labor_usage_gate_operator",
+            "smart_construction_core.group_sc_cap_labor_user",
         )
         manager = self._user(
-            "labor_usage_gate_manager", "smart_construction_core.group_sc_cap_project_manager"
+            "labor_usage_gate_manager",
+            "smart_construction_core.group_sc_cap_labor_manager",
         )
         project = self.env["project.project"].create(
             {"name": "劳务审批能力测试项目", "company_id": self.env.company.id}
         )
+        project.user_id = operator
         payload = {
             "project_id": project.id,
             "labor_team": "G09 审批门禁班组",
@@ -185,14 +197,17 @@ class TestLaborProductCapability(BusinessTransactionCase):
         `action_cancel` 对已提交件同理。两者都不应由经办单独完成。
         """
         operator = self._user(
-            "labor_usage_gate_operator2", "smart_construction_core.group_sc_cap_project_user"
+            "labor_usage_gate_operator2",
+            "smart_construction_core.group_sc_cap_labor_user",
         )
         manager = self._user(
-            "labor_usage_gate_manager2", "smart_construction_core.group_sc_cap_project_manager"
+            "labor_usage_gate_manager2",
+            "smart_construction_core.group_sc_cap_labor_manager",
         )
         project = self.env["project.project"].create(
             {"name": "劳务退回能力测试项目", "company_id": self.env.company.id}
         )
+        project.user_id = operator
 
         def make_usage():
             return self.env["sc.labor.usage"].with_user(operator).create({

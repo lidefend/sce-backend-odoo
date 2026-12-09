@@ -5,6 +5,7 @@ from odoo.tests.common import TransactionCase, tagged
 from odoo.addons.smart_core.core.extension_loader import handlers_for_env
 from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+from .business_case import native_contract_scene_key
 
 
 @tagged("post_install", "-at_install", "native_business_execution")
@@ -23,16 +24,31 @@ class TestNativeBusinessExecution(TransactionCase):
             "code": "010101001001", "name": "Native line", "quantity": 2, "price": 10,
             "line_type": "item", "uom_id": self.env.ref("uom.product_uom_unit").id})
 
-    def _execute(self, record, method, params, *, forge=False, published=True):
+    def _execute(
+        self,
+        record,
+        method,
+        params,
+        *,
+        forge=False,
+        published=True,
+        include_menu=True,
+    ):
         action_xmlid, menu_xmlid = (
             ("action_payment_request_user_payment_apply", "menu_sc_user_payment_apply")
             if record._name == "payment.request" else ("action_project_boq_line", "menu_sc_project_boq_root")
         )
         action = self.env.ref("smart_construction_core." + action_xmlid)
         menu = self.env.ref("smart_construction_core." + menu_xmlid)
+        scene_key = native_contract_scene_key(
+            action, menu if include_menu else None
+        )
         payload = {"params": {"model": record._name, "op": "model", "view_type": "form",
-            "record_id": record.id, "action_id": action.id, "menu_id": menu.id,
+            "record_id": record.id, "action_id": action.id,
+            "scene_key": scene_key,
             "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "render_profile": "edit"}}
+        if include_menu:
+            payload["params"]["menu_id"] = menu.id
         result = UiContractV2Handler(self.env, payload=payload).handle(payload)
         result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         self.assertTrue(result.get("ok", True), result)
@@ -50,17 +66,28 @@ class TestNativeBusinessExecution(TransactionCase):
                                           if published else [])}
         with patch("odoo.addons.smart_core.delivery.runtime_route_authority.build_runtime_route_authority",
                    return_value=authority):
+            meta = {
+                "action_id": action.id,
+                "scene_key": scene_key,
+            }
+            if include_menu:
+                meta["menu_id"] = menu.id
             return ExecuteButtonHandler(self.env, payload={"intent": "execute_button",
             "params": {"model": record._name, "res_id": record.id, "button": button, "action_params": params},
-            "meta": {"action_id": action.id, "menu_id": menu.id}}).run()
+            "meta": meta}).run()
 
     def test_all_twelve_public_intents_are_absent(self):
         registry = handlers_for_env(self.env)
         self.assertFalse([name for name in registry if name.startswith("payment.request.")])
         self.assertNotIn("project.boq.line.patch", registry)
 
-    def test_payment_source_search_uses_real_contract_and_native_executor(self):
-        result = self._execute(self._payment(), "action_search_settlement_sources", {"query": {}})
+    def test_action_only_payment_source_search_uses_its_own_contract_identity(self):
+        result = self._execute(
+            self._payment(),
+            "action_search_settlement_sources",
+            {"query": {}},
+            include_menu=False,
+        )
         self.assertTrue(result["ok"], result)
         self.assertIsInstance(result["data"]["result"]["raw_action"]["settlements"], list)
 
@@ -132,9 +159,41 @@ class TestProjectTransitionAuthority(TransactionCase):
 
     def setUp(self):
         super().setUp()
-        self.actor = self.env.ref("base.user_admin")
+        groups = self.env.ref("base.group_user") | self.env["res.groups"].browse([
+            self.env.ref(group_xmlid).id
+            for group_xmlid in (
+                "smart_construction_core.group_sc_cap_project_user",
+            )
+        ])
+        self.actor = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Project transition actor",
+            "login": "project.transition.actor",
+            "company_id": self.env.company.id,
+            "company_ids": [(6, 0, self.env.company.ids)],
+            "groups_id": [(6, 0, groups.ids)],
+        })
         self.actor_env = self.env(user=self.actor.id, su=False)
-        self.project = self.env["project.project"].create({"name": "Transition authority"})
+        self.project = self.env["project.project"].create({
+            "name": "Transition authority",
+            "company_id": self.env.company.id,
+            "user_id": self.actor.id,
+            "privacy_visibility": "employees",
+        })
+        self.env.flush_all()
+        self.actor.invalidate_recordset(["company_id", "company_ids"])
+        self.env["sc.project.member.assignment"].create({
+            "project_id": self.project.id,
+            "user_id": self.actor.id,
+        })
+        self.project.message_subscribe(partner_ids=[self.actor.partner_id.id])
+        self.env.flush_all()
+        self.assertTrue(
+            self.actor.has_group(
+                "smart_construction_core.group_sc_cap_project_user"
+            )
+        )
+        self.project.with_user(self.actor).check_access_rights("write")
+        self.project.with_user(self.actor).check_access_rule("write")
 
     def _advance(self, runner, aligned=True):
         from types import SimpleNamespace

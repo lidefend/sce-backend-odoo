@@ -10,6 +10,22 @@ from unittest.mock import patch
 
 from odoo import SUPERUSER_ID, api
 from odoo.tests.common import TransactionCase
+from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
+
+
+def native_contract_scene_key(action, menu=None):
+    """Derive the same native-delegate key from the current external IDs."""
+    action_xmlid = str(action.get_external_id().get(action.id) or "").strip()
+    menu_id = menu.id if menu else 0
+    menu_xmlid = (
+        str(menu.get_external_id().get(menu.id) or "").strip() if menu else ""
+    )
+    return native_delegate_scene_key(
+        action_id=action.id,
+        action_xmlid=action_xmlid,
+        menu_id=menu_id,
+        menu_xmlid=menu_xmlid,
+    )
 
 
 class BusinessTransactionCase(TransactionCase):

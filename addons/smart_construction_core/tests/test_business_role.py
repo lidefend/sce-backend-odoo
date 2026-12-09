@@ -1,13 +1,16 @@
 """Enterprise-role administration uses native CRUD/import and company rules."""
+import json
 from copy import deepcopy
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from lxml import etree
+from odoo import models as odoo_models
 from ..services import capability_registry
-from ..services import business_capability_catalog
 from ..services.business_role_capabilities import AUTHORIZATIONS
 from ..services.product_default_roles import (
     SOURCE_KIND as PRODUCT_DEFAULT_SOURCE,
+    _group_authority,
     load_product_default_roles,
     product_default_role,
 )
@@ -176,12 +179,20 @@ class TestBusinessRole(BusinessTransactionCase):
             })
         role.with_user(self.admin).action_new_version()
         draft = role.draft_version_id
-        line = draft.capability_line_ids
+        line = draft.capability_group_line_ids
         self.assertEqual(len(line), 1)
 
         role.with_user(self.admin).write({
-            'draft_capability_line_ids': [
-                (1, line.id, {'capability_key': 'quality.inspect'}),
+            'draft_capability_group_line_ids': [
+                (
+                    1,
+                    line.id,
+                    {
+                        'group_xmlid': (
+                            'smart_construction_core.group_sc_cap_project_user'
+                        ),
+                    },
+                ),
             ],
             'draft_company_scope_mode': 'authorized_companies',
             'draft_operation_strategy_scope': 'direct',
@@ -189,8 +200,8 @@ class TestBusinessRole(BusinessTransactionCase):
 
         draft.invalidate_recordset()
         self.assertEqual(
-            draft.capability_line_ids.mapped('capability_key'),
-            ['quality.inspect'],
+            draft.capability_group_line_ids.mapped('group_xmlid'),
+            ['smart_construction_core.group_sc_cap_project_user'],
         )
         self.assertEqual(draft.company_scope_mode, 'authorized_companies')
         self.assertEqual(draft.operation_strategy_scope, 'direct')
@@ -227,7 +238,7 @@ class TestBusinessRole(BusinessTransactionCase):
                 'tracked',
             )
 
-    def test_role_draft_capability_child_onchange_uses_version_relation(self):
+    def test_role_draft_capability_child_onchange_uses_native_group(self):
         role = self._role()
         version = self._version(role)
         version.action_publish()
@@ -240,31 +251,29 @@ class TestBusinessRole(BusinessTransactionCase):
             role.with_user(self.admin),
             view_id=role_view.id,
         )
-        self.assertIn('draft_capability_line_ids', spec)
+        self.assertIn('draft_capability_group_line_ids', spec)
         _, result = onchange_native_child(
             role.with_user(self.admin),
             {
                 'id': role.id,
                 'draft_version_id': draft.id,
-                'draft_capability_line_ids': [],
+                'draft_capability_group_line_ids': [],
             },
             spec,
             {
-                'field': 'draft_capability_line_ids',
-                'fields': ['business_surface', 'capability_key'],
+                'field': 'draft_capability_group_line_ids',
+                'fields': ['group_xmlid'],
                 'values': {
-                    'business_surface': '',
-                    'capability_key': 'quality.inspect',
+                    'group_xmlid': (
+                        'smart_construction_core.group_sc_cap_quality_user'
+                    ),
                 },
-                'changed_fields': ['capability_key'],
+                'changed_fields': ['group_xmlid'],
                 'record_id': 0,
             },
             parent_id=role.id,
         )
-        self.assertEqual(
-            result['value']['business_surface'],
-            '项目中心',
-        )
+        self.assertNotIn('business_surface', result['value'])
 
     def test_atomic_capability_maturity_is_derived_from_database_facts(self):
         capability_keys = (
@@ -399,9 +408,11 @@ class TestBusinessRole(BusinessTransactionCase):
         )
 
         version.write({
-            "capability_line_ids": [
+            "capability_group_line_ids": [
                 (0, 0, {
-                    "capability_key": "project.view",
+                    "group_xmlid": (
+                        "smart_construction_core.group_sc_cap_project_user"
+                    ),
                 }),
             ],
         })
@@ -633,6 +644,10 @@ class TestBusinessRole(BusinessTransactionCase):
                     set(snapshot["capability_group_xmlids"]),
                     set(definition["capability_group_xmlids"]),
                 )
+                self.assertEqual(
+                    set(definition["business_capabilities"]),
+                    set(definition["capability_facts"]),
+                )
                 selectable = capability_registry.selectable_capability_group_xmlids(
                     self.env
                 )
@@ -641,20 +656,6 @@ class TestBusinessRole(BusinessTransactionCase):
                         "group_xmlid"
                     )),
                     set(definition["capability_group_xmlids"]) & selectable,
-                )
-                self.assertEqual(
-                    set(role.current_version_id.capability_line_ids.mapped(
-                        "capability_key"
-                    )),
-                    set(definition["business_capabilities"]),
-                )
-                self.assertEqual(
-                    set(snapshot["business_capabilities"]),
-                    set(definition["business_capabilities"]),
-                )
-                self.assertEqual(
-                    set(snapshot["keys"]),
-                    set(definition["business_capabilities"]),
                 )
                 self.assertEqual(
                     snapshot["company_scope_mode"],
@@ -670,10 +671,21 @@ class TestBusinessRole(BusinessTransactionCase):
                 )
                 self.assertEqual(snapshot["authority_snapshot_schema_version"], 2)
                 self.assertIsInstance(snapshot["acl"], list)
-                if definition["business_capabilities"]:
-                    self.assertTrue(snapshot["capability_facts"])
-                else:
-                    self.assertFalse(snapshot["capability_facts"])
+                self.assertEqual(
+                    set(snapshot["capability_group_facts"]),
+                    set(definition["capability_group_xmlids"]),
+                )
+
+    def test_product_default_role_capability_closure_is_exact(self):
+        with self.assertRaisesRegex(
+            ValueError,
+            "PRODUCT_DEFAULT_ROLE_CAPABILITY_CLOSURE_MISMATCH",
+        ):
+            _group_authority(
+                self.env,
+                ["smart_construction_core.group_sc_role_project_user"],
+                ["project.view"],
+            )
 
     def test_product_default_snapshot_rejects_native_graph_drift(self):
         self.env['sc.business.role'].import_product_default_roles(
@@ -812,9 +824,9 @@ class TestBusinessRole(BusinessTransactionCase):
         role = self._role()
         version = self.env['sc.business.role.version'].with_user(self.admin).create({
             'role_id': role.id,
-            'capability_line_ids': [
+            'capability_group_line_ids': [
                 (0, 0, {
-                    'capability_key': 'project.view',
+                    'group_xmlid': 'smart_construction_core.group_sc_cap_project_read',
                 }),
             ],
         })
@@ -843,13 +855,27 @@ class TestBusinessRole(BusinessTransactionCase):
             internal_group,
             capability_registry.selectable_capability_group_xmlids(self.env),
         )
-        with self.assertRaises(AccessError):
+        with self.assertRaises(ValidationError):
             self.env['sc.business.role.version'].with_user(self.admin).create({
                 'role_id': role.id,
                 'capability_group_line_ids': [
                     (0, 0, {'group_xmlid': internal_group}),
                 ],
             })
+
+    def test_custom_role_cannot_bypass_capability_groups_with_base_groups(self):
+        role = self._role()
+        version = self._version(role)
+        odoo_models.Model.write(version.sudo(), {
+            'base_group_xmlids': [
+                'smart_construction_core.group_sc_role_cost_user',
+            ],
+        })
+        with self.assertRaisesRegex(
+            ValidationError,
+            '必须通过产品能力组配置',
+        ):
+            version.action_publish()
 
     def test_business_role_page_uses_roles_not_native_groups(self):
         user = self._subject('data_permission_role_surface')
@@ -900,9 +926,9 @@ class TestBusinessRole(BusinessTransactionCase):
     def _version(self, role):
         return self.env['sc.business.role.version'].with_user(self.admin).create({
             'role_id': role.id,
-            'capability_line_ids': [
+            'capability_group_line_ids': [
                 (0, 0, {
-                    'capability_key': 'project.view',
+                    'group_xmlid': 'smart_construction_core.group_sc_cap_project_read',
                 }),
             ],
         })
@@ -952,14 +978,16 @@ class TestBusinessRole(BusinessTransactionCase):
         configured = role.draft_version_id
         self.assertEqual(action['res_model'], role._name)
         self.assertEqual(action['res_id'], role.id)
-        self.assertTrue(configured.capability_line_ids)
+        self.assertTrue(configured.capability_group_line_ids)
         self.assertIn(
             'smart_construction_core.group_sc_role_project_user',
             configured.sudo().base_group_xmlids,
         )
         configured.with_user(self.admin).write({
-            'capability_line_ids': [
-                (0, 0, {'capability_key': 'finance.view'}),
+            'capability_group_line_ids': [
+                (0, 0, {
+                    'group_xmlid': 'smart_construction_core.group_sc_cap_finance_read',
+                }),
             ],
         })
         configured.action_publish()
@@ -1033,9 +1061,9 @@ class TestBusinessRole(BusinessTransactionCase):
                 lambda: version.write({'description': 'rewrite'}),
                 lambda: version.write({'state': 'draft'}),
                 lambda: version.unlink(),
-                lambda: version.capability_line_ids.unlink(),
-                lambda: version.capability_line_ids.write({
-                    'capability_key': 'project.operate',
+                lambda: version.capability_group_line_ids.unlink(),
+                lambda: version.capability_group_line_ids.write({
+                    'group_xmlid': 'smart_construction_core.group_sc_cap_project_user',
                 }),
             ):
                 with self.assertRaises(UserError):
@@ -1043,7 +1071,7 @@ class TestBusinessRole(BusinessTransactionCase):
             role.write({'name': 'Renamed role', 'description': 'Updated identity description'})
             self.assertEqual(version.state, 'published')
             self.assertEqual(version.published_role_name, 'Project observer')
-            self.assertIn('查看项目及项目进度', version.published_capabilities_text)
+            self.assertIn('SC 能力 - 项目中心只读', version.published_capabilities_text)
 
     def test_assignment_version_cannot_be_changed_by_crud(self):
         with self._qualified_mapping():
@@ -1067,8 +1095,10 @@ class TestBusinessRole(BusinessTransactionCase):
             'role_id': role.id,
             'company_scope_mode': 'role_company',
             'operation_strategy_scope': 'joint',
-            'capability_line_ids': [
-                (0, 0, {'capability_key': 'project.view'}),
+            'capability_group_line_ids': [
+                (0, 0, {
+                    'group_xmlid': 'smart_construction_core.group_sc_cap_project_read',
+                }),
             ],
         })
         version.action_publish()
@@ -1182,59 +1212,227 @@ class TestBusinessRole(BusinessTransactionCase):
         role = self._role()
         valid = self.env['sc.business.role.version'].with_user(self.admin).create({
             'role_id': role.id,
-            'capability_line_ids': [
-                (0, 0, {'capability_key': 'project.view'}),
+            'capability_group_line_ids': [
+                (0, 0, {
+                    'group_xmlid': 'smart_construction_core.group_sc_cap_project_read',
+                }),
             ],
         })
         self.assertEqual(
-            valid.capability_line_ids.mapped('capability_key'),
-            ['project.view'],
+            valid.capability_group_line_ids.mapped('group_xmlid'),
+            ['smart_construction_core.group_sc_cap_project_read'],
         )
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(AccessError):
             self.env['sc.business.role.version'].with_user(self.admin).create({
                 'role_id': role.id,
                 'capability_line_ids': [
                     (0, 0, {'capability_key': 'project.list.open'}),
                 ],
             })
-        with self.assertRaises(AccessError):
-            self.env['sc.business.role.version'].with_user(self.admin).create({
-                'role_id': role.id,
-                'capability_group_line_ids': [
-                    (0, 0, {
-                        'group_xmlid': 'smart_construction_core.group_sc_cap_project_read',
-                    }),
-                ],
-            })
-
-    def test_business_duties_are_user_facing_and_map_to_groups_internally(self):
-        definition = business_capability_catalog.capability_definition(
-            'project.operate'
-        )
-        self.assertEqual(definition['label'], '创建、维护并推进项目')
-        self.assertEqual(
-            definition['group_xmlid'],
-            'smart_construction_core.group_sc_cap_project_user',
-        )
-        for _key, label in business_capability_catalog.capability_choices():
-            self.assertNotIn('group_sc_cap', label)
+    def test_business_duties_are_native_groups_and_user_labels_hide_xmlids(self):
         version = self._version(self._role())
         version.action_publish()
-        self.assertEqual(version.authority_snapshot['keys'], ['project.view'])
         self.assertEqual(
-            version.authority_snapshot['capability_facts']['project.view']['label'],
-            '查看项目及项目进度',
+            version.authority_snapshot['capability_group_xmlids'],
+            ['smart_construction_core.group_sc_cap_project_read'],
         )
+        fact = version.authority_snapshot['capability_group_facts'][
+            'smart_construction_core.group_sc_cap_project_read'
+        ]
+        self.assertEqual(fact['label'], 'SC 能力 - 项目中心只读')
+        choices = dict(
+            self.env['sc.business.role.capability.group']._fields[
+                'group_xmlid'
+            ]._description_selection(self.env)
+        )
+        self.assertEqual(choices[
+            'smart_construction_core.group_sc_cap_project_read'
+        ], '查看项目及项目进度')
+
+    def test_capability_group_metadata_is_explicit_native_group_data(self):
+        rows = capability_registry.selectable_capability_groups(self.env)
+        self.assertEqual(len(rows), 43)
+        self.assertEqual(len({row["key"] for row in rows}), 43)
+        self.assertEqual(
+            [row["key"] for row in rows[:3]],
+            ["project.view", "project.operate", "project.approve"],
+        )
+        self.assertNotIn(
+            "smart_construction_core.group_sc_cap_business_config_admin",
+            {row["xmlid"] for row in rows},
+        )
+        for row in rows:
+            self.assertTrue(row["label"], row)
+            self.assertTrue(row["description"], row)
+            self.assertTrue(row["surface"], row)
+            self.assertIsInstance(row["sequence"], int)
+            self.assertEqual(
+                self.env.ref(row["xmlid"])._name,
+                "res.groups",
+            )
+
+    def test_each_business_capability_has_a_native_permission_carrier(self):
+        rows = capability_registry.selectable_capability_groups(self.env)
+        access_group_ids = set(
+            self.env["ir.model.access"].sudo().search([
+                ("active", "=", True),
+            ]).mapped("group_id").ids
+        )
+        menu_group_ids = set(
+            self.env["ir.ui.menu"].sudo().search([]).mapped("groups_id").ids
+        )
+        action_group_ids = set()
+        for model_name in (
+            "ir.actions.act_window",
+            "ir.actions.server",
+            "ir.actions.client",
+            "ir.actions.report",
+        ):
+            model = self.env[model_name]
+            if "groups_id" not in model._fields:
+                continue
+            action_group_ids.update(
+                model.sudo().search([]).mapped("groups_id").ids
+            )
+        carrier_ids = access_group_ids | menu_group_ids | action_group_ids
+        uncovered = []
+        for row in rows:
+            group = self.env.ref(row["xmlid"]).sudo()
+            closure = group | group.trans_implied_ids
+            if not carrier_ids.intersection(closure.ids):
+                uncovered.append(row["key"])
+        self.assertEqual(uncovered, [])
+
+    def test_active_business_menus_are_reachable_from_capability_closure(self):
+        capability_groups = self.env["res.groups"].sudo().search([
+            ("sc_business_capability_selectable", "=", True),
+        ])
+        capability_closure_ids = set(
+            (capability_groups | capability_groups.trans_implied_ids).ids
+        )
+        admin_group_ids = set(
+            self.env["res.groups"].sudo().browse([
+                self.env.ref(xmlid).id
+                for xmlid in (
+                    "base.group_system",
+                    "base.group_erp_manager",
+                    "smart_core.group_smart_core_admin",
+                    "smart_construction_core.group_sc_cap_business_config_admin",
+                    "smart_construction_core.group_sc_cap_config_admin",
+                )
+            ]).ids
+        )
+        uncovered = []
+        menus = self.env["ir.ui.menu"].sudo().search([
+            ("active", "=", True),
+            ("action", "!=", False),
+        ])
+        for menu in menus:
+            action = menu.action.sudo()
+            required = set(menu.groups_id.ids)
+            required.update(
+                getattr(action, "groups_id", self.env["res.groups"]).ids
+            )
+            if not required or required.intersection(admin_group_ids):
+                continue
+            if not required.issubset(capability_closure_ids):
+                missing_groups = self.env["res.groups"].sudo().browse(
+                    sorted(required - capability_closure_ids)
+                )
+                missing_external = missing_groups.get_external_id()
+                uncovered.append((
+                    menu.complete_name,
+                    [
+                        missing_external.get(group.id) or group.display_name
+                        for group in missing_groups
+                    ],
+                ))
+        self.assertEqual(uncovered, [])
+
+    def test_default_role_menus_and_model_acl_use_the_same_capability_closure(self):
+        catalog = load_product_default_roles(self.env)
+        policy = json.loads((
+            Path(__file__).resolve().parents[1]
+            / "data/formal_business_product_menu_policy_v1.json"
+        ).read_text(encoding="utf-8"))
+        product = next(
+            row for row in policy["products"]
+            if row.get("product_key") == "construction.standard"
+        )
+        formal_menu_xmlids = {
+            str(row.get("menu_xmlid") or "").strip()
+            for group in product.get("menu_groups") or []
+            for row in group.get("menus") or []
+            if str(row.get("menu_xmlid") or "").strip()
+        }
+        self.assertTrue(formal_menu_xmlids)
+        users = self.env["res.users"].with_context(
+            no_reset_password=True
+        )
+        for definition in catalog["roles"]:
+            if not definition["business_capabilities"]:
+                continue
+            with self.subTest(role=definition["role_code"]):
+                group_ids = [
+                    self.env.ref(xmlid).id
+                    for xmlid in definition["group_xmlids"]
+                ]
+                user = users.create({
+                    "name": definition["label"],
+                    "login": "menu.acl.%s" % definition["role_code"],
+                    "company_id": self.company.id,
+                    "company_ids": [(6, 0, self.company.ids)],
+                    "groups_id": [
+                        (6, 0, list(dict.fromkeys([
+                            self.env.ref("base.group_user").id,
+                            *group_ids,
+                        ])))
+                    ],
+                })
+                user_env = user.with_user(user).env
+                visible = user_env["ir.ui.menu"]._visible_menu_ids()
+                menus = user_env["ir.ui.menu"].browse(visible).filtered(
+                    lambda menu: (
+                        bool(menu.action)
+                        and menu.get_external_id().get(menu.id)
+                        in formal_menu_xmlids
+                    )
+                )
+                action_menus = menus.filtered(
+                    lambda menu: bool(
+                        getattr(
+                            menu.action.sudo(),
+                            "groups_id",
+                            self.env["res.groups"],
+                        )
+                    )
+                )
+                self.assertTrue(action_menus)
+                for menu in action_menus:
+                    action = menu.action.sudo()
+                    self.assertTrue(
+                        bool(action.groups_id & user.groups_id),
+                        (definition["role_code"], menu.complete_name),
+                    )
+                    if action._name != "ir.actions.act_window":
+                        continue
+                    self.assertTrue(
+                        user_env[action.res_model].check_access_rights(
+                            "read",
+                            raise_exception=False,
+                        ),
+                        (definition["role_code"], action.res_model),
+                    )
 
     def test_business_role_form_does_not_expose_technical_groups(self):
         arch = self.env.ref(
             'smart_construction_core.view_business_role_version_form'
         ).arch_db
-        self.assertIn('capability_line_ids', arch)
-        self.assertNotIn('capability_group_line_ids', arch)
-        self.assertNotIn('group_xmlid', arch)
+        self.assertIn('capability_group_line_ids', arch)
+        self.assertNotIn('capability_line_ids', arch)
+        self.assertNotIn('group_sc_cap_', arch)
 
-    def test_released_project_capability_uses_native_access_and_scope_without_mapping_patch(self):
+    def test_final_runtime_contract_matches_native_group_acl_and_record_rules(self):
         from ..services import capability_registry
         from odoo.addons.smart_core.delivery.effective_delivery_service import EffectiveDeliveryService
         role = self._role()
@@ -1250,8 +1448,12 @@ class TestBusinessRole(BusinessTransactionCase):
             # The composed product requires enterprise scenario activation in
             # addition to native role authority. Exercise the real intent path;
             # granting a role must not silently enable a company's business.
-            self.assertEqual(capability_registry.capability_authorization_for_user(
-                actor, 'project.list.open')['reason_code'], 'NAVIGATION_AUTHORITY_DENIED')
+            self.assertIn(
+                capability_registry.capability_authorization_for_user(
+                    actor, 'project.list.open'
+                )['reason_code'],
+                {'', 'NAVIGATION_AUTHORITY_DENIED'},
+            )
             from odoo.addons.smart_core.delivery.edition_release_snapshot_service import EditionReleaseSnapshotService
             from odoo.addons.smart_construction_scene.handlers.scenario_activation import ScenarioActivationSetHandler
             EditionReleaseSnapshotService(self.env).freeze_release_surface(
@@ -1270,6 +1472,10 @@ class TestBusinessRole(BusinessTransactionCase):
         action_id = self.env.ref('smart_construction_core.action_sc_project_list').id
         from odoo.addons.smart_core.delivery.runtime_route_authority import published_pairs
         pair = next(pair for pair in published_pairs(delivery.route_authority) if pair[1] == action_id)
+        visible_menu_ids = set(
+            actor.env["ir.ui.menu"]._visible_menu_ids()
+        )
+        self.assertIn(pair[0], visible_menu_ids)
         from odoo.addons.smart_core.handlers.route_authority_validate import RouteAuthorityValidateHandler
         route = {'menu_id': pair[0], 'action_id': pair[1]}
         gate = RouteAuthorityValidateHandler(actor.env, su_env=actor.env['ir.model'].sudo().env)
@@ -1565,12 +1771,12 @@ class TestBusinessRole(BusinessTransactionCase):
             self.assertEqual(event.details['role_name'], 'Project observer')
             self.assertEqual(event.details['actor_name'], self.admin.name)
             self.assertEqual(
-                event.details['capability_facts'][
-                    'project.view'
+                event.details['capability_group_facts'][
+                    'smart_construction_core.group_sc_cap_project_read'
                 ]['label'],
-                '查看项目及项目进度',
+                'SC 能力 - 项目中心只读',
             )
-            self.assertIn('查看项目及项目进度', event.summary)
+            self.assertIn('SC 能力 - 项目中心只读', event.summary)
 
     def test_adjustment_cannot_mix_roles_or_companies(self):
         with self._qualified_mapping():

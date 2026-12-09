@@ -10,7 +10,6 @@ from .locked_menu_policy_contract import (
     role_catalog,
     role_catalog_resolution,
 )
-from . import business_capability_catalog
 
 
 SOURCE_KIND = "product_default"
@@ -48,7 +47,11 @@ def _digest(payload: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _group_authority(env, group_xmlids: list[str]) -> tuple[list[str], list[str]]:
+def _group_authority(
+    env,
+    group_xmlids: list[str],
+    declared_capability_codes: list[str],
+) -> tuple[list[str], list[str], dict[str, dict[str, Any]]]:
     groups = env["res.groups"].sudo()
     for xmlid in group_xmlids:
         group = env.ref(xmlid, raise_if_not_found=False)
@@ -57,18 +60,56 @@ def _group_authority(env, group_xmlids: list[str]) -> tuple[list[str], list[str]
         groups |= group
     closure = groups | groups.trans_implied_ids
     external = closure.get_external_id()
+    capability_groups = closure.filtered(
+        "sc_business_capability_selectable"
+    )
+    actual_codes = {
+        str(group.sc_business_capability_code or "").strip(): group
+        for group in capability_groups
+        if str(group.sc_business_capability_code or "").strip()
+    }
+    declared_codes = set(declared_capability_codes)
+    missing_codes = sorted(declared_codes - set(actual_codes))
+    undeclared_codes = sorted(set(actual_codes) - declared_codes)
+    if missing_codes or undeclared_codes:
+        raise ValueError(
+            "PRODUCT_DEFAULT_ROLE_CAPABILITY_CLOSURE_MISMATCH:"
+            "missing=%s:undeclared=%s"
+            % (",".join(missing_codes), ",".join(undeclared_codes))
+        )
+    missing_xmlids = sorted(
+        group.sc_business_capability_code
+        for group in capability_groups
+        if not external.get(group.id)
+    )
+    if missing_xmlids:
+        raise ValueError(
+            "PRODUCT_DEFAULT_ROLE_CAPABILITY_XMLID_MISSING:%s"
+            % ",".join(missing_xmlids)
+        )
+    capability_ids = set(capability_groups.ids)
     capability_group_xmlids = sorted(
         xmlid
-        for xmlid in external.values()
-        if xmlid and ".group_sc_cap_" in xmlid
+        for group_id, xmlid in external.items()
+        if xmlid and group_id in capability_ids
     )
     identity_group_xmlids = sorted(
         xmlid
         for group in groups
         for xmlid in [external.get(group.id)]
-        if xmlid and ".group_sc_cap_" not in xmlid
+        if xmlid and not group.sc_business_capability_selectable
     )
-    return identity_group_xmlids, capability_group_xmlids
+    capability_facts = {
+        code: {
+            "group_xmlid": external.get(group.id),
+            "label": group.sc_business_capability_label or group.name,
+            "description": group.sc_business_capability_description or "",
+            "surface": group.sc_business_capability_surface or "",
+            "sequence": group.sc_business_capability_sequence,
+        }
+        for code, group in sorted(actual_codes.items())
+    }
+    return identity_group_xmlids, capability_group_xmlids, capability_facts
 
 
 def load_product_default_roles(env=None) -> dict[str, Any]:
@@ -101,43 +142,27 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
             raise ValueError("PRODUCT_DEFAULT_ROLE_GROUPS_MISSING: %s" % code)
         if env is None:
             raise ValueError("PRODUCT_DEFAULT_ROLE_ENV_REQUIRED: %s" % code)
-        identity_group_xmlids, capability_group_xmlids = _group_authority(env, group_xmlids)
         business_capabilities = sorted(set(
             _text(value)
             for value in row.get("business_capabilities") or []
             if _text(value)
         ))
-        unknown_capabilities = [
-            key for key in business_capabilities
-            if not business_capability_catalog.capability_definition(key)
-        ]
-        if unknown_capabilities:
-            raise ValueError(
-                "PRODUCT_DEFAULT_ROLE_CAPABILITY_UNKNOWN: %s:%s"
-                % (code, ",".join(unknown_capabilities))
-            )
-        business_group_xmlids = business_capability_catalog.group_xmlids(
-            business_capabilities
+        (
+            identity_group_xmlids,
+            capability_group_xmlids,
+            capability_facts,
+        ) = _group_authority(
+            env,
+            group_xmlids,
+            business_capabilities,
         )
-        root_groups = resolve_product_default_groups(env, {
+        # Native res.groups are the sole authorization source. The contract
+        # may still carry presentation-only business-capability keys, but they
+        # never produce or validate a permission mapping.
+        resolve_product_default_groups(env, {
             "role_code": code,
             "group_xmlids": group_xmlids,
         })
-        closure_groups = root_groups | root_groups.trans_implied_ids
-        closure_xmlids = {
-            xmlid
-            for group_id, xmlid in closure_groups.get_external_id().items()
-            if xmlid
-        }
-        missing_business_groups = [
-            xmlid for xmlid in business_group_xmlids
-            if xmlid not in closure_xmlids
-        ]
-        if missing_business_groups:
-            raise ValueError(
-                "PRODUCT_DEFAULT_ROLE_CAPABILITY_GROUP_MISSING: %s:%s"
-                % (code, ",".join(missing_business_groups))
-            )
         role_meta = metadata.get(code) if isinstance(metadata.get(code), dict) else {}
         payload = {
             "role_code": code,
@@ -149,7 +174,7 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
             "identity_group_xmlids": identity_group_xmlids,
             "capability_group_xmlids": capability_group_xmlids,
             "business_capabilities": business_capabilities,
-            "business_group_xmlids": business_group_xmlids,
+            "capability_facts": capability_facts,
             "company_scope_mode": _text(row.get("company_scope_mode")) or "authorized_companies",
             "operation_strategy_scope": _text(row.get("operation_strategy_scope")) or "all",
             "authority_snapshot_schema_version": AUTHORITY_SNAPSHOT_SCHEMA_VERSION,
@@ -202,10 +227,9 @@ def product_default_authority_snapshot(env, role: dict[str, Any]) -> dict[str, A
         capability_groups |= group
     roots = identity_groups | capability_groups
     closure = roots | roots.trans_implied_ids
-    capability_facts = {
-        key: business_capability_catalog.business_fact(key)
-        for key in role.get("business_capabilities") or []
-        if business_capability_catalog.business_fact(key)
+    group_facts = {
+        xmlid: {"label": str(env.ref(xmlid).name or xmlid)}
+        for xmlid in role.get("capability_group_xmlids") or []
     }
     access = env["ir.model.access"].sudo().with_context(active_test=False).search([
         ("active", "=", True),
@@ -223,12 +247,14 @@ def product_default_authority_snapshot(env, role: dict[str, Any]) -> dict[str, A
         "identity_group_xmlids": list(role.get("identity_group_xmlids") or []),
         "capability_group_xmlids": list(role.get("capability_group_xmlids") or []),
         "business_capabilities": list(role.get("business_capabilities") or []),
-        "business_group_xmlids": list(role.get("business_group_xmlids") or []),
         "company_scope_mode": role.get("company_scope_mode") or "authorized_companies",
         "operation_strategy_scope": role.get("operation_strategy_scope") or "all",
         "roots": sorted(roots.ids),
-        "keys": sorted(role.get("business_capabilities") or []),
-        "capability_facts": capability_facts,
+        "business_capability_facts": {
+            code: dict(fact)
+            for code, fact in (role.get("capability_facts") or {}).items()
+        },
+        "capability_group_facts": group_facts,
         "acl": [
             [
                 row.id,

@@ -1,0 +1,351 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <data noupdate="0">
+        <!-- Business metadata for native res.groups. Authorization stays on
+             the group, its implied closure, ACL, record rules, actions and menus. -->
+        <record id="group_sc_cap_project_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">project.view</field>
+            <field name="sc_business_capability_label">查看项目及项目进度</field>
+            <field name="sc_business_capability_description">查看项目及项目进度</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">10</field>
+        </record>
+        <record id="group_sc_cap_project_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">project.operate</field>
+            <field name="sc_business_capability_label">创建、维护并推进项目</field>
+            <field name="sc_business_capability_description">创建、维护并推进项目</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">11</field>
+        </record>
+        <record id="group_sc_cap_project_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">project.approve</field>
+            <field name="sc_business_capability_label">审批项目业务</field>
+            <field name="sc_business_capability_description">审批项目业务</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">12</field>
+        </record>
+        <record id="group_sc_cap_contract_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">contract.view</field>
+            <field name="sc_business_capability_label">查看合同及合同执行</field>
+            <field name="sc_business_capability_description">查看合同及合同执行</field>
+            <field name="sc_business_capability_surface">合同中心</field>
+            <field name="sc_business_capability_sequence">20</field>
+        </record>
+        <record id="group_sc_cap_contract_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">contract.operate</field>
+            <field name="sc_business_capability_label">创建、修改并提交合同</field>
+            <field name="sc_business_capability_description">创建、修改并提交合同</field>
+            <field name="sc_business_capability_surface">合同中心</field>
+            <field name="sc_business_capability_sequence">21</field>
+        </record>
+        <record id="group_sc_cap_contract_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">contract.approve</field>
+            <field name="sc_business_capability_label">审批合同业务</field>
+            <field name="sc_business_capability_description">审批合同业务</field>
+            <field name="sc_business_capability_surface">合同中心</field>
+            <field name="sc_business_capability_sequence">22</field>
+        </record>
+        <record id="group_sc_cap_cost_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">cost.view</field>
+            <field name="sc_business_capability_label">查看成本台账及分析</field>
+            <field name="sc_business_capability_description">查看成本台账及分析</field>
+            <field name="sc_business_capability_surface">成本中心</field>
+            <field name="sc_business_capability_sequence">30</field>
+        </record>
+        <record id="group_sc_cap_cost_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">cost.operate</field>
+            <field name="sc_business_capability_label">维护预算、清单和成本业务</field>
+            <field name="sc_business_capability_description">维护预算、清单和成本业务</field>
+            <field name="sc_business_capability_surface">成本中心</field>
+            <field name="sc_business_capability_sequence">31</field>
+        </record>
+        <record id="group_sc_cap_cost_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">cost.approve</field>
+            <field name="sc_business_capability_label">审批成本业务</field>
+            <field name="sc_business_capability_description">审批成本业务</field>
+            <field name="sc_business_capability_surface">成本中心</field>
+            <field name="sc_business_capability_sequence">32</field>
+        </record>
+        <record id="group_sc_cap_finance_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">finance.view</field>
+            <field name="sc_business_capability_label">查看付款及资金业务</field>
+            <field name="sc_business_capability_description">查看付款及资金业务</field>
+            <field name="sc_business_capability_surface">财务中心</field>
+            <field name="sc_business_capability_sequence">40</field>
+        </record>
+        <record id="group_sc_cap_finance_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">finance.operate</field>
+            <field name="sc_business_capability_label">办理付款及资金业务</field>
+            <field name="sc_business_capability_description">办理付款及资金业务</field>
+            <field name="sc_business_capability_surface">财务中心</field>
+            <field name="sc_business_capability_sequence">41</field>
+        </record>
+        <record id="group_sc_cap_finance_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">finance.approve</field>
+            <field name="sc_business_capability_label">审批付款及资金业务</field>
+            <field name="sc_business_capability_description">审批付款及资金业务</field>
+            <field name="sc_business_capability_surface">财务中心</field>
+            <field name="sc_business_capability_sequence">42</field>
+        </record>
+        <record id="group_sc_cap_accounting_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">accounting.view</field>
+            <field name="sc_business_capability_label">查看会计账务</field>
+            <field name="sc_business_capability_description">查看会计账务</field>
+            <field name="sc_business_capability_surface">会计账务中心</field>
+            <field name="sc_business_capability_sequence">50</field>
+        </record>
+        <record id="group_sc_cap_accounting_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">accounting.operate</field>
+            <field name="sc_business_capability_label">办理会计账务</field>
+            <field name="sc_business_capability_description">办理会计账务</field>
+            <field name="sc_business_capability_surface">会计账务中心</field>
+            <field name="sc_business_capability_sequence">51</field>
+        </record>
+        <record id="group_sc_cap_accounting_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">accounting.manage</field>
+            <field name="sc_business_capability_label">管理会计账务</field>
+            <field name="sc_business_capability_description">管理会计账务</field>
+            <field name="sc_business_capability_surface">会计账务中心</field>
+            <field name="sc_business_capability_sequence">52</field>
+        </record>
+        <record id="group_sc_cap_settlement_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">settlement.view</field>
+            <field name="sc_business_capability_label">查看结算业务</field>
+            <field name="sc_business_capability_description">查看结算业务</field>
+            <field name="sc_business_capability_surface">财务中心</field>
+            <field name="sc_business_capability_sequence">60</field>
+        </record>
+        <record id="group_sc_cap_settlement_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">settlement.operate</field>
+            <field name="sc_business_capability_label">办理结算业务</field>
+            <field name="sc_business_capability_description">办理结算业务</field>
+            <field name="sc_business_capability_surface">财务中心</field>
+            <field name="sc_business_capability_sequence">61</field>
+        </record>
+        <record id="group_sc_cap_settlement_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">settlement.approve</field>
+            <field name="sc_business_capability_label">审批结算业务</field>
+            <field name="sc_business_capability_description">审批结算业务</field>
+            <field name="sc_business_capability_surface">财务中心</field>
+            <field name="sc_business_capability_sequence">62</field>
+        </record>
+        <record id="group_sc_cap_material_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">material.view</field>
+            <field name="sc_business_capability_label">查看物资业务</field>
+            <field name="sc_business_capability_description">查看物资业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">70</field>
+        </record>
+        <record id="group_sc_cap_material_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">material.operate</field>
+            <field name="sc_business_capability_label">办理物资出入库及现场业务</field>
+            <field name="sc_business_capability_description">办理物资出入库及现场业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">71</field>
+        </record>
+        <record id="group_sc_cap_material_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">material.approve</field>
+            <field name="sc_business_capability_label">审批物资业务</field>
+            <field name="sc_business_capability_description">审批物资业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">72</field>
+        </record>
+        <record id="group_sc_cap_purchase_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">purchase.view</field>
+            <field name="sc_business_capability_label">查看采购业务</field>
+            <field name="sc_business_capability_description">查看采购业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">80</field>
+        </record>
+        <record id="group_sc_cap_purchase_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">purchase.operate</field>
+            <field name="sc_business_capability_label">办理采购业务</field>
+            <field name="sc_business_capability_description">办理采购业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">81</field>
+        </record>
+        <record id="group_sc_cap_purchase_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">purchase.approve</field>
+            <field name="sc_business_capability_label">审批采购业务</field>
+            <field name="sc_business_capability_description">审批采购业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">82</field>
+        </record>
+        <record id="group_sc_cap_labor_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">labor.view</field>
+            <field name="sc_business_capability_label">查看劳务业务</field>
+            <field name="sc_business_capability_description">查看劳务业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">90</field>
+        </record>
+        <record id="group_sc_cap_labor_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">labor.operate</field>
+            <field name="sc_business_capability_label">办理劳务业务</field>
+            <field name="sc_business_capability_description">办理劳务业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">91</field>
+        </record>
+        <record id="group_sc_cap_labor_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">labor.approve</field>
+            <field name="sc_business_capability_label">审批劳务业务</field>
+            <field name="sc_business_capability_description">审批劳务业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">92</field>
+        </record>
+        <record id="group_sc_cap_subcontract_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">subcontract.view</field>
+            <field name="sc_business_capability_label">查看分包业务</field>
+            <field name="sc_business_capability_description">查看分包业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">100</field>
+        </record>
+        <record id="group_sc_cap_subcontract_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">subcontract.operate</field>
+            <field name="sc_business_capability_label">办理分包业务</field>
+            <field name="sc_business_capability_description">办理分包业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">101</field>
+        </record>
+        <record id="group_sc_cap_subcontract_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">subcontract.approve</field>
+            <field name="sc_business_capability_label">审批分包业务</field>
+            <field name="sc_business_capability_description">审批分包业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">102</field>
+        </record>
+        <record id="group_sc_cap_equipment_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">equipment.view</field>
+            <field name="sc_business_capability_label">查看机械设备业务</field>
+            <field name="sc_business_capability_description">查看机械设备业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">110</field>
+        </record>
+        <record id="group_sc_cap_equipment_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">equipment.operate</field>
+            <field name="sc_business_capability_label">办理机械设备业务</field>
+            <field name="sc_business_capability_description">办理机械设备业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">111</field>
+        </record>
+        <record id="group_sc_cap_equipment_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">equipment.approve</field>
+            <field name="sc_business_capability_label">审批机械设备业务</field>
+            <field name="sc_business_capability_description">审批机械设备业务</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">112</field>
+        </record>
+        <record id="group_sc_cap_quality_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">quality.inspect</field>
+            <field name="sc_business_capability_label">查看质量问题</field>
+            <field name="sc_business_capability_description">查看质量问题</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">120</field>
+        </record>
+        <record id="group_sc_cap_quality_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">quality.rectify</field>
+            <field name="sc_business_capability_label">登记、整改并复验质量问题</field>
+            <field name="sc_business_capability_description">登记、整改并复验质量问题</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">121</field>
+        </record>
+        <record id="group_sc_cap_quality_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">quality.approve</field>
+            <field name="sc_business_capability_label">审批质量业务</field>
+            <field name="sc_business_capability_description">审批质量业务</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">122</field>
+        </record>
+        <record id="group_sc_cap_safety_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">safety.inspect</field>
+            <field name="sc_business_capability_label">查看安全问题</field>
+            <field name="sc_business_capability_description">查看安全问题</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">130</field>
+        </record>
+        <record id="group_sc_cap_safety_user" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">safety.rectify</field>
+            <field name="sc_business_capability_label">登记、整改并复验安全问题</field>
+            <field name="sc_business_capability_description">登记、整改并复验安全问题</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">131</field>
+        </record>
+        <record id="group_sc_cap_safety_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">safety.approve</field>
+            <field name="sc_business_capability_label">审批安全业务</field>
+            <field name="sc_business_capability_description">审批安全业务</field>
+            <field name="sc_business_capability_surface">项目中心</field>
+            <field name="sc_business_capability_sequence">132</field>
+        </record>
+        <record id="group_sc_cap_data_read" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">data.view</field>
+            <field name="sc_business_capability_label">查看企业业务数据</field>
+            <field name="sc_business_capability_description">查看企业业务数据</field>
+            <field name="sc_business_capability_surface">报表中心</field>
+            <field name="sc_business_capability_sequence">140</field>
+        </record>
+        <record id="group_sc_cap_contact_manager" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">partner.manage</field>
+            <field name="sc_business_capability_label">维护客户与供应商资料</field>
+            <field name="sc_business_capability_description">维护客户与供应商资料</field>
+            <field name="sc_business_capability_surface">供应链与资源中心</field>
+            <field name="sc_business_capability_sequence">150</field>
+        </record>
+        <record id="group_sc_cap_business_initiator" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">business.initiate</field>
+            <field name="sc_business_capability_label">发起业务流程</field>
+            <field name="sc_business_capability_description">发起业务流程</field>
+            <field name="sc_business_capability_surface">工作台</field>
+            <field name="sc_business_capability_sequence">160</field>
+        </record>
+        <record id="group_sc_cap_executive_approver" model="res.groups">
+            <field name="sc_business_capability_selectable" eval="True"/>
+            <field name="sc_business_capability_code">business.executive_approve</field>
+            <field name="sc_business_capability_label">管理层业务审批</field>
+            <field name="sc_business_capability_description">管理层业务审批</field>
+            <field name="sc_business_capability_surface">工作台</field>
+            <field name="sc_business_capability_sequence">161</field>
+        </record>
+    </data>
+</odoo>

@@ -119,7 +119,8 @@
             <field name="name">SC 能力 - 物资中心审批</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
-                ref('smart_construction_core.group_sc_cap_material_user')
+                ref('smart_construction_core.group_sc_cap_material_user'),
+                ref('stock.group_stock_manager')
             ])]"/>
         </record>
 
@@ -273,7 +274,8 @@
             <field name="name">SC 能力 - 采购中心审批</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
-                ref('smart_construction_core.group_sc_cap_purchase_user')
+                ref('smart_construction_core.group_sc_cap_purchase_user'),
+                ref('purchase.group_purchase_manager')
             ])]"/>
         </record>
 

@@ -5,12 +5,15 @@ import unittest
 from pathlib import Path
 
 from scripts.verify.role_capability_group_authority_guard import (
+    capability_metadata_violations,
     group_graph,
     manifest_menu_parity_violations,
     manifest_group_xml_paths,
+    python_permission_directory_violations,
     reference_order_violations,
     replay_drift_violations,
     retired_authorization_violations,
+    role_permission_carrier_violations,
     violations,
 )
 
@@ -91,6 +94,15 @@ class RoleCapabilityGroupAuthorityGuardTest(unittest.TestCase):
 
     def test_repository_authorization_has_no_retired_entry_visibility_reference(self):
         self.assertEqual(retired_authorization_violations(), [])
+
+    def test_repository_has_no_python_capability_permission_directory(self):
+        self.assertEqual(python_permission_directory_violations(), [])
+
+    def test_repository_business_capability_metadata_is_complete(self):
+        self.assertEqual(capability_metadata_violations(), [])
+
+    def test_repository_permission_carriers_do_not_use_role_groups(self):
+        self.assertEqual(role_permission_carrier_violations(), [])
 
     def test_repository_group_references_respect_data_load_order(self):
         self.assertEqual(reference_order_violations(manifest_group_xml_paths()), [])

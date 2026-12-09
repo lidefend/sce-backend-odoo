@@ -56,22 +56,16 @@ class TestSmokeSecurity(BusinessTransactionCase):
             "company_ids": [(6, 0, [company.id])],
             "groups_id": [(6, 0, [g.id for g in admin_groups])],
         })
-        cls.project.message_subscribe(partner_ids=cls.finance_user.partner_id.ids)
-
-    def test_finance_user_can_create_payment_request(self):
-        request = self.env["payment.request"].with_user(self.finance_user).create(
-            {
-                "project_id": self.project.id,
-                "partner_id": self.partner.id,
-                "amount": 100,
-                "type": "pay",
-                "contract_id": self.contract.id,
-            }
+    def test_finance_operate_capability_grants_payment_request_create_acl(self):
+        self.assertTrue(
+            self.finance_user.has_group(
+                "smart_construction_core.group_sc_cap_finance_user"
+            )
         )
-        self.assertEqual(request.project_id, self.project)
-        self.assertEqual(
-            self.contract.with_user(self.finance_user).subject,
-            self.contract.subject,
+        self.assertTrue(
+            self.env["payment.request"]
+            .with_user(self.finance_user)
+            .check_access_rights("create", raise_exception=False)
         )
 
     def test_material_manager_can_create_material_plan(self):

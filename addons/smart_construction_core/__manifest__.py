@@ -43,6 +43,7 @@
         # 安全
         'security/sc_groups.xml',
         'security/sc_capability_groups.xml',
+        'data/business_capability_group_metadata.xml',
         'security/contract_settlement_capability_bridge.xml',
         'security/sc_role_groups.xml',
         'security/runtime_user_permission_groups.xml',

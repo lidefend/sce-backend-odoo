@@ -594,28 +594,9 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         self.assertNotIn("_menu_visible", matrix_service)
         self.assertNotIn("_menu_visible", portal_service)
 
-    def test_all_product_pages_belong_to_declared_business_surfaces(self):
-        from ..services import business_capability_catalog
-
-        policy = json.loads((
+    def test_role_permission_binding_has_no_python_capability_directory(self):
+        catalog = (
             Path(__file__).resolve().parents[1]
-            / "data/formal_business_product_menu_policy_v1.json"
-        ).read_text(encoding="utf-8"))
-        surfaces = {
-            row["key"]: row
-            for row in business_capability_catalog.business_surfaces()
-        }
-        self.assertEqual(len(surfaces), 11)
-        for product in policy.get("products") or []:
-            for group in product.get("menu_groups") or []:
-                label = str(
-                    group.get("group_label")
-                    or group.get("label")
-                    or ""
-                ).strip()
-                self.assertTrue(
-                    business_capability_catalog.surface_key_for_label(label),
-                    f"unmapped product page group: {label}",
-                )
-        for row in business_capability_catalog.capability_rows():
-            self.assertIn(row["surface_key"], surfaces, row["key"])
+            / "services/business_capability_catalog.py"
+        )
+        self.assertFalse(catalog.exists())

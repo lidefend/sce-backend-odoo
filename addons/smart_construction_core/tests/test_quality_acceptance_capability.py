@@ -18,7 +18,7 @@ class TestQualityAcceptanceCapability(TransactionCase):
                         [
                             self.env.ref("base.group_user").id,
                             self.env.ref(
-                                "smart_construction_core.group_sc_cap_project_user"
+                                "smart_construction_core.group_sc_cap_quality_user"
                             ).id,
                         ],
                     )
@@ -29,6 +29,7 @@ class TestQualityAcceptanceCapability(TransactionCase):
     def test_quality_acceptance_is_not_quality_issue_and_uses_advisories(self):
         operator = self._operator()
         project = self.env["project.project"].create({"name": "质量验收测试项目"})
+        project.user_id = operator
         acceptance = self.env["sc.quality.acceptance"].with_user(operator).create(
             {
                 "project_id": project.id,

@@ -20,8 +20,18 @@ class TestCostProcessingFeedback(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        groups = cls.env.ref('base.group_user') | cls.env.ref(
-            'smart_construction_core.group_sc_cap_project_manager')
+        groups = (
+            cls.env.ref('base.group_user')
+            | cls.env.ref(
+                'smart_construction_core.group_sc_cap_project_manager'
+            )
+            | cls.env.ref(
+                'smart_construction_core.group_sc_cap_equipment_user'
+            )
+            | cls.env.ref(
+                'smart_construction_core.group_sc_cap_subcontract_user'
+            )
+        )
         cls.operator = cls.env['res.users'].with_context(no_reset_password=True).create({
             'name': 'Cost feedback regression operator', 'login': 'cost_feedback_regression_operator',
             'company_id': cls.env.company.id, 'company_ids': [(6, 0, cls.env.company.ids)],

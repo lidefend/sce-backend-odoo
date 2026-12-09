@@ -28,15 +28,15 @@ class TestEquipmentUsageProduct(BusinessTransactionCase):
     def test_shift_confirmation_is_capability_governed_and_creates_one_cost_fact(self):
         project_reader = self._user(
             "equipment_shift_reader",
-            "smart_construction_core.group_sc_cap_project_read",
+            "smart_construction_core.group_sc_cap_equipment_read",
         )
         project_user = self._user(
             "equipment_shift_user",
-            "smart_construction_core.group_sc_cap_project_user",
+            "smart_construction_core.group_sc_cap_equipment_user",
         )
         project_manager = self._user(
             "equipment_shift_manager",
-            "smart_construction_core.group_sc_cap_project_manager",
+            "smart_construction_core.group_sc_cap_equipment_manager",
         )
         project = self.env["project.project"].create(
             {
@@ -108,5 +108,12 @@ class TestEquipmentUsageProduct(BusinessTransactionCase):
         self.assertEqual(menu.action, action)
         self.assertEqual(
             action.groups_id,
-            self.env.ref("smart_construction_core.group_sc_cap_project_read"),
+            self.env["res.groups"].browse([
+                self.env.ref(group_xmlid).id
+                for group_xmlid in (
+                    "smart_construction_core.group_sc_cap_equipment_read",
+                    "smart_construction_core.group_sc_cap_equipment_user",
+                    "smart_construction_core.group_sc_cap_equipment_manager",
+                )
+            ]),
         )

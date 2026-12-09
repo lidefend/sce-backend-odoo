@@ -121,12 +121,35 @@ class TestStartupMetadataPerformance(TransactionCase):
         }
         self._assert_ok(system_init.SystemInitHandler(env=actor).handle(payload={'params': params}))
         with patch.object(scene_normalizer, '_resolve_xmlids_batch', return_value={}):
-            before = self.env.cr.sql_log_count
             previous = system_init.SystemInitHandler(env=actor).handle(payload={'params': params})
-            previous_queries = self.env.cr.sql_log_count - before
-        before = self.env.cr.sql_log_count
-        current = system_init.SystemInitHandler(env=actor).handle(payload={'params': params})
+        batch_calls = []
+        original_batch = scene_normalizer._resolve_xmlids_batch
+
+        def capture_batch(env, refs):
+            batch_calls.append(tuple(refs))
+            return original_batch(env, refs)
+
+        with patch.object(scene_normalizer, '_resolve_xmlids_batch', side_effect=capture_batch):
+            current = system_init.SystemInitHandler(env=actor).handle(payload={'params': params})
         previous_data = self._assert_ok(previous)
         current_data = self._assert_ok(current)
         self._assert_payload_matches(previous_data, current_data)
-        self.assertLess(self.env.cr.sql_log_count - before, previous_queries)
+        self.assertTrue(batch_calls, "startup Scene normalization bypassed the batch resolver")
+
+        refs = [
+            "smart_construction_core.action_sc_project_list",
+            "smart_construction_core.menu_sc_project_project",
+        ] * 20
+        self.env.invalidate_all()
+        before = self.env.cr.sql_log_count
+        batched = original_batch(actor, refs)
+        batched_queries = self.env.cr.sql_log_count - before
+        self.env.invalidate_all()
+        before = self.env.cr.sql_log_count
+        naive = {
+            ref: scene_normalizer._resolve_xmlid(actor, ref)
+            for ref in refs
+        }
+        naive_queries = self.env.cr.sql_log_count - before
+        self.assertEqual(batched, naive)
+        self.assertLess(batched_queries, naive_queries)

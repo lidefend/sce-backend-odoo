@@ -3,6 +3,7 @@ from lxml import etree
 
 from odoo.tests.common import TransactionCase, tagged
 
+from .business_case import native_contract_scene_key
 from odoo.addons.smart_core.core.form_structure_authority import (
     diagnose_structure_ownership,
     resolve_form_structure_governance,
@@ -155,6 +156,7 @@ class TestProjectInitiationNativeLowcode(TransactionCase):
             self.env, su_env=self.env["ir.model"].sudo().env
         ).handle({
             "op": "model", "model": model, "action_id": action.id,
+            "scene_key": native_contract_scene_key(action),
             "view_id": self.env.ref("smart_construction_core.%s" % view_xmlid).id,
             "view_type": "form", "render_profile": "edit",
             "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],

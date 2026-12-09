@@ -7,6 +7,7 @@ from odoo.tools.safe_eval import safe_eval
 
 from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+from .business_case import native_contract_scene_key
 
 
 PROFILE_CASES = (
@@ -163,6 +164,7 @@ class TestContractExecutionComponentProfile(TransactionCase):
                         "view_type": "tree",
                         "action_id": action.id,
                         "menu_id": menu.id,
+                        "scene_key": native_contract_scene_key(action, menu),
                         "client_type": "web_pc",
                         "accepted_contract_versions": ["2.7.x"],
                     }

@@ -164,13 +164,21 @@ class BusinessRoleChange(models.Model):
                 new_key = 'business_role_assignment:%s:version:%s' % (assignment.id, target.id)
                 new_sources = replace_source(new_sources, new_key, target_roots)
             target_snapshot = deepcopy(target.sudo().authority_snapshot) if target else {}
-            target_capability_facts = target_snapshot.get('capability_facts') or {}
-            target_capability_keys = target_snapshot.get('keys') or []
+            target_capability_facts = (
+                target_snapshot.get('capability_group_facts') or {}
+            )
+            target_capability_keys = (
+                target_snapshot.get('capability_group_xmlids') or []
+            )
             before_version_snapshot = deepcopy(
                 assignment.version_id.sudo().authority_snapshot
             ) if assignment.version_id else {}
-            before_capability_facts = before_version_snapshot.get('capability_facts') or {}
-            before_capability_keys = before_version_snapshot.get('keys') or []
+            before_capability_facts = (
+                before_version_snapshot.get('capability_group_facts') or {}
+            )
+            before_capability_keys = (
+                before_version_snapshot.get('capability_group_xmlids') or []
+            )
             before = self._model_permissions(self._closure(roots))
             after = self._model_permissions(self._closure(source_union(new_sources)))
             delta = []

@@ -4,6 +4,7 @@ from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+from .business_case import native_contract_scene_key
 from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 
 
@@ -249,6 +250,7 @@ class TestTenderAwardFact(TransactionCase):
                 "record_id": "new",
                 "action_id": action.id,
                 "menu_id": menu.id,
+                "scene_key": native_contract_scene_key(action, menu),
                 "client_type": "web_pc",
                 "render_profile": "create",
                 "accepted_contract_versions": ["2.7.x"],
@@ -334,6 +336,7 @@ class TestTenderAwardFact(TransactionCase):
                 "record_id": bid.id,
                 "action_id": action.id,
                 "menu_id": menu.id,
+                "scene_key": native_contract_scene_key(action, menu),
                 "client_type": "web_pc",
                 "render_profile": "edit",
                 "contract_surface": "user",

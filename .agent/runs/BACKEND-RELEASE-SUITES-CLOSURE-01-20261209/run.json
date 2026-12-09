@@ -1,0 +1,137 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "648f625487b05ffa5a2a5f5ac12db1436076ca66",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BACKEND-RELEASE-SUITES-CLOSURE-01-20261209.yaml",
+    ".agent/runs/BACKEND-RELEASE-SUITES-CLOSURE-01-20261209/run.json",
+    "config/ci/path_ownership_v1.json",
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/data/business_capability_group_metadata.xml",
+    "addons/smart_construction_core/models/core/equipment_management.py",
+    "addons/smart_construction_core/models/core/labor_management.py",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/security/sc_capability_groups.xml",
+    "addons/smart_construction_core/models/support/quality_acceptance.py",
+    "addons/smart_construction_core/models/support/labor_product.py",
+    "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/services/business_capability_catalog.py",
+    "addons/smart_construction_core/tests/business_case.py",
+    "addons/smart_construction_core/services/product_default_roles.py",
+    "addons/smart_construction_core/services/capability_registry.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_smoke_security.py",
+    "addons/smart_construction_core/tests/test_equipment_usage_product.py",
+    "addons/smart_construction_core/tests/test_native_business_execution.py",
+    "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_construction_core/tests/test_approval_policy_toggle_backend.py",
+    "addons/smart_construction_core/tests/test_conditioned_processing_feedback.py",
+    "addons/smart_construction_core/tests/test_contract_execution_component_profile.py",
+    "addons/smart_construction_core/tests/test_cost_processing_feedback.py",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_equipment_usage_product.py",
+    "addons/smart_construction_core/tests/test_expense_claim_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_hr_payroll_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_invoice_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_labor_product_capability.py",
+    "addons/smart_construction_core/tests/test_ledger_summary_guarantee_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_native_business_execution.py",
+    "addons/smart_construction_core/tests/test_payment_execution_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_product_reports.py",
+    "addons/smart_construction_core/tests/test_project_initiation_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_project_structure_component_profile.py",
+    "addons/smart_construction_core/tests/test_quality_acceptance_capability.py",
+    "addons/smart_construction_core/tests/test_smoke_security.py",
+    "addons/smart_construction_core/tests/test_tender_award_fact.py",
+    "addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py",
+    "addons/smart_construction_bundle/tests/test_missing_record_contract.py",
+    "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
+    "addons/smart_construction_acceptance_fixture/tests/test_business_scene_lifecycle.py",
+    "addons/smart_construction_acceptance_fixture/tests/test_scenario_navigation_maintenance.py",
+    "demo_addons/smart_construction_demo/tests/test_startup_metadata_performance.py",
+    "scripts/verify/role_capability_group_authority_guard.py",
+    "scripts/verify/test_role_capability_group_authority_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/architecture/role_capability_and_approval_authority_v1.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/backend_release_suites_closure_01_20261209.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "worktree-scoped local.test disposable database and exact-head GitHub backend_test_suite workflows"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected permission-rule units, governance checks and the exact failing ORM test classes on disposable databases."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head product, demo and acceptance backend_test_suite workflows plus required PR CI",
+      "reason": "The three release-responsibility suites reproduce fixture installation and shard behavior that local targeted tests cannot fully model."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Mainline release qualification remains required after this backend test closure merges."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend runtime or shared Contract V2 producer changes are planned; the declaration remains required for repository consistency."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "capability_rule_authority": {
+      "target": "verify.role_capability_group_authority.unit",
+      "inputs": [
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/data/business_capability_group_metadata.xml",
+        "scripts/verify/role_capability_group_authority_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "data_scope_rule_coverage": {
+      "target": "verify.sc_data_scope.rule_coverage",
+      "inputs": [
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "scripts/verify/data_scope_declarations.json"
+      ],
+      "kind": "offline"
+    },
+    "governance": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/BACKEND-RELEASE-SUITES-CLOSURE-01-20261209.yaml",
+        ".agent/runs/BACKEND-RELEASE-SUITES-CLOSURE-01-20261209/run.json",
+        "docs/ops/iterations/backend_release_suites_closure_01_20261209.md"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Review the completed local diff and prepare the exact candidate for remote PR integration; current remote required checks and protected merge remain pending.",
+  "id": "BACKEND-RELEASE-SUITES-CLOSURE-01-20261209",
+  "branch": "fix/backend-release-suites-closure-20261209",
+  "status": "active",
+  "goal": ".agent/goals/BACKEND-RELEASE-SUITES-CLOSURE-01-20261209.yaml",
+  "record": "docs/ops/iterations/backend_release_suites_closure_01_20261209.md"
+}

@@ -45,8 +45,11 @@ class TestApprovalPolicyToggleBackend(TransactionCase):
         actor = self.env["res.users"].with_context(no_reset_password=True).create({
             "name": "Native create guard PM", "login": "native.create.guard.pm",
             "company_id": company.id, "company_ids": [(6, 0, [company.id])],
-            "groups_id": [(6, 0, [self.env.ref("base.group_user").id,
-                self.env.ref("smart_construction_core.group_sc_role_project_manager").id])],
+            "groups_id": [(6, 0, [
+                self.env.ref("base.group_user").id,
+                self.env.ref("smart_construction_core.group_sc_cap_labor_user").id,
+                self.env.ref("smart_construction_core.group_sc_cap_material_user").id,
+            ])],
         })
         project = self.env["project.project"].create({
             "name": "Native state guard project", "company_id": company.id,
