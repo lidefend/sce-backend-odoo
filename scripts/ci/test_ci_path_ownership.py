@@ -309,6 +309,8 @@ class PathOwnershipRegistryTest(unittest.TestCase):
 
     def test_frontend_acceptance_ci_tooling_is_nonruntime_control_plane(self):
         paths = {
+            "scripts/ci/frontend_performance_control_checkout.sh",
+            "scripts/ci/test_frontend_performance_control_checkout.py",
             "scripts/common/frontend_release_ci_identity.sh",
             "scripts/dev/frontend_acceptance_operation_entry.sh",
             "scripts/verify/frontend_release_ci_guard.py",

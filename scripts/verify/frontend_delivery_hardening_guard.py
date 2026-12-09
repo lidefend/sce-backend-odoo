@@ -387,6 +387,8 @@ workflow = require(
     "- name: Measure same-environment performance control",
     "- name: Validate same-environment performance control",
     "validate-control",
+    "scripts/ci/frontend_performance_control_checkout.sh prepare",
+    "scripts/ci/frontend_performance_control_checkout.sh restore",
     "DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON",
     "DELIVERY_HARDENING_CONTROL_SHA",
     "SC_FRONTEND_RELEASE_CONTROL_SHA",
@@ -404,6 +406,15 @@ forbid(
     "self-hosted",
     '"huawei"',
     "fromJSON('[\"self-hosted\"",
+    'git -c advice.detachedHead=false switch --detach "${control_sha}"',
+)
+require(
+    "scripts/ci/frontend_performance_control_checkout.sh",
+    "prepare_base_with_candidate_harness()",
+    "restore_candidate()",
+    "extracted candidate performance harness digest mismatch",
+    "installed performance harness differs from candidate",
+    "restored performance harness differs from candidate",
 )
 if workflow.index("- name: Measure same-environment performance control") > workflow.index(
     "- name: Run bounded frontend performance gate"
