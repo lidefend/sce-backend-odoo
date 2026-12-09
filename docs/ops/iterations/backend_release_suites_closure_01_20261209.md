@@ -1,5 +1,15 @@
 # Backend Release Suites Closure 01
 
+## Final Result
+
+- PR: `#1190`
+- Exact source HEAD: `75a0973502695ad72000fbced550806ca0cb72ad`
+- Exact target base: `648f625487b05ffa5a2a5f5ac12db1436076ca66`
+- Protected squash merge commit/main: `6219457531620a023655ac2517bd0723427c0328`
+- Required checks: 15 successful, 0 failing; 4 checks skipped by their declared policy.
+- Batch acceptance and mainline integration are complete.
+- Deployment and target-environment user acceptance are not claimed.
+
 ## Identity
 
 - Branch: `fix/backend-release-suites-closure-20261209`

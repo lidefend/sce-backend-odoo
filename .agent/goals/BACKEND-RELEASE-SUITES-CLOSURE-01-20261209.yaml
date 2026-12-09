@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: BACKEND-RELEASE-SUITES-CLOSURE-01-20261209
   title: Close exact main product, demo and acceptance backend suite failures
-  status: active
+  status: completed
   kind: governed_delivery
   baseline_sha: 648f625487b05ffa5a2a5f5ac12db1436076ca66
   formal_product_layer: P1/P4
@@ -112,4 +112,4 @@ goal:
     - no changes to the paused system-init worktree
     - no weakening of Scene admission or permission denial assertions
   rollback: Revert the record-rule ownership correction and affected test-baseline changes together.
-  next_exact_step: Review the completed local diff and prepare the exact candidate for remote PR integration; current remote required checks and protected merge remain pending.
+  next_exact_step: Closed. PR #1190 was squash merged from exact head 75a0973502695ad72000fbced550806ca0cb72ad into main commit 6219457531620a023655ac2517bd0723427c0328 after all required checks passed; deployment and target-environment user acceptance remain outside this batch.

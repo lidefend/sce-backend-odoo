@@ -131,10 +131,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Review the completed local diff and prepare the exact candidate for remote PR integration; current remote required checks and protected merge remain pending.",
+  "next_exact_step": "Closed. PR #1190 merged from exact head 75a0973502695ad72000fbced550806ca0cb72ad into main commit 6219457531620a023655ac2517bd0723427c0328 after all required checks passed. Deployment and target-environment user acceptance were not part of this batch.",
   "id": "BACKEND-RELEASE-SUITES-CLOSURE-01-20261209",
   "branch": "fix/backend-release-suites-closure-20261209",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/BACKEND-RELEASE-SUITES-CLOSURE-01-20261209.yaml",
   "record": "docs/ops/iterations/backend_release_suites_closure_01_20261209.md"
 }
