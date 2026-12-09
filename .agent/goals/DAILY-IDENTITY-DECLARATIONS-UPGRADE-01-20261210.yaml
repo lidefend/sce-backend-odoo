@@ -1,0 +1,43 @@
+schema_version: 1
+goal:
+  id: DAILY-IDENTITY-DECLARATIONS-UPGRADE-01-20261210
+  title: Migrate existing product identity declarations before role import
+  status: active
+  kind: governed_delivery
+  baseline_sha: 72a0f99306f496297974ebb26d8e9d70d7cc4e3f
+  formal_product_layer: P1/P4
+  layer_target: Product policy identity facts and daily runtime upgrade sequence
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: standard product migration
+  objective: >-
+    Make mainline upgrades from an already-initialized product database refresh
+    role_catalog and role_surface from the shipped product contract before the
+    default-role import runs, so native capability groups and declared business
+    capabilities remain exactly aligned.
+  why_here: >-
+    The daily deployment proved that the installation-only identity marker
+    prevents existing databases from adopting newly shipped role capabilities.
+    The owning P1 module must migrate its product policy declarations before the
+    data file that imports default roles.
+  why_not_elsewhere:
+    - Do not disable the marker or the capability-closure check globally.
+    - Do not weaken default-role import validation.
+    - Do not hand-edit tenant role catalogs as an operational workaround.
+    - Do not add a parallel authorization source.
+  blast_radius: >-
+    Existing smart_construction_core databases upgrading above 17.0.0.190;
+    standard and preview product policy identity declarations.
+  acceptance:
+    - A stale existing role catalog reproduces the capability-closure failure.
+    - The pre-migrate refresh restores the shipped role catalog and role surface.
+    - Default role import completes against native capability groups after the migration.
+    - The daily runtime upgrade resumes successfully from the failed module-upgrade phase.
+  exclusions:
+    - New role semantics or capability codes
+    - Native group inheritance changes
+    - Authorization-engine or Scene-runtime redesign
+    - Unrelated daily QA of the refactor loop
+  rollback: Revert the P1 migration, model refresh method, test and module version together.
+  run: .agent/runs/DAILY-IDENTITY-DECLARATIONS-UPGRADE-01-20261210/run.json
+  record: docs/ops/iterations/daily_identity_declarations_upgrade_01_20261210.md

@@ -1,4 +1,6 @@
 import runpy
+import json
+from copy import deepcopy
 from pathlib import Path
 
 from odoo.exceptions import ValidationError
@@ -94,6 +96,51 @@ class TestScenarioDirectInitialization(TransactionCase):
             'centers': len(record.menu_groups), 'published_snapshot_checked': bool(snapshot),
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
+
+    def test_existing_identity_declarations_migrate_from_shipped_contract(self):
+        from ..services.product_default_roles import load_product_default_roles
+
+        contract_path = (
+            Path(__file__).resolve().parents[1]
+            / "data"
+            / "formal_business_product_menu_policy_v1.json"
+        )
+        contract = json.loads(contract_path.read_text(encoding="utf-8"))
+        Policy = self.env["sc.product.policy"].sudo().with_context(active_test=False)
+        records = Policy.search([
+            ("product_key", "in", ("construction.standard", "construction.preview")),
+        ])
+        self.assertEqual(len(records), 2)
+        stale_catalog = deepcopy(contract["role_catalog"])
+        for role in stale_catalog["default_roles"]:
+            role["business_capabilities"] = []
+        records.write({"role_catalog": stale_catalog})
+        with self.assertRaisesRegex(
+            ValueError,
+            "PRODUCT_DEFAULT_ROLE_CAPABILITY_CLOSURE_MISMATCH",
+        ):
+            load_product_default_roles(self.env)
+
+        migration_path = (
+            Path(__file__).resolve().parents[1]
+            / "migrations"
+            / "17.0.0.191"
+            / "pre-migrate.py"
+        )
+        migration = runpy.run_path(str(migration_path), run_name="daily_identity_migration")
+        migrated = migration["migrate"](self.env.cr, "17.0.0.190")
+
+        self.assertEqual(
+            set(migrated),
+            {"construction.standard", "construction.preview"},
+        )
+        for record in records:
+            self.assertEqual(record.role_catalog, contract["role_catalog"])
+        loaded = load_product_default_roles(self.env)
+        self.assertEqual(
+            sorted(role["role_code"] for role in loaded["roles"]),
+            sorted(role["role_code"] for role in contract["role_catalog"]["default_roles"]),
+        )
 
     def test_declared_admin_surface_owns_the_entry_route(self):
         leaf = {

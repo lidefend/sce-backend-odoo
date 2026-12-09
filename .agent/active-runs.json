@@ -123,6 +123,7 @@
     "fix/daily-published-face-merged-entry-identity-20261109": ".agent/runs/DAILY-PUBLISHED-FACE-MERGED-ENTRY-IDENTITY-20261109/run.json",
     "fix/daily-published-face-test-order-20261206": ".agent/runs/DAILY-RUNTIME-PUBLISHED-FACE-TEST-ORDER-01-20261206/run.json",
     "fix/daily-release-orchestration-digest-derivation": ".agent/runs/DAILY-RELEASE-ORCHESTRATION-DIGEST-DERIVATION/run.json",
+    "fix/daily-identity-declarations-upgrade-20261210": ".agent/runs/DAILY-IDENTITY-DECLARATIONS-UPGRADE-01-20261210/run.json",
     "fix/daily-runtime-entry-group-cleanup-20261207": ".agent/runs/DAILY-RUNTIME-ENTRY-GROUP-CLEANUP-01-20261207/run.json",
     "fix/daily-runtime-first-deploy-20261022": ".agent/runs/DAILY-RUNTIME-FIRST-DEPLOY-20261022/run.json",
     "fix/daily-runtime-payload-import-closeout-20261016": ".agent/runs/DAILY-RUNTIME-VERSION-RELEASE-AND-USER-ACCEPTANCE-20261015/run.json",
