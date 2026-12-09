@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "0e916b0a2bdd1845fa50635dc33bb8418d808e96",
+  "baseline_sha": "cf752a2f521be22266b46d10dd69e89a0e7d843f",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209.yaml",
