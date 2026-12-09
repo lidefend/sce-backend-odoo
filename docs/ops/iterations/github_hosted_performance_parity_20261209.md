@@ -53,6 +53,44 @@ If the control is missing, incomplete, not executable, in a different environmen
 shares the candidate SHA, the gate does not qualify a pass. A control group is never
 reconstructed from only the candidate samples.
 
+## First exact-main runtime result
+
+PR #1186 merged at `2fcb8767f8edeedfbc17f1c4bf6165c462420a54`. Its exact-main
+release dispatch reached the new control step, but the frozen CI identity rejected
+the Base working tree because it only represented the Candidate:
+
+`DENY: isolated frontend release checkout identity mismatch`
+
+The control checkout did not alter Candidate `CHECKOUT_SHA`, `SC_SOURCE_REVISION`,
+the environment file, database identity or volumes. The identity contract lacked an
+explicit representation for the legitimate Base-control role. The follow-up adds
+`SC_FRONTEND_RELEASE_CONTROL_SHA`, requiring a distinct declared working-tree HEAD
+that is an ancestor of the unchanged Candidate identity. It does not bypass or
+relabel the original frozen identity.
+
+The follow-up verification passed:
+
+- `python3 scripts/verify/test_frontend_release_ci_identity.py`: 15 tests, including
+  declared ancestor control, missing/malformed control, same-SHA control and a
+  non-ancestor control rejection.
+- `make verify.frontend.delivery_hardening.guard`: 65 tests.
+- `make verify.ci.scheduled_gates`: passed.
+- `make verify.frontend.dev.incremental.unit`: passed after the identity paths were
+  mapped to their owning scheduled gate.
+- `make ci.local.iteration`: 30 affected targets passed with no unmapped paths,
+  receipt
+  `.runtime/frontend-dev-validation/executions/20261209T052546Z-4070047-111422521/receipt.json`.
+- Remote PR #1187 then exposed the CI ownership layer: the identity implementation
+  was locally mapped but not registered in `config/ci/path_ownership_v1.json`.
+  It is now owned by the existing `frontend_acceptance_ci_tooling` control-plane
+  category, covered by `verify.ci.path_ownership.unit` and
+  `verify.ci.scheduled_gates`. A local replay returns `ownership_blocked=false`
+  with no unknown paths.
+- `pr.publish.preflight` now replays `scripts/ci/ci_path_ownership.py` over the
+  exact `PR_BACKEND_PLAN_BASE..PR_BACKEND_PLAN_HEAD` path set. An unknown path now
+  blocks publication locally before push, using the same ownership registry that
+  the remote professional authorization job consumes.
+
 ## Rollback
 
 Revert the workflow control step and the performance decision/gate changes. No

@@ -125,6 +125,15 @@ pr.create: pr.publish.preflight
         self.assertIn("PR_BACKEND_PLAN_BASE", recipe)
         self.assertIn("PR_BACKEND_PLAN_HEAD", recipe)
 
+    def test_exact_pr_range_replays_the_remote_ownership_classifier(self):
+        makefile = (ROOT / "make" / "codex.mk").read_text(encoding="utf-8")
+        block = re.search(r"(?m)^pr\.publish\.preflight:[^\n]*\n(?:\t[^\n]*\n)+", makefile)
+        self.assertIsNotNone(block)
+        recipe = block.group()
+        self.assertIn("scripts/ci/ci_path_ownership.py", recipe)
+        self.assertIn('git diff --name-only "$(PR_BACKEND_PLAN_BASE)" "$(PR_BACKEND_PLAN_HEAD)"', recipe)
+        self.assertIn("ownership paths=", recipe)
+
     def test_stacked_pr_retarget_is_exact_and_readback_bound(self):
         makefile = (ROOT / "make" / "codex.mk").read_text(encoding="utf-8")
         block = re.search(r"(?m)^pr\.retarget:[^\n]*\n(?:\t[^\n]*\n)+", makefile)

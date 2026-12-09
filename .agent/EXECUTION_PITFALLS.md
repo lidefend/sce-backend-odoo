@@ -1052,3 +1052,11 @@
 - 必须：Release and acceptance probes must build record and collection routes from the target scene_key using /p/:sceneKey, pass record_id as a query fact, and match source_type=scene_contract by exact scene and record identity. Guards must reject legacy /r and /s probe routes.
 - 验证：verify.frontend.delivery_hardening.guard passed 63 tests, verify.frontend.contract_route.guard passed, and ci.local.iteration passed all 23 affected targets; the exact-head full frontend release lane and exact-main complete release gate remain the runtime integration proof.
 - 来源：scripts/verify/frontend_delivery_hardening_browser.mjs; scripts/verify/frontend_delivery_hardening_guard.py; scripts/verify/test_frontend_delivery_hardening_guard.py; .runtime/enterprise-form-persistence-contract/page-auth-effective-profile/frontend-release-evidence/frontend-release-audit/gate-result.json
+
+### PIT-130 — Same-job performance control needs an explicit source identity mode
+
+- 现象：The exact-main frontend release run switched to the Base commit and immediately failed in acceptance.frontend.fixture with DENY: isolated frontend release checkout identity mismatch.
+- 根因：The frozen release identity correctly bound Candidate CHECKOUT_SHA and SC_SOURCE_REVISION, but had no declared role for a Base working tree used only as a same-environment performance control, so the validator rejected the legitimate control checkout.
+- 必须：Add an explicit SC_FRONTEND_RELEASE_CONTROL_SHA mode that permits only the declared distinct control SHA as the working-tree HEAD while requiring CHECKOUT_SHA and SC_SOURCE_REVISION to remain the Candidate, the control SHA to be an ancestor of the Candidate, and the frozen environment/database/volume identity to remain unchanged; never bypass the identity guard or relabel the Candidate.
+- 验证：Run scripts/verify/test_frontend_release_ci_identity.py with positive control, missing/malformed control, same-SHA, and non-ancestor negative cases; run verify.frontend.delivery_hardening.guard and verify.ci.scheduled_gates, then repeat the exact-main full release.
+- 来源：GitHub run 48234464680 Measure same-environment performance control; logs show HEAD switched to 6d5911211 then DENY: isolated frontend release checkout identity mismatch.

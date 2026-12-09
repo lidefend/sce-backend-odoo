@@ -312,9 +312,11 @@ class PathOwnershipRegistryTest(unittest.TestCase):
 
     def test_frontend_acceptance_ci_tooling_is_nonruntime_control_plane(self):
         paths = {
+            "scripts/common/frontend_release_ci_identity.sh",
             "scripts/dev/frontend_acceptance_operation_entry.sh",
             "scripts/verify/frontend_release_ci_guard.py",
             "scripts/verify/test_frontend_release_ci_guard.py",
+            "scripts/verify/test_frontend_release_ci_identity.py",
         }
         result = ownership.classify_paths(paths)
         self.assertEqual(set(result.assignments.values()), {"frontend_acceptance_ci_tooling"})
