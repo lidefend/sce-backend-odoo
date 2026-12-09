@@ -112,6 +112,13 @@ restoration, same-SHA rejection, malformed control, non-ancestor control and a
 missing Candidate object. No remote run is used to discover these local state
 transitions.
 
+The first real Base run then exposed one final lifecycle detail: the checkout
+helper itself lived in the Candidate worktree, so switching to Base removed the
+code needed by the restore trap. The workflow now copies that helper to a
+run-scoped `RUNNER_TEMP` path before switching and invokes both prepare and
+restore through the external copy. The helper itself remains hash-verified and
+still restores Candidate index, worktree and harness identity.
+
 Local verification for this batch:
 
 - `make verify.ci.frontend_performance_control_checkout.unit`: 5 tests passed.

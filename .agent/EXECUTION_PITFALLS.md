@@ -1068,3 +1068,11 @@
 - 必须：Before measuring the Base control, overlay the declared candidate-owned identity harness from CHECKOUT_SHA onto the Base checkout, verify the overlay bytes/identity, and restore the exact Candidate checkout after measurement. Never require the Base commit to pre-contain new harness code, never relabel Candidate SC_SOURCE_REVISION, and never disable the control identity guard.
 - 验证：Static delivery guards must require the candidate harness overlay and restore path; run verify.frontend.delivery_hardening.guard and verify.ci.scheduled_gates, then repeat the exact-main full release and confirm the control step completes before candidate measurement.
 - 来源：GitHub run 48240086294 Measure same-environment performance control; HEAD switched to 2fcb8767f (main before the control-identity merge) and its old identity script rejected the declared control working tree.
+
+### PIT-132 — Performance control checkout helper must live outside the switched worktree
+
+- 现象：The Base performance measurement completed and then failed to restore Candidate because scripts/ci/frontend_performance_control_checkout.sh was absent from the older Base checkout.
+- 根因：The workflow executed prepare and restore through a candidate-only helper stored inside the Git worktree. Switching to Base removed that helper before restore, so the trap itself became unavailable.
+- 必须：Copy the candidate-owned control checkout helper to an immutable runner-temp path before switching source, and use that same external helper for both prepare and restore. Never execute checkout lifecycle recovery through a script that can disappear with the checkout.
+- 验证：Static delivery guards must require the runner-temp helper copy before prepare and both prepare/restore calls through the copied path; run the checkout state-machine unit and delivery hardening guard, then repeat exact-main full release.
+- 来源：GitHub run 48244724168 Measure same-environment performance control; Base probe completed, then restore reported bash: scripts/ci/frontend_performance_control_checkout.sh: No such file or directory.

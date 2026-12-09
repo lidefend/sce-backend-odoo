@@ -350,11 +350,16 @@ jobs:
           printf 'sha=%s\n' "${control_sha}" >> "${GITHUB_OUTPUT}"
           control_dir="$(dirname "${PERFORMANCE_CONTROL_REPORT}")"
           mkdir -p "${control_dir}"
+          control_checkout_helper="${RUNNER_TEMP}/sce-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-performance-control-checkout.sh"
+          cp scripts/ci/frontend_performance_control_checkout.sh "${control_checkout_helper}"
+          chmod 700 "${control_checkout_helper}"
           restore_candidate_checkout() {
-            bash scripts/ci/frontend_performance_control_checkout.sh restore "${CHECKOUT_SHA}"
+            SC_PERFORMANCE_CONTROL_ROOT="${GITHUB_WORKSPACE}" \
+              bash "${control_checkout_helper}" restore "${CHECKOUT_SHA}"
           }
           trap restore_candidate_checkout EXIT
-          bash scripts/ci/frontend_performance_control_checkout.sh prepare "${CHECKOUT_SHA}" "${control_sha}"
+          SC_PERFORMANCE_CONTROL_ROOT="${GITHUB_WORKSPACE}" \
+            bash "${control_checkout_helper}" prepare "${CHECKOUT_SHA}" "${control_sha}"
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
             DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="${PERFORMANCE_SESSION_ID}" \
