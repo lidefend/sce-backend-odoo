@@ -37,7 +37,8 @@ export function resolveActivityRouteKey(input: ActivityRouteIdentityInput): stri
     const sceneKey = text(params.sceneKey ?? meta.sceneKey);
     if (!sceneKey) return '';
     const recordId = text(query.record_id);
-    return `scene:${sceneKey}:${recordId ? `record:${recordId}` : 'all'}:${context}`;
+    if (recordId) return `scene:${sceneKey}:record:${recordId}`;
+    return `scene:${sceneKey}:all:${context}`;
   }
   if (routeName === 'record' || routeName === 'model-form') {
     const model = text(params.model);

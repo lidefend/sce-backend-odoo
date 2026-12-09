@@ -1,0 +1,38 @@
+schema_version: 1
+goal:
+  id: FRONTEND-RELEASE-CONTRACT-ROUTE-01
+  title: Consume Contract V2 scene routes in frontend release hardening
+  status: active
+  implementation_authorized: true
+  formal_product_layer: P4
+  layer_target: Frontend release verification consumer
+  module:
+    - frontend
+    - release_verification
+  standard_vs_user_specific: platform
+  objective: >-
+    Make the frontend release hardening browser consume the current Contract V2
+    page route and scene-contract request identity instead of retired /r and /s
+    routes, so release evidence measures the product that is actually served.
+  why_here: >-
+    Contract routing is already converged to /p/:sceneKey. The release verifier
+    still generated legacy record and Scene routes, causing valid records to land
+    in not-found before the Contract V2 page could load.
+  why_not_elsewhere:
+    - Do not restore retired frontend routes.
+    - Do not weaken frontend release assertions.
+    - Do not change business models, ACLs, records or fixture data.
+  blast_radius: >-
+    Release-hardening route generation and Contract V2 response matching for the
+    affected browser evidence lanes.
+  exclusions:
+    - Product route compatibility restoration
+    - Performance budget changes
+    - Business data or fixture mutation outside the governed release probe
+  acceptance:
+    - Record evidence navigates through /p/:sceneKey with record_id.
+    - Collection evidence navigates through /p/:sceneKey.
+    - Contract response matching accepts source_type=scene_contract with exact scene and record identity.
+    - Guards reject reintroduction of legacy /r or /s release-probe routes.
+  run: .agent/runs/FRONTEND-RELEASE-CONTRACT-ROUTE-01/run.json
+  record: docs/ops/iterations/frontend_release_contract_route_20261209.md

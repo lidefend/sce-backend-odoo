@@ -234,6 +234,33 @@ assert.equal(
   '',
   'a duplicate query scene identity cannot create an activity',
 );
+const pageRecordInput = {
+  routeName: 'page',
+  params: { sceneKey: 'entry.smart_construction_core.menu_sc_user_payment_apply' },
+  query: { record_id: '39' },
+  selectedRecordId: 39,
+};
+const pageRecordKey = resolveActivityRouteKey(pageRecordInput);
+assert.equal(
+  pageRecordKey,
+  'scene:entry.smart_construction_core.menu_sc_user_payment_apply:record:39',
+  'a Contract V2 record page identity is owned by its Scene and record id',
+);
+assert.equal(
+  resolveActivityRouteKey({ ...pageRecordInput, selectedRecordId: null }),
+  pageRecordKey,
+  'a record-context seat change cannot remount the same Contract V2 record page',
+);
+assert.equal(
+  resolveActivityRouteKey({
+    routeName: 'page',
+    params: { sceneKey: 'projects.list' },
+    query: {},
+    selectedRecordId: 39,
+  }),
+  'scene:projects.list:all:record-context:39',
+  'record-free Scene pages still bind their live record context',
+);
 const epochs = { [persistedRecordKey]: 0 };
 const advanced = advanceActivityPageCacheEpoch(epochs, persistedRecordKey);
 assert.equal(advanced[persistedRecordKey], 1, 'close advances the exact key App reads');

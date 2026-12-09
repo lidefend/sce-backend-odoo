@@ -45,6 +45,42 @@ class ContractFormRouteBindingTest(unittest.TestCase):
                 self.assertTrue(self.check_route(source))
 
 
+class ReleaseHardeningRouteContractTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = (
+            ROOT / 'scripts/verify/frontend_delivery_hardening_browser.mjs'
+        ).read_text(encoding='utf-8')
+
+    def test_release_probe_consumes_contract_scene_routes(self):
+        self.assertIn("function pageRoute(target, query = {})", self.source)
+        self.assertIn("return pageRoute(target, { record_id: target.record_id });", self.source)
+        self.assertIn("return pageRoute(target);", self.source)
+        self.assertIn("params.source_type === 'scene_contract'", self.source)
+        self.assertNotIn("return `/r/${target.model}/${target.record_id}", self.source)
+        self.assertNotIn("return `/s/${encodeURIComponent(target.scene_key)}", self.source)
+        self.assertNotIn(
+            "page.waitForURL((url) => /\\/payment\\.request\\/new$/.test(url.pathname)",
+            self.source,
+        )
+        ready_selector = self.source.split("function readyRecordSelector(target) {", 1)[1].split(
+            "function listRoute(target) {", 1
+        )[0]
+        self.assertNotIn("data-form-menu-id", ready_selector)
+
+    def test_scene_page_route_ignores_other_activity_routes(self):
+        page = (
+            ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
+        ).read_text(encoding="utf-8")
+        self.assertIn("const ownSceneKey = resolveScenePageKey(route.params.sceneKey);", page)
+        self.assertIn(
+            "route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey",
+            page,
+        )
+        self.assertIn("identityKey === loadedIdentity.value", page)
+        self.assertNotIn("() => route.fullPath,\n  () => { void loadPageContract(); }", page)
+
+
 class AuthenticatedIntentProbeTest(unittest.TestCase):
     def test_request_identity_and_failures(self):
         program = r"""
