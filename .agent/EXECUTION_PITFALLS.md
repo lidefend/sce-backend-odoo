@@ -1028,3 +1028,11 @@
 - 必须：Every product model that declares company_id must have exactly one data-scope decision. When its global company rule already exists, register that rule as source_bounded and synchronize the generated scoped-model carrier; never weaken the guard or add a second rule.
 - 验证：A clean HEAD archive reproduced the failure; after registering the existing rule, make verify.sc_data_scope.rule_coverage passed 38 tests and make verify.sc_data_scope.ceiling.check passed 15 tests.
 - 来源：addons/smart_construction_core/models/support/business_role.py:BusinessRoleCapabilityGroup; addons/smart_construction_core/security/business_role_security.xml; scripts/verify/data_scope_declarations.json
+
+### PIT-127 — ActionView must not reauthorize capabilities after Contract V2 is issued
+
+- 现象：The deployed enterprise initialization entry returned a successful ui.contract.v2 with pageVisible=true and all five native buttons, but ActionView redirected the user to /workbench?reason=CAPABILITY_MISSING because a second frontend capability check rejected stale action-meta required capabilities.
+- 根因：Menu and scene authorization had been converged in the backend contract, but ActionView load preflight still called evaluateCapabilityPolicy against nextMeta.required_capabilities, creating a second frontend authorization authority after the contract had already authorized the page.
+- 必须：After Contract V2 is issued, ActionView consumes the contract status, access policy and executable actions; it must not re-evaluate menu/action capability grants. Contract denial remains fail closed through the contract access guard. Entry visibility and native authorization stay owned by the backend navigation/contract chain.
+- 验证：make verify.frontend.typecheck.strict, make verify.frontend.contract_basis.unit (16 tests), and the real daily enterprise-initialization company save/readback journey on the exact deployed SHA.
+- 来源：frontend/apps/web/src/app/action_runtime/useActionViewLoadPreflightRuntime.ts; frontend/apps/web/src/views/ActionView.vue; deployed contract pageVisible=true but browser redirected to CAPABILITY_MISSING action_id=966

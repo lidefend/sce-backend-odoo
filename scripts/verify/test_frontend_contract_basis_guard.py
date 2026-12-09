@@ -143,6 +143,15 @@ class FrontendContractBasisGuardTest(unittest.TestCase):
         payload = json.loads(MODULE.LEDGER.read_text(encoding="utf-8"))
         self.assertEqual(payload["schema"], "frontend.contract-basis.ledger.v1")
 
+    def test_action_preflight_does_not_reauthorize_capabilities(self) -> None:
+        preflight = (
+            MODULE.ROOT
+            / "frontend/apps/web/src/app/action_runtime/useActionViewLoadPreflightRuntime.ts"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("evaluateCapabilityPolicy", preflight)
+        self.assertNotIn("required_capabilities", preflight)
+        self.assertNotIn("requiredCapabilities", preflight)
+
 
 if __name__ == "__main__":
     unittest.main()

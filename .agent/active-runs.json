@@ -145,7 +145,7 @@
     "fix/enterprise-button-scene-identity-20261208": ".agent/runs/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208/run.json",
     "fix/enterprise-center-contract-closure-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/run.json",
     "fix/enterprise-center-lifecycle-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130/run.json",
-    "fix/enterprise-form-persistence-contract-20261209": ".agent/runs/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01/run.json",
+    "fix/frontend-capability-authority-closeout-20261209": ".agent/runs/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01/run.json",
     "fix/enterprise-initialization-route-authority-20261128": ".agent/runs/ENTERPRISE-INITIALIZATION-ROUTE-AUTHORITY-20261128/run.json",
     "fix/enterprise-role-related-write-20261208": ".agent/runs/ENTERPRISE-ROLE-RELATED-WRITE-01-20261208/run.json",
     "fix/enterprise-role-user-workflow-20261208": ".agent/runs/ENTERPRISE-ROLE-USER-WORKFLOW-01-20261208/run.json",
