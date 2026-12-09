@@ -2,7 +2,7 @@
 
 ## Scope
 
-Current main: `3830c9e086315d5c4c44281ff51a45b1ad7b26df`.
+Current main: `28c2cf8892dc7268f1070e46ef881c1ffc6118ec`.
 
 This P0 governance batch classifies every SystemInit top-level field by client
 lifecycle and binds declared Web consumers to actual source reads.
