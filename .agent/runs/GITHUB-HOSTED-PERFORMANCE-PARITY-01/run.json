@@ -1,0 +1,91 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6d591121143172a018367c0a5b7172cbbaa374f6",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/GITHUB-HOSTED-PERFORMANCE-PARITY-01.yaml",
+    ".agent/runs/GITHUB-HOSTED-PERFORMANCE-PARITY-01/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/github_hosted_performance_parity_20261209.md",
+    "scripts/verify/frontend_delivery_hardening_guard.py",
+    "scripts/verify/frontend_performance_decision.mjs",
+    "scripts/verify/frontend_performance_decision.test.mjs",
+    "scripts/verify/frontend_performance_gate.sh",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
+    "scripts/verify/test_frontend_performance_gate.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing release verification tools; exact-head GitHub-hosted CI is the runtime integration proof"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The performance decision, gate wrapper, workflow policy and their guards own the changed surface."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The ordinary PR lane must remain on GitHub-hosted infrastructure and bind the new workflow policy."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The exact-main full release must prove the same-job Base-to-Candidate performance qualification on GitHub-hosted hardware."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No backend contract changes; the declaration remains for repository consistency."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "performance_decision": {
+      "target": "verify.frontend.performance.decision.unit",
+      "inputs": [
+        "config/frontend/release_performance_budgets_v1.json",
+        "scripts/verify/frontend_performance_decision.mjs",
+        "scripts/verify/frontend_performance_decision.test.mjs"
+      ],
+      "kind": "offline"
+    },
+    "performance_gate": {
+      "target": "verify.frontend.performance.gate.unit",
+      "inputs": [
+        "config/frontend/release_performance_budgets_v1.json",
+        "scripts/verify/frontend_performance_decision.mjs",
+        "scripts/verify/frontend_performance_gate.sh",
+        "scripts/verify/test_frontend_performance_gate.py"
+      ],
+      "kind": "offline"
+    },
+    "delivery_hardening_guard": {
+      "target": "verify.frontend.delivery_hardening.guard",
+      "inputs": [
+        ".github/workflows/frontend_release_gate.yml",
+        "config/frontend/release_performance_budgets_v1.json",
+        "scripts/verify/frontend_delivery_hardening_guard.py",
+        "scripts/verify/frontend_performance_decision.mjs",
+        "scripts/verify/frontend_performance_gate.sh",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run freeze preparation, commit the clean candidate, publish the exact PR HEAD and inspect GitHub-hosted CI.",
+  "id": "GITHUB-HOSTED-PERFORMANCE-PARITY-01",
+  "branch": "fix/github-full-performance-profile-20261209",
+  "status": "verification_pending",
+  "goal": ".agent/goals/GITHUB-HOSTED-PERFORMANCE-PARITY-01.yaml",
+  "record": "docs/ops/iterations/github_hosted_performance_parity_20261209.md"
+}

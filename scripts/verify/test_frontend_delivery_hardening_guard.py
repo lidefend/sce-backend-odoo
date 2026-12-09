@@ -68,6 +68,31 @@ class ReleaseHardeningRouteContractTest(unittest.TestCase):
         )[0]
         self.assertNotIn("data-form-menu-id", ready_selector)
 
+    def test_full_performance_uses_hosted_same_environment_control(self):
+        workflow = (
+            ROOT / ".github/workflows/frontend_release_gate.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("runs-on: ubuntu-latest", workflow)
+        self.assertNotIn("self-hosted", workflow)
+        self.assertNotIn('"huawei"', workflow)
+        self.assertIn("PERFORMANCE_CONTROL_SHA:", workflow)
+        self.assertIn("PERFORMANCE_CONTROL_REPORT:", workflow)
+        self.assertIn("PERFORMANCE_SESSION_ID:", workflow)
+        control = "- name: Measure same-environment performance control"
+        validation = "- name: Validate same-environment performance control"
+        candidate = "- name: Run bounded frontend performance gate"
+        self.assertLess(workflow.index(control), workflow.index(validation))
+        self.assertLess(workflow.index(validation), workflow.index(candidate))
+        candidate_block = workflow.split(candidate, 1)[1].split(
+            "- name: Run the single authoritative frontend release command", 1
+        )[0]
+        self.assertIn("DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON", candidate_block)
+        self.assertIn("DELIVERY_HARDENING_CONTROL_SHA", candidate_block)
+        self.assertIn(
+            "artifacts/frontend-delivery-hardening/control/performance.json",
+            workflow,
+        )
+
     def test_scene_page_route_ignores_other_activity_routes(self):
         page = (
             ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
