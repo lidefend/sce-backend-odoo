@@ -4,20 +4,20 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1794`
+- Total assets: `1795`
 - Review queue: `4`
 - Unknown runtime: `3`
 - Long-running assets: `256`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
-- PR dedupe candidates: `1313`
+- PR dedupe candidates: `1314`
 
 ## By Layer
 
 | Layer | Count |
 | --- | ---: |
 | governance | 633 |
-| contract | 447 |
+| contract | 448 |
 | unit | 376 |
 | odoo_integration | 169 |
 | e2e | 58 |
@@ -30,7 +30,7 @@ Generated from `test_inventory.csv`.
 
 | Decision Gate | Count |
 | --- | ---: |
-| pr_candidate | 1532 |
+| pr_candidate | 1533 |
 | integration_candidate | 197 |
 | release_candidate | 56 |
 | manual_review | 4 |
@@ -43,7 +43,7 @@ Generated from `test_inventory.csv`.
 
 | Disposition | Count |
 | --- | ---: |
-| deduplicate_before_required | 1313 |
+| deduplicate_before_required | 1314 |
 | covered_by_aggregate | 220 |
 | keep_integration_or_release_only | 196 |
 | keep_release_only | 56 |
@@ -142,7 +142,7 @@ Generated from `test_inventory.csv`.
 
 | Runtime | Count |
 | --- | ---: |
-| <5m | 1534 |
+| <5m | 1535 |
 | 10-30m | 198 |
 | 30-60m | 58 |
 | unknown | 3 |
@@ -153,7 +153,7 @@ Generated from `test_inventory.csv`.
 | Owner | Count |
 | --- | ---: |
 | architecture owner | 633 |
-| platform owner | 447 |
+| platform owner | 448 |
 | test owner | 377 |
 | backend owner | 169 |
 | qa owner | 58 |
@@ -165,7 +165,7 @@ Generated from `test_inventory.csv`.
 
 | Directory | Count |
 | --- | ---: |
-| scripts/verify | 1516 |
+| scripts/verify | 1517 |
 | scripts/ops | 132 |
 | frontend/apps/web/scripts | 62 |
 | scripts/ci | 54 |
@@ -276,7 +276,7 @@ Generated from `test_inventory.csv`.
 | T-ASSET-54ea7ac4 | unit | `scripts/ci/test_backend_iteration_lanes.py` | test owner |
 | T-ASSET-ed18de8c | unit | `scripts/ci/test_backend_suite_plan.py` | test owner |
 | T-ASSET-33ece664 | unit | `scripts/ci/test_backend_test_receipt.py` | test owner |
-| ... | ... | 1233 more | ... |
+| ... | ... | 1234 more | ... |
 
 ## Dedupe Hotspots
 

@@ -65,6 +65,7 @@ OFFLINE_TARGETS = {
     ),
     "verify.unified_page_contract.v2.web_architecture": (
         "scripts/verify/web_contract_v2_frontend_architecture_guard.py",
+        "scripts/verify/test_web_contract_v2_frontend_architecture_guard.py",
     ),
     "verify.unified_page_contract.v2.stable_projection": (
         "scripts/verify/ui_contract_v2_contract_boundary_guard.py",

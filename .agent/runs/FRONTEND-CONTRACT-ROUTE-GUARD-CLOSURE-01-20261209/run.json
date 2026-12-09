@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6219457531620a023655ac2517bd0723427c0328",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/BACKEND-RELEASE-SUITES-CLOSURE-01-20261209.yaml",
+    ".agent/goals/FRONTEND-CONTRACT-ROUTE-GUARD-CLOSURE-01-20261209.yaml",
+    ".agent/runs/BACKEND-RELEASE-SUITES-CLOSURE-01-20261209/run.json",
+    ".agent/runs/FRONTEND-CONTRACT-ROUTE-GUARD-CLOSURE-01-20261209/run.json",
+    "artifacts/backend/web_contract_v2_frontend_architecture_guard.json",
+    "config/ci/path_ownership_v1.json",
+    "docs/audit/web_contract_v2_frontend_architecture_guard_report.md",
+    "docs/audit/web_frontend_contract_v2_route_runtime_matrix_v1.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/ops/iterations/backend_release_suites_closure_01_20261209.md",
+    "docs/ops/iterations/frontend_contract_route_guard_closure_01_20261209.md",
+    "make/ci.mk",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/verify/test_web_contract_v2_frontend_architecture_guard.py",
+    "scripts/verify/unified_page_contract_v2_guard_inventory.py",
+    "scripts/verify/web_contract_v2_frontend_architecture_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local verification targets; the exact-head remote release chain remains the integration authority"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.unified_page_contract.v2.web_architecture verify.frontend.contract_route.guard verify.ci.path_ownership.unit verify.unified_page_contract.v2.guard_inventory",
+      "reason": "Validate the repaired route guard, its negative cases, path ownership and guard inventory."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The new P4 guard changes must pass the exact candidate integration gates."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The repair exists to restore the exact-main release qualification path that failed in professional_quality_gate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The guard consumes the already converged frontend scene route and does not change its contract."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "web_architecture_guard": {
+      "target": "verify.unified_page_contract.v2.web_architecture",
+      "inputs": [
+        "make/ci.mk",
+        "scripts/verify/web_contract_v2_frontend_architecture_guard.py",
+        "scripts/verify/test_web_contract_v2_frontend_architecture_guard.py",
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "docs/audit/web_frontend_contract_v2_route_runtime_matrix_v1.md"
+      ],
+      "kind": "offline"
+    },
+    "contract_route_guard": {
+      "target": "verify.frontend.contract_route.guard",
+      "inputs": [
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts"
+      ],
+      "kind": "offline"
+    },
+    "path_ownership": {
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/test_ci_path_ownership.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the clean frozen candidate through the governed PR path, verify exact-head remote CI, merge, then rerun release.main_full on the new exact main.",
+  "id": "FRONTEND-CONTRACT-ROUTE-GUARD-CLOSURE-01-20261209",
+  "branch": "codex/backend-release-suite-postmerge-closeout",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FRONTEND-CONTRACT-ROUTE-GUARD-CLOSURE-01-20261209.yaml",
+  "record": "docs/ops/iterations/frontend_contract_route_guard_closure_01_20261209.md"
+}
