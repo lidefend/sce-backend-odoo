@@ -1,0 +1,41 @@
+schema_version: 1
+goal:
+  id: FRONTEND-CONTRACT-ROUTE-GUARD-CLOSURE-01-20261209
+  title: Align the Contract V2 frontend architecture guard with the single scene route
+  status: active
+  kind: governed_delivery
+  baseline_sha: 6219457531620a023655ac2517bd0723427c0328
+  formal_product_layer: P4
+  layer_target: Contract V2 frontend architecture verification
+  module:
+    - frontend_contract_verification
+  standard_vs_user_specific: standard platform verification
+  objective: >-
+    Make the Contract V2 frontend architecture guard validate the current
+    /p/:sceneKey product ingress and ContractPageRoute render-kind split instead
+    of requiring retired /a, /f and /r routes.
+  why_here: >-
+    The product route is already converged in frontend source. The scheduled
+    release failed because the P4 architecture verifier retained the retired
+    route matrix, so the defect belongs to the verification owner.
+  why_not_elsewhere:
+    - Do not restore retired product routes or compatibility wrappers.
+    - Do not change Contract V2 production or frontend runtime behavior.
+    - Do not weaken the architecture check or replace it with a string-only smoke test.
+  blast_radius: >-
+    Contract V2 route architecture verification, its route matrix documentation,
+    its own regression test, CI path ownership, and the make target that runs it.
+  acceptance:
+    - The guard requires /p/:sceneKey and ContractPageRoute as the product ingress.
+    - The guard requires ContractPageRoute to resolve collection and form contract render kinds.
+    - The guard rejects reintroduction of /a, /f, /r, /s/:sceneKey and ContractFormRoute router ingress.
+    - The guard regression tests have positive and negative cases and collect non-zero tests.
+    - The full locally executable release long chain passes before remote publication.
+  exclusions:
+    - Product route creation or removal
+    - Contract V2 producer or consumer behavior changes
+    - Business models, ACLs, record rules, data or fixtures
+    - Deployment or target-environment acceptance
+  rollback: Revert the guard, its unit test, route matrix and ownership wiring together.
+  run: .agent/runs/FRONTEND-CONTRACT-ROUTE-GUARD-CLOSURE-01-20261209/run.json
+  record: docs/ops/iterations/frontend_contract_route_guard_closure_01_20261209.md

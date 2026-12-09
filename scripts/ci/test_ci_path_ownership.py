@@ -41,6 +41,7 @@ class PathOwnershipRegistryTest(unittest.TestCase):
             "scripts/verify/system_init_contract_closure_guard.py": "verify.system_init.contract.closure.guard",
             "scripts/verify/test_web_unified_page_contract_v2_guard_row_identity.py": "verify.unified_page_contract.v2.web_consumer",
             "scripts/verify/web_contract_v2_frontend_architecture_guard.py": "verify.unified_page_contract.v2.web_architecture",
+            "scripts/verify/test_web_contract_v2_frontend_architecture_guard.py": "verify.unified_page_contract.v2.web_architecture",
             "scripts/verify/construction_core_extension_policy_maps_split_guard.py": "verify.construction.policy_maps.unit",
             "scripts/verify/test_validation_delivery_plan.py": "verify.validation.delivery.unit",
         }

@@ -22,6 +22,7 @@
     "audit/native-scene-01-b-semantic-conversion-20261116": ".agent/runs/NATIVE-SCENE-01-B-SEMANTIC-CONVERSION/run.json",
     "audit/system-init-contract-integrity-01-20261208": ".agent/runs/SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208/run.json",
     "audit/system-permission-roles-20261019": ".agent/runs/SYSTEM-PERMISSION-ROLES-20261019/run.json",
+    "codex/backend-release-suite-postmerge-closeout": ".agent/runs/FRONTEND-CONTRACT-ROUTE-GUARD-CLOSURE-01-20261209/run.json",
     "codex/backend-suite-reuse-authority": ".agent/runs/BACKEND-SUITE-REUSE-AUTHORITY/run.json",
     "codex/cap01b-capability-reconciliation-20261104": ".agent/runs/CAP01B-CAPABILITY-RECONCILIATION-20261104/run.json",
     "codex/cap01c-c1-project-initiation-20261104": ".agent/runs/CAP01C-C1-PROJECT-INITIATION-20261104/run.json",

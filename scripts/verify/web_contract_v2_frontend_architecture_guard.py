@@ -19,6 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WEB_ROOT = ROOT / "frontend/apps/web/src"
+ROUTER = WEB_ROOT / "router/index.ts"
+CONTRACT_PAGE_ROUTE = WEB_ROOT / "pages/ContractPageRoute.vue"
 REPORT_JSON = ROOT / "artifacts/backend/web_contract_v2_frontend_architecture_guard.json"
 REPORT_MD = ROOT / "docs/audit/web_contract_v2_frontend_architecture_guard_report.md"
 ROUTE_MATRIX = ROOT / "docs/audit/web_frontend_contract_v2_route_runtime_matrix_v1.md"
@@ -180,25 +182,38 @@ DEBT_RULES: tuple[DebtRule, ...] = (
 
 
 REQUIRED_ROUTE_TOKENS: tuple[str, ...] = (
+    "path: '/p/:sceneKey'",
+    "name: 'page'",
+    "import('../pages/ContractPageRoute.vue')",
+)
+
+REQUIRED_CONTRACT_PAGE_ROUTE_TOKENS: tuple[str, ...] = (
+    "loadSceneContractV2",
+    "providePageContractBootstrap",
+    "resolvePageContractRenderKind",
+    "<ActionView ",
+    "<ContractFormPage",
+)
+
+FORBIDDEN_CONTRACT_PAGE_ROUTE_TOKENS: tuple[str, ...] = (
     "path: '/a/:actionId'",
-    "import('../views/ActionViewShell.vue')",
+    "name: 'action'",
     "path: '/f/:model/:id'",
-    "import('../pages/ContractFormRoute.vue')",
+    "name: 'model-form'",
     "path: '/r/:model/:id'",
     "name: 'record'",
-)
-
-REQUIRED_CONTRACT_FORM_ROUTE_TOKENS: tuple[str, ...] = (
-    "import('./ContractFormPage.vue')",
-    '<component :is="page" v-else />',
-)
-
-FORBIDDEN_CONTRACT_FORM_ROUTE_TOKENS: tuple[str, ...] = (
-    ':key="routeIdentity"',
-    "useRoute()",
+    "path: '/s/:sceneKey'",
 )
 
 FORBIDDEN_ROUTE_TOKENS: tuple[str, ...] = (
+    "path: '/a/:actionId'",
+    "name: 'action'",
+    "path: '/f/:model/:id'",
+    "name: 'model-form'",
+    "path: '/r/:model/:id'",
+    "name: 'record'",
+    "path: '/s/:sceneKey'",
+    "import('../pages/ContractFormRoute.vue')",
     "component: RecordView",
     "component: ModelFormPage",
     "component: ModelListPage",
@@ -213,10 +228,9 @@ REQUIRED_DOC_TOKENS: tuple[str, ...] = (
 )
 
 REQUIRED_ROUTE_MATRIX_TOKENS: tuple[str, ...] = (
-    "/a/:actionId",
-    "/f/:model/:id",
-    "/r/:model/:id",
-    "ActionViewShell",
+    "/p/:sceneKey",
+    "ContractPageRoute",
+    "ActionView",
     "ContractFormPage",
     "RecordView.vue",
     "retired delegate must not return",
@@ -391,22 +405,29 @@ def scan_debt(strict: bool) -> tuple[list[dict[str, object]], list[str]]:
     return findings, errors
 
 
-def validate_router() -> list[str]:
-    router = read(WEB_ROOT / "router/index.ts")
-    contract_form_route = read(WEB_ROOT / "pages/ContractFormRoute.vue")
+def validate_router(
+    router_text: str | None = None,
+    contract_page_route_text: str | None = None,
+) -> list[str]:
+    router = read(ROUTER) if router_text is None else router_text
+    contract_page_route = (
+        read(CONTRACT_PAGE_ROUTE)
+        if contract_page_route_text is None
+        else contract_page_route_text
+    )
     errors: list[str] = []
     for token in REQUIRED_ROUTE_TOKENS:
         if token not in router:
-            errors.append(f"router missing required default-route token: {token}")
+            errors.append(f"router missing required Contract V2 page-route token: {token}")
     for token in FORBIDDEN_ROUTE_TOKENS:
         if token in router:
             errors.append(f"router imports forbidden legacy product component: {token}")
-    for token in REQUIRED_CONTRACT_FORM_ROUTE_TOKENS:
-        if token not in contract_form_route:
-            errors.append(f"ContractFormRoute missing formal page assembly token: {token}")
-    for token in FORBIDDEN_CONTRACT_FORM_ROUTE_TOKENS:
-        if token in contract_form_route:
-            errors.append(f"ContractFormRoute owns forbidden nested cache identity token: {token}")
+    for token in REQUIRED_CONTRACT_PAGE_ROUTE_TOKENS:
+        if token not in contract_page_route:
+            errors.append(f"ContractPageRoute missing formal page assembly token: {token}")
+    for token in FORBIDDEN_CONTRACT_PAGE_ROUTE_TOKENS:
+        if token in contract_page_route:
+            errors.append(f"ContractPageRoute owns forbidden legacy route token: {token}")
     return errors
 
 

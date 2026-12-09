@@ -1,27 +1,27 @@
 # Web Frontend Contract V2 Route Runtime Matrix V1
 
-Date: 2026-05-13
+Date: 2026-12-09
 
 Layer Target: Frontend Architecture Guard
 
 Module: `frontend/apps/web`
 
-Reason: lock the product route/runtime boundary before contract v2 frontend cleanup continues.
+Reason: lock the single Contract V2 product page ingress after the legacy route split was retired.
 
 ## Product Route Matrix
 
 | Route | Product Runtime | Contract Source | Batch A Decision |
 | --- | --- | --- | --- |
-| `/a/:actionId` | `ActionViewShell` -> `ActionView.vue` | action/load contract, currently mixed legacy + v2 bridge | keep as product route, refactor to `ContractV2ActionSnapshot` in Batch D |
-| `/f/:model/:id` | `ContractFormPage` | model/action contract, currently mixed legacy + v2 bridge | keep as product route, refactor to pure `ContractV2FormRenderer` in Batch C |
-| `/r/:model/:id` | `ContractFormPage` | same form runtime as `/f` | keep as product route, must remain same renderer as `/f` |
+| `/p/:sceneKey` | `ContractPageRoute` | `ui.contract.v2` scene contract | the only product ingress; choose `ActionView` for collection pages and `ContractFormPage` for form pages after backend render-kind resolution |
 
 ## Non-Product Runtime Matrix
 
 | Runtime | Current Status | Required Boundary |
 | --- | --- | --- |
-| `RecordView.vue` | removed after `/r/:model/:id` converged on `ContractFormPage` | retired delegate must not return |
-| `ModelFormPage.vue` | removed after `/f/:model/:id` converged on `ContractFormPage` | retired wrapper must not return |
+| `/a/:actionId`, `/f/:model/:id`, `/r/:model/:id` | retired product paths | must not return; all business navigation resolves through `/p/:sceneKey` |
+| `ContractFormRoute.vue` | retained only as an internal split-evidence carrier, not router ingress | must not become a product route again |
+| `RecordView.vue` | removed after record pages converged on `ContractFormPage` | retired delegate must not return |
+| `ModelFormPage.vue` | removed after form pages converged on `ContractFormPage` | retired wrapper must not return |
 | `ModelListPage.vue` | legacy redirect shell | remove after route migration or keep diagnostics-only |
 | `unifiedPageContractLitePilot.ts` | transitional lite pilot | formal version harness only, not product default |
 | `unifiedPageContractLite.ts` with `legacy_default` | transitional compatibility fallback | retire or isolate under explicit compat mode |
@@ -30,12 +30,12 @@ Reason: lock the product route/runtime boundary before contract v2 frontend clea
 
 | Concern | Current Default Owner | Target Owner |
 | --- | --- | --- |
-| contract load | `api/contract.ts` projection + page runtime | `ContractV2Client` |
-| normalized page state | page-local computed state | `ContractV2Store` |
-| reads/writes/actions | page/view direct data API calls | `ContractV2Runtime` |
-| relation behavior | page/component action handlers | declared v2 relation actions/data sources |
-| permission/action visibility | mixed permission shapes and groups | backend v2 status/action availability |
-| rendering | page-specific layout and fallback logic | pure `ContractV2Renderer` registry |
+| contract load | `ContractV2Client` through `ContractPageRoute` | `ContractV2Client` |
+| normalized page state | `ContractV2Store` | `ContractV2Store` |
+| reads/writes/actions | `ContractV2Runtime` | `ContractV2Runtime` |
+| relation behavior | declared v2 relation actions/data sources | declared v2 relation actions/data sources |
+| permission/action visibility | backend v2 status/action availability | backend v2 status/action availability |
+| rendering | page-specific collection/form renderer selected by backend render kind | pure `ContractV2Renderer` registry |
 
 ## Guard Policy
 

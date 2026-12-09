@@ -592,6 +592,8 @@ verify.unified_page_contract.v2.web_consumer: guard.prod.forbid
 
 .PHONY: verify.unified_page_contract.v2.web_architecture
 verify.unified_page_contract.v2.web_architecture: guard.prod.forbid
+	@python3 -m py_compile scripts/verify/web_contract_v2_frontend_architecture_guard.py scripts/verify/test_web_contract_v2_frontend_architecture_guard.py
+	@python3 -m unittest scripts.verify.test_web_contract_v2_frontend_architecture_guard
 	@python3 scripts/verify/web_contract_v2_frontend_architecture_guard.py
 
 .PHONY: verify.unified_page_contract.v2.stable_projection

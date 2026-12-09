@@ -1076,3 +1076,11 @@
 - 必须：Copy the candidate-owned control checkout helper to an immutable runner-temp path before switching source, and use that same external helper for both prepare and restore. Never execute checkout lifecycle recovery through a script that can disappear with the checkout.
 - 验证：Static delivery guards must require the runner-temp helper copy before prepare and both prepare/restore calls through the copied path; run the checkout state-machine unit and delivery hardening guard, then repeat exact-main full release.
 - 来源：GitHub run 48244724168 Measure same-environment performance control; Base probe completed, then restore reported bash: scripts/ci/frontend_performance_control_checkout.sh: No such file or directory.
+
+### PIT-133 — Retired product routes must be retired from every architecture verifier
+
+- 现象：The exact-main operator release failed in professional_quality_checks because web_contract_v2_frontend_architecture_guard still required /a/:actionId, /f/:model/:id, /r/:model/:id and ContractFormRoute router ingress after the product had converged to /p/:sceneKey.
+- 根因：The frontend product route was migrated to the single ContractPageRoute scene ingress, but an independent P4 architecture guard and its route matrix retained the pre-migration route tokens.
+- 必须：When a product route converges, update every independent architecture verifier in the same owning change and add positive and negative tests against the current unique ingress. Do not restore retired routes to satisfy a stale guard.
+- 验证：verify.unified_page_contract.v2.web_architecture must run non-zero cases proving /p/:sceneKey plus both ContractPageRoute render kinds pass and legacy route/ContractFormRoute ingress fails; verify.frontend.contract_route.guard, guard inventory and path ownership must pass; rerun the locally executable release long chain and exact-main release after merge.
+- 来源：GitHub run 48312884629 professional_quality_checks job 148334668919; scripts/verify/web_contract_v2_frontend_architecture_guard.py; frontend/apps/web/src/router/index.ts

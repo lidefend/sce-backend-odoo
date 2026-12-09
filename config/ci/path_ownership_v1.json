@@ -535,7 +535,8 @@
     {
       "id": "contract_web_architecture_guard",
       "patterns": [
-        "scripts/verify/web_contract_v2_frontend_architecture_guard.py"
+        "scripts/verify/web_contract_v2_frontend_architecture_guard.py",
+        "scripts/verify/test_web_contract_v2_frontend_architecture_guard.py"
       ],
       "risk": "standard",
       "frontend": false,
