@@ -102,7 +102,7 @@ Generated from repository source files. This report is informational during the 
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 998 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 922 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
-| 697 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
+| 702 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
 | 551 | Shell script | `scripts/ops/audit_project_actions.sh` |
 
@@ -225,9 +225,9 @@ Generated from repository source files. This report is informational during the 
 | 905 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 905 | Python source | `scripts/ci/backend_iteration_lanes.py` |
 | 900 | Python source | `scripts/verify/frontend_decision_authority.py` |
+| 898 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 897 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 897 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
-| 893 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 892 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
 | 879 | Python source | `scripts/ci/ci_risk_classifier.py` |

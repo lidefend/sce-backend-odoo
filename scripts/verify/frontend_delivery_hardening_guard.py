@@ -387,8 +387,10 @@ workflow = require(
     "- name: Measure same-environment performance control",
     "- name: Validate same-environment performance control",
     "validate-control",
-    "scripts/ci/frontend_performance_control_checkout.sh prepare",
-    "scripts/ci/frontend_performance_control_checkout.sh restore",
+    'control_checkout_helper="${RUNNER_TEMP}/sce-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-performance-control-checkout.sh"',
+    'cp scripts/ci/frontend_performance_control_checkout.sh "${control_checkout_helper}"',
+    'bash "${control_checkout_helper}" prepare "${CHECKOUT_SHA}" "${control_sha}"',
+    'bash "${control_checkout_helper}" restore "${CHECKOUT_SHA}"',
     "DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON",
     "DELIVERY_HARDENING_CONTROL_SHA",
     "SC_FRONTEND_RELEASE_CONTROL_SHA",
@@ -407,6 +409,8 @@ forbid(
     '"huawei"',
     "fromJSON('[\"self-hosted\"",
     'git -c advice.detachedHead=false switch --detach "${control_sha}"',
+    'bash scripts/ci/frontend_performance_control_checkout.sh prepare',
+    'bash scripts/ci/frontend_performance_control_checkout.sh restore',
 )
 require(
     "scripts/ci/frontend_performance_control_checkout.sh",

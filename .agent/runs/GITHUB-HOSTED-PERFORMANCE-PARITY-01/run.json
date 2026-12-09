@@ -107,9 +107,9 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run the offline checkout-overlay state machine and affected CI guards, publish the harness fix, merge it, then repeat the exact-main full release.",
+  "next_exact_step": "Run the external-helper checkout state machine and affected CI guards, publish the helper fix, merge it, then repeat the exact-main full release.",
   "id": "GITHUB-HOSTED-PERFORMANCE-PARITY-01",
-  "branch": "fix/github-hosted-performance-control-harness-20261209",
+  "branch": "fix/github-hosted-performance-control-helper-20261209",
   "status": "verification_pending",
   "goal": ".agent/goals/GITHUB-HOSTED-PERFORMANCE-PARITY-01.yaml",
   "record": "docs/ops/iterations/github_hosted_performance_parity_20261209.md"

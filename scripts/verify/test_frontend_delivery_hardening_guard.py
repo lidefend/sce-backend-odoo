@@ -89,8 +89,13 @@ class ReleaseHardeningRouteContractTest(unittest.TestCase):
         self.assertIn("DELIVERY_HARDENING_CONTROL_PERFORMANCE_JSON", candidate_block)
         self.assertIn("DELIVERY_HARDENING_CONTROL_SHA", candidate_block)
         self.assertIn("SC_FRONTEND_RELEASE_CONTROL_SHA", workflow)
-        self.assertIn("frontend_performance_control_checkout.sh prepare", workflow)
-        self.assertIn("frontend_performance_control_checkout.sh restore", workflow)
+        self.assertIn("performance-control-checkout.sh", workflow)
+        self.assertIn('bash "${control_checkout_helper}" prepare', workflow)
+        self.assertIn('bash "${control_checkout_helper}" restore', workflow)
+        self.assertNotIn(
+            'bash scripts/ci/frontend_performance_control_checkout.sh prepare',
+            workflow,
+        )
         self.assertNotIn('git switch --detach "${control_sha}"', workflow)
         self.assertIn(
             "artifacts/frontend-delivery-hardening/control/performance.json",
