@@ -1036,3 +1036,11 @@
 - 必须：After Contract V2 is issued, ActionView consumes the contract status, access policy and executable actions; it must not re-evaluate menu/action capability grants. Contract denial remains fail closed through the contract access guard. Entry visibility and native authorization stay owned by the backend navigation/contract chain.
 - 验证：make verify.frontend.typecheck.strict, make verify.frontend.contract_basis.unit (16 tests), and the real daily enterprise-initialization company save/readback journey on the exact deployed SHA.
 - 来源：frontend/apps/web/src/app/action_runtime/useActionViewLoadPreflightRuntime.ts; frontend/apps/web/src/views/ActionView.vue; deployed contract pageVisible=true but browser redirected to CAPABILITY_MISSING action_id=966
+
+### PIT-128 — pageAuth must derive from reconciled render profile
+
+- 现象：Enterprise initialization published effectiveRenderProfile=readonly and pageVisible=true, but sourceContext pageAuth was none because pageAuth was still derived from the original create profile.
+- 根因：The assembler reconciled render_profile to readonly but sourceContext authorization recomputed from the pre-reconciliation create profile, so ACL create denial overrode the page readability verdict.
+- 必须：After render-profile reconciliation, every pageAuth projection must consume effective_render_profile. Keep fail-closed page denial only when the effective profile remains create and creation is denied.
+- 验证：make verify.unified_page_contract.v2.runtime passed 166 tests; verify.unified_page_contract.v2.assembler passed 44 tests; verify.p0_contract_producer.p0a.descriptor_conformance passed 5 real ORM tests; ci.local.iteration passed 29 affected targets.
+- 来源：addons/smart_core/core/unified_page_contract_v2_assembler.py; addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py; addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py; .runtime/enterprise-form-persistence-contract/page-auth-effective-profile/ci-local-iteration-r2.log

@@ -4541,6 +4541,75 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
 
         self.assertEqual(full["statusContract"]["globalStatus"]["pageAuth"], "read")
 
+    def test_source_context_page_auth_uses_reconciled_readonly_profile(self):
+        denied = {
+            "read": True,
+            "write": False,
+            "create": False,
+            "unlink": False,
+            "duplicate": False,
+        }
+        source = {
+            "model": "res.company",
+            "view_type": "form",
+            "render_profile": "create",
+            "effective_render_profile": "create",
+            "context": {"create": False},
+            "head": {
+                "render_profile": "create",
+                "permissions": denied,
+            },
+            "fields": {
+                "name": {"name": "name", "type": "char", "string": "公司名称"},
+            },
+            "views": {
+                "form": {
+                    "capabilities": {
+                        "modelRights": denied,
+                        "recordRights": {
+                            **denied,
+                            "write": True,
+                            "create": True,
+                        },
+                        "viewCapabilities": {
+                            **denied,
+                            "write": True,
+                            "create": False,
+                        },
+                        "entryCapabilities": {
+                            **denied,
+                            "write": True,
+                            "create": False,
+                        },
+                        "effectiveRecordCapabilities": denied,
+                        "effectiveRenderProfile": "create",
+                    },
+                    "layout": [
+                        {
+                            "type": "sheet",
+                            "children": [{"type": "field", "name": "name"}],
+                        }
+                    ],
+                }
+            },
+        }
+
+        full = assembler.assemble_unified_page_contract_v2(
+            source,
+            source_type="ui.contract",
+            client_type="web_pc",
+            request_id="test.source-context.readonly.auth",
+        )
+
+        status = full["statusContract"]["globalStatus"]
+        self.assertEqual(status["effectiveRenderProfile"], "readonly")
+        self.assertEqual(status["pageAuth"], "read")
+        self.assertTrue(status["pageVisible"])
+        self.assertNotIn(
+            "form.save",
+            [row["actionId"] for row in full["actionContract"]["actionRuleList"]],
+        )
+
     def _source_with_form_structure_summary(self, render_profile):
         return {
             "model": "tender.doc.purchase",

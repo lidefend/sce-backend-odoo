@@ -2700,7 +2700,7 @@ def _assemble_ui_contract(
         contract["statusContract"]["globalStatus"]["pageAuth"] = _ui_contract_page_auth(
             _dict(source),
             _dict(ui),
-            render_profile,
+            effective_render_profile,
             view_type,
         )
         if source_context.get("renderProfile") == "create":

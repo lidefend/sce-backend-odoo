@@ -1,32 +1,18 @@
 {
   "schema_version": 2,
-  "baseline_sha": "28c2cf8892dc7268f1070e46ef881c1ffc6118ec",
+  "baseline_sha": "6c420ca31a0dcda09d7cf9ea12ffc23feb50ae54",
   "scope": [
     ".agent/active-runs.json",
     ".agent/EXECUTION_PITFALLS.md",
     ".agent/goals/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01.yaml",
     ".agent/runs/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01/run.json",
-    "addons/smart_construction_core/data/tenant/scoped_business_models.v1.json",
     "addons/smart_core/core/unified_page_contract_v2_assembler.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
-    "addons/smart_core/tests/test_node_component_validation.py",
-    "addons/smart_core/utils/contract_governance_form_render.py",
-    "config/ci/backend_module_runtime_weights_v1.json",
     "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
     "docs/ops/iterations/enterprise_form_persistence_contract_20261209.md",
-    "frontend/apps/web/src/app/action_runtime/useActionViewLoadPreflightRuntime.ts",
-    "frontend/apps/web/src/views/ActionView.vue",
-    "scripts/verify/data_scope_declarations.json",
-    "scripts/verify/contract_governance_form_render_split_guard.py",
-    "scripts/verify/construction_core_extension_relation_entry_policy_split_guard.py",
-    "scripts/verify/frontend_dev_incremental.py",
-    "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
-    "scripts/verify/layout_vocabulary_lint.py",
-    "scripts/verify/test_frontend_contract_basis_guard.py",
-    "scripts/verify/test_frontend_dev_incremental.py",
-    "scripts/ci/test_backend_suite_plan.py",
-    "scripts/verify/test_layout_vocabulary_lint.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
@@ -66,7 +52,6 @@
       "target": "verify.unified_page_contract.v2.runtime",
       "inputs": [
         "addons/smart_core/core/unified_page_contract_v2_assembler.py",
-        "addons/smart_core/utils/contract_governance_form_render.py",
         "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py"
       ],
       "kind": "offline"
@@ -76,7 +61,6 @@
       "inputs": [
         "addons/smart_core/core/unified_page_contract_v2_assembler.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
-        "addons/smart_core/utils/contract_governance_form_render.py",
         "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ],
       "kind": "offline"
@@ -87,7 +71,6 @@
         "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
         "addons/smart_core/core/unified_page_contract_v2_assembler.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
-        "addons/smart_core/utils/contract_governance_form_render.py",
         "addons/smart_construction_core/views/support/enterprise_initialization_views.xml"
       ],
       "kind": "runtime",
@@ -124,12 +107,19 @@
       "owner": "P0",
       "fact": "The deployed enterprise initialization entry returned a successful ui.contract.v2 with pageVisible=true, but ActionView re-evaluated stale action-meta required capabilities and redirected to CAPABILITY_MISSING.",
       "resolution": "Removed the second frontend capability gate from ActionView load preflight; Contract V2 status/access remains the only authorization consumption path, with a static contract-basis regression test."
+    },
+    {
+      "id": "PAGE-AUTH-STALE-RENDER-PROFILE",
+      "status": "resolved",
+      "owner": "P0",
+      "fact": "Enterprise initialization publishes effectiveRenderProfile=readonly and all native launcher actions, but sourceContext assembly still derives pageAuth from the pre-reconciliation create profile, producing pageAuth=none and a contract-internal authorization contradiction.",
+      "resolution": "PIT-128: sourceContext pageAuth now consumes the reconciled effective render profile. The synthetic readonly matrix and real enterprise-initialization ORM regression both require pageAuth=read, while ACL-only create denial remains a fail-closed page denial."
     }
   ],
-  "next_exact_step": "Run the affected local iteration after the pitfall registry update, review the complete capability/profile class matrix, then publish the exact candidate for required remote CI.",
+  "next_exact_step": "Run the final affected iteration after the PIT-128 registry update, prepare generated evidence, commit the clean candidate, publish the PR, and wait for exact-head remote CI before merge.",
   "id": "ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01",
-  "branch": "fix/frontend-capability-authority-closeout-20261209",
-  "status": "active",
+  "branch": "fix/form-page-auth-effective-profile-20261209",
+  "status": "verification_pending",
   "goal": ".agent/goals/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01.yaml",
   "record": "docs/ops/iterations/enterprise_form_persistence_contract_20261209.md"
 }
