@@ -791,6 +791,7 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
         contract = result["data"]
         status = contract["statusContract"]["globalStatus"]
         self.assertEqual(status["effectiveRenderProfile"], "readonly")
+        self.assertEqual(status["pageAuth"], "read")
         self.assertTrue(status["pageVisible"])
         self.assertFalse(status["effectiveRecordCapabilities"]["create"])
         self.assertFalse(status["effectiveRecordCapabilities"]["write"])
