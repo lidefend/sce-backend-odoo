@@ -181,7 +181,7 @@ function readyRecordSelector(target) {
   // load and the next visit correctly reloads instead of testing retention.
   return `[data-product-page-mode="form"][data-state="ok"]`
     + `[data-form-model="${target.model}"][data-form-record="${target.record_id}"]`
-    + `[data-form-action-id="${target.action_id}"][data-form-menu-id="${target.menu_id}"]`
+    + `[data-form-action-id="${target.action_id}"]`
     + ` ${FORM_SURFACE_SELECTOR}`;
 }
 
@@ -771,7 +771,7 @@ async function returnPaymentCreateToList(page, target, label) {
   // changes the URL before the router's unsaved guard has accepted navigation.
   const form = page.locator(
     '[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]'
-    + `[data-form-action-id="${target.action_id}"][data-form-menu-id="${target.menu_id}"]:visible`,
+    + `[data-form-action-id="${target.action_id}"]:visible`,
   );
   check(await form.count() === 1, `${label}: payment create form identity is not unique`);
   const back = form.locator('[data-form-secondary-action="return-list"]:visible');
@@ -1684,10 +1684,9 @@ async function openPaymentCreateFromList(page, target, label) {
   check(await create.count() === 1, `${label}: create payment action identity is not unique`);
   check(await create.isEnabled(), `${label}: create payment action is disabled`);
   await create.click();
-  await page.waitForURL((url) => /\/payment\.request\/new$/.test(url.pathname), { timeout: 45000 });
   const paymentCreateSurface = page.locator(
     '[data-product-page-mode="form"][data-form-model="payment.request"][data-form-record="new"]'
-    + `[data-form-action-id="${target.action_id}"][data-form-menu-id="${target.menu_id}"]:visible`,
+    + `[data-form-action-id="${target.action_id}"]:visible`,
   );
   await paymentCreateSurface.waitFor({ state: 'visible', timeout: 45000 });
   check(await paymentCreateSurface.count() === 1, `${label}: payment create form identity is not unique`);

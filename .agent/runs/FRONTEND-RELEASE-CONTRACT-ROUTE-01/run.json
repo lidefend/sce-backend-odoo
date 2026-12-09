@@ -11,6 +11,7 @@
     "docs/ops/iterations/frontend_release_contract_route_20261209.md",
     "scripts/verify/frontend_delivery_hardening_browser.mjs",
     "scripts/verify/frontend_delivery_hardening_guard.py",
+    "scripts/verify/test_frontend_release_local_entry.py",
     "scripts/verify/test_frontend_delivery_hardening_guard.py"
   ],
   "environment": {
@@ -60,6 +61,14 @@
       "inputs": [
         "frontend/apps/web/src/router/index.ts",
         "frontend/apps/web/src/app/contracts/v2/pageEntry.ts"
+      ],
+      "kind": "offline"
+    },
+    "release_tools": {
+      "target": "verify.frontend.release_tools.unit",
+      "inputs": [
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "scripts/verify/test_frontend_release_local_entry.py"
       ],
       "kind": "offline"
     }

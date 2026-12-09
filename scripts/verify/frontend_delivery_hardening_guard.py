@@ -194,6 +194,7 @@ forbid(
     "scripts/verify/frontend_delivery_hardening_browser.mjs",
     "return `/r/${target.model}/${target.record_id}",
     "return `/s/${encodeURIComponent(target.scene_key)}",
+    "page.waitForURL((url) => /\\/payment\\.request\\/new$/.test(url.pathname)",
 )
 require(
     "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",

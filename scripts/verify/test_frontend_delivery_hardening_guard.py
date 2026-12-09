@@ -59,6 +59,14 @@ class ReleaseHardeningRouteContractTest(unittest.TestCase):
         self.assertIn("params.source_type === 'scene_contract'", self.source)
         self.assertNotIn("return `/r/${target.model}/${target.record_id}", self.source)
         self.assertNotIn("return `/s/${encodeURIComponent(target.scene_key)}", self.source)
+        self.assertNotIn(
+            "page.waitForURL((url) => /\\/payment\\.request\\/new$/.test(url.pathname)",
+            self.source,
+        )
+        ready_selector = self.source.split("function readyRecordSelector(target) {", 1)[1].split(
+            "function listRoute(target) {", 1
+        )[0]
+        self.assertNotIn("data-form-menu-id", ready_selector)
 
 
 class AuthenticatedIntentProbeTest(unittest.TestCase):

@@ -29,6 +29,9 @@ native record-open contract test exists.
 - Release-probe collection routes use `/p/:sceneKey`.
 - Contract response matching consumes `source_type=scene_contract`, `scene_key`
   and `record_id` rather than retired action/form route operations.
+- Ready form identity consumes model, record and action together with the
+  contract form state. Menu membership is checked on the released navigation
+  target instead of requiring the page DOM to duplicate a legacy route parameter.
 - Guards fail if the release probe reintroduces `/r/` or `/s/` product routes.
 - No product route, business permission, fixture record or performance budget is
   changed by this batch.
@@ -38,10 +41,18 @@ native record-open contract test exists.
 - `make verify.frontend.delivery_hardening.guard`: passed 63 tests and the
   delivery-hardening architecture guard.
 - `make verify.frontend.contract_route.guard`: passed.
+- `make verify.frontend.release_tools.unit`: passed 167 tests.
 - `make ci.local.iteration`: passed all 23 affected local targets.
 - The recurrence is recorded as `PIT-129`.
 - A forced exact-head full frontend release lane and the new exact-main complete
   release gate remain required runtime integration evidence.
+
+The first forced exact-head run proved the Scene route and loaded the real
+payment request contract, record, form, attachment and collaboration surfaces.
+It then failed only because the verifier still required the legacy `menu_id`
+route parameter to appear in form DOM identity. That parameter is validated on
+the released navigation target; the DOM assertion now consumes model, record,
+action and form state without duplicating route identity.
 
 ## Rollback
 

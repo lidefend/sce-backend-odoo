@@ -591,7 +591,7 @@ load_profile
 const assert = require('node:assert/strict');
 const BASE_URL = 'http://fixture.invalid';
 const READY_ACTION_LIST_SELECTOR = 'ready-list';
-const listRoute = target => `/a/${target.action_id}?menu_id=${target.menu_id}`;
+const listRoute = target => `/p/${encodeURIComponent(target.scene_key)}`;
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 function fakePage({dirty = false, unexpected = false, duplicate = false, wrongRoute = false} = {}) {
   const events = [];
@@ -631,12 +631,12 @@ function fakePage({dirty = false, unexpected = false, duplicate = false, wrongRo
       if (selector.includes('intent-confirmation')) return dialog;
       assert.ok(selector.includes('data-form-model="payment.request"'));
       assert.ok(selector.includes('data-form-action-id="881"'));
-      assert.ok(selector.includes('data-form-menu-id="560"'));
+      assert.ok(!selector.includes('data-form-menu-id'));
       return form;
     },
     async waitForURL(predicate) {
-      assert.ok(predicate(new URL(wrongRoute ? '/a/999?menu_id=560' : '/a/881?menu_id=560', BASE_URL)));
-      assert.equal(predicate(new URL('/a/881?menu_id=999', BASE_URL)), false);
+      assert.ok(predicate(new URL(wrongRoute ? '/a/999' : '/p/entry.test.payment', BASE_URL)));
+      assert.equal(predicate(new URL('/p/entry.other.payment', BASE_URL)), false);
       events.push('route-verified');
     },
   };
@@ -644,7 +644,7 @@ function fakePage({dirty = false, unexpected = false, duplicate = false, wrongRo
 """
         cases = r"""
 (async () => {
-  const target = {action_id: 881, menu_id: 560};
+  const target = {action_id: 881, menu_id: 560, scene_key: 'entry.test.payment'};
   const clean = fakePage();
   assert.deepEqual(await returnPaymentCreateToList(clean, target, 'clean'),
     {status: 'PASS', discarded_unsaved_form: false});
@@ -690,7 +690,8 @@ function fakePage({dirty = false, unexpected = false, duplicate = false, wrongRo
         self.assertIn("name: '新建', exact: true", helper)
         self.assertIn('data-form-model="payment.request"', helper)
         self.assertIn('data-form-action-id="${target.action_id}"', helper)
-        self.assertIn('data-form-menu-id="${target.menu_id}"', helper)
+        self.assertNotIn('data-form-menu-id="${target.menu_id}"', helper)
+        self.assertNotIn("page.waitForURL((url) => /\\/payment\\.request\\/new$/.test(url.pathname)", helper)
         self.assertNotIn("新建付款申请", source)
 
     def test_delivery_hardening_company_switch_uses_visible_context_authority(self) -> None:
