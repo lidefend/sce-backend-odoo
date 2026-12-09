@@ -1652,7 +1652,7 @@ verify.system_init.menu_boundary.guard: guard.prod.forbid
 	@python3 scripts/verify/system_init_dictionary_scope_guard.py
 
 .PHONY: verify.system_init.contract.schema.guard
-verify.system_init.contract.schema.guard: guard.prod.forbid
+verify.system_init.contract.schema.guard: guard.prod.forbid verify.system_init.contract.closure.guard
 	@python3 -m py_compile addons/smart_core/core/system_init_contract_schema.py
 	@python3 -m py_compile addons/smart_core/tests/test_system_init_contract_schema.py
 	@python3 addons/smart_core/tests/test_system_init_contract_schema.py
@@ -1661,6 +1661,12 @@ verify.system_init.contract.schema.guard: guard.prod.forbid
 	@python3 scripts/verify/system_init_contract_guard.py
 	@python3 -m py_compile scripts/verify/test_dictionary_scope_projection.py
 	@python3 scripts/verify/test_dictionary_scope_projection.py
+
+.PHONY: verify.system_init.contract.closure.guard
+verify.system_init.contract.closure.guard: guard.prod.forbid
+	@python3 -m py_compile scripts/verify/system_init_contract_closure_guard.py scripts/verify/test_system_init_contract_closure_guard.py scripts/verify/typescript_source_evidence.py
+	@PYTHONPATH=scripts/verify:. python3 -m unittest scripts.verify.test_system_init_contract_closure_guard
+	@PYTHONPATH=scripts/verify python3 scripts/verify/system_init_contract_closure_guard.py
 
 .PHONY: verify.release.phase1.navigation_convergence.guard
 verify.release.phase1.navigation_convergence.guard: guard.prod.forbid

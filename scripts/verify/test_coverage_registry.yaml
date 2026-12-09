@@ -2032,3 +2032,11 @@ entries:
   dispose: class-selected
   gate: 'make:verify.contract.mechanism_impact.unit'
   reason: Shared mechanism factors and native fact scope are tested through the ordinary CI selection gate.
+
+- group: system_init_scene_ready_response_capture
+  kind: odoo_tag
+  status: on-demand
+  owner: platform-team
+  dispose: class-selected
+  gate: 'make:verify.system.init.scene_ready.runtime_replay :: /smart_construction_acceptance_fixture:TestSystemInitSceneReadyResponseCapture'
+  reason: Read-only runtime replay on the disposable local.test template; the same captured responses are decoded by the frontend SystemInit contract test.

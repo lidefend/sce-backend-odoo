@@ -309,6 +309,7 @@ def independent_audit_policy(base: str, changed_paths: list[str], modules: list[
                     or not audit.get('target', '').startswith('verify.')):
                 raise ValueError('invalid independent audit declaration')
             runtime_inputs = audit.get('runtime_inputs', [])
+            contract_generation_inputs = audit.get('contract_generation_inputs', [])
             if (
                 not isinstance(runtime_inputs, list)
                 or any(
@@ -319,6 +320,18 @@ def independent_audit_policy(base: str, changed_paths: list[str], modules: list[
                 )
             ):
                 raise ValueError('invalid independent audit runtime input')
+            if (
+                not isinstance(contract_generation_inputs, list)
+                or any(
+                    not isinstance(path, str)
+                    or not path
+                    or path.startswith('/')
+                    or '..' in Path(path).parts
+                    or '/tests/' in path
+                    for path in contract_generation_inputs
+                )
+            ):
+                raise ValueError('invalid independent audit contract generation input')
             covered_runtime_inputs = sorted(set(runtime_inputs) & set(changed_paths))
             reason = (
                 'explicit_full_suite'
@@ -334,6 +347,10 @@ def independent_audit_policy(base: str, changed_paths: list[str], modules: list[
                 'module': module,
                 'runtime_inputs': runtime_inputs,
                 'covered_runtime_inputs': covered_runtime_inputs,
+                'contract_generation_inputs': contract_generation_inputs,
+                'covered_contract_generation_inputs': sorted(
+                    set(contract_generation_inputs) & set(changed_paths)
+                ),
                 'included': reason != 'independent_full_configuration_audit',
                 'reason': reason,
             })
@@ -753,15 +770,42 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
         if audit.get('included')
         for path in audit.get('covered_runtime_inputs', [])
     }
+    generation_input_modules = {
+        audit['module']
+        for audit in (complete.get('independent_audits') or {}).get('audits', [])
+        if audit.get('included') and audit.get('covered_contract_generation_inputs')
+    }
+    covered_generation_inputs = {
+        path
+        for audit in (complete.get('independent_audits') or {}).get('audits', [])
+        if audit.get('included')
+        for path in audit.get('covered_contract_generation_inputs', [])
+    }
+    generation_only = (
+        bool(runtime_inputs)
+        and runtime_inputs.issubset(covered_generation_inputs)
+        and bool(generation_input_modules)
+    )
+    if generation_only:
+        modules = sorted(generation_input_modules)
+        selectors = {}
     changed_test_modules_with_coverage = {
         row.get('module')
         for row in complete.get('changed_test_coverage') or []
         if row.get('owner') == 'backend_suite' and row.get('path')
     }
+    covered_test_modules = (
+        generation_input_modules
+        if generation_only
+        else changed_test_modules_with_coverage
+    )
     if runtime_inputs:
         focused_coverage = (
-            runtime_inputs.issubset(covered_runtime_inputs)
-            and changed_test_modules_with_coverage == set(modules)
+            (
+                runtime_inputs.issubset(covered_runtime_inputs)
+                or generation_only
+            )
+            and covered_test_modules == set(modules)
             and backend_deleted_paths.issubset(covered_runtime_inputs)
         )
     else:
@@ -770,7 +814,7 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             and not backend_deleted_paths
         )
     if (
-        mode == 'focused'
+        (mode == 'focused' or generation_only)
         and set(modules) <= set(complete['modules'])
         and focused_coverage
         and not complete.get('reasons')
@@ -844,7 +888,11 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
                 module: sorted(paths)
                 for module, paths in sorted(focused_python_files.items())
             },
-            focused_reason='test_only_changed_tests',
+            focused_reason=(
+                'contract_generation_inputs_covered'
+                if generation_only
+                else 'test_only_changed_tests'
+            ),
         )
     if complete.get('scope_mode') != 'focused' and complete.get('modules'):
         scope = mechanism_impact.assess(changed_paths, root=impact.ROOT, base=base, head=head)

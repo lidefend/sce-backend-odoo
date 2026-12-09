@@ -4,7 +4,7 @@
 正式产品层：P0
 架构层：契约消费边界
 运行归属：`smart_core`
-状态：**分层与迁移口径已定义；字段裁剪与 `entry_key` 协议未实施**
+状态：**分层与迁移口径已定义；实际消费者已由关闭守卫锁定；字段裁剪与 `entry_key` 协议未实施**
 
 ## 1. 边界
 
@@ -45,7 +45,7 @@
 | --- | --- | --- | --- |
 | `contract_version` / `schema_version` | 版本校验（`normalizeRouteAuthorityContract`） | 启动必需 | 保留；不匹配应报契约缺口，不得静默降级 |
 | `principal_scope.{user_id,company_id,role_code}` | 主体绑定校验（`routeAuthorityForPrincipal`） | 启动必需 | 保留；是“这份裁定属于谁”的显式声明 |
-| `source` | 仅规范化，无消费 | 仅诊断 | 可移出客户端契约 |
+| `route_authority.source` | `normalizeRouteAuthorityContract` 固定值校验 | 启动必需 | 保留；必须等于 `delivery_engine.route_authority`，不匹配会阻止启动 |
 | 六个 bucket（`primary_actions`/`role_home_actions`/`contextual_actions`/`admin_actions`/`denied_actions`/`menu_containers`） | 路由准入与导航模型（`canonicalNavigation.ts`、`router/index.ts`） | 启动必需 | 保留；bucket 名即裁定语义，不得由前端合并或推导 |
 
 ### 2.2 `route_authority` 条目
@@ -60,11 +60,12 @@
 | `allowed_operation` | `actionRoutePolicy` 判定 read/write | 启动必需 | 保留；这是显式裁定值，不是前端推导 |
 | `context_requirements` | `routeAuthorityContextAllowed` | 启动必需 | 保留；显式声明所需 query 键 |
 | `scene_key`、`entry_target` | 声明式目标入口 | 启动必需 | 保留 |
+| `entry.source` | `canonicalNavigation.ts` 与导航权威来源比较 | 权威来源声明 | 保留；条目级 `entry.source` 参与导航来源一致性比较 |
 | `model` | `session.setActionMeta`、`actionRoutePolicy` | **页面必需（过渡）** | 今天仍承载数据调用，**不能只删字段**；见 §4.1 |
 | `view_modes`、`view_id` | 复制进 action meta | **页面必需（过渡）** | 同上：应逐步改为后端按入口解析视图 |
-| `domain`、`context` | **无消费者**（仅规范化保留） | **仅后端** | 已声明却无人消费，需收口；前端不得据此拼查询 |
-| `required_capability` | **无消费者** | 仅诊断 | 移出客户端契约或改为显式裁定字段 |
-| `source` | **无消费者** | 仅诊断 | 移出客户端契约 |
+| `domain`、`context` | `router/index.ts` 写入 `currentAction`，供页面动作请求继续消费 | **页面必需（过渡）** | 入口级数据协议接管前不得删除 |
+| `required_capability` | 无直接前端裁决消费者 | 仅后端/诊断 | 在 capability publication 与原生 ACL 关闭复核前保留 |
+| `source` | `canonicalNavigation.ts` 比较服务端权威来源 | 权威来源声明 | 在 carrier provenance 设计替换前保留 |
 
 ### 2.3 `nav[]` 节点
 
@@ -93,9 +94,11 @@
 - 唯一原语：`frontend/apps/web/src/app/contract/contractGap.ts` 的 `contractGapError`，携带 `missing` 路径与 `requiredDeclarationLayer`。
 - 禁止：默认值、夹取、按模型名特判、静默丢条目、推断缺失的权限或状态。
 - 已有落地：`session.ts` 在缺失/错配 `route_authority` 时把 `initStatus` 置 `error` 并中止启动（fail-closed）。
-- 仍然存在的缺口：`normalizeRouteAuthorityContract` 对不合法条目执行 `filter(Boolean)` 静默丢弃，且外壳不匹配时只返回 `null`。拒绝是安全的，但**不报告**会把后端契约缺陷伪装成“本来就没有这个入口”。
-
-下一批应收口为：拒绝 + 显式缺口（bucket、下标、字段路径），并在台账登记该判断站点。
+当前 `normalizeRouteAuthorityContract` 对非法 bucket、条目和 route kind 使用
+`contractGapError` 报告 bucket、下标和字段路径；只有主体作用域不匹配继续作为
+授权范围拒绝返回 `null`。字段消费者与迁移门槛由
+`docs/architecture/route_authority_field_layering_v1.json` 声明，并由
+`make verify.system_init.contract.closure.guard` 自动核对。
 
 ## 4. 迁移顺序（兼容优先）
 
@@ -150,4 +153,5 @@ system.init → 身份、导航入口、默认入口、契约版本
 
 - 未实现 `entry_key` 协议、未删除任何字段、未更改 URL 方案。
 - 不构成安全论证：隐藏字段不替代逐请求授权。
-- 不改变批次状态：未冻结、未 `ci.local.quick`、未推送、未部署。
+- 本文件不把字段裁剪声明为已完成；实际消费者消失并经过独立评审后，才允许按
+  入口级协议顺序收口。

@@ -152,7 +152,9 @@ export function normalizeRouteAuthorityContract(value: unknown): RouteAuthorityC
   if (!companyId) contractGap('route_authority.principal_scope.company_id', 'principal_scope.company_id 必须为正整数');
   const bucket = (key: string): unknown[] => {
     const value = row[key];
-    if (value === undefined || value === null) return [];
+    if (value === undefined || value === null) {
+      contractGap(`route_authority.${key}`, `route_authority.${key} 必须显式声明为数组`);
+    }
     if (!Array.isArray(value)) contractGap(`route_authority.${key}`, `route_authority.${key} 必须是数组`);
     return value;
   };

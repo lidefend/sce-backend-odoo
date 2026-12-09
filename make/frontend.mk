@@ -263,8 +263,10 @@ verify.frontend.navigation_shell.unit: guard.prod.forbid verify.frontend.scene_e
 
 .PHONY: verify.frontend.system_init.contract.unit
 verify.frontend.system_init.contract.unit: guard.prod.forbid
-	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/system_init_contract_test.ts --bundle --platform=node --format=esm --outfile=/tmp/system-init-contract-test.mjs >/dev/null
+	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/system_init_contract_test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --alias:vue=$(ROOT_DIR)/frontend/apps/web/node_modules/vue/dist/vue.runtime.esm-bundler.js --outfile=/tmp/system-init-contract-test.mjs >/dev/null
 	@node --test --test-reporter=tap /tmp/system-init-contract-test.mjs
+	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/session_system_init_application_test.ts --bundle --platform=node --format=esm --define:import.meta.env={} --alias:vue=$(ROOT_DIR)/frontend/apps/web/node_modules/vue/dist/vue.runtime.esm-bundler.js --outfile=/tmp/session-system-init-application-test.mjs >/dev/null
+	@node --test --test-reporter=tap /tmp/session-system-init-application-test.mjs
 
 .PHONY: verify.frontend.scene_shell_contract.unit
 verify.frontend.scene_shell_contract.unit: guard.prod.forbid
