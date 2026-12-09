@@ -148,3 +148,34 @@ Focused validation:
 - `verify.unified_page_contract.v2.guard_inventory`: passed.
 - The guard-inventory source is explicitly selected by both the local planner and
   path-ownership registry instead of falling through to an unmapped path.
+
+## Final contract-integrity backlog closure
+
+The SystemInit contract-integrity backlog SI-01 through SI-12 is now closed.
+The final batch adds one executable closure guard for the remaining boundaries:
+
+- SI-10 cache identity: the published route-authority ORM cache binds database,
+  principal, selected company, allowed companies, superuser mode, delivery
+  product context, and native group signature. The startup response has no
+  cross-request assembled cache or incremental patch protocol.
+- SI-11 Route Authority consumers: the actual `model`, `view_modes`, `view_id`,
+  `domain`, `context`, `source`, `allowed_operation` and target consumers are
+  declared in `route_authority_field_layering_v1.json`; transitional fields
+  require an entry-protocol removal gate, and denied actions remain a negative
+  partition.
+- SI-12 Scenario Surface: the compiler retains provider `nav` for backend scene
+  shells and final route projection; only the user-response mirror is removed,
+  while `tree.centers` and non-user carriers remain authoritative.
+
+No field deletion, permission change, navigation redesign or business execution
+change is introduced.
+
+Additional validation:
+
+- `verify.system_init.contract.closure.guard`: 5 tests and guard passed.
+- `verify.unified_page_contract.v2.guard_inventory`: 2 tests and guard passed.
+- `test_navigation_contract_compiler.py`: 8 tests passed.
+- `test_system_init_payload_builder_semantics.py`: 34 tests passed.
+- Principal group request-scope unit: 5 tests passed.
+- `verify.smart_core.principal_group_request_scope.orm`: 5 ORM tests passed.
+- `ci.local.iteration`: passed 28 affected targets.

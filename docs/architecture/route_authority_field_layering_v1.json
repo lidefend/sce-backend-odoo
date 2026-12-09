@@ -1,0 +1,225 @@
+{
+  "schema": "route-authority-field-layering/v1",
+  "source_audit": "docs/audit/system-init-contract-integrity-01/route_authority_field_usage_matrix.csv",
+  "buckets": [
+    "primary_actions",
+    "role_home_actions",
+    "contextual_actions",
+    "admin_actions",
+    "denied_actions",
+    "menu_containers"
+  ],
+  "fields": [
+    {
+      "field": "contract_version",
+      "boundary": "startup_required",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "row.contract_version"
+        }
+      ]
+    },
+    {
+      "field": "schema_version",
+      "boundary": "startup_required",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "row.schema_version"
+        }
+      ]
+    },
+    {
+      "field": "source",
+      "boundary": "authority_provenance",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/app/canonicalNavigation.ts",
+          "token": "source: authority.source"
+        }
+      ],
+      "removal_gate": "canonical navigation carrier no longer compares declared provenance"
+    },
+    {
+      "field": "principal_scope",
+      "boundary": "session_identity",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "scope.user_id"
+        },
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "scope.company_id"
+        },
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "scope.role_code"
+        }
+      ]
+    },
+    {
+      "field": "primary_actions",
+      "boundary": "startup_required",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "primary_actions: bucket('primary_actions')"
+        }
+      ]
+    },
+    {
+      "field": "role_home_actions",
+      "boundary": "startup_required",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "role_home_actions: normalizeBucket('role_home_actions'"
+        }
+      ]
+    },
+    {
+      "field": "contextual_actions",
+      "boundary": "startup_required",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "contextual_actions: normalizeBucket('contextual_actions'"
+        }
+      ]
+    },
+    {
+      "field": "admin_actions",
+      "boundary": "startup_required",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "admin_actions: normalizeBucket('admin_actions'"
+        }
+      ]
+    },
+    {
+      "field": "denied_actions",
+      "boundary": "authority_required",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "denied_actions: normalizeBucket('denied_actions'"
+        }
+      ],
+      "removal_gate": "explicit negative authorization partition no longer exists"
+    },
+    {
+      "field": "menu_containers",
+      "boundary": "startup_required",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "menu_containers: bucket('menu_containers')"
+        },
+        {
+          "path": "frontend/apps/web/src/app/canonicalNavigation.ts",
+          "token": "contract.menu_containers"
+        }
+      ]
+    },
+    {
+      "field": "model",
+      "boundary": "page_level_transitional",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/router/index.ts",
+          "token": "model: entry.model"
+        },
+        {
+          "path": "frontend/apps/web/src/services/actionRoutePolicy.ts",
+          "token": "authority.model"
+        }
+      ],
+      "removal_gate": "entry-level read/write protocol resolves the model in the backend"
+    },
+    {
+      "field": "view_modes",
+      "boundary": "page_level_transitional",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/router/index.ts",
+          "token": "view_modes: entry.view_modes"
+        }
+      ],
+      "removal_gate": "entry-level view resolution replaces action meta carriers"
+    },
+    {
+      "field": "view_id",
+      "boundary": "page_level_transitional",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/router/index.ts",
+          "token": "view_id: entry.view_id"
+        }
+      ],
+      "removal_gate": "entry-level view resolution replaces action meta carriers"
+    },
+    {
+      "field": "domain",
+      "boundary": "page_level_transitional",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/router/index.ts",
+          "token": "domain: entry.domain"
+        }
+      ],
+      "removal_gate": "entry-level query protocol replaces currentAction.domain"
+    },
+    {
+      "field": "context",
+      "boundary": "page_level_transitional",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/router/index.ts",
+          "token": "context: entry.context"
+        }
+      ],
+      "removal_gate": "entry-level request context replaces currentAction.context"
+    },
+    {
+      "field": "entry_target",
+      "boundary": "startup_required",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/services/actionRoutePolicy.ts",
+          "token": "action?.entry_target"
+        }
+      ]
+    },
+    {
+      "field": "allowed_operation",
+      "boundary": "authority_semantics",
+      "consumers": [
+        {
+          "path": "frontend/apps/web/src/services/actionRoutePolicy.ts",
+          "token": "entry.allowed_operation"
+        }
+      ]
+    },
+    {
+      "field": "required_capability",
+      "boundary": "backend_or_diagnostic",
+      "consumers": [],
+      "retain_reason": "retained until capability publication and native ACL closure review confirms no release or diagnostic consumer"
+    },
+    {
+      "field": "action_model",
+      "boundary": "backend_or_diagnostic",
+      "consumers": [],
+      "retain_reason": "retained until release snapshot and diagnostic consumers are reviewed"
+    },
+    {
+      "field": "menu_key",
+      "boundary": "backend_or_diagnostic",
+      "consumers": [],
+      "retain_reason": "retained until final target enrichment and release diagnostics are reviewed"
+    }
+  ]
+}

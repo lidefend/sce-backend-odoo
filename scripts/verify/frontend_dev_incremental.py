@@ -1600,6 +1600,15 @@ RULES = (
         "verify.frontend.typecheck.strict",
     )),
     Rule((
+        "docs/architecture/route_authority_field_layering_v1.json",
+        "docs/architecture/route_entry_contract_field_layering_v1.md",
+        "docs/audit/system-init-contract-integrity-01/route_authority_field_usage_matrix.csv",
+        "scripts/verify/system_init_contract_closure_guard.py",
+        "scripts/verify/test_system_init_contract_closure_guard.py",
+    ), (
+        "verify.system_init.contract.closure.guard",
+    )),
+    Rule((
         "addons/smart_core/model/ui_menu_config_policy.py",
     ), (
         "verify.business_config.unit",
@@ -3664,6 +3673,7 @@ RULES = (
     )),
     Rule((
         "scripts/verify/unified_page_contract_v2_guard_inventory.py",
+        "scripts/verify/test_unified_page_contract_v2_guard_inventory.py",
     ), (
         "verify.unified_page_contract.v2.guard_inventory",
     )),

@@ -13,6 +13,7 @@ MAKEFILES = [ROOT / "Makefile", *sorted((ROOT / "make").glob("*.mk"))]
 OFFLINE_TARGETS = {
     "verify.unified_page_contract.v2.guard_inventory": (
         "scripts/verify/unified_page_contract_v2_guard_inventory.py",
+        "scripts/verify/test_unified_page_contract_v2_guard_inventory.py",
     ),
     "verify.unified_page_contract.v2.schema": (
         "scripts/verify/unified_page_contract_v2_schema_guard.py",

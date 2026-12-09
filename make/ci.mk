@@ -336,7 +336,8 @@ verify.unified_page_contract.v2.schema: guard.prod.forbid
 
 .PHONY: verify.unified_page_contract.v2.guard_inventory
 verify.unified_page_contract.v2.guard_inventory: guard.prod.forbid
-	@python3 -m py_compile scripts/verify/unified_page_contract_v2_guard_inventory.py
+	@python3 -m py_compile scripts/verify/unified_page_contract_v2_guard_inventory.py scripts/verify/test_unified_page_contract_v2_guard_inventory.py
+	@PYTHONPATH=scripts/verify python3 -m unittest scripts.verify.test_unified_page_contract_v2_guard_inventory
 	@python3 scripts/verify/unified_page_contract_v2_guard_inventory.py
 
 .PHONY: verify.unified_page_contract.v2.assembler

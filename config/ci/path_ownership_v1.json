@@ -102,6 +102,25 @@
       "local_targeted": true
     },
     {
+      "id": "system_init_contract_closure_guard",
+      "patterns": [
+        "docs/architecture/route_authority_field_layering_v1.json",
+        "docs/architecture/route_entry_contract_field_layering_v1.md",
+        "docs/audit/system-init-contract-integrity-01/route_authority_field_usage_matrix.csv",
+        "scripts/verify/system_init_contract_closure_guard.py",
+        "scripts/verify/test_system_init_contract_closure_guard.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.system_init.contract.closure.guard"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "practice_payment_approval_runtime",
       "patterns": [
         "addons/smart_construction_core/services/product_system_parameter_change.py",
@@ -450,7 +469,8 @@
     {
       "id": "contract_guard_inventory",
       "patterns": [
-        "scripts/verify/unified_page_contract_v2_guard_inventory.py"
+        "scripts/verify/unified_page_contract_v2_guard_inventory.py",
+        "scripts/verify/test_unified_page_contract_v2_guard_inventory.py"
       ],
       "risk": "standard",
       "frontend": false,
