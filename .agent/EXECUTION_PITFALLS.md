@@ -1044,3 +1044,11 @@
 - 必须：After render-profile reconciliation, every pageAuth projection must consume effective_render_profile. Keep fail-closed page denial only when the effective profile remains create and creation is denied.
 - 验证：make verify.unified_page_contract.v2.runtime passed 166 tests; verify.unified_page_contract.v2.assembler passed 44 tests; verify.p0_contract_producer.p0a.descriptor_conformance passed 5 real ORM tests; ci.local.iteration passed 29 affected targets.
 - 来源：addons/smart_core/core/unified_page_contract_v2_assembler.py; addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py; addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py; .runtime/enterprise-form-persistence-contract/page-auth-effective-profile/ci-local-iteration-r2.log
+
+### PIT-129 — Release probes must consume the current Contract V2 scene route
+
+- 现象：The complete frontend release gate opened /r/payment.request/39 and /s Scene paths, but the product router only registered /p/:sceneKey, so a valid record rendered as not-found before any Contract V2 request.
+- 根因：The release-hardening browser retained legacy route constructors and legacy action_open response matching after the product route authority had converged to Scene page routes.
+- 必须：Release and acceptance probes must build record and collection routes from the target scene_key using /p/:sceneKey, pass record_id as a query fact, and match source_type=scene_contract by exact scene and record identity. Guards must reject legacy /r and /s probe routes.
+- 验证：verify.frontend.delivery_hardening.guard passed 63 tests, verify.frontend.contract_route.guard passed, and ci.local.iteration passed all 23 affected targets; the exact-head full frontend release lane and exact-main complete release gate remain the runtime integration proof.
+- 来源：scripts/verify/frontend_delivery_hardening_browser.mjs; scripts/verify/frontend_delivery_hardening_guard.py; scripts/verify/test_frontend_delivery_hardening_guard.py; .runtime/enterprise-form-persistence-contract/page-auth-effective-profile/frontend-release-evidence/frontend-release-audit/gate-result.json

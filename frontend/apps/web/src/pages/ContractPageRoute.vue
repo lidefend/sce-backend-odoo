@@ -40,41 +40,63 @@ const route = useRoute();
 const bootstrap = shallowRef<PageContractBootstrap | null>(null);
 const loading = ref(false);
 const errorMessage = ref('');
+const ownSceneKey = resolveScenePageKey(route.params.sceneKey);
+const loadedIdentity = ref('');
 let generation = 0;
 
 providePageContractBootstrap(bootstrap);
-
-const sceneKey = computed(() => resolveScenePageKey(route.params.sceneKey));
 
 function queryText(key: string): string {
   const raw = route.query[key];
   return String(Array.isArray(raw) ? raw[0] ?? '' : raw ?? '').trim();
 }
 
+const pageIdentity = computed(() => {
+  if (route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey) {
+    return null;
+  }
+  const recordId = queryText('record_id');
+  const renderProfile = queryText('render_profile');
+  const contextRaw = queryText('context_raw');
+  const previewToken = queryText('preview_token');
+  const previewRoleKey = queryText('preview_role_key');
+  return {
+    sceneKey: ownSceneKey,
+    recordId: recordId ? Number(recordId) || undefined : undefined,
+    renderProfile: renderProfile || undefined,
+    contextRaw: contextRaw || undefined,
+    previewToken: previewToken || undefined,
+    previewRoleKey: previewRoleKey || undefined,
+    key: JSON.stringify([
+      ownSceneKey,
+      recordId,
+      renderProfile,
+      contextRaw,
+      previewToken,
+      previewRoleKey,
+    ]),
+  };
+});
+
 function errorText(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   return String(error || '业务页面加载失败');
 }
 
-async function loadPageContract(): Promise<void> {
+async function loadPageContract(
+  identity: NonNullable<typeof pageIdentity.value> | null = pageIdentity.value,
+): Promise<void> {
+  if (!identity) return;
   const currentGeneration = ++generation;
-  bootstrap.value = null;
-  loading.value = true;
   errorMessage.value = '';
+  loading.value = true;
   try {
-    if (!sceneKey.value) {
-      throw contractGapError({
-        kind: 'contract_defect',
-        missing: 'route.params.sceneKey',
-        requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
-      }, '产品页面缺少已生效的场景身份');
-    }
-    const result = await loadSceneContractV2(sceneKey.value, {
-      recordId: Number(queryText('record_id') || 0) || undefined,
-      renderProfile: (queryText('render_profile') || undefined) as 'create' | 'edit' | 'readonly' | undefined,
-      contextRaw: queryText('context_raw') || undefined,
-      previewToken: queryText('preview_token') || undefined,
-      previewRoleKey: queryText('preview_role_key') || undefined,
+    const result = await loadSceneContractV2(identity.sceneKey, {
+      recordId: identity.recordId,
+      renderProfile: identity.renderProfile as 'create' | 'edit' | 'readonly' | undefined,
+      contextRaw: identity.contextRaw,
+      previewToken: identity.previewToken,
+      previewRoleKey: identity.previewRoleKey,
     });
     if (currentGeneration !== generation) return;
     const viewType = String(result.snapshot.pageInfo.viewType || '').trim().toLowerCase();
@@ -86,21 +108,23 @@ async function loadPageContract(): Promise<void> {
         requiredDeclarationLayer: 'P0:smart_core:unified_page_contract_v2_assembler',
       }, `页面契约声明了未支持的渲染类型：${viewType || '<empty>'}`);
     }
-    const identity = sceneContractActionIdentity(result.snapshot);
+    const actionIdentity = sceneContractActionIdentity(result.snapshot);
     bootstrap.value = {
-      sceneKey: sceneKey.value,
-      actionId: identity.actionId,
-      menuId: identity.menuId,
-      model: identity.model || queryText('model'),
-      recordId: Number(queryText('record_id') || 0) || null,
+      sceneKey: identity.sceneKey,
+      actionId: actionIdentity.actionId,
+      menuId: actionIdentity.menuId,
+      model: actionIdentity.model || queryText('model'),
+      recordId: identity.recordId || null,
       viewType,
       renderKind,
       store: result.store,
       snapshot: result.snapshot,
       traceId: String(result.traceId || '').trim(),
     };
+    loadedIdentity.value = identity.key;
   } catch (error) {
     if (currentGeneration !== generation) return;
+    loadedIdentity.value = '';
     errorMessage.value = errorText(error);
   } finally {
     if (currentGeneration === generation) loading.value = false;
@@ -108,12 +132,15 @@ async function loadPageContract(): Promise<void> {
 }
 
 function reload(): void {
-  void loadPageContract();
+  void loadPageContract(pageIdentity.value);
 }
 
 watch(
-  () => route.fullPath,
-  () => { void loadPageContract(); },
+  () => pageIdentity.value?.key || '',
+  (identityKey) => {
+    if (!identityKey || identityKey === loadedIdentity.value) return;
+    void loadPageContract(pageIdentity.value);
+  },
   { immediate: true },
 );
 </script>

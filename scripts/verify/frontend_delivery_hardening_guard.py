@@ -184,6 +184,19 @@ require(
     "PERFORMANCE_RESULT.INCONCLUSIVE",
 )
 require(
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "function pageRoute(target, query = {})",
+    "return `/p/${encodeURIComponent(sceneKey)}${serialized ? `?${serialized}` : ''}`;",
+    "params.source_type === 'scene_contract'",
+    "String(params.scene_key || '').trim() === String(target.scene_key || '').trim()",
+)
+forbid(
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "return `/r/${target.model}/${target.record_id}",
+    "return `/s/${encodeURIComponent(target.scene_key)}",
+    "page.waitForURL((url) => /\\/payment\\.request\\/new$/.test(url.pathname)",
+)
+require(
     "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
     "data-backend-identity",
     "data-action-enabled",
@@ -380,6 +393,17 @@ forbid(
     "frontend/apps/web/src/pages/ContractFormRoute.vue",
     ':key="routeIdentity"',
     "useRoute()",
+)
+require(
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "const ownSceneKey = resolveScenePageKey(route.params.sceneKey);",
+    "route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey",
+    "const loadedIdentity = ref('');",
+    "identityKey === loadedIdentity.value",
+)
+forbid(
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "() => route.fullPath,\n  () => { void loadPageContract(); }",
 )
 
 delivery_hardening_browser = require(
