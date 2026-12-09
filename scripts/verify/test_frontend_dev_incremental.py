@@ -4031,6 +4031,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.scenario.center_projection.guard",
                 "verify.smart_construction_core.migration_compatibility.orm",
             ],
+            "addons/smart_construction_core/migrations/17.0.0.191/pre-migrate.py": [
+                "verify.daily.permission_truth.capability.orm",
+                "verify.navigation.publication_consumers.unit",
+                "verify.scenario.center_projection.guard",
+                "verify.smart_construction_core.migration_compatibility.orm",
+            ],
             "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py": [
                 "verify.daily.permission_truth.capability.orm",
                 "verify.navigation.publication_consumers.unit",

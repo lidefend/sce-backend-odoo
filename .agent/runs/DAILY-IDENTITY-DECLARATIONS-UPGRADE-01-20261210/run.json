@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "72a0f99306f496297974ebb26d8e9d70d7cc4e3f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-IDENTITY-DECLARATIONS-UPGRADE-01-20261210.yaml",
+    ".agent/runs/DAILY-IDENTITY-DECLARATIONS-UPGRADE-01-20261210/run.json",
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/models/support/product_policy_sync.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/migrations/17.0.0.191/pre-migrate.py",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/module_dependency_map.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/daily_identity_declarations_upgrade_01_20261210.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "worktree-scoped disposable local.test databases and exact-head remote product/demo/acceptance backend suites"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.changed_tests.orm",
+      "reason": "Exercise the product policy refresh and its actual native capability-group closure."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head backend_test_suite product and auxiliary_backend_suite demo/acceptance",
+      "reason": "The defect is only exposed by upgrading an existing product database."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "daily.runtime.main.release resumed from duty-upgrade on exact merged main",
+      "reason": "The repair must prove the real existing daily database can complete the failed upgrade step."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The fix changes backend product policy migration only; no frontend contract is changed."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "identity_declaration_migration": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/models/support/product_policy_sync.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/migrations/17.0.0.191/pre-migrate.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "config/ci/backend_module_runtime_weights_v1.json"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/DAILY-IDENTITY-DECLARATIONS-UPGRADE-01-20261210/changed-tests.log"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run changed ORM tests, ci.local.iteration, merge the exact repair, then resume daily duty-upgrade.",
+  "id": "DAILY-IDENTITY-DECLARATIONS-UPGRADE-01-20261210",
+  "branch": "fix/daily-identity-declarations-upgrade-20261210",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DAILY-IDENTITY-DECLARATIONS-UPGRADE-01-20261210.yaml",
+  "record": "docs/ops/iterations/daily_identity_declarations_upgrade_01_20261210.md"
+}

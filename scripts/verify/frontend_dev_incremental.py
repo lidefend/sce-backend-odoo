@@ -3310,6 +3310,7 @@ RULES = (
         "addons/smart_construction_core/services/scenario_product_declarations.py",
         "addons/smart_construction_core/migrations/17.0.0.180/pre-migrate.py",
         "addons/smart_construction_core/migrations/17.0.0.181/pre-migrate.py",
+        "addons/smart_construction_core/migrations/17.0.0.191/pre-migrate.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     ), (
         "verify.daily.permission_truth.capability.orm",
@@ -3328,6 +3329,7 @@ RULES = (
     Rule((
         "addons/smart_construction_core/migrations/17.0.0.180/pre-migrate.py",
         "addons/smart_construction_core/migrations/17.0.0.181/pre-migrate.py",
+        "addons/smart_construction_core/migrations/17.0.0.191/pre-migrate.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     ), (
         "verify.smart_construction_core.migration_compatibility.orm",
