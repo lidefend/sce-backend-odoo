@@ -231,6 +231,25 @@ class ShardPlanTest(unittest.TestCase):
             planned['focused_selectors']['smart_construction_core'],
         )
 
+    def test_runtime_input_audit_maps_published_route_authority_to_cache_class(self):
+        runtime_path = 'addons/smart_core/delivery/runtime_route_authority.py'
+        policy = planner.independent_audit_policy(
+            'base',
+            [runtime_path],
+            ['smart_core'],
+        )
+        audit = next(
+            row for row in policy['audits']
+            if row['class'] == 'TestPrincipalGroupSignatureRequestScopeORM'
+        )
+        self.assertTrue(audit['included'])
+        self.assertEqual('runtime_input_covered', audit['reason'])
+        self.assertEqual([runtime_path], audit['covered_runtime_inputs'])
+        self.assertEqual(
+            'verify.smart_core.principal_group_request_scope.orm',
+            audit['target'],
+        )
+
     def test_included_python_audit_stays_in_python_execution_lane(self):
         module = 'smart_construction_scene'
         path = f'addons/{module}/tests/test_action_only_scene_semantic_supply.py'

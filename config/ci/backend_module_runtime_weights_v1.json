@@ -385,6 +385,15 @@
         "addons/smart_core/delivery/release_runtime_user_probe_service.py",
         "addons/smart_core/handlers/system_init.py"
       ]
+    },
+    {
+      "class": "TestPrincipalGroupSignatureRequestScopeORM",
+      "path": "addons/smart_core/tests/test_principal_group_signature_request_scope_orm.py",
+      "target": "verify.smart_core.principal_group_request_scope.orm",
+      "runtime_inputs": [
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/models/release_management.py"
+      ]
       }
     ],
     "smart_construction_acceptance_fixture": [
