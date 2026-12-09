@@ -92,6 +92,20 @@ were not owned by an exact independent audit. The weights now map their existing
 real ORM tests, so the planner can select the focused coverage instead of failing
 with `precise_validation_mapping_required`.
 
+## Daily runtime product acceptance finding
+
+The exact main was merged and deployed successfully as `1.0.0-rc.87`. The
+enterprise initialization request returned a successful `ui.contract.v2` with
+`pageVisible=true`, a readonly `res.company` form, and all five native launch
+buttons. The browser then redirected to
+`/workbench?reason=CAPABILITY_MISSING&action_id=966` because ActionView load
+preflight re-evaluated stale action-meta `required_capabilities` after the
+backend contract had already authorized the page.
+
+This was a second frontend authorization authority, recorded as `PIT-127`.
+ActionView now consumes the contract status/access policy and no longer performs
+its own menu/action capability gate. Entry authorization remains backend-owned.
+
 The real ORM regression asserts:
 
 - `effectiveRenderProfile=readonly`;

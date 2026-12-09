@@ -932,7 +932,6 @@ import { useActionViewSceneComponentDriverRuntime } from '../app/action_runtime/
 import { deriveListStatus } from '../app/view_state';
 import { isHudEnabled, isSceneBlocksDebugEnabled } from '../config/debug';
 import { ErrorCodes } from '../app/error_codes';
-import { evaluateCapabilityPolicy } from '../app/capabilityPolicy';
 import { useStatus } from '../composables/useStatus';
 import { parseContractContextRaw, resolveContractAccessPolicy, resolveContractReadRight, resolveContractViewMode } from '../app/contractActionRuntime';
 import { contextOperationAllowed } from '../app/actionViewContextPolicy';
@@ -1043,7 +1042,6 @@ import {
   resolveLoadPreflightSortValue,
 } from '../app/runtime/actionViewLoadPreflightRuntime';
 import {
-  resolveLoadCapabilityRedirectPayload,
   resolveLoadContractReadRedirectPayload,
   resolveLoadFormActionResId,
   resolveLoadMissingModelRedirectDecision,
@@ -2839,8 +2837,6 @@ const {
     routeGroupValueRaw: routeQueryMap.value.group_value,
     sceneReadyDefaultSortRaw: '',
     sceneDefaultSortRaw: '',
-    sessionCapabilities: session.capabilities,
-    sessionCapabilityCatalog: session.capabilityCatalog,
     currentSortRaw: sortValue.value,
     activeContractFilterKey: activeContractFilterKey.value,
     activeSavedFilterKey: activeSavedFilterKey.value,
@@ -2902,8 +2898,6 @@ const {
     extractListOrderFromContract,
     resolveLoadPreflightSortValue,
     resolveLoadPreflightContractLimit,
-    evaluateCapabilityPolicy,
-    resolveLoadCapabilityRedirectPayload,
     resolveModelFromContract,
     resolveActionViewResolvedModel,
     isClientAction,

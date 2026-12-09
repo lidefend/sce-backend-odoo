@@ -15,11 +15,15 @@
     "config/ci/backend_module_runtime_weights_v1.json",
     "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
     "docs/ops/iterations/enterprise_form_persistence_contract_20261209.md",
+    "frontend/apps/web/src/app/action_runtime/useActionViewLoadPreflightRuntime.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
     "scripts/verify/data_scope_declarations.json",
     "scripts/verify/contract_governance_form_render_split_guard.py",
     "scripts/verify/construction_core_extension_relation_entry_policy_split_guard.py",
     "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
     "scripts/verify/layout_vocabulary_lint.py",
+    "scripts/verify/test_frontend_contract_basis_guard.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/ci/test_backend_suite_plan.py",
     "scripts/verify/test_layout_vocabulary_lint.py",
@@ -113,6 +117,13 @@
       "owner": "P4",
       "fact": "The relation-entry architecture guard still searched retired business-category code literals that were replaced by funding, handling and contract-direction facts.",
       "resolution": "The guard now checks the current semantic branch tokens and exercises refund, deduction, incoming-contract and outgoing-contract behavior."
+    },
+    {
+      "id": "ACTION-VIEW-DUPLICATE-CAPABILITY-AUTHORITY",
+      "status": "resolved",
+      "owner": "P0",
+      "fact": "The deployed enterprise initialization entry returned a successful ui.contract.v2 with pageVisible=true, but ActionView re-evaluated stale action-meta required capabilities and redirected to CAPABILITY_MISSING.",
+      "resolution": "Removed the second frontend capability gate from ActionView load preflight; Contract V2 status/access remains the only authorization consumption path, with a static contract-basis regression test."
     }
   ],
   "next_exact_step": "Run the affected local iteration after the pitfall registry update, review the complete capability/profile class matrix, then publish the exact candidate for required remote CI.",

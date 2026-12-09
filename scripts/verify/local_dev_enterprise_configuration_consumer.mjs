@@ -11,23 +11,34 @@ const PASSWORD = String(process.env.E2E_PASSWORD || '');
 const CANDIDATE_SHA = String(process.env.CANDIDATE_GIT_HEAD || '');
 const TEST_TOOL_GIT_HEAD = String(process.env.TEST_TOOL_GIT_HEAD || '');
 const READ_ONLY = process.env.ENTERPRISE_READ_ONLY === '1';
+const COMPANY_ONLY = ['1', 'true', 'yes'].includes(
+  String(process.env.ENTERPRISE_COMPANY_ONLY || '').trim().toLowerCase(),
+);
 const SCENARIO_ONLY = ['1', 'true', 'yes'].includes(
   String(process.env.C02_SCENARIO_ONLY || '').trim().toLowerCase(),
 );
+const EXPECTED_DATABASE = String(process.env.EXPECTED_DATABASE || 'sc_dev_demo');
 const ENTERPRISE_COMPANY_ACTION_XMLID =
   'smart_construction_core.action_sc_enterprise_company';
+const ENTERPRISE_MENU_XMLID =
+  'smart_construction_core.menu_sc_enterprise_initialization';
 const OUTPUT = path.resolve(
   process.env.ARTIFACT_DIR
     || '.runtime/agent-runs/SCENE-PRODUCT-02-ENTERPRISE-CONFIG-JOURNEY-20261120/enterprise-configuration-consumer',
 );
 
-assert.equal(BASE_URL, READ_ONLY ? 'http://127.0.0.1:18081/t/demo' : 'http://127.0.0.1:5176');
+if (READ_ONLY || COMPANY_ONLY) {
+  assert.equal(new URL(BASE_URL).pathname.replace(/\/$/, ''), '/t/demo');
+} else {
+  assert.equal(BASE_URL, 'http://127.0.0.1:5176');
+}
 assert.match(CANDIDATE_SHA, /^[0-9a-f]{40}$/);
 assert.match(TEST_TOOL_GIT_HEAD, /^[0-9a-f]{40}$/);
 assert.ok(LOGIN);
 assert.ok(USER_ID > 0);
 assert.ok(COMPANY_ID > 0);
 assert.ok(PASSWORD);
+assert.equal(SCENARIO_ONLY && COMPANY_ONLY, false);
 fs.mkdirSync(OUTPUT, { recursive: true });
 
 const report = {
@@ -37,16 +48,20 @@ const report = {
   test_tool_git_head: TEST_TOOL_GIT_HEAD,
   identity: { login: LOGIN, user_id: USER_ID, company_id: COMPANY_ID },
   scenario_only: SCENARIO_ONLY,
+  company_only: COMPANY_ONLY,
   read_only: READ_ONLY,
   entry_feedback: null,
   scenario_catalog: null,
   writes: [],
   errors: [],
 };
+let enterpriseSetupRoute = '';
+let enterpriseSetupPath = '';
 
 function intentBody(request) {
   try {
-    return JSON.parse(request.postData() || '{}');
+    const body = JSON.parse(request.postData() || '{}');
+    return body?.params?.intent ? body.params : body;
   } catch {
     return {};
   }
@@ -59,12 +74,66 @@ function isBusinessWrite(request) {
     && ['create', 'write', 'unlink'].includes(String(body?.params?.op || ''));
 }
 
+function findMenuNode(value, menuXmlid) {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const node = findMenuNode(item, menuXmlid);
+      if (node) return node;
+    }
+    return null;
+  }
+  if (!value || typeof value !== 'object') return null;
+  if (value.menu_xmlid === menuXmlid && typeof value.route === 'string') {
+    return value;
+  }
+  for (const item of Object.values(value)) {
+    const node = findMenuNode(item, menuXmlid);
+    if (node) return node;
+  }
+  return null;
+}
+
 async function login(page) {
   await page.goto(`${BASE_URL}/login`, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await page.locator('#login-username, input[autocomplete="username"]').first().fill(LOGIN);
   await page.locator('#login-password, input[autocomplete="current-password"]').first().fill(PASSWORD);
+  const loginResponsePromise = page.waitForResponse(response => (
+    response.url().includes('/api/v1/intent')
+    && intentBody(response.request()).intent === 'login'
+  ), { timeout: 30000 });
+  const systemInitResponsePromise = page.waitForResponse(response => (
+    response.url().includes('/api/v1/intent')
+    && intentBody(response.request()).intent === 'system.init'
+  ), { timeout: 60000 });
   await page.getByRole('button', { name: /^登录$/ }).click();
+  const loginResponse = await loginResponsePromise;
+  const loginPayload = await loginResponse.json();
+  report.login_response = {
+    status: loginResponse.status(),
+    ok: loginPayload?.ok === true,
+    error: loginPayload?.error || null,
+  };
+  const systemInitResponse = await systemInitResponsePromise;
+  const systemInitPayload = await systemInitResponse.json();
+  const enterpriseSetupNode = findMenuNode(systemInitPayload, ENTERPRISE_MENU_XMLID);
+  enterpriseSetupRoute = String(enterpriseSetupNode?.route || '');
+  assert.ok(enterpriseSetupRoute.startsWith('/s/'), 'enterprise initialization route is required');
+  enterpriseSetupPath = new URL(`${BASE_URL}${enterpriseSetupRoute}`).pathname;
+  report.enterprise_setup_route = enterpriseSetupRoute;
+  report.enterprise_setup_meta = enterpriseSetupNode?.meta || enterpriseSetupNode;
   await page.waitForFunction(() => !location.pathname.includes('/login'), null, { timeout: 60000 });
+}
+
+async function openEnterpriseSetup(page) {
+  const nav = page.getByRole('complementary', { name: '主导航' });
+  await nav.waitFor({ timeout: 30000 });
+  await nav.getByText('产品配置', { exact: true }).click();
+  const setupLabels = nav.getByText('企业初始化', { exact: true });
+  if (await setupLabels.first().getAttribute('data-navigation-toggle') !== null) {
+    await setupLabels.first().click();
+  }
+  await setupLabels.last().click();
+  await page.getByRole('heading', { name: '企业初始化' }).first().waitFor({ timeout: 45000 });
 }
 
 async function catalogBodyFrom(response) {
@@ -185,8 +254,8 @@ async function returnToEnterpriseSetup(page, listLocation) {
   await setupTab.waitFor({ timeout: 30000 });
   await setupTab.click();
   await page.waitForFunction(
-    () => location.pathname === '/s/enterprise.setup',
-    null,
+    expected => location.pathname === expected,
+    enterpriseSetupPath,
     { timeout: 30000 },
   );
   await page.getByRole('heading', { name: '企业初始化' }).waitFor({ timeout: 30000 });
@@ -205,7 +274,7 @@ async function walkInitializationReadOnly(page) {
     && intentBody(response.request()).intent === 'scenario.activation.catalog.get', { timeout: 60000 });
   const diagnosisResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
     && intentBody(response.request()).intent === 'enterprise.readiness.diagnosis.get', { timeout: 60000 });
-  await page.goto(`${BASE_URL}/s/enterprise.setup`, { waitUntil: 'domcontentloaded' });
+  await openEnterpriseSetup(page);
   const [catalog, diagnosis] = await Promise.all([
     catalogResponse.then(catalogBodyFrom), diagnosisResponse.then(catalogBodyFrom),
   ]);
@@ -253,7 +322,11 @@ async function walkInitializationReadOnly(page) {
   await page.screenshot({ path: path.join(OUTPUT, 'initialization.png'), fullPage: true });
   for (const [index, entry] of entries.entries()) {
     await page.locator(`button.handling-item[data-action-xmlid="${entry.xmlid}"]`).click();
-    await page.waitForFunction(() => !location.pathname.endsWith('/s/enterprise.setup'), null, { timeout: 30000 });
+    await page.waitForFunction(
+      expected => location.pathname !== expected,
+      enterpriseSetupPath,
+      { timeout: 30000 },
+    );
     assert.ok(!page.url().includes('/access-denied'), `${entry.xmlid}: entry denied`);
     await page.waitForFunction(() => [...document.querySelectorAll('[data-semantic-component="ActionView"], [data-semantic-component="ContractFormPage"]')]
       .some(node => node.getClientRects().length && ['ok', 'empty', 'ready'].includes(
@@ -271,13 +344,20 @@ async function walkInitializationReadOnly(page) {
     await page.screenshot({ path: path.join(OUTPUT, `initialization-entry-${index + 1}.png`), fullPage: true });
     report.initialization_entries.push(row);
     await page.getByRole('tab', { name: '切换至企业初始化', exact: true }).click();
-    await page.waitForFunction(() => location.pathname.endsWith('/s/enterprise.setup'), null, { timeout: 30000 });
+    await page.waitForFunction(
+      expected => location.pathname === expected,
+      enterpriseSetupPath,
+      { timeout: 30000 },
+    );
     await buttons.first().waitFor({ state: 'visible', timeout: 30000 });
   }
   report.entry_feedback = { kind: 'read_only_initialization_entries', count: entries.length };
 }
 
 const browser = await launchChromium({ headless: true });
+const requests = [];
+const responses = [];
+let page;
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'zh-CN' });
   if (READ_ONLY) {
@@ -285,16 +365,37 @@ try {
     assert.equal(response.status(), 200);
     report.runtime = await response.json();
     assert.equal(report.runtime.source_revision, CANDIDATE_SHA);
-    assert.equal(report.runtime.database, 'sc_dev_demo');
+    assert.equal(report.runtime.database, EXPECTED_DATABASE);
     assert.match(report.runtime.frontend_build_sha256, /^[0-9a-f]{64}$/);
     await context.route('**/api/v1/intent', route => isBusinessWrite(route.request())
       ? route.abort('blockedbyclient') : route.continue());
   }
-  const page = await context.newPage();
+  page = await context.newPage();
   page.on('pageerror', (error) => report.errors.push(error.message));
-  const requests = [];
   page.on('request', (request) => {
     if (request.method() === 'POST' && request.url().includes('/api/v1/intent')) requests.push(request);
+  });
+  page.on('response', async (response) => {
+    if (!response.url().includes('/api/v1/intent')) return;
+    const body = intentBody(response.request());
+    if (!body?.intent) return;
+    let payload = null;
+    try { payload = await response.json(); } catch {}
+    responses.push({
+      intent: body.intent,
+      status: response.status(),
+      scene_key: body.params?.scene_key || '',
+      action_id: body.params?.action_id || '',
+      menu_id: body.params?.menu_id || '',
+      view_type: body.params?.view_type || '',
+      ok: payload?.ok ?? null,
+      error: payload?.error || null,
+      reason_code: payload?.data?.statusContract?.globalStatus?.reasonCode || '',
+      global_status: body.intent === 'ui.contract.v2'
+        ? payload?.data?.statusContract?.globalStatus || null
+        : null,
+      contract_payload: body.intent === 'ui.contract.v2' ? payload?.data || null : null,
+    });
   });
   await login(page);
 
@@ -306,7 +407,11 @@ try {
     response.url().includes('/api/v1/intent')
     && intentBody(response.request()).intent === 'scenario.activation.catalog.get'
   ), { timeout: 45000 });
-  await page.goto(`${BASE_URL}/s/enterprise.setup`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  if (COMPANY_ONLY) {
+    await openEnterpriseSetup(page);
+  } else {
+    await page.goto(`${BASE_URL}${enterpriseSetupRoute}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  }
   let catalog = await catalogBodyFrom(await catalogResponsePromise);
   await page.getByRole('heading', { name: '企业初始化' }).first().waitFor({ timeout: 45000 });
   assert.equal(catalog.company_id, COMPANY_ID);
@@ -334,9 +439,15 @@ try {
     actionable_count: businessRows.filter((row) => Array.isArray(row.actions) && row.actions.length).length,
     blocker_counts: blockerCounts,
     panel_text: await panel.innerText(),
-    mode: actionable ? 'executed' : 'blocked_by_declared_qualification',
+    mode: COMPANY_ONLY
+      ? 'not_run_company_only'
+      : actionable
+        ? 'executed'
+        : 'blocked_by_declared_qualification',
   };
-  if (!actionable) {
+  if (COMPANY_ONLY) {
+    report.scenario_catalog.company_only_skip = true;
+  } else if (!actionable) {
     assert.ok(catalogRows.length > 0, 'blocked scenario catalog must expose its source rows');
     assert.ok(Object.keys(blockerCounts).length > 0, 'blocked scenario catalog must expose reasons');
     assert.match(await panel.innerText(), new RegExp(`场景目录共 ${catalog.row_count} 项`));
@@ -361,7 +472,6 @@ try {
     report.entry_feedback = { kind: 'not_run', reason: 'scenario_only' };
   } else {
     const businessWritesBeforeEntry = requests.filter(isBusinessWrite).length;
-    await page.goto(`${BASE_URL}/s/enterprise.setup`, { waitUntil: 'domcontentloaded', timeout: 45000 });
     const entry = page.locator(
       `button.handling-item[data-action-xmlid="${ENTERPRISE_COMPANY_ACTION_XMLID}"]`,
     ).first();
@@ -369,8 +479,8 @@ try {
     const urlBefore = page.url();
     await entry.click();
     await page.waitForFunction(
-      () => location.pathname !== '/s/enterprise.setup' || document.querySelector('[data-contract-gap]') !== null,
-      null,
+      expected => location.pathname !== expected || document.querySelector('[data-contract-gap]') !== null,
+      enterpriseSetupPath,
       { timeout: 10000 },
     );
     const gap = page.locator('[data-contract-gap]').first();
@@ -467,6 +577,12 @@ try {
   await context.close();
 } catch (error) {
   report.failure = error instanceof Error ? error.stack || error.message : String(error);
+  report.request_log = requests.map((request) => ({
+    url: request.url(),
+    intent: intentBody(request)?.intent || '',
+  }));
+  report.response_log = responses;
+  await page.screenshot({ path: path.join(OUTPUT, 'failure.png'), fullPage: true }).catch(() => {});
   fs.writeFileSync(path.join(OUTPUT, 'report.json'), JSON.stringify(report, null, 2));
   console.error(`[enterprise_configuration_consumer] FAIL ${report.failure}`);
   process.exitCode = 1;
