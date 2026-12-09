@@ -1583,7 +1583,7 @@
       "sequence": 36,
       "intents": {
         "master_data": [
-          "account.menu_action_account_form",
+          "smart_construction_core.menu_sc_account_chart_foundation",
           "smart_construction_core.menu_sc_account_journal_foundation",
           "smart_construction_core.menu_sc_analytic_account_foundation",
           "smart_construction_core.menu_sc_analytic_distribution_foundation"
@@ -1591,7 +1591,7 @@
       },
       "bindings": [
         {
-          "menu_key": "account.menu_action_account_form",
+          "menu_key": "smart_construction_core.menu_sc_account_chart_foundation",
           "intent": "master_data",
           "sequence": 1,
           "center_key": "construction.center.accounting",

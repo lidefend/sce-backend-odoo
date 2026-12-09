@@ -10,7 +10,7 @@
     "finance": {
       "expected_count": 59,
       "leaf_keys": [
-        "account.menu_action_account_form|account.action_account_form|account.account",
+        "smart_construction_core.menu_sc_account_chart_foundation|smart_construction_core.action_sc_account_chart_foundation|account.account",
         "smart_construction_core.menu_payment_request_receive|smart_construction_core.action_payment_request_receive|payment.request",
         "smart_construction_core.menu_sc_bid_deposit_pay|smart_construction_core.action_sc_bid_deposit_pay|sc.expense.claim",
         "smart_construction_core.menu_sc_bid_deposit_return|smart_construction_core.action_sc_bid_deposit_return|sc.expense.claim",
@@ -72,7 +72,7 @@
       ],
       "browser_expected_count": 28,
       "browser_leaf_keys": [
-        "account.menu_action_account_form|account.action_account_form|account.account",
+        "smart_construction_core.menu_sc_account_chart_foundation|smart_construction_core.action_sc_account_chart_foundation|account.account",
         "smart_construction_core.menu_sc_company_finance_expense|smart_construction_core.action_sc_payment_execution_company_finance_expense|sc.payment.execution",
         "smart_construction_core.menu_sc_construction_progress|smart_construction_core.action_project_progress_entry|project.progress.entry",
         "smart_construction_core.menu_sc_deduction_bill|smart_construction_core.action_sc_expense_claim_deduction_bill|sc.expense.claim",

@@ -534,18 +534,9 @@
       "release_state": "released"
     },
     {
-      "menu_xmlid": "account.menu_action_account_form",
+      "menu_xmlid": "smart_construction_core.menu_sc_account_chart_foundation",
       "delivery": "RELEASED_FOUNDATION",
-      "external_presentation": {
-        "label": "会计科目表",
-        "center_xmlid": "smart_construction_core.menu_sc_accounting_center",
-        "action_xmlid": "account.action_account_form",
-        "model": "account.account",
-        "source_kind": "p1_accounting_foundation_projection",
-        "source_module": "account",
-        "integration_reason": "上游 Odoo account 模块源码不归本仓库维护；仅适配正式产品导航位置与名称，动作、模型和权限仍由原生模块提供并在运行时核验。",
-        "sequence": 95
-      },
+      "source_kind": "p1_accounting_foundation_projection",
       "release_state": "released"
     },
     {
@@ -1170,7 +1161,6 @@
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
           "business_capabilities": [
-            "accounting.view",
             "business.executive_approve",
             "contract.view",
             "cost.view",
@@ -1209,7 +1199,6 @@
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
           "business_capabilities": [
-            "accounting.view",
             "contract.view",
             "cost.operate",
             "cost.view",
@@ -1258,7 +1247,6 @@
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
           "business_capabilities": [
-            "accounting.view",
             "cost.view",
             "data.view",
             "finance.approve",

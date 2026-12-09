@@ -538,7 +538,7 @@ class TestSystemPermissionAccounting(BusinessTransactionCase):
         menu_xmlids = (
             'account.menu_action_move_journal_line_form',
             'account.menu_action_account_moves_all',
-            'account.menu_action_account_form',
+            'smart_construction_core.menu_sc_account_chart_foundation',
             'smart_construction_core.menu_sc_account_journal_foundation',
             'smart_construction_core.menu_sc_analytic_account_foundation',
             'smart_construction_core.menu_sc_analytic_distribution_foundation',

@@ -125,6 +125,7 @@ class ShardPlanTest(unittest.TestCase):
                 'TestLaborProductCapability',
                 'TestNativeMenuSceneAuthority',
                 'TestP0ContractDescriptorConformanceEvidence',
+                'TestP0StateClosure',
                 'TestPaymentDomainPermissionIsolation',
                 'TestProductCapabilityContractMatrix',
                 'TestProductSystemParameterChange',
@@ -132,6 +133,7 @@ class ShardPlanTest(unittest.TestCase):
                 'TestQualityAcceptanceCapability',
                 'TestQueryCapabilityNativeAcl',
                 'TestScenarioDirectInitialization',
+                'TestSystemPermissionAccounting',
             ],
         )
         self.assertFalse(next(
@@ -163,13 +165,15 @@ class ShardPlanTest(unittest.TestCase):
             '-*/smart_construction_core:TestLaborProductCapability,'
             '-*/smart_construction_core:TestNativeMenuSceneAuthority,'
             '-*/smart_construction_core:TestP0ContractDescriptorConformanceEvidence,'
+            '-*/smart_construction_core:TestP0StateClosure,'
             '-*/smart_construction_core:TestPaymentDomainPermissionIsolation,'
             '-*/smart_construction_core:TestProductCapabilityContractMatrix,'
             '-*/smart_construction_core:TestProductSystemParameterChange,'
             '-*/smart_construction_core:TestProjectMemberRoleSurface,'
             '-*/smart_construction_core:TestQualityAcceptanceCapability,'
             '-*/smart_construction_core:TestQueryCapabilityNativeAcl,'
-            '-*/smart_construction_core:TestScenarioDirectInitialization',
+            '-*/smart_construction_core:TestScenarioDirectInitialization,'
+            '-*/smart_construction_core:TestSystemPermissionAccounting',
         )
 
     def test_runtime_input_audit_maps_api_data_to_business_role_class(self):

@@ -214,7 +214,8 @@
     {
       "id": "frontend_role_surface_declarations",
       "patterns": [
-        "config/frontend/role_surface_exposure_declarations_v1.json"
+        "config/frontend/role_surface_exposure_declarations_v1.json",
+        "config/frontend/authoritative_navigation.json"
       ],
       "risk": "high",
       "frontend": true,

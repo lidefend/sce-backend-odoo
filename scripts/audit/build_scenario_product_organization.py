@@ -55,7 +55,7 @@ MASTER_DATA_MENU_XMLIDS = frozenset({
     "smart_construction_core.menu_sc_customer_partner",
     "smart_construction_core.menu_sc_supplier_partner",
     "smart_construction_core.menu_sc_product_partner_blacklist_v1",
-    "account.menu_action_account_form",
+    "smart_construction_core.menu_sc_account_chart_foundation",
     "smart_construction_core.menu_sc_account_journal_foundation",
     "smart_construction_core.menu_sc_analytic_account_foundation",
     "smart_construction_core.menu_sc_analytic_distribution_foundation",
@@ -789,7 +789,7 @@ SCENARIOS = [
         ["account.account", "account.journal", "account.analytic.account", "account.analytic.distribution.model"],
         "形成可使用的会计科目、日记账和分析核算配置。",
         [
-            page("account.menu_action_account_form", "维护会计科目和核算属性。", "先办"),
+            page("smart_construction_core.menu_sc_account_chart_foundation", "维护会计科目和核算属性。", "先办"),
             page("smart_construction_core.menu_sc_account_journal_foundation", "配置日记账和记账用途。", "并列"),
             page("smart_construction_core.menu_sc_analytic_account_foundation", "建立项目或部门分析账户。", "并列"),
             page("smart_construction_core.menu_sc_analytic_distribution_foundation", "配置分析维度自动分配规则。", "并列"),

@@ -9,11 +9,12 @@
 """
 
 from odoo.tests import tagged
-from odoo.tests.common import TransactionCase
+
+from .business_case import BusinessTransactionCase, native_contract_scene_key
 
 
 @tagged("core_extension_v2_finalize")
-class TestProjectLedgerRuntimeContract(TransactionCase):
+class TestProjectLedgerRuntimeContract(BusinessTransactionCase):
     # --- 项目台账唯一入口：运行契约承载 lock（声明 -> 投影 -> 受管修复） -------
     #
     # 上面的锁证明"声明"层承载完整；这一组把同样的要求钉到"运行契约"层，并按
@@ -40,7 +41,9 @@ class TestProjectLedgerRuntimeContract(TransactionCase):
             "accepted_contract_versions": ["2.7.x"],
         }
         if action_id:
-            params["action_id"] = int(action_id)
+            action = self.env["ir.actions.act_window"].browse(int(action_id)).exists()
+            params["action_id"] = action.id
+            params["scene_key"] = native_contract_scene_key(action)
         if view_id:
             params["view_id"] = int(view_id)
         if record_id:
@@ -165,7 +168,9 @@ class TestProjectLedgerRuntimeContract(TransactionCase):
             "accepted_contract_versions": ["2.7.x"],
         }
         if action_id:
-            params["action_id"] = int(action_id)
+            action = self.env["ir.actions.act_window"].browse(int(action_id)).exists()
+            params["action_id"] = action.id
+            params["scene_key"] = native_contract_scene_key(action)
         if view_id:
             params["view_id"] = int(view_id)
         if record_id:
@@ -203,22 +208,43 @@ class TestProjectLedgerRuntimeContract(TransactionCase):
         project_read = self.env.ref("smart_construction_core.group_sc_cap_project_read").id
         contract_read = self.env.ref("smart_construction_core.group_sc_cap_contract_read").id
         declared = [self.env.ref(xmlid).id for xmlid in self._LEDGER_SUBMIT_GROUPS]
+        company = self.env.company
         member = self.env["res.users"].create({
             "name": "台账按钮组承载 lock",
             "login": "ledger_submit_group_member_lock",
+            "company_id": company.id,
+            "company_ids": [(6, 0, [company.id])],
             "groups_id": [(6, 0, [base_group, project_read, *declared])],
         })
         outsider = self.env["res.users"].create({
             "name": "台账按钮组负例 lock",
             "login": "ledger_submit_group_outsider_lock",
+            "company_id": company.id,
+            "company_ids": [(6, 0, [company.id])],
             "groups_id": [(6, 0, [base_group, project_read, contract_read])],
         })
         return member, outsider
 
     def test_ledger_submit_button_group_authority_is_enforced_in_the_runtime_contract(self):
         action_id = self.env.ref(self._LEDGER_ACTION_XMLID).id
-        project = self.env["project.project"].create({"name": "台账按钮组权限 lock"})
         member, outsider = self._ledger_probe_users()
+        project = self.env["project.project"].create({
+            "name": "台账按钮组权限 lock",
+            "company_id": self.env.company.id,
+            "user_id": member.id,
+        })
+        project.message_subscribe(
+            partner_ids=[outsider.partner_id.id]
+        )
+        self.env.flush_all()
+        self.assertEqual(project.company_id, member.company_id)
+        self.assertIn(project.company_id, member.company_ids)
+        self.assertTrue(
+            member.has_group("smart_construction_core.group_sc_cap_project_read")
+        )
+        self.assertTrue(
+            member.has_group("smart_construction_core.group_sc_cap_project_manager")
+        )
 
         member_buttons = self._runtime_layout_buttons(
             user=member, action_id=action_id, record_id=project.id

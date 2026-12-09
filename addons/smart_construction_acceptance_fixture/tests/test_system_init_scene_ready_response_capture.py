@@ -18,7 +18,7 @@ from .test_business_scene_lifecycle import ensure_acceptance_fixture_for_local_t
 _logger = logging.getLogger(__name__)
 
 
-@tagged("system_init_scene_ready_response_capture")
+@tagged("post_install", "-at_install", "system_init_scene_ready_response_capture")
 class TestSystemInitSceneReadyResponseCapture(TransactionCase):
     @classmethod
     def setUpClass(cls):

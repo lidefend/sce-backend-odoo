@@ -79,6 +79,25 @@ class ProjectEntryContextService:
         return rows
 
     @staticmethod
+    def _fallback_operation_options():
+        return [
+            {
+                "operation_strategy": "direct",
+                "operation_strategy_label": "公司直营",
+                "active": False,
+                "disabled": False,
+                "disabled_reason": "",
+            },
+            {
+                "operation_strategy": "joint",
+                "operation_strategy_label": "联营项目",
+                "active": False,
+                "disabled": False,
+                "disabled_reason": "",
+            },
+        ]
+
+    @staticmethod
     def _source_from_reason(resolution_path):
         normalized = str(resolution_path or "").strip().lower()
         if normalized == "explicit_project":
@@ -151,6 +170,11 @@ class ProjectEntryContextService:
             if available
             else []
         )
+        operation_options = (
+            self._operation_options(project_context, operation_strategy)
+            if available
+            else self._fallback_operation_options()
+        )
         return {
             "available": available,
             "project_context": project_context,
@@ -158,7 +182,7 @@ class ProjectEntryContextService:
             "confidence": confidence if available else "low",
             "route": self.ENTRY_ROUTE if available else "/my-work",
             "company_options": company_options,
-            "operation_options": self._operation_options(project_context, operation_strategy),
+            "operation_options": operation_options,
             "suggested_action": dict(guidance.get("suggested_action") or {}),
             "lifecycle_hints": dict(guidance.get("lifecycle_hints") or {}),
             "diagnostics": diagnostics or {},

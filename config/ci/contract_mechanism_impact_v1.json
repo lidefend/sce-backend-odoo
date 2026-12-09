@@ -88,6 +88,7 @@
     "addons/*/security/*.xml",
     "addons/*/security/*.csv",
     "config/product_menu_contract_v1.json",
+    "config/frontend/authoritative_navigation.json",
     "customer_addons/*/security/*.xml",
     "customer_addons/*/security/*.csv"
   ],

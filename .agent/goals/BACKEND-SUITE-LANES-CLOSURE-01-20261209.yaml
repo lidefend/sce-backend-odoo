@@ -1,0 +1,49 @@
+schema_version: 1
+goal:
+  id: BACKEND-SUITE-LANES-CLOSURE-01-20261209
+  title: Close backend suite lanes and product authorization drift
+  status: active
+  kind: governed_delivery
+  baseline_sha: 7cc41042587943270c8cef79a31ab9da4bef3efc
+  formal_product_layer: P1/P4
+  layer_target: Backend suites, product role authority and project fail-closed context
+  module:
+    - smart_construction_core
+    - smart_construction_acceptance_fixture
+  standard_vs_user_specific: standard product verification
+  objective: >-
+    Close the exact-main product, demo and acceptance backend-suite failures
+    without weakening Scene admission, fixture scope checks, native Odoo
+    authorization or project fail-closed behavior.
+  why_here: >-
+    Product tests must pass the established native-delegate Scene identity,
+    product default roles must declare only capabilities backed by their native
+    group closure, finance read must use native model ACL without publishing
+    accounting handling routes, and project context must stop model reads after
+    AccessError. The acceptance response-capture test must execute after its
+    owning module reaches the post-install phase.
+  why_not_elsewhere:
+    - Do not relax Scene admission or add a test-only bypass.
+    - Do not weaken acceptance fixture installation checks.
+    - Do not broaden native Odoo group inheritance or add a second authorization engine.
+    - Do not weaken Scene admission, ACLs, record rules, fixture checks or protected data.
+  blast_radius: >-
+    Product Contract V2 test callers, P1 role capability declarations and their
+    runtime carrier, finance read ACL/menu boundaries, project context
+    post-error behavior, and one acceptance fixture capture test tag.
+  acceptance:
+    - Every failing product Contract V2 test supplies the exact native-delegate scene_key.
+    - Product default roles declare only capabilities present in their native group closure.
+    - Finance read receives model read ACLs without native accounting handling entries.
+    - Project resolution performs no business read after AccessError.
+    - The acceptance response capture runs post-install and no longer initializes fixtures during module loading.
+    - Product, demo and acceptance exact-main backend suites all pass.
+  exclusions:
+    - Scene admission or permission bypasses
+    - Broad native accounting group inheritance
+    - New authorization engines or parallel permission layers
+    - Persistent database, fixture or product-data migration
+    - Deployment and target-environment acceptance
+  rollback: Revert the product contract, ACL/menu, project context, test-call-site and post-install tag changes together.
+  run: .agent/runs/BACKEND-SUITE-LANES-CLOSURE-01-20261209/run.json
+  record: docs/ops/iterations/backend_suite_lanes_closure_01_20261209.md

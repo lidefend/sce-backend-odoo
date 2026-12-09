@@ -715,6 +715,7 @@ RULES = (
         "addons/smart_construction_core/tests/test_tender_guarantee_visible_fields.py",
         "addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py",
         "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+        "addons/smart_construction_core/services/project_entry_context_service.py",
         "addons/smart_construction_core/views/menu_business_taxonomy.xml",
     ), ("verify.smart_construction_core.module_baseline",)),
     Rule((
@@ -4022,6 +4023,7 @@ RULES = (
         "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
         "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
         "addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py",
+        "addons/smart_construction_core/views/menu_product_accounting_foundation.xml",
     ), (
         "verify.navigation.publication_consumers.unit",
     )),

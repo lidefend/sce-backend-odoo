@@ -323,8 +323,7 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[
                 (6, 0, [
-                    ref('smart_construction_core.group_sc_internal_user'),
-                    ref('smart_construction_core.group_sc_cap_accounting_read')
+                    ref('smart_construction_core.group_sc_internal_user')
                 ])
             ]"/>
         </record>

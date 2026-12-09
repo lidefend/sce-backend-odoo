@@ -9,6 +9,8 @@ from odoo.addons.smart_core.core.form_structure_authority import (
     structural_form_declarations,
 )
 
+from .business_case import native_contract_scene_key
+
 
 @tagged("post_install", "-at_install", "uc4_native_lowcode")
 class TestTaxFilingNativeLowcode(TransactionCase):
@@ -176,6 +178,7 @@ class TestTaxFilingNativeLowcode(TransactionCase):
             self.env, su_env=self.env["ir.model"].sudo().env
         ).handle({
             "op": "model", "model": model, "action_id": action.id,
+            "scene_key": native_contract_scene_key(action),
             "view_id": self.env.ref("smart_construction_core.%s" % view_xmlid).id,
             "view_type": "form", "render_profile": render_profile,
             "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],

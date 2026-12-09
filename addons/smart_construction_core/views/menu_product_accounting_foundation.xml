@@ -4,6 +4,20 @@
          avoid granting native accounting-manager/analytic write groups merely
          to make the standard product navigation complete. -->
     <data>
+        <record id="action_sc_account_chart_foundation" model="ir.actions.act_window">
+            <field name="name">会计科目表</field>
+            <field name="res_model">account.account</field>
+            <field name="view_mode">tree,form</field>
+            <field name="context">{}</field>
+            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_accounting_read')])]"/>
+        </record>
+        <menuitem id="menu_sc_account_chart_foundation"
+                  name="会计科目表"
+                  parent="smart_construction_core.menu_sc_accounting_center"
+                  action="smart_construction_core.action_sc_account_chart_foundation"
+                  sequence="95"
+                  groups="smart_construction_core.group_sc_cap_accounting_read"/>
+
         <record id="action_sc_account_journal_foundation" model="ir.actions.act_window">
             <field name="name">日记账</field>
             <field name="res_model">account.journal</field>
