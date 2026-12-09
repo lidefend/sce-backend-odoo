@@ -291,8 +291,20 @@ def backend_only_session_errors(schema: dict, session_text: str) -> list[str]:
     backend_only = schema.get("x-sce-backend-only-dispositions") or {}
     session_text = executable_typescript_source(session_text)
     aliases = {"result"}
-    alias_pattern = r"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*\(?\s*result\b"
-    aliases.update(match.group(1) for match in re.finditer(alias_pattern, session_text))
+    while True:
+        discovered: set[str] = set()
+        for alias in aliases:
+            alias_pattern = (
+                r"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)"
+                rf"\s*=\s*\(?\s*{re.escape(alias)}\b"
+            )
+            discovered.update(
+                match.group(1) for match in re.finditer(alias_pattern, session_text)
+            )
+        additions = discovered - aliases
+        if not additions:
+            break
+        aliases.update(additions)
 
     def destructured_fields(alias: str) -> set[str]:
         fields: set[str] = set()

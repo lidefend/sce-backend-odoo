@@ -107,6 +107,8 @@ export interface AppInitResponse {
             "const { intents: startupIntents } = result;",
             "const source = result; const value = source.intents;",
             "const source = result; const value = source?.intents;",
+            "const source = result; const startup = source; const value = startup.intents;",
+            "const source = result; const startup = source; const value = startup?.intents;",
         )
         for snippet in snippets:
             with self.subTest(snippet=snippet):

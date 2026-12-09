@@ -190,6 +190,35 @@ test('rejects duplicate Scene-ready identities before registry merge', () => {
   assertGap(() => decodeSystemInitResponse(payload));
 });
 
+test('rejects conflicting Scene-ready identities in one row', () => {
+  const payload = {
+    ...basePayload(),
+    scene_ready_contract: {
+      scenes: [{
+        scene: { key: 'project.dashboard' },
+        page: { scene_key: 'finance.ledger' },
+      }],
+    },
+  };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects duplicate identities from scalar and dual identity rows', () => {
+  const payload = {
+    ...basePayload(),
+    scene_ready_contract: {
+      scenes: [
+        { page: { scene_key: 'project.dashboard' } },
+        {
+          scene: { key: 'project.dashboard' },
+          page: { scene_key: 'project.dashboard' },
+        },
+      ],
+    },
+  };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
 test('rejects inconsistent Scene-ready count metadata', () => {
   const payload = {
     ...basePayload(),
@@ -233,7 +262,10 @@ test('accepts consistent Scene-ready identity and count metadata', () => {
     ...basePayload(),
     scene_ready_contract: {
       active_scene_key: 'workspace.home',
-      scenes: [{ page: { scene_key: 'workspace.home' } }],
+      scenes: [{
+        scene: { key: 'workspace.home' },
+        page: { scene_key: 'workspace.home' },
+      }],
       meta: { scene_count: 1 },
     },
   };

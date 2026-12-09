@@ -66,7 +66,7 @@ The existing `verify.system_init.contract.schema.guard` checks:
 Focused validation:
 
 - `verify.system_init.contract.schema.guard`: 31 tests passed.
-- `verify.frontend.system_init.contract.unit`: 22 tests passed.
+- `verify.frontend.system_init.contract.unit`: 24 tests passed.
 - `verify.frontend.typecheck.strict`: passed.
 - `scripts/ci/test_backend_suite_plan.py`: 95 tests passed.
 
@@ -109,6 +109,11 @@ The frontend suite adds a Session-store behavior test proving decoded startup
 fields reach their concrete state, including user, capabilities, capability
 groups, role surface map, record context, page contracts, Scene-ready contract,
 workspace home, product facts, route authority and Scenario Surface.
+
+The final Scene identity boundary requires `scene.key` and `page.scene_key` to
+match when both are present, while retaining the single-carrier forms and
+normalized duplicate detection. Backend-only alias analysis now follows the
+transitive closure of local aliases rather than one hop only.
 
 The read-only runtime replay runs on the disposable `local.test` template and
 covers administrator, project manager and restricted project user principals.

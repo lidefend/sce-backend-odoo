@@ -109,7 +109,19 @@ function decodeSceneReadyContract(value: unknown): Record<string, unknown> {
       if (pageSceneKey !== undefined && typeof pageSceneKey !== 'string') {
         gap(`${path}.page.scene_key`, `${path}.page.scene_key 必须是字符串`);
       }
-      const identity = String(sceneKey || pageSceneKey || '').trim();
+      const normalizedSceneKey = String(sceneKey || '').trim();
+      const normalizedPageSceneKey = String(pageSceneKey || '').trim();
+      if (
+        normalizedSceneKey
+        && normalizedPageSceneKey
+        && normalizedSceneKey !== normalizedPageSceneKey
+      ) {
+        gap(
+          `${path}.page.scene_key`,
+          `${path}.scene.key 与 ${path}.page.scene_key 必须声明同一 Scene 身份`,
+        );
+      }
+      const identity = normalizedSceneKey || normalizedPageSceneKey;
       if (!identity) {
         gap(`${path}.scene.key`, `${path} 必须声明 scene.key 或 page.scene_key`);
       }
