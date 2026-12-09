@@ -2,7 +2,7 @@
 
 ## Scope
 
-Current main: `399481f33883cc66363237b574008b7686515970`.
+Current main: `2fcb8767f8edeedfbc17f1c4bf6165c462420a54`.
 
 This P0 governance batch classifies every SystemInit top-level field by client
 lifecycle and binds declared Web consumers to actual source reads.
@@ -235,6 +235,11 @@ The three-role runtime replay used the exact receipt
 `56026a76c0cf1b83a098b4f09142fa49cf40267b`. The production frontend decoder
 accepted the administrator, project manager and restricted project user
 responses with Scene counts 7, 80 and 13.
+
+The published topic was then synchronized again with exact current main
+`2fcb8767f8edeedfbc17f1c4bf6165c462420a54` through the governed
+`workspace.branch.merge-main` start/finish path. The only conflict was the
+generated complexity report, which was rebuilt from the merged source tree.
 
 Remote integration remains a separate status: PR #1180 stays open until the
 four required checks pass on the published exact HEAD and the owner completes
