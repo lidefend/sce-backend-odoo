@@ -34,6 +34,7 @@ goal:
     - Native create/edit denials without a record publish effectiveRenderProfile=readonly.
     - Explicit create denial on a create-capable form remains fail-closed with no form.save.
     - A normal create form still publishes create and a form.save action.
-    - Enterprise initialization publishes readonly, remains visible, keeps native action buttons and has no form.save action.
+    - Enterprise initialization publishes readonly, remains visible with pageAuth=read.
+    - Native launchers keep their action buttons and never receive a fabricated form.save action.
   run: .agent/runs/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01/run.json
   record: docs/ops/iterations/enterprise_form_persistence_contract_20261209.md

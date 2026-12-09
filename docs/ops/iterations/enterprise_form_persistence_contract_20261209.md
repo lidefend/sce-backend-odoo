@@ -3,8 +3,8 @@
 ## Batch boundary
 
 - Goal: `ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01`
-- Branch: `fix/enterprise-form-persistence-contract-20261209`
-- Baseline: `3830c9e086315d5c4c44281ff51a45b1ad7b26df`
+- Branch: `fix/form-page-auth-effective-profile-20261209`
+- Baseline: `6c420ca31a0dcda09d7cf9ea12ffc23feb50ae54`
 - Formal Product Layer: P0
 - Layer Target: Contract V2 effective form profile and persistence action projection
 - Module: `smart_core`
@@ -92,13 +92,59 @@ were not owned by an exact independent audit. The weights now map their existing
 real ORM tests, so the planner can select the focused coverage instead of failing
 with `precise_validation_mapping_required`.
 
+## Daily runtime product acceptance finding
+
+The exact main was merged and deployed successfully as `1.0.0-rc.87`. The
+enterprise initialization request returned a successful `ui.contract.v2` with
+`pageVisible=true`, a readonly `res.company` form, and all five native launch
+buttons. The browser then redirected to
+`/workbench?reason=CAPABILITY_MISSING&action_id=966` because ActionView load
+preflight re-evaluated stale action-meta `required_capabilities` after the
+backend contract had already authorized the page.
+
+This was a second frontend authorization authority, recorded as `PIT-127`.
+ActionView now consumes the contract status/access policy and no longer performs
+its own menu/action capability gate. Entry authorization remains backend-owned.
+
 The real ORM regression asserts:
 
 - `effectiveRenderProfile=readonly`;
-- page remains visible;
+- page remains visible with `pageAuth=read`;
 - create/write capabilities remain false;
 - native action buttons remain projected;
 - no `form.save` action is fabricated.
+
+## Follow-up contract finding
+
+The first exact-main deployment after the frontend authority repair still stopped
+at `CAPABILITY_MISSING`. The served Contract V2 was internally contradictory:
+`effectiveRenderProfile=readonly` and `effectiveRecordCapabilities.create=false`,
+but `sourceContext` recomputed `pageAuth` from the original `create` profile.
+The ACL therefore converted an already-readonly page to `pageAuth=none`.
+
+The shared assembler must derive `pageAuth` from the reconciled effective
+profile. Explicit create denial on a create-capable form remains a fail-closed
+page denial; native view/context denial on a readonly launcher remains a readable
+page with its native actions intact.
+
+Repair and verification:
+
+- source-context `pageAuth` now consumes `effective_render_profile`;
+- the synthetic matrix proves requested create plus native view/context denial
+  publishes `readonly`, `pageAuth=read`, remains visible and has no `form.save`;
+- the ACL-only create-denial matrix still publishes `pageAuth=none`,
+  `pageVisible=false` and `FORM_CREATE_NOT_ALLOWED`;
+- the real Enterprise Initialization ORM regression requires the same readable
+  readonly contract with all native launcher actions;
+- `make verify.unified_page_contract.v2.runtime`: passed, 166 tests;
+- `make verify.unified_page_contract.v2.assembler`: passed, 44 tests;
+- `make verify.p0_contract_producer.p0a.descriptor_conformance`: passed, 5 real
+  ORM tests;
+- `make ci.local.iteration`: passed all 29 affected targets,
+  receipt `.runtime/frontend-dev-validation/executions/20261209T014211Z-1968797-969054206/receipt.json`;
+- the assembled-contract cache moved to `v212` and was repinned together with its
+  input digest;
+- the recurrence is recorded as `PIT-128`.
 
 ## Rollback
 
