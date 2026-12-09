@@ -161,30 +161,27 @@ def capability_packages():
 
 def selectable_capability_groups(env):
     """Return the business capability groups exposed to enterprise roles."""
-    excluded = {
-        "smart_construction_core.group_sc_cap_business_config_admin",
-        "smart_construction_core.group_sc_cap_business_full",
-        "smart_construction_core.group_sc_cap_config_admin",
-        "smart_construction_core.group_sc_cap_internal_identity",
-    }
-    rows = env["ir.model.data"].sudo().search([
-        ("module", "=", "smart_construction_core"),
-        ("model", "=", "res.groups"),
-        ("name", "=like", "group_sc_cap_%"),
+    groups = env["res.groups"].sudo().search([
+        ("sc_business_capability_selectable", "=", True),
     ])
-    groups = env["res.groups"].sudo().browse(rows.mapped("res_id")).exists()
     result = []
-    for group in groups.sorted("id"):
+    for group in groups.sorted(
+        lambda row: (
+            row.sc_business_capability_sequence,
+            row.sc_business_capability_label or row.name,
+            row.id,
+        )
+    ):
         xmlid = group.get_external_id().get(group.id)
-        if (
-            not xmlid
-            or xmlid in excluded
-            or ".group_sc_cap_entry_scope_" in xmlid
-        ):
+        if not xmlid:
             continue
         result.append({
             "xmlid": xmlid,
-            "label": group.display_name,
+            "key": group.sc_business_capability_code,
+            "label": group.sc_business_capability_label or group.name,
+            "description": group.sc_business_capability_description or "",
+            "surface": group.sc_business_capability_surface or "",
+            "sequence": group.sc_business_capability_sequence,
             "name": group.name,
         })
     return result

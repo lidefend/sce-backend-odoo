@@ -8,7 +8,28 @@ class ResGroups(models.Model):
     _inherit = "res.groups"
 
     sc_assignable_user_permission = fields.Boolean(string="可由用户配置管理员分配的角色", default=False, index=True)
-
+    sc_business_capability_selectable = fields.Boolean(
+        string="可作为企业角色业务能力",
+        default=False,
+        index=True,
+    )
+    sc_business_capability_code = fields.Char(
+        string="业务能力编码",
+        copy=False,
+    )
+    sc_business_capability_label = fields.Char(
+        string="业务能力名称",
+    )
+    sc_business_capability_description = fields.Text(
+        string="业务能力说明",
+    )
+    sc_business_capability_surface = fields.Char(
+        string="业务办理面",
+    )
+    sc_business_capability_sequence = fields.Integer(
+        string="业务能力排序",
+        default=100,
+    )
 
 class ResUsers(models.Model):
     _inherit = "res.users"

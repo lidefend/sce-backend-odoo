@@ -1630,7 +1630,13 @@ def ensure_fixture(env) -> Dict[str, Any]:
     _guard_acceptance_scope(env)
     """Create or reconcile the fixed dataset and return a secret-free summary."""
     module = env["ir.module.module"].sudo().search([("name", "=", MODULE)], limit=1)
-    if not module or module.state != "installed":
+    allowed_states = {"installed"}
+    if os.environ.get(FIXTURE_SCOPE_ENV) == "local_test":
+        # A module's own post-install tests execute while Odoo has not yet
+        # committed the terminal installed state. The isolated local-test
+        # database scope above remains mandatory.
+        allowed_states.add("to upgrade")
+    if not module or module.state not in allowed_states:
         raise RuntimeError("smart_construction_acceptance_fixture must be installed before fixture initialization")
 
     company_a = _company(env, "A")

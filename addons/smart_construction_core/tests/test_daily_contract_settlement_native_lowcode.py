@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo.addons.smart_core.core.node_component_capabilities import NODE_CAPABILITIES, DRAFT_FEEDBACK_CAPABILITY
+from .business_case import native_contract_scene_key
 from lxml import etree
 
 from odoo.tests.common import TransactionCase, tagged
@@ -101,6 +102,7 @@ class TestDailyContractNativeLowcode(TransactionCase):
             self.env, su_env=self.env["ir.model"].sudo().env
         ).handle({"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY],
             "op": "model", "model": self.MODEL, "action_id": action.id,
+            "scene_key": native_contract_scene_key(action),
             "view_id": 0,
             "view_type": "form", "render_profile": "edit",
         })
@@ -365,6 +367,9 @@ class TestDailyContractSettlementNativeLowcode(TransactionCase):
             self.env, su_env=self.env["ir.model"].sudo().env
         ).handle({"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY],
             "op": "model", "model": self.MODEL, "action_id": action_id,
+            "scene_key": native_contract_scene_key(
+                self.env["ir.actions.act_window"].browse(action_id)
+            ),
             "view_id": 0, "view_type": "form", "render_profile": "edit",
         })
         result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result

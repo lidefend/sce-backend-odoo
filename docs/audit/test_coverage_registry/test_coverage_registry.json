@@ -4,8 +4,8 @@
   "counts": {
     "odoo_tags": 253,
     "gated": 5,
-    "on_demand": 124,
-    "unwired": 124,
+    "on_demand": 127,
+    "unwired": 121,
     "odoo_tag_declarations": 503,
     "gated_declarations": 111,
     "uncovered_declarations": 392,
@@ -1490,14 +1490,16 @@
     },
     {
       "group": "equipment_usage_product",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_construction_core/tests/test_equipment_usage_product.py"
       ],
       "owner": "construction-product",
-      "evidence": [],
+      "evidence": [
+        "make:verify.role_native_execution.orm :: equipment_usage_product,labor_product,quality_acceptance"
+      ],
       "disposition": "wire-pending"
     },
     {
@@ -1753,14 +1755,16 @@
     },
     {
       "group": "labor_product",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_construction_core/tests/test_labor_product_capability.py"
       ],
       "owner": "construction-product",
-      "evidence": [],
+      "evidence": [
+        "make:verify.role_native_execution.orm :: equipment_usage_product,labor_product,quality_acceptance"
+      ],
       "disposition": "wire-pending"
     },
     {
@@ -2621,14 +2625,16 @@
     },
     {
       "group": "quality_acceptance",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_construction_core/tests/test_quality_acceptance_capability.py"
       ],
       "owner": "construction-product",
-      "evidence": [],
+      "evidence": [
+        "make:verify.role_native_execution.orm :: equipment_usage_product,labor_product,quality_acceptance"
+      ],
       "disposition": "wire-pending"
     },
     {

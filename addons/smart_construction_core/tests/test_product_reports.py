@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo.tests.common import TransactionCase, tagged
+from .business_case import native_contract_scene_key
 
 
 @tagged("post_install", "-at_install", "sc_gate", "product_reports")
@@ -41,6 +42,7 @@ class TestProductReports(TransactionCase):
                 with self.subTest(action=action_key, view_type=view_type):
                     response = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env).handle({
                         "op": "action_open", "action_id": action.id, "view_type": view_type,
+                        "scene_key": native_contract_scene_key(action),
                         "contract_surface": "user", "client_type": "web_pc",
                         "accepted_contract_versions": ["2.7.x"],
                         "client_contract_capabilities": [

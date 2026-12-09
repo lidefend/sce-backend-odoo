@@ -573,15 +573,17 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
             button_type="object",
         )
 
-    def test_action_only_route_reaches_fresh_contract_authority(self):
+    def test_action_only_scene_identity_reaches_fresh_contract_authority(self):
         module = _load_handler()
-        route_calls = _install_action_only_route_authority(action_id=41, menu_id=0, model="x.model")
         contract_calls = []
         handler = module.ExecuteButtonHandler(
             env=_Env({}),
             payload={
                 "params": {},
-                "meta": {"action_id": 41},
+                "meta": {
+                    "action_id": 41,
+                    "scene_key": "entry.test.action_41",
+                },
             },
             context={},
         )
@@ -599,13 +601,12 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
             button_type="object",
         )
 
-        self.assertEqual(route_calls["payload"], {"params": {"action_id": 41}})
         self.assertEqual(contract_calls[0]["action_id"], 41)
         self.assertEqual(contract_calls[0]["menu_id"], 0)
+        self.assertEqual(contract_calls[0]["scene_key"], "entry.test.action_41")
 
-    def test_action_only_route_requires_matching_delivered_authority(self):
+    def test_action_only_execution_requires_its_own_scene_identity(self):
         module = _load_handler()
-        _install_action_only_route_authority(allowed=False, action_id=41, menu_id=0, model="x.model")
         handler = module.ExecuteButtonHandler(
             env=_Env({}),
             payload={"params": {}, "meta": {"action_id": 41}},

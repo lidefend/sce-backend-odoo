@@ -245,6 +245,56 @@
       "local_targeted": true
     },
     {
+      "id": "role_capability_native_execution",
+      "patterns": [
+        "addons/smart_construction_core/models/core/equipment_management.py",
+        "addons/smart_construction_core/models/core/labor_management.py",
+        "addons/smart_construction_core/data/business_capability_group_metadata.xml",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/models/support/labor_product.py",
+        "addons/smart_construction_core/models/support/quality_acceptance.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/services/business_capability_catalog.py",
+        "addons/smart_construction_core/tests/business_case.py",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/tests/test_equipment_usage_product.py",
+        "addons/smart_construction_core/tests/test_native_business_execution.py",
+        "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
+        "addons/smart_construction_core/tests/test_smoke_security.py",
+        "addons/smart_construction_core/views/support/business_role_views.xml"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": true,
+      "backend_runtime": true,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.execute_button.authority.unit",
+        "verify.role_capability_group_authority.unit",
+        "verify.test.coverage.registry"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "role_capability_authority_tooling",
+      "patterns": [
+        "scripts/verify/role_capability_group_authority_guard.py",
+        "scripts/verify/test_role_capability_group_authority_guard.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.role_capability_group_authority.unit",
+        "verify.test.coverage.registry"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "product_surface_projection",
       "patterns": [
         "addons/smart_construction_core/core_extension_intent_handlers.py",

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ast
+import csv
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -14,10 +15,16 @@ ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = ROOT / "addons/smart_construction_core"
 MANIFEST = MODULE_ROOT / "__manifest__.py"
 CAPABILITY_AUTHORIZATIONS = MODULE_ROOT / "services/business_role_capabilities.py"
+RETIRED_CAPABILITY_CATALOG = MODULE_ROOT / "services/business_capability_catalog.py"
+BUSINESS_ROLE_SERVICE = MODULE_ROOT / "models/support/business_role.py"
+DEFAULT_ROLE_SERVICE = MODULE_ROOT / "services/product_default_roles.py"
+CAPABILITY_METADATA = MODULE_ROOT / "data/business_capability_group_metadata.xml"
 DEFAULT_MODULE = "smart_construction_core."
 REF_CALL = re.compile(r"ref\(\s*'([^']+)'\s*\)")
 ACTION_GROUP_DATA = "security/action_groups_patch.xml"
 MENU_PARITY_DATA = "data/menu_action_group_parity.xml"
+ACL_CSV = MODULE_ROOT / "security/ir.model.access.csv"
+ROLE_GROUP_TOKEN = "group_sc_role_"
 
 
 def _qualify(xmlid: str) -> str:
@@ -200,6 +207,138 @@ def retired_authorization_violations() -> list[dict]:
     ]
 
 
+def python_permission_directory_violations() -> list[dict]:
+    """Authorization mappings must come from native Odoo groups, not Python."""
+    errors: list[dict] = []
+    if RETIRED_CAPABILITY_CATALOG.exists():
+        errors.append({
+            "code": "PYTHON_CAPABILITY_PERMISSION_DIRECTORY_PRESENT",
+            "path": RETIRED_CAPABILITY_CATALOG.relative_to(ROOT).as_posix(),
+        })
+    forbidden = (
+        "business_capability_catalog",
+        "BUSINESS_CAPABILITIES",
+        "_catalog_capability_keys_for_groups",
+    )
+    for path in (BUSINESS_ROLE_SERVICE, DEFAULT_ROLE_SERVICE):
+        text = path.read_text(encoding="utf-8")
+        for token in forbidden:
+            if token in text:
+                errors.append({
+                    "code": "PYTHON_PERMISSION_MAPPING_REFERENCE",
+                    "path": path.relative_to(ROOT).as_posix(),
+                    "token": token,
+                })
+    return errors
+
+
+def capability_metadata_violations(
+    path: Path = CAPABILITY_METADATA,
+) -> list[dict]:
+    """Selectable capability groups must carry complete business metadata."""
+    if not path.is_file():
+        return [{"code": "BUSINESS_CAPABILITY_METADATA_MISSING"}]
+    errors: list[dict] = []
+    codes: dict[str, str] = {}
+    for record in ET.parse(path).findall(".//record[@model='res.groups']"):
+        fields = {
+            field.get("name"): (
+                field.get("eval") or field.text or ""
+            ).strip()
+            for field in record.findall("field")
+        }
+        if fields.get("sc_business_capability_selectable") != "True":
+            continue
+        record_id = record.get("id") or ""
+        for field in (
+            "sc_business_capability_code",
+            "sc_business_capability_label",
+            "sc_business_capability_surface",
+            "sc_business_capability_sequence",
+        ):
+            if not fields.get(field):
+                errors.append({
+                    "code": "BUSINESS_CAPABILITY_METADATA_INCOMPLETE",
+                    "group": record_id,
+                    "field": field,
+                })
+        code = fields.get("sc_business_capability_code") or ""
+        if code and code in codes:
+            errors.append({
+                "code": "BUSINESS_CAPABILITY_CODE_DUPLICATE",
+                "group": record_id,
+                "other_group": codes[code],
+                "capability": code,
+            })
+        elif code:
+            codes[code] = record_id
+    return errors
+
+
+def role_permission_carrier_violations(
+    paths: list[Path] | None = None,
+) -> list[dict]:
+    """Role identity groups must not be direct permission carriers."""
+    errors: list[dict] = []
+    if ACL_CSV.is_file():
+        with ACL_CSV.open(encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                group_id = str(row.get("group_id") or "")
+                if ROLE_GROUP_TOKEN in group_id:
+                    errors.append({
+                        "code": "ROLE_GROUP_DIRECT_ACL",
+                        "path": ACL_CSV.relative_to(ROOT).as_posix(),
+                        "access": row.get("id") or "",
+                        "group": group_id,
+                    })
+
+    carrier_prefixes = (
+        "ir.actions.",
+        "ir.ui.menu",
+        "ir.rule",
+        "ir.ui.view",
+        "ir.model.fields",
+    )
+    for path in paths or manifest_group_xml_paths():
+        if not path.is_file():
+            continue
+        root = ET.parse(path).getroot()
+        for record in root.findall(".//record"):
+            model = str(record.get("model") or "")
+            if not model.startswith(carrier_prefixes):
+                continue
+            carrier_values: list[tuple[str, str]] = []
+            for field in record.findall("field"):
+                field_name = str(field.get("name") or "")
+                if field_name in {"groups_id", "groups"}:
+                    carrier_values.append((
+                        field_name,
+                        " ".join(field.itertext()),
+                    ))
+                if field_name == "arch":
+                    carrier_values.append((
+                        field_name,
+                        " ".join(field.itertext()),
+                    ))
+            for field_name, value in carrier_values:
+                if ROLE_GROUP_TOKEN in value:
+                    errors.append({
+                        "code": "ROLE_GROUP_DIRECT_PERMISSION_CARRIER",
+                        "path": path.relative_to(ROOT).as_posix(),
+                        "record": record.get("id") or "",
+                        "model": model,
+                        "field": field_name,
+                    })
+        for menu in root.findall(".//menuitem"):
+            if ROLE_GROUP_TOKEN in str(menu.get("groups") or ""):
+                errors.append({
+                    "code": "ROLE_GROUP_DIRECT_MENU_GROUPS",
+                    "path": path.relative_to(ROOT).as_posix(),
+                    "record": menu.get("id") or "",
+                })
+    return errors
+
+
 def manifest_menu_parity_violations(manifest: Path = MANIFEST) -> list[dict]:
     body = ast.literal_eval(manifest.read_text(encoding="utf-8"))
     data = [str(item) for item in body.get("data") or []]
@@ -229,6 +368,9 @@ def main() -> int:
     report.extend(violations(group_graph(paths)))
     report.extend(replay_drift_violations(paths))
     report.extend(retired_authorization_violations())
+    report.extend(python_permission_directory_violations())
+    report.extend(capability_metadata_violations())
+    report.extend(role_permission_carrier_violations(paths))
     report.extend(manifest_menu_parity_violations())
     if (
         MODULE_ROOT / "data/menu_entry_group_rebinding.json"

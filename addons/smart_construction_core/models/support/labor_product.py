@@ -96,7 +96,7 @@ class ScLaborWorker(models.Model):
 
     def _check_operator(self):
         if self.env.su or self.env.user.has_group(
-            "smart_construction_core.group_sc_cap_project_user"
+            "smart_construction_core.group_sc_cap_labor_user"
         ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
             return
         raise UserError(_("你没有权限维护劳务实名人员。"))
@@ -214,7 +214,7 @@ class ScLaborDeduction(models.Model):
 
     def _check_operator(self):
         if self.env.su or self.env.user.has_group(
-            "smart_construction_core.group_sc_cap_project_user"
+            "smart_construction_core.group_sc_cap_labor_user"
         ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
             return
         raise UserError(_("你没有权限办理劳务扣款。"))

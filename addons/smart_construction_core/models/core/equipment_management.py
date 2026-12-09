@@ -524,14 +524,14 @@ class ScEquipmentUsage(models.Model):
 
     def _check_project_operator(self):
         if self.env.su or self.env.user.has_group(
-            "smart_construction_core.group_sc_cap_project_user"
+            "smart_construction_core.group_sc_cap_equipment_user"
         ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
             return
         raise UserError(_("你没有权限办理机械台班登记。"))
 
     def _check_project_manager(self):
         if self.env.su or self.env.user.has_group(
-            "smart_construction_core.group_sc_cap_project_manager"
+            "smart_construction_core.group_sc_cap_equipment_manager"
         ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
             return
         raise UserError(_("只有项目审批人员可以确认机械台班。"))

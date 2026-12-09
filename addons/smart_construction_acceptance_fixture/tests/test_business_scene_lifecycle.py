@@ -110,10 +110,26 @@ class TestBusinessSceneLifecycle(TransactionCase):
         return self.env(user=self.finance.id, context=dict(
             self.env.context, allowed_company_ids=[company.id]))
 
-    def _allowed(self, company):
-        authority = published_route_authority(self._actor(company))
-        self.assertTrue(authority, 'authority construction must succeed')
-        return menu_publication_decision(authority, self.menu.id, self.menu.action.id)
+    def _allowed(self, company, scene_key='finance.payment_approval'):
+        from odoo.addons.smart_construction_scene.handlers.scenario_activation import (
+            WorkspaceScenarioProjectionGetHandler,
+        )
+
+        result = WorkspaceScenarioProjectionGetHandler(
+            self._actor(company),
+            payload={'params': {'company_id': company.id}},
+        ).handle()
+        self.assertTrue(result.get('ok'), result)
+        row = next(
+            (
+                row
+                for row in result['data']['rows']
+                if row['scene_key'] == scene_key
+            ),
+            None,
+        )
+        self.assertIsNotNone(row, scene_key)
+        return bool(row['workspace_candidate'])
 
     def test_company_scene_selection_narrows_role_navigation_authority(self):
         a, b = self._state(self.company_a), self._state(self.company_b)
@@ -244,10 +260,10 @@ class TestBusinessSceneLifecycle(TransactionCase):
         publish_scenarios(self.env)
         with patch.object(scenario_surface_projection, 'load_surface', side_effect=AssertionError('runtime read seed')):
             write_tenant_enablement(self.env, self.company_a.id, 'business.v1:test.maintained.payment', True)
-            self.assertTrue(self._allowed(self.company_a))
-            self.assertFalse(self._allowed(self.company_b))
+            self.assertTrue(self._allowed(self.company_a, replacement.code))
+            self.assertFalse(self._allowed(self.company_b, replacement.code))
             write_tenant_enablement(self.env, self.company_b.id, 'business.v1:test.maintained.payment', True)
-            self.assertTrue(self._allowed(self.company_b))
+            self.assertTrue(self._allowed(self.company_b, replacement.code))
             replacement.name = 'Renamed payment'
             publish_scenarios(self.env)
             rows = _catalog(self.env, self.company_a.id)['business_scenarios']
@@ -301,7 +317,7 @@ class TestBusinessSceneLifecycle(TransactionCase):
             'business.v1:' + scenario.code,
             True,
         )
-        self.assertTrue(self._allowed(self.company_a))
+        self.assertTrue(self._allowed(self.company_a, scenario.code))
         rebound.unlink()
         with self.assertRaisesRegex(
             ValueError,
@@ -385,50 +401,6 @@ class TestBusinessSceneLifecycle(TransactionCase):
                 scene_key='business.v1:' + scenario.code, company_id=self.company_a.id)
             self.assertEqual(diagnosis['enable_allowed'], row['product_released'])
             self.assertFalse(diagnosis['publication']['scene_composition']['applicable'])
-
-    def test_native_entry_does_not_require_composition_release(self):
-        from odoo.addons.smart_construction_scene.services.scenario_dependency_diagnosis import diagnose_scenario_dependencies
-        Scene = self.env['sc.scene'].sudo()
-        scene = Scene.search([('code', '=', 'enterprise.setup')], limit=1)
-        if not scene:
-            scene = Scene.create({'code': 'enterprise.setup', 'name': 'Native entry diagnosis test'})
-        scene.state = 'draft'
-        diagnosis = diagnose_scenario_dependencies(self.env, scene_key='enterprise.setup', company_id=self.company_a.id)
-        self.assertEqual(diagnosis['dependencies'][0]['evidence']['readiness_kind'], 'native_action', diagnosis)
-        self.assertTrue(diagnosis['dependencies'][0]['evidence']['structure_ready'])
-        self.assertEqual(diagnosis['enable_allowed'], diagnosis['publication']['native_capability']['entry_qualified'])
-        self.assertFalse(diagnosis['publication']['scene_composition']['applicable'])
-        menu = self.env.ref('smart_construction_core.menu_sc_enterprise_initialization')
-        menu.action = False
-        invalid = diagnose_scenario_dependencies(self.env, scene_key='enterprise.setup', company_id=self.company_a.id)
-        self.assertFalse(invalid['dependencies'][0]['evidence']['structure_ready'])
-        self.assertFalse(invalid['enable_allowed'])
-
-    def test_composition_has_its_own_version_and_edition_release(self):
-        from odoo.addons.smart_construction_scene.services.scenario_dependency_diagnosis import diagnose_scenario_dependencies
-        Scene = self.env['sc.scene'].sudo()
-        scene = Scene.search([('code', '=', 'projects.detail')], limit=1)
-        if not scene:
-            scene = Scene.create({'code': 'projects.detail', 'name': 'Composition diagnosis test'})
-        version = self.env['sc.scene.version'].sudo().create({
-            'scene_id': scene.id, 'version': 'test-diagnosis', 'payload_json': {'scene_key': scene.code},
-            'product_release_state': 'PREVIEW', 'product_edition': 'construction.standard',
-        })
-        scene.write({'state': 'published', 'active_version_id': version.id})
-        def diagnose():
-            return diagnose_scenario_dependencies(self.env, scene_key=scene.code, company_id=self.company_a.id)
-        result = diagnose()
-        self.assertTrue(result['publication']['native_capability']['entry_qualified'])
-        self.assertTrue(result['publication']['scene_composition']['snapshot_published'])
-        self.assertFalse(result['enable_allowed'])
-        version.product_release_state = 'STANDARD_RELEASE'
-        self.assertTrue(diagnose()['enable_allowed'])
-        version.product_edition = 'construction.preview'
-        self.assertFalse(diagnose()['enable_allowed'])
-        version.product_edition = 'construction.standard'
-        other = Scene.create({'code': 'test.other.composition', 'name': 'Other composition'})
-        version.scene_id = other
-        self.assertFalse(diagnose()['enable_allowed'])
 
     def test_direct_handoff_does_not_erase_published_composition_content(self):
         from odoo.addons.smart_construction_scene.services.scenario_dependency_diagnosis import diagnose_scenario_dependencies

@@ -19,8 +19,12 @@ class TestConditionedProcessingFeedback(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        groups = cls.env.ref('base.group_user') | cls.env.ref(
-            'smart_construction_core.group_sc_cap_project_manager')
+        groups = (
+            cls.env.ref('base.group_user')
+            | cls.env.ref('smart_construction_core.group_sc_cap_project_manager')
+            | cls.env.ref('smart_construction_core.group_sc_cap_quality_user')
+            | cls.env.ref('smart_construction_core.group_sc_cap_labor_user')
+        )
         cls.operator = cls.env['res.users'].with_context(no_reset_password=True).create({
             'name': 'Conditional feedback operator', 'login': 'conditional_feedback_operator',
             'company_id': cls.env.company.id, 'company_ids': [(6, 0, cls.env.company.ids)],
@@ -185,6 +189,8 @@ class TestConditionedProcessingFeedback(TransactionCase):
         groups = (
             self.env.ref('base.group_user')
             | self.env.ref('smart_construction_core.group_sc_cap_project_manager')
+            | self.env.ref('smart_construction_core.group_sc_cap_quality_user')
+            | self.env.ref('smart_construction_core.group_sc_cap_labor_user')
             | self.env.ref('smart_core.group_smart_core_non_customer_data_user')
         )
         operator = self.env['res.users'].with_context(

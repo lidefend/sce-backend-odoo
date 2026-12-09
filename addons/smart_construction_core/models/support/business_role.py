@@ -5,8 +5,6 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, verified_sources
 from ...services import capability_registry
-from ...services import business_capability_catalog
-from ...services.business_capability_authorization import CapabilityCompositionError
 from ...services.product_default_roles import (
     AUTHORITY_SNAPSHOT_SCHEMA_VERSION,
     SOURCE_KIND as PRODUCT_DEFAULT_SOURCE,
@@ -49,20 +47,12 @@ def _company(env, company):
         raise AccessError(_('目标公司不在平台许可及当前管理员的授权范围内。'))
 
 
-def _capability_choices(self):
-    return business_capability_catalog.capability_choices()
-
-
-def _capability_package_choices(self):
-    return [
-        (row["key"], "%s · %s" % (row["label"], row["description"]))
-        for row in capability_registry.capability_packages()
-    ]
-
-
 def _capability_group_choices(self):
     return [
-        (row["xmlid"], row["label"])
+        (
+            row["xmlid"],
+            row["label"],
+        )
         for row in capability_registry.selectable_capability_groups(self.env)
     ]
 
@@ -118,8 +108,8 @@ class BusinessRole(models.Model):
         copy=False,
         ondelete='set null',
     )
-    draft_capability_line_ids = fields.One2many(
-        related='draft_version_id.capability_line_ids',
+    draft_capability_group_line_ids = fields.One2many(
+        related='draft_version_id.capability_group_line_ids',
         readonly=False,
     )
     draft_company_scope_mode = fields.Selection(
@@ -147,7 +137,7 @@ class BusinessRole(models.Model):
     @api.depends(
         'current_version_id',
         'current_version_id.authority_snapshot',
-        'current_version_id.capability_line_ids.capability_key',
+        'current_version_id.capability_group_line_ids.group_xmlid',
         'assignment_ids.state',
         'assignment_ids.version_id',
     )
@@ -157,20 +147,12 @@ class BusinessRole(models.Model):
                 role.current_version_id.sudo().authority_snapshot
                 if role.current_version_id else {}
             ) or {}
-            capability_facts = snapshot.get('capability_facts') or {}
+            group_facts = snapshot.get('capability_group_facts') or {}
             labels = [
                 str(row.get('label') or '').strip()
-                for row in capability_facts.values()
+                for row in group_facts.values()
                 if isinstance(row, dict) and str(row.get('label') or '').strip()
             ]
-            if not labels and role.current_version_id:
-                for line in role.current_version_id.capability_line_ids:
-                    fact = business_capability_catalog.business_fact(
-                        line.capability_key
-                    )
-                    label = str((fact or {}).get('label') or '').strip()
-                    if label:
-                        labels.append(label)
             role.current_capabilities_text = '\n'.join(dict.fromkeys(labels))
             active = role.assignment_ids.filtered(lambda assignment: assignment.state == 'active')
             role.active_user_count = len(active)
@@ -210,7 +192,7 @@ class BusinessRole(models.Model):
     def write(self, vals):
         self._check_management()
         draft_fields = {
-            'draft_capability_line_ids',
+            'draft_capability_group_line_ids',
             'draft_company_scope_mode',
             'draft_operation_strategy_scope',
         }
@@ -232,17 +214,6 @@ class BusinessRole(models.Model):
         if any(role.version_ids or role.assignment_ids for role in self):
             raise UserError(_('已有版本或授权历史的角色不可删除。'))
         return super().unlink()
-
-    @api.model
-    def _catalog_capability_keys_for_groups(self, group_xmlids):
-        granted = set(group_xmlids or [])
-        keys = []
-        for row in business_capability_catalog.capability_rows():
-            fact = business_capability_catalog.business_fact(row['key'])
-            groups = set((fact or {}).get('group_xmlids') or [])
-            if groups and groups.issubset(granted):
-                keys.append(row['key'])
-        return sorted(keys)
 
     def _workflow_action(self, name=None):
         self.ensure_one()
@@ -270,8 +241,8 @@ class BusinessRole(models.Model):
         self.ensure_one()
         self._check_management()
         current = self.current_version_id
-        capability_keys = list(
-            current.capability_line_ids.mapped('capability_key')
+        capability_group_xmlids = list(
+            current.sudo().authority_snapshot.get('capability_group_xmlids') or []
         ) if current else []
         base_group_xmlids = list(current.sudo().base_group_xmlids or []) if current else []
         if self.source_kind == PRODUCT_DEFAULT_SOURCE and not base_group_xmlids:
@@ -279,18 +250,12 @@ class BusinessRole(models.Model):
                 current.source_key or self.source_key or self.code,
                 self.env,
             )
-            granted_groups = set(
-                (definition.get('identity_group_xmlids') or [])
-                + (definition.get('capability_group_xmlids') or [])
+            capability_group_xmlids = list(
+                definition.get('capability_group_xmlids') or []
             )
-            catalog_groups = set()
-            for row in business_capability_catalog.capability_rows():
-                fact = business_capability_catalog.business_fact(row['key'])
-                catalog_groups.update((fact or {}).get('group_xmlids') or [])
-            capability_keys = self._catalog_capability_keys_for_groups(
-                granted_groups
+            base_group_xmlids = list(
+                definition.get('identity_group_xmlids') or []
             )
-            base_group_xmlids = sorted(granted_groups - catalog_groups)
         draft = self.version_ids.filtered(
             lambda version: version.state == 'draft'
         ).sorted('number', reverse=True)[:1]
@@ -298,13 +263,16 @@ class BusinessRole(models.Model):
             version = draft
             if (
                 self.source_kind == PRODUCT_DEFAULT_SOURCE
-                and not version.capability_line_ids
+                and not version.capability_group_line_ids
                 and not version.sudo().base_group_xmlids
             ):
                 super(BusinessRoleVersion, version.sudo()).write({
-                    'capability_line_ids': [
-                        (0, 0, {'capability_key': key})
-                        for key in capability_keys
+                    'capability_group_line_ids': [
+                        (0, 0, {'group_xmlid': xmlid})
+                        for xmlid in capability_group_xmlids
+                        if xmlid in capability_registry.selectable_capability_group_xmlids(
+                            self.env
+                        )
                     ],
                     'base_group_xmlids': base_group_xmlids,
                 })
@@ -317,10 +285,12 @@ class BusinessRole(models.Model):
                 'operation_strategy_scope': (
                     current.operation_strategy_scope if current else 'all'
                 ),
-                'capability_line_ids': [
-                    (0, 0, {'capability_key': key})
-                    for key in capability_keys
-                    if business_capability_catalog.capability_definition(key)
+                'capability_group_line_ids': [
+                    (0, 0, {'group_xmlid': xmlid})
+                    for xmlid in capability_group_xmlids
+                    if xmlid in capability_registry.selectable_capability_group_xmlids(
+                        self.env
+                    )
                 ],
             })
             if base_group_xmlids:
@@ -502,10 +472,12 @@ class BusinessRole(models.Model):
             'role_id': self.id, 'company_id': self.company_id.id, 'action': action,
             'assignment_id': assignment.id if assignment else False,
             'actor_id': self.env.uid, 'version_id': version.id,
-            'capability_keys': version.capability_line_ids.mapped('capability_key'),
+            'capability_keys': version.capability_group_line_ids.mapped('group_xmlid'),
             'details': {'role_name': self.name, 'actor_name': self.env.user.name,
                         'user_name': assignment.user_id.name if assignment else False,
-                        'capability_facts': version.sudo().authority_snapshot.get('capability_facts', {}),
+                        'capability_group_facts': version.sudo().authority_snapshot.get(
+                            'capability_group_facts', {}
+                        ),
                         **(details or {})},
             'summary': '%s\n%s\n%s' % (self.name, assignment.user_id.name if assignment else self.env.user.name,
                                          version.published_capabilities_text or ''),
@@ -600,10 +572,6 @@ class BusinessRoleVersion(models.Model):
             "source_digest": definition["source_digest"],
             "company_scope_mode": definition.get("company_scope_mode", "authorized_companies"),
             "operation_strategy_scope": definition.get("operation_strategy_scope", "all"),
-            "capability_line_ids": [
-                (0, 0, {"capability_key": key})
-                for key in definition.get("business_capabilities") or []
-            ],
             "capability_group_line_ids": [
                 (0, 0, {"group_xmlid": xmlid})
                 for xmlid in definition.get("capability_group_xmlids") or []
@@ -618,9 +586,11 @@ class BusinessRoleVersion(models.Model):
             "published_by": self.env.uid,
             "published_role_name": role.name,
             "published_capabilities_text": "\n".join(
-                business_capability_catalog.business_fact(key)["label"]
-                for key in definition.get("business_capabilities") or []
-                if business_capability_catalog.business_fact(key)
+                row["label"]
+                for row in (
+                    snapshot.get("capability_group_facts") or {}
+                ).values()
+                if isinstance(row, dict) and row.get("label")
             ) or (_("产品默认角色：%s") % definition["label"]),
         })
         self.env.registry.clear_cache()
@@ -633,7 +603,7 @@ class BusinessRoleVersion(models.Model):
             'description',
             'company_scope_mode',
             'operation_strategy_scope',
-            'capability_line_ids',
+            'capability_group_line_ids',
         })
         _admin(self.env)
         roles = self.env['sc.business.role'].browse(list(dict.fromkeys(v.get('role_id') for v in vals_list))).exists()
@@ -646,7 +616,7 @@ class BusinessRoleVersion(models.Model):
                 'description',
                 'company_scope_mode',
                 'operation_strategy_scope',
-                'capability_line_ids',
+                'capability_group_line_ids',
             }:
                 raise AccessError(_('版本号、发布状态及授权快照由系统维护。'))
             role = roles.filtered(lambda r: r.id == vals.get('role_id'))
@@ -667,7 +637,7 @@ class BusinessRoleVersion(models.Model):
             'description',
             'company_scope_mode',
             'operation_strategy_scope',
-            'capability_line_ids',
+            'capability_group_line_ids',
         }:
             raise AccessError(_('版本身份、发布状态和授权快照不可直接修改。'))
         return super().write(vals)
@@ -682,11 +652,9 @@ class BusinessRoleVersion(models.Model):
     def _resolve_capability_group_authority(self):
         if self.source_kind == PRODUCT_DEFAULT_SOURCE:
             return self._resolve_product_default_capability_group_authority()
-        business_keys = self.capability_line_ids.mapped('capability_key')
-        try:
-            selected = business_capability_catalog.group_xmlids(business_keys)
-        except ValueError as error:
-            raise ValidationError(_('存在不可办理或已失效的业务：%s') % error) from error
+        selected = sorted(set(
+            self.capability_group_line_ids.mapped('group_xmlid')
+        ))
         base_group_xmlids = list(self.sudo().base_group_xmlids or [])
         if not selected and not base_group_xmlids:
             raise ValidationError(_('请至少选择一项可办理业务。'))
@@ -699,46 +667,36 @@ class BusinessRoleVersion(models.Model):
         roots = self.env['res.groups'].sudo().browse()
         if base_group_xmlids:
             if self.role_id.source_kind != PRODUCT_DEFAULT_SOURCE:
-                raise ValidationError(_('只有产品默认角色可以保留内部基础组。'))
-            definition = product_default_role(
-                self.role_id.source_key or self.role_id.code,
-                self.env,
-            )
-            all_product_groups = set(
-                (definition.get('identity_group_xmlids') or [])
-                + (definition.get('capability_group_xmlids') or [])
-            )
-            catalog_groups = set()
-            for row in business_capability_catalog.capability_rows():
-                fact = business_capability_catalog.business_fact(row['key'])
-                catalog_groups.update((fact or {}).get('group_xmlids') or [])
-            invalid_base = sorted(
-                set(base_group_xmlids) - (all_product_groups - catalog_groups)
-            )
-            if invalid_base:
                 raise ValidationError(
-                    _('产品默认角色的内部基础组发生漂移：%s')
-                    % '、'.join(invalid_base)
+                    _('企业自定义角色的权限必须通过产品能力组配置。')
                 )
+            else:
+                definition = product_default_role(
+                    self.role_id.source_key or self.role_id.code,
+                    self.env,
+                )
+                declared_identity_groups = set(
+                    definition.get('identity_group_xmlids') or []
+                )
+                invalid_base = sorted(
+                    set(base_group_xmlids) - declared_identity_groups
+                )
+                if invalid_base:
+                    raise ValidationError(
+                        _('产品默认角色的内部基础组发生漂移：%s')
+                        % '、'.join(invalid_base)
+                    )
             for xmlid in base_group_xmlids:
                 group = self.env.ref(xmlid, raise_if_not_found=False)
                 if not group or str(getattr(group, '_name', '')) != 'res.groups':
                     raise ValidationError(_('内部基础组不存在：%s') % xmlid)
                 roots |= group
-        facts = {}
-        business_keys = sorted(set(business_keys))
-        for key in business_keys:
-            facts[key] = business_capability_catalog.business_fact(key)
         for xmlid in selected:
             group = self.env.ref(xmlid, raise_if_not_found=False)
             if not group or str(getattr(group, '_name', '')) != 'res.groups':
                 raise ValidationError(_('能力组不存在：%s') % xmlid)
             roots |= group
         closure = roots | roots.trans_implied_ids
-        selected_roots = self.env['res.groups'].sudo().browse([
-            self.env.ref(xmlid).id for xmlid in selected
-        ])
-        selected_closure = selected_roots | selected_roots.trans_implied_ids
         privileged = self.env['res.groups'].sudo().browse([
             group.id
             for xmlid in (
@@ -750,19 +708,17 @@ class BusinessRoleVersion(models.Model):
             )
             if (group := self.env.ref(xmlid, raise_if_not_found=False))
         ])
-        if privileged & selected_closure:
+        if privileged & closure:
             raise ValidationError(_('企业业务角色不能授予平台管理员特权。'))
         access = self.env['ir.model.access'].sudo().with_context(active_test=False).search([
             ('active', '=', True),
             ('group_id', 'in', closure.ids),
         ])
         return {
-            'keys': business_keys,
             'company_scope_mode': self.company_scope_mode,
             'operation_strategy_scope': self.operation_strategy_scope,
             'capability_group_xmlids': sorted(selected),
             'base_group_xmlids': base_group_xmlids,
-            'capability_facts': facts,
             'roots': sorted(roots.ids),
             'graph': [
                 [group.id, sorted(group.implied_ids.ids)]
@@ -780,6 +736,14 @@ class BusinessRoleVersion(models.Model):
                 ]
                 for row in access.sorted('id')
             ],
+            'capability_group_facts': {
+                xmlid: {
+                    'label': str(
+                        self.env.ref(xmlid).name or xmlid
+                    ),
+                }
+                for xmlid in selected
+            },
         }
 
     def _resolve_product_default_capability_group_authority(self):
@@ -819,11 +783,6 @@ class BusinessRoleVersion(models.Model):
                     raise ValidationError(_('产品默认角色原生权限组不存在：%s') % xmlid)
                 roots |= group
 
-        current_business = set(self.capability_line_ids.mapped('capability_key'))
-        snapshot_business = set(snapshot.get('business_capabilities') or [])
-        if current_business != snapshot_business:
-            raise ValidationError(_('产品默认角色业务办理面已被篡改。'))
-
         if sorted(roots.ids) != sorted(snapshot.get('roots') or []):
             raise ValidationError(_('产品默认角色版本的原生权限来源发生漂移。'))
         schema_version = int(snapshot.get('authority_snapshot_schema_version') or 0)
@@ -859,77 +818,7 @@ class BusinessRoleVersion(models.Model):
 
     def _resolve_authority(self):
         self.ensure_one()
-        if self.source_kind == PRODUCT_DEFAULT_SOURCE:
-            return self._resolve_capability_group_authority()
-        keys = self.capability_line_ids.mapped('capability_key')
-        if not keys:
-            raise ValidationError(_('请至少选择一项可办理业务。'))
-        if all(
-            business_capability_catalog.capability_definition(key)
-            for key in keys
-        ):
-            return self._resolve_capability_group_authority()
-        if self.state != 'published':
-            raise ValidationError(_('新企业角色版本只能选择产品提供的可办理业务。'))
-        try:
-            resolved = capability_registry.resolve_role_capabilities(keys)
-        except CapabilityCompositionError as error:
-            raise ValidationError(_('能力组合不可发布：%s') % error) from error
-        definitions = {row['key']: row for row in capability_registry.capability_definitions()}
-        mappings = {key: deepcopy(definitions[key]['authorization']) for key in resolved}
-        roots = self.env['res.groups'].sudo().browse()
-        identity = self.env.ref('base.group_user')
-        base_groups = identity | identity.trans_implied_ids
-        for mapping in mappings.values():
-            capability_roots = self.env['res.groups'].sudo().browse()
-            for xmlid in mapping['native_groups']:
-                capability_roots |= self.env.ref(xmlid)
-            capability_closure = capability_roots | capability_roots.trans_implied_ids
-            if isinstance(mapping.get('native_group_edges'), dict):
-                declared = self.env['res.groups'].sudo().browse()
-                for xmlid, edges in mapping['native_group_edges'].items():
-                    group = self.env.ref(xmlid)
-                    declared |= group
-                    if set(group.implied_ids.ids) != {self.env.ref(edge).id for edge in edges}:
-                        raise ValidationError(_('能力的原生组继承与平台验证声明不一致。'))
-                if capability_closure - base_groups != declared - base_groups:
-                    raise ValidationError(_('能力包含平台未验证的原生组。'))
-            if isinstance(mapping.get('native_model_access'), dict):
-                access = self.env['ir.model.access'].sudo().search([
-                    ('active', '=', True), ('group_id', 'in', (capability_closure - base_groups).ids),
-                ])
-                actual = {}
-                for row in access:
-                    operations = {op for op in ('read', 'write', 'create', 'unlink') if row['perm_' + op]}
-                    if operations:
-                        actual.setdefault(row.model_id.model, set()).update(operations)
-                expected = {model: set(ops) for model, ops in mapping['native_model_access'].items()}
-                if actual != expected:
-                    raise ValidationError(_('能力的模型权限与平台验证声明不一致。'))
-            roots |= capability_roots
-        closure = roots | roots.trans_implied_ids
-        privileged = self.env['res.groups'].sudo().browse([
-            group.id
-            for xmlid in (
-                'base.group_erp_manager',
-                'base.group_system',
-                'smart_core.group_smart_core_admin',
-                'smart_construction_core.group_sc_cap_config_admin',
-                'smart_construction_core.group_sc_cap_business_config_admin',
-            )
-            if (group := self.env.ref(xmlid, raise_if_not_found=False))
-        ])
-        if privileged & closure:
-            raise ValidationError(_('业务能力不能授予平台或系统配置特权。'))
-        acl = self.env['ir.model.access'].sudo().search([('active', '=', True), ('group_id', 'in', (closure - base_groups).ids)])
-        return {'keys': resolved, 'mappings': mappings, 'roots': sorted(roots.ids),
-                'company_scope_mode': self.company_scope_mode,
-                'operation_strategy_scope': self.operation_strategy_scope,
-                'capability_facts': {key: {'label': definitions[key]['label'],
-                                          'operations': mappings[key]['operations']} for key in resolved},
-                'graph': [[g.id, sorted(g.implied_ids.ids)] for g in closure.sorted('id')],
-                'acl': [[a.id, a.model_id.model, a.group_id.id, a.perm_read, a.perm_write,
-                         a.perm_create, a.perm_unlink] for a in acl.sorted('id')]}
+        return self._resolve_capability_group_authority()
 
     def _grant_roots(self):
         self.ensure_one()
@@ -938,10 +827,10 @@ class BusinessRoleVersion(models.Model):
         current = self._resolve_authority()
         snapshot = self.sudo().authority_snapshot
         current_cmp = {
-            k: v for k, v in current.items() if k != 'capability_facts'
+            k: v for k, v in current.items() if k != 'capability_group_facts'
         }
         snapshot_cmp = {
-            k: v for k, v in snapshot.items() if k != 'capability_facts'
+            k: v for k, v in snapshot.items() if k != 'capability_group_facts'
         }
         for field in ('company_scope_mode', 'operation_strategy_scope'):
             if field not in snapshot_cmp:
@@ -965,7 +854,10 @@ class BusinessRoleVersion(models.Model):
                     'state': 'published', 'authority_snapshot': snapshot,
                     'published_at': fields.Datetime.now(), 'published_by': self.env.uid,
                     'published_role_name': role.name,
-                    'published_capabilities_text': '\n'.join(row['label'] for row in snapshot['capability_facts'].values()),
+                    'published_capabilities_text': '\n'.join(
+                        row['label']
+                        for row in snapshot['capability_group_facts'].values()
+                    ),
                 })
                 if version.number > role.current_version_id.number:
                     super(BusinessRole, role).write({'current_version_id': version.id})
@@ -979,16 +871,12 @@ class BusinessRoleVersion(models.Model):
 
 class BusinessRoleCapability(models.Model):
     _name = 'sc.business.role.capability'
-    _description = '企业角色版本能力'
+    _description = '已退役的企业角色能力键记录'
     _rec_name = 'capability_key'
 
     version_id = fields.Many2one('sc.business.role.version', required=True, ondelete='cascade', string='授权依据')
     company_id = fields.Many2one(related='version_id.company_id', store=True, readonly=True)
-    capability_key = fields.Selection(
-        _capability_choices,
-        required=True,
-        string='可办理业务',
-    )
+    capability_key = fields.Char(required=True, string='已退役能力键')
     business_surface = fields.Char(
         '业务办理面',
         compute='_compute_business_surface',
@@ -998,53 +886,14 @@ class BusinessRoleCapability(models.Model):
     @api.depends('capability_key')
     def _compute_business_surface(self):
         for row in self:
-            fact = business_capability_catalog.business_fact(row.capability_key)
-            row.business_surface = (
-                str(fact.get("surface_label") or "")
-                if fact else ""
-            )
+            row.business_surface = ''
 
     @api.model_create_multi
     def create(self, vals_list):
-        _reject_context_defaults(self, {'version_id', 'capability_key'})
-        if any(set(vals) - {'version_id', 'capability_key'} for vals in vals_list):
-            raise AccessError(_('只能维护版本及业务办理事项。'))
-        invalid = [
-            str(vals.get('capability_key') or '')
-            for vals in vals_list
-            if not business_capability_catalog.capability_definition(
-                vals.get('capability_key')
-            )
-        ]
-        if invalid:
-            raise ValidationError(
-                _('存在不可办理或已失效的业务：%s') % '、'.join(sorted(set(invalid)))
-            )
-        versions = self.env['sc.business.role.version'].browse([v.get('version_id') for v in vals_list]).exists()
-        versions._check_edit()
-        return super().create(vals_list)
+        raise AccessError(_('业务能力键授权已退役，请直接选择 Odoo 原生能力组。'))
 
     def write(self, vals):
-        self.version_id._check_edit()
-        allowed = {'capability_key'}
-        if 'version_id' in vals:
-            target_version_id = vals['version_id']
-            if (
-                type(target_version_id) is not int
-                or any(line.version_id.id != target_version_id for line in self)
-            ):
-                raise AccessError(_('业务事项不能转移到其他版本或公司。'))
-            self.env['sc.business.role.version'].browse(
-                target_version_id
-            )._check_edit()
-            allowed.add('version_id')
-        if set(vals) - allowed:
-            raise AccessError(_('业务事项不能转移到其他版本或公司。'))
-        if 'capability_key' in vals and not business_capability_catalog.capability_definition(
-            vals.get('capability_key')
-        ):
-            raise ValidationError(_('存在不可办理或已失效的业务：%s') % vals.get('capability_key'))
-        return super().write(vals)
+        raise AccessError(_('业务能力键授权已退役，请直接选择 Odoo 原生能力组。'))
 
     def unlink(self):
         self.version_id._check_edit()
@@ -1053,12 +902,24 @@ class BusinessRoleCapability(models.Model):
 
 class BusinessRoleCapabilityGroup(models.Model):
     _name = 'sc.business.role.capability.group'
-    _description = '企业角色能力组'
+    _description = '企业角色业务能力'
     _rec_name = 'group_xmlid'
 
     version_id = fields.Many2one('sc.business.role.version', required=True, ondelete='cascade')
     company_id = fields.Many2one(related='version_id.company_id', store=True, readonly=True)
-    group_xmlid = fields.Selection(_capability_group_choices, required=True, string='能力组')
+    group_xmlid = fields.Selection(
+        _capability_group_choices,
+        required=True,
+        string='业务能力',
+    )
+    business_surface = fields.Char(
+        '业务办理面',
+        compute='_compute_business_capability_metadata',
+    )
+    capability_description = fields.Text(
+        '办理说明',
+        compute='_compute_business_capability_metadata',
+    )
     _sql_constraints = [
         (
             'version_capability_group_unique',
@@ -1067,11 +928,35 @@ class BusinessRoleCapabilityGroup(models.Model):
         )
     ]
 
+    @api.depends('group_xmlid')
+    def _compute_business_capability_metadata(self):
+        for line in self:
+            group = (
+                self.env.ref(line.group_xmlid, raise_if_not_found=False)
+                if line.group_xmlid else self.env['res.groups']
+            )
+            line.business_surface = (
+                group.sc_business_capability_surface if group else ''
+            )
+            line.capability_description = (
+                group.sc_business_capability_description if group else ''
+            )
+
     @api.model_create_multi
     def create(self, vals_list):
         _reject_context_defaults(self, {'version_id', 'group_xmlid'})
         if any(set(vals) - {'version_id', 'group_xmlid'} for vals in vals_list):
             raise AccessError(_('只能维护版本及能力组。'))
+        allowed = capability_registry.selectable_capability_group_xmlids(self.env)
+        invalid = sorted({
+            str(vals.get('group_xmlid') or '')
+            for vals in vals_list
+            if vals.get('group_xmlid') not in allowed
+        })
+        if invalid:
+            raise ValidationError(
+                _('存在不可分配或已失效的业务能力：%s') % '、'.join(invalid)
+            )
         versions = self.env['sc.business.role.version'].browse(
             [vals.get('version_id') for vals in vals_list]
         ).exists()
@@ -1080,8 +965,26 @@ class BusinessRoleCapabilityGroup(models.Model):
 
     def write(self, vals):
         self.version_id._check_edit()
-        if set(vals) - {'group_xmlid'}:
+        allowed = {'group_xmlid'}
+        if 'version_id' in vals:
+            target_version_id = vals['version_id']
+            if (
+                type(target_version_id) is not int
+                or any(line.version_id.id != target_version_id for line in self)
+            ):
+                raise AccessError(_('业务能力不能转移到其他版本或公司。'))
+            self.env['sc.business.role.version'].browse(
+                target_version_id
+            )._check_edit()
+            allowed.add('version_id')
+        if set(vals) - allowed:
             raise AccessError(_('能力组不能转移到其他版本或公司。'))
+        if (
+            'group_xmlid' in vals
+            and vals['group_xmlid']
+            not in capability_registry.selectable_capability_group_xmlids(self.env)
+        ):
+            raise ValidationError(_('存在不可分配或已失效的业务能力。'))
         return super().write(vals)
 
     def unlink(self):

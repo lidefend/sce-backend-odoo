@@ -51,6 +51,7 @@
           "addons/smart_core/handlers/api_data.py",
         "addons/smart_core/handlers/execute_button.py",
         "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/data/business_capability_group_metadata.xml",
         "addons/smart_construction_core/data/menu_action_group_parity.xml",
         "addons/smart_construction_core/data/menu_entry_group_rebinding.json",
         "addons/smart_construction_core/data/menu_entry_group_rebinding.xml",
@@ -122,9 +123,9 @@
         "target": "verify.business_role.menu_scene_authority.orm",
         "runtime_inputs": [
           "addons/smart_construction_core/data/menu_action_group_parity.xml",
+        "addons/smart_construction_core/data/business_capability_group_metadata.xml",
           "addons/smart_construction_core/models/support/product_policy_sync.py",
           "addons/smart_construction_core/models/support/scene_orchestration.py",
-          "addons/smart_construction_core/services/business_capability_catalog.py",
           "addons/smart_construction_core/services/capability_matrix_service.py",
           "addons/smart_construction_core/services/locked_menu_policy_contract.py",
           "addons/smart_construction_core/services/portal_dashboard_service.py",
@@ -136,6 +137,31 @@
           "addons/smart_core/delivery/menu_fact_service.py"
         ]
       },
+    {
+      "class": "TestEquipmentUsageProduct",
+      "path": "addons/smart_construction_core/tests/test_equipment_usage_product.py",
+      "target": "verify.role_native_execution.orm",
+      "runtime_inputs": [
+        "addons/smart_construction_core/models/core/equipment_management.py"
+      ]
+    },
+    {
+      "class": "TestLaborProductCapability",
+      "path": "addons/smart_construction_core/tests/test_labor_product_capability.py",
+      "target": "verify.role_native_execution.orm",
+      "runtime_inputs": [
+        "addons/smart_construction_core/models/core/labor_management.py",
+        "addons/smart_construction_core/models/support/labor_product.py"
+      ]
+    },
+    {
+      "class": "TestQualityAcceptanceCapability",
+      "path": "addons/smart_construction_core/tests/test_quality_acceptance_capability.py",
+      "target": "verify.role_native_execution.orm",
+      "runtime_inputs": [
+        "addons/smart_construction_core/models/support/quality_acceptance.py"
+      ]
+    },
       {
         "class": "TestFormalFormLowcode",
         "path": "addons/smart_construction_core/tests/test_user_feedback_business_views.py",

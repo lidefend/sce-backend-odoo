@@ -120,13 +120,16 @@ class ShardPlanTest(unittest.TestCase):
                 'TestBusinessDataOwnershipGate',
                 'TestBusinessRole',
                 'TestCoreExtensionV2Finalize',
+                'TestEquipmentUsageProduct',
                 'TestFormalFormLowcode',
+                'TestLaborProductCapability',
                 'TestNativeMenuSceneAuthority',
                 'TestP0ContractDescriptorConformanceEvidence',
                 'TestPaymentDomainPermissionIsolation',
                 'TestProductCapabilityContractMatrix',
                 'TestProductSystemParameterChange',
                 'TestProjectMemberRoleSurface',
+                'TestQualityAcceptanceCapability',
                 'TestQueryCapabilityNativeAcl',
                 'TestScenarioDirectInitialization',
             ],
@@ -155,13 +158,16 @@ class ShardPlanTest(unittest.TestCase):
             '-*/smart_construction_core:TestBusinessDataOwnershipGate,'
             '-*/smart_construction_core:TestBusinessRole,'
             '-*/smart_construction_core:TestCoreExtensionV2Finalize,'
+            '-*/smart_construction_core:TestEquipmentUsageProduct,'
             '-*/smart_construction_core:TestFormalFormLowcode,'
+            '-*/smart_construction_core:TestLaborProductCapability,'
             '-*/smart_construction_core:TestNativeMenuSceneAuthority,'
             '-*/smart_construction_core:TestP0ContractDescriptorConformanceEvidence,'
             '-*/smart_construction_core:TestPaymentDomainPermissionIsolation,'
             '-*/smart_construction_core:TestProductCapabilityContractMatrix,'
             '-*/smart_construction_core:TestProductSystemParameterChange,'
             '-*/smart_construction_core:TestProjectMemberRoleSurface,'
+            '-*/smart_construction_core:TestQualityAcceptanceCapability,'
             '-*/smart_construction_core:TestQueryCapabilityNativeAcl,'
             '-*/smart_construction_core:TestScenarioDirectInitialization',
         )

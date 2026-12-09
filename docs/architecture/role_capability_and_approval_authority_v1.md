@@ -115,6 +115,44 @@ ACL / 记录规则 / 字段 / 菜单 / 动作 → 角色组
 | OCA Tier 审批运行态 | 已具备 |
 | 业务模型只声明 Profile | 部分实现，存量模型仍需逐业务迁移 |
 
+### 角色权限事实只来自 Odoo 原生组（2026-12-09）
+
+企业角色授权不再维护“业务能力键 -> 权限组”的 Python 目录。
+`business_capability_catalog.py` 已退役，角色版本直接保存用户选择的能力组
+XMLID，发布时解析为真实 `res.groups`，并冻结原生组闭包、继承图、
+`ir.model.access` 和公司/经营方式范围。
+
+原生能力组通过 `sc_business_capability_selectable`、
+`sc_business_capability_label`、`sc_business_capability_description`、
+`sc_business_capability_surface` 和 `sc_business_capability_sequence`
+携带面向用户的办理语义。角色编辑器只读取这些显式元数据；权限执行仍完全由
+`res.groups`、ACL、Record Rule、Action 和 Menu 完成。
+
+授权链固定为：
+
+```text
+企业角色
+  -> 用户选择的 res.groups 能力组
+  -> res.groups implied 闭包
+  -> ir.model.access / ir.rule / field groups
+  -> Action groups / Menu groups
+  -> 最终 system.init / ui.contract 办理面
+```
+
+- 代码不得重新定义业务能力到权限组的授权映射。
+- 企业自定义角色的业务权限必须由用户选择的产品能力组承载，不允许通过
+  hidden `base_group_xmlids` 绕过能力组。
+- 调整产品默认角色时可以保留其已声明 identity 组，用于保持角色身份稳定；
+  这些角色身份组不得直接承载 ACL、Record Rule、字段、Menu 或 Action 权限，
+  只能继续组合产品能力组。
+- 所有原生组都必须存在，并接受拒绝平台管理员特权闭包的约束。
+- 用户界面显示原生组名称，不展示 XMLID。
+- 产品的 Menu/Action 可见性必须落在能力组闭包内；不能由角色身份组或游离于
+  能力组之外的技术组单独开通。实际入口再由目标模型 ACL、Record Rule 和已发布
+  路由共同裁剪。
+- 角色最终能办理什么，不在 Python 目录中证明，而由角色生效后的最终运行时契约
+  与真实 Odoo Menu、Action、ACL、Record Rule 和 ORM 执行结果对账。
+
 ### 入口可见性能力桥接（2026-11-26）
 
 正式权限链统一为：

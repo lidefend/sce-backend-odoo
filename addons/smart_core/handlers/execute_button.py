@@ -120,30 +120,6 @@ class ExecuteButtonHandler(BaseIntentHandler):
             raise AccessError("ACTION_CONTRACT_AUTHORITY_UNAVAILABLE")
         return contract
 
-    def _validate_action_only_route(self, *, action_id: int, model: str) -> int:
-        """Validate a menu-less route against current delivered authority.
-
-        Action-only scenes publish an action-scoped route without a carrier
-        menu. Reuse the same runtime route authority as the SPA; the returned
-        action identity must match the requested scope. This only establishes
-        navigation provenance. Fresh action contract and record checks below
-        remain authoritative for execution.
-        """
-        from .route_authority_validate import RouteAuthorityValidateHandler
-
-        result = self.execute_intent(RouteAuthorityValidateHandler.INTENT_TYPE, payload={"params": {"action_id": action_id}}, context=self.context)
-        envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
-        data = envelope.get("data", {}) if isinstance(envelope, dict) else {}
-        if not (
-            isinstance(envelope, dict)
-            and envelope.get("ok") is True
-            and data.get("allowed") is True
-            and _positive_int(data.get("action_id")) == action_id
-            and (not str(data.get("model") or "").strip() or str(data.get("model") or "").strip() == model)
-        ):
-            raise AccessError("ACTION_CONTRACT_AUTHORITY_MISSING")
-        return _positive_int(data.get("menu_id"))
-
     def _authorize_contract_action(
         self,
         button: Dict[str, Any],
@@ -186,38 +162,34 @@ class ExecuteButtonHandler(BaseIntentHandler):
             except ValueError as error:
                 raise AccessError(str(error)) from error
             action_id = menu_id = 0
-        elif not action_id or not menu_id:
+        elif meta.get("relation_origin"):
             origin = meta.get("relation_origin")
-            if not origin:
-                if not action_id:
-                    raise AccessError("ACTION_CONTRACT_AUTHORITY_MISSING")
-                menu_id = self._validate_action_only_route(action_id=action_id, model=model)
-                origin = None
-            if origin is None:
-                pass
-            else:
-                from ..core.relation_action_authority import validate_relation_action_origin
-                from .route_authority_validate import RouteAuthorityValidateHandler
+            from ..core.relation_action_authority import validate_relation_action_origin
+            from .route_authority_validate import RouteAuthorityValidateHandler
 
-                def validate_entry(parent_action_id, parent_menu_id, parent_model):
-                    result = self.execute_intent(RouteAuthorityValidateHandler.INTENT_TYPE, payload={"params": {"action_id": parent_action_id}}, context=self.context)
-                    envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
-                    data = envelope.get("data", {}) if isinstance(envelope, dict) else {}
-                    return not (envelope.get("ok") is True and data.get("allowed") is True
-                                and data.get("action_id") == parent_action_id
-                                and data.get("menu_id") == parent_menu_id and data.get("model") == parent_model)
+            def validate_entry(parent_action_id, parent_menu_id, parent_model):
+                result = self.execute_intent(RouteAuthorityValidateHandler.INTENT_TYPE, payload={"params": {"action_id": parent_action_id}}, context=self.context)
+                envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
+                data = envelope.get("data", {}) if isinstance(envelope, dict) else {}
+                return not (envelope.get("ok") is True and data.get("allowed") is True
+                            and data.get("action_id") == parent_action_id
+                            and data.get("menu_id") == parent_menu_id and data.get("model") == parent_model)
 
-                try:
-                    validate_relation_action_origin(
-                        self.env, origin, model=model, record_id=record_id,
-                        load_contract=self._load_current_action_contract,
-                        validate_entry=validate_entry,
-                    )
-                except ValueError as error:
-                    raise AccessError(str(error)) from error
-                # The validated parent proves navigation only. The child's fresh
-                # contract and existing execution ACL/state checks remain authoritative.
-                action_id = menu_id = 0
+            try:
+                validate_relation_action_origin(
+                    self.env, origin, model=model, record_id=record_id,
+                    load_contract=self._load_current_action_contract,
+                    validate_entry=validate_entry,
+                )
+            except ValueError as error:
+                raise AccessError(str(error)) from error
+            # The validated parent proves navigation only. The child's fresh
+            # contract and existing execution ACL/state checks remain authoritative.
+            action_id = menu_id = 0
+        elif not action_id:
+            raise AccessError("ACTION_CONTRACT_AUTHORITY_MISSING")
+        elif not menu_id and not scene_key:
+            raise AccessError("ACTION_CONTRACT_AUTHORITY_MISSING")
 
         contract = self._load_current_action_contract(
             model=model,
