@@ -45,6 +45,22 @@ class ContractFormRouteBindingTest(unittest.TestCase):
                 self.assertTrue(self.check_route(source))
 
 
+class ReleaseHardeningRouteContractTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = (
+            ROOT / 'scripts/verify/frontend_delivery_hardening_browser.mjs'
+        ).read_text(encoding='utf-8')
+
+    def test_release_probe_consumes_contract_scene_routes(self):
+        self.assertIn("function pageRoute(target, query = {})", self.source)
+        self.assertIn("return pageRoute(target, { record_id: target.record_id });", self.source)
+        self.assertIn("return pageRoute(target);", self.source)
+        self.assertIn("params.source_type === 'scene_contract'", self.source)
+        self.assertNotIn("return `/r/${target.model}/${target.record_id}", self.source)
+        self.assertNotIn("return `/s/${encodeURIComponent(target.scene_key)}", self.source)
+
+
 class AuthenticatedIntentProbeTest(unittest.TestCase):
     def test_request_identity_and_failures(self):
         program = r"""

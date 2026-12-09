@@ -160,11 +160,20 @@ async function assertMeaningfulScreenshot(page, buffer, label) {
   capturedScreenshotHashes.set(metrics.sha256, label);
   return metrics;
 }
-function sceneQuery(target) {
-  return target.scene_key ? `&scene_key=${encodeURIComponent(target.scene_key)}` : '';
+function pageRoute(target, query = {}) {
+  const sceneKey = String(target.scene_key || '').trim();
+  check(sceneKey, `page route requires scene_key for ${target.model || 'target'}`);
+  const params = new URLSearchParams();
+  Object.entries(query).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && String(value).trim()) {
+      params.set(key, String(value));
+    }
+  });
+  const serialized = params.toString();
+  return `/p/${encodeURIComponent(sceneKey)}${serialized ? `?${serialized}` : ''}`;
 }
 function recordRoute(target) {
-  return `/r/${target.model}/${target.record_id}?action_id=${target.action_id}&menu_id=${target.menu_id}${sceneQuery(target)}`;
+  return pageRoute(target, { record_id: target.record_id });
 }
 function readyRecordSelector(target) {
   // A visible content card can precede loadRecord completion. Warm and measure
@@ -177,10 +186,7 @@ function readyRecordSelector(target) {
 }
 
 function listRoute(target) {
-  if (target.scene_key) {
-    return `/s/${encodeURIComponent(target.scene_key)}?menu_id=${target.menu_id}&action_id=${target.action_id}`;
-  }
-  return `/a/${target.action_id}?menu_id=${target.menu_id}`;
+  return pageRoute(target);
 }
 function waitForRecordContractResponse(page, target) {
   return page.waitForResponse((response) => {
@@ -189,7 +195,8 @@ function waitForRecordContractResponse(page, target) {
       const body = JSON.parse(response.request().postData() || '{}');
       const params = body.params || {};
       return body.intent === 'ui.contract.v2'
-        && params.op === 'action_open'
+        && params.source_type === 'scene_contract'
+        && String(params.scene_key || '').trim() === String(target.scene_key || '').trim()
         && Number(params.record_id || params.recordId || params.res_id || 0) === Number(target.record_id);
     } catch {
       return false;
@@ -313,7 +320,7 @@ async function normalizedSubmitEvidence(response, evidenceLabel) {
   return evidence;
 }
 async function continueDeferredRecordForm(page) {
-  // Released /r/ record routes intentionally defer write actions behind an
+  // Released Contract V2 record pages intentionally defer write actions behind an
   // explicit "继续办理" takeover (product flow since #98). Follow the shipped
   // user flow before asserting canonical actions on the model form route.
   const takeover = page.locator('.template-page-header-actions button[data-form-mode-action="edit"]').first();
@@ -856,7 +863,11 @@ async function interceptNextBusiness(page, handler, expectedTarget) {
     const isTargetModelContract = intent === 'ui.contract.v2' && params.op === 'model'
       && params.model === expectedTarget.model
       && Number(params.record_id || 0) === Number(expectedTarget.record_id);
-    const isTargetContract = isTargetActionContract || isTargetModelContract;
+    const isTargetSceneContract = intent === 'ui.contract.v2'
+      && params.source_type === 'scene_contract'
+      && String(params.scene_key || '').trim() === String(expectedTarget.scene_key || '').trim()
+      && Number(params.record_id || 0) === Number(expectedTarget.record_id);
+    const isTargetContract = isTargetActionContract || isTargetModelContract || isTargetSceneContract;
     if (isTargetRead || isTargetContract) {
       if (!used) console.log(`[delivery-hardening] injecting ${intent}:${params.op}:${params.model || ''}:${params.record_id || ids.join(',')}`);
       used = true;
@@ -1092,7 +1103,8 @@ async function main() {
     const workUrl = page.url();
     await cardButton.focus(); await cardButton.press('Enter');
     await page.waitForFunction((previous) => window.location.href !== previous, workUrl, { timeout: 45000 });
-    check(new URL(page.url()).pathname.startsWith('/r/payment.request/'), `J10 My Work target route invalid: ${page.url()}`);
+    const expectedJourneyPath = new URL(recordRoute(TARGETS.journey_request), BASE_URL).pathname;
+    check(new URL(page.url()).pathname === expectedJourneyPath, `J10 My Work target route invalid: ${page.url()}`);
     const detailIdentity = page.locator(`.layout-shell[data-page-identity-title="${journeyIdentity}"]`).first();
     await detailIdentity.waitFor({ timeout: 45000 });
     check((await page.title()).startsWith(`${journeyIdentity} - `), 'detail document title did not use the concise stable record identity');
@@ -1177,7 +1189,7 @@ async function main() {
       { name: 'execution-detail', route: recordRoute(TARGETS.payment_execution), role: FINANCE_LOGIN },
       { name: 'approval-dialog', route: recordRoute(TARGETS.journey_request), role: FINANCE_LOGIN, mode: 'dialog' },
       { name: 'denied', route: recordRoute(TARGETS.payment_request), role: PROJECT_MEMBER_LOGIN },
-      { name: 'not-found', route: `/r/payment.request/999999?action_id=${TARGETS.payment_request.action_id}&menu_id=${TARGETS.payment_request.menu_id}`, role: FINANCE_LOGIN },
+      { name: 'not-found', route: recordRoute({ ...TARGETS.payment_request, record_id: 999999 }), role: FINANCE_LOGIN },
       { name: 'network-error', route: recordRoute(TARGETS.payment_request), role: FINANCE_LOGIN, mode: 'network' },
     ];
     const noEagerCandidateSurfaces = new Set([

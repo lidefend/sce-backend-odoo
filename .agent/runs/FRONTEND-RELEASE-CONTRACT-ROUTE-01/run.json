@@ -1,0 +1,82 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "399481f33883cc66363237b574008b7686515970",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/FRONTEND-RELEASE-CONTRACT-ROUTE-01.yaml",
+    ".agent/runs/FRONTEND-RELEASE-CONTRACT-ROUTE-01/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/frontend_release_contract_route_20261209.md",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/frontend_delivery_hardening_guard.py",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local verification tools; the exact-head remote frontend_release_gate remains the runtime integration gate"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The changed release verifier and its guards own the affected route-consumption surface."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The browser release gate must execute against an isolated acceptance runtime on the exact candidate."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The owner explicitly requested the complete release gate; it runs after merge on the new exact main."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "This batch changes only the frontend release verifier and consumes the already established Contract V2 route contract."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "delivery_hardening_guard": {
+      "target": "verify.frontend.delivery_hardening.guard",
+      "inputs": [
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "scripts/verify/frontend_delivery_hardening_guard.py",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "contract_route_guard": {
+      "target": "verify.frontend.contract_route.guard",
+      "inputs": [
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    {
+      "id": "RELEASE-PROBE-RETIRED-ROUTES",
+      "status": "resolved",
+      "owner": "P4",
+      "fact": "The complete release gate used /r/:model/:id and /s/:sceneKey although the product only registers /p/:sceneKey, so an existing payment request record was rendered as not found before Contract V2 was requested.",
+      "resolution": "PIT-129: the release probe now generates /p/:sceneKey routes from target scene_key, matches source_type=scene_contract responses by exact scene and record identity, and guards against legacy route reintroduction."
+    }
+  ],
+  "next_exact_step": "Record the recurring pitfall, prepare generated evidence, publish the exact branch, force the full frontend release lane, merge after exact-head success, then run the complete release gate on the new main.",
+  "id": "FRONTEND-RELEASE-CONTRACT-ROUTE-01",
+  "branch": "fix/frontend-release-contract-route-20261209",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FRONTEND-RELEASE-CONTRACT-ROUTE-01.yaml",
+  "record": "docs/ops/iterations/frontend_release_contract_route_20261209.md"
+}

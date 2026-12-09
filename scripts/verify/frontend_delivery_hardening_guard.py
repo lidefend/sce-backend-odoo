@@ -184,6 +184,18 @@ require(
     "PERFORMANCE_RESULT.INCONCLUSIVE",
 )
 require(
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "function pageRoute(target, query = {})",
+    "return `/p/${encodeURIComponent(sceneKey)}${serialized ? `?${serialized}` : ''}`;",
+    "params.source_type === 'scene_contract'",
+    "String(params.scene_key || '').trim() === String(target.scene_key || '').trim()",
+)
+forbid(
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "return `/r/${target.model}/${target.record_id}",
+    "return `/s/${encodeURIComponent(target.scene_key)}",
+)
+require(
     "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
     "data-backend-identity",
     "data-action-enabled",
