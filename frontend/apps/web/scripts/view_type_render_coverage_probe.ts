@@ -21,7 +21,7 @@ function advancedPageEvidence(viewMode: string) {
     filters: { quickPrimary: [], quickOverflow: [], savedPrimary: [], savedOverflow: [], groupByPrimary: [], groupByOverflow: [] },
     focus: { surfaceIntent: null },
     groupSummary: { items: [] },
-    actions: { primary: [], overflowGroups: [] },
+    actions: { primaryTier: [], overflowGroups: [] },
     content: {
       advancedTitle: 'Readable records',
       advancedHint: 'Fallback record projection', advancedRows: [{ key: 'record-7', title: 'Record 7', meta: 'id=7' }],

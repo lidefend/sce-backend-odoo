@@ -56,7 +56,7 @@ type UseActionViewActionPresentationRuntimeOptions = {
   resolveContractActionPresentation: (options: {
     contractActionGroupsRaw: ContractActionGroupRaw[];
     allButtons: ContractActionButton[];
-    actionPrimaryBudget: number;
+    primaryTierBudget: number;
     pageText: (key: string, fallback: string) => string;
   }) => ActionPresentation;
   pageText: (key: string, fallback: string) => string;
@@ -142,7 +142,7 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
   return normalized;
 }
 
-export function resolveLoadedActionPrimaryBudget(store: ContractV2NormalizedStore | null): number {
+export function resolveLoadedPrimaryTierBudget(store: ContractV2NormalizedStore | null): number {
   if (!store) return 0;
   return resolveDeclaredSurfaceBudget(
     resolveContractV2SurfacePolicies(store),
@@ -170,21 +170,21 @@ export function useActionViewActionPresentationRuntime(options: UseActionViewAct
     )
   ));
 
-  const actionPrimaryBudget = computed(() => {
-    return resolveLoadedActionPrimaryBudget(options.actionContract.value);
+  const primaryTierBudget = computed(() => {
+    return resolveLoadedPrimaryTierBudget(options.actionContract.value);
   });
 
   const contractActionPresentation = computed(() => {
     return options.resolveContractActionPresentation({
       contractActionGroupsRaw: [],
       allButtons: genericContractActionButtons.value,
-      actionPrimaryBudget: actionPrimaryBudget.value,
+      primaryTierBudget: primaryTierBudget.value,
       pageText: options.pageText,
     });
   });
 
-  const contractPrimaryActions = computed<ContractActionButton[]>(() => {
-    return (contractActionPresentation.value.primaryActions || []) as ContractActionButton[];
+  const contractPrimaryTierActions = computed<ContractActionButton[]>(() => {
+    return (contractActionPresentation.value.primaryTierActions || []) as ContractActionButton[];
   });
 
   const contractOverflowActionGroups = computed<ActionGroup[]>(() => {
@@ -197,7 +197,7 @@ export function useActionViewActionPresentationRuntime(options: UseActionViewAct
     contractActionButtons,
     contractActionCount,
     collectionToolbarActions,
-    contractPrimaryActions,
+    contractPrimaryTierActions,
     contractOverflowActionGroups,
   };
 }

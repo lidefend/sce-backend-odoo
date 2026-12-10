@@ -578,11 +578,11 @@
       "stopDetail": "When a Kanban field set is present, ActionView must use the declared title_field and require it to belong to that field set. Missing or mismatched title declarations stop with ContractGapError instead of falling back to display_name, name, the first column or id. A non-Kanban empty field set returns no title field."
     },
     {
-      "surface": "ActionView filter budgets",
-      "declared": "surface_policies.filters_max and filters_primary_max",
-      "declaredBy": "addons/smart_core/utils/contract_governance_user_surface.py",
-      "declaredMethod": "apply_user_surface_policies",
-      "declaredSymbol": "\"filters_primary_max\": filters_primary_max,",
+      "surface": "ActionView filter presentation budgets",
+      "declared": "actionContract.surfacePolicies.filters_max and filters_primary_max",
+      "declaredBy": "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+      "declaredMethod": "_ensure_native_surface_policies",
+      "declaredSymbol": "surface_policies.setdefault(\"filters_primary_max\", 4)",
       "consumedBy": "frontend/apps/web/src/app/runtime/actionViewSurfacePolicyBudget.ts",
       "consumedSymbol": "function resolveDeclaredSurfaceBudget(",
       "onMissing": "stop",
@@ -592,18 +592,18 @@
       "stopDetail": "Total and primary visible-filter budgets consume declared non-negative integers. Missing, fractional, string or negative values stop with ContractGapError; the former total cap of 8, primary default of 5 and floor behavior are forbidden, while explicit zero remains valid."
     },
     {
-      "surface": "ActionView primary action budget",
-      "declared": "surface_policies.actions_primary_max",
-      "declaredBy": "addons/smart_core/utils/contract_governance_user_surface.py",
-      "declaredMethod": "apply_user_surface_policies",
-      "declaredSymbol": "\"actions_primary_max\": actions_primary_max,",
+      "surface": "ActionView primary presentation-tier budget",
+      "declared": "actionContract.surfacePolicies.actions_primary_max",
+      "declaredBy": "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+      "declaredMethod": "_ensure_native_surface_policies",
+      "declaredSymbol": "surface_policies.setdefault(\"actions_primary_max\", 3)",
       "consumedBy": "frontend/apps/web/src/app/runtime/actionViewSurfacePolicyBudget.ts",
       "consumedSymbol": "function resolveDeclaredSurfaceBudget(",
       "onMissing": "stop",
       "stopSymbol": "contractGapError",
       "regressionGuard": "verify.frontend.contract_shape_projection.unit",
       "behaviourTest": "frontend/apps/web/scripts/contract_shape_projection_test.ts",
-      "stopDetail": "The visible primary-action budget consumes a declared non-negative integer. Missing, fractional, string or negative values stop with ContractGapError; the former default of 4 and floor behavior are forbidden, while explicit zero remains valid."
+      "stopDetail": "The primary presentation-tier budget consumes a declared non-negative integer. Missing, fractional, string or negative values stop with ContractGapError; the former default of 4 and floor behavior are forbidden, while explicit zero remains valid."
     },
     {
       "surface": "Page effective record capabilities and render profile",
@@ -648,18 +648,18 @@
       "stopDetail": "An explicit metric_fields array is the only authority for whether a collection has metric fields and which fields participate. The frontend consumes it through resolveContractV2MetricFields; an absent or non-array declaration stops with ContractGapError instead of becoming an indistinguishable empty set. Legacy summary/overview strips without a Contract V2 carrier were removed."
     },
     {
-      "surface": "List primary action placement",
+      "surface": "Collection action presentation-tier grouping",
       "declared": "actionContract.actionRuleList[].presentation.tier / presentationPriority and surfacePolicies.actions_primary_max",
-      "declaredBy": "addons/smart_core/core/unified_page_contract_v2_assembler.py",
-      "declaredMethod": "_enforce_single_effective_primary_action",
-      "declaredSymbol": "\"policy\": \"single_effective_primary_per_record_state\"",
+      "declaredBy": "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+      "declaredMethod": "$defs.actionPresentation / $defs.actionRule.presentationPriority",
+      "declaredSymbol": "\"configuration\"",
       "consumedBy": "frontend/apps/web/src/app/action_runtime/useActionViewActionGroupingRuntime.ts",
-      "consumedSymbol": "presentationTier",
+      "consumedSymbol": "resolveContractPrimaryTierActions",
       "onMissing": "stop",
       "stopSymbol": "contractGapError",
       "regressionGuard": "verify.frontend.contract_shape_projection.unit",
       "behaviourTest": "frontend/apps/web/scripts/contract_shape_projection_test.ts",
-      "stopDetail": "ListView exposes as primary only actions whose Contract V2 presentation tier is explicitly primary and orders them by declared presentationPriority. actions_primary_max is a cap, never an instruction to slice the first N generic actions. No primary tier yields no primary action; declared primaries beyond the cap stop with ContractGapError."
+      "stopDetail": "Collection pages consume actionContract.actionRuleList[].presentation.tier only as a presentation grouping and order that group by presentationPriority. They do not infer a singular primary business action and do not consume actionContract.primaryResolution, which remains form/record-state authority. actionContract.surfacePolicies.actions_primary_max caps the primary presentation-tier group; no primary tier yields an empty slot, and an over-budget declaration stops with ContractGapError."
     }
   ],
   "registeredMechanismExemptions": [

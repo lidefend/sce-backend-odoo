@@ -41,7 +41,9 @@ SceneReady 页面实现、`native_delegate` / `designed_scene` 实现标签或�
 - Scene 注册表只保留 `system.init.scenes` 的导航事实，不再合并
   `scene_ready_contract.scenes`。
 - Contract V2 必填字段统一包含 `runtimeContract.validationRules`、字段状态与提交策略。
-- 列表动作与表单动作只使用 Contract V2 action rule、button status 和 `actionSemantics`。
+- 集合页动作与表单动作只使用 Contract V2 action rule、button status、presentation
+  tier 和 `actionSemantics`；集合页不消费仅供表单当前记录状态裁定的
+  `actionContract.primaryResolution`。
 - 更新初始化契约消费者声明：`scene_ready_contract` 的实际消费者是初始化解码器，
   不是 Session 页面运行时。
 - 静态守卫新增产品页实现词和第二 SceneReady 源扫描，发现即 FAIL。
@@ -64,15 +66,22 @@ SceneReady 页面实现、`native_delegate` / `designed_scene` 实现标签或�
    - 契约字段缺失、非法或集合为空时必须有对应行为断言。
    - 仅构建成功、文本命中或静态字符串扫描不能证明语义已表达。
 
-本轮通过该系统判据发现并修复了两处真实缺口：
+本轮通过该系统判据发现并修复了多处真实缺口：
 
 - 列表指标只有运行时 `metric_fields`，schema 未正式声明；同时前端还保留了无契约承载的
   summary/overview 指标条。现已正式声明并消费 `metric_fields`，显式 `[]` 表示无指标，
   缺失则 `ContractGapError`；无契约的 summary/overview 指标条已删除。
-- 列表“主动作”此前由前端按 `actions_primary_max` 对前 N 条动作切片，属于无契约依据的
-  排序判断。现改为只认 `actionRuleList[].presentation.tier=primary`，按
-  `presentationPriority` 排序；`actions_primary_max` 只是数量上限，超限停机，无 primary
-  声明则不展示主动作。
+- 集合页不存在脱离呈现层级的单一“主动作”业务语义。此前前端按
+  `actions_primary_max` 对前 N 条动作切片，属于无契约依据的排序判断；本轮改为只认
+  `actionRuleList[].presentation.tier=primary` 的呈现层级，按
+  `presentationPriority` 排序。`actions_primary_max` 只约束该呈现层级的数量，超限停机；
+  无 primary tier 声明时该槽为空。表单的 `actionContract.primaryResolution`
+  仍只负责当前记录状态下唯一有效主操作的裁定，不被集合页借用或重新推导。
+- 动作与筛选预算的缺失路径已改为真实契约路径
+  `actionContract.surfacePolicies.*`，不再沿用无 `actionContract` 前缀的
+  `surface_policies.*` 漂移口径。
+- 将“presentation tier 被误当成单一主动作业务语义”登记为 `PIT-137`，后续集合页
+  只能按呈现层级消费，并通过真实契约路径和声明归属守卫防止回归。
 - 列表 surface intent 此前在无契约声明时仍生成“业务列表 / 去我的工作”默认入口，属于
   无契约依据的产品语义。现无 `surfacePolicies.intent_profile` 时整段 focus intent 不展示，
   empty-state 主按钮也必须同时具备契约声明的 label 和 target。
@@ -96,7 +105,11 @@ SceneReady 页面实现、`native_delegate` / `designed_scene` 实现标签或�
 - `make verify.frontend.contract_v2_render_authority.unit`：PASS，16 个根契约域、
   447 个 schema 字段、`unclassified=0`。
 - `make verify.frontend.contract_shape_projection.unit`：PASS，110 个测试/断言计数；
-  `metric_fields` 的缺失/空集合、primary tier、priority 和预算超限均有正反例。
+  `metric_fields` 的缺失/空集合、primary presentation tier、priority、预算超限及
+  无声明空槽均有正反例。
+- `make verify.frontend.action_view_page_actions.unit`：PASS，8 个守卫测试和 11 个动作
+  权限用例；空态按钮同时要求声明的 label 与 target。
+- `make verify.list.surface.clean`：PASS。
 - `make verify.frontend.contract_header_action.unit`：PASS，真实动作构建链、通知导航、
   保存草稿语义和提交语义均通过。
 - `make verify.frontend.contract_form_save_failure_recovery.unit`：PASS，创建后上传恢复、
@@ -108,9 +121,9 @@ SceneReady 页面实现、`native_delegate` / `designed_scene` 实现标签或�
 - `make verify.product.fact_closure.orm`：PASS，1 个真实 ORM 测试；仅验证产品事实到契约闭包，
   不重复验证 Odoo 原生机制。
 - `make verify.frontend.build`：PASS，构建指纹
-  `3911192b636503cd1f949559318f9dc01a20e0b043741d767a049b79c694cd74`。
+  `6b0b08e70c0156444bd3e94baa443e7b0c5d740b222c057e1787ecd724d2b0d1`。
 - `make ci.local.iteration`：PASS；最终增量回执
-  `.runtime/frontend-dev-validation/executions/20261210T145300Z-1080474-716872121/receipt.json`。
+  `.runtime/frontend-dev-validation/executions/20261210T155146Z-1645003-764252612/receipt.json`。
 - `make ci.delivery.freeze.prepare`：PASS；生成证据已刷新并通过 preflight，当前候选等待提交冻结。
 
 ## 未执行

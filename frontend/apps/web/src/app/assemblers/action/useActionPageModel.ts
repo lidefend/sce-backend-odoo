@@ -55,7 +55,7 @@ type UseActionPageModelOptions = {
     items: MaybeRef<Array<Record<string, unknown>>>;
   };
   actions: {
-    primary: MaybeRef<unknown[]>;
+    primaryTier: MaybeRef<unknown[]>;
     overflowGroups: MaybeRef<unknown[]>;
   };
   content: {
@@ -126,12 +126,12 @@ export function useActionPageModel(options: UseActionPageModelOptions) {
       showFocus: hasFocusIntent,
       showGroupSummary: asList(unref(options.groupSummary.items)).length > 0,
       showQuickActions:
-        asList(unref(options.actions.primary)).length > 0
+        asList(unref(options.actions.primaryTier)).length > 0
         || asList(unref(options.actions.overflowGroups)).length > 0,
       showHud: Boolean(unref(options.hud.visible)),
     });
 
-    const actionPrimary = asList(unref(options.actions.primary))
+    const actionPrimaryTier = asList(unref(options.actions.primaryTier))
       .map((item) => toActionButtonVM(item))
       .filter((item): item is NonNullable<ReturnType<typeof toActionButtonVM>> => Boolean(item));
     const actionOverflowGroups = asList(unref(options.actions.overflowGroups))
@@ -199,7 +199,7 @@ export function useActionPageModel(options: UseActionPageModelOptions) {
           }
         : undefined,
       actions: {
-        primary: actionPrimary,
+        primaryTier: actionPrimaryTier,
         overflowGroups: actionOverflowGroups,
       },
       content: {

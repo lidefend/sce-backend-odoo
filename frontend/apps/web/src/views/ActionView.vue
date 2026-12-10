@@ -234,10 +234,10 @@
       :on-prev-window="handleGroupWindowPrev"
       :on-next-window="handleGroupWindowNext"
     />
-    <section v-if="isSectionVisible('quick_actions', { defaultEnabled: pageSectionEnabled('quick_actions', false), tag: 'section', vmVisible: vm.sections.quickActions && Boolean(vm.actions.primary.length || vm.actions.overflowGroups.length) })" class="contract-block" :style="getSectionStyle('quick_actions')">
+    <section v-if="isSectionVisible('quick_actions', { defaultEnabled: pageSectionEnabled('quick_actions', false), tag: 'section', vmVisible: vm.sections.quickActions && Boolean(vm.actions.primaryTier.length || vm.actions.overflowGroups.length) })" class="contract-block" :style="getSectionStyle('quick_actions')">
       <p class="contract-label">{{ t('label.quick_actions', '快捷操作') }}</p>
       <div class="contract-chips">
-        <ScButton v-for="btn in vm.actions.primary"
+        <ScButton v-for="btn in vm.actions.primaryTier"
           :key="`contract-action-${btn.key}`"
           variant="secondary" size="small" type="button"
           :disabled="isContractActionDisabled({ enabled: btn.enabled })"
@@ -1991,7 +1991,7 @@ const {
 const {
   contractActionButtons,
   collectionToolbarActions,
-  contractPrimaryActions,
+  contractPrimaryTierActions,
   contractOverflowActionGroups,
 } = useActionViewActionPresentationRuntime({
   actionContract,
@@ -2047,7 +2047,7 @@ const { vm } = useActionPageModel({
     items: groupSummaryItems,
   },
   actions: {
-    primary: contractPrimaryActions,
+    primaryTier: contractPrimaryTierActions,
     overflowGroups: contractOverflowActionGroups,
   },
   content: {

@@ -6,16 +6,16 @@ export function resolveDeclaredSurfaceBudget(
   surfacePolicies: Record<string, unknown>,
   key: ActionViewSurfaceBudgetKey,
 ): number {
-  const missing = `surface_policies.${key}`;
+  const missing = `actionContract.surfacePolicies.${key}`;
   const value = requireDeclaredNumber(surfacePolicies[key], {
     missing,
-    requiredDeclarationLayer: 'P0:smart_core:contract_governance_user_surface',
+    requiredDeclarationLayer: 'P0:smart_core:actionContract.surfacePolicies',
     min: 0,
   });
   if (!Number.isInteger(value) || value < 0) throw contractGapError({
     kind: 'contract_defect',
     missing,
-    requiredDeclarationLayer: 'P0:smart_core:contract_governance_user_surface',
+    requiredDeclarationLayer: 'P0:smart_core:actionContract.surfacePolicies',
   }, `${key} must be a non-negative integer`);
   return value;
 }

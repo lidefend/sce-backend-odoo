@@ -23,7 +23,8 @@ ACTION_SEMANTICS_INVALID_CONSUMERS = (
 CONSUMER_FILES = [
     ROOT / "frontend/apps/web/src/app/action_runtime/useActionViewPageDisplayStateRuntime.ts",
     ROOT / "frontend/apps/web/src/app/action_runtime/useActionViewActionPresentationRuntime.ts",
-    ROOT / "frontend/apps/web/src/app/action_runtime/useActionViewContentDisplayRuntime.ts",
+    ROOT / "frontend/apps/web/src/app/action_runtime/useActionViewActionGroupingRuntime.ts",
+    ROOT / "frontend/apps/web/src/app/action_runtime/useActionViewCollectionMetricRuntime.ts",
     ROOT / "frontend/apps/web/src/app/action_runtime/useActionViewDisplayComputedRuntime.ts",
     ROOT / "frontend/apps/web/src/app/action_runtime/useActionViewSurfaceIntentRuntime.ts",
     ROOT / "frontend/apps/web/src/app/action_runtime/useActionViewFilterComputedRuntime.ts",
@@ -276,6 +277,13 @@ RELATION_DOMAIN_PRODUCERS = (
 )
 
 ALLOWED_STRICT_STORE_SNAKE_CASE_TOKENS = {
+    # Published Contract V2 vocabulary read by the strict store.
+    "contract_defect",
+    "metric_fields",
+    "when_profiles",
+    # Backend owner labels carried in ContractGapError provenance.
+    "contract_governance_list_surface",
+    "smart_core",
     # ContractV2ValueSource.kind; not a payload field read.
     "main_data",
     # The single page-access verdict the store derives from the contract's status

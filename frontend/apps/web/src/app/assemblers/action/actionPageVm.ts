@@ -93,7 +93,7 @@ export type ActionPageVM = {
   };
   groupSummary?: GroupSummaryVM;
   actions: {
-    primary: ActionButtonVM[];
+    primaryTier: ActionButtonVM[];
     overflowGroups: ActionGroupVM[];
   };
   content: {

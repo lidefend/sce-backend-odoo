@@ -1108,3 +1108,11 @@
 - 必须：Acceptance tools must record the actual canonical page URL after navigation, use bounded history attempts with a canonical-route fallback, and enter record detail only when the source contract action declares view_modes containing form. Preserve list-only actions as successful target openings with detail not_available.
 - 验证：Run verify.local.dev.enterprise_configuration.consumer.unit and the read-only deployed enterprise initialization journey; all advertised buttons must pass and tree-only actions must not wait for a form.
 - 来源：runtime/user-operation-validation/enterprise-initialization-main-35be867a-depthfix3-20261210/report.json and successful depthfix4 report on rc.98
+
+### PIT-137 — Presentation tier is not a singular primary action
+
+- 现象：Collection action runtime called presentation.tier=primary actions primary actions, while the contract only declares a presentation tier and reserves primaryResolution for form/record-state resolution. The contract-basis ledger also cited the form-only enforcer as the collection declaration source, and budget errors referenced a non-existent top-level surface_policies path.
+- 根因：Presentation grouping was conflated with business primary-action authority, and declaration provenance was inferred from a similarly named helper instead of the actual schema and producer facts.
+- 必须：Collection pages consume actionRuleList[].presentation.tier and presentationPriority only as presentation grouping and report exact actionContract.surfacePolicies paths. They must not infer a singular primary business action or consume actionContract.primaryResolution, which remains form/record-state authority. Contract-basis bindings must cite the actual schema or producer.
+- 验证：Run make verify.frontend.contract_shape_projection.unit (110 cases), make verify.frontend.action_view_page_actions.unit (19 checks), make verify.frontend.contract_basis.unit (25 tests), make verify.frontend.typecheck.strict, make verify.frontend.lint.src, make verify.frontend.build, and make ci.local.iteration.
+- 来源：PR #1205 frontend contract-consumption closeout; owner review that the contract has no standalone primary-action semantic; branch refactor/frontend-contract-consumption-closeout-20261210 before new local HEAD.
