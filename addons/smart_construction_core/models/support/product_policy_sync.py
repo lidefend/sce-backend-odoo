@@ -3,7 +3,6 @@
 import hashlib
 import json
 from copy import deepcopy
-from pathlib import Path
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
@@ -57,55 +56,6 @@ class ScProductPolicy(models.Model):
             record.write(values)
         params.set_param(marker, '1')
         self.env.registry.clear_cache()
-
-    @api.model
-    def migrate_identity_declarations_from_contract(self):
-        """Refresh product identity declarations on an existing installation.
-
-        Fresh installs materialize these values through
-        ``initialize_identity_declarations``. Existing installations carry the
-        marker and therefore intentionally skip that installation-only entry.
-        Product upgrades still need the shipped role catalog and role surface
-        before default roles are imported, otherwise newly-native capability
-        groups and the database role catalog disagree.
-        """
-        contract_path = (
-            Path(__file__).resolve().parents[2]
-            / "data"
-            / "formal_business_product_menu_policy_v1.json"
-        )
-        contract = json.loads(contract_path.read_text(encoding="utf-8"))
-        role_catalog = contract.get("role_catalog")
-        if not isinstance(role_catalog, dict) or not role_catalog.get("default_roles"):
-            raise ValidationError("PRODUCT_IDENTITY_ROLE_CATALOG_MISSING")
-        surfaces = {
-            _text(product.get("product_key")): product.get("role_surface")
-            for product in contract.get("products") or []
-            if isinstance(product, dict) and _text(product.get("product_key"))
-        }
-        Policy = self.sudo().with_context(active_test=False)
-        migrated = {}
-        for product_key in ("construction.standard", "construction.preview"):
-            role_surface = surfaces.get(product_key)
-            if not isinstance(role_surface, dict) or not role_surface.get("roles"):
-                raise ValidationError(
-                    "PRODUCT_IDENTITY_ROLE_SURFACE_MISSING: %s" % product_key
-                )
-            record = Policy.search([("product_key", "=", product_key)])
-            if len(record) != 1:
-                raise ValidationError(
-                    "PRODUCT_POLICY_IDENTITY_TARGET_INVALID: %s" % product_key
-                )
-            record.write({
-                "role_catalog": deepcopy(role_catalog),
-                "role_surface": deepcopy(role_surface),
-            })
-            migrated[product_key] = {
-                "role_count": len(role_catalog["default_roles"]),
-                "role_surface_count": len(role_surface["roles"]),
-            }
-        self.env.registry.clear_cache()
-        return migrated
 
 
     def _normalize_locked_menu_row(self, product_key, menu):

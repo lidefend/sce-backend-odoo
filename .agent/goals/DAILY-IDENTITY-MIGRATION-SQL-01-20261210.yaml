@@ -1,0 +1,35 @@
+schema_version: 1
+goal:
+  id: DAILY-IDENTITY-MIGRATION-SQL-01-20261210
+  title: Make identity declaration pre-migration registry-independent
+  status: active
+  kind: governed_delivery
+  baseline_sha: 180aba4140aaf2e25790c943eae2aef3cadafdda
+  formal_product_layer: P1
+  layer_target: smart_construction_core pre-migration execution
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: standard product migration
+  objective: >-
+    Make the 17.0.0.191 migration self-contained so it can update existing
+    product policy identity JSON before Odoo loads the current model registry.
+  why_here: >-
+    Odoo executes pre-migrate against the old registry. Calling a method defined
+    only in the new model code fails before module data can load.
+  why_not_elsewhere:
+    - Do not disable the first migration.
+    - Do not run ad-hoc SQL against the daily environment.
+    - Do not weaken role capability closure validation.
+  blast_radius: >-
+    Existing smart_construction_core 17.0.0.190 databases upgrading to 17.0.0.191.
+  acceptance:
+    - Pre-migration performs its own contract read and JSONB update.
+    - The migration test proves stale ORM and cache state are flushed/invalidated.
+    - The real daily upgrade completes on demo and practice duties.
+  exclusions:
+    - Demo business-data migration or reseeding
+    - Role semantics changes
+    - New permission or contract layers
+  rollback: Revert the 17.0.0.191 pre-migration and its test adjustment.
+  run: .agent/runs/DAILY-IDENTITY-MIGRATION-SQL-01-20261210/run.json
+  record: docs/ops/iterations/daily_identity_migration_sql_01_20261210.md

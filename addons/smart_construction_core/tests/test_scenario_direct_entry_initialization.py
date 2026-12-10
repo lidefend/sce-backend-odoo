@@ -115,6 +115,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         for role in stale_catalog["default_roles"]:
             role["business_capabilities"] = []
         records.write({"role_catalog": stale_catalog})
+        records.flush_recordset(["role_catalog"])
         with self.assertRaisesRegex(
             ValueError,
             "PRODUCT_DEFAULT_ROLE_CAPABILITY_CLOSURE_MISMATCH",
@@ -129,6 +130,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         )
         migration = runpy.run_path(str(migration_path), run_name="daily_identity_migration")
         migrated = migration["migrate"](self.env.cr, "17.0.0.190")
+        records.invalidate_recordset(["role_catalog", "role_surface"])
 
         self.assertEqual(
             set(migrated),
