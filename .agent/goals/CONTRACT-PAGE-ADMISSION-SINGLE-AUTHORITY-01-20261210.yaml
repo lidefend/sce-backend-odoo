@@ -1,0 +1,42 @@
+schema_version: 1
+goal:
+  id: CONTRACT-PAGE-ADMISSION-SINGLE-AUTHORITY-01-20261210
+  title: Make page Scene admission contract-owned
+  status: active
+  kind: governed_delivery
+  baseline_sha: 12b5938c0c58e5a4dab18d9618ea18bf4fed1111
+  formal_product_layer: P0
+  layer_target: frontend ContractPageRoute admission for product Scene pages
+  module:
+    - frontend
+  standard_vs_user_specific: standard platform mechanism
+  objective: >-
+    Remove the frontend router's duplicate page-Scene authorization against
+    system.init navigation so every contract-declared button target reaches the
+    backend ui.contract.v2 authority, including action Scenes that intentionally
+    have no menu entry. Preserve backend fail-closed denial and add a guard that
+    prevents the duplicate navigation preflight from returning.
+  why_here: >-
+    Contract V2 already owns page visibility, action availability and native
+    execution authority. The router must transport the declared Scene identity
+    to ContractPageRoute instead of maintaining a second authorization catalog.
+  why_not_elsewhere:
+    - Do not add menus, ACLs, Scene facts or business records for button targets.
+    - Do not weaken backend Contract V2, action execution or permission checks.
+    - Do not add model-name or enterprise-initialization special cases.
+  blast_radius: >-
+    All product /p/:sceneKey page entries, especially nested native Action
+    targets without menu identities. Backend contract denial remains the
+    security boundary.
+  acceptance:
+    - A page Scene absent from system.init route authority is still handed to ContractPageRoute.
+    - ContractPageRoute requests ui.contract.v2 and fails closed on backend denial.
+    - Enterprise-initialization native action buttons open their declared targets.
+    - Frontend contract-route, button-navigation and strict type checks pass with non-zero tests.
+  exclusions:
+    - Database migration or reseed
+    - Permission, ACL, Record Rule, menu or Scene data changes
+    - Odoo native authorization mechanism verification
+  rollback: Revert the router admission change and redeploy the previous accepted main.
+  run: .agent/runs/CONTRACT-PAGE-ADMISSION-SINGLE-AUTHORITY-01-20261210/run.json
+  record: docs/ops/iterations/contract_page_admission_single_authority_01_20261210.md

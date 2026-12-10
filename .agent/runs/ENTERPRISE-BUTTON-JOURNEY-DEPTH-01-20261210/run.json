@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "35be867ac066da4b52a3f95fcad5c056d9257d5d",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-BUTTON-JOURNEY-DEPTH-01-20261210.yaml",
+    ".agent/runs/ENTERPRISE-BUTTON-JOURNEY-DEPTH-01-20261210/run.json",
+    "docs/ops/iterations/enterprise_button_journey_depth_01_20261210.md",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing verifier unit plus read-only deployed daily browser acceptance; no product or database writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate verifier depth logic and affected tooling checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The acceptance tool change integrates through the ordinary protected PR path."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a test-tool repair; exact-head PR CI and read-only deployed acceptance are sufficient."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The verifier consumes the already deployed rc.98 backend/frontend identity."
+    }
+  },
+  "checks": {
+    "enterprise_consumer_unit": {
+      "target": "verify.local.dev.enterprise_configuration.consumer.unit",
+      "inputs": [
+        "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+        "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
+        "make/dev.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "The verifier initially used the /s compatibility route, assumed one browser-back step, and treated every row primary control as a form detail. It now records the canonical /p URL, uses bounded back attempts with canonical reopen, and enters detail only for contract view_modes containing form. The deployed rc.98 read-only journey now passes all 15 entries."
+  ],
+  "next_exact_step": "Publish the tool-only verifier repair through exact-head CI and merge it without redeploying the product.",
+  "id": "ENTERPRISE-BUTTON-JOURNEY-DEPTH-01-20261210",
+  "branch": "fix/enterprise-button-journey-depth-20261210",
+  "status": "active",
+  "goal": ".agent/goals/ENTERPRISE-BUTTON-JOURNEY-DEPTH-01-20261210.yaml",
+  "record": "docs/ops/iterations/enterprise_button_journey_depth_01_20261210.md"
+}

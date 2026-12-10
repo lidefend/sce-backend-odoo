@@ -1,0 +1,141 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "12b5938c0c58e5a4dab18d9618ea18bf4fed1111",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CONTRACT-PAGE-ADMISSION-SINGLE-AUTHORITY-01-20261210.yaml",
+    ".agent/runs/CONTRACT-PAGE-ADMISSION-SINGLE-AUTHORITY-01-20261210/run.json",
+    "docs/ops/iterations/contract_page_admission_single_authority_01_20261210.md",
+    "docs/architecture/route_authority_field_layering_v1.json",
+    "docs/audit/system-init-contract-integrity-01/route_authority_field_usage_matrix.csv",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "frontend/apps/web/src/layouts/AppShell.vue",
+    "frontend/apps/web/src/router/index.ts",
+    "frontend/apps/web/src/services/actionRoutePolicy.ts",
+    "frontend/apps/web/src/pages/contractForm/actionExecutionPlan.ts",
+    "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+    "frontend/apps/web/scripts/create_record_user_journey_test.ts",
+    "frontend/apps/web/scripts/route_authority_guard_test.ts",
+    "scripts/verify/contract_form_side_effect_regression_guard.py",
+    "scripts/verify/frontend_contract_route_guard.py",
+    "scripts/verify/test_frontend_standard_preview.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing frontend unit, typecheck and contract-route guards; deployed browser acceptance is downstream evidence"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the route admission change and its non-zero frontend guards before publication."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The router and contract-route guard must integrate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a targeted user-journey repair; exact-head PR CI and governed deployment acceptance are the required path."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The backend Contract V2 producer is unchanged; this repair only removes frontend duplicate scene admission."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "contract_page_route": {
+      "target": "verify.frontend.contract_route.guard",
+      "inputs": [
+      "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/router/index.ts",
+        "scripts/verify/frontend_contract_route_guard.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    },
+    "route_authority_unit": {
+      "target": "verify.nav.pro01r.route_authority.unit",
+      "inputs": [
+        "frontend/apps/web/src/services/actionRoutePolicy.ts",
+        "frontend/apps/web/scripts/route_authority_guard_test.ts",
+        "make/runtime_ops.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_static": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+      "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/services/actionRoutePolicy.ts",
+        "frontend/apps/web/scripts/route_authority_guard_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/apps/web/tsconfig.json"
+      ],
+      "kind": "offline"
+    },
+    "contract_form_side_effect_guard": {
+      "target": "verify.frontend.standard_preview.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/useFormActionRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+        "scripts/verify/contract_form_side_effect_regression_guard.py",
+        "scripts/verify/test_frontend_standard_preview.py",
+        "make/runtime_ops.mk"
+      ],
+      "kind": "offline"
+    },
+    "form_action_semantics": {
+      "target": "verify.frontend.contract_header_action.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/actionExecutionPlan.ts",
+        "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "direct_submit_journey": {
+      "target": "verify.frontend.create_record_user_journey.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/actionExecutionPlan.ts",
+        "frontend/apps/web/src/pages/contractForm/usePrimaryFormActionRuntime.ts",
+        "frontend/apps/web/scripts/create_record_user_journey_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "system_init_contract_closure": {
+      "target": "verify.system_init.contract.schema.guard",
+      "inputs": [
+        "docs/architecture/route_authority_field_layering_v1.json",
+        "docs/audit/system-init-contract-integrity-01/route_authority_field_usage_matrix.csv",
+        "frontend/apps/web/src/app/routeAuthority.ts",
+        "frontend/apps/web/src/services/actionRoutePolicy.ts",
+        "frontend/apps/web/src/router/index.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "Deployed rc.96 issued the correct action 965 entry_target Scene, but the page router rejected the target before ContractPageRoute requested ui.contract.v2 because the action Scene has no menu identity in system.init route authority. The router and shell now defer page-Scene admission to Contract V2, and action execution consumes actionSemantics rather than legacy draft/submit keys."
+  ],
+  "next_exact_step": "Commit the clean frontend contract-consumption candidate, publish and merge it through exact-head CI, redeploy daily main, and rerun all enterprise-initialization button entries.",
+  "id": "CONTRACT-PAGE-ADMISSION-SINGLE-AUTHORITY-01-20261210",
+  "branch": "fix/contract-page-admission-single-authority-20261210",
+  "status": "active",
+  "goal": ".agent/goals/CONTRACT-PAGE-ADMISSION-SINGLE-AUTHORITY-01-20261210.yaml",
+  "record": "docs/ops/iterations/contract_page_admission_single_authority_01_20261210.md"
+}

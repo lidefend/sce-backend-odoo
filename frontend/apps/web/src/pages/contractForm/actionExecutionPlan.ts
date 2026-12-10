@@ -72,10 +72,10 @@ export function buildFormActionExecutionPlan(params: {
   if (action.intent === 'ui.local_mode' || action.intent === 'ui.mode' || action.clientMode) {
     return { kind: 'local_mode', mode: action.clientMode, toggle: true };
   }
-  const actionKey = String(action.key || '').trim().toLowerCase();
-  if (actionKey === 'submit_intake' || actionKey === 'save_draft') {
+  if (action.actionSemantics?.executor === 'record.save') {
     return { kind: 'save', refreshPolicy: action.refreshPolicy };
   }
+  const actionKey = String(action.key || '').trim().toLowerCase();
   if (actionKey === 'cancel' && !action.methodName) {
     return { kind: 'cancel' };
   }

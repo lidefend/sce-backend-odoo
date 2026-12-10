@@ -213,8 +213,8 @@
       "boundary": "authority_semantics",
       "consumers": [
         {
-          "path": "frontend/apps/web/src/services/actionRoutePolicy.ts",
-          "token": "entry.allowed_operation"
+          "path": "frontend/apps/web/src/app/routeAuthority.ts",
+          "token": "String(row.allowed_operation || '')"
         }
       ]
     },

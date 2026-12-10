@@ -1510,6 +1510,28 @@ class SaveFinallyGuardTest(unittest.TestCase):
             with self.subTest(name=name), patch.dict(namespace, {'_read': lambda path: source if path == namespace['SAVE_RUNTIME'] else original_read(path)}), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(main(), 0 if name == 'valid' else 1)
 
+    def test_record_action_save_gate_is_limited_to_saved_records(self):
+        import contextlib
+        import io
+        import runpy
+        guard_ns = runpy.run_path('scripts/verify/contract_form_side_effect_regression_guard.py')
+        main = guard_ns['main']
+        namespace = main.__globals__
+        original_read = namespace['_read']
+        original = original_read(namespace['ACTION_RUNTIME'])
+        save_gate = (
+            "if (plan.recordId !== null\n"
+            "        && (!await params.ensureSavedBeforeRecordAction() || (owner && !owner.owns()))) return;"
+        )
+        self.assertIn(save_gate, original)
+        with patch.dict(
+            namespace,
+            {'_read': lambda path: original.replace(save_gate, '') if path == namespace['ACTION_RUNTIME'] else original_read(path)},
+        ), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main(), 1)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(main(), 0)
+
 
 class OnchangeFailureGuardTest(unittest.TestCase):
     def test_current_error_feedback_and_stale_isolation_are_required(self):

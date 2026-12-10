@@ -23,6 +23,8 @@ const ENTERPRISE_COMPANY_ACTION_XMLID =
   'smart_construction_core.action_sc_enterprise_company';
 const ENTERPRISE_MENU_XMLID =
   'smart_construction_core.menu_sc_enterprise_initialization';
+const ENTERPRISE_INITIALIZATION_SCENE_KEY =
+  'entry.smart_construction_core.menu_sc_enterprise_initialization';
 const OUTPUT = path.resolve(
   process.env.ARTIFACT_DIR
     || '.runtime/agent-runs/SCENE-PRODUCT-02-ENTERPRISE-CONFIG-JOURNEY-20261120/enterprise-configuration-consumer',
@@ -59,6 +61,7 @@ const report = {
 };
 let enterpriseSetupRoute = '';
 let enterpriseSetupPath = '';
+let enterpriseSetupUrl = '';
 
 function intentBody(request) {
   try {
@@ -74,6 +77,15 @@ function isBusinessWrite(request) {
   if (/(?:^|\.)(?:set|save|write|create|unlink|delete|assign|execute|publish|rollback|activate|deactivate)$/.test(String(body?.intent || ''))) return true;
   return body?.intent === 'api.data'
     && ['create', 'write', 'unlink'].includes(String(body?.params?.op || ''));
+}
+
+function initializationBackStepLimit(detailOpened) {
+  return detailOpened ? 3 : 2;
+}
+
+function actionSupportsRecordForm(viewModes) {
+  return Array.isArray(viewModes)
+    && viewModes.some(mode => String(mode || '').trim().toLowerCase() === 'form');
 }
 
 function findMenuNode(value, menuXmlid) {
@@ -136,6 +148,12 @@ async function openEnterpriseSetup(page) {
   }
   await setupLabels.last().click();
   await page.getByRole('heading', { name: '企业初始化' }).first().waitFor({ timeout: 45000 });
+  enterpriseSetupUrl = page.url();
+  enterpriseSetupPath = new URL(enterpriseSetupUrl).pathname;
+  assert.ok(
+    enterpriseSetupPath.includes('/p/'),
+    `enterprise initialization must use the canonical page route: ${enterpriseSetupPath}`,
+  );
 }
 
 async function catalogBodyFrom(response) {
@@ -302,6 +320,18 @@ async function walkInitializationReadOnly(page) {
     writes: 'not_run',
   };
   report.initialization_entries = [];
+  const initializationContract = responses.find(response => (
+    response.ok === true
+    && response.scene_key === ENTERPRISE_INITIALIZATION_SCENE_KEY
+  ))?.contract_payload;
+  const actionViewModes = new Map(
+    (initializationContract?.actionContract?.actionRuleList || [])
+      .filter(rule => String(rule?.intent || '') === 'execute_button')
+      .map(rule => [
+        String(rule.actionId || ''),
+        Array.isArray(rule?.target?.view_modes) ? rule.target.view_modes : [],
+      ]),
+  );
   await page.screenshot({ path: path.join(OUTPUT, 'initialization.png'), fullPage: true });
   for (const [index, entry] of entries.entries()) {
     await form.locator(`button[data-action-ref="${entry.action_ref}"]`).click();
@@ -316,8 +346,10 @@ async function walkInitializationReadOnly(page) {
         node.getAttribute('data-collection-state') || node.getAttribute('data-state'))), null, { timeout: 45000 });
     assert.equal(await page.locator('[data-contract-gap]:visible').count(), 0);
     const row = { ...entry, url: page.url(), status: 'passed', detail: 'not_available' };
+    const viewModes = actionViewModes.get(entry.action_ref) || [];
+    row.view_modes = viewModes;
     const primary = page.locator('tr[data-record-key] button[data-semantic-cell-kind="primary"]:visible').first();
-    if (await primary.count()) {
+    if (await primary.count() && actionSupportsRecordForm(viewModes)) {
       await primary.click();
       const form = page.locator('[data-semantic-component="ContractFormPage"][data-state="ok"]:visible');
       await form.waitFor({ timeout: 45000 });
@@ -326,7 +358,22 @@ async function walkInitializationReadOnly(page) {
     }
     await page.screenshot({ path: path.join(OUTPUT, `initialization-entry-${index + 1}.png`), fullPage: true });
     report.initialization_entries.push(row);
-    await page.goBack({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    for (
+      let attempt = 0;
+      attempt < initializationBackStepLimit(row.detail === 'passed');
+      attempt += 1
+    ) {
+      const before = new URL(page.url()).pathname;
+      if (before === enterpriseSetupPath) break;
+      await page.goBack({ waitUntil: 'domcontentloaded', timeout: 30000 });
+      await page.waitForTimeout(300);
+    }
+    if (new URL(page.url()).pathname !== enterpriseSetupPath) {
+      await page.goto(enterpriseSetupUrl, {
+        waitUntil: 'domcontentloaded',
+        timeout: 45000,
+      });
+    }
     await page.waitForFunction(
       expected => location.pathname === expected,
       enterpriseSetupPath,

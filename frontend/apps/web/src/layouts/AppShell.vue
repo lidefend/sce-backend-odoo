@@ -439,7 +439,7 @@ import {
 import { config } from '../config';
 import { openAction } from '../services/action_service';
 import { routeAuthorityContextAllowed, routeAuthorityEntries } from '../app/routeAuthority';
-import { isAuthorizedSceneNavigation, isRecordWorkItemNavigation } from '../services/actionRoutePolicy';
+import { isRecordWorkItemNavigation } from '../services/actionRoutePolicy';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { contractGapError } from '../app/contract/contractGap';
 import type { BusinessScopeOperationOption, CanonicalNavigationNode, NavNode, RecordContextOption } from '@sc/schema';
@@ -541,16 +541,9 @@ const routeAllowsEmptyMenu = computed(() => {
   return route.meta?.adminOnly === true
     || route.path.startsWith('/admin/')
     || route.name === 'api-key-management'
+    || route.name === 'page'
     || ['my-work', 'scene-my-work'].includes(String(route.name || ''))
     || isRecordWorkItemNavigation(route.name, route.params, route.query)
-    || isAuthorizedSceneNavigation({
-      routeName: route.name,
-      sceneKey: route.params.sceneKey,
-      authority: session.routeAuthority,
-      query: route.query,
-      companyId: Number(session.recordContext?.company_id || session.recordContext?.selected?.company_id || 0) || null,
-      selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null,
-    })
     || explicitActionRoute;
 });
 const rootTitle = computed(() => {

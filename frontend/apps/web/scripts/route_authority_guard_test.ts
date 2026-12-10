@@ -395,35 +395,9 @@ assert.equal(isRecordWorkItemNavigation('record', { ...reviewParams, model: '' }
 console.log('[work_item_empty_menu_shell] PASS cases=12 authorization=backend');
 
 
-import { isAuthorizedSceneNavigation } from '../src/services/actionRoutePolicy';
-const sceneGrant = { ...contract.admin_actions[0], scene_key: 'custom.scene', route: '/p/custom.scene' };
-const sceneAuthority = { ...contract, admin_actions: [sceneGrant] };
-const sceneInput = { routeName: 'page', sceneKey: 'custom.scene', authority: sceneAuthority, query: {}, companyId: 3 };
-assert.equal(isAuthorizedSceneNavigation(sceneInput), true);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, authority: null }), false);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, sceneKey: 'unknown.scene' }), false);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, routeName: 'action' }), false);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, sceneKey: ['custom.scene'] }), false);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, query: { action_id: '999' } }), false);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, query: { menu_id: '999' } }), false);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, authority: { ...sceneAuthority, admin_actions: [], denied_actions: [sceneGrant] } }), false);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, authority: { ...sceneAuthority, admin_actions: [{ ...sceneGrant, allowed_operation: '' }] } }), false);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, authority: { ...sceneAuthority, admin_actions: [{ ...sceneGrant, scene_key: 'other.scene' }] } }), false);
-const scopedScene = { ...sceneGrant, context_requirements: { required_query: ['company_id'], company_query: 'company_id' } };
-const scopedInput = { ...sceneInput, authority: { ...sceneAuthority, admin_actions: [scopedScene] } };
-assert.equal(isAuthorizedSceneNavigation(scopedInput), false);
-assert.equal(isAuthorizedSceneNavigation({ ...scopedInput, query: { company_id: '4' } }), false);
-assert.equal(isAuthorizedSceneNavigation({ ...scopedInput, query: { company_id: '3' } }), false);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, authority: { ...sceneAuthority, admin_actions: [{ ...sceneGrant, scene_key: undefined, route: '', entry_target: { scene_key: 'custom.scene' } }] } }), true);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, authority: { ...sceneAuthority, admin_actions: [{ ...sceneGrant, scene_key: undefined }] } }), false);
-assert.equal(isAuthorizedSceneNavigation({ ...sceneInput, authority: { ...sceneAuthority, admin_actions: [{ ...sceneGrant, context_requirements: { record_query: 'record_id' } }] }, query: { record_id: '999' } }), false);
-console.log('[scene_empty_menu_shell] PASS cases=16 authority=final_route_contract');
-
-// Login-return targets must be consumed against the *current* released route
-// authority, exactly like the router guard. A replayed target that the guard
-// would deny (retired/unified entry, mismatched menu binding, missing context)
-// must be dropped so the caller falls back to the contract-declared landing,
-// instead of landing the user on the access-denied page right after login.
+// Login-return targets use released route authority for non-page routes. Product
+// page Scenes defer admission to the backend Contract V2 request because native
+// Action Scenes intentionally have no menu identity.
 import { authorityBoundTargetResolvable } from '../src/app/routeAuthority';
 const landingScope = { companyId: 3, selectedRecordId: null };
 assert.equal(authorityBoundTargetResolvable(contract, '/s/projects.list', landingScope), true, 'scene routes are not authority-bound');
