@@ -5064,6 +5064,41 @@ assert.equal(
 }
 console.log('[canonical_form_presenter] record-persistence action gating cases PASS count=4');
 
+const recordlessNavigationSnapshot = stateDependentNativeHeaderSnapshot();
+recordlessNavigationSnapshot.actionContract.actionRuleList[0] = {
+  ...recordlessNavigationSnapshot.actionContract.actionRuleList[0],
+  backendIdentity: 'native_button:action:965:/form[1]/sheet[1]/group[1]/button[1]:1',
+  executionScope: 'navigation',
+  button: { name: '965', type: 'action' },
+  target: {
+    action_id: 965,
+    action_ref: '965',
+    model: 'res.company',
+    view_type: 'tree',
+    entry_target: { type: 'scene', scene_key: 'enterprise.company' },
+  },
+};
+recordlessNavigationSnapshot.statusContract.buttonStatus[0] = {
+  ...recordlessNavigationSnapshot.statusContract.buttonStatus[0],
+  backendIdentity: 'native_button:action:965:/form[1]/sheet[1]/group[1]/button[1]:1',
+};
+const recordlessNavigationModel = presentContractV2Form(
+  createContractV2Store(decodeContractV2Snapshot(recordlessNavigationSnapshot)),
+  'create',
+  { project_id: 12 },
+  { recordPersisted: false },
+);
+assert.equal(
+  recordlessNavigationModel.actionBar[0]?.enabled,
+  true,
+  'a native type=action navigation button does not require a source record',
+);
+assert.notEqual(
+  recordlessNavigationModel.actionBar[0]?.reasonCode,
+  'ACTION_REQUIRES_SAVED_RECORD',
+  'record persistence is the wrong precondition for a navigation action',
+);
+
 for (const [value, expected] of [[[7, 'A'], true], [8, false], [false, false]] as const) {
   const candidate = snapshot();
   candidate.dataContract.dataMeta.nativeModifierFieldTypes = { partner_id: 'many2one' };

@@ -31,7 +31,7 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v214"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v217"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
@@ -74,6 +74,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/app_config_engine/models/app_search_config.py",
     "addons/smart_core/app_config_engine/models/app_view_config.py",
     "addons/smart_core/core/native_action_contract.py",
+    "addons/smart_core/core/navigation_entry_target.py",
     "addons/smart_core/core/native_action_permission.py",
     "addons/smart_core/handlers/execute_button.py",
     "addons/smart_core/core/native_action_search_view.py",
@@ -107,7 +108,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/contract_governance_field_semantics.py",
     "addons/smart_core/utils/native_field_descriptor.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = 'f326053cca641d154a89a25adf3e042541970d4618add6fc015af1161e68416c'
+ASSEMBLED_CACHE_INPUTS_SHA256 = 'a0c4646c8e664c599e8f6fdf89f5ffe38c11ef54896f946249f6df5f52e034dd'
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and

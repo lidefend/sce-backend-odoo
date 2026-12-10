@@ -614,6 +614,133 @@ assert.deepEqual(governedWindowRoute, {
   query: {},
 }, 'window action navigation uses the authorized target Scene');
 
+const recordlessNativeActionSnapshot = decodeSnapshotWithActions([{
+  ...rule('enterprise-info', 'page.root', 'page', {
+    actionId: 'action.id.965',
+    backendIdentity: 'native_button:action:965:/form[1]/sheet[1]/group[1]/button[1]:1',
+    executionScope: 'navigation',
+    button: { name: '965', type: 'action' },
+    target: {
+      action_id: 965,
+      action_ref: '965',
+      model: 'res.company',
+      view_type: 'tree',
+      entry_target: { type: 'scene', scene_key: 'enterprise.company' },
+    },
+    visibleProfiles: ['create', 'edit', 'readonly'],
+  }),
+  targetIds: [], dispatchMode: 'server', refreshMode: 'partial',
+}]);
+const recordlessNativeActionRule = recordlessNativeActionSnapshot.actionContract.actionRuleList[0];
+const invalidExecutionScope = structuredClone(recordlessNativeActionSnapshot);
+invalidExecutionScope.actionContract.actionRuleList[0] = {
+  ...invalidExecutionScope.actionContract.actionRuleList[0],
+  executionScope: 'recordless',
+};
+assert.throws(
+  () => decodeContractV2Snapshot(invalidExecutionScope),
+  /executionScope must be record, recordset, navigation, or context/,
+  'unknown execution scopes fail closed at the contract boundary',
+);
+const recordlessNativeActions = buildContractFormActions({
+  model: 'res.company', recordId: 0, renderProfile: 'create', sceneReadyActions: [],
+  v2ButtonStatus: explicitStatuses(recordlessNativeActionRule),
+  v2ActionRuleList: [recordlessNativeActionRule as unknown as Record<string, unknown>],
+});
+assert.equal(recordlessNativeActions.length, 1);
+assert.equal(recordlessNativeActions[0]?.kind, 'action');
+assert.equal(recordlessNativeActions[0]?.executionScope, 'navigation');
+assert.equal(recordlessNativeActions[0]?.enabled, true);
+assert.equal(recordlessNativeActions[0]?.requiresSavedRecord, false);
+assert.equal(recordlessNativeActions[0]?.sceneKey, 'enterprise.company');
+assert.deepEqual(recordlessNativeActions[0]?.entryTarget, {
+  type: 'scene',
+  scene_key: 'enterprise.company',
+});
+assert.deepEqual(buildFormActionExecutionPlan({
+  action: recordlessNativeActions[0], modelName: 'res.company', recordId: null,
+}), {
+  kind: 'open_action',
+  actionId: 965,
+  menuId: undefined,
+  target: undefined,
+  domainRaw: undefined,
+  entryTarget: { type: 'scene', scene_key: 'enterprise.company' },
+  sceneKey: 'enterprise.company',
+});
+let recordlessNativeRoute: Record<string, unknown> | null = null;
+const recordlessNativeRuntime = useFormActionRuntime({
+  confirmActionSafety: async () => true,
+  currentQuery: () => ({ menu_id: 0, action_id: 966 }),
+  sceneKey: () => 'res.company.form',
+  modelName: () => 'res.company', recordId: () => null,
+  router: { push: async (route: Record<string, unknown>) => { recordlessNativeRoute = route; } },
+} as never);
+await recordlessNativeRuntime.runAction(recordlessNativeActions[0]);
+assert.deepEqual(recordlessNativeRoute, {
+  name: 'page',
+  params: { sceneKey: 'enterprise.company' },
+  query: {},
+}, 'a recordless type=action button opens only its route-authority Scene');
+
+const unresolvedRecordlessNativeActions = buildContractFormActions({
+  model: 'res.company', recordId: 0, renderProfile: 'create', sceneReadyActions: [],
+  v2ButtonStatus: explicitStatuses({
+    ...recordlessNativeActionRule,
+    target: { action_ref: '965', view_type: 'tree' },
+  } as never),
+  v2ActionRuleList: [{
+    ...recordlessNativeActionRule,
+    target: { action_ref: '965', view_type: 'tree' },
+  } as unknown as Record<string, unknown>],
+});
+assert.equal(unresolvedRecordlessNativeActions.length, 1);
+assert.equal(unresolvedRecordlessNativeActions[0]?.enabled, false);
+assert.equal(unresolvedRecordlessNativeActions[0]?.hint, 'navigation target unresolved');
+assert.deepEqual(buildFormActionExecutionPlan({
+  action: unresolvedRecordlessNativeActions[0], modelName: 'res.company', recordId: null,
+}), { kind: 'disabled' }, 'a missing native action target remains fail closed');
+
+const recordlessServerActionSnapshot = decodeSnapshotWithActions([{
+  ...rule('server-refresh', 'page.root', 'page', {
+    actionId: 'action.server_refresh',
+    backendIdentity: 'native_button:action:7:/form[1]/sheet[1]/group[1]/button[1]:1',
+    executionScope: 'context',
+    button: { name: '7', type: 'server_action', server_action_id: 7 },
+    target: {},
+    visibleProfiles: ['create', 'edit', 'readonly'],
+  }),
+  targetIds: [], dispatchMode: 'server', refreshMode: 'partial',
+}]);
+const recordlessServerActionRule = recordlessServerActionSnapshot.actionContract.actionRuleList[0];
+const recordlessServerActions = buildContractFormActions({
+  model: 'res.company', recordId: 0, renderProfile: 'create', sceneReadyActions: [],
+  v2ButtonStatus: explicitStatuses(recordlessServerActionRule),
+  v2ActionRuleList: [recordlessServerActionRule as unknown as Record<string, unknown>],
+});
+assert.equal(recordlessServerActions.length, 1);
+assert.equal(recordlessServerActions[0]?.kind, 'server');
+assert.equal(recordlessServerActions[0]?.executionScope, 'context');
+assert.equal(recordlessServerActions[0]?.enabled, true);
+assert.equal(recordlessServerActions[0]?.requiresSavedRecord, false);
+assert.equal(recordlessServerActions[0]?.serverActionId, 7);
+assert.deepEqual(buildFormActionExecutionPlan({
+  action: recordlessServerActions[0], modelName: 'res.company', recordId: null,
+}), {
+  kind: 'record_button',
+  model: 'res.company',
+  recordId: null,
+  methodName: '7',
+  buttonType: 'server',
+  authorityActionId: 'action.server_refresh',
+  backendIdentity: 'native_button:action:7:/form[1]/sheet[1]/group[1]/button[1]:1',
+  sourceWidgetId: 'page.root',
+  serverActionId: 7,
+  serverActionXmlId: '',
+  context: {},
+  refreshPolicy: undefined,
+});
+
 const boundWindowActionSnapshot = decodeSnapshotWithActions([{
   ...rule('project.project_share_wizard_action', 'page.root', 'page', {
     actionId: 'action.project.project_share_wizard_action',

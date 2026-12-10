@@ -272,64 +272,45 @@ async function returnToEnterpriseSetup(page, listLocation) {
 }
 
 async function walkInitializationReadOnly(page) {
-  const catalogResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
-    && intentBody(response.request()).intent === 'scenario.activation.catalog.get', { timeout: 60000 });
-  const diagnosisResponse = page.waitForResponse(response => response.url().includes('/api/v1/intent')
-    && intentBody(response.request()).intent === 'enterprise.readiness.diagnosis.get', { timeout: 60000 });
   await openEnterpriseSetup(page);
-  const [catalog, diagnosis] = await Promise.all([
-    catalogResponse.then(catalogBodyFrom), diagnosisResponse.then(catalogBodyFrom),
-  ]);
-  assert.equal(catalog.company_id, COMPANY_ID);
-  assert.equal(catalog.actor.user_id, USER_ID);
-  assert.equal(catalog.actor.login, LOGIN);
-  assert.equal(catalog.actor.platform_admin, false);
-  assert.equal(catalog.target_scope.is_global_product_release, false);
-  assert.equal(diagnosis.company_id, COMPANY_ID);
-  assert.equal(diagnosis.contract_version, 'enterprise_readiness.v2');
-  assert.ok(Array.isArray(diagnosis.rules) && diagnosis.rules.length > 0);
-  const panel = page.locator('#enterprise-scenario-activation[data-state="ready"]');
-  await panel.waitFor({ timeout: 30000 });
-  const advanced = panel.locator('[data-disclosure-trigger]').filter({ hasText: '高级' });
-  await advanced.waitFor({ timeout: 30000 });
-  await advanced.click();
-  const scenarioGroups = panel.locator('[data-scenario-center-key]');
-  await scenarioGroups.first().waitFor({ timeout: 30000 });
-  const scenarioRows = panel.locator('li[data-scenario-key]');
-  assert.equal(await scenarioRows.count(), catalog.business_scenarios.length);
-  const expectedCenterKeys = [...new Set(catalog.business_scenarios.map(row => row.center_key))].sort();
-  const renderedCenterKeys = await scenarioGroups.evaluateAll(
-    nodes => nodes.map(node => node.getAttribute('data-scenario-center-key')).sort(),
-  );
-  assert.deepEqual(renderedCenterKeys, expectedCenterKeys);
-  for (const row of catalog.business_scenarios) {
-    assert.ok(row.center_key && row.center_label, `${row.scene_key} must declare its center`);
-    const group = panel.locator(`[data-scenario-center-key="${row.center_key}"]`);
-    assert.equal(await group.locator(`li[data-scenario-key="${row.scene_key}"]`).count(), 1);
-  }
-  report.scenario_catalog = { mode: 'read_only', company_id: catalog.company_id,
-    row_count: catalog.row_count, business_scenario_count: catalog.business_scenarios?.length,
-    advanced_center_count: renderedCenterKeys.length, writes: 'not_run',
-    panel_text: await panel.innerText() };
-  report.diagnosis = diagnosis;
-  const buttons = page.locator('button.handling-item[data-action-xmlid]');
+  const form = page.locator('[data-semantic-component="ContractFormPage"][data-state="ok"]:visible');
+  await form.waitFor({ timeout: 45000 });
+  assert.equal(await form.getAttribute('data-form-model'), 'res.company');
+  assert.equal(await form.getAttribute('data-form-record'), 'new');
+  const buttons = form.locator('.native-form-tree button[data-action-ref]');
   await buttons.first().waitFor({ state: 'visible' });
   const entries = await buttons.evaluateAll(nodes => nodes.map(node => ({
-    xmlid: node.getAttribute('data-action-xmlid'), label: node.innerText,
+    action_ref: node.getAttribute('data-action-ref'),
+    backend_identity: node.getAttribute('data-backend-identity'),
+    label: node.innerText.trim(),
+    disabled: Boolean(node.disabled),
   })));
   for (const label of ['企业信息', '组织架构', '岗位管理', '人员与账号', '业务权限分配']) {
     assert.ok(entries.some(entry => entry.label.includes(label)), `missing initialization entry: ${label}`);
   }
+  assert.equal(entries.length >= 15, true, 'enterprise initialization must expose its complete atomic action surface');
+  assert.equal(
+    entries.every(entry => entry.disabled === false),
+    true,
+    'every authorized enterprise initialization action must be enabled for the configuration administrator',
+  );
+  report.scenario_catalog = {
+    mode: 'atomic_action_composition',
+    business_scenario_count: 0,
+    action_count: entries.length,
+    enabled_action_count: entries.filter(entry => entry.disabled === false).length,
+    writes: 'not_run',
+  };
   report.initialization_entries = [];
   await page.screenshot({ path: path.join(OUTPUT, 'initialization.png'), fullPage: true });
   for (const [index, entry] of entries.entries()) {
-    await page.locator(`button.handling-item[data-action-xmlid="${entry.xmlid}"]`).click();
+    await form.locator(`button[data-action-ref="${entry.action_ref}"]`).click();
     await page.waitForFunction(
       expected => location.pathname !== expected,
       enterpriseSetupPath,
       { timeout: 30000 },
     );
-    assert.ok(!page.url().includes('/access-denied'), `${entry.xmlid}: entry denied`);
+    assert.ok(!page.url().includes('/access-denied'), `${entry.label}: entry denied`);
     await page.waitForFunction(() => [...document.querySelectorAll('[data-semantic-component="ActionView"], [data-semantic-component="ContractFormPage"]')]
       .some(node => node.getClientRects().length && ['ok', 'empty', 'ready'].includes(
         node.getAttribute('data-collection-state') || node.getAttribute('data-state'))), null, { timeout: 45000 });
@@ -345,7 +326,7 @@ async function walkInitializationReadOnly(page) {
     }
     await page.screenshot({ path: path.join(OUTPUT, `initialization-entry-${index + 1}.png`), fullPage: true });
     report.initialization_entries.push(row);
-    await page.getByRole('tab', { name: '切换至企业初始化', exact: true }).click();
+    await page.goBack({ waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForFunction(
       expected => location.pathname === expected,
       enterpriseSetupPath,

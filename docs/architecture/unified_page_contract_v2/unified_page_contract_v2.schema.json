@@ -4242,8 +4242,8 @@
           }
         },
         "executionScope": {
-          "description": "Native record or collection method invocation scope; grants no authority.",
-          "enum": ["record", "recordset"]
+          "description": "Native execution scope; navigation opens the declared target, context executes a context-scoped server action without a source record, and record/recordset invoke native methods against existing records. Grants no authority.",
+          "enum": ["record", "recordset", "navigation", "context"]
         },
         "selection": {
           "description": "Native action selection scope; independent from per-record versus recordset execution.",

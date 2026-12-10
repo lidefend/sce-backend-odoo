@@ -152,6 +152,7 @@
     "fix/enterprise-center-lifecycle-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130/run.json",
     "fix/form-page-auth-effective-profile-20261209": ".agent/runs/ENTERPRISE-FORM-PERSISTENCE-CONTRACT-01/run.json",
     "fix/enterprise-initialization-route-authority-20261128": ".agent/runs/ENTERPRISE-INITIALIZATION-ROUTE-AUTHORITY-20261128/run.json",
+    "fix/enterprise-initialization-atomic-actions-20261210": ".agent/runs/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210/run.json",
     "fix/enterprise-initialization-route-error-20261210": ".agent/runs/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210/run.json",
     "fix/enterprise-role-related-write-20261208": ".agent/runs/ENTERPRISE-ROLE-RELATED-WRITE-01-20261208/run.json",
     "fix/enterprise-role-user-workflow-20261208": ".agent/runs/ENTERPRISE-ROLE-USER-WORKFLOW-01-20261208/run.json",

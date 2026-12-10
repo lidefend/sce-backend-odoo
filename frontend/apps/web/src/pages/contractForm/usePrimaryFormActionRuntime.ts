@@ -54,6 +54,7 @@ export function usePrimaryFormActionRuntime(params: {
         button: {
           name: action.methodName,
           type: action.kind === 'server' ? 'server' : 'object',
+          execution_scope: action.executionScope,
           action_id: String(action.authorityActionId || '').trim(),
           backend_identity: String(action.backendIdentity || '').trim(),
           source_widget_id: String(action.sourceWidgetId || '').trim(),

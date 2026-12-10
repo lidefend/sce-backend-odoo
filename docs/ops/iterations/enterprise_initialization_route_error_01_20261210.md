@@ -97,3 +97,46 @@ Additional local evidence:
   `ubuntu-latest` had advanced to 26.04, while the pinned Playwright release does
   not support that image. The release lane is now pinned to GitHub-hosted
   `ubuntu-24.04`, with workflow security and delivery-hardening guards updated.
+
+## Follow-up: recordless native action buttons
+
+After the route fix was deployed, the zero-field page opened successfully and
+the backend contract reported all fifteen atomic actions as authorized,
+enabled and not disabled. The rendered buttons were nevertheless disabled.
+
+The frontend execution-shape resolver treated every `type=action` button like
+a record mutation and therefore required a persisted source record. That is
+not Odoo's action-button semantics: the action is a navigation declaration and
+does not require the source form to have a record. The contract adapter also
+resolved a target Scene only for `kind=open`, even though native
+`type=action` buttons carry an action reference in exactly the same way.
+
+The owning repair remains in P0 frontend contract consumption:
+
+- distinguish record mutations from recordless native navigation actions;
+- resolve the exact action reference in the P0 contract producer using the
+  effective Scene registry;
+- carry the resolved Scene `entry_target` into the execution plan;
+- keep an unresolved action reference disabled and non-executable.
+
+No model, menu, ACL, Scene data, or business record was added. The real journey
+must prove that representative atomic entries open their actual contracts after
+the exact candidate is merged and deployed.
+
+### Native action capability classification
+
+The final contract now distinguishes native execution capabilities instead of
+using the visual button or a universal record precondition:
+
+| Native declaration | Contract execution scope | Runtime target |
+| --- | --- | --- |
+| `type=action` resolving to an act-window action | `navigation` | exact Scene `entry_target` |
+| `type=action` resolving to `ir.actions.server` | `context` | native `server_action_id`; no source record is fabricated |
+| object method button | `record` | native model method on the persisted source record |
+| collection object action | `recordset` | every selected record, re-authorized per record |
+
+The P0 producer resolves the native action reference and publishes the execution
+identity. The frontend dispatches solely from `executionScope` and the declared
+target. `execute_button` accepts a recordless request only for a contract rule
+that declares `context`; record, recordset, and navigation requests cannot use
+that path.

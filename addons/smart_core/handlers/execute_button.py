@@ -81,7 +81,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         self,
         *,
         model: str,
-        record_id: int,
+        record_id: Optional[int],
         action_id: int,
         menu_id: int,
         view_type: str = "form",
@@ -95,7 +95,6 @@ class ExecuteButtonHandler(BaseIntentHandler):
             "op": "model",
             "model": model,
             "view_type": view_type,
-            "record_id": record_id,
             "render_profile": "readonly",
             "action_id": action_id,
             "menu_id": menu_id,
@@ -104,6 +103,8 @@ class ExecuteButtonHandler(BaseIntentHandler):
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
         }
+        if record_id and record_id > 0:
+            params["record_id"] = record_id
         normalized_scene_key = str(scene_key or "").strip()
         if normalized_scene_key:
             params["scene_key"] = normalized_scene_key
@@ -125,7 +126,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         button: Dict[str, Any],
         *,
         model: str,
-        record_id: int,
+        record_id: Optional[int],
         method_name: str,
         button_type: str,
         source_view_type: str = "form",
@@ -250,6 +251,14 @@ class ExecuteButtonHandler(BaseIntentHandler):
         if validated_action_id != authority_action_id:
             raise AccessError("ACTION_CONTRACT_ID_MISMATCH")
         self._validated_action_id = validated_action_id
+        rule_execution_scope = str(rule.get("executionScope") or "record").strip().lower()
+        requested_execution_scope = str(
+            button.get("execution_scope") or button.get("executionScope") or rule_execution_scope
+        ).strip().lower()
+        if requested_execution_scope != rule_execution_scope:
+            raise AccessError("ACTION_CONTRACT_EXECUTION_SCOPE_MISMATCH")
+        if not record_id and rule_execution_scope != "context":
+            raise AccessError("ACTION_RECORD_CONTEXT_REQUIRED")
 
         if not (
             rule.get("allowed") is True
@@ -352,7 +361,8 @@ class ExecuteButtonHandler(BaseIntentHandler):
             )
 
         try:
-            if not model or not method_name or not res_ids:
+            normalized_button_type = _normalized_button_type(button_type)
+            if not model or not method_name or (not res_ids and normalized_button_type != "server"):
                 return _failure_result(
                     model=model,
                     res_id=res_ids[0] if res_ids else None,
@@ -376,15 +386,23 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 or source_channel == "native_tree_toolbar_action"
                 else "form"
             )
-            if button.get("execution_scope") not in (None, "record", "recordset"):
+            if button.get("execution_scope") not in (None, "record", "recordset", "context"):
                 raise AccessError("ACTION_EXECUTION_SCOPE_INVALID")
-            if len(res_ids) != 1 and not collection_execution:
+            context_execution = (
+                not res_ids
+                and normalized_button_type == "server"
+                and (
+                    button.get("execution_scope")
+                    or button.get("executionScope")
+                ) == "context"
+            )
+            if len(res_ids) != 1 and not collection_execution and not context_execution:
                 raise AccessError("ACTION_CONTRACT_SINGLE_RECORD_REQUIRED")
 
             if button_type not in ("object", "action", "server", "server_action"):
                 return _failure_result(
                     model=model,
-                    res_id=res_ids[0],
+                    res_id=res_ids[0] if res_ids else None,
                     reason_code=REASON_UNSUPPORTED_BUTTON_TYPE,
                     message=f"后端不支持按钮类型: {button_type}",
                     trace_id=self.context.get("trace_id") if isinstance(self.context, dict) else "",
@@ -394,7 +412,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             if model not in self.env:
                 return _failure_result(
                     model=model,
-                    res_id=res_ids[0],
+                    res_id=res_ids[0] if res_ids else None,
                     reason_code=REASON_NOT_FOUND,
                     message="后端目标模型不存在",
                     trace_id=self.context.get("trace_id") if isinstance(self.context, dict) else "",
@@ -404,7 +422,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             authorized_rule = self._authorize_contract_action(
                 button,
                 model=str(model),
-                record_id=res_ids[0],
+                record_id=res_ids[0] if res_ids else 0,
                 method_name=str(method_name),
                 button_type=str(button_type),
                 source_view_type=source_view_type,
@@ -426,14 +444,13 @@ class ExecuteButtonHandler(BaseIntentHandler):
             if action_params_error:
                 return _failure_result(
                     model=model,
-                    res_id=res_ids[0],
+                    res_id=res_ids[0] if res_ids else None,
                     reason_code=REASON_MISSING_PARAMS,
                     message=action_params_error,
                     trace_id=self.context.get("trace_id") if isinstance(self.context, dict) else "",
                     status_code=400,
                 )
 
-            normalized_button_type = _normalized_button_type(button_type)
             env_model = self.env[model]
             native_operation = NativeOperationProxy(self.env)
             access_mode = (
@@ -446,29 +463,30 @@ class ExecuteButtonHandler(BaseIntentHandler):
             native_operation.require_model_access(env_model, access_mode)
 
             recordset = env_model.browse(res_ids)
-            if not recordset.exists() or (
+            if res_ids and (not recordset.exists() or (
                 collection_execution
                 and set(recordset.exists().ids) != set(res_ids)
-            ):
+            )):
                 return _failure_result(
                     model=model,
-                    res_id=res_ids[0],
+                    res_id=res_ids[0] if res_ids else None,
                     reason_code=REASON_NOT_FOUND,
                     message="后端未找到目标记录",
                     trace_id=self.context.get("trace_id") if isinstance(self.context, dict) else "",
                     status_code=404,
                 )
-            for record in recordset:
-                in_scope, scope_meta = record_in_business_scope(
-                    env_model,
-                    int(record.id),
-                    params,
-                    self.context if isinstance(self.context, dict) else {},
-                )
-                if not in_scope:
-                    return record_scope_denied_response(scope_meta)
+            if res_ids:
+                for record in recordset:
+                    in_scope, scope_meta = record_in_business_scope(
+                        env_model,
+                        int(record.id),
+                        params,
+                        self.context if isinstance(self.context, dict) else {},
+                    )
+                    if not in_scope:
+                        return record_scope_denied_response(scope_meta)
 
-            native_operation.require_record_access(recordset, access_mode)
+                native_operation.require_record_access(recordset, access_mode)
 
             method = None
             if normalized_button_type == "object":
@@ -476,7 +494,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 if not callable(method):
                     return _failure_result(
                         model=model,
-                        res_id=res_ids[0],
+                        res_id=res_ids[0] if res_ids else None,
                         reason_code=REASON_METHOD_NOT_CALLABLE,
                         message=f"后端不可调用按钮方法: {method_name}",
                         trace_id=self.context.get("trace_id") if isinstance(self.context, dict) else "",
@@ -491,7 +509,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     "reason_code": REASON_DRY_RUN,
                     "message": "后端已完成 dry run 校验",
                     "res_model": model,
-                    "res_id": res_ids[0],
+                    "res_id": res_ids[0] if res_ids else None,
                     "method": method_name,
                     "button_type": button_type,
                 }
@@ -517,7 +535,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 if server_action_id and not _positive_int(server_action_id):
                     return _failure_result(
                         model=model,
-                        res_id=res_ids[0],
+                        res_id=res_ids[0] if res_ids else None,
                         reason_code=REASON_MISSING_PARAMS,
                         message="server_action_id 无效",
                         trace_id=self.context.get("trace_id") if isinstance(self.context, dict) else "",
@@ -525,7 +543,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     )
                 return _failure_result(
                     model=model,
-                    res_id=res_ids[0],
+                    res_id=res_ids[0] if res_ids else None,
                     reason_code=REASON_METHOD_NOT_CALLABLE,
                     message=f"后端不可调用服务端动作: {method_name}",
                     trace_id=self.context.get("trace_id") if isinstance(self.context, dict) else "",
@@ -542,7 +560,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     return window_action_result
                 return _failure_result(
                     model=model,
-                    res_id=res_ids[0],
+                    res_id=res_ids[0] if res_ids else None,
                     reason_code=REASON_UNSUPPORTED_BUTTON_TYPE,
                     message="系统无法打开此操作对应的页面",
                     trace_id=self.context.get("trace_id") if isinstance(self.context, dict) else "",
@@ -562,7 +580,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 "reason_code": REASON_OK,
                 "message": "后端已执行动作",
                 "res_model": model,
-                "res_id": res_ids[0],
+                "res_id": res_ids[0] if res_ids else None,
             }
             self._maybe_create_followup(recordset, method_name, payload)
             effect = {
@@ -570,7 +588,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 "target": {
                     "kind": "record",
                     "model": model,
-                    "id": res_ids[0],
+                    "id": res_ids[0] if res_ids else None,
                 },
             }
             if isinstance(result, dict):
@@ -578,7 +596,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     self.env,
                     result,
                     source_model=model,
-                    source_record_id=res_ids[0],
+                    source_record_id=res_ids[0] if res_ids else None,
                     scene_key=_native_action_scene_key(result),
                 ) or result
                 _enrich_payload_with_action_navigation(payload, normalized_action)

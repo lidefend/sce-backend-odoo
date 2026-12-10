@@ -20,6 +20,7 @@ from .contract_runtime.native_widget_contract import (
 )
 from .native_modifier_comparison import compare_python_modifier
 from .native_modifier_context import evaluate_context_modifier, native_modifier_values, native_field_value
+from .navigation_entry_target import normalize_entry_target, resolve_scene_key
 
 from .field_presentation_usage import assert_field_body_usage, statically_hidden
 from .form_structure_authority import TECHNICAL_FIELD_CODES
@@ -1777,6 +1778,7 @@ def _assemble_unified_page_contract_v2(
         )
     else:
         contract = _assemble_unknown(source, client_type=client_type, request_id=request_id)
+    _complete_native_action_execution_targets(contract, node_actor_env)
     assembled_at = time.monotonic()
     _bind_native_occurrence_identities(contract, source)
     _project_native_view_widget_payloads(contract, node_actor_env)
@@ -5924,6 +5926,97 @@ def _bind_native_layout_action_references(contract: dict[str, Any]) -> None:
         }
 
 
+def _complete_native_action_execution_targets(
+    contract: dict[str, Any],
+    env: Any,
+) -> None:
+    """Publish the executable semantics of native ``type=action`` buttons.
+
+    Window actions become recordless Scene navigation. Server actions become
+    context-scoped backend execution using the same model context without
+    inventing a source record. Unsupported or unresolved action references stay
+    fail-closed. Consumers dispatch from the declared scope and never infer it
+    from an action reference.
+    """
+    if env is None:
+        return
+    actions = _dict(contract.get("actionContract")).get("actionRuleList")
+    for rule in _list(actions):
+        if not isinstance(rule, dict):
+            continue
+        if _text(rule.get("executionScope")).lower() != "navigation":
+            continue
+        button = _dict(rule.get("button"))
+        if _text(button.get("type")).lower() != "action":
+            continue
+        target = _dict(rule.get("target"))
+        if _dict(target.get("entry_target")).get("type"):
+            continue
+        raw_reference = _text(
+            target.get("action_id")
+            or target.get("action_ref")
+            or target.get("xml_id")
+            or button.get("name")
+        )
+        if not raw_reference:
+            continue
+        if raw_reference.isdigit():
+            action = env["ir.actions.act_window"].sudo().browse(int(raw_reference)).exists()
+            if not action:
+                action = env["ir.actions.server"].sudo().browse(int(raw_reference)).exists()
+        else:
+            action = env.ref(raw_reference, raise_if_not_found=False)
+        if not action:
+            continue
+        action_model = getattr(action, "_name", "")
+        if action_model == "ir.actions.server":
+            action_id = _positive_int(action.id, 0)
+            xml_id = _text(action.get_external_id().get(action.id)) if hasattr(action, "get_external_id") else ""
+            rule.update({
+                "executionScope": "context",
+                "intent": "execute_button",
+                "button": {
+                    "name": str(action_id),
+                    "type": "server_action",
+                    "server_action_id": action_id,
+                    **({"xml_id": xml_id} if xml_id else {}),
+                },
+                "target": {},
+            })
+            continue
+        if action_model != "ir.actions.act_window":
+            continue
+        action_id = _positive_int(action.id, 0)
+        model = _text(action.res_model)
+        view_modes = [
+            value.strip()
+            for value in _text(action.view_mode).split(",")
+            if value.strip()
+        ]
+        scene_key = resolve_scene_key(
+            env,
+            action_id=action_id,
+            model=model,
+            view_modes=view_modes,
+        )
+        if not scene_key:
+            continue
+        target.update({
+            "action_id": action_id,
+            "model": model,
+            "view_type": view_modes[0] if view_modes else _text(target.get("view_type")),
+            "view_modes": view_modes,
+        })
+        target["entry_target"] = normalize_entry_target(
+            env=env,
+            scene_key=scene_key,
+            action_id=action_id,
+            model=model,
+            view_modes=view_modes,
+        )
+        rule["target"] = target
+
+
 def _action_explicitly_visible(rule: dict[str, Any]) -> bool:
     visible = rule.get("visible")
     return visible is True or visible == {"attrs": {"invisible": {"kind": "static", "value": False}}}
@@ -7233,6 +7326,7 @@ def _append_ui_contract_actions(
         permission_unresolved = bool(permission_constraints) and (
             not entitlement_evaluated or not explicit_permission_verdict
         )
+        execution_scope = _text(row.get("execution_scope"), "record")
         if kind == "server" or payload.get("server_action_id"):
             action_intent = "execute_button"
             target = {}
@@ -7293,6 +7387,7 @@ def _append_ui_contract_actions(
             } if action_button else {})
             if action_button:
                 action_intent = "execute_button"
+                execution_scope = "navigation"
         else:
             action_intent = _text(row.get("intent"), "execute_button")
             target = deepcopy(_dict(row.get("target")))
@@ -7325,6 +7420,7 @@ def _append_ui_contract_actions(
                 "intent": action_intent,
                 "target": target,
                 "button": button,
+                "execution_scope": execution_scope,
                 "badge": badge or None,
                 "sourceWidgetId": _text(row.get("sourceWidgetId") or row.get("source_widget_id")),
                 "target_scope": _text(row.get("target_scope") or row.get("level"), "page"),
