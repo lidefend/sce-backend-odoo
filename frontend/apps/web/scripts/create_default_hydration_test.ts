@@ -137,6 +137,11 @@ assert.throws(() => resolveCreateDefaultGetRequest({
   model: 'x.document',
   fieldNames: ['title'],
 }), /api\.data\/default_get/);
+assert.equal(resolveCreateDefaultGetRequest({
+  primaryDataSource,
+  model: 'x.document',
+  fieldNames: ['display_name'],
+}), null, 'an action-only form has no applicable default_get field surface');
 
 let defaultGetCalls = 0;
 const hydratedDefaults = await loadAuthoritativeCreateDefaults({
@@ -168,6 +173,18 @@ const legacyDefaults = await loadAuthoritativeCreateDefaults({
 });
 assert.deepEqual(legacyDefaults, { title: 'Legacy fallback' });
 assert.equal(defaultGetCalls, 1, 'a legacy contract without a primary source performs no request');
+const actionOnlyDefaults = await loadAuthoritativeCreateDefaults({
+  primaryDataSource,
+  model: 'x.document',
+  fieldNames: ['display_name'],
+  baseDefaults: {},
+  fetchDefaults: async () => {
+    defaultGetCalls += 1;
+    return { record: {} };
+  },
+});
+assert.deepEqual(actionOnlyDefaults, {});
+assert.equal(defaultGetCalls, 1, 'an action-only form performs no default_get request');
 await assert.rejects(() => loadAuthoritativeCreateDefaults({
   primaryDataSource,
   model: 'x.document',

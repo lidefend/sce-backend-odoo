@@ -11,6 +11,7 @@ const PASSWORD = String(process.env.E2E_PASSWORD || '');
 const CANDIDATE_SHA = String(process.env.CANDIDATE_GIT_HEAD || '');
 const TEST_TOOL_GIT_HEAD = String(process.env.TEST_TOOL_GIT_HEAD || '');
 const READ_ONLY = process.env.ENTERPRISE_READ_ONLY === '1';
+const HUD = process.env.ENTERPRISE_HUD === '1';
 const COMPANY_ONLY = ['1', 'true', 'yes'].includes(
   String(process.env.ENTERPRISE_COMPANY_ONLY || '').trim().toLowerCase(),
 );
@@ -54,6 +55,7 @@ const report = {
   scenario_catalog: null,
   writes: [],
   errors: [],
+  console_errors: [],
 };
 let enterpriseSetupRoute = '';
 let enterpriseSetupPath = '';
@@ -371,7 +373,11 @@ try {
       ? route.abort('blockedbyclient') : route.continue());
   }
   page = await context.newPage();
+  if (HUD) await page.addInitScript(() => localStorage.setItem('__HUD__', '1'));
   page.on('pageerror', (error) => report.errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') report.console_errors.push(message.text());
+  });
   page.on('request', (request) => {
     if (request.method() === 'POST' && request.url().includes('/api/v1/intent')) requests.push(request);
   });
@@ -577,6 +583,36 @@ try {
   await context.close();
 } catch (error) {
   report.failure = error instanceof Error ? error.stack || error.message : String(error);
+  try {
+    report.failure_page = await page.evaluate(() => {
+      const semanticComponents = [...document.querySelectorAll('[data-semantic-component]')]
+        .map(node => ({
+          component: node.getAttribute('data-semantic-component'),
+          state: node.getAttribute('data-state'),
+          routeErrorKind: node.getAttribute('data-route-error-kind'),
+          routeErrorStatus: node.getAttribute('data-route-error-status'),
+          traceId: node.getAttribute('data-trace-id'),
+        }));
+      const statusSurfaces = [...document.querySelectorAll('[data-semantic-state-surface="page"]')]
+        .map(node => ({
+          text: node.innerText || '',
+          state: node.getAttribute('data-state'),
+          errorKind: node.getAttribute('data-error-kind'),
+          contractGap: node.getAttribute('data-contract-gap'),
+          contractGapKind: node.getAttribute('data-contract-gap-kind'),
+          contractGapLayer: node.getAttribute('data-contract-gap-layer'),
+        }));
+      return {
+        url: location.href,
+        pathname: location.pathname,
+        search: location.search,
+        title: document.title,
+        bodyText: document.body?.innerText || '',
+        semanticComponents,
+        statusSurfaces,
+      };
+    });
+  } catch {}
   report.request_log = requests.map((request) => ({
     url: request.url(),
     intent: intentBody(request)?.intent || '',

@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7c8ef60c1ceb567daaed2572fbf267785be616db",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210.yaml",
+    ".agent/runs/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210/run.json",
+    "frontend/apps/web/src/pages/contractForm/createDefaults.ts",
+    "frontend/apps/web/scripts/create_default_hydration_test.ts",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+    "docs/ops/iterations/enterprise_initialization_route_error_01_20261210.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing worktree-scoped script and unit checks; deployed daily user journey is downstream evidence"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the diagnostic consumer contract and its non-zero unit checks before running the deployed browser journey."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Any product repair must pass exact-head integration against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a targeted daily user-journey repair; exact-head PR CI and governed deployment acceptance are the required path."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The browser consumes the exact backend navigation and Contract V2 issued for the deployed SHA."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "create_default_hydration": {
+      "target": "verify.frontend.create_default_hydration.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/createDefaults.ts",
+        "frontend/apps/web/scripts/create_default_hydration_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "enterprise_consumer_unit": {
+      "target": "verify.local.dev.enterprise_configuration.consumer.unit",
+      "inputs": [
+        "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+        "scripts/verify/local_dev_enterprise_configuration_consumer.test.mjs",
+        "scripts/verify/local_dev_enterprise_configuration_consumer.sh",
+        "make/dev.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "The action-only enterprise-initialization form has zero value-bearing fields, so create-default hydration throws before recording status or issuing default_get."
+  ],
+  "next_exact_step": "Commit and publish the exact frontend consumer repair, then merge through exact-head required CI.",
+  "id": "ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210",
+  "branch": "fix/enterprise-initialization-route-error-20261210",
+  "status": "active",
+  "goal": ".agent/goals/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210.yaml",
+  "record": "docs/ops/iterations/enterprise_initialization_route_error_01_20261210.md"
+}

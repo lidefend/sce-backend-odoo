@@ -1,0 +1,40 @@
+schema_version: 1
+goal:
+  id: ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210
+  title: Close enterprise initialization list route error
+  status: active
+  kind: governed_delivery
+  baseline_sha: 7c8ef60c1ceb567daaed2572fbf267785be616db
+  formal_product_layer: P0
+  layer_target: frontend Scene route consumption for the enterprise-initialization entry
+  module:
+    - frontend
+  standard_vs_user_specific: standard platform mechanism
+  objective: >-
+    Determine why the authorized enterprise-initialization list entry reaches a
+    generic operation error after a successful system.init and ui.contract.v2,
+    then repair the owning route or contract-consumption layer without changing
+    permissions or business data.
+  why_here: >-
+    The backend navigation and contract are delivered successfully. The
+    remaining failure is in the frontend route transition or contract page
+    consumption for the native-delegate Scene identity.
+  why_not_elsewhere:
+    - Do not change user groups, menus, ACLs, Scene records, or demo business data.
+    - Do not add a model-name or enterprise-initialization special case in the frontend.
+    - Do not weaken backend route authority or contract validation.
+  blast_radius: >-
+    Product Scene route consumption for native-delegate entries and the existing
+    enterprise-initialization configuration administrator journey.
+  acceptance:
+    - The failed browser state records its exact URL and error component identity.
+    - The owning layer is identified from evidence rather than guessed.
+    - The enterprise-initialization list opens from the real navigation for wutao.
+    - Affected non-zero frontend and contract tests pass before deployment.
+  exclusions:
+    - Database migration or reseed
+    - Permission or ACL changes
+    - Business workflow redesign
+  rollback: Revert the route or consumer repair and redeploy the previous accepted main.
+  run: .agent/runs/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210/run.json
+  record: docs/ops/iterations/enterprise_initialization_route_error_01_20261210.md
