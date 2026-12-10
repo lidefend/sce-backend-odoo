@@ -54,6 +54,64 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
+    def setUp(self) -> None:
+        closure = mock.patch.object(
+            incremental.contract_mechanism_impact,
+            'product_fact_closure_scope',
+            return_value=None,
+        )
+        closure.start()
+        self.addCleanup(closure.stop)
+
+    def test_product_fact_closure_is_the_only_selected_iteration_target(self) -> None:
+        scope = {
+            'schema': 'product-fact-closure/v1',
+            'module': 'smart_construction_core',
+            'target': 'verify.product.fact_closure.orm',
+            'selector': '*/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract',
+            'selectors': [
+                '*/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract'
+            ],
+            'test_path': 'addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py',
+            'paths': [
+                'addons/smart_construction_core/models/support/business_role.py',
+            ],
+            'evidence_obligations': [
+                'database_installation',
+                'installed_facts_to_generated_contract',
+            ],
+            'reason': 'product_fact_installation_and_contract_reconciliation',
+        }
+        paths = [
+            'addons/smart_construction_core/models/support/business_role.py',
+            'addons/smart_construction_core/tests/test_business_role.py',
+            'frontend/apps/web/src/views/ActionView.vue',
+        ]
+        with mock.patch.object(
+            incremental.contract_mechanism_impact,
+            'product_fact_closure_scope',
+            return_value=scope,
+        ):
+            self.assertEqual(
+                ['verify.product.fact_closure.orm'],
+                select_iteration_targets(paths),
+            )
+            self.assertEqual(
+                {'verify.product.fact_closure.orm'},
+                selected_iteration_targets(
+                    {
+                        'validation_baseline': {
+                            'id': 'OWNED-LOGIC-CONTRACT-V1',
+                            'path': 'config/ci/owned_logic_validation_baseline_v1.json',
+                        },
+                        'validation_inclusions': {
+                            'targets': ['verify.business_role.orm'],
+                        },
+                    },
+                    paths,
+                ),
+            )
+
     def test_validation_baseline_shares_one_channel_authority(self) -> None:
         run = {
             "validation_baseline": {
@@ -6320,7 +6378,7 @@ class InterruptedExecutionResumeTest(unittest.TestCase):
                 with mock.patch.object(
                     incremental,
                     "select_iteration_targets",
-                    side_effect=lambda paths: (
+                    side_effect=lambda paths, **kwargs: (
                         [expected_target] if path in paths else []
                     ),
                 ):
@@ -6659,7 +6717,10 @@ class RunScopedPlannerTest(unittest.TestCase):
         reused_only: bool = False,
     ) -> Path:
         fixture = self.fixture
-        affected = incremental.select_iteration_targets(changed_paths)
+        affected = incremental.select_iteration_targets(
+            changed_paths,
+            root=fixture.root,
+        )
         remote = incremental.remote_integration_targets(affected)
         targets = sorted(set(affected) - remote)
         folder = fixture.root / ".runtime/frontend-dev-validation/executions" / f"checkpoint-{head[:8]}"
@@ -7236,11 +7297,11 @@ def remote_integration_targets(targets):
         self.assertEqual(label, "[local.incremental.plan")
         self.assertEqual(
             payload["requiredLayers"],
-            ["frontend", "backend", "governance"],
+            ["backend"],
         )
         self.assertEqual(
             payload["executionLayers"],
-            ["frontend", "backend", "governance"],
+            ["backend"],
         )
 
 

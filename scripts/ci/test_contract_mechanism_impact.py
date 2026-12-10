@@ -653,7 +653,7 @@ class ContractMechanismImpactTests(unittest.TestCase):
             self.assertTrue(impact.assess([path], root=root, base=base, head=head)['mechanism_changed'])
             self.assertTrue(impact.assess([path], root=root)['mechanism_changed'])
 
-    def test_native_facts_narrow_local_and_remote_without_mechanism_regression(self):
+    def test_product_iteration_selects_only_closure_not_native_or_module_tests(self):
         from scripts.verify import frontend_dev_incremental as local
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -670,10 +670,9 @@ class ContractMechanismImpactTests(unittest.TestCase):
             file.write_text(original)
             git('add', '.'); git('commit', '-qm', 'baseline'); base = git('rev-parse', 'HEAD')
             file.write_text(original.replace('col="2"', 'col="4"'))
-            with patch.object(local, 'ROOT', root), patch.object(local, 'resolve_run', return_value=('run', {'baseline_sha': base})):
-                selected = local.select_iteration_targets([path])
-            self.assertEqual([impact.CONFIG_TARGET], selected)
-            self.assertFalse(any(p.endswith(('.module_baseline', '.orm')) and p != impact.CONFIG_TARGET for p in selected))
+            selected = local.select_iteration_targets([path], root=root)
+            self.assertEqual(['verify.product.fact_closure.orm'], selected)
+            self.assertFalse(any(p.endswith(('.module_baseline', '.orm')) and p != selected[0] for p in selected))
             git('add', '.'); git('commit', '-qm', 'layout'); head = git('rev-parse', 'HEAD')
             remote = impact.native_configuration_scope([path], root=root, base=base, head=head)
             self.assertEqual(remote, json.loads(json.dumps(remote)))
@@ -714,8 +713,10 @@ class ContractMechanismImpactTests(unittest.TestCase):
             (root / json_path).write_text('{"value": 1}')
             unresolved = impact.native_configuration_scope([json_path], root=root, base=json_base)
             self.assertIn('unresolved_fact_scope', unresolved)
-            with patch.object(local, 'ROOT', root), patch.object(local, 'resolve_run', return_value=('run', {'baseline_sha': json_base})):
-                self.assertEqual([impact.CONFIG_TARGET], local.select_iteration_targets([json_path]))
+            self.assertEqual(
+                ['verify.product.fact_closure.orm'],
+                local.select_iteration_targets([json_path], root=root),
+            )
             (root / f'addons/{impact.CONFIG_MODULE}/__manifest__.py').write_text(repr({'data': ['views/core/contract_views.xml']}))
             carrier.write_text('changed carrier\n')
             self.assertIsNone(impact.native_configuration_scope([path], root=root, base=base))

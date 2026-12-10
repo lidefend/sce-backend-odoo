@@ -13,8 +13,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 7982 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7521 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7313 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7582 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7349 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6772 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -160,7 +160,7 @@ Generated from repository source files. This report is informational during the 
 | 1207 | Python source | `addons/smart_construction_core/models/core/payment_execution.py` |
 | 1199 | JavaScript source | `scripts/verify/frontend_form_system_audit.mjs` |
 | 1198 | Python source | `scripts/verify/test_frontend_product_page_header_guard.py` |
-| 1195 | Python source | `scripts/ci/contract_mechanism_impact.py` |
+| 1197 | Python source | `scripts/ci/contract_mechanism_impact.py` |
 | 1194 | Python source | `addons/smart_core/tests/test_business_config_change_set.py` |
 | 1192 | JavaScript source | `scripts/verify/frontend_material_domain_browser.mjs` |
 | 1187 | Python source | `addons/smart_core/tests/test_business_config_surface.py` |
@@ -294,8 +294,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 7982 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7521 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7313 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7582 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7349 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6772 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |

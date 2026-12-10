@@ -106,7 +106,9 @@ def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     This scope is deliberately closure-only so callers cannot append native
     authorization regressions to a product iteration plan.
     """
-    policy = json.loads((Path(root) / POLICY).read_text(encoding='utf-8'))
+    policy = json.loads(
+        (Path(__file__).resolve().parents[2] / POLICY).read_text(encoding='utf-8')
+    )
     closure = policy.get('product_fact_closure')
     if not isinstance(closure, dict) or closure.get('schema') != 'product-fact-closure/v1':
         raise ValueError('invalid product fact closure policy')
