@@ -1,0 +1,39 @@
+schema_version: 1
+goal:
+  id: DAILY-SCENE-SURFACE-RECONCILE-01-20261210
+  title: Reconcile maintained Scene entries from XML during daily upgrade
+  status: active
+  kind: governed_delivery
+  baseline_sha: 6bfd69fa197ab781771d442617d37897b854c94e
+  formal_product_layer: P1
+  layer_target: maintained Scene composition reconciliation
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: standard product definition
+  objective: >-
+    Make the XML-owned scenario surface converge existing databases on module
+    upgrade so stale product Scene entries cannot survive after the source
+    composition changes.
+  why_here: >-
+    The maintained scenario surface and its entries are construction product
+    facts owned by smart_construction_core.
+  why_not_elsewhere:
+    - Do not add a migration that manually edits tenant rows.
+    - Do not make smart_core understand construction scenario codes.
+    - Do not weaken Scene admission or default-role closure validation.
+  blast_radius: >-
+    Existing maintained sc.product.scenario definitions and their entry sets;
+    tenant enablement, permissions and business records remain independent.
+  acceptance:
+    - Maintained scenarios and entries converge to the XML surface on every load.
+    - Stale scenario entries are removed while custom non-maintained scenarios remain untouched.
+    - The sole product fact closure gate passes with an explicit upgrade simulation.
+    - The repair merges through exact-head protected CI.
+    - Daily release resumes from duty-upgrade and completes all declared duties.
+  exclusions:
+    - Demo or practice business-data reseeding
+    - ACL, record-rule or native authorization redesign
+    - Frontend changes
+  rollback: Revert the scenario reconciliation change and resume daily release on the previous accepted main.
+  run: .agent/runs/DAILY-SCENE-SURFACE-RECONCILE-01-20261210/run.json
+  record: docs/ops/iterations/daily_scene_surface_reconcile_01_20261210.md

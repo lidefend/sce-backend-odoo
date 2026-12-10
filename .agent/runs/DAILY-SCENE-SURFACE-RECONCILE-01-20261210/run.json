@@ -1,0 +1,54 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6bfd69fa197ab781771d442617d37897b854c94e",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-SCENE-SURFACE-RECONCILE-01-20261210.yaml",
+    ".agent/runs/DAILY-SCENE-SURFACE-RECONCILE-01-20261210/run.json",
+    "addons/smart_construction_core/models/support/product_scenario.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/ops/iterations/daily_scene_surface_reconcile_01_20261210.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "worktree-scoped disposable local.test database plus exact-head remote CI and governed daily runtime"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "Prove install and upgrade reconciliation of XML-owned database facts against the final contract."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The repair changes product data-loading behavior and requires exact-head integration."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make daily.runtime.main.release resumed from duty-upgrade",
+      "reason": "The failed persistent daily upgrade is the owning runtime proof."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The backend product fact convergence must remain bound to the shared contract handoff even though this repair has no frontend source change."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {},
+  "blockers": [
+    "Daily release stopped at duty-upgrade because demo and practice retained stale accounting.foundation Scene entry account.menu_action_account_form."
+  ],
+  "next_exact_step": "Commit and merge the XML reconciliation repair, then resume daily release from duty-upgrade.",
+  "id": "DAILY-SCENE-SURFACE-RECONCILE-01-20261210",
+  "branch": "fix/daily-scene-surface-reconcile-20261210",
+  "status": "active",
+  "goal": ".agent/goals/DAILY-SCENE-SURFACE-RECONCILE-01-20261210.yaml",
+  "record": "docs/ops/iterations/daily_scene_surface_reconcile_01_20261210.md"
+}

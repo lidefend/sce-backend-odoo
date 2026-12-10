@@ -6,7 +6,7 @@ Generated from repository source files. This report is informational during the 
 
 - Scanned files: `5482`
 - Files requiring split plan: `94`
-- Files above warning threshold: `177`
+- Files above warning threshold: `178`
 
 ## Split Plan Required
 
@@ -257,6 +257,7 @@ Generated from repository source files. This report is informational during the 
 | 833 | JavaScript source | `scripts/verify/frontend_geometry_scroll_audit.mjs` |
 | 832 | Python source | `scripts/ops/production_acceptance_clone_runtime.py` |
 | 830 | Python source | `addons/smart_core/app_config_engine/services/dispatchers/nav_dispatcher.py` |
+| 829 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 828 | Python source | `scripts/verify/form_orchestration_business_usability_audit.py` |
 | 826 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
 | 825 | Python source | `scripts/verify/frontend_product_page_header_guard.py` |
