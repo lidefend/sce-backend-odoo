@@ -1100,3 +1100,11 @@
 - 必须：A Scene identity produced by P0 must be resolvable by the P0 target runtime from its own exact native reference. Resolve the stable key to one installed Action, recompute the forward key and require equality, then continue through normal Contract V2 permission checks. Never require a menu, accept client Action IDs, guess by model, or add a duplicate mapping.
 - 验证：Run verify.scene.shell_compiler.unit, verify.ui_contract.v2.revalidation.orm, and verify.product.fact_closure.orm; the latter must materialize every enterprise-initialization target Contract V2 from installed facts before deployment.
 - 来源：runtime/enterprise-initialization-main-9c0b5d4d-20261210/report.json; ui.contract.v2 SCENE_NATIVE_TARGET_INVALID for entry.smart_construction_core.action_sc_enterprise_company on main 9c0b5d4deeccdbd58c8cd42c28dc45cf50a756d6
+
+### PIT-136 — Button journey verifier must follow canonical route and declared view modes
+
+- 现象：The enterprise initialization verifier passed the first button but used the /s compatibility path and a single browser-back step; later it forced a form detail for a tree-only action and timed out.
+- 根因：The verifier stored the system.init compatibility route instead of the actual /p page route, assumed history depth from DOM clicks, and treated every row primary control as proof that the contract declared a form view.
+- 必须：Acceptance tools must record the actual canonical page URL after navigation, use bounded history attempts with a canonical-route fallback, and enter record detail only when the source contract action declares view_modes containing form. Preserve list-only actions as successful target openings with detail not_available.
+- 验证：Run verify.local.dev.enterprise_configuration.consumer.unit and the read-only deployed enterprise initialization journey; all advertised buttons must pass and tree-only actions must not wait for a form.
+- 来源：runtime/user-operation-validation/enterprise-initialization-main-35be867a-depthfix3-20261210/report.json and successful depthfix4 report on rc.98

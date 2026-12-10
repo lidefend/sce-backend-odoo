@@ -148,6 +148,7 @@
     "fix/duty-lifecycle-target-env-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-TARGET-ENV-01-20261205/run.json",
     "fix/enterprise-action-target-scene-identity-20261208": ".agent/runs/ENTERPRISE-ACTION-TARGET-SCENE-IDENTITY-02-20261208/run.json",
     "fix/enterprise-activation-entry-20261104": ".agent/runs/ENTERPRISE-INITIALIZATION-NATIVE-CONFIG-20261103/run.json",
+    "fix/enterprise-button-journey-depth-20261210": ".agent/runs/ENTERPRISE-BUTTON-JOURNEY-DEPTH-01-20261210/run.json",
     "fix/enterprise-button-scene-identity-20261208": ".agent/runs/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208/run.json",
     "fix/enterprise-center-contract-closure-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/run.json",
     "fix/enterprise-center-lifecycle-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130/run.json",
