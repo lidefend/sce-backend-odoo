@@ -10,6 +10,18 @@ MODULE = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
 SceneShellCompiler = MODULE.SceneShellCompiler
+HANDLING_PATH = (
+    Path(__file__).resolve().parents[1]
+    / "delivery"
+    / "handling_capability_authority.py"
+)
+HANDLING_SPEC = importlib.util.spec_from_file_location(
+    "handling_capability_authority_under_test",
+    HANDLING_PATH,
+)
+HANDLING = importlib.util.module_from_spec(HANDLING_SPEC)
+sys.modules[HANDLING_SPEC.name] = HANDLING
+HANDLING_SPEC.loader.exec_module(HANDLING)
 
 
 def _leaf(
@@ -436,6 +448,65 @@ class SceneShellCompilerTests(unittest.TestCase):
         self.assertEqual(node["entry_target"]["type"], "admin_surface")
         self.assertNotIn("scene_key", node)
         self.assertEqual(result.scene_shell_rows, [])
+
+
+class HandlingCapabilityAuthorityTests(unittest.TestCase):
+    def test_scene_capability_resolves_to_native_groups(self):
+        catalog = HANDLING.prepare_handling_catalog([{
+            "key": "project.quality",
+            "native_capability_group_xmlids": [
+                "demo.group_quality_read",
+                "demo.group_quality_user",
+            ],
+            "industry_capabilities": ["quality.view", "quality.rectify"],
+            "entry_scene_keys": ["entry.demo.quality_issue"],
+        }])
+        result = HANDLING.resolve_handling_capabilities(
+            catalog,
+            ["project.quality"],
+        )
+        self.assertEqual(
+            result["native_capability_group_xmlids"],
+            ["demo.group_quality_read", "demo.group_quality_user"],
+        )
+        self.assertEqual(
+            result["industry_capabilities"],
+            ["quality.rectify", "quality.view"],
+        )
+
+    def test_unselectable_and_unknown_handling_capabilities_fail_closed(self):
+        catalog = HANDLING.prepare_handling_catalog([{
+            "key": "project.public",
+            "native_capability_group_xmlids": [],
+            "industry_capabilities": [],
+            "entry_scene_keys": ["entry.demo.public"],
+        }])
+        with self.assertRaisesRegex(
+            HANDLING.HandlingCapabilityAuthorityError,
+            "WITHOUT_NATIVE_GROUPS",
+        ):
+            HANDLING.resolve_handling_capabilities(catalog, ["project.public"])
+        with self.assertRaisesRegex(
+            HANDLING.HandlingCapabilityAuthorityError,
+            "UNKNOWN",
+        ):
+            HANDLING.resolve_handling_capabilities(catalog, ["project.missing"])
+
+    def test_product_entries_require_scene_admission(self):
+        result = HANDLING.validate_handling_admission(
+            product_entry_scenes={
+                "demo.menu_a": "entry.demo.menu_a",
+                "demo.menu_b": "",
+                "demo.menu_c": "entry.demo.menu_c",
+            },
+            admitted_menu_xmlids={"demo.menu_a", "demo.orphan"},
+        )
+        self.assertEqual(result["missing_scene_identity"], ["demo.menu_b"])
+        self.assertEqual(
+            result["unadmitted_product_entries"],
+            ["demo.menu_b", "demo.menu_c"],
+        )
+        self.assertEqual(result["admitted_non_product_entries"], ["demo.orphan"])
 
 
 if __name__ == "__main__":

@@ -195,9 +195,12 @@ class TestActualPublicationConsumers(unittest.TestCase):
 
     def setUp(self):
         # Keep the raw fixture discoverable by the isolated receipt scanner.
-        source_path = SCENE_DIR.parent / "smart_construction_core/data/product_menu_source.json"
+        source_path = (
+            SCENE_DIR.parent
+            / "smart_construction_core/data/product_policy_menu_sync.xml"
+        )
         self.assertEqual(source_path, product_menu_source.SOURCE_PATH)
-        raw = json.loads(source_path.read_text())
+        raw = product_menu_source.load_raw_source()
         self.expected = {row["menu_xmlid"]: row["release_state"] for row in raw["entries"]}
         self.entries = scene_registry_content.list_scene_entries()
         gate = types.ModuleType("odoo.addons.smart_core.handlers.system_init")

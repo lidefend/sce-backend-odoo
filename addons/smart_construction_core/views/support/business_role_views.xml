@@ -31,11 +31,12 @@
             <field name="draft_company_scope_mode"/>
             <field name="draft_operation_strategy_scope"/>
         </group>
-        <field name="draft_capability_group_line_ids" string="可办理业务" invisible="draft_version_id == False">
+        <field name="draft_capability_line_ids" string="产品办理能力" invisible="draft_version_id == False">
             <tree editable="bottom">
+                <field name="capability_key" string="办理能力"/>
                 <field name="business_surface" readonly="1"/>
-                <field name="group_xmlid" string="业务能力"/>
                 <field name="capability_description" readonly="1"/>
+                <field name="industry_capabilities" readonly="1"/>
             </tree>
         </field>
         <notebook><page string="人员授权"><field name="assignment_ids"><tree create="0" edit="0" delete="0">
@@ -61,10 +62,11 @@
             <field name="operation_strategy_scope" readonly="state != 'draft'"/>
             <field name="role_pending_user_count" invisible="state != 'published'"/>
         </group>
-        <field name="capability_group_line_ids" string="可办理业务" readonly="state != 'draft'"><tree editable="bottom">
+        <field name="capability_line_ids" string="产品办理能力" readonly="state != 'draft'"><tree editable="bottom">
+            <field name="capability_key" string="办理能力"/>
             <field name="business_surface" readonly="1"/>
-            <field name="group_xmlid" string="业务能力"/>
             <field name="capability_description" readonly="1"/>
+            <field name="industry_capabilities" readonly="1"/>
         </tree></field></sheet></form></field>
     </record>
     <record id="view_user_role_assignment_tree" model="ir.ui.view">

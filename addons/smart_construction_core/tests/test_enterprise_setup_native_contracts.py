@@ -46,7 +46,7 @@ def _access_rows():
 
 
 class TestEnterpriseSetupNativeContracts(unittest.TestCase):
-    def test_product_identity_declaration_matches_formal_role_catalog(self):
+    def test_product_identity_declaration_has_one_xml_source(self):
         formal = json.loads(
             (CORE_DIR / "data/formal_business_product_menu_policy_v1.json").read_text(
                 encoding="utf-8"
@@ -56,23 +56,15 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         sync_value = root.find(
             ".//function[@name='sync_construction_menu_product_policies']/value"
         )
-        identity_value = root.find(
-            ".//function[@name='initialize_identity_declarations']/value"
-        )
         self.assertIsNotNone(sync_value)
-        self.assertIsNotNone(identity_value)
-        sync_contract = ast.literal_eval(sync_value.get("eval"))
-        declarations = ast.literal_eval(identity_value.get("eval"))
+        source = ast.literal_eval(sync_value.get("eval"))
         self.assertEqual(
-            sync_contract["payload"]["role_catalog"],
+            source["product_policy_profiles"]["role_catalog"],
             formal["role_catalog"],
         )
-        for product_key in ("construction.standard", "construction.preview"):
-            with self.subTest(product_key=product_key):
-                self.assertEqual(
-                    declarations[product_key]["role_catalog"],
-                    formal["role_catalog"],
-                )
+        self.assertIsNone(
+            root.find(".//function[@name='initialize_identity_declarations']")
+        )
 
     def test_formal_business_roles_have_explicit_assignment_declarations(self):
         roles = _root("security/sc_role_groups.xml").findall(".//record")
@@ -131,11 +123,20 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         import ast
         module = runpy.run_path(str(CORE_DIR / 'services/product_menu_source.py'))
         facts = module['native_facts']()
-        declaration = ast.literal_eval(_root('data/product_policy_menu_sync.xml').find('.//value').get('eval'))
-        declared = {menu['menu_xmlid']
-                    for group in declaration['products']['construction.standard']['menu_groups']
-                    if group.get('center_key') == 'construction.center.product_configuration'
-                    for menu in group['menus']}
+        source = ast.literal_eval(
+            _root('data/product_policy_menu_sync.xml').find('.//value').get('eval')
+        )
+        _contract, declaration = module['project'](
+            module['resolve_native_source'](source, facts)
+        )
+        declared = {
+            menu['menu_xmlid']
+            for product in declaration['products']
+            if product.get('product_key') == 'construction.standard'
+            for group in product.get('menu_groups') or []
+            if group.get('center_key') == 'construction.center.product_configuration'
+            for menu in group.get('menus') or []
+        }
         root = 'smart_construction_core.menu_sc_business_config_center'
         actual = set()
         for xmlid, fact in facts.items():

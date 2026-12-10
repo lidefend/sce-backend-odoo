@@ -1,0 +1,46 @@
+schema_version: 1
+goal:
+  id: SCENE-HANDLING-CAPABILITY-ADMISSION-01-20261210
+  title: Lock XML product facts and Scene handling-capability admission
+  status: active
+  kind: governed_delivery
+  baseline_sha: 180aba4140aaf2e25790c943eae2aef3cadafdda
+  formal_product_layer: P1
+  layer_target: construction product facts, Scene admission and enterprise role composition
+  module:
+    - smart_construction_core
+    - smart_construction_scene
+  standard_vs_user_specific: standard product capability composition
+  objective: >-
+    Treat Odoo XML as the only maintained product fact input, give every
+    product entry a stable Scene identity, and authorize enterprise roles
+    through product handling capabilities that expand into native groups.
+  why_here: >-
+    The construction product owns its standard facts and Scene composition,
+    while Odoo remains the atomic-capability discovery and execution authority.
+  why_not_elsewhere:
+    - Do not add a second atomic-capability registry.
+    - Do not let JSON seed or migrate product facts.
+    - Do not reimplement ACL, record-rule or action execution.
+    - Do not treat menu aliases as product handling capabilities.
+  blast_radius: >-
+    Product policy XML loading, generated JSON artifacts, scenario admission,
+    enterprise role versions and product handling capability expansion.
+  acceptance:
+    - All 142 product entries have unique stable Scene identities.
+    - Every product entry is admitted by a maintained product scenario.
+    - Enterprise role versions select product handling capabilities and expand to native groups.
+    - JSON files are generated from XML and are never migration/runtime inputs.
+    - XML product facts install and installed database facts match the final generated contract item by item.
+    - Any backend plan that adds Odoo native authorization mechanisms or another ORM selector fails closed before execution.
+    - The exact-head required remote checks pass before merge.
+  exclusions:
+    - New atomic-capability discovery engine
+    - Native ACL/action/menu execution rewrite
+    - Verification of Odoo atomic capability discovery, group inheritance, has_group, ACL, Record Rule or native execution
+    - User group assignment, revocation, concurrency and browser permission matrices
+    - Demo business-data migration or reseeding
+    - Frontend semantic inference
+  rollback: Revert the product-fact XML/Scene-admission change and regenerate the JSON artifacts.
+  run: .agent/runs/SCENE-HANDLING-CAPABILITY-ADMISSION-01-20261210/run.json
+  record: docs/ops/iterations/scene_handling_capability_admission_01_20261210.md

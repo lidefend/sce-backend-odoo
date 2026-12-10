@@ -45,8 +45,11 @@ class TestNativeViewFrontendClosure(TransactionCase):
         cls.handler_class = UiContractV2Handler
 
     def _product_action_modes(self):
-        source_path = Path(__file__).resolve().parents[1] / "data" / "product_menu_source.json"
-        payload = json.loads(source_path.read_text(encoding="utf-8"))
+        from odoo.addons.smart_construction_core.services.product_menu_source import (
+            load_raw_source,
+        )
+
+        payload = load_raw_source()
         actions_by_mode = defaultdict(dict)
         for row in payload["entries"]:
             menu = self.env.ref(row["menu_xmlid"], raise_if_not_found=False)

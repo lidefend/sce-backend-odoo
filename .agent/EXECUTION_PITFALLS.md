@@ -1084,3 +1084,11 @@
 - 必须：When a product route converges, update every independent architecture verifier in the same owning change and add positive and negative tests against the current unique ingress. Do not restore retired routes to satisfy a stale guard.
 - 验证：verify.unified_page_contract.v2.web_architecture must run non-zero cases proving /p/:sceneKey plus both ContractPageRoute render kinds pass and legacy route/ContractFormRoute ingress fails; verify.frontend.contract_route.guard, guard inventory and path ownership must pass; rerun the locally executable release long chain and exact-main release after merge.
 - 来源：GitHub run 48312884629 professional_quality_checks job 148334668919; scripts/verify/web_contract_v2_frontend_architecture_guard.py; frontend/apps/web/src/router/index.ts
+
+### PIT-134 — Product iteration must not verify Odoo native authorization mechanisms
+
+- 现象：Exact PR #1194 backend_suite(0) expanded TestBusinessRole into native group inheritance, has_group, ACL, revocation and scheduling cases; the broad rerun had to be cancelled.
+- 根因：A changed product test/audit was allowed to emit class-level ORM selectors after the product fact closure proof was already available, so unrelated Odoo native behavior entered the remote iteration.
+- 必须：For construction product iterations, select only TestScenarioDirectInitialization.test_installed_database_facts_match_contract; any additional ORM selector or class-level Odoo native authorization regression must fail closed before execution.
+- 验证：PYTHONPATH=scripts/ci python3 -m unittest scripts.ci.test_contract_mechanism_impact scripts.ci.test_backend_suite_plan (118 tests), exact backend plan inspection, and make verify.product.fact_closure.orm.
+- 来源：GitHub Actions run 48460668369 backend_suite(0) at 0fe803bde; current product fact closure gate in AGENTS.md and config/ci/contract_mechanism_impact_v1.json

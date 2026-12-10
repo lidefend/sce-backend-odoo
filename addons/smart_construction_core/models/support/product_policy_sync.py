@@ -3,7 +3,6 @@
 import hashlib
 import json
 from copy import deepcopy
-from pathlib import Path
 
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
@@ -18,7 +17,6 @@ from odoo.addons.smart_construction_core.services.locked_menu_policy_contract im
     assert_policy_matches_locked_contract,
     canonical_group_label,
     declared_scene_entry_key,
-    load_locked_menu_policy_contract,
 )
 from odoo.addons.smart_construction_core.services.product_capability_admission import (
     merge_admitted_menu_entry,
@@ -28,6 +26,23 @@ from odoo.addons.smart_construction_core.services.product_capability_admission i
 
 def _text(value):
     return str(value or "").strip()
+
+
+def _load_xml_product_publication():
+    """Project the canonical XML facts into the runtime publication shape."""
+    from odoo.addons.smart_construction_core.services.product_menu_source import (
+        load_raw_source,
+        project,
+        resolve_native_source,
+    )
+
+    _, publication = project(resolve_native_source(load_raw_source()))
+    publication["products"] = {
+        row["product_key"]: row
+        for row in publication.get("products") or []
+        if isinstance(row, dict) and _text(row.get("product_key"))
+    }
+    return publication
 
 
 class ScProductPolicy(models.Model):
@@ -41,73 +56,6 @@ class ScProductPolicy(models.Model):
         payload.update(role_catalog=self.role_catalog or {}, role_surface=self.role_surface or {})
         return payload
 
-    @api.model
-    def initialize_identity_declarations(self, declarations):
-        params = self.env['ir.config_parameter'].sudo()
-        marker = 'smart_construction_core.identity_declarations.v1'
-        if params.get_param(marker):
-            return
-        module = self.env['ir.module.module'].sudo().search([('name', '=', 'smart_construction_core')], limit=1)
-        if module.state not in ('to install', 'installing'):
-            raise ValidationError('Existing installations require explicit identity fact migration.')
-        for key, values in declarations.items():
-            record = self.sudo().search([('product_key', '=', key)])
-            if len(record) != 1:
-                raise ValidationError('Missing product policy for identity declarations: ' + key)
-            record.write(values)
-        params.set_param(marker, '1')
-        self.env.registry.clear_cache()
-
-    @api.model
-    def migrate_identity_declarations_from_contract(self):
-        """Refresh product identity declarations on an existing installation.
-
-        Fresh installs materialize these values through
-        ``initialize_identity_declarations``. Existing installations carry the
-        marker and therefore intentionally skip that installation-only entry.
-        Product upgrades still need the shipped role catalog and role surface
-        before default roles are imported, otherwise newly-native capability
-        groups and the database role catalog disagree.
-        """
-        contract_path = (
-            Path(__file__).resolve().parents[2]
-            / "data"
-            / "formal_business_product_menu_policy_v1.json"
-        )
-        contract = json.loads(contract_path.read_text(encoding="utf-8"))
-        role_catalog = contract.get("role_catalog")
-        if not isinstance(role_catalog, dict) or not role_catalog.get("default_roles"):
-            raise ValidationError("PRODUCT_IDENTITY_ROLE_CATALOG_MISSING")
-        surfaces = {
-            _text(product.get("product_key")): product.get("role_surface")
-            for product in contract.get("products") or []
-            if isinstance(product, dict) and _text(product.get("product_key"))
-        }
-        Policy = self.sudo().with_context(active_test=False)
-        migrated = {}
-        for product_key in ("construction.standard", "construction.preview"):
-            role_surface = surfaces.get(product_key)
-            if not isinstance(role_surface, dict) or not role_surface.get("roles"):
-                raise ValidationError(
-                    "PRODUCT_IDENTITY_ROLE_SURFACE_MISSING: %s" % product_key
-                )
-            record = Policy.search([("product_key", "=", product_key)])
-            if len(record) != 1:
-                raise ValidationError(
-                    "PRODUCT_POLICY_IDENTITY_TARGET_INVALID: %s" % product_key
-                )
-            record.write({
-                "role_catalog": deepcopy(role_catalog),
-                "role_surface": deepcopy(role_surface),
-            })
-            migrated[product_key] = {
-                "role_count": len(role_catalog["default_roles"]),
-                "role_surface_count": len(role_surface["roles"]),
-            }
-        self.env.registry.clear_cache()
-        return migrated
-
-
     def _normalize_locked_menu_row(self, product_key, menu):
         row = dict(menu)
         menu_xmlid = _text(row.get("menu_xmlid") or row.get("page_key") or row.get("menu_key"))
@@ -115,8 +63,11 @@ class ScProductPolicy(models.Model):
         # the native menu anchor plus the declared scene, and it is authorized
         # by the same (menu_id, action_id=0) pair as any other entry. It is
         # never routed through an action-only target.
-        scene_key = declared_scene_entry_key(row)
-        action_xmlid = "" if scene_key else (
+        actionless_scene_key = declared_scene_entry_key(row)
+        scene_key = actionless_scene_key or _text(
+            row.get("scene_key") or row.get("target_scene_key")
+        )
+        action_xmlid = "" if actionless_scene_key else (
             _text(row.get("action_xmlid")) or FORMAL_ACTION_ONLY_MENU_TARGETS.get(menu_xmlid, "")
         )
         if FORMAL_BUSINESS_DECISION_REQUIRED_TARGETS.get(menu_xmlid) == action_xmlid:
@@ -125,7 +76,7 @@ class ScProductPolicy(models.Model):
                 f"{product_key} unresolved disposition {menu_xmlid} -> {action_xmlid}",
             )
         menu_rec = self.env.ref(menu_xmlid, raise_if_not_found=False) if menu_xmlid else False
-        if scene_key:
+        if actionless_scene_key:
             if not menu_rec:
                 raise LockedMenuPolicyContractError(
                     "LOCKED_MENU_BASELINE_NORMALIZATION_MISMATCH",
@@ -145,7 +96,7 @@ class ScProductPolicy(models.Model):
             raise LockedMenuPolicyContractError(
                 "LOCKED_MENU_NATIVE_FACT_MISMATCH", f"published native menu is inactive: {menu_xmlid}"
             )
-        if not action and not scene_key:
+        if not action and not actionless_scene_key:
             raise LockedMenuPolicyContractError(
                 "LOCKED_MENU_BASELINE_NORMALIZATION_MISMATCH",
                 f"{product_key} unresolved action {action_xmlid or menu_xmlid}",
@@ -165,7 +116,7 @@ class ScProductPolicy(models.Model):
                 "LOCKED_MENU_BASELINE_NORMALIZATION_MISMATCH",
                 f"{product_key} action model mismatch {menu_xmlid}",
             )
-        if scene_key:
+        if actionless_scene_key:
             # Actionless scene entries keep the native menu as their
             # authorization carrier; the route is derived later.
             res_model = ""
@@ -206,7 +157,7 @@ class ScProductPolicy(models.Model):
         ], limit=1)
         if not rec:
             return {"policy": self.browse(), "added": [], "skipped": sorted(targets)}
-        contract = load_locked_menu_policy_contract()
+        contract = _load_xml_product_publication()
         product = contract["products"].get(product_key)
         if not isinstance(product, dict):
             raise LockedMenuPolicyContractError("LOCKED_MENU_BASELINE_PRODUCT_MISMATCH", product_key)
@@ -316,7 +267,7 @@ class ScProductPolicy(models.Model):
     def reconcile_locked_formal_menu_surface(self, product_key, *, version):
         """Converge every shipped formal menu row into one policy release delta."""
         product_key = _text(product_key)
-        contract = load_locked_menu_policy_contract()
+        contract = _load_xml_product_publication()
         product = contract["products"].get(product_key)
         if not isinstance(product, dict):
             raise LockedMenuPolicyContractError(
@@ -614,31 +565,8 @@ class ScProductPolicy(models.Model):
         }
 
     @api.model
-    def synchronize_locked_formal_menu_policy(
-        self,
-        product_key,
-        *,
-        baseline_path=None,
-        checksum_path=None,
-        installation_contract=None,
-    ):
-        """Converge one formal construction policy without catalog fallback."""
+    def _policy_values_from_product(self, product_key, product):
         product_key = _text(product_key)
-        rec = self.sudo().with_context(active_test=False).search([("product_key", "=", product_key)], limit=1)
-        if rec:
-            # An existing record, including an archived/empty one, is maintained
-            # authority. Seed files are not a prerequisite for using it.
-            return {"policy": rec, "contract": None, "changed": False, "match": None}
-        if installation_contract is not None:
-            contract = installation_contract
-        elif baseline_path is not None:
-            contract = load_locked_menu_policy_contract(baseline_path=baseline_path, checksum_path=checksum_path)
-        else:
-            raise ValidationError('New product installation requires explicit XML declarations.')
-        product = contract["products"].get(product_key)
-        if not isinstance(product, dict):
-            raise LockedMenuPolicyContractError("LOCKED_MENU_BASELINE_PRODUCT_MISMATCH", product_key)
-
         menu_groups = []
         for group in product.get("menu_groups") or []:
             legacy_label = _text(group.get("group_label") or group.get("label") or group.get("title"))
@@ -660,8 +588,7 @@ class ScProductPolicy(models.Model):
             menu_groups.append(next_group)
 
         capabilities = self._capabilities_from_user_confirmed_menu_groups(menu_groups)
-
-        values = {
+        return {
             "active": True,
             "product_key": product_key,
             "base_product_key": _text(product.get("base_product_key")) or "construction",
@@ -677,6 +604,30 @@ class ScProductPolicy(models.Model):
             "capabilities": capabilities,
             "note": "projected from P1 native product facts; release state is tracked separately",
         }
+
+    @api.model
+    def synchronize_locked_formal_menu_policy(
+        self,
+        product_key,
+        *,
+        installation_contract=None,
+    ):
+        """Converge one formal construction policy without catalog fallback."""
+        product_key = _text(product_key)
+        rec = self.sudo().with_context(active_test=False).search([("product_key", "=", product_key)], limit=1)
+        if rec:
+            # An existing record is converged by sync_construction_menu_product_policies
+            # from the same XML facts; this low-level create seam is idempotent.
+            return {"policy": rec, "contract": None, "changed": False, "match": None}
+        if installation_contract is not None:
+            contract = installation_contract
+        else:
+            contract = _load_xml_product_publication()
+        product = contract["products"].get(product_key)
+        if not isinstance(product, dict):
+            raise LockedMenuPolicyContractError("LOCKED_MENU_BASELINE_PRODUCT_MISMATCH", product_key)
+
+        values = self._policy_values_from_product(product_key, product)
         rec = self.sudo().create(values)
         match = assert_policy_matches_locked_contract(contract, product_key, rec.menu_groups)
         return {
@@ -687,10 +638,84 @@ class ScProductPolicy(models.Model):
         }
 
     @api.model
-    def sync_construction_menu_product_policies(self, contract=None):
+    def sync_construction_menu_product_policies(self, source=None):
+        """Materialize product policies from the XML-owned fact source.
+
+        Odoo first loads ``product_policy_menu_sync.xml`` and passes its fact
+        payload here. No-argument callers load the same XML fact payload. JSON
+        artifacts are never inputs.
+        """
         self._ensure_formal_product_navigation_runtime_params()
+        from odoo.addons.smart_construction_core.services.product_menu_source import (
+            load_raw_source,
+            project,
+            resolve_native_source,
+        )
+        if source is None:
+            source = load_raw_source()
+        if not isinstance(source, dict):
+            raise ValidationError("Construction product facts require an XML source object.")
+        try:
+            _, publication = project(resolve_native_source(source))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValidationError("Construction product fact source is invalid: %s" % exc) from exc
+        contract = dict(publication)
+        contract["products"] = {
+            row["product_key"]: row
+            for row in publication.get("products") or []
+            if isinstance(row, dict) and _text(row.get("product_key"))
+        }
+        role_catalog = publication.get("role_catalog")
+        if not isinstance(role_catalog, dict) or not role_catalog.get("default_roles"):
+            raise ValidationError("Construction product fact source has no default role catalog.")
         for product_key in ("construction.standard", "construction.preview"):
-            self.synchronize_locked_formal_menu_policy(product_key, installation_contract=contract)
+            product = next(
+                (
+                    row
+                    for row in publication.get("products") or []
+                    if row.get("product_key") == product_key
+                ),
+                None,
+            )
+            if not isinstance(product, dict):
+                raise ValidationError(
+                    "Construction product fact source is missing %s." % product_key
+                )
+            role_surface = product.get("role_surface")
+            if not isinstance(role_surface, dict) or not role_surface.get("roles"):
+                raise ValidationError(
+                    "Construction product fact source has no role surface for %s."
+                    % product_key
+                )
+            record = self.sudo().with_context(active_test=False).search(
+                [("product_key", "=", product_key)],
+                limit=1,
+            )
+            if not record:
+                self.synchronize_locked_formal_menu_policy(
+                    product_key,
+                    installation_contract=contract,
+                )
+                record = self.sudo().with_context(active_test=False).search(
+                    [("product_key", "=", product_key)],
+                    limit=1,
+                )
+            if not record:
+                raise ValidationError(
+                    "Construction product policy was not materialized: %s" % product_key
+                )
+            desired = self._policy_values_from_product(product_key, product)
+            desired.update(
+                role_catalog=deepcopy(role_catalog),
+                role_surface=deepcopy(role_surface),
+            )
+            changed = {
+                field_name: value
+                for field_name, value in desired.items()
+                if record[field_name] != value
+            }
+            if changed:
+                record.write(changed)
         return True
 
     @api.model
@@ -844,7 +869,7 @@ class ScProductPolicy(models.Model):
         are already released or hidden, and unrelated operator edits, remain
         untouched.
         """
-        contract = load_locked_menu_policy_contract()
+        contract = _load_xml_product_publication()
         standard = contract["products"].get("construction.standard")
         if not isinstance(standard, dict):
             raise LockedMenuPolicyContractError(
@@ -1010,7 +1035,7 @@ class ScProductPolicy(models.Model):
     @api.model
     def validate_preview_entry_promotion(self, result, previous=None):
         """Validate only the identities changed by this migration pass."""
-        contract = load_locked_menu_policy_contract()
+        contract = _load_xml_product_publication()
         changed_by_product = result.get("changed_entry_xmlids") or {}
         summary = {}
         failures = []

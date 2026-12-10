@@ -961,6 +961,34 @@ class TestBusinessRole(BusinessTransactionCase):
             self.assertEqual(user.sc_group_authority_state, before)
             self.assertEqual(self._assignment(role, self._subject('new_version_user')).version_id, v2)
 
+    def test_custom_role_selects_published_product_handling_capability(self):
+        from ..services.handling_capability_catalog import (
+            handling_capability_catalog,
+        )
+
+        handling = handling_capability_catalog(self.env)
+        self.assertTrue(handling)
+        selected = handling[0]
+        role = self._role()
+        version = self.env['sc.business.role.version'].with_user(self.admin).create({
+            'role_id': role.id,
+            'capability_line_ids': [
+                (0, 0, {'capability_key': selected['key']}),
+            ],
+        })
+        version.action_publish()
+        snapshot = version.sudo().authority_snapshot
+        self.assertEqual(snapshot['handling_capability_keys'], [selected['key']])
+        self.assertEqual(
+            snapshot['industry_capabilities'],
+            selected['industry_capabilities'],
+        )
+        self.assertEqual(
+            sorted(snapshot['capability_group_xmlids']),
+            sorted(selected['native_capability_group_xmlids']),
+        )
+        self.assertEqual(version.capability_line_ids.mapped('capability_key'), [selected['key']])
+
     def test_default_role_adjustment_updates_assigned_users(self):
         self.env['sc.business.role'].import_product_default_roles(
             company_ids=[self.company.id],
@@ -978,16 +1006,24 @@ class TestBusinessRole(BusinessTransactionCase):
         configured = role.draft_version_id
         self.assertEqual(action['res_model'], role._name)
         self.assertEqual(action['res_id'], role.id)
-        self.assertTrue(configured.capability_group_line_ids)
+        self.assertTrue(configured.capability_line_ids)
+        from ..services.handling_capability_catalog import (
+            handling_capability_catalog,
+        )
+
+        finance_handling = next(
+            row
+            for row in handling_capability_catalog(self.env)
+            if 'finance.view' in row['industry_capabilities']
+        )
         self.assertIn(
             'smart_construction_core.group_sc_role_project_user',
             configured.sudo().base_group_xmlids,
         )
         configured.with_user(self.admin).write({
-            'capability_group_line_ids': [
-                (0, 0, {
-                    'group_xmlid': 'smart_construction_core.group_sc_cap_finance_read',
-                }),
+            'capability_line_ids': [
+                (5, 0, 0),
+                (0, 0, {'capability_key': finance_handling['key']}),
             ],
         })
         configured.action_publish()

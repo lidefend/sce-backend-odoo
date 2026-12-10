@@ -27,6 +27,7 @@ CONFIG_MODULE = 'smart_construction_core'
 CONFIG_TEST_PATH = f'addons/{CONFIG_MODULE}/tests/test_configuration_fact_validity.py'
 CONFIG_TEST_CLASS = 'TestConfigurationFactValidity'
 CONFIG_TARGET = 'verify.configuration.fact_validity.orm'
+PRODUCT_FACT_CLOSURE_REASON = 'product_fact_installation_and_contract_reconciliation'
 RELATIONAL_FIELDS = {"Many2one", "One2many", "Many2many"}
 FIELD_CONTRACT_TYPES = {
     "Binary": "binary",
@@ -95,6 +96,88 @@ FIELD_POSITIONAL_ARGS = {
     "Selection": {0: "selection", 1: "string"},
     "Text": {0: "string"},
 }
+
+
+def product_fact_closure_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
+    """Return the sole product-iteration proof when a product path changed.
+
+    Odoo owns native authorization and execution behavior. The repository owns
+    product fact installation and its generated-contract reconciliation only.
+    This scope is deliberately closure-only so callers cannot append native
+    authorization regressions to a product iteration plan.
+    """
+    policy = json.loads(
+        (Path(__file__).resolve().parents[2] / POLICY).read_text(encoding='utf-8')
+    )
+    closure = policy.get('product_fact_closure')
+    if not isinstance(closure, dict) or closure.get('schema') != 'product-fact-closure/v1':
+        raise ValueError('invalid product fact closure policy')
+    module = closure.get('module')
+    target = closure.get('target')
+    selector = closure.get('selector')
+    test_path = closure.get('test_path')
+    obligations = closure.get('evidence_obligations')
+    patterns = closure.get('trigger_patterns')
+    forbidden = closure.get('forbidden_native_validation')
+    if (
+        module != CONFIG_MODULE
+        or target != 'verify.product.fact_closure.orm'
+        or not isinstance(selector, str)
+        or not selector.startswith(f'*/{module}:')
+        or test_path != f'addons/{module}/tests/test_scenario_direct_entry_initialization.py'
+        or obligations != ['database_installation', 'installed_facts_to_generated_contract']
+        or not isinstance(patterns, list)
+        or not patterns
+        or not all(isinstance(pattern, str) and pattern for pattern in patterns)
+        or not isinstance(forbidden, list)
+        or 'TestBusinessRole class execution' not in forbidden
+    ):
+        raise ValueError('invalid product fact closure policy')
+    def installed_module_path(path):
+        parts = PurePosixPath(path).parts
+        return (
+            len(parts) >= 3
+            and parts[0] in ('addons', 'demo_addons', 'customer_addons')
+            and (Path(root) / parts[0] / parts[1] / '__manifest__.py').is_file()
+        )
+
+    selected = sorted({
+        path for path in paths
+        if isinstance(path, str)
+        and _matches(path, patterns)
+        and installed_module_path(path)
+    })
+    if not selected:
+        return None
+    return {
+        'schema': closure['schema'],
+        'module': module,
+        'target': target,
+        'selector': selector,
+        'selectors': [selector],
+        'test_path': test_path,
+        'paths': selected,
+        'base': base,
+        'head': head,
+        'evidence_obligations': obligations,
+        'forbidden_native_validation': forbidden,
+        'reason': PRODUCT_FACT_CLOSURE_REASON,
+    }
+
+
+def assert_product_fact_closure_selectors(scope, selectors):
+    """Fail closed when a product iteration selects anything except its proof."""
+    if not isinstance(scope, dict) or scope.get('schema') != 'product-fact-closure/v1':
+        raise ValueError('product fact closure scope is required')
+    expected = scope.get('selector')
+    if not isinstance(expected, str) or not expected:
+        raise ValueError('product fact closure selector is required')
+    actual = sorted(set(selectors or []))
+    if actual != [expected]:
+        raise ValueError(
+            'Odoo native or unrelated validation is forbidden in product iteration: '
+            + ', '.join(actual or ['<none>'])
+        )
 
 
 def _without_field_declarations(tree):
@@ -709,8 +792,8 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             if source(carrier, base) != source(carrier, head):
                 return None
             allowed = {
-                'sc.product.scenario': {'initialize_navigation_entry_exemptions', 'import_scenario_product_surface', 'initialize_external_navigation_centers'},
-                'sc.product.policy': {'sync_construction_menu_product_policies', 'protect_product_menu_records', 'initialize_identity_declarations'},
+                'sc.product.scenario': {'initialize_navigation_entry_exemptions', 'import_scenario_product_surface', 'initialize_external_navigation_centers', 'validate_handling_admission'},
+                'sc.product.policy': {'sync_construction_menu_product_policies', 'protect_product_menu_records'},
             }
             for path in product:
                 tree = ElementTree.fromstring(source(path, head))

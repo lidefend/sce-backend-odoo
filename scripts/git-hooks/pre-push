@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "${SCE_GOVERNED_PUSH:-0}" != "1" ]]; then
+  cat >&2 <<'EOF'
+[DENY] Direct git push is disabled for this repository.
+Use the governed entrypoint:
+  make pr.push EXPECTED_HEAD=<full-40-character-sha> PR_PUBLISH_MODE=review
+or:
+  make pr.push EXPECTED_HEAD=<full-40-character-sha> PR_PUBLISH_MODE=merge
+EOF
+  exit 1
+fi

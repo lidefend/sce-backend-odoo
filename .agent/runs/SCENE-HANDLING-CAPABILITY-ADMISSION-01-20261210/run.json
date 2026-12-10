@@ -1,0 +1,120 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "180aba4140aaf2e25790c943eae2aef3cadafdda",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-IDENTITY-MIGRATION-SQL-01-20261210.yaml",
+    ".agent/goals/SCENE-HANDLING-CAPABILITY-ADMISSION-01-20261210.yaml",
+    ".agent/runs/DAILY-IDENTITY-MIGRATION-SQL-01-20261210/run.json",
+    ".agent/runs/SCENE-HANDLING-CAPABILITY-ADMISSION-01-20261210/run.json",
+    "AGENTS.md",
+    "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
+    "addons/smart_core/delivery/handling_capability_authority.py",
+    "addons/smart_core/delivery/scene_identity.py",
+    "addons/smart_core/delivery/scene_shell_compiler.py",
+    "addons/smart_core/tests/test_scene_shell_compiler.py",
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_scenario_seed.xml",
+    "addons/smart_construction_core/migrations/17.0.0.191/pre-migrate.py",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/product_policy_sync.py",
+    "addons/smart_construction_core/models/support/product_scenario.py",
+    "addons/smart_construction_core/services/__init__.py",
+    "addons/smart_construction_core/services/handling_capability_catalog.py",
+    "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+    "addons/smart_construction_core/services/product_menu_source.py",
+    "addons/smart_construction_core/services/product_default_roles.py",
+    "addons/smart_construction_core/tests/test_business_category_retirement_facts.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    "addons/smart_construction_core/tests/test_native_view_frontend_closure.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "docs/ops/iterations/daily_identity_migration_sql_01_20261210.md",
+    "docs/ops/iterations/scene_handling_capability_admission_01_20261210.md",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "config/ci/contract_mechanism_impact_v1.json",
+    "config/ci/path_ownership_v1.json",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/test_backend_suite_plan.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/ops/formal_product_menu_policy_restore.py",
+    "scripts/ops/promote_product_ten_center_policy.py",
+    "scripts/ops/git_safe_push.sh",
+    "scripts/git-hooks/pre-push",
+    "scripts/ops/test_promote_product_ten_center_policy.py",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/product_native_menu_inventory.py",
+    "scripts/verify/scene_fact_data_boundary_guard.py",
+    "scripts/verify/system_permission_role_inventory.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/workflow_action_semantics_completeness_guard.py"
+    ,"make/ci.mk"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "worktree-scoped disposable local.test database and exact-head remote PR lanes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm and product fact closure selector unit tests",
+      "reason": "Prove XML product installation and installed database facts to final generated contract only."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI with product fact closure-only backend selectors",
+      "reason": "Block any backend plan that expands beyond the sole product fact closure proof or selects Odoo native authorization mechanisms."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "daily.runtime.main.release from exact merged main",
+      "reason": "The real daily databases prove XML product facts install/upgrade and installed facts match the final generated contract."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Product handling capabilities alter backend authorization and generated contract inputs."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure_orm": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "AGENTS.md",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "make/ci.mk",
+        "scripts/ci/backend_suite_plan.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_backend_suite_plan.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1796874287801528654/receipt.json"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the closure-only validation guard, generate the exact backend plan, push, and rerun exact-head required CI.",
+  "id": "SCENE-HANDLING-CAPABILITY-ADMISSION-01-20261210",
+  "branch": "fix/daily-identity-migration-sql-20261210",
+  "status": "active",
+  "goal": ".agent/goals/SCENE-HANDLING-CAPABILITY-ADMISSION-01-20261210.yaml",
+  "record": "docs/ops/iterations/scene_handling_capability_admission_01_20261210.md"
+}

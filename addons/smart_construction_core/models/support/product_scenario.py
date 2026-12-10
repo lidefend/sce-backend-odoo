@@ -228,6 +228,75 @@ class ScProductScenario(models.Model):
                 menu.sudo().sc_product_center_id = center
         Param.set_param(EXTERNAL_CENTER_SEED_KEY, "1")
 
+    @api.model
+    def validate_handling_admission(self):
+        """Require every product entry to be admitted through a Scene.
+
+        Odoo remains responsible for atomic-capability discovery. This gate
+        verifies only the project-owned admission step: a published product
+        entry must have a stable Scene identity and must occur in a maintained
+        product scenario before it can be authorized as a handling capability.
+        """
+        from ...services.handling_capability_catalog import (
+            handling_capability_catalog,
+        )
+        from odoo.addons.smart_core.delivery.handling_capability_authority import (
+            validate_handling_admission,
+        )
+
+        policy = self.env["sc.product.policy"].sudo().search(
+            [("product_key", "=", "construction.standard"), ("active", "=", True)],
+            limit=1,
+        )
+        product_entries = {}
+        for group in policy.menu_groups or []:
+            for menu in group.get("menus") or []:
+                menu_xmlid = str(menu.get("menu_xmlid") or "").strip()
+                scene_key = str(
+                    menu.get("scene_key") or menu.get("target_scene_key") or ""
+                ).strip()
+                if menu_xmlid:
+                    product_entries[menu_xmlid] = scene_key
+        admitted_menus = {
+            entry.menu_xmlid
+            for entry in self.env["sc.product.scenario.entry"].sudo().search([])
+            if entry.menu_xmlid
+        }
+        handling_rows = handling_capability_catalog(self.env)
+        unauthorized = sorted(
+            row["key"]
+            for row in handling_rows
+            if not row.get("industry_capabilities")
+            or not row.get("native_capability_group_xmlids")
+        )
+        admission = validate_handling_admission(
+            product_entry_scenes=product_entries,
+            admitted_menu_xmlids=admitted_menus,
+        )
+        errors = {
+            "missing_scene_identity": admission["missing_scene_identity"],
+            "unadmitted_product_entries": admission[
+                "unadmitted_product_entries"
+            ],
+            "admitted_non_product_entries": admission[
+                "admitted_non_product_entries"
+            ],
+            "duplicate_scene_identity": admission["duplicate_scene_identity"],
+            "handling_without_industry_capability": unauthorized,
+        }
+        failures = {key: value for key, value in errors.items() if value}
+        if failures:
+            raise ValidationError(
+                "SCENE_HANDLING_ADMISSION_INVALID:"
+                + ",".join(sorted(failures))
+            )
+        return {
+            "status": "ok",
+            "product_entry_count": admission["product_entry_count"],
+            "admitted_entry_count": admission["admitted_entry_count"],
+            "handling_capability_count": len(handling_rows),
+        }
+
 
 class IrUiMenu(models.Model):
     _inherit = "ir.ui.menu"

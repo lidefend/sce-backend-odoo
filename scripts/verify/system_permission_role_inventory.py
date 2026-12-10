@@ -178,8 +178,13 @@ def write_inventory(root):
 
 def inventory(root):
     groups, issues, inputs = load_groups(root)
-    policy = root / 'addons' / MODULE / 'data/formal_business_product_menu_policy_v1.json'
-    catalog = json.loads(policy.read_text())['role_catalog']
+    policy = root / 'addons' / MODULE / 'data/product_policy_menu_sync.xml'
+    source = ast.literal_eval(
+        ET.parse(policy).find(
+            ".//function[@name='sync_construction_menu_product_policies']/value"
+        ).get('eval')
+    )
+    catalog = source['product_policy_profiles']['role_catalog']
     inputs.append(policy)
     rows = []
     for key, group in sorted(groups.items()):

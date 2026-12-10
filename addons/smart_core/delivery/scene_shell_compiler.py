@@ -9,6 +9,25 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any
 
+try:
+    from .scene_identity import (
+        native_delegate_scene_key,
+        native_scene_key_from_target,
+    )
+except ImportError:  # Direct file loading used by pure contract tests.
+    import importlib.util
+    from pathlib import Path
+
+    _identity_path = Path(__file__).with_name("scene_identity.py")
+    _identity_spec = importlib.util.spec_from_file_location(
+        "sce_scene_identity_direct",
+        _identity_path,
+    )
+    _identity = importlib.util.module_from_spec(_identity_spec)
+    _identity_spec.loader.exec_module(_identity)
+    native_delegate_scene_key = _identity.native_delegate_scene_key
+    native_scene_key_from_target = _identity.native_scene_key_from_target
+
 
 CONTENT_DESIGNED_SCENE = "designed_scene"
 CONTENT_NATIVE_DELEGATE = "native_delegate"
@@ -88,49 +107,6 @@ def _target(node: dict) -> dict:
         ),
         "entry_target": deepcopy(entry_target),
     }
-
-
-def _identity_component(value: str) -> str:
-    # Preserve existing lossless routes. The reserved escaped namespace is
-    # injective, including inputs that themselves begin with its prefix.
-    if re.fullmatch(r"[a-z0-9_]+", value) and not value.startswith("x0_"):
-        return value
-    return "x0_" + value.encode("utf-8").hex()
-
-
-def _native_scene_key(target: dict) -> str:
-    menu_xmlid = _text(target.get("menu_xmlid"))
-    if menu_xmlid:
-        owner, _, tail = menu_xmlid.partition(".")
-        return "entry.%s.%s" % (_identity_component(owner or "odoo"), _identity_component(tail or menu_xmlid))
-    action_xmlid = _text(target.get("action_xmlid"))
-    if action_xmlid and _to_int(target.get("menu_id")):
-        return "entry.runtime.menu_%s.action_%s" % (
-            _to_int(target.get("menu_id")), action_xmlid.encode("utf-8").hex(),
-        )
-    if action_xmlid:
-        owner, _, tail = action_xmlid.partition(".")
-        return "entry.%s.%s" % (_identity_component(owner or "odoo"), _identity_component(tail or action_xmlid))
-    return "entry.runtime.menu_%s_action_%s" % (
-        _to_int(target.get("menu_id")) or 0,
-        _to_int(target.get("action_id")) or 0,
-    )
-
-
-def native_delegate_scene_key(
-    *,
-    menu_id: int = 0,
-    action_id: int = 0,
-    menu_xmlid: str = "",
-    action_xmlid: str = "",
-) -> str:
-    """Return the stable Scene key for one native action/menu entry."""
-    return _native_scene_key({
-        "menu_id": _to_int(menu_id),
-        "action_id": _to_int(action_id),
-        "menu_xmlid": _text(menu_xmlid),
-        "action_xmlid": _text(action_xmlid),
-    })
 
 
 def native_delegate_target(
@@ -380,7 +356,7 @@ class SceneShellCompiler:
 
             if target["action_id"] <= 0:
                 return None
-            scene_key = _native_scene_key(target)
+            scene_key = native_scene_key_from_target(target)
             if scene_key in designed:
                 raise ValueError("scene key has conflicting execution kinds: %s" % scene_key)
             native_target = _native_target(candidate, scene_key)

@@ -19,5 +19,6 @@ from . import dashboard_contract_builder
 from . import locked_menu_policy_contract
 from . import role_surface_contract
 from . import role_catalog_contract
+from . import handling_capability_catalog
 from . import visualization_chart_registry
 from . import visualization_chart_definitions

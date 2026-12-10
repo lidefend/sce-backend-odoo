@@ -1957,6 +1957,8 @@ RULES = (
         "verify.frontend.decision_authority.unit",
     )),
     Rule((
+        "addons/smart_core/delivery/handling_capability_authority.py",
+        "addons/smart_core/delivery/scene_identity.py",
         "addons/smart_core/delivery/scene_shell_compiler.py",
         "addons/smart_core/tests/test_scene_shell_compiler.py",
     ), (
@@ -2655,6 +2657,7 @@ RULES = (
         "addons/smart_construction_core/services/product_capability_admission.py",
         "addons/smart_construction_core/services/capability_registry.py",
         "addons/smart_construction_core/services/product_menu_source.py",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
     ), (
         "verify.capability.identity_boundary.unit",
     )),
@@ -2680,6 +2683,8 @@ RULES = (
         "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
         "scripts/verify/test_product_center_policy.py",
         "scripts/ops/promote_product_ten_center_policy.py",
+        "scripts/ops/formal_product_menu_policy_restore.py",
+        "scripts/verify/product_native_menu_inventory.py",
     ), (
         "verify.product_center.policy.unit",
     )),
@@ -2822,6 +2827,12 @@ RULES = (
     ), (
         "verify.agent.pitfalls.unit",
         "verify.agent.resume.unit",
+    )),
+    Rule((
+        "scripts/git-hooks/pre-push",
+        "scripts/ops/git_safe_push.sh",
+    ), (
+        "verify.pr.push.unit",
     )),
     Rule((
         "scripts/ops/agent_run_context.py",
@@ -3329,7 +3340,6 @@ RULES = (
     Rule((
         "addons/smart_construction_core/migrations/17.0.0.180/pre-migrate.py",
         "addons/smart_construction_core/migrations/17.0.0.181/pre-migrate.py",
-        "addons/smart_construction_core/migrations/17.0.0.191/pre-migrate.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     ), (
         "verify.smart_construction_core.migration_compatibility.orm",
@@ -3928,6 +3938,7 @@ RULES = (
         "addons/smart_construction_core/services/business_capability_authorization.py",
         "addons/smart_construction_core/services/business_role_capabilities.py",
         "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/services/handling_capability_catalog.py",
         "addons/smart_construction_core/models/support/business_role.py",
         "addons/smart_construction_core/models/support/business_role_change.py",
         "addons/smart_construction_core/models/support/approval_policy.py",
@@ -3937,6 +3948,9 @@ RULES = (
         "addons/smart_construction_core/views/support/business_role_views.xml",
         "addons/smart_construction_core/tests/test_business_role.py",
     ), ("verify.business_role.orm",)),
+    Rule((
+        "scripts/verify/system_permission_role_inventory.py",
+    ), ("verify.system.permission_role.inventory.unit",)),
     Rule((
         "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
     ), (
@@ -4864,6 +4878,21 @@ def select_targets(paths: list[str]) -> list[str]:
     return targets
 
 
+def product_fact_closure_targets_for_iteration(
+    paths: list[str],
+    *,
+    root: Path = ROOT,
+    source_head: str = "WORKTREE",
+) -> list[str] | None:
+    """Return the sole product iteration gate when a product path changed."""
+    scope = contract_mechanism_impact.product_fact_closure_scope(
+        paths,
+        root=root,
+        head=source_head,
+    )
+    return [scope["target"]] if scope else None
+
+
 def configuration_scope_for_iteration(paths, *, root=None, source_head="WORKTREE"):
     root = ROOT if root is None else root
     if not any(p == "addons/smart_construction_core/__manifest__.py" or re.fullmatch(r"addons/smart_construction_core/(views|data|security)/.+\.(?:xml|json|csv)", p) for p in paths):
@@ -4942,15 +4971,16 @@ def generation_iteration_targets(paths):
 _CONFIGURATION_SCOPE_UNSET = object()
 
 
-def iteration_path_targets(paths, *, source_head="WORKTREE"):
+def iteration_path_targets(paths, *, source_head="WORKTREE", root=ROOT):
     # One frozen configuration decision per plan, not one Git/XML scan per path.
     scope = configuration_scope_for_iteration(paths, source_head=source_head)
     generation = generation_scope_for_iteration(paths, source_head=source_head)
-    return {path: set(select_iteration_targets([path], source_head=source_head,
+    return {path: set(select_iteration_targets([path], source_head=source_head, root=root,
                                               configuration_scope=scope, generation_scope=generation)) for path in paths}
 
 
 def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
+                             root: Path = ROOT,
                              configuration_scope=_CONFIGURATION_SCOPE_UNSET,
                              generation_scope=_CONFIGURATION_SCOPE_UNSET) -> list[str]:
     """Select affected checks for a local iteration.
@@ -4959,7 +4989,14 @@ def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
     run only their changed classes. A production change in the same module
     retains the owning-module baseline.
     """
-    generation = (generation_scope_for_iteration(paths, source_head=source_head)
+    closure = product_fact_closure_targets_for_iteration(
+        paths,
+        root=root,
+        source_head=source_head,
+    )
+    if closure:
+        return closure
+    generation = (generation_scope_for_iteration(paths, root=root, source_head=source_head)
                   if generation_scope is _CONFIGURATION_SCOPE_UNSET else generation_scope)
     if generation:
         if generation.get('unresolved_generation_scope'):
@@ -5017,7 +5054,7 @@ def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
         selected.difference_update(MODULE_BASELINE_TARGETS.get(module, set()))
         selected.difference_update(test_only_focused_orm.get(module, set()))
         selected.add(changed_test_target(module))
-    configuration = (configuration_scope_for_iteration(paths, source_head=source_head)
+    configuration = (configuration_scope_for_iteration(paths, root=root, source_head=source_head)
                      if configuration_scope is _CONFIGURATION_SCOPE_UNSET else configuration_scope)
     if configuration:
         ownership = ci_path_ownership.classify_paths(paths)
@@ -5226,11 +5263,10 @@ def invalidated_targets_since_receipt(
     no path since that source selects the requested target. Equivalent committed
     and dirty runtime bytes keep the same identity and require no path replay.
     """
-    return set(select_iteration_targets(changed_paths_since_receipt(
-        root,
-        receipt,
-        receipt_head,
-    )))
+    return set(select_iteration_targets(
+        changed_paths_since_receipt(root, receipt, receipt_head),
+        root=root,
+    ))
 
 
 def resumable_receipt_results(
@@ -5469,7 +5505,7 @@ def _historical_iteration_partition(root: Path, head: str, paths: list[str]) -> 
     if not callable(selector) or not callable(partition):
         raise ValueError("historical verifier has no iteration responsibility selector")
     import inspect
-    selected = (selector(paths, source_head=head)
+    selected = (selector(paths, source_head=head, root=root)
                 if "source_head" in inspect.signature(selector).parameters else selector(paths))
     if (
         not isinstance(selected, list)
@@ -5780,9 +5816,17 @@ def validation_inclusion_targets(run: dict) -> set[str] | None:
     return set(declaration) | (baseline_targets or set())
 
 
-def selected_iteration_targets(run: dict, paths: list[str]) -> set[str]:
+def selected_iteration_targets(
+    run: dict,
+    paths: list[str],
+    *,
+    root: Path = ROOT,
+) -> set[str]:
+    closure = product_fact_closure_targets_for_iteration(paths, root=root)
+    if closure:
+        return set(closure)
     included = validation_inclusion_targets(run)
-    selected = set(select_iteration_targets(paths))
+    selected = set(select_iteration_targets(paths, root=root))
     if included is not None:
         selected |= included
     return selected - validation_exclusion_targets(run)
@@ -5798,10 +5842,11 @@ def iteration_plan(root: Path = ROOT, channel: str = CHANNEL_ALL) -> int:
     checks = check_states(root, run)
     checkpoint, checkpoint_kind, paths = iteration_scope(root, run)
     excluded = validation_exclusion_targets(run)
-    required = selected_iteration_targets(run, paths)
+    required = selected_iteration_targets(run, paths, root=root)
     registered = registered_iteration_targets(run, required)
     return print_plan(
         paths,
+        root=root,
         channel=channel,
         source=relative,
         checks=checks,
@@ -5816,6 +5861,7 @@ def iteration_plan(root: Path = ROOT, channel: str = CHANNEL_ALL) -> int:
 def print_plan(
     paths: list[str],
     *,
+    root: Path = ROOT,
     channel: str = CHANNEL_ALL,
     source: str = "explicit_paths",
     checks: dict | None = None,
@@ -5826,11 +5872,15 @@ def print_plan(
     included_targets: set[str] | None = None,
 ) -> int:
     excluded_targets = excluded_targets or set()
-    full_affected = set(select_iteration_targets(paths))
-    if included_targets is not None:
+    closure_targets = product_fact_closure_targets_for_iteration(
+        paths,
+        root=root,
+    )
+    full_affected = set(select_iteration_targets(paths, root=root))
+    if included_targets is not None and not closure_targets:
         full_affected |= set(included_targets)
     full_affected -= excluded_targets
-    full_affected, covered_orm = coalesce_orm_targets(ROOT, sorted(full_affected))
+    full_affected, covered_orm = coalesce_orm_targets(root, sorted(full_affected))
     full_affected = set(full_affected)
     partition = channel_target_sets(full_affected, paths=paths)
     channel_affected = set(select_channel_targets(
@@ -5857,7 +5907,7 @@ def print_plan(
     targets -= excluded_targets
     targets.difference_update(covered_orm)
     targets.difference_update(reusable | blocked)
-    path_targets = iteration_path_targets(paths)
+    path_targets = iteration_path_targets(paths, root=root)
     unmapped_paths = [
         path
         for path in paths
@@ -6566,7 +6616,7 @@ def execute_targets(
     paths = sorted(set(paths))
     excluded_targets = excluded_targets or set()
     full_affected = [
-        target for target in (select_iteration_targets(paths) if prepared_targets is None else prepared_targets)
+        target for target in (select_iteration_targets(paths, root=root) if prepared_targets is None else prepared_targets)
         if target not in excluded_targets
     ]
     unified_targets = set((unified_consumption or {}).get("targets", []))
@@ -6635,7 +6685,7 @@ def execute_targets(
             )
         )
     handoff_targets = set(handoff_results) if not handoff_missing else set()
-    path_targets = iteration_path_targets(paths)
+    path_targets = iteration_path_targets(paths, root=root)
     targets = [
         target
         for target in required_targets

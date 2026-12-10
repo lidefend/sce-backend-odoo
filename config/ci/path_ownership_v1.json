@@ -1130,6 +1130,8 @@
       "patterns": [
         ".agent/**",
         "AGENTS.md",
+        "scripts/git-hooks/**",
+        "scripts/ops/git_safe_push.sh",
         "scripts/ops/agent_execution_pitfalls.py",
         "scripts/verify/test_agent_execution_pitfalls.py"
       ],

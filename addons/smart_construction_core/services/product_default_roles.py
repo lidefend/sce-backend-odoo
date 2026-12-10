@@ -10,6 +10,10 @@ from .locked_menu_policy_contract import (
     role_catalog,
     role_catalog_resolution,
 )
+from .handling_capability_catalog import (
+    handling_capabilities_for_groups,
+    handling_capability_catalog,
+)
 
 
 SOURCE_KIND = "product_default"
@@ -127,6 +131,7 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
     synthetic = set(resolution.get("synthetic_role_codes") or ())
     roles = []
     seen = set()
+    handling_catalog = handling_capability_catalog(env)
     for row in rows:
         if not isinstance(row, dict):
             raise ValueError("PRODUCT_DEFAULT_ROLE_ROW_INVALID")
@@ -178,6 +183,11 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
             "company_scope_mode": _text(row.get("company_scope_mode")) or "authorized_companies",
             "operation_strategy_scope": _text(row.get("operation_strategy_scope")) or "all",
             "authority_snapshot_schema_version": AUTHORITY_SNAPSHOT_SCHEMA_VERSION,
+            "handling_capability_keys": handling_capabilities_for_groups(
+                env,
+                group_xmlids,
+                catalog=handling_catalog,
+            ),
         }
         payload["source_digest"] = _digest(payload)
         roles.append(payload)

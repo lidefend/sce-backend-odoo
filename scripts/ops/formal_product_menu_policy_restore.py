@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Restore product menu policies from the locked formal business baseline.
+"""Restore product menu policies from the canonical Odoo XML facts.
 
 This script intentionally excludes legacy/user-acceptance menus from the
 product release policy. Those menus are migration/acceptance surfaces, not the
@@ -16,12 +16,11 @@ from pathlib import Path
 from odoo import SUPERUSER_ID, api
 from odoo.addons.smart_construction_core.services.locked_menu_policy_contract import (
     REQUIRED_PRODUCT_KEYS,
-    load_locked_menu_policy_contract,
 )
 from odoo.modules.registry import Registry
 
 
-BASELINE_FILE = "formal_business_product_menu_policy_v1.json"
+BASELINE_FILE = "product_policy_menu_sync.xml"
 PRODUCT_KEYS = REQUIRED_PRODUCT_KEYS
 OUTPUT_JSON_NAME = "formal_product_menu_policy_restore_v1.json"
 PRESERVED_INACTIVE_MENU_XMLIDS: list[str] = []
@@ -158,8 +157,8 @@ def _sync_platform_release_gate(product_key: str, pages: list[dict]) -> dict:
 def main() -> None:
     # The same P1 synchronizer owns upgrades and recovery. Never synthesize
     # menus or write company/role low-code preferences in an ops repair.
-    load_locked_menu_policy_contract()
     Policy = env["sc.product.policy"].sudo()  # noqa: F821
+    Policy.sync_construction_menu_product_policies()
     policy_results = {}
     snapshot_results = {}
     group_counts = {}

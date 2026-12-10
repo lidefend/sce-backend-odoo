@@ -12,7 +12,11 @@ from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from scripts.ops.promote_product_ten_center_policy import SOURCE_PATH, native_facts
+from scripts.ops.promote_product_ten_center_policy import (
+    SOURCE_PATH,
+    load_raw_source,
+    native_facts,
+)
 
 
 def blocked_ancestors(key, facts):
@@ -38,7 +42,7 @@ def inventory():
     root = SOURCE_PATH.parents[3]
     module = SOURCE_PATH.parents[1]
     facts = native_facts()
-    source = json.loads(SOURCE_PATH.read_text())
+    source = load_raw_source()
     selected = {row["menu_xmlid"]: row for row in source["entries"]}
     published_actions = {}
     for key in selected:
