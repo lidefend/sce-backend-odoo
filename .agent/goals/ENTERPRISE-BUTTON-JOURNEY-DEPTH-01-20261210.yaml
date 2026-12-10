@@ -1,0 +1,38 @@
+schema_version: 1
+goal:
+  id: ENTERPRISE-BUTTON-JOURNEY-DEPTH-01-20261210
+  title: Traverse every enterprise initialization button with real navigation depth
+  status: active
+  kind: governed_delivery
+  baseline_sha: 35be867ac066da4b52a3f95fcad5c056d9257d5d
+  formal_product_layer: P4
+  layer_target: deployed enterprise initialization user-journey verifier
+  module:
+    - verification-tooling
+  standard_vs_user_specific: standard acceptance tooling
+  objective: >-
+    Make the real read-only enterprise-initialization journey return from a
+    target list and an optional record detail to the initialization entry before
+    clicking the next button, so the verification tool follows actual navigation
+    depth instead of assuming a single browser-back step.
+  why_here: >-
+    The deployed product path succeeds; the verifier owns navigation depth,
+    evidence collection and truthful completion across the full button set.
+  why_not_elsewhere:
+    - Do not change product routes, contracts, permissions or Scene facts.
+    - Do not reduce the checked button set.
+    - Do not accept a partial entry as full completion.
+  blast_radius: >-
+    Read-only enterprise initialization browser acceptance only.
+  acceptance:
+    - Every advertised initialization action is clicked.
+    - List-only and list-plus-detail paths both return to the setup entry.
+    - Tool unit tests cover the required return depth.
+    - The journey completes against deployed rc.98 without product changes.
+  exclusions:
+    - Product deployment
+    - Database writes
+    - Permission or contract changes
+  rollback: Revert the verifier navigation-depth change.
+  run: .agent/runs/ENTERPRISE-BUTTON-JOURNEY-DEPTH-01-20261210/run.json
+  record: docs/ops/iterations/enterprise_button_journey_depth_01_20261210.md
