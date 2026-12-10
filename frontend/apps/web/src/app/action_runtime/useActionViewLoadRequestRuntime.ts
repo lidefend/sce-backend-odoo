@@ -8,7 +8,6 @@ type StatusInput = { error: string; recordsLength: number };
 type ExecuteLoadDataRequestOptions = {
   contract: ContractV2NormalizedStore;
   viewMode: string;
-  sceneReadyColumns: string[];
   listProfile: unknown;
   resolvedModel: string;
   actionId: number;

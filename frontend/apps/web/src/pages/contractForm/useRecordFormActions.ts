@@ -107,7 +107,6 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     router,
     sanitizeUiErrorMessage,
     saveContractFieldOrder,
-    sceneReadyFormSurface,
     snapshotOriginalFormValues,
     session,
     showOne2manyErrors,
@@ -582,7 +581,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
           // leave a new-form surface whose next save would create again.
           const navigated = await navigateCreatedRecord({
             createdId: created.id,
-            nextSceneKey: '', nextSceneRoute: '', refreshPolicy, recovery: 'upload',
+            refreshPolicy, recovery: 'upload',
           });
           if (navigated) completeCreatedActivity();
           return false;
@@ -595,8 +594,6 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
         const navigated = await navigateCreatedRecord({
           createdId: created.id,
           createdLabel: String(formData.display_name || formData.name || title || '').trim(),
-          nextSceneKey: String(sceneReadyFormSurface.value.nextSceneKey || '').trim(),
-          nextSceneRoute: String(sceneReadyFormSurface.value.nextSceneRoute || '').trim(),
           refreshPolicy,
         });
         if (navigated) completeCreatedActivity();

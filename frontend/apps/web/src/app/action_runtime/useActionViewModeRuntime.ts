@@ -1,8 +1,6 @@
 import type { ContractV2NormalizedStore } from '../contracts/v2';
 
 type UseActionViewModeRuntimeOptions = {
-  strictContractMode: { value: boolean };
-  strictViewModeLabelMap: { value: Record<string, string> };
   pageText: (key: string, fallback: string) => string;
   preferredViewMode: { value: string };
   viewMode: { value: string };
@@ -10,8 +8,6 @@ type UseActionViewModeRuntimeOptions = {
   normalizeActionViewMode: (mode: string) => string;
   resolveActionViewModeLabel: (input: {
     mode: string;
-    strictContractMode: boolean;
-    strictLabelMap: Record<string, string>;
     pageText: (key: string, fallback: string) => string;
     contract?: ContractV2NormalizedStore | null;
   }) => string;
@@ -24,8 +20,6 @@ export function useActionViewModeRuntime(options: UseActionViewModeRuntimeOption
   function viewModeLabel(mode: string) {
     return options.resolveActionViewModeLabel({
       mode,
-      strictContractMode: options.strictContractMode.value,
-      strictLabelMap: options.strictViewModeLabelMap.value,
       pageText: options.pageText,
       contract: options.contract.value,
     });

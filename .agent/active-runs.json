@@ -311,6 +311,7 @@
     "refactor/contract-page-ingress-convergence-20261208": ".agent/runs/SCENE-CONTRACT-SINGLE-PATH-01-20261208/run.json",
     "refactor/contract-verification-convergence-20261203": ".agent/runs/CONTRACT-VERIFICATION-CONVERGENCE-20261203/run.json",
     "refactor/frontend-runtime-execution-efficiency-20261203": ".agent/runs/FRONTEND-RUNTIME-EXECUTION-EFFICIENCY-20261203/run.json",
+    "refactor/frontend-contract-consumption-closeout-20261210": ".agent/runs/FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210/run.json",
     "refactor/owned-logic-validation-governance-20261206": ".agent/runs/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206/run.json",
     "refactor/p4-execution-efficiency-20261203": ".agent/runs/P4-EXECUTION-EFFICIENCY-01-20261203/run.json",
     "refactor/retire-business-category-20261204": ".agent/runs/RETIRE-BUSINESS-CATEGORY-01-20261204/run.json",

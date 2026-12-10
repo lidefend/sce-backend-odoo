@@ -18,7 +18,7 @@ type PresentationDependencies = Record<string, any> & {
 
 /** Owns authoritative action presentation and field interaction adapters. */
 export function useRecordActionPresentation(dependencies: PresentationDependencies) {
-  const { ErrorCodes, actionId, activeChatterLabel, activeChatterMode, activityAssigneeId, activityDeadline, activityNote, activitySummary, activityUpdatingIds, addOne2manyRow, advancedExpanded, attachmentError, attachmentUploading, buildContractFormActions, busy, busyActionIdentity, canOpenRelationRecordForm, changedFieldGroupDraft, chatterDraft, chatterError, chatterPosting, chatterTimeline, closeNativeChatterComposer, collaborationUserChoices, collaborationUserOptions, collaborationUserQuery, collaborationUsersLoading, collectContractV2ButtonStatusById, collectSceneValidationPrecheckErrorsFromRules, commitMany2oneInline, contract, dispatchTemplateFieldChange, effectiveFieldSize, effectiveGroupVisible, fieldGroupBase, fieldGroupDraft, fieldInputType, fieldMoveTargetDraft, fieldOrderDraft, fieldOrderPreviewActive, fieldVisibilityDraft, filteredRelationOptions, focusProductFormValidationError, formConflict, formData, formLayoutColumnsDraft, inputFieldValue, intentConfirmationRef, isContractFieldOrderEditable, isMissingRequiredValue, isIntakeCreateMode, isQuickIntakeMode, isOne2manyHydrating, layoutContainsType, loadCollaborationUsers, lowCodeFormLayoutBase, many2oneValue, markFieldChanged, messageAttachmentFiles, model, nativeFormDesignFieldKeys, nativeFormDesignFieldLabels, nativeLayoutVisibilityRevision, onNativeAttachmentSelected, onchangeModifiersPatch, one2manyCanCreate, one2manyCanInlineEdit, one2manyCanUnlink, one2manyColumnDisplayValue, one2manyColumnInputValue, one2manyColumnInputType, one2manyColumnQueryScope, one2manyColumns, one2manyCreateLabel, one2manyRemovalLabels, one2manyRowErrors, one2manyRowHints, one2manyRowLabel, one2manyRowStateLabel, one2manySummary, openNativeAttachment, openNativeChatterAction, openRelationCreateForm, pendingNativeAttachments, policyContext, queryMany2oneInline, recordId, relationCreateMode, relationIds, relationInlineCreate, relationKeyword, relationOptionsForField, relationUiLabel, reload, rememberFormConfigFieldLabel, removeMentionUser, removeMessageAttachment, removeOne2manyRow, removePendingNativeAttachment, removedOne2manyRows, renderProfile, replyNativeChatter, replyTarget, resolveContractFormFieldLabels, resolveContractV2ActionRules, resolveContractV2RuntimeContract, resolveInputPlaceholder, resolvePrimaryCreateFooterAction, resolveSelectPlaceholder, restoreOne2manyRow, rights, route, runAction, runtimeRoleCode, selectMentionUser, selectMessageAttachment, selectedMentionUsers, selectedRelationOptions, sendNativeChatter, session, setBooleanField, setMany2oneField, setOne2manyRowField, createContractFormRecord, setRelationIds, setRelationKeyword, setRelationMultiField, setSelectionField, setTextField, showHud, showOne2manyErrors, toDateInputValue, toDatetimeInputValue, updateNativeActivity, useRecordCollaborationPresentation, useRecordContractSemantics, useRecordFormFieldSchemas, useRecordFormLayout, v2ContractStore, validationErrors, validationFieldErrors, visibleOne2manyRows } = dependencies;
+  const { ErrorCodes, actionId, activeChatterLabel, activeChatterMode, activityAssigneeId, activityDeadline, activityNote, activitySummary, activityUpdatingIds, addOne2manyRow, advancedExpanded, attachmentError, attachmentUploading, buildContractFormActions, busy, busyActionIdentity, canOpenRelationRecordForm, changedFieldGroupDraft, chatterDraft, chatterError, chatterPosting, chatterTimeline, closeNativeChatterComposer, collaborationUserChoices, collaborationUserOptions, collaborationUserQuery, collaborationUsersLoading, collectContractV2ButtonStatusById, collectSceneValidationPrecheckErrorsFromRules, commitMany2oneInline, contract, dispatchTemplateFieldChange, effectiveFieldSize, effectiveGroupVisible, fieldGroupBase, fieldGroupDraft, fieldInputType, fieldMoveTargetDraft, fieldOrderDraft, fieldOrderPreviewActive, fieldVisibilityDraft, filteredRelationOptions, focusProductFormValidationError, formConflict, formData, formLayoutColumnsDraft, inputFieldValue, intentConfirmationRef, isContractFieldOrderEditable, isMissingRequiredValue, isIntakeCreateMode, isQuickIntakeMode, isOne2manyHydrating, layoutContainsType, loadCollaborationUsers, lowCodeFormLayoutBase, many2oneValue, markFieldChanged, messageAttachmentFiles, model, nativeFormDesignFieldKeys, nativeFormDesignFieldLabels, nativeLayoutVisibilityRevision, onNativeAttachmentSelected, onchangeModifiersPatch, one2manyCanCreate, one2manyCanInlineEdit, one2manyCanUnlink, one2manyColumnDisplayValue, one2manyColumnInputValue, one2manyColumnInputType, one2manyColumnQueryScope, one2manyColumns, one2manyCreateLabel, one2manyRemovalLabels, one2manyRowErrors, one2manyRowHints, one2manyRowLabel, one2manyRowStateLabel, one2manySummary, openNativeAttachment, openNativeChatterAction, openRelationCreateForm, pendingNativeAttachments, policyContext, queryMany2oneInline, recordId, relationCreateMode, relationIds, relationInlineCreate, relationKeyword, relationOptionsForField, relationUiLabel, reload, rememberFormConfigFieldLabel, removeMentionUser, removeMessageAttachment, removeOne2manyRow, removePendingNativeAttachment, removedOne2manyRows, renderProfile, replyNativeChatter, replyTarget, resolveContractFormFieldLabels, resolveContractV2ActionRules, resolveContractV2RuntimeContract, resolveInputPlaceholder, resolvePrimaryCreateFooterAction, resolveSelectPlaceholder, restoreOne2manyRow, rights, route, runAction, selectMentionUser, selectMessageAttachment, selectedMentionUsers, selectedRelationOptions, sendNativeChatter, session, setBooleanField, setMany2oneField, setOne2manyRowField, createContractFormRecord, setRelationIds, setRelationKeyword, setRelationMultiField, setSelectionField, setTextField, showHud, showOne2manyErrors, toDateInputValue, toDatetimeInputValue, updateNativeActivity, useRecordCollaborationPresentation, useRecordContractSemantics, useRecordFormFieldSchemas, useRecordFormLayout, v2ContractStore, validationErrors, validationFieldErrors, visibleOne2manyRows } = dependencies;
   const chatterTimelineHasMore = dependencies.chatterTimelineHasMore;
   const chatterTimelineLoading = dependencies.chatterTimelineLoading;
   const loadMoreNativeChatterTimeline = dependencies.loadMoreNativeChatterTimeline;
@@ -44,15 +44,11 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
   const contractSaveLabel = computed(() => String(dependencies.contractSaveAction.value?.label || '').trim());
 
   const contractActions = computed<ContractAction[]>(() => {
-    const sceneReadyActions = useSceneFormAugmentations.value && Array.isArray(sceneReadyFormSurface.value.actions)
-      ? sceneReadyFormSurface.value.actions as Array<Record<string, unknown>>
-      : [];
     const v2ButtonStatus = collectContractV2ButtonStatusById(v2ContractStore.value);
     return buildContractFormActions({
       model: model.value,
       recordId: recordId.value,
       renderProfile: renderProfile.value,
-      sceneReadyActions,
       v2ButtonStatus,
       v2ActionRuleList: resolveContractV2ActionRules(v2ContractStore.value) as Array<Record<string, unknown>>,
       // The executable-adapter list must resolve a declared visibility
@@ -163,12 +159,11 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
 
   const {
     advancedFieldNames, contractVisibleFields, coreFieldNames, fieldSemanticMeta, focusFirstValidationError,
-    focusValidationError, hasAdvancedFields, nonSceneValidationErrors, policyRequiredFields, reloadLatestRecord, sceneReadyFormSurface,
-    sceneValidationPanel, sceneValidationRequiredFields, strictContractDefaultsSummary, strictContractGuard,
-    strictContractMissingSummary, strictContractMode, useSceneFormAugmentations, validationRequiredFields,
+    focusValidationError, hasAdvancedFields, nonSceneValidationErrors, policyRequiredFields, reloadLatestRecord,
+    sceneValidationPanel, sceneValidationRequiredFields, validationRequiredFields,
   } = useRecordContractSemantics({
-    contract, v2ContractStore, route, session, actionId, recordId, model, renderProfile, runtimeRoleCode,
-    validationErrors, validationFieldErrors, isIntakeCreateMode, intentConfirmationRef, formConflict,
+    v2ContractStore, renderProfile, validationErrors, validationFieldErrors,
+    intentConfirmationRef, formConflict,
     layoutNodes: () => layoutNodes.value,
     reload: () => reload(),
     focusValidationError: focusProductFormValidationError,
@@ -431,14 +426,8 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     nonSceneValidationErrors,
     policyRequiredFields,
     reloadLatestRecord,
-    sceneReadyFormSurface,
     sceneValidationPanel,
     sceneValidationRequiredFields,
-    strictContractDefaultsSummary,
-    strictContractGuard,
-    strictContractMissingSummary,
-    strictContractMode,
-    useSceneFormAugmentations,
     validationRequiredFields,
     baseNativeFormLayoutNodes,
     currentNativeFieldOrder,

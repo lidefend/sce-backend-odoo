@@ -15,6 +15,14 @@ OUTPUT = ROOT / "docs/frontend_productization/rendering-detail/contract-v2-rende
 EXPECTED = {
     "sourceContext": "context domain contextRaw domainRaw renderProfile order limit formViewId",
     "searchContract": "default_sort default_order mode filters saved_filters group_by fields search_panel favorites custom ui_labels defaults nativeIdentity",
+    "sceneEnvelope": "schemaVersion admission identity nativeTarget context composition",
+    "fieldOwnership": "",
+    "formStructureContract": (
+        "source structureVersion model viewType mode presentationMode structureSource structureAuthority columns objectProfile "
+        "navigation sourceSectionTitles fieldLabels slots fieldRoles fieldOwnership surfaces sourceAuthority"
+    ),
+    "pageComposition": "class diagnostics schemaVersion permissionSemanticsPreserved",
+    "noticeContract": "submissionReadiness",
     "nativeActionContract": (
         "schemaVersion identity entryRefs actionScope projectionAvailability search viewSet readiness capabilities sourceAuthority"
     ),
@@ -25,6 +33,11 @@ EXPECTED = {
     "nativeActionReadinessAxis": "status reasonCodes",
     "pageInfo": "pageId sceneKey pageName model viewType layoutType renderMode contractVersion clientType deliveryProfile",
     "layoutContract": "pageId layoutType adaptMode containerTree layoutHints listProfile activityProfile calendarProfile graphProfile pivotProfile",
+    "listProfile": (
+        "source columns fact_columns hidden_columns cross_device_critical_columns column_labels primary_field "
+        "row_primary row_secondary show_row_number status_field metric_fields preference_policy batch_policy "
+        "selection_policy grouping column_policy kanban_profile collection_presentation sourceAuthority columnOccurrences"
+    ),
     "activityProfile": (
         "activityTypeSlots deadlineSlots assigneeSlots fieldOccurrences nativeAttrs nodeOccurrences template "
         "templateQwebPresent actions actionCount sourceAuthority"
@@ -56,6 +69,7 @@ EXPECTED = {
     "buttonStatus": "btnId visible disabled reasonCode backendIdentity reasonMessage visibilityExplanation",
     "selectorStatus": "selector visible readonly required disabled reasonCode",
     "actionContract": "actionRuleList dependencyGraph deletePolicy surfacePolicies identityPolicy primaryResolution",
+    "actionPresentation": "tier region requires_reason reason_input",
     "actionRule": (
         "actionId triggerType sourceWidgetId targetIds dispatchMode targetScope refreshMode refreshPolicy actionKey label "
         "intent target button visible modifiers invisible visibleProfiles presentation actionSafety submitPolicy tracePolicy "
@@ -80,6 +94,11 @@ EXPECTED = {
         "patchStrategy cachePolicy optimistic lazyContainer virtualization retryPolicy renderStrategy hydration patchOperations "
         "tracePolicy complexityBudget aiEnvelope interactionMode actionTarget collaboration businessWorkspace businessActions deliveryProfile "
         "intakeAutosave fieldSemantics validationRules governance recordVersionPolicy"
+    ),
+    "workflowActionCatalogContract": "actions availabilityScope model source submissionRequirements",
+    "workflowRecordContract": (
+        "actions approvalPhase availabilityScope availableActions businessPhase editability evidenceGate model rawState "
+        "record_id source stateField statusbar submissionRequirements"
     ),
     "meta": "etag snapshotId traceId requestId sourceType lifecycle deliveryTrim",
     "deliveryTrim": "clientType deliveryProfile compact limits original delivered omitted",
@@ -203,12 +222,18 @@ NON_VISUAL_DEFINITIONS = {
 CONSUMERS = {
     "sourceContext": "ContractV2 store / data request runtime",
     "searchContract": "ActionView search presentation runtime",
+    "sceneEnvelope": "ContractPageRoute / page identity and admission runtime",
+    "fieldOwnership": "ContractV2 form structure decoder and presenter",
+    "formStructureContract": "contractFormPresenter / ContractFormDriverHost",
+    "pageComposition": "ContractV2 decoder / form presentation policy",
+    "noticeContract": "ContractFormPage submission readiness runtime",
     "nativeActionContract": "ActionView view navigation runtime",
     "nativeActionView": "ActionView view navigation runtime",
     "nativeActionSearch": "ContractV2 decoder / Action contract authority guard",
     "nativeActionReadinessAxis": "ContractV2 decoder / Action contract authority guard",
     "pageInfo": "page runtime / contractFormPresenter.identity",
     "layoutContract": "contractFormPresenter / ContractFormDriverHost",
+    "listProfile": "ActionView collection profile and metric runtime",
     "activityProfile": "activity renderer registry",
     "calendarProfile": "calendar renderer registry / CalendarPage",
     "activitySourceAuthority": "activity decoder authority guard",
@@ -225,6 +250,7 @@ CONSUMERS = {
     "buttonStatus": "contractFormPresenter.presentAction",
     "selectorStatus": "resolveContractV2SelectorStatus / contractFormPresenter",
     "actionContract": "contractFormPresenter / contract action runtime",
+    "actionPresentation": "ActionView / ContractForm action placement",
     "actionRule": "contractFormPresenter.presentAction / action executor",
     "dataContract": "ContractV2 store / collection and form renderers",
     "dataMeta": "ContractV2 store / form and collection policy adapters",
@@ -237,6 +263,8 @@ CONSUMERS = {
     "contractLifecycleRuntime": "decoder lifecycle guard",
     "contractLifecycleIntegrity": "decoder lifecycle guard",
     "runtimeContract": "form runtime / collaboration and workspace adapters",
+    "workflowActionCatalogContract": "contractFormPresenter / workflow action runtime",
+    "workflowRecordContract": "contractFormPresenter / workflow statusbar runtime",
     "meta": "ContractV2 decoder / trace identity",
     "deliveryTrim": "ContractV2 decoder / delivery identity guard",
     "deliveryCountRecord": "ContractV2 decoder / delivery identity guard",
@@ -261,8 +289,35 @@ def schema_paths(schema: dict) -> set[str]:
     }
 
 
+def root_definition_refs(schema: dict) -> set[str]:
+    refs: set[str] = set()
+
+    def collect(rule: object) -> None:
+        if isinstance(rule, dict):
+            ref = rule.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/$defs/"):
+                refs.add(ref.rsplit("/", 1)[-1])
+            for value in rule.values():
+                collect(value)
+        elif isinstance(rule, list):
+            for value in rule:
+                collect(value)
+
+    collect(schema.get("properties") or {})
+    return refs
+
+
+def root_coverage_errors(schema: dict) -> list[str]:
+    missing = sorted(root_definition_refs(schema) - set(EXPECTED))
+    return [f"unclassified root definition: {name}" for name in missing]
+
+
 def build() -> dict:
     schema = json.loads(SCHEMA.read_text())
+    root_refs = root_definition_refs(schema)
+    root_errors = root_coverage_errors(schema)
+    if root_errors:
+        raise SystemExit(f"render authority matrix root coverage is incomplete: {root_errors}")
     expected = expected_paths()
     actual = schema_paths(schema)
     missing = sorted(actual - expected)
@@ -311,6 +366,8 @@ def build() -> dict:
         "schemaAuthority": str(SCHEMA.relative_to(ROOT)),
         "scope": list(EXPECTED),
         "summary": {
+            "rootDomainCount": len(root_refs),
+            "rootUnclassifiedCount": len(root_errors),
             "schemaFieldCount": len(rows),
             "renderedOrInteractionAuthorityCount": sum(
                 row["classification"] == "rendered_or_interaction_authority" for row in rows

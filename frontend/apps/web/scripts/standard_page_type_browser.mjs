@@ -568,7 +568,7 @@ async function login(role) {
       }
       if (['system.init', 'ui.contract', 'ui.contract.get'].includes(body?.intent)) {
         const result = await response.json();
-        report.startup.push({ role, intent: body.intent, success: result.ok !== false && Boolean(result.data), ...(process.env.TPL07_SCOPE === 'scene-entry' ? { workspaceHome: Boolean(result.data?.workspace_home), scenes: (result.data?.scene_ready_contract?.scenes || []).filter(row => ['workspace.home', 'dashboard.company', 'project.management'].includes(row.scene?.key)).map(row => ({ scene: row.scene, target: row.meta?.target })) } : {}) });
+        report.startup.push({ role, intent: body.intent, success: result.ok !== false && Boolean(result.data), ...(process.env.TPL07_SCOPE === 'scene-entry' ? { workspaceHome: Boolean(result.data?.workspace_home), scenes: (result.data?.scenes || []).filter(row => ['workspace.home', 'dashboard.company', 'project.management'].includes(row.key || row.code)).map(row => ({ scene: { key: row.key || row.code, title: row.name || row.label }, target: row.target })) } : {}) });
         if (body.intent === 'system.init') {
           report.productVersion = result.data?.product_version;
           report.sourceRevision = result.data?.source_revision;

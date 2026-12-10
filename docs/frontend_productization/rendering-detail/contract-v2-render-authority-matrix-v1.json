@@ -4,12 +4,18 @@
   "scope": [
     "sourceContext",
     "searchContract",
+    "sceneEnvelope",
+    "fieldOwnership",
+    "formStructureContract",
+    "pageComposition",
+    "noticeContract",
     "nativeActionContract",
     "nativeActionView",
     "nativeActionSearch",
     "nativeActionReadinessAxis",
     "pageInfo",
     "layoutContract",
+    "listProfile",
     "activityProfile",
     "activitySourceAuthority",
     "activityFieldOccurrence",
@@ -26,6 +32,7 @@
     "buttonStatus",
     "selectorStatus",
     "actionContract",
+    "actionPresentation",
     "actionRule",
     "dataContract",
     "dataMeta",
@@ -38,14 +45,18 @@
     "contractLifecycleRuntime",
     "contractLifecycleIntegrity",
     "runtimeContract",
+    "workflowActionCatalogContract",
+    "workflowRecordContract",
     "meta",
     "deliveryTrim",
     "deliveryCountRecord",
     "deliveryLimitRecord"
   ],
   "summary": {
-    "schemaFieldCount": 374,
-    "renderedOrInteractionAuthorityCount": 234,
+    "rootDomainCount": 16,
+    "rootUnclassifiedCount": 0,
+    "schemaFieldCount": 447,
+    "renderedOrInteractionAuthorityCount": 307,
     "validatedNonVisualAuthorityCount": 140,
     "decodedRuntimeAuthorityGapCount": 0,
     "unclassifiedCount": 0
@@ -84,6 +95,26 @@
       "classification": "validated_non_visual_authority",
       "reason": "surface settlement policy",
       "consumer": "contractFormPresenter / contract action runtime"
+    },
+    {
+      "path": "actionPresentation.reason_input",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView / ContractForm action placement"
+    },
+    {
+      "path": "actionPresentation.region",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView / ContractForm action placement"
+    },
+    {
+      "path": "actionPresentation.requires_reason",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView / ContractForm action placement"
+    },
+    {
+      "path": "actionPresentation.tier",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView / ContractForm action placement"
     },
     {
       "path": "actionRule.actionId",
@@ -1039,6 +1070,96 @@
       "consumer": "field grouping projection"
     },
     {
+      "path": "formStructureContract.columns",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.fieldLabels",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.fieldOwnership",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.fieldRoles",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.mode",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.model",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.navigation",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.objectProfile",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.presentationMode",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.slots",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.source",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.sourceAuthority",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.sourceSectionTitles",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.structureAuthority",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.structureSource",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.structureVersion",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.surfaces",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "formStructureContract.viewType",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
       "path": "layoutContract.activityProfile",
       "classification": "rendered_or_interaction_authority",
       "consumer": "contractFormPresenter / ContractFormDriverHost"
@@ -1089,6 +1210,111 @@
       "path": "layoutContract.pivotProfile",
       "classification": "rendered_or_interaction_authority",
       "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "listProfile.batch_policy",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.collection_presentation",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.columnOccurrences",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.column_labels",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.column_policy",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.columns",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.cross_device_critical_columns",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.fact_columns",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.grouping",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.hidden_columns",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.kanban_profile",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.metric_fields",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.preference_policy",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.primary_field",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.row_primary",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.row_secondary",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.selection_policy",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.show_row_number",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.source",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.sourceAuthority",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
+    },
+    {
+      "path": "listProfile.status_field",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ActionView collection profile and metric runtime"
     },
     {
       "path": "meta.deliveryTrim",
@@ -1545,6 +1771,31 @@
       "consumer": "contractFormPresenter / canonicalNativeFormBridge / NativeFormTreeRenderer"
     },
     {
+      "path": "noticeContract.submissionReadiness",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractFormPage submission readiness runtime"
+    },
+    {
+      "path": "pageComposition.class",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractV2 decoder / form presentation policy"
+    },
+    {
+      "path": "pageComposition.diagnostics",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractV2 decoder / form presentation policy"
+    },
+    {
+      "path": "pageComposition.permissionSemanticsPreserved",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractV2 decoder / form presentation policy"
+    },
+    {
+      "path": "pageComposition.schemaVersion",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractV2 decoder / form presentation policy"
+    },
+    {
       "path": "pageInfo.clientType",
       "classification": "rendered_or_interaction_authority",
       "consumer": "page runtime / contractFormPresenter.identity"
@@ -1723,6 +1974,36 @@
       "path": "runtimeContract.virtualization",
       "classification": "rendered_or_interaction_authority",
       "consumer": "form runtime / collaboration and workspace adapters"
+    },
+    {
+      "path": "sceneEnvelope.admission",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractPageRoute / page identity and admission runtime"
+    },
+    {
+      "path": "sceneEnvelope.composition",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractPageRoute / page identity and admission runtime"
+    },
+    {
+      "path": "sceneEnvelope.context",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractPageRoute / page identity and admission runtime"
+    },
+    {
+      "path": "sceneEnvelope.identity",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractPageRoute / page identity and admission runtime"
+    },
+    {
+      "path": "sceneEnvelope.nativeTarget",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractPageRoute / page identity and admission runtime"
+    },
+    {
+      "path": "sceneEnvelope.schemaVersion",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "ContractPageRoute / page identity and admission runtime"
     },
     {
       "path": "searchContract.custom",
@@ -2060,6 +2341,101 @@
       "classification": "validated_non_visual_authority",
       "reason": "status binding identity",
       "consumer": "contractFormPresenter.fieldFromWidget"
+    },
+    {
+      "path": "workflowActionCatalogContract.actions",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow action runtime"
+    },
+    {
+      "path": "workflowActionCatalogContract.availabilityScope",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow action runtime"
+    },
+    {
+      "path": "workflowActionCatalogContract.model",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow action runtime"
+    },
+    {
+      "path": "workflowActionCatalogContract.source",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow action runtime"
+    },
+    {
+      "path": "workflowActionCatalogContract.submissionRequirements",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow action runtime"
+    },
+    {
+      "path": "workflowRecordContract.actions",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.approvalPhase",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.availabilityScope",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.availableActions",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.businessPhase",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.editability",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.evidenceGate",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.model",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.rawState",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.record_id",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.source",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.stateField",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.statusbar",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
+    },
+    {
+      "path": "workflowRecordContract.submissionRequirements",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / workflow statusbar runtime"
     }
   ]
 }

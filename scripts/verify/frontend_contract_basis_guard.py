@@ -61,6 +61,25 @@ SCAN_RULES = (
     ("request_default_page_size", re.compile(r"limit\s*(\|\||\?\?)\s*\d+")),
 )
 
+# Product pages consume system.init navigation facts and one Contract V2 page.
+# Backend implementation labels and the former second SceneReady hydration path
+# are not product semantics and must not reappear in page/runtime consumers.
+SCENE_IMPLEMENTATION_SCAN_ROOTS = (
+    "frontend/apps/web/src/app/action_runtime",
+    "frontend/apps/web/src/app/contracts",
+    "frontend/apps/web/src/app/resolvers",
+    "frontend/apps/web/src/components/scene",
+    "frontend/apps/web/src/pages",
+    "frontend/apps/web/src/views",
+)
+SCENE_IMPLEMENTATION_RULES = (
+    ("native_delegate_implementation_label", re.compile(r"\bnative_delegate\b")),
+    ("designed_scene_implementation_label", re.compile(r"\bdesigned_scene\b")),
+    ("scene_ready_page_hydration", re.compile(r"\bshouldHydrateSceneContent\b|\bfindSceneReadyEntry\b")),
+    ("scene_ready_full_hydration", re.compile(r"scene_ready_mode\s*:\s*['\"]full['\"]")),
+    ("scene_ready_page_source", re.compile(r"\bscene_ready_contract\b")),
+)
+
 
 def scan_sites() -> dict[str, set[str]]:
     found: dict[str, set[str]] = {}
@@ -78,7 +97,31 @@ def scan_sites() -> dict[str, set[str]]:
     return found
 
 
-def check(ledger: dict, targets: set[str] | None = None, scanned: dict[str, set[str]] | None = None) -> list[str]:
+def scan_scene_implementation_sites() -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    for root in SCENE_IMPLEMENTATION_SCAN_ROOTS:
+        path_root = ROOT / root
+        if not path_root.exists():
+            continue
+        for path in sorted(path_root.rglob("*")):
+            if not path.is_file() or path.suffix not in (".ts", ".vue"):
+                continue
+            if path.name.endswith((".test.ts", ".spec.ts", ".d.ts")):
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            relative = path.relative_to(ROOT).as_posix()
+            for name, pattern in SCENE_IMPLEMENTATION_RULES:
+                if pattern.search(text):
+                    found.setdefault(relative, set()).add(name)
+    return found
+
+
+def check(
+    ledger: dict,
+    targets: set[str] | None = None,
+    scanned: dict[str, set[str]] | None = None,
+    scene_implementation_sites: dict[str, set[str]] | None = None,
+) -> list[str]:
     targets = registered_targets() if targets is None else targets
     errors: list[str] = []
     bindings = ledger.get("declarationBindings")
@@ -146,6 +189,15 @@ def check(ledger: dict, targets: set[str] | None = None, scanned: dict[str, set[
         missing = sorted(classes - set(entry["classes"]))
         if missing:
             errors.append(f"{relative}: unregistered frontend logic classes {missing}")
+    for relative, classes in (
+        scan_scene_implementation_sites()
+        if scene_implementation_sites is None
+        else scene_implementation_sites
+    ).items():
+        errors.append(
+            f"{relative}: product page consumes backend implementation labels "
+            f"or a second SceneReady source ({sorted(classes)})"
+        )
     open_ids = {defect.get("id") for defect in ledger.get("openContractDefects", [])}
     for entry in inventory:
         defect_id = entry.get("defectId")
@@ -197,7 +249,8 @@ def main() -> int:
     print(
         "[frontend_contract_basis_guard] PASS bindings="
         f"{len(ledger['declarationBindings'])} exemptions={len(ledger.get('registeredMechanismExemptions', []))} "
-        f"logic_sites={len(ledger['frontendLogicInventory'])} open_defects={len(open_defects)}"
+        f"logic_sites={len(ledger['frontendLogicInventory'])} "
+        f"scene_implementation_sites={len(scan_scene_implementation_sites())} open_defects={len(open_defects)}"
     )
     if enforce:
         stop_reasons = enforcement_stop_reasons(ledger)

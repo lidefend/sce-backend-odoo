@@ -7,9 +7,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REQUIRED = {
     "frontend/apps/web/src/stores/session.ts": (
-        "sceneReadyContract: SceneReadyContract | null;",
-        ").scene_ready_contract ?? null",
-        "mergeSceneRegistryFromSceneReadyContract(this.sceneReadyContract)",
+        "this.scenes = (result.scenes as Scene[]).filter(Boolean);",
+        "setSceneRegistry(this.scenes);",
     ),
     "frontend/apps/web/src/pages/ContractPageRoute.vue": (
         "loadSceneContractV2(",
@@ -17,12 +16,14 @@ REQUIRED = {
         "resolvePageContractRenderKind(",
     ),
     "frontend/apps/web/src/views/ActionView.vue": (
-        "session.sceneReadyContract",
-        "result.scene_ready_contract",
+        "resolveContractV2ActionRules",
+        "resolveContractV2SurfacePolicies",
+        "useActionViewActionPresentationRuntime",
     ),
     "frontend/apps/web/src/pages/contractForm/useRecordContractSemantics.ts": (
-        "context.session.sceneReadyContract",
-        "result.scene_ready_contract",
+        "resolveContractV2RequiredFieldCodes",
+        "resolveContractV2FieldDescriptorMap",
+        "resolveContractV2VisibleFieldCodes",
     ),
     "frontend/apps/web/src/app/pageContract.ts": (
         "contract.value?.page_orchestration",
@@ -44,6 +45,17 @@ REQUIRED = {
     ),
 }
 FORBIDDEN = (
+    "sceneReadyContract",
+    "SceneReadyContract",
+    "setSceneRegistryFromSceneReadyContract",
+    "mergeSceneRegistryFromSceneReadyContract",
+    "findSceneReadyEntry",
+    "shouldHydrateSceneContent",
+    "scene_ready_mode: 'full'",
+    "native_delegate",
+    "designed_scene",
+    "actionViewStrictContract",
+    "sceneReadyResolver",
     "scene_ready_contract_v1",
     "sceneReadyContractV1",
     "scene_contract_v1",

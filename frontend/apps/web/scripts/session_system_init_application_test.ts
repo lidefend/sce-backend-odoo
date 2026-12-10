@@ -210,7 +210,7 @@ test('system.init applies decoded nested contracts to Session state', async () =
   assert.equal(session.productVersion, '17.0.9');
   assert.equal(session.sourceRevision, 'a'.repeat(40));
   assert.equal(session.pageContracts.home?.title, 'Workspace Home');
-  assert.equal(session.sceneReadyContract?.scenes?.[0]?.scene?.key, 'workspace.home');
+  assert.equal('sceneReadyContract' in session, false);
   assert.equal(session.workspaceHomeRef?.loaded, true);
   assert.equal(session.workspaceHome?.risk?.level, 'low');
   assert.equal(session.productFacts.license?.level, 'professional');

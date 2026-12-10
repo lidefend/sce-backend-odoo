@@ -2,6 +2,24 @@
   "schema_version": "ci-path-ownership/v1",
   "categories": [
     {
+      "id": "contract_v2_render_authority_tooling",
+      "patterns": [
+        "scripts/verify/contract_v2_render_authority_matrix.py",
+        "scripts/verify/test_contract_v2_render_authority_matrix.py",
+        "scripts/verify/scene_ready_blocks_by_view_guard.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": true,
+      "backend_runtime": false,
+      "control_plane": true,
+      "backend_tooling": true,
+      "tool_checks": [
+        "verify.frontend.contract_v2_render_authority.unit"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "odoo_runtime_dependency_manifest",
       "patterns": [
         "requirements-odoo.txt"

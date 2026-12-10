@@ -292,6 +292,7 @@ check('ordinary create success uses managed SPA replacement', async () => {
   const runtime = useCreatedRecordNavigationRuntime({
     applyProjectionRefreshPolicy: async () => {},
     currentQuery: () => ({ menu_id: '7', action_id: '9' }),
+    sceneKey: () => 'document.record',
     isQuickIntakeMode: () => false,
     isStandardIntakeMode: () => false,
     modelName: () => 'x.document',
@@ -308,8 +309,6 @@ check('ordinary create success uses managed SPA replacement', async () => {
   assert.equal(await runtime.navigateCreatedRecord({
     createdId: 88,
     createdLabel: 'Document',
-    nextSceneKey: 'document.record',
-    nextSceneRoute: '',
   }), true);
   assert.deepEqual(resolved, {
     name: 'page',

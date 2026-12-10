@@ -100,7 +100,7 @@
 - view mode 执行链外移：新增 `frontend/apps/web/src/app/assemblers/action/useActionViewModeRuntime.ts`，页面不再内联 `viewModeLabel/switchViewMode`。
 - project metric/sort 执行链外移：新增 `frontend/apps/web/src/app/assemblers/action/useActionViewProjectMetricRuntime.ts`，页面不再内联 `resolveProjectStateCell/resolveProjectAmount/isCompletedState/resolveDefaultSort`。
 - contract action button 映射执行链外移：新增 `frontend/apps/web/src/app/assemblers/action/useActionViewContractActionButtonRuntime.ts`，页面不再内联 `toContractActionButton`。
-- contract action grouping 执行链外移：新增 `frontend/apps/web/src/app/assemblers/action/useActionViewActionGroupingRuntime.ts`，页面不再内联 `contractActionGroups/contractPrimaryActions/contractOverflowActions/contractOverflowActionGroups` 分组决策。
+- contract action grouping 执行链外移：新增 `frontend/apps/web/src/app/action_runtime/useActionViewActionGroupingRuntime.ts`，页面不再内联 `contractActionGroups/contractPrimaryTierActions/contractOverflowActions/contractOverflowActionGroups` 分组决策。
 - display computed 执行链外移：新增 `frontend/apps/web/src/app/assemblers/action/useActionViewDisplayComputedRuntime.ts`，页面不再内联 `sortOptions/subtitle/statusLabel/pageStatus/recordCount`。
 - filter computed 执行链外移：新增 `frontend/apps/web/src/app/assemblers/action/useActionViewFilterComputedRuntime.ts`，页面不再内联 `contractFilterChips/filterPrimaryBudget/contractSavedFilterChips/contractGroupByChips/activeGroupByLabel`。
 - load lifecycle 执行链外移：新增 `frontend/apps/web/src/app/assemblers/action/useActionViewLoadLifecycleRuntime.ts`，页面 `load()` 的 reset/missing-action/catch 分支已迁到 runtime，页面仅保留主干编排。

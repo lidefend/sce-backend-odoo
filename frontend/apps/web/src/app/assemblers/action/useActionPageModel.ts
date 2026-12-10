@@ -4,7 +4,6 @@ import {
   toAdvancedRowVM,
   toActionGroupVM,
   toChipVM,
-  toProjectionMetricVM,
 } from './actionPageAdapters';
 import { resolveActionPageSections } from './actionPageSections';
 import type {
@@ -52,21 +51,14 @@ type UseActionPageModelOptions = {
   focus: {
     surfaceIntent: MaybeRef<Partial<SurfaceIntentInput> | Record<string, unknown> | null | undefined>;
   };
-  strict: {
-    missingSummary: MaybeRef<string>;
-    defaultsSummary: MaybeRef<string>;
-    title: MaybeRef<string>;
-  };
   groupSummary: {
     items: MaybeRef<Array<Record<string, unknown>>>;
   };
   actions: {
-    primary: MaybeRef<unknown[]>;
+    primaryTier: MaybeRef<unknown[]>;
     overflowGroups: MaybeRef<unknown[]>;
   };
   content: {
-    listSummaryItems: MaybeRef<unknown[]>;
-    kanbanOverviewItems: MaybeRef<unknown[]>;
     advancedTitle: MaybeRef<string>;
     advancedHint: MaybeRef<string>;
     advancedRows: MaybeRef<unknown[]>;
@@ -120,8 +112,6 @@ export function useActionPageModel(options: UseActionPageModelOptions) {
       .map((item) => toChipVM(item))
       .filter((item): item is NonNullable<ReturnType<typeof toChipVM>> => Boolean(item));
 
-    const strictSummary = asText(unref(options.strict.missingSummary));
-    const strictDefaults = asText(unref(options.strict.defaultsSummary));
     const focusIntent = unref(options.focus.surfaceIntent);
     const focusPayload = focusIntent && typeof focusIntent === 'object' ? focusIntent as Partial<SurfaceIntentInput> : {};
     const focusTitle = asText(focusPayload.title);
@@ -134,27 +124,20 @@ export function useActionPageModel(options: UseActionPageModelOptions) {
       showSavedFilters: savedPrimary.length > 0 || savedOverflow.length > 0,
       showGroupBy: groupByPrimary.length > 0 || groupByOverflow.length > 0,
       showFocus: hasFocusIntent,
-      showStrictAlert: Boolean(strictSummary),
       showGroupSummary: asList(unref(options.groupSummary.items)).length > 0,
       showQuickActions:
-        asList(unref(options.actions.primary)).length > 0
+        asList(unref(options.actions.primaryTier)).length > 0
         || asList(unref(options.actions.overflowGroups)).length > 0,
       showHud: Boolean(unref(options.hud.visible)),
     });
 
-    const actionPrimary = asList(unref(options.actions.primary))
+    const actionPrimaryTier = asList(unref(options.actions.primaryTier))
       .map((item) => toActionButtonVM(item))
       .filter((item): item is NonNullable<ReturnType<typeof toActionButtonVM>> => Boolean(item));
     const actionOverflowGroups = asList(unref(options.actions.overflowGroups))
       .map((item) => toActionGroupVM(item))
       .filter((item): item is NonNullable<ReturnType<typeof toActionGroupVM>> => Boolean(item));
 
-    const listSummaryItems = asList(unref(options.content.listSummaryItems))
-      .map((item) => toProjectionMetricVM(item))
-      .filter((item): item is NonNullable<ReturnType<typeof toProjectionMetricVM>> => Boolean(item));
-    const kanbanOverviewItems = asList(unref(options.content.kanbanOverviewItems))
-      .map((item) => toProjectionMetricVM(item))
-      .filter((item): item is NonNullable<ReturnType<typeof toProjectionMetricVM>> => Boolean(item));
     const advancedRows = asList(unref(options.content.advancedRows))
       .map((item) => toAdvancedRowVM(item))
       .filter((item): item is NonNullable<ReturnType<typeof toAdvancedRowVM>> => Boolean(item));
@@ -209,13 +192,6 @@ export function useActionPageModel(options: UseActionPageModelOptions) {
         summary: focusSummary,
         actions: focusActions,
       },
-      strictAlert: sectionVisibility.strictAlert
-        ? {
-            title: asText(unref(options.strict.title)),
-            summary: strictSummary,
-            defaultsSummary: strictDefaults || undefined,
-          }
-        : undefined,
       groupSummary: sectionVisibility.groupSummary
         ? {
             visible: true,
@@ -223,13 +199,11 @@ export function useActionPageModel(options: UseActionPageModelOptions) {
           }
         : undefined,
       actions: {
-        primary: actionPrimary,
+        primaryTier: actionPrimaryTier,
         overflowGroups: actionOverflowGroups,
       },
       content: {
         kind: contentKind,
-        list: contentKind === 'list' ? { summaryItems: listSummaryItems } : undefined,
-        kanban: contentKind === 'kanban' ? { overviewItems: kanbanOverviewItems } : undefined,
         advanced: contentKind === 'advanced'
           ? {
               title: asText(unref(options.content.advancedTitle)),

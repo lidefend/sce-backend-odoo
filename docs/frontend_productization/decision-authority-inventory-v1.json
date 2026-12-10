@@ -205,32 +205,6 @@
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
-      "decisionKey": "R2_intent_literal|system.init|frontend/apps/web/src/pages/contractForm/useRecordContractSemantics.ts",
-      "rule": "R2_intent_literal",
-      "literal": "system.init",
-      "path": "frontend/apps/web/src/pages/contractForm/useRecordContractSemantics.ts",
-      "lines": [
-        108
-      ],
-      "occurrences": 1,
-      "classification": "contract-derived",
-      "evidence": "docs/contract/exports/intent_catalog.json",
-      "ownerLayer": "P0_frontend_renderer_consumer"
-    },
-    {
-      "decisionKey": "R2_intent_literal|system.init|frontend/apps/web/src/views/ActionView.vue",
-      "rule": "R2_intent_literal",
-      "literal": "system.init",
-      "path": "frontend/apps/web/src/views/ActionView.vue",
-      "lines": [
-        1557
-      ],
-      "occurrences": 1,
-      "classification": "contract-derived",
-      "evidence": "docs/contract/exports/intent_catalog.json",
-      "ownerLayer": "P0_frontend_renderer_consumer"
-    },
-    {
       "decisionKey": "R2_intent_literal|release.operator.surface|frontend/apps/web/src/views/ReleaseOperatorView.vue",
       "rule": "R2_intent_literal",
       "literal": "release.operator.surface",
@@ -317,7 +291,7 @@
       "literal": "/login",
       "path": "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
       "lines": [
-        612
+        609
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -331,7 +305,7 @@
       "literal": "access-denied",
       "path": "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
       "lines": [
-        616
+        613
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1082,7 +1056,7 @@
       "literal": "empty",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1437
+        1420
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1098,7 +1072,7 @@
       "lines": [
         84,
         90,
-        1437
+        1420
       ],
       "occurrences": 3,
       "classification": "excluded-render-interaction",
@@ -1115,7 +1089,7 @@
         42,
         92,
         94,
-        1437
+        1420
       ],
       "occurrences": 4,
       "classification": "excluded-render-interaction",
@@ -1129,7 +1103,7 @@
       "literal": "success",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1437
+        1420
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1395,7 +1369,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3210
+        3080
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1794,19 +1768,19 @@
     }
   ],
   "summary": {
-    "totalFindings": 157,
-    "distinctDecisions": 122,
+    "totalFindings": 155,
+    "distinctDecisions": 120,
     "byRule": {
-      "R2_intent_literal": 19,
+      "R2_intent_literal": 17,
       "R3_router_literal_destination": 15,
       "R4_business_state_literal": 123
     },
     "byClassification": {
-      "contract-derived": 73,
+      "contract-derived": 71,
       "excluded-render-interaction": 84
     },
     "unclassified": 0,
-    "contractDerived": 73,
+    "contractDerived": 71,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
     "excludedRenderInteraction": 84

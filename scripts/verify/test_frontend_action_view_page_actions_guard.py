@@ -20,7 +20,7 @@ class ActionViewPageActionsGuardTest(unittest.TestCase):
         self.assertIn("ActionView retains a generic legacy page action", validate(altered))
 
     def test_empty_primary_must_remain_primary(self):
-        altered = self.source.replace('<ScButton variant="primary" size="small" type="button" @click="openFocusAction(vm.empty.primaryAction)"', '<ScButton variant="ghost" size="small" type="button" @click="openFocusAction(vm.empty.primaryAction)"')
+        altered = self.source.replace('<ScButton v-if="vm.empty.primaryAction.label && vm.empty.primaryAction.to" variant="primary" size="small" type="button" @click="openFocusAction(vm.empty.primaryAction)"', '<ScButton v-if="vm.empty.primaryAction.label && vm.empty.primaryAction.to" variant="ghost" size="small" type="button" @click="openFocusAction(vm.empty.primaryAction)"')
         self.assertTrue(any("empty.primaryAction" in error for error in validate(altered)))
 
     def test_retired_business_category_picker_cannot_return(self):

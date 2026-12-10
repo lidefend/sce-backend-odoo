@@ -324,8 +324,8 @@ x-sce-client-consumers:
       token: result.scenes
       mode: read
   scene_ready_contract:
-    - path: frontend/apps/web/src/stores/session.ts
-      token: "}).scene_ready_contract ?? null"
+    - path: frontend/apps/web/src/app/systemInitContract.ts
+      token: decodeSceneReadyContract(data.scene_ready_contract)
       mode: read
   page_contracts:
     - path: frontend/apps/web/src/stores/session.ts

@@ -1,7 +1,9 @@
-type Dict = Record<string, unknown>;
+import { contractGapError } from '../contract/contractGap';
 
 type ContractActionButton = {
   key: string;
+  presentationTier?: string;
+  presentationPriority?: number;
 };
 
 type ActionGroup = {
@@ -12,7 +14,7 @@ type ActionGroup = {
 
 export type ActionPresentation = {
   groups: ActionGroup[];
-  primaryActions: ContractActionButton[];
+  primaryTierActions: ContractActionButton[];
   overflowActionGroups: ActionGroup[];
 };
 
@@ -24,8 +26,6 @@ type ContractActionGroupRaw = {
 
 export function useActionViewActionGroupingRuntime() {
   function resolveContractActionGroups(options: {
-    strictContractMode: boolean;
-    actionSurface: Dict;
     contractActionGroupsRaw: ContractActionGroupRaw[];
     allButtons: ContractActionButton[];
     pageText: (key: string, fallback: string) => string;
@@ -33,27 +33,6 @@ export function useActionViewActionGroupingRuntime() {
     const all = options.allButtons;
     if (!all.length) return [];
     const map = new Map(all.map((item) => [item.key, item]));
-
-    if (options.strictContractMode) {
-      const groupsRaw = Array.isArray(options.actionSurface.groups)
-        ? (options.actionSurface.groups as Array<Record<string, unknown>>)
-        : [];
-      const grouped: ActionGroup[] = [];
-      for (const row of groupsRaw) {
-        const groupKey = String(row.key || '').trim();
-        if (!groupKey) continue;
-        const actionKeys = Array.isArray(row.actions) ? row.actions : [];
-        const actions = actionKeys
-          .map((item) => {
-            const actionKey = typeof item === 'string' ? item : String((item as Record<string, unknown>)?.key || '');
-            return map.get(actionKey);
-          })
-          .filter((item): item is ContractActionButton => Boolean(item));
-        if (actions.length) grouped.push({ key: groupKey, label: String(row.label || groupKey), actions });
-      }
-      if (grouped.length) return grouped;
-      return [{ key: 'flat', label: options.pageText('group_label_flat', '操作'), actions: all }];
-    }
 
     const grouped: ActionGroup[] = [];
     const used = new Set<string>();
@@ -78,29 +57,43 @@ export function useActionViewActionGroupingRuntime() {
     return grouped;
   }
 
-  function resolveContractPrimaryActions(options: {
-    groups: ActionGroup[];
+  function resolveContractPrimaryTierActions(options: {
     allButtons: ContractActionButton[];
-    actionPrimaryBudget: number;
+    primaryTierBudget: number;
   }): ContractActionButton[] {
-    return options.allButtons.slice(0, options.actionPrimaryBudget);
+    // Collection pages consume presentation tiers, not a singular primary-action
+    // business semantic. primaryResolution remains form/record-state authority.
+    const declared = options.allButtons
+      .filter((action) => String(action.presentationTier || '').trim().toLowerCase() === 'primary')
+      .sort((left, right) => (
+        Number(right.presentationPriority || 0) - Number(left.presentationPriority || 0)
+        || String(left.key).localeCompare(String(right.key))
+      ));
+    if (declared.length > options.primaryTierBudget) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'actionContract.actionRuleList[presentation.tier=primary]',
+        requiredDeclarationLayer: 'P0:smart_core:actionContract.surfacePolicies.actions_primary_max',
+      }, '声明的主呈现层级动作数量超过 actionContract.surfacePolicies.actions_primary_max');
+    }
+    return declared;
   }
 
   function resolveContractOverflowActions(options: {
     allButtons: ContractActionButton[];
-    primaryActions: ContractActionButton[];
+    primaryTierActions: ContractActionButton[];
   }): ContractActionButton[] {
-    const primaryKeys = new Set(options.primaryActions.map((item) => item.key));
+    const primaryKeys = new Set(options.primaryTierActions.map((item) => item.key));
     return options.allButtons.filter((item) => !primaryKeys.has(item.key));
   }
 
   function resolveContractOverflowActionGroups(options: {
     groups: ActionGroup[];
     allButtons: ContractActionButton[];
-    primaryActions: ContractActionButton[];
+    primaryTierActions: ContractActionButton[];
     pageText: (key: string, fallback: string) => string;
   }): ActionGroup[] {
-    const primaryKeys = new Set(options.primaryActions.map((item) => item.key));
+    const primaryKeys = new Set(options.primaryTierActions.map((item) => item.key));
     const actions = options.allButtons.filter((item) => !primaryKeys.has(item.key));
     if (!actions.length) return [];
     return [{
@@ -111,42 +104,37 @@ export function useActionViewActionGroupingRuntime() {
   }
 
   function resolveContractActionPresentation(options: {
-    strictContractMode: boolean;
-    actionSurface: Dict;
     contractActionGroupsRaw: ContractActionGroupRaw[];
     allButtons: ContractActionButton[];
-    actionPrimaryBudget: number;
+    primaryTierBudget: number;
     pageText: (key: string, fallback: string) => string;
   }): ActionPresentation {
     const groups = resolveContractActionGroups({
-      strictContractMode: options.strictContractMode,
-      actionSurface: options.actionSurface,
       contractActionGroupsRaw: options.contractActionGroupsRaw,
       allButtons: options.allButtons,
       pageText: options.pageText,
     });
-    const primaryActions = resolveContractPrimaryActions({
-      groups,
+    const primaryTierActions = resolveContractPrimaryTierActions({
       allButtons: options.allButtons,
-      actionPrimaryBudget: options.actionPrimaryBudget,
+      primaryTierBudget: options.primaryTierBudget,
     });
     const overflowActionGroups = resolveContractOverflowActionGroups({
       groups,
       allButtons: options.allButtons,
-      primaryActions,
+      primaryTierActions,
       pageText: options.pageText,
     });
 
     return {
       groups,
-      primaryActions,
+      primaryTierActions,
       overflowActionGroups,
     };
   }
 
   return {
     resolveContractActionGroups,
-    resolveContractPrimaryActions,
+    resolveContractPrimaryTierActions,
     resolveContractOverflowActions,
     resolveContractOverflowActionGroups,
     resolveContractActionPresentation,

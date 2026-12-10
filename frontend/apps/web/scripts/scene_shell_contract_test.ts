@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {
   declaredSceneRecordEntry,
   getSceneByKey,
-  setSceneRegistryFromSceneReadyContract,
+  setSceneRegistry,
 } from '../src/app/resolvers/sceneRegistry.ts';
 import {
   resolveSceneActionTarget,
@@ -18,16 +18,10 @@ const recordEntry = {
   action_id: 966,
   menu_id: 719,
 };
-setSceneRegistryFromSceneReadyContract({
-  scenes: [{
-    scene: { key: sceneKey, title: '项目台账' },
-    page: {
-      scene_key: sceneKey,
-      title: '项目台账',
-      route: `/s/${sceneKey}`,
-      page_type: 'native_delegate',
-      layout_mode: 'single_flow',
-    },
+setSceneRegistry([{
+    key: sceneKey,
+    label: '项目台账',
+    route: `/s/${sceneKey}`,
     target: {
       route: `/s/${sceneKey}`,
       action_id: 506,
@@ -37,38 +31,18 @@ setSceneRegistryFromSceneReadyContract({
       entry_intent: 'ui.contract',
       record_entry: recordEntry,
     },
-    permission_surface: {
-      visible: true,
-      allowed: true,
-      reason_code: '',
-      required_capabilities: [],
-    },
-    meta: {
-      mode: 'scene_shell',
-      content_kind: 'native_delegate',
-      designed: false,
-      target: {
-        route: `/s/${sceneKey}`,
-        action_id: 506,
-        menu_id: 379,
-        model: 'project.project',
-        view_mode: 'list,form',
-      },
-    },
-  }],
-});
+    layout: { kind: 'list', sidebar: 'fixed', header: 'full' },
+}]);
 
 const scene = getSceneByKey(sceneKey);
 assert.ok(scene);
 assert.equal(scene.route, `/p/${sceneKey}`);
-assert.equal(scene.content_kind, 'native_delegate');
 assert.equal(scene.target.action_id, 506);
 assert.equal(scene.target.menu_id, 379);
 assert.equal(scene.target.model, 'project.project');
 assert.equal(scene.target.route, `/p/${sceneKey}`);
 assert.deepEqual(scene.target.record_entry, recordEntry);
 assert.deepEqual(declaredSceneRecordEntry(scene.target), recordEntry);
-assert.equal(scene.scene_ready?.permission_surface?.allowed, true);
 
 const menuTree = [{
   id: 310,
@@ -158,4 +132,4 @@ assert.deepEqual(
   'the shared resolver gives explicit child identity priority over route context',
 );
 
-console.log('scene_shell_contract_test PASS native_delegate=1 entry_priority=7 record_entry=1');
+console.log('scene_shell_contract_test PASS entry_priority=7 record_entry=1');

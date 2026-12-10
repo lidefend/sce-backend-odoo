@@ -34,7 +34,7 @@
 - View-mode runtime extraction done: `app/assemblers/action/useActionViewModeRuntime.ts` now owns `viewModeLabel/switchViewMode` helper glue.
 - Project-metric/sort runtime extraction done: `app/assemblers/action/useActionViewProjectMetricRuntime.ts` now owns `resolveProjectStateCell/resolveProjectAmount/isCompletedState/resolveDefaultSort` helper glue.
 - Contract-action-button mapping runtime extraction done: `app/assemblers/action/useActionViewContractActionButtonRuntime.ts` now owns `toContractActionButton` helper glue.
-- Contract-action-grouping runtime extraction done: `app/assemblers/action/useActionViewActionGroupingRuntime.ts` now owns grouping strategy helpers (`resolveContractActionGroups/resolveContractPrimaryActions/resolveContractOverflowActions/resolveContractOverflowActionGroups`).
+- Contract-action-grouping runtime extraction done: `app/action_runtime/useActionViewActionGroupingRuntime.ts` now owns grouping strategy helpers (`resolveContractActionGroups/resolveContractPrimaryTierActions/resolveContractOverflowActions/resolveContractOverflowActionGroups`).
 - Display-computed runtime extraction done: `app/assemblers/action/useActionViewDisplayComputedRuntime.ts` now owns `sortOptions/subtitle/statusLabel/pageStatus/recordCount` computed glue.
 - Filter-computed runtime extraction done: `app/assemblers/action/useActionViewFilterComputedRuntime.ts` now owns filter/groupBy computed glue (`contractFilterChips/filterPrimaryBudget/contractSavedFilterChips/contractGroupByChips/activeGroupByLabel`).
 - Load-lifecycle runtime extraction done: `app/assemblers/action/useActionViewLoadLifecycleRuntime.ts` now owns `load()` reset/missing-action/catch branches; page keeps the main load orchestration flow only.

@@ -695,7 +695,6 @@
       "verify.scene.r2_r3.upgrade.queue.report",
       "verify.scene.r3.runtime.guard",
       "verify.scene.r3.runtime.quick",
-      "verify.scene.ready.blocks_by_view.guard",
       "verify.scene.registry_asset_snapshot.company_primary",
       "verify.scene.registry_asset_snapshot.company_secondary",
       "verify.scene.role.policy.consistency.guard",

@@ -39,11 +39,13 @@ import {
   deriveGroupByChipsFromContract,
   deriveSavedFilterChipsFromContract,
 } from '../src/app/action_runtime/useActionViewLoadPreflightRuntime';
-import { resolveLoadedActionPrimaryBudget } from '../src/app/action_runtime/useActionViewActionPresentationRuntime';
+import { useActionViewActionGroupingRuntime } from '../src/app/action_runtime/useActionViewActionGroupingRuntime';
+import { resolveLoadedPrimaryTierBudget } from '../src/app/action_runtime/useActionViewActionPresentationRuntime';
 import { resolveDeclaredSurfaceBudget } from '../src/app/runtime/actionViewSurfacePolicyBudget';
 import {
   resolveContractV2FieldDescriptorMap,
   resolveContractV2FormFieldMap,
+  resolveContractV2MetricFields,
 } from '../src/app/contracts/v2/store';
 import type { ContractV2NormalizedStore } from '../src/app/contracts/v2/types';
 import {
@@ -275,6 +277,32 @@ const storeWithListProfile = (listProfile: Record<string, unknown>) => ({
     actionContract: { surfacePolicies: {} },
   },
 }) as unknown as ContractV2NormalizedStore;
+
+assert.deepEqual(
+  resolveContractV2MetricFields(null),
+  [],
+  'metric presence is not evaluated before the contract arrives',
+);
+cases += 1;
+assert.deepEqual(
+  resolveContractV2MetricFields(storeWithListProfile({ metric_fields: ['amount_total', 'amount_total', ' budget_total '] })),
+  ['amount_total', 'budget_total'],
+  'the declared metric field list is the only metric presence authority',
+);
+cases += 1;
+assert.deepEqual(
+  resolveContractV2MetricFields(storeWithListProfile({ metric_fields: [] })),
+  [],
+  'an explicit empty metric list declares that the collection has no metric field',
+);
+cases += 1;
+assert.throws(
+  () => resolveContractV2MetricFields(storeWithListProfile({ columns: ['name'] })),
+  (error: unknown) => isContractGapError(error)
+    && error.defect.missing === 'layoutContract.listProfile.metric_fields',
+  'an absent metric declaration must stop instead of becoming an empty metric set',
+);
+cases += 1;
 
 // 1) Readiness: the contract has not arrived yet, so there is nothing to
 //    project.  This used to throw and poison the consuming computed.
@@ -849,7 +877,7 @@ for (const invalid of [{}, { filters_primary_max: -1 }, { filters_primary_max: 1
   assert.throws(
     () => resolveDeclaredPrimaryFilterBudget(invalid),
     (error: unknown) => isContractGapError(error)
-      && error.defect.missing === 'surface_policies.filters_primary_max',
+      && error.defect.missing === 'actionContract.surfacePolicies.filters_primary_max',
     'primary filter budget must stop instead of defaulting or clamping',
   );
 }
@@ -878,7 +906,7 @@ assert.throws(
     },
   } as ContractV2NormalizedStore),
   (error: unknown) => isContractGapError(error)
-    && error.defect.missing === 'surface_policies.filters_primary_max',
+    && error.defect.missing === 'actionContract.surfacePolicies.filters_primary_max',
   'loaded contract with no primary filter budget still fails closed',
 );
 check(
@@ -895,30 +923,30 @@ for (const invalid of [{}, { filters_max: -1 }, { filters_max: 2.5 }, { filters_
   assert.throws(
     () => resolveDeclaredFilterBudget(invalid, 'filters_max'),
     (error: unknown) => isContractGapError(error)
-      && error.defect.missing === 'surface_policies.filters_max',
+      && error.defect.missing === 'actionContract.surfacePolicies.filters_max',
     'total filter budget must stop instead of silently truncating to eight',
   );
 }
 check(
   resolveDeclaredSurfaceBudget({ actions_primary_max: 3 }, 'actions_primary_max'),
   3,
-  'primary action budget consumes the declared value',
+  'primary presentation-tier budget consumes the declared value',
 );
 for (const invalid of [{}, { actions_primary_max: -1 }, { actions_primary_max: 2.5 }, { actions_primary_max: '3' }]) {
   assert.throws(
     () => resolveDeclaredSurfaceBudget(invalid, 'actions_primary_max'),
     (error: unknown) => isContractGapError(error)
-      && error.defect.missing === 'surface_policies.actions_primary_max',
-    'primary action budget must stop instead of defaulting to four',
+      && error.defect.missing === 'actionContract.surfacePolicies.actions_primary_max',
+    'primary presentation-tier budget must stop instead of defaulting to four',
   );
 }
 check(
-  resolveLoadedActionPrimaryBudget(null),
+  resolveLoadedPrimaryTierBudget(null),
   0,
-  'primary action budget waits for the contract instead of reporting a missing declaration during load',
+  'primary presentation-tier budget waits for the contract instead of reporting a missing declaration during load',
 );
 check(
-  resolveLoadedActionPrimaryBudget({
+  resolveLoadedPrimaryTierBudget({
     snapshot: {
       actionContract: {
         surfacePolicies: { actions_primary_max: 3 },
@@ -926,10 +954,10 @@ check(
     },
   } as ContractV2NormalizedStore),
   3,
-  'loaded primary action budget consumes the declared contract value',
+  'loaded primary presentation-tier budget consumes the declared contract value',
 );
 assert.throws(
-  () => resolveLoadedActionPrimaryBudget({
+  () => resolveLoadedPrimaryTierBudget({
     snapshot: {
       actionContract: {
         surfacePolicies: {},
@@ -937,8 +965,46 @@ assert.throws(
     },
   } as ContractV2NormalizedStore),
   (error: unknown) => isContractGapError(error)
-    && error.defect.missing === 'surface_policies.actions_primary_max',
-  'loaded contract with no primary action budget still fails closed',
+    && error.defect.missing === 'actionContract.surfacePolicies.actions_primary_max',
+  'loaded contract with no primary presentation-tier budget still fails closed',
 );
+
+const actionGrouping = useActionViewActionGroupingRuntime();
+assert.deepEqual(
+  actionGrouping.resolveContractPrimaryTierActions({
+    primaryTierBudget: 3,
+    allButtons: [
+      { key: 'first-not-primary' },
+      { key: 'primary-low', presentationTier: 'primary', presentationPriority: 10 },
+      { key: 'primary-high', presentationTier: 'primary', presentationPriority: 20 },
+      { key: 'secondary', presentationTier: 'secondary', presentationPriority: 100 },
+    ],
+  }).map((action) => action.key),
+  ['primary-high', 'primary-low'],
+  'primary presentation-tier actions are declared by tier and ordered by declared priority, never inferred from the first N actions',
+);
+cases += 1;
+assert.deepEqual(
+  actionGrouping.resolveContractPrimaryTierActions({
+    primaryTierBudget: 3,
+    allButtons: [{ key: 'first-not-primary' }, { key: 'second-not-primary' }],
+  }),
+  [],
+  'without a declared primary presentation tier the frontend exposes no action in the primary-tier slot',
+);
+cases += 1;
+assert.throws(
+  () => actionGrouping.resolveContractPrimaryTierActions({
+    primaryTierBudget: 1,
+    allButtons: [
+      { key: 'primary-a', presentationTier: 'primary' },
+      { key: 'primary-b', presentationTier: 'primary' },
+    ],
+  }),
+  (error: unknown) => isContractGapError(error)
+    && error.defect.missing === 'actionContract.actionRuleList[presentation.tier=primary]',
+  'declared primary presentation-tier actions beyond the budget stop instead of being silently sliced',
+);
+cases += 1;
 
 console.log(`[frontend.contract.shape.projection] PASS cases=${cases}`);

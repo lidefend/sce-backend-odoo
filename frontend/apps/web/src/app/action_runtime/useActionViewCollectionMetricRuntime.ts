@@ -1,6 +1,8 @@
 import type { Ref } from 'vue';
 import type { SceneListProfile } from '../resolvers/sceneRegistry';
 import { resolveCollectionStatusPresentation } from '../presentation/collectionStatusPresentation';
+import { resolveContractV2MetricFields } from '../contracts/v2/store';
+import type { ContractV2NormalizedStore } from '../contracts/v2/types';
 
 type ListColumnMetricOption = {
   name: string;
@@ -8,14 +10,12 @@ type ListColumnMetricOption = {
 };
 
 export function useActionViewCollectionMetricRuntime(options: {
+  actionContract: Ref<ContractV2NormalizedStore | null>;
   listProfile: Ref<SceneListProfile | null>;
   listColumnOptions: Ref<ListColumnMetricOption[]>;
 }) {
   function metricFields() {
-    const fields = Array.isArray(options.listProfile.value?.metric_fields)
-      ? options.listProfile.value?.metric_fields || []
-      : [];
-    return fields.map((item) => String(item || '').trim()).filter(Boolean);
+    return resolveContractV2MetricFields(options.actionContract.value);
   }
 
   function resolveCollectionStateCell(row: Record<string, unknown>) {

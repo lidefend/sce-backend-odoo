@@ -52,8 +52,8 @@ def main() -> int:
             errors.append(f"contract_governance missing token: {token}")
 
     view_tokens = [
-        "contractPrimaryActions",
-        "vm.actions.primary",
+        "contractPrimaryTierActions",
+        "vm.actions.primaryTier",
         "vm.actions.overflowGroups",
         "showMoreContractActions",
         "showMoreContractFilters",
@@ -63,7 +63,7 @@ def main() -> int:
             errors.append(f"ActionView missing token: {token}")
 
     action_presentation_tokens = [
-        "resolveLoadedActionPrimaryBudget(options.actionContract.value)",
+        "resolveLoadedPrimaryTierBudget(options.actionContract.value)",
         "resolveContractV2SurfacePolicies(store)",
         "resolveDeclaredSurfaceBudget(",
         "'actions_primary_max'",

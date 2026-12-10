@@ -99,8 +99,6 @@
         :busy="busy"
         :is-intake-create-mode="isIntakeCreateMode"
         :show-hud="showHud"
-        :strict-contract-defaults-summary="strictContractDefaultsSummary"
-        :strict-contract-missing-summary="strictContractMissingSummary"
         :suppress-workflow-transitions="actionPlaceholderGate.suppressWorkflowTransitions"
         :suppress-body-actions="actionPlaceholderGate.suppressBodyActions"
         :use-native-form-tree="useNativeFormTree"
@@ -131,11 +129,6 @@
         <p v-if="submissionFeedback" class="submission-feedback" :class="`submission-feedback--${submissionFeedback.kind}`">
           {{ submissionFeedback.message }}
         </p>
-        <SceneBlocksRenderer
-          v-if="showSceneBlocksDebug && sceneReadyFormSurface.sceneBlocks.length"
-          :blocks="sceneReadyFormSurface.sceneBlocks"
-          @action="handleSceneBlockAction"
-        />
         <BoundFormSettingsPanel
           v-if="showCurrentFormFieldConfigScope && boundFormDesignerSnapshot"
           :key="`${boundFormDesignerSnapshot.pageInfo.model}:${boundFormDesignerSnapshot.formStructureContract?.sourceAuthority.governance_source.resolvedActionId}:${boundFormDesignerSnapshot.formStructureContract?.sourceAuthority.governance_source.resolvedViewId}:${session.recordContext?.company_id}:${session.roleSurface?.role_code}`"
@@ -332,7 +325,6 @@ import ScButton from '../components/design-system/ScButton.vue';
 import ScCard from '../components/design-system/ScCard.vue';
 import { contractContentLayoutMode, resolveContentLayoutMode } from '../components/design-system/pageWidth';
 import { type NativeFormLayoutNode } from '../components/template/NativeFormTreeRenderer.vue';
-import SceneBlocksRenderer from '../components/scene/SceneBlocksRenderer.vue';
 import PageFooterTemplate from '../components/template/PageFooter.vue';
 import NativeCollaborationPanel, {
   type NativeCollaborationPanelListeners,
@@ -369,7 +361,7 @@ import { createFormSectionFieldSchemaBuilder } from '../components/template/form
 import { resolveInputPlaceholder, resolveSelectPlaceholder } from '../components/template/placeholder.mapper';
 import { mapDescriptorSelectionOptions, mapRelationOptions } from '../components/template/option.mapper';
 import { dispatchTemplateFieldChange } from '../components/template/fieldChange.dispatcher';
-import { isHudEnabled, isSceneBlocksDebugEnabled } from '../config/debug';
+import { isHudEnabled } from '../config/debug';
 import { config } from '../config';
 import { intentRequest } from '../api/intents';
 import { ApiError } from '../api/client';
@@ -395,7 +387,6 @@ import { pickContractNavQuery } from '../app/navigationContext';
 import { readWorkspaceContext } from '../app/workspaceContext';
 import { buildRuntimeFieldStates } from '../app/modifierEngine';
 import { resolveSceneValidationSuggestedAction } from '../app/sceneValidationRecoveryStrategy';
-import { findSceneReadyEntry, resolveFormSceneReady } from '../app/resolvers/sceneReadyResolver';
 import { normalizeSceneActionProtocol } from '../app/sceneActionProtocol';
 import { executeProjectionRefresh } from '../app/projectionRefreshRuntime';
 import {
@@ -429,7 +420,6 @@ import {
 } from '../app/contracts/v2';
 import type { ContractV2ActionRule } from '../app/contracts/v2/types';
 import { executeSceneMutation } from '../app/sceneMutationRuntime';
-import { isCoreSceneStrictMode } from '../app/contractStrictMode';
 import {
   BUSINESS_CONFIG_ACTION_KEYS,
   BUSINESS_CONFIG_INTENTS,
@@ -616,12 +606,7 @@ import {
 } from './contractForm/relationDescriptor';
 import { useRelationRuntime } from './contractForm/useRelationRuntime';
 import {
-  buildSceneValidationPanel,
   collectSceneValidationPrecheckErrors as collectSceneValidationPrecheckErrorsFromRules,
-  sceneValidationErrorPrefix,
-  strictContractDefaultsSummary as strictContractDefaultsSummaryFromGuard,
-  strictContractGuardFromSceneReadyEntry,
-  strictContractMissingSummary as strictContractMissingSummaryFromGuard,
 } from './contractForm/sceneValidation';
 import {
   resolveWorkflowContractFromStore,
@@ -1249,7 +1234,6 @@ feedbackEvaluationRuntime = useDraftFeedbackEvaluation({
 });
 const recordContentLayoutMode = computed(() => showCurrentFormFieldConfigScope.value ? 'data-grid' : resolveContentLayoutMode({ contractContentLayout: contractContentLayoutMode(contract.value), pageKind: recordId.value ? (['model-form', 'page'].includes(String(route.name || '')) ? 'edit' : 'detail') : 'create' }));
 const showHud = computed(() => isHudEnabled(route));
-const showSceneBlocksDebug = computed(() => isSceneBlocksDebugEnabled(route));
 const requestedSurface = computed<'user' | 'native' | 'hud'>(() => {
   const raw = String(route.query.surface || '').trim().toLowerCase();
   if (raw === 'native' || raw === 'hud' || raw === 'user') return raw;
@@ -1283,8 +1267,6 @@ const {
   navigateCreatedRecord: (createdId, refreshPolicy, recovery, feedback) => navigateCreatedRecord({
     createdId, refreshPolicy, recovery, feedback,
     createdLabel: String(formData.display_name || formData.name || '').trim(),
-    nextSceneKey: String(sceneReadyFormSurface.value.nextSceneKey || '').trim(),
-    nextSceneRoute: String(sceneReadyFormSurface.value.nextSceneRoute || '').trim(),
   }),
   actionId: () => actionId.value || 0,
   applyProjectionRefreshPolicy: (policy) => applyProjectionRefreshPolicy(policy),
@@ -1348,6 +1330,7 @@ const {
 } = useCreatedRecordNavigationRuntime({
   applyProjectionRefreshPolicy: (policy) => applyProjectionRefreshPolicy(policy),
   currentQuery: () => route.query as Record<string, unknown>,
+  sceneKey: () => String(formSceneKey.value || '').trim(),
   isQuickIntakeMode: () => isQuickIntakeMode.value,
   isStandardIntakeMode: () => isStandardIntakeMode.value,
   modelName: () => model.value,
@@ -1961,9 +1944,8 @@ const {
   contractActionFromNativeRow, resolveNativeActionState, isUnifiedSubmitMethod, isUnifiedSubmitAction,
   primarySubmitAction, primaryCreateFooterAction, runNativeLayoutAction, advancedFieldNames, contractVisibleFields,
   coreFieldNames, fieldSemanticMeta, focusFirstValidationError, focusValidationError, hasAdvancedFields,
-  nonSceneValidationErrors, policyRequiredFields, reloadLatestRecord, sceneReadyFormSurface, sceneValidationPanel,
-  sceneValidationRequiredFields, strictContractDefaultsSummary, strictContractGuard, strictContractMissingSummary, strictContractMode,
-  useSceneFormAugmentations, validationRequiredFields, baseNativeFormLayoutNodes, currentNativeFieldOrder, ensureFieldOrderDraftStartsFromCurrentLayout,
+  nonSceneValidationErrors, policyRequiredFields, reloadLatestRecord, sceneValidationPanel,
+  sceneValidationRequiredFields, validationRequiredFields, baseNativeFormLayoutNodes, currentNativeFieldOrder, ensureFieldOrderDraftStartsFromCurrentLayout,
   evaluateNativeActionVisibility, evaluateNativeModifierValue, fieldModifierMap, formDataFieldNames, isFieldVisible,
   isNativeFavoriteField, isNativeFieldVisible, isNativeLayoutNodeVisible, isWritableFieldVisible, nativeFormLayoutNodes,
   nativeFormRootColumns, nativeGroupCount, nativeNotebookPageCount, nativeStatusbar, nativeStatusbarNodeIdentity, nativeVisibleFieldNames,
@@ -2141,7 +2123,7 @@ const {
 } = recordFormStateRuntime;
 const {
   resolveNavigationUrl, viewOrchestrationHudSummary, hudEntries, loadContract,
-  loadRecord, handleSceneBlockAction, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
+  loadRecord, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
 } = useRecordPageLifecycle({
   submissionFeedback,
   clearRelationRuntime, captureRelationRequest,
@@ -2227,7 +2209,7 @@ const {
   reload, rememberFormConfigFieldLabel, renderErrorDefect, renderErrorMessage,
   resolvePendingInlineRelationCreates, resolvePendingMany2manyTagCreates, retainedRouteIdentity,
   route, routeQueryText: designerRouteQueryText, router, runContractRuleAction,
-  sanitizeUiErrorMessage, saveContractFieldOrder, sceneReadyFormSurface,
+  sanitizeUiErrorMessage, saveContractFieldOrder,
   snapshotOriginalFormValues,
   buildFormRequestContext, selectedFormSettingsFieldGroupTitle, selectedFormSettingsFieldGroupTitleDraft,
   selectedFormSettingsFieldGroupTitleEdit, selectedFormSettingsFieldKey, selectedFormSettingsFieldLabel,

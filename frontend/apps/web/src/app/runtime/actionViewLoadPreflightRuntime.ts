@@ -18,7 +18,6 @@ export function resolveLoadPreflightContractFlags(options: {
 
 export function resolveLoadPreflightSortValue(options: {
   currentSortRaw: unknown;
-  sceneReadyDefaultSortRaw: unknown;
   sceneDefaultSortRaw: unknown;
   searchDefaultOrderRaw: unknown;
   viewOrderRaw: unknown;
@@ -27,7 +26,6 @@ export function resolveLoadPreflightSortValue(options: {
 }): string {
   return resolveActionViewSortSeed({
     currentSortRaw: options.currentSortRaw,
-    sceneReadyDefaultSortRaw: options.sceneReadyDefaultSortRaw,
     sceneDefaultSortRaw: options.sceneDefaultSortRaw,
     searchDefaultOrderRaw: options.searchDefaultOrderRaw,
     viewOrderRaw: options.viewOrderRaw,

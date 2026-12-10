@@ -14,6 +14,8 @@ type Dict = Record<string, unknown>;
 type ContractActionButton = {
   key: string;
   label: string;
+  presentationTier?: string;
+  presentationPriority?: number;
   enabled?: boolean;
   hint?: string;
   selection?: 'none' | 'single' | 'multi';
@@ -50,14 +52,11 @@ type ActionGroup = {
 
 type UseActionViewActionPresentationRuntimeOptions = {
   actionContract: Ref<ContractV2NormalizedStore | null>;
-  strictContractMode: Ref<boolean>;
   toContractActionButton: (row: Dict, dedup: Set<string>) => ContractActionButton | null;
   resolveContractActionPresentation: (options: {
-    strictContractMode: boolean;
-    actionSurface: Dict;
     contractActionGroupsRaw: ContractActionGroupRaw[];
     allButtons: ContractActionButton[];
-    actionPrimaryBudget: number;
+    primaryTierBudget: number;
     pageText: (key: string, fallback: string) => string;
   }) => ActionPresentation;
   pageText: (key: string, fallback: string) => string;
@@ -136,12 +135,14 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
       unified_page_contract_v2_source_widget_id: action.sourceWidgetId,
       unified_page_contract_v2_source_channel: sourceChannel,
       unified_page_contract_v2_refresh_mode: action.refreshMode,
+      presentation: action.presentation,
+      presentation_priority: action.presentationPriority,
     });
   }
   return normalized;
 }
 
-export function resolveLoadedActionPrimaryBudget(store: ContractV2NormalizedStore | null): number {
+export function resolveLoadedPrimaryTierBudget(store: ContractV2NormalizedStore | null): number {
   if (!store) return 0;
   return resolveDeclaredSurfaceBudget(
     resolveContractV2SurfacePolicies(store),
@@ -169,23 +170,21 @@ export function useActionViewActionPresentationRuntime(options: UseActionViewAct
     )
   ));
 
-  const actionPrimaryBudget = computed(() => {
-    return resolveLoadedActionPrimaryBudget(options.actionContract.value);
+  const primaryTierBudget = computed(() => {
+    return resolveLoadedPrimaryTierBudget(options.actionContract.value);
   });
 
   const contractActionPresentation = computed(() => {
     return options.resolveContractActionPresentation({
-      strictContractMode: options.strictContractMode.value,
-      actionSurface: {},
       contractActionGroupsRaw: [],
       allButtons: genericContractActionButtons.value,
-      actionPrimaryBudget: actionPrimaryBudget.value,
+      primaryTierBudget: primaryTierBudget.value,
       pageText: options.pageText,
     });
   });
 
-  const contractPrimaryActions = computed<ContractActionButton[]>(() => {
-    return (contractActionPresentation.value.primaryActions || []) as ContractActionButton[];
+  const contractPrimaryTierActions = computed<ContractActionButton[]>(() => {
+    return (contractActionPresentation.value.primaryTierActions || []) as ContractActionButton[];
   });
 
   const contractOverflowActionGroups = computed<ActionGroup[]>(() => {
@@ -198,7 +197,7 @@ export function useActionViewActionPresentationRuntime(options: UseActionViewAct
     contractActionButtons,
     contractActionCount,
     collectionToolbarActions,
-    contractPrimaryActions,
+    contractPrimaryTierActions,
     contractOverflowActionGroups,
   };
 }

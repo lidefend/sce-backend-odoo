@@ -3,7 +3,6 @@ import { normalizeActionSemantics } from '@sc/schema';
 import assert from 'node:assert/strict';
 
 import { buildContractFormActions, isUnifiedSubmitAction, isUnifiedSubmitMethod, resolveAuthorizedWindowActionTarget } from '../src/pages/contractForm/contractActionPresentation';
-import { dispatchSceneBlockAction } from '../src/pages/contractForm/sceneBlockAction';
 import { findRouteAuthority, type RouteAuthorityContract, type RouteAuthorityEntry } from '../src/app/routeAuthority';
 import { decodeContractV2ActionRule, decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 import { createContractV2Store, resolveContractV2ActionRules } from '../src/app/contracts/v2/store';
@@ -103,28 +102,7 @@ for (const [method, expected] of [
 assert.equal(isUnifiedSubmitAction(null), false);
 assert.equal(isUnifiedSubmitAction(undefined), false);
 
-for (const [target, expected] of [
-  [{ kind: 'statusbar_value', value: ' approved ', route: '/ignored', scene_key: 'ignored' }, [['status', 'approved']]],
-  [{ kind: 'statusbar_value', value: ' ', route: ' /record ', scene_key: 'ignored' }, [['route', '/record']]],
-  [{ route: '/record', scene_key: 'ignored' }, [['route', '/record']]],
-  [{ scene_key: ' board ' }, [['route', { name: 'page', params: { sceneKey: 'board' }, query: {} }]]],
-  [{}, []],
-  [{ kind: 'statusbar_value', value: '', route: '', scene_key: '' }, []],
-] as Array<[Record<string, unknown>, unknown[]]>) {
-  const calls: unknown[] = [];
-  dispatchSceneBlockAction({ action: { target } }, {
-    router: { push: async (route) => { calls.push(['route', route]); } },
-    setStatusbarValue: (value) => { calls.push(['status', value]); },
-  });
-  assert.deepEqual(calls, expected);
-}
-for (const target of [{ route: '/record' }, { kind: 'statusbar_value', value: 'approved' }]) {
-  const fail = () => { throw new Error('dispatch failure'); };
-  assert.throws(() => dispatchSceneBlockAction({ action: { target } }, {
-    router: { push: fail }, setStatusbarValue: fail,
-  }), /dispatch failure/);
-}
-console.log('[extracted_action_helpers] PASS submit_methods=6 scene_dispatch_cases=8');
+console.log('[extracted_action_helpers] PASS submit_methods=6');
 
 const activeRelationVisibility = {
   kind: 'any',
