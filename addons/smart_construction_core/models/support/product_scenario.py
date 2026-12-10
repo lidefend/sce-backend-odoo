@@ -134,41 +134,53 @@ class ScProductScenario(models.Model):
 
     @api.model
     def import_scenario_product_surface(self, surface=None):
-        """Initialize once, atomically; later upgrades preserve even deletions.
+        """Reconcile maintained scenario composition from the XML fact source.
 
-        This is a fresh-install seed initializer. It runs once and never
-        overwrites or deletes maintained records.
+        Scenario definitions are product facts, not tenant enablement. Every
+        module load therefore converges their identity and exact entry set from
+        the shipped XML surface. Company enablement and user authorization stay
+        in their independent models and are not modified here.
         """
         Param = self.env["ir.config_parameter"].sudo()
-        if Param.get_param(SCENARIO_SEED_KEY):
-            return {"created_scenarios": 0, "skipped_scenarios": 0, "created_entries": 0}
         if surface is None:
             raise ValidationError("Scenario installation requires explicit XML declarations.")
         Scenario = self.sudo().with_context(active_test=False)
         Entry = self.env["sc.product.scenario.entry"].sudo()
         existing_codes = {rec.code: rec for rec in Scenario.search([])}
         created_scenarios = 0
-        skipped_scenarios = 0
+        updated_scenarios = 0
         created_entries = 0
+        updated_entries = 0
+        removed_entries = 0
         for scenario in surface.get("scenarios") or []:
             code = str(scenario.get("key") or "").strip()
             name = str(scenario.get("name") or code).strip()
             if not code:
                 continue
+            scenario_values = {
+                "name": name,
+                "description": str(scenario.get("description") or "").strip(),
+                "sequence": int(scenario.get("sequence") or 10),
+                "enablement_scope": str(scenario.get("enablement_scope") or "").strip(),
+                "owner_center": str(scenario.get("owner_center") or "").strip(),
+            }
             record = existing_codes.get(code)
             if not record:
                 record = Scenario.create({
                     "code": code,
-                    "name": name,
-                    "description": str(scenario.get("description") or "").strip(),
-                    "sequence": int(scenario.get("sequence") or 10),
-                    "enablement_scope": str(scenario.get("enablement_scope") or "").strip(),
-                    "owner_center": str(scenario.get("owner_center") or "").strip(),
+                    **scenario_values,
                 })
                 existing_codes[code] = record
                 created_scenarios += 1
             else:
-                skipped_scenarios += 1
+                changed = {
+                    field_name: value
+                    for field_name, value in scenario_values.items()
+                    if record[field_name] != value
+                }
+                if changed:
+                    record.write(changed)
+                    updated_scenarios += 1
             bindings = scenario.get("bindings")
             if isinstance(bindings, list) and bindings:
                 binding_rows = [
@@ -186,27 +198,56 @@ class ScProductScenario(models.Model):
                     for intent, menu_xmlids in (scenario.get("intents") or {}).items()
                     for menu_xmlid in menu_xmlids or []
                 ]
+            desired_entries = {}
             for menu_xmlid, intent, sequence in binding_rows:
                 menu = self.env.ref(menu_xmlid, raise_if_not_found=False)
                 if not menu or str(getattr(menu, "_name", "")) != "ir.ui.menu":
                     continue
-                exists = Entry.search([
+                desired_entries[menu.id] = {
+                    "intent": intent if intent in SCENARIO_INTENT_CODES else "view",
+                    "sequence": int(sequence or 10),
+                }
+            existing_entries = Entry.search([
+                ("scenario_id", "=", record.id),
+            ])
+            stale_entries = existing_entries.filtered(
+                lambda entry: entry.menu_id.id not in desired_entries
+            )
+            if stale_entries:
+                removed_entries += len(stale_entries)
+                stale_entries.unlink()
+            existing_by_menu = {
+                entry.menu_id.id: entry
+                for entry in Entry.search([
                     ("scenario_id", "=", record.id),
-                    ("menu_id", "=", menu.id),
-                ], limit=1)
-                if not exists:
+                ])
+            }
+            for menu_id, values in desired_entries.items():
+                entry = existing_by_menu.get(menu_id)
+                if not entry:
                     Entry.create({
                         "scenario_id": record.id,
-                        "menu_id": menu.id,
-                        "intent": intent if intent in SCENARIO_INTENT_CODES else "view",
-                        "sequence": int(sequence or 10),
+                        "menu_id": menu_id,
+                        **values,
                     })
                     created_entries += 1
+                    continue
+                changed = {
+                    field_name: value
+                    for field_name, value in values.items()
+                    if entry[field_name] != value
+                }
+                if changed:
+                    entry.write(changed)
+                    updated_entries += 1
         Param.set_param(SCENARIO_SEED_KEY, "1")
+        self.env.registry.clear_cache()
         return {
             "created_scenarios": created_scenarios,
-            "skipped_scenarios": skipped_scenarios,
+            "updated_scenarios": updated_scenarios,
             "created_entries": created_entries,
+            "updated_entries": updated_entries,
+            "removed_entries": removed_entries,
         }
 
     @api.model

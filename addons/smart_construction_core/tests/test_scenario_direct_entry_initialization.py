@@ -1,7 +1,9 @@
 import json
 import runpy
+import ast
 from copy import deepcopy
 from pathlib import Path
+from xml.etree import ElementTree
 
 from odoo.exceptions import ValidationError
 from odoo.tests.common import TransactionCase, tagged
@@ -117,6 +119,46 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertTrue(handling_rows)
         self.assertTrue(all(row["industry_capabilities"] for row in handling_rows))
         self.assertTrue(all(row["entry_scene_keys"] for row in handling_rows))
+
+        # Upgrade reconciliation: maintained scenario composition is XML-owned
+        # and must converge an existing database, including removal of stale
+        # entries left by an older product surface.
+        seed_path = Path(__file__).resolve().parents[1] / 'data' / 'product_scenario_seed.xml'
+        seed_root = ElementTree.parse(seed_path).getroot()
+        surface = None
+        for function in seed_root.iter('function'):
+            if function.get('model') == 'sc.product.scenario' and function.get('name') == 'import_scenario_product_surface':
+                value = function.find('value')
+                self.assertIsNotNone(value)
+                surface = ast.literal_eval(value.get('eval'))
+                break
+        self.assertIsNotNone(surface)
+        accounting_surface = next(
+            row for row in surface['scenarios'] if row['key'] == 'accounting.foundation'
+        )
+        accounting_scenario = self.env['sc.product.scenario'].sudo().search([
+            ('code', '=', 'accounting.foundation'),
+        ], limit=1)
+        self.assertTrue(accounting_scenario)
+        declared_menus = {
+            self.env.ref(binding['menu_key']).id
+            for binding in accounting_surface['bindings']
+        }
+        stale_menu = self.env.ref(
+            'smart_construction_core.menu_sc_project_project'
+        )
+        self.env['sc.product.scenario.entry'].sudo().create({
+            'scenario_id': accounting_scenario.id,
+            'menu_id': stale_menu.id,
+            'intent': 'view',
+            'sequence': 99,
+        })
+        reconciled = accounting_scenario.import_scenario_product_surface(surface)
+        self.assertGreaterEqual(reconciled['removed_entries'], 1)
+        self.assertEqual(
+            set(accounting_scenario.entry_ids.mapped('menu_id').ids),
+            declared_menus,
+        )
         self.assertEqual(policy['role_catalog'], record.role_catalog)
         self.assertEqual(policy['role_surface'], record.role_surface)
         def menu_facts(groups):
