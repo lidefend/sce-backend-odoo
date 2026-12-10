@@ -61,7 +61,7 @@ def scan(root: Path) -> list[Finding]:
         if re.search(r"(?m)^\s+[a-z_-]+:\s*write\s*$", lowered):
             findings.add(Finding("GA002", relative, "WRITE_TOKEN_PERMISSION"))
         for runner in re.findall(r"(?m)^\s*runs-on:\s*(.+)$", text):
-            if runner.strip() not in {"ubuntu-latest", "ubuntu-24.04"}:
+            if runner.strip() != "ubuntu-24.04":
                 findings.add(Finding("GA021", relative, "CI_RUNNER_NOT_GITHUB_HOSTED"))
         if "pull_request_target:" in text:
             findings.add(Finding("GA003", relative, "PULL_REQUEST_TARGET_FORBIDDEN"))
@@ -91,7 +91,7 @@ def scan(root: Path) -> list[Finding]:
                 findings.add(Finding("GA009", relative, "SELF_HOSTED_FORK_GATE_MISSING"))
 
         if path.name == "public_guard.yml":
-            if "runs-on: ubuntu-latest" not in text or "self-hosted" in text:
+            if "runs-on: ubuntu-24.04" not in text or "self-hosted" in text:
                 findings.add(Finding("GA010", relative, "PUBLIC_GUARD_NOT_GITHUB_HOSTED"))
             if "secrets." in text or "CI_REMOTE_URL" in text:
                 findings.add(Finding("GA011", relative, "PUBLIC_GUARD_SECRET_OR_PRIVATE_REMOTE"))
@@ -108,7 +108,7 @@ def scan(root: Path) -> list[Finding]:
                 "github.ref == 'refs/heads/main'",
                 "github.actor == github.repository_owner",
                 "needs: professional_authorization",
-                "runs-on: ubuntu-latest",
+                "runs-on: ubuntu-24.04",
                 'git fetch --no-tags origin "${HEAD_SHA}"',
                 'test "$(git rev-parse FETCH_HEAD)" = "${HEAD_SHA}"',
                 "make test.candidate.contract-profiles.orm",

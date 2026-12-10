@@ -22,7 +22,7 @@ jobs:
     if: >-
       (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') &&
       (github.event_name != 'pull_request' || github.event.action == 'labeled' && github.event.label.name == 'ci:candidate')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       head: ${{ steps.identity.outputs.head }}
     steps:
@@ -38,7 +38,7 @@ jobs:
     needs: classify
     timeout-minutes: 360
     if: needs.classify.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
       HEAD_SHA: ${{ needs.classify.outputs.head }}
@@ -205,7 +205,7 @@ jobs:
     name: release_candidate_gate
     needs: wait_for_candidate_checks
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - run: |
           result="${{ needs.wait_for_candidate_checks.result }}"

@@ -25,7 +25,7 @@ jobs:
       github.repository == 'lidefend/sce-backend-odoo' &&
       github.actor == github.repository_owner &&
       github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
 
     env:

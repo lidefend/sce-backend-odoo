@@ -22,7 +22,7 @@ jobs:
   classify:
     name: public_guard_classify
     if: github.event.action != 'labeled' || github.event.label.name == 'ci:candidate'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       lane: ${{ steps.risk.outputs.lane }}
     env:
@@ -58,7 +58,7 @@ jobs:
     name: public_guard
     needs: classify
     if: needs.classify.outputs.lane != 'FAST'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -3,6 +3,15 @@
   "baseline_sha": "7c8ef60c1ceb567daaed2572fbf267785be616db",
   "scope": [
     ".github/workflows/frontend_release_gate.yml",
+    ".github/workflows/backend_test_suite.yml",
+    ".github/workflows/demo-ci.yml",
+    ".github/workflows/frontend_release_evidence_bundle.yml",
+    ".github/workflows/infra-stage-gate.yml",
+    ".github/workflows/merge_policy_gate.yml",
+    ".github/workflows/professional_quality_gate.yml",
+    ".github/workflows/public_guard.yml",
+    ".github/workflows/release_candidate_gate.yml",
+    ".github/workflows/sc_smoke.yml",
     ".agent/active-runs.json",
     ".agent/goals/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210.yaml",
     ".agent/runs/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210/run.json",
@@ -154,7 +163,7 @@
     }
   },
   "blockers": [
-    "The action-only enterprise-initialization form now opens, but native action buttons previously shared a universal saved-record precondition. The contract now classifies act-window navigation, context-scoped server actions, record methods, and recordset methods independently; deployed user acceptance remains pending."
+    "The action contract repair is locally complete. GitHub runner image drift to Ubuntu 26.04 caused required apt/bootstrap jobs to fail and cascade into merge/release gates; all GitHub-hosted workflows are now pinned to Ubuntu 24.04. Deployed user acceptance remains pending."
   ],
   "next_exact_step": "Run the affected frontend consumer and iteration gates, exercise the enterprise-initialization buttons on the deployed candidate, then publish and verify the exact PR head before deployment.",
   "id": "ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210",

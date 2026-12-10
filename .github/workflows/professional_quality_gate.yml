@@ -22,7 +22,7 @@ jobs:
   professional_authorization:
     name: professional_authorization
     if: github.event.action != 'labeled' || github.event.label.name == 'ci:candidate'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -160,7 +160,7 @@ jobs:
     if: >-
       needs.professional_authorization.result == 'success' &&
       needs.professional_authorization.outputs.contract_only_scope != ''
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -220,7 +220,7 @@ jobs:
     if: >-
       needs.professional_authorization.result == 'success' &&
       needs.professional_authorization.outputs.owned_logic_required == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -505,7 +505,7 @@ jobs:
       github.actor == github.repository_owner) ||
       (github.event_name == 'schedule' &&
       github.ref == 'refs/heads/main'))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -571,7 +571,7 @@ jobs:
       github.ref == 'refs/heads/main'))
     outputs:
       tool_checks_ran: ${{ steps.tool_checks.outputs.ran }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       CI_REMOTE_URL: https://github.com/lidefend/sce-backend-odoo.git
@@ -893,7 +893,7 @@ jobs:
       github.actor == github.repository_owner) ||
       (github.event_name == 'schedule' &&
       github.ref == 'refs/heads/main'))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Enforce owned-logic validation
