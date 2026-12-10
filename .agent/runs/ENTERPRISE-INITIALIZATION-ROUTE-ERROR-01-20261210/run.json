@@ -168,11 +168,11 @@
     }
   },
   "blockers": [
-    "The action contract repair is locally complete. GitHub runner image drift to Ubuntu 26.04 caused required apt/bootstrap jobs to fail and cascade into merge/release gates; all GitHub-hosted workflows are now pinned to Ubuntu 24.04. Deployed user acceptance remains pending."
+    "Real-user validation proved all initialization buttons enabled but action 965 still could not open because the P0 producer only matched the native Action id directly. The scene registry declares the same target through a unique res.company list/form mapping; the producer must use that model/view mapping only when it resolves one Scene and remain fail-closed on ambiguity."
   ],
-  "next_exact_step": "Run the affected frontend consumer and iteration gates, exercise the enterprise-initialization buttons on the deployed candidate, then publish and verify the exact PR head before deployment.",
+  "next_exact_step": "Validate unique Action identity and model/view Scene resolution, publish the exact follow-up head, merge, redeploy, and rerun the enterprise-initialization button journey.",
   "id": "ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210",
-  "branch": "fix/enterprise-initialization-atomic-actions-20261210",
+  "branch": "fix/enterprise-initialization-scene-alias-20261210",
   "status": "active",
   "goal": ".agent/goals/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210.yaml",
   "record": "docs/ops/iterations/enterprise_initialization_route_error_01_20261210.md"

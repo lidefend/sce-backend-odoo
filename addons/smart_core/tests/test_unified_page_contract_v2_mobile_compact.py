@@ -3905,6 +3905,9 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             def exists(self):
                 return self
 
+            def get_external_id(self):
+                return {965: "smart_construction_core.action_sc_enterprise_company"}
+
         class ActionModel:
             def sudo(self):
                 return self
@@ -3954,7 +3957,17 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             }]}]}},
             "record": {},
         }
-        with mock.patch.object(assembler, "resolve_scene_key", return_value="enterprise.company"):
+        with mock.patch.object(
+            assembler,
+            "_extension_scene_maps",
+            return_value={
+                "action_xmlid_scene_map": {},
+                "model_view_scene_map": {
+                    ("res.company", "list"): "enterprise.company",
+                    ("res.company", "form"): "enterprise.company",
+                },
+            },
+        ):
             contract = assembler.assemble_unified_page_contract_v2(
                 source,
                 source_type="ui.contract",
@@ -4070,6 +4083,33 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             },
         )
         self.assertEqual(rule["target"], {})
+
+    def test_ambiguous_native_action_model_view_scene_mapping_fails_closed(self):
+        class Action:
+            id = 965
+
+            def get_external_id(self):
+                return {965: "smart_construction_core.action_sc_enterprise_company"}
+
+        with mock.patch.object(
+            assembler,
+            "_extension_scene_maps",
+            return_value={
+                "action_xmlid_scene_map": {},
+                "model_view_scene_map": {
+                    ("res.company", "list"): "enterprise.company",
+                    ("res.company", "form"): "enterprise.form",
+                },
+            },
+        ), mock.patch.object(assembler, "resolve_scene_key", return_value=""):
+            scene_key = assembler._resolve_native_action_scene_key(
+                object(),
+                action=Action(),
+                action_id=965,
+                model="res.company",
+                view_modes=["tree", "form"],
+            )
+        self.assertEqual(scene_key, "")
 
     def test_final_layout_modifier_hydration_hides_native_ancestor_from_record(self):
         contract = {
