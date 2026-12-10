@@ -1,0 +1,40 @@
+schema_version: 1
+goal:
+  id: NATIVE-DELEGATE-ACTION-SCENE-RESOLUTION-02-20261210
+  title: Resolve nested native Action Scene identities into Contract V2
+  status: active
+  kind: governed_delivery
+  baseline_sha: 9c0b5d4deeccdbd58c8cd42c28dc45cf50a756d6
+  formal_product_layer: P0
+  layer_target: Contract V2 native-delegate Scene admission
+  module:
+    - smart_core
+  standard_vs_user_specific: standard platform mechanism
+  objective: >-
+    Resolve a Scene-only ui.contract.v2 request for a backend-generated nested
+    native Action Scene by exactly reversing its stable delegate identity into
+    one installed native Action, then continue through the existing Contract V2
+    permission and projection path.
+  why_here: >-
+    The synthetic Scene identity is produced by P0, and resolving it back to the
+    one native Action is a generic Contract V2 admission mechanism.
+  why_not_elsewhere:
+    - Do not add frontend Action IDs or model-name guesses.
+    - Do not add Scene mappings, menus, ACLs or business records.
+    - Do not weaken Contract V2 permission and denial handling.
+  blast_radius: >-
+    Scene-only Contract V2 requests for native-delegate identities generated
+    from installed Action XMLIDs or runtime Action identities.
+  acceptance:
+    - Exact action XMLID Scene identity resolves one installed native Action.
+    - Exact runtime Action Scene identity resolves one installed native Action.
+    - Missing, malformed, mismatched or ambiguous identities fail closed.
+    - The resolved request returns Contract V2 with the matching native target.
+    - The deployed enterprise-initialization button journey opens its target.
+  exclusions:
+    - Frontend semantics changes
+    - Permission, ACL, Record Rule, menu or Scene data changes
+    - Odoo native mechanism regression
+  rollback: Revert the P0 delegate resolver and redeploy the previous accepted main.
+  run: .agent/runs/NATIVE-DELEGATE-ACTION-SCENE-RESOLUTION-02-20261210/run.json
+  record: docs/ops/iterations/native_delegate_action_scene_resolution_02_20261210.md

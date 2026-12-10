@@ -1092,3 +1092,11 @@
 - 必须：For construction product iterations, select only TestScenarioDirectInitialization.test_installed_database_facts_match_contract; any additional ORM selector or class-level Odoo native authorization regression must fail closed before execution.
 - 验证：PYTHONPATH=scripts/ci python3 -m unittest scripts.ci.test_contract_mechanism_impact scripts.ci.test_backend_suite_plan (118 tests), exact backend plan inspection, and make verify.product.fact_closure.orm.
 - 来源：GitHub Actions run 48460668369 backend_suite(0) at 0fe803bde; current product fact closure gate in AGENTS.md and config/ci/contract_mechanism_impact_v1.json
+
+### PIT-135 — Native Action Scene targets must resolve without menu authority
+
+- 现象：A parent Contract V2 issued a valid nested native Action Scene target, but opening that Scene returned SCENE_NATIVE_TARGET_INVALID because the target Action had no primary-menu identity.
+- 根因：The native-delegate resolver searched only published route-authority navigation and did not reverse the exact stable Scene identity to the installed Action XMLID or runtime Action identity.
+- 必须：A Scene identity produced by P0 must be resolvable by the P0 target runtime from its own exact native reference. Resolve the stable key to one installed Action, recompute the forward key and require equality, then continue through normal Contract V2 permission checks. Never require a menu, accept client Action IDs, guess by model, or add a duplicate mapping.
+- 验证：Run verify.scene.shell_compiler.unit, verify.ui_contract.v2.revalidation.orm, and verify.product.fact_closure.orm; the latter must materialize every enterprise-initialization target Contract V2 from installed facts before deployment.
+- 来源：runtime/enterprise-initialization-main-9c0b5d4d-20261210/report.json; ui.contract.v2 SCENE_NATIVE_TARGET_INVALID for entry.smart_construction_core.action_sc_enterprise_company on main 9c0b5d4deeccdbd58c8cd42c28dc45cf50a756d6

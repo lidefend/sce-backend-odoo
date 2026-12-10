@@ -119,6 +119,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             if button.get('type') == 'action'
         ]
         self.assertTrue(native_actions)
+        initialization_target_contract_count = 0
         for button in native_actions:
             action_id = int(button.get('name') or 0)
             self.assertGreater(action_id, 0, button.attrib)
@@ -144,6 +145,45 @@ class TestScenarioDirectInitialization(TransactionCase):
                 str(entry_target.get('scene_key') or '').strip(),
                 rule,
             )
+            target_scene_key = str(entry_target['scene_key']).strip()
+            target_result = UiContractV2Handler(
+                self.env,
+                su_env=self.env['ir.model'].sudo().env,
+            ).handle({
+                'params': {
+                    'source_type': 'scene_contract',
+                    'scene_key': target_scene_key,
+                    'client_type': 'web_pc',
+                    'accepted_contract_versions': ['2.7.x'],
+                    'client_contract_capabilities': list(
+                        WEB_CLIENT_CONTRACT_CAPABILITIES
+                    ),
+                    'context': {'company_id': self.env.company.id},
+                },
+            })
+            target_result = (
+                target_result.to_legacy_dict()
+                if hasattr(target_result, 'to_legacy_dict')
+                else target_result
+            )
+            self.assertTrue(
+                target_result.get('ok', True),
+                {
+                    'source_action_id': action_id,
+                    'target_scene_key': target_scene_key,
+                    'error': target_result.get('error'),
+                },
+            )
+            target_contract = target_result['data']
+            self.assertEqual(
+                target_contract['sceneEnvelope']['identity']['key'],
+                target_scene_key,
+            )
+            self.assertEqual(
+                target_contract['sceneEnvelope']['nativeTarget']['actionId'],
+                action_id,
+            )
+            initialization_target_contract_count += 1
         for rule in action_rules.values():
             execution_scope = str(rule.get('executionScope') or '').strip()
             self.assertIn(execution_scope, {'navigation', 'context'}, rule)
@@ -285,6 +325,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
             'direct_menus': len(menus), 'roles': len(roles),
             'centers': len(record.menu_groups), 'published_snapshot_checked': bool(snapshot),
+            'initialization_target_contracts': initialization_target_contract_count,
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 

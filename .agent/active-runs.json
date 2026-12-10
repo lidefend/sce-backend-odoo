@@ -218,6 +218,7 @@
     "fix/menu-upgrade-cache-visibility-20261129": ".agent/runs/MENU-UPGRADE-CACHE-VISIBILITY-20261129/run.json",
     "fix/my-work-fact-layer-convergence-20261104": ".agent/runs/MY-WORK-FACT-LAYER-CONVERGENCE-20261104/run.json",
     "fix/native-create-default-authority-20261201": ".agent/runs/NATIVE-CREATE-DEFAULT-AUTHORITY-20261201/run.json",
+    "fix/native-delegate-scene-resolution-20261210": ".agent/runs/NATIVE-DELEGATE-ACTION-SCENE-RESOLUTION-02-20261210/run.json",
     "fix/native-delegate-nested-payload": ".agent/runs/NATIVE-DELEGATE-NESTED-PAYLOAD/run.json",
     "fix/native-delegate-scene-resolution": ".agent/runs/NATIVE-DELEGATE-SCENE-RESOLUTION/run.json",
     "fix/native-intent-write-authority-20261130": ".agent/runs/NATIVE-INTENT-WRITE-AUTHORITY-20261130/run.json",
