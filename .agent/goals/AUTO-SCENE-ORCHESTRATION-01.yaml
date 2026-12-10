@@ -1,0 +1,75 @@
+schema_version: 1
+
+goal:
+  id: AUTO-SCENE-ORCHESTRATION-01
+  title: Odoo 原生原子能力驱动的自动场景编排
+  status: active
+  kind: platform_mechanism_research_and_implementation
+  formal_product_layer: P0
+  supporting_layers:
+    - P1
+    - P4
+  layer_target: >-
+    Discover installed Odoo model, field, action, view, menu, ACL and relation
+    facts; derive provable atomic capabilities and cross-module relations;
+    identify and compose scenes; compile the result through Contract V2; and
+    invalidate/rebuild on native fact changes.
+  module:
+    - smart_core
+    - smart_scene
+    - smart_construction_core
+    - smart_construction_scene
+    - frontend/apps/web
+    - docs/audit
+  standard_vs_user_specific: platform_standard_mechanism
+  baseline:
+    source: origin/main
+    full_sha: 967618442bda0cc2bfb6fefb102c14fb225742b6
+    branch: audit/auto-scene-orchestration-01
+  objective: >-
+    Replace scenario-by-scenario static mappings with evidence-backed discovery
+    and composition over installed Odoo facts while preserving native execution,
+    permissions and Contract V2 as the only delivery contract.
+  phases:
+    - A01_native_atomic_capability_discovery
+    - A02_business_relation_graph
+    - A03_atomic_scene_identification
+    - A04_cross_module_composite_inference
+    - A05_contract_v2_compilation_and_validation
+    - A06_incremental_invalidation_and_cache
+  first_acceptance_domains:
+    - construction.center.project
+    - construction.center.contract
+    - construction.center.cost
+    - construction.center.finance
+    - construction.center.administration
+  hard_constraints:
+    - No additional scenario-by-scenario mapping tables.
+    - Do not infer from translated labels, model-name prefixes or frontend conventions.
+    - Keep SceneShellCompiler responsible for native-entry envelope compilation.
+    - Treat product_menu_source as one authoritative product-entry fact source.
+    - Do not assign general capability discovery to scene_provider_registry.
+    - Keep Contract V2 as the only formal delivery contract.
+    - Do not restore the Composite page production mechanism removed by SC-CLOSE-02.
+    - A native action must retain its real action/view/model/execution semantics.
+    - Ambiguous or incomplete evidence must fail closed with a reason code.
+  exclusions:
+    - database migration or persistent data mutation without separate approval
+    - ACL, record-rule or group rewrites
+    - deployment or user acceptance
+    - restoring removed legacy Composite page generation
+    - maintaining new per-scene static mapping entries
+  rollback: >-
+    Revert only the AUTO-SCENE-ORCHESTRATION-01 commits. No database write is
+    involved in A01/A02 source analysis; later runtime changes must declare and
+    verify their own rollback.
+  completion:
+    A01: completed
+    A02: completed
+    A03: pending
+    A04: pending
+    A05: pending
+    A06: pending
+    mainline_integration: pending
+    deployment: not_applicable
+    user_acceptance: not_applicable
