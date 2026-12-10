@@ -10,6 +10,16 @@ MODULE = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
 SceneShellCompiler = MODULE.SceneShellCompiler
+IDENTITY_PATH = (
+    Path(__file__).resolve().parents[1] / "delivery" / "scene_identity.py"
+)
+IDENTITY_SPEC = importlib.util.spec_from_file_location(
+    "scene_identity_under_test",
+    IDENTITY_PATH,
+)
+IDENTITY = importlib.util.module_from_spec(IDENTITY_SPEC)
+sys.modules[IDENTITY_SPEC.name] = IDENTITY
+IDENTITY_SPEC.loader.exec_module(IDENTITY)
 HANDLING_PATH = (
     Path(__file__).resolve().parents[1]
     / "delivery"
@@ -379,6 +389,35 @@ class SceneShellCompilerTests(unittest.TestCase):
         self.assertEqual(target["action_id"], 796)
         self.assertEqual(target["menu_id"], 379)
         self.assertEqual(target["route"], f"/s/{key}")
+
+    def test_native_delegate_scene_key_reverses_exact_action_reference(self):
+        reference = IDENTITY.native_delegate_reference_from_scene_key(
+            "entry.smart_construction_core.action_sc_enterprise_company"
+        )
+        self.assertEqual(
+            reference["action_xmlid"],
+            "smart_construction_core.action_sc_enterprise_company",
+        )
+        self.assertEqual(reference["menu_id"], 0)
+        self.assertEqual(reference["action_id"], 0)
+        self.assertEqual(
+            IDENTITY.native_delegate_reference_from_scene_key(
+                "entry.runtime.menu_0_action_965"
+            ),
+            {"menu_id": 0, "action_id": 965, "action_xmlid": ""},
+        )
+        self.assertEqual(
+            IDENTITY.native_delegate_reference_from_scene_key(
+                "entry.runtime.menu_12.action_"
+                + "736d6172742e616374696f6e5f74657374"
+            )["action_xmlid"],
+            "smart.action_test",
+        )
+        for invalid in ("", "project.management", "entry.", "entry.runtime.action_1"):
+            self.assertEqual(
+                IDENTITY.native_delegate_reference_from_scene_key(invalid),
+                {},
+            )
 
     def native_leaf(self, xmlid="module.menu", action_id=20):
         return _leaf(10, action_id, label="Same label", menu_xmlid=xmlid,

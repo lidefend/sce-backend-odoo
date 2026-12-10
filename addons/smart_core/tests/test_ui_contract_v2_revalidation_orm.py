@@ -291,3 +291,125 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         self.assertFalse(result.ok)
         self.assertEqual(result.code, 409)
         self.assertIn("SCENE_NATIVE_TARGET_INVALID", result.error["message"])
+
+    def test_scene_only_native_action_without_menu_resolves_exact_xmlid(self):
+        from odoo.addons.smart_core.delivery.scene_identity import (
+            native_delegate_scene_key,
+        )
+        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
+
+        action = self._action("Partner exact action Scene")
+        action_xmlid = "smart_core.test_exact_action_scene"
+        self.env["ir.model.data"].sudo().create({
+            "module": "smart_core",
+            "name": "test_exact_action_scene",
+            "model": "ir.actions.act_window",
+            "res_id": action.id,
+        })
+        scene_key = native_delegate_scene_key(
+            action_id=action.id,
+            action_xmlid=action_xmlid,
+        )
+        with patch.object(
+            handler_module,
+            "published_route_authority",
+            return_value={
+                "primary_actions": [],
+                "role_home_actions": [],
+                "contextual_actions": [],
+                "admin_actions": [],
+            },
+        ):
+            result = self._handler().handle(self._scene_payload(scene_key))
+        contract = self._envelope(result)["data"]
+        self.assertEqual(contract["sceneEnvelope"]["identity"]["key"], scene_key)
+        self.assertEqual(
+            contract["sceneEnvelope"]["nativeTarget"]["actionId"],
+            action.id,
+        )
+        self.assertEqual(
+            contract["sceneEnvelope"]["nativeTarget"]["model"],
+            "res.partner",
+        )
+
+    def test_scene_only_runtime_action_identity_resolves_without_route_authority(self):
+        from odoo.addons.smart_core.delivery.scene_identity import (
+            native_delegate_scene_key,
+        )
+        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
+
+        action = self._action("Partner runtime action Scene")
+        scene_key = native_delegate_scene_key(action_id=action.id)
+        with patch.object(
+            handler_module,
+            "published_route_authority",
+            return_value={
+                "primary_actions": [],
+                "role_home_actions": [],
+                "contextual_actions": [],
+                "admin_actions": [],
+            },
+        ):
+            result = self._handler().handle(self._scene_payload(scene_key))
+        contract = self._envelope(result)["data"]
+        self.assertEqual(contract["sceneEnvelope"]["identity"]["key"], scene_key)
+        self.assertEqual(
+            contract["sceneEnvelope"]["nativeTarget"]["actionId"],
+            action.id,
+        )
+
+    def test_scene_only_native_action_identity_rejects_missing_xmlid(self):
+        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
+
+        with patch.object(
+            handler_module,
+            "published_route_authority",
+            return_value={
+                "primary_actions": [],
+                "role_home_actions": [],
+                "contextual_actions": [],
+                "admin_actions": [],
+            },
+        ):
+            result = self._handler().handle(
+                self._scene_payload("entry.smart_core.missing_action_scene")
+            )
+        self.assertFalse(result.ok)
+        self.assertEqual(result.code, 409)
+        self.assertIn("SCENE_NATIVE_TARGET_INVALID", result.error["message"])
+
+    def test_scene_only_action_identity_rejects_ambiguous_route_authority(self):
+        from odoo.addons.smart_core.delivery.scene_identity import (
+            native_delegate_scene_key,
+        )
+        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
+
+        action = self._action("Partner exact action Scene ambiguous authority")
+        action_xmlid = "smart_core.test_exact_action_scene_ambiguous"
+        self.env["ir.model.data"].sudo().create({
+            "module": "smart_core",
+            "name": "test_exact_action_scene_ambiguous",
+            "model": "ir.actions.act_window",
+            "res_id": action.id,
+        })
+        scene_key = native_delegate_scene_key(
+            action_id=action.id,
+            action_xmlid=action_xmlid,
+        )
+        with patch.object(
+            handler_module,
+            "published_route_authority",
+            return_value={
+                "primary_actions": [
+                    {"scene_key": scene_key, "menu_id": 0, "action_id": action.id},
+                    {"scene_key": scene_key, "menu_id": 0, "action_id": action.id + 1},
+                ],
+                "role_home_actions": [],
+                "contextual_actions": [],
+                "admin_actions": [],
+            },
+        ):
+            result = self._handler().handle(self._scene_payload(scene_key))
+        self.assertFalse(result.ok)
+        self.assertEqual(result.code, 409)
+        self.assertIn("SCENE_NATIVE_TARGET_INVALID", result.error["message"])

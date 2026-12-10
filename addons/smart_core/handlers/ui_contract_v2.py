@@ -50,6 +50,10 @@ from ..core.ui_base_contract_asset_repository import (
 from ..core.request_params import parse_positive_int
 from ..delivery import runtime_route_authority as _runtime_route_authority
 from ..delivery.runtime_route_authority import menu_publication_decision, published_route_authority
+from ..delivery.scene_identity import (
+    native_delegate_reference_from_scene_key,
+    native_delegate_scene_key,
+)
 from ..utils.contract_governance import (
     _apply_form_view_capabilities, _mark_record_dependent_native_buttons_hidden_on_create,
     apply_contract_governance, apply_native_authority_domain_overrides,
@@ -107,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v221"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v222"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -469,9 +473,57 @@ class UiContractV2Handler(BaseIntentHandler):
                         "model": str(row.get("model") or "").strip(),
                     },
                 }
-        if len(candidates) != 1:
+        if len(candidates) == 1:
+            return next(iter(candidates.values()))
+        if len(candidates) > 1:
             return {}
-        return next(iter(candidates.values()))
+        reference = native_delegate_reference_from_scene_key(key)
+        if not reference:
+            return {}
+        action_xmlid = str(reference.get("action_xmlid") or "").strip()
+        action_id = int(reference.get("action_id") or 0)
+        menu_id = int(reference.get("menu_id") or 0)
+        if action_xmlid:
+            module, separator, name = action_xmlid.partition(".")
+            if not separator or not module or not name:
+                return {}
+            external_id = self.env["ir.model.data"].sudo().search([
+                ("module", "=", module),
+                ("name", "=", name),
+                ("model", "=", "ir.actions.act_window"),
+            ], limit=2)
+            if len(external_id) != 1:
+                return {}
+            action = self.env["ir.actions.act_window"].sudo().browse(
+                external_id.res_id
+            ).exists()
+        elif action_id > 0:
+            action = self.env["ir.actions.act_window"].sudo().browse(
+                action_id
+            ).exists()
+        else:
+            return {}
+        if not action:
+            return {}
+        if action_id and action.id != action_id:
+            return {}
+        if native_delegate_scene_key(
+            menu_id=menu_id,
+            action_id=action.id,
+            action_xmlid=action_xmlid,
+        ) != key:
+            return {}
+        return {
+            "code": key,
+            "scene_type": "atomic",
+            "target": {
+                "menu_id": menu_id,
+                "action_id": action.id,
+                "menu_xmlid": "",
+                "action_xmlid": action_xmlid,
+                "model": str(action.res_model or "").strip(),
+            },
+        }
 
     def _resolve_scene_delivery_envelope(
         self,

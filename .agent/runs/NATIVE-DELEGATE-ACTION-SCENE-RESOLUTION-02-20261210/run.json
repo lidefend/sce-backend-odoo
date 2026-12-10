@@ -1,0 +1,98 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "9c0b5d4deeccdbd58c8cd42c28dc45cf50a756d6",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/goals/NATIVE-DELEGATE-ACTION-SCENE-RESOLUTION-02-20261210.yaml",
+    ".agent/runs/NATIVE-DELEGATE-ACTION-SCENE-RESOLUTION-02-20261210/run.json",
+    "addons/smart_core/delivery/scene_identity.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_scene_shell_compiler.py",
+    "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/native_delegate_action_scene_resolution_02_20261210.md",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing worktree-scoped non-zero unit and disposable ORM entries; deployed browser acceptance follows merge."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the P0 identity parser, handler resolution and exact Contract V2 projection."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P0 Contract V2 admission must integrate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a targeted product-path repair; exact-head PR CI followed by governed deployment acceptance is required."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend already sends the exact Scene identity; backend Contract V2 must return the target before the browser journey."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "scene_identity_unit": {
+      "target": "verify.scene.shell_compiler.unit",
+      "inputs": [
+        "addons/smart_core/delivery/scene_identity.py",
+        "addons/smart_core/tests/test_scene_shell_compiler.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "scene_contract_resolution": {
+      "target": "verify.ui_contract.v2.revalidation.orm",
+      "inputs": [
+        "addons/smart_core/delivery/scene_identity.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py"
+      ],
+      "kind": "runtime"
+    },
+    "installed_facts_to_target_contracts": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_core/delivery/scene_identity.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "kind": "runtime"
+    },
+    "assembled_contract_cache": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/delivery/scene_identity.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "Deployed rc.97 reached entry.smart_construction_core.action_sc_enterprise_company but ui.contract.v2 returned SCENE_NATIVE_TARGET_INVALID because native-delegate lookup only searched published primary navigation and did not reverse the exact Action-backed Scene identity. P0 now resolves exact XMLID and runtime Action Scene identities, validates the forward key byte-for-byte, and the unique product closure materializes all 14 initialization target contracts before deployment."
+  ],
+  "next_exact_step": "Commit and publish the exact P0 resolver candidate, merge after exact-head CI, redeploy daily main, and rerun all enterprise-initialization buttons.",
+  "id": "NATIVE-DELEGATE-ACTION-SCENE-RESOLUTION-02-20261210",
+  "branch": "fix/native-delegate-scene-resolution-20261210",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-DELEGATE-ACTION-SCENE-RESOLUTION-02-20261210.yaml",
+  "record": "docs/ops/iterations/native_delegate_action_scene_resolution_02_20261210.md"
+}

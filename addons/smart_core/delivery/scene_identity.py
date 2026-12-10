@@ -16,6 +16,17 @@ def _to_int(value):
     return parsed if parsed > 0 else 0
 
 
+def _decode_scene_identity_component(value):
+    value = _text(value)
+    if not value.startswith("x0_"):
+        return value
+    try:
+        decoded = bytes.fromhex(value[3:]).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return ""
+    return decoded if decoded and "\x00" not in decoded else ""
+
+
 def scene_identity_component(value):
     value = _text(value)
     if re.fullmatch(r"[a-z0-9_]+", value) and not value.startswith("x0_"):
@@ -64,3 +75,38 @@ def native_delegate_scene_key(
         "menu_xmlid": _text(menu_xmlid),
         "action_xmlid": _text(action_xmlid),
     })
+
+
+def native_delegate_reference_from_scene_key(scene_key):
+    """Reverse one stable native-delegate Scene key into an exact lookup reference."""
+    key = _text(scene_key)
+    match = re.fullmatch(r"entry\.runtime\.menu_(\d+)_action_(\d+)", key)
+    if match:
+        return {
+            "menu_id": _to_int(match.group(1)),
+            "action_id": _to_int(match.group(2)),
+            "action_xmlid": "",
+        }
+    match = re.fullmatch(r"entry\.runtime\.menu_(\d+)\.action_([0-9a-f]+)", key)
+    if match:
+        try:
+            action_xmlid = bytes.fromhex(match.group(2)).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return {}
+        return {
+            "menu_id": _to_int(match.group(1)),
+            "action_id": 0,
+            "action_xmlid": _text(action_xmlid),
+        }
+    if not key.startswith("entry."):
+        return {}
+    module, separator, name = key[len("entry."):].partition(".")
+    module = _decode_scene_identity_component(module)
+    name = _decode_scene_identity_component(name)
+    if not separator or not module or not name or module == "runtime":
+        return {}
+    return {
+        "menu_id": 0,
+        "action_id": 0,
+        "action_xmlid": f"{module}.{name}",
+    }
