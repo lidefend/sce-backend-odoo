@@ -1,0 +1,60 @@
+schema_version: 1
+
+goal:
+  id: PLATFORM-ADMIN-GOVERNANCE-01
+  title: 平台管理员职责与系统维护权限全量只读审计
+  status: pending_merge_decision
+  kind: read_only_governance_audit
+  formal_product_layer: P0
+  supporting_layers:
+    - P4
+  layer_target: >-
+    Platform administrator identities, system-maintenance capabilities, native
+    Odoo administration actions, execution boundaries, and tenant business-data
+    isolation.
+  module:
+    - smart_core
+    - smart_construction_core
+    - frontend/apps/web
+    - docs/audit
+    - .agent
+  standard_vs_user_specific: platform_standard_mechanism
+  baseline:
+    source: origin/main
+    full_sha: 12b5938c0c58e5a4dab18d9618ea18bf4fed1111
+    branch: audit/platform-admin-governance-01
+  objective: >-
+    Establish an evidence-backed, read-only fact baseline for platform
+    administrator duties and system-maintenance authority, without changing
+    product behavior, permissions, data, environments, or deploying a console.
+  required_findings:
+    - real platform, operations, tenant-configuration and technical-recovery identities
+    - effective Group, ACL, Record Rule, Handler, sudo and cross-tenant boundaries
+    - complete native-management capability families and actual consumer state
+    - platform-control, tenant-system and tenant-business authorization planes
+    - indirect privilege-escalation paths and explicit NOT_VERIFIED outcomes
+    - minimum remediation sequence with source references and acceptance methods
+  deliverables:
+    - docs/audit/platform-admin-governance-01/platform_admin_governance_audit.md
+    - docs/audit/platform-admin-governance-01/platform_admin_identity_matrix.json
+    - docs/audit/platform-admin-governance-01/platform_native_capability_inventory.json
+    - docs/audit/platform-admin-governance-01/platform_tenant_security_boundary_matrix.json
+    - docs/audit/platform-admin-governance-01/platform_privilege_escalation_audit.json
+    - docs/audit/platform-admin-governance-01/platform_admin_remediation_plan.md
+  exclusions:
+    - product source or behavior changes
+    - database, module installation or upgrade
+    - Group, ACL, Record Rule, credential or environment changes
+    - platform console implementation
+    - ADR-007 modification
+    - product implementation PR, merge, deployment or user acceptance
+  rollback: >-
+    Revert the audit-only documentation and agent metadata. No runtime, data,
+    permission or deployment rollback is involved.
+  completion:
+    audit: completed
+    architecture_review: pending_owner
+    remediation: not_authorized
+    mainline_integration: not_requested
+    deployment: not_applicable
+    user_acceptance: not_applicable

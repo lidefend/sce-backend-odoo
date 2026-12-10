@@ -1,0 +1,1119 @@
+{
+  "schema": "platform_admin_identity_matrix.v1",
+  "baseline": {
+    "branch": "audit/platform-admin-governance-01",
+    "source": "origin/main",
+    "sha": "12b5938c0c58e5a4dab18d9618ea18bf4fed1111"
+  },
+  "method": {
+    "mode": "read_only_static_source_and_existing_inventory",
+    "runtime_identity_bound": false,
+    "current_database_acl_observation": "NOT_VERIFIED",
+    "existing_runtime_observations_are_current_head_proof": false
+  },
+  "target_roles": [
+    {
+      "role": "platform_system_admin",
+      "platform_system": "full_maintenance",
+      "tenant_system": "controlled_maintenance",
+      "tenant_business_data": "deny_by_default"
+    },
+    {
+      "role": "platform_operations_admin",
+      "platform_system": "operations_only",
+      "tenant_system": "operations_only",
+      "tenant_business_data": "deny_by_default"
+    },
+    {
+      "role": "tenant_config_admin",
+      "platform_system": "none",
+      "tenant_system": "tenant_configuration",
+      "tenant_business_data": "tenant_owned_data_permitted"
+    },
+    {
+      "role": "technical_recovery_admin",
+      "platform_system": "authorized_scope_only",
+      "tenant_system": "authorized_scope_only",
+      "tenant_business_data": "deny_by_default"
+    }
+  ],
+  "current_identities": [
+    {
+      "identity": "platform_control_admin",
+      "implemented": true,
+      "group_xmlid": "smart_core.group_smart_core_admin",
+      "predicate": "platform_control_scope(user)",
+      "conditions": [
+        "group membership",
+        "declared platform-control database",
+        "platform-admin audience"
+      ],
+      "group_implies_base_group_system": false,
+      "default_tenant_business_data_scope": false,
+      "status": "PASS_SOURCE_ONLY"
+    },
+    {
+      "identity": "tenant_config_admin",
+      "implemented": true,
+      "group_xmlid": "smart_core.group_smart_core_admin",
+      "predicate": "tenant_config_scope(user)",
+      "conditions": [
+        "group membership",
+        "current database is not the declared platform-control database"
+      ],
+      "status": "PASS_SOURCE_ONLY"
+    },
+    {
+      "identity": "security_admin",
+      "implemented": true,
+      "group_xmlid": "smart_core.group_smart_core_security_admin",
+      "predicate": "user_is_security_admin(user)",
+      "independent_from_platform_control_admin": true,
+      "status": "PASS_SOURCE_ONLY"
+    },
+    {
+      "identity": "technical_recovery_admin",
+      "implemented": true,
+      "group_xmlid": "base.group_system",
+      "predicate": "user_is_break_glass_technical_admin(user)",
+      "implies_platform_control_admin": false,
+      "status": "PASS_SOURCE_ONLY"
+    },
+    {
+      "identity": "platform_system_admin",
+      "implemented": false,
+      "current_overlap": "Represented by platform_control_admin only when the same account also has native technical/system rights; no distinct P0 system-maintenance entitlement exists.",
+      "status": "FAIL"
+    },
+    {
+      "identity": "platform_operations_admin",
+      "implemented": false,
+      "current_overlap": "Operations duties are merged with platform_control_admin in PLATFORM_DUTIES.",
+      "status": "FAIL"
+    },
+    {
+      "identity": "platform_support_admin",
+      "implemented": false,
+      "current_overlap": "Declared only as planned support.diagnostics in the platform capability manifest; no explicit P0 support identity contract or group was found.",
+      "status": "FAIL"
+    }
+  ],
+  "groups": [
+    {
+      "xmlid": "smart_core.group_smart_core_user",
+      "name": "Smart Core User",
+      "definition_path": "addons/smart_core/security/smart_core_security.xml",
+      "implied_ids_expression": "",
+      "classification": "identity_dependency_or_legacy"
+    },
+    {
+      "xmlid": "smart_core.group_smart_core_business_config_admin",
+      "name": "Smart Core Business Config Admin",
+      "definition_path": "addons/smart_core/security/smart_core_security.xml",
+      "implied_ids_expression": "[(4, ref('group_smart_core_user'))]",
+      "classification": "identity_dependency_or_legacy"
+    },
+    {
+      "xmlid": "smart_core.group_smart_core_admin",
+      "name": "Smart Core Admin",
+      "definition_path": "addons/smart_core/security/smart_core_security.xml",
+      "implied_ids_expression": "[(4, ref('group_smart_core_user')), (4, ref('group_smart_core_business_config_admin'))]",
+      "classification": "platform_control_identity"
+    },
+    {
+      "xmlid": "smart_core.group_smart_core_security_admin",
+      "name": "Smart Core Security Admin",
+      "definition_path": "addons/smart_core/security/smart_core_security.xml",
+      "implied_ids_expression": "[(4, ref('group_smart_core_user'))]",
+      "classification": "security_admin_identity"
+    },
+    {
+      "xmlid": "smart_core.group_smart_core_user_activation_admin",
+      "name": "User Activation Administrator",
+      "definition_path": "addons/smart_core/security/smart_core_security.xml",
+      "implied_ids_expression": "",
+      "classification": "identity_dependency_or_legacy"
+    },
+    {
+      "xmlid": "smart_core.group_smart_core_scene_admin",
+      "name": "Smart Core Scene Admin",
+      "definition_path": "addons/smart_core/security/smart_core_security.xml",
+      "implied_ids_expression": "[(4, ref('group_smart_core_admin'))]",
+      "classification": "identity_dependency_or_legacy"
+    },
+    {
+      "xmlid": "smart_construction_core.group_sc_cap_business_config_admin",
+      "name": "",
+      "definition_path": "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+      "implied_ids_expression": "",
+      "classification": "tenant_configuration_identity_carrier"
+    },
+    {
+      "xmlid": "smart_construction_core.group_sc_cap_config_admin",
+      "name": "",
+      "definition_path": "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+      "implied_ids_expression": "",
+      "classification": "identity_dependency_or_legacy"
+    },
+    {
+      "xmlid": "smart_construction_core.group_sc_role_business_admin",
+      "name": "",
+      "definition_path": "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+      "implied_ids_expression": "",
+      "classification": "tenant_configuration_identity_carrier"
+    },
+    {
+      "xmlid": "smart_construction_core.group_sc_cap_business_config_admin",
+      "name": "SC 能力 - 业务配置管理",
+      "definition_path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "implied_ids_expression": "",
+      "classification": "tenant_configuration_identity_carrier"
+    },
+    {
+      "xmlid": "smart_construction_core.group_sc_cap_config_admin",
+      "name": "SC 能力 - 行业配置管理员",
+      "definition_path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "implied_ids_expression": "[                 (6, 0, [                     ref('smart_construction_core.group_sc_cap_business_config_admin')                 ])             ]",
+      "classification": "identity_dependency_or_legacy"
+    },
+    {
+      "xmlid": "smart_construction_core.group_sc_super_admin",
+      "name": "SC 超级管理员（全能力）",
+      "definition_path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "implied_ids_expression": "[(6, 0, [                 ref('smart_construction_core.group_sc_internal_user'),                  ref('smart_construction_core.group_sc_cap_contact_manager'),                 ref('smart_construction_core.group_sc_cap_project_manager'),                 ref('smart_construction_core.group_sc_cap_contract_manager'),                 ref('smart_construction_core.group_sc_cap_cost_manager'),                 ref('smart_construction_core.group_sc_cap_material_manager'),                 ref('smart_construction_core.group_sc_cap_purchase_manager'),                 ref('smart_construction_core.group_sc_cap_finance_manager'),                 ref('smart_construction_core.group_sc_cap_accounting_manager'),                 ref('smart_construction_core.group_sc_cap_settlement_manager'),                  ref('smart_construction_core.group_sc_cap_boq_dangerous_import'),                  ref('smart_construction_core.group_sc_cap_data_read'),                 ref('smart_construction_core.group_sc_cap_config_admin'),                  ref('project.group_project_manager'),                 ref('base.group_system')             ])]",
+      "classification": "industry_privileged_composite"
+    },
+    {
+      "xmlid": "smart_construction_core.group_sc_cap_business_config_admin",
+      "name": "",
+      "definition_path": "addons/smart_construction_core/security/sc_role_entry_groups.xml",
+      "implied_ids_expression": "[(6, 0, [                 ref('base.group_allow_export'),                 ref('smart_construction_core.group_sc_cap_business_full'),                 ref('smart_construction_core.group_sc_internal_user'),                 ref('smart_core.group_smart_core_business_config_admin')             ])]",
+      "classification": "tenant_configuration_identity_carrier"
+    },
+    {
+      "xmlid": "smart_construction_core.group_sc_role_business_admin",
+      "name": "SC 角色 - 租户业务管理员",
+      "definition_path": "addons/smart_construction_core/security/sc_role_groups.xml",
+      "implied_ids_expression": "[(6, 0, [                 ref('smart_construction_core.group_sc_business_full'),                 ref('smart_construction_core.group_sc_cap_business_config_admin'),                 ref('smart_construction_core.group_sc_cap_contact_manager'),                 ref('smart_construction_core.group_sc_cap_data_read')             ])]",
+      "classification": "tenant_configuration_identity_carrier"
+    }
+  ],
+  "predicates": [
+    {
+      "name": "platform_control_scope",
+      "path": "addons/smart_core/security/platform_admin.py",
+      "line": 148,
+      "logic": "group AND platform-control instance AND platform-admin audience"
+    },
+    {
+      "name": "tenant_config_scope",
+      "path": "addons/smart_core/security/platform_admin.py",
+      "line": 207,
+      "logic": "group AND NOT platform-control instance"
+    },
+    {
+      "name": "user_is_security_admin",
+      "path": "addons/smart_core/security/platform_admin.py",
+      "line": 302,
+      "logic": "security-admin group only"
+    },
+    {
+      "name": "user_is_break_glass_technical_admin",
+      "path": "addons/smart_core/security/platform_admin.py",
+      "line": 308,
+      "logic": "base.group_system only"
+    },
+    {
+      "name": "has_customer_business_data_scope",
+      "path": "addons/smart_core/security/platform_admin.py",
+      "line": 314,
+      "logic": "constant false; administrator identity never proves business-data scope"
+    }
+  ],
+  "group_relationships": {
+    "smart_core.group_smart_core_admin": [
+      "smart_core.group_smart_core_user",
+      "smart_core.group_smart_core_business_config_admin"
+    ],
+    "smart_core.group_smart_core_security_admin": [
+      "smart_core.group_smart_core_user"
+    ],
+    "smart_core.group_smart_core_admin_implies_base_group_system": false,
+    "base_group_system_implies_smart_core_group_smart_core_admin": false,
+    "built_in_admin_assignment": "addons/smart_core/hooks.py and smart_core_security.xml assign the platform group to base.user_admin as an explicit assignment, not an inherited authority."
+  },
+  "acl": {
+    "total_rows_selected": 54,
+    "counts_by_group": {
+      "smart_core.group_smart_core_admin": 44,
+      "smart_core.group_smart_core_security_admin": 5,
+      "base.group_system": 5
+    },
+    "platform_admin_core_business_model_acl_found": false,
+    "platform_admin_platform_config_acl_found": true,
+    "rows": [
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_ui_base_contract_asset_admin",
+        "name": "access.sc.ui.base.contract.asset.admin",
+        "model_ref": "model_sc_ui_base_contract_asset",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_subscription_plan_admin",
+        "name": "access.sc.subscription.plan.admin",
+        "model_ref": "model_sc_subscription_plan",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_subscription_admin",
+        "name": "access.sc.subscription.admin",
+        "model_ref": "model_sc_subscription",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_entitlement_admin",
+        "name": "access.sc.entitlement.admin",
+        "model_ref": "model_sc_entitlement",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_usage_counter_admin",
+        "name": "access.sc.usage.counter.admin",
+        "model_ref": "model_sc_usage_counter",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_ops_job_admin",
+        "name": "access.sc.ops.job.admin",
+        "model_ref": "model_sc_ops_job",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_product_policy_admin",
+        "name": "access.sc.product.policy.admin",
+        "model_ref": "model_sc_product_policy",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_scene_snapshot_admin",
+        "name": "access.sc.scene.snapshot.admin",
+        "model_ref": "model_sc_scene_snapshot",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_edition_release_snapshot_admin",
+        "name": "access.sc.edition.release.snapshot.admin",
+        "model_ref": "model_sc_edition_release_snapshot",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_release_action_admin",
+        "name": "access.sc.release.action.admin",
+        "model_ref": "model_sc_release_action",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_login_route_admin",
+        "name": "access.sc.login.route.admin",
+        "model_ref": "model_sc_login_route",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_ui_dynamic_config_admin",
+        "name": "access.ui.dynamic.config.admin",
+        "model_ref": "model_ui_dynamic_config",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_ui_business_config_mutation_audit_platform",
+        "name": "access.ui.business.config.mutation.audit.platform",
+        "model_ref": "model_ui_business_config_mutation_audit",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_ui_menu_config_policy_system_admin",
+        "name": "access.ui.menu.config.policy.system.admin",
+        "model_ref": "model_ui_menu_config_policy",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_tenant_payload_import_batch_admin",
+        "name": "access.sc.tenant.payload.import.batch.admin",
+        "model_ref": "model_sc_tenant_payload_import_batch",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_tenant_payload_external_identity_admin",
+        "name": "access.sc.tenant.payload.external.identity.admin",
+        "model_ref": "model_sc_tenant_payload_external_identity",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_tenant_company_registration_admin",
+        "name": "access.sc.tenant.company.registration.admin",
+        "model_ref": "model_sc_tenant_company_registration",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_ui_unresolved_extension_audit_value_system",
+        "name": "access.ui.unresolved.extension.audit.value.system",
+        "model_ref": "model_ui_unresolved_extension_audit_value",
+        "group_xmlid": "base.group_system",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_auth_credential_policy_admin",
+        "name": "access.sc.auth.credential.policy.admin",
+        "model_ref": "model_sc_auth_credential_policy",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_auth_credential_throttle_admin",
+        "name": "access.sc.auth.credential.throttle.admin",
+        "model_ref": "model_sc_auth_credential_throttle",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_auth_credential_audit_admin",
+        "name": "access.sc.auth.credential.audit.admin",
+        "model_ref": "model_sc_auth_credential_audit",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_idempotency_record_admin",
+        "name": "access.sc.idempotency.record.admin",
+        "model_ref": "model_sc_idempotency_record",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_contract_slo_observation_admin",
+        "name": "access.sc.contract.slo.observation.admin",
+        "model_ref": "model_sc_contract_slo_observation",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_database_registration_security_admin",
+        "name": "access.sc.platform.database.registration.security_admin",
+        "model_ref": "model_sc_platform_database_registration",
+        "group_xmlid": "smart_core.group_smart_core_security_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_database_registration_admin",
+        "name": "access.sc.platform.database.registration.admin",
+        "model_ref": "model_sc_platform_database_registration",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_database_operation_security_admin",
+        "name": "access.sc.platform.database.operation.security_admin",
+        "model_ref": "model_sc_platform_database_operation",
+        "group_xmlid": "smart_core.group_smart_core_security_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_database_operation_admin",
+        "name": "access.sc.platform.database.operation.admin",
+        "model_ref": "model_sc_platform_database_operation",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_maintenance_access_security_admin",
+        "name": "access.sc.platform.maintenance.access.security_admin",
+        "model_ref": "model_sc_platform_maintenance_access",
+        "group_xmlid": "smart_core.group_smart_core_security_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_maintenance_access_admin",
+        "name": "access.sc.platform.maintenance.access.admin",
+        "model_ref": "model_sc_platform_maintenance_access",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_namespace_security_admin",
+        "name": "access.sc.platform.namespace.security_admin",
+        "model_ref": "model_sc_platform_namespace",
+        "group_xmlid": "smart_core.group_smart_core_security_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_namespace_admin",
+        "name": "access.sc.platform.namespace.admin",
+        "model_ref": "model_sc_platform_namespace",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_namespace_alias_security_admin",
+        "name": "access.sc.platform.namespace.alias.security_admin",
+        "model_ref": "model_sc_platform_namespace_alias",
+        "group_xmlid": "smart_core.group_smart_core_security_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_namespace_alias_admin",
+        "name": "access.sc.platform.namespace.alias.admin",
+        "model_ref": "model_sc_platform_namespace_alias",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_tenant_onboard_wizard_admin",
+        "name": "access.sc.platform.tenant.onboard.wizard.admin",
+        "model_ref": "model_sc_platform_tenant_onboard_wizard",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_maintenance_request_wizard_admin",
+        "name": "access.sc.platform.maintenance.request.wizard.admin",
+        "model_ref": "model_sc_platform_maintenance_request_wizard",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_platform_database_create_wizard_admin",
+        "name": "access.sc.platform.database.create.wizard.admin",
+        "model_ref": "model_sc_platform_database_create_wizard",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_app_action_config_admin",
+        "name": "access.app.action.config.admin",
+        "model_ref": "model_app_action_config",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_app_model_config_admin",
+        "name": "access.app.model.config.admin",
+        "model_ref": "model_app_model_config",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_app_menu_config_admin",
+        "name": "access.app.menu.config.admin",
+        "model_ref": "model_app_menu_config",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_app_permission_config_admin",
+        "name": "access.app.permission.config.admin",
+        "model_ref": "model_app_permission_config",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_app_report_config_admin",
+        "name": "access.app.report.config.admin",
+        "model_ref": "model_app_report_config",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_app_search_config_admin",
+        "name": "access.app.search.config.admin",
+        "model_ref": "model_app_search_config",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_app_validator_config_admin",
+        "name": "access.app.validator.config.admin",
+        "model_ref": "model_app_validator_config",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_app_view_config_admin",
+        "name": "access.app.view.config.admin",
+        "model_ref": "model_app_view_config",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_app_view_fragment_admin",
+        "name": "access.app.view.fragment.admin",
+        "model_ref": "model_app_view_fragment",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_app_view_variant_admin",
+        "name": "access.app.view.variant.admin",
+        "model_ref": "model_app_view_variant",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_app_workflow_config_admin",
+        "name": "access.app.workflow.config.admin",
+        "model_ref": "model_app_workflow_config",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_data_space_serialization_admin",
+        "name": "access.sc.data.space.serialization.admin",
+        "model_ref": "model_sc_data_space_serialization",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_group_authority_reconcile_admin",
+        "name": "sc.group.authority.reconcile.admin",
+        "model_ref": "model_sc_group_authority_reconcile",
+        "group_xmlid": "base.group_system",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_core",
+        "acl_id": "access_sc_group_authority_confirmation_admin",
+        "name": "sc.group.authority.confirmation.admin",
+        "model_ref": "model_sc_group_authority_confirmation",
+        "group_xmlid": "base.group_system",
+        "permissions": {
+          "read": true,
+          "write": false,
+          "create": false,
+          "unlink": false
+        },
+        "path": "addons/smart_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_construction_core",
+        "acl_id": "access_sc_workflow_def_admin",
+        "name": "sc.workflow.def.admin",
+        "model_ref": "model_sc_workflow_def",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_construction_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_construction_core",
+        "acl_id": "access_sc_workflow_node_admin",
+        "name": "sc.workflow.node.admin",
+        "model_ref": "model_sc_workflow_node",
+        "group_xmlid": "smart_core.group_smart_core_admin",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_construction_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_construction_core",
+        "acl_id": "access_sc_audit_log_system",
+        "name": "sc.audit.log.system",
+        "model_ref": "model_sc_audit_log",
+        "group_xmlid": "base.group_system",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_construction_core/security/ir.model.access.csv"
+      },
+      {
+        "module": "smart_construction_core",
+        "acl_id": "access_sc_signup_throttle_admin",
+        "name": "sc.signup.throttle.admin",
+        "model_ref": "model_sc_signup_throttle",
+        "group_xmlid": "base.group_system",
+        "permissions": {
+          "read": true,
+          "write": true,
+          "create": true,
+          "unlink": true
+        },
+        "path": "addons/smart_construction_core/security/ir.model.access.csv"
+      }
+    ]
+  },
+  "record_rules": {
+    "smart_core_platform_admin_rule": {
+      "xmlid": "smart_core.rule_sc_auth_credential_policy_admin",
+      "domain": "[(1, '=', 1)]",
+      "model": "sc.auth.credential.policy",
+      "path": "addons/smart_core/security/smart_core_security.xml",
+      "line": 48
+    },
+    "tenant_configuration_business_rules_found": true,
+    "tenant_configuration_business_rules_are_platform_admin_grant": false,
+    "note": "Tenant business-configuration groups carry business-model rules in smart_construction_core; these rules belong to the tenant configuration plane. The P0 platform-control group does not inherit those role groups."
+  },
+  "user_binding": {
+    "platform_admin_credential_login": "admin",
+    "source": "config/ops/daily_runtime_database_duties.v1.json",
+    "built_in_admin_binding": "addons/smart_core/hooks.py:7 and addons/smart_core/security/smart_core_security.xml:44",
+    "dedicated_platform_system_admin_bootstrap_found": false,
+    "security_admin_bootstrap_found": "scripts/ops/platform_security_admin_bootstrap.py"
+  },
+  "findings": [
+    {
+      "id": "ID-01",
+      "severity": "critical",
+      "status": "FAIL",
+      "finding": "平台系统管理员和平台运营管理员没有独立职责载体，均由 platform_control_admin 与同一组平台职责承载。",
+      "evidence": [
+        "addons/smart_core/core/platform_duty_contract.py:28",
+        "addons/smart_core/security/platform_admin.py:21"
+      ]
+    },
+    {
+      "id": "ID-02",
+      "severity": "critical",
+      "status": "FAIL",
+      "finding": "平台控制权与 Odoo 原生系统维护权没有安全的能力桥；不能通过授予 base.group_system 解决，否则会同时扩大业务模型访问面。",
+      "evidence": [
+        "addons/smart_core/security/platform_admin.py:24",
+        "addons/smart_core/tests/test_platform_admin_boundary.py:229",
+        "scripts/verify/platform_company_access_manifest_guard.py:539"
+      ]
+    },
+    {
+      "id": "ID-03",
+      "severity": "high",
+      "status": "PASS_SOURCE_ONLY",
+      "finding": "平台控制身份明确需要组、平台控制实例和 audience 三项同时成立；租户库同名组不会成为平台控制身份。",
+      "evidence": [
+        "addons/smart_core/security/platform_admin.py:148",
+        "addons/smart_core/tests/test_platform_admin_boundary.py:112"
+      ]
+    },
+    {
+      "id": "ID-04",
+      "severity": "high",
+      "status": "PASS_SOURCE_ONLY",
+      "finding": "平台管理员组不隐含 base.group_system；内置 admin 是显式同时具备两类身份。",
+      "evidence": [
+        "addons/smart_core/security/smart_core_security.xml:25",
+        "addons/smart_core/hooks.py:7"
+      ]
+    },
+    {
+      "id": "ID-05",
+      "severity": "high",
+      "status": "NOT_VERIFIED",
+      "finding": "未绑定当前 main 的真实控制库与租户库，无法给出运行态 Group 闭包、ACL/Rule 结果和用户当前实际权限。",
+      "evidence": [
+        ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json"
+      ]
+    },
+    {
+      "id": "ID-06",
+      "severity": "critical",
+      "status": "PASS_SOURCE_ONLY",
+      "finding": "租户业务配置组包含导出、业务全功能组和多类业务规则；按所有者裁定，这些规则作用于租户自有业务数据，不构成平台/租户隔离缺陷。剩余要求只是不得跨租户。",
+      "evidence": [
+        "addons/smart_construction_core/security/sc_role_entry_groups.xml:11",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "docs/governance/database_architecture_policy.md:76"
+      ]
+    },
+    {
+      "id": "ID-07",
+      "severity": "critical",
+      "status": "FAIL",
+      "finding": "group_sc_super_admin 同时继承 base.group_system 和全部业务 manager 组，不能作为“默认无业务数据”的技术恢复管理员。",
+      "evidence": [
+        "addons/smart_construction_core/security/sc_capability_groups.xml:564"
+      ]
+    },
+    {
+      "id": "ID-08",
+      "severity": "medium",
+      "status": "FAIL",
+      "finding": "平台支持身份仍为 planned；support.diagnostics 没有独立 P0 身份、权限或执行契约。",
+      "evidence": [
+        "addons/smart_core/data/platform_capability_catalog_v1.json"
+      ]
+    }
+  ],
+  "summary": {
+    "PASS_SOURCE_ONLY": 3,
+    "FAIL": 4,
+    "NOT_VERIFIED": 1,
+    "NOT_APPLICABLE": 0
+  }
+}

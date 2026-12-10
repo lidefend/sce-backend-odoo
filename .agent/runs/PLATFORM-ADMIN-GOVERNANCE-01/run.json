@@ -1,0 +1,120 @@
+{
+  "schema_version": 2,
+  "id": "PLATFORM-ADMIN-GOVERNANCE-01",
+  "branch": "audit/platform-admin-governance-01",
+  "status": "pending_merge_decision",
+  "baseline_sha": "12b5938c0c58e5a4dab18d9618ea18bf4fed1111",
+  "goal": ".agent/goals/PLATFORM-ADMIN-GOVERNANCE-01.yaml",
+  "record": "docs/ops/iterations/platform_admin_governance_01_20261210.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PLATFORM-ADMIN-GOVERNANCE-01.yaml",
+    ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json",
+    "docs/audit/platform-admin-governance-01",
+    "docs/audit/platform-admin-governance-01/platform_admin_governance_audit.md",
+    "docs/audit/platform-admin-governance-01/platform_admin_identity_matrix.json",
+    "docs/audit/platform-admin-governance-01/platform_native_capability_inventory.json",
+    "docs/audit/platform-admin-governance-01/platform_tenant_security_boundary_matrix.json",
+    "docs/audit/platform-admin-governance-01/platform_privilege_escalation_audit.json",
+    "docs/audit/platform-admin-governance-01/platform_admin_remediation_plan.md",
+    "docs/ops/iterations/platform_admin_governance_01_20261210.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository source and committed read-only inventory artifacts only"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate audit metadata, documentation integrity and affected offline authority contracts."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The owner requested a review-only audit PR; CI must bind to its exact head, but this does not authorize merge or release."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "No product candidate, release qualification or deployment is requested."
+    }
+  },
+  "checks": {
+    "platform_duty_contract": {
+      "target": "verify.platform.duty.contract.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/platform_duty_contract.py",
+        "addons/smart_core/core/platform_minimum_nav_contract.py",
+        "addons/smart_core/security/platform_admin.py",
+        "addons/smart_core/views/platform_company_access_views.xml",
+        "addons/smart_core/security/ir.model.access.csv",
+        "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+        "addons/smart_core/tests/test_platform_admin_boundary.py",
+        "frontend/apps/web/src/components/platform-duty/PlatformDutyPanel.vue",
+        "frontend/apps/web/src/components/platform-duty/dutyAction.ts",
+        "frontend/apps/web/src/components/platform-duty/dutyAction.test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "frontend/pnpm-workspace.yaml",
+        "scripts/dev/frontend_cached_dependencies_restore.sh"
+      ]
+    },
+    "authority_closure": {
+      "target": "verify.backend.authority_closure.unit",
+      "kind": "offline",
+      "inputs": [
+        "docs/architecture/backend_authority_closure_map_v1.md",
+        "docs/architecture/backend_authority_closure_map_v1.json",
+        "scripts/verify/backend_authority_closure_guard.py",
+        "scripts/verify/test_backend_authority_closure_guard.py"
+      ]
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "kind": "offline",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/PLATFORM-ADMIN-GOVERNANCE-01.yaml",
+        ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json",
+        "docs/ops/iterations/platform_admin_governance_01_20261210.md"
+      ]
+    },
+    "docs_links": {
+      "target": "verify.docs.links",
+      "kind": "offline",
+      "inputs": [
+        "docs/audit/platform-admin-governance-01",
+        "docs/audit/platform-admin-governance-01/platform_admin_governance_audit.md",
+        "docs/audit/platform-admin-governance-01/platform_admin_identity_matrix.json",
+        "docs/audit/platform-admin-governance-01/platform_native_capability_inventory.json",
+        "docs/audit/platform-admin-governance-01/platform_tenant_security_boundary_matrix.json",
+        "docs/audit/platform-admin-governance-01/platform_privilege_escalation_audit.json",
+        "docs/audit/platform-admin-governance-01/platform_admin_remediation_plan.md",
+        "docs/ops/iterations/platform_admin_governance_01_20261210.md"
+      ]
+    },
+    "docs_inventory": {
+      "target": "verify.docs.inventory",
+      "kind": "offline",
+      "inputs": [
+        "docs/audit/platform-admin-governance-01",
+        "docs/ops/iterations/platform_admin_governance_01_20261210.md"
+      ]
+    },
+    "docs_product_boundary": {
+      "target": "verify.docs.product_boundary",
+      "kind": "offline",
+      "inputs": [
+        "docs/audit/platform-admin-governance-01",
+        "docs/product/formal_product_boundary_v1.md",
+        "docs/architecture/backend_contract_boundaries.md"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the exact audit candidate as a review-only GitHub PR and wait for the architecture owner's independent review; do not merge, start remediation or deploy.",
+  "write_replay_authorized": false,
+  "candidate_evidence": false
+}

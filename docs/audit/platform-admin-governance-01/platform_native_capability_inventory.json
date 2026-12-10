@@ -1,0 +1,2671 @@
+{
+  "schema": "platform_native_capability_inventory.v1",
+  "baseline": {
+    "branch": "audit/platform-admin-governance-01",
+    "source": "origin/main",
+    "sha": "12b5938c0c58e5a4dab18d9618ea18bf4fed1111"
+  },
+  "sources": {
+    "repository_static_inventory": "docs/audit/native-scene-01/inventories/native_action_inventory.json",
+    "registry_snapshot": "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json",
+    "registry_snapshot_source_revision": "cb769bd0e7004ab8cff9b3d533ce02987d923f35",
+    "registry_snapshot_generated_at": "2026-11-11T07:15:34.192276+00:00"
+  },
+  "limitations": [
+    "The registry snapshot predates the audit baseline and is not an exact-head runtime observation.",
+    "Menu presence, action existence, authorization, contract projection and execution are separate states.",
+    "The current platform-control instance module set is not proven by the repository snapshot."
+  ],
+  "families": [
+    {
+      "key": "01_identity_and_security",
+      "target_scope": [
+        "users",
+        "groups",
+        "roles",
+        "ACL",
+        "record_rules",
+        "security_policy",
+        "credentials",
+        "session"
+      ]
+    },
+    {
+      "key": "02_application_and_product_lifecycle",
+      "target_scope": [
+        "module_list",
+        "install",
+        "upgrade",
+        "uninstall",
+        "dependency",
+        "release"
+      ]
+    },
+    {
+      "key": "03_system_configuration_and_technical_metadata",
+      "target_scope": [
+        "parameters",
+        "menus",
+        "actions",
+        "models",
+        "fields",
+        "views",
+        "reports",
+        "translations"
+      ]
+    },
+    {
+      "key": "04_automation_and_runtime",
+      "target_scope": [
+        "cron",
+        "automation",
+        "mail_templates",
+        "sequences",
+        "jobs",
+        "runtime_config"
+      ]
+    },
+    {
+      "key": "05_tenant_and_infrastructure",
+      "target_scope": [
+        "tenant",
+        "database",
+        "routing",
+        "backup",
+        "restore",
+        "upgrade",
+        "health"
+      ]
+    },
+    {
+      "key": "06_observability_diagnosis_and_audit",
+      "target_scope": [
+        "health",
+        "logs",
+        "diagnosis",
+        "job_status",
+        "audit",
+        "metrics"
+      ]
+    },
+    {
+      "key": "07_business_data_access_separate_domain",
+      "target_scope": [
+        "records",
+        "attachments",
+        "approval_body",
+        "export",
+        "batch_write",
+        "cross_tenant"
+      ]
+    }
+  ],
+  "counts": {
+    "settings_rows": 104,
+    "settings_actionable_rows": 81,
+    "applications_rows": 9,
+    "applications_actionable_rows": 6,
+    "platform_duties": 10,
+    "platform_action_duties": 7,
+    "platform_spa_duties": 2,
+    "platform_home_duties": 1
+  },
+  "native_menu_inventory": [
+    {
+      "path": "设置 / 用户和公司 / 用户",
+      "menu_xmlid": "base.menu_action_res_users",
+      "action_model": "ir.actions.act_window",
+      "action_id": 69,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 一般设置",
+      "menu_xmlid": "base_setup.menu_config",
+      "action_model": "ir.actions.act_window",
+      "action_id": 84,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_system"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 用户和公司",
+      "menu_xmlid": "base.menu_users",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 用户界面 / 菜单项",
+      "menu_xmlid": "base.menu_grant_menu_access",
+      "action_model": "ir.actions.act_window",
+      "action_id": 29,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 翻译 / 语言",
+      "menu_xmlid": "base.menu_res_lang_act_window",
+      "action_model": "ir.actions.act_window",
+      "action_id": 53,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 用户界面 / 入职",
+      "menu_xmlid": "onboarding.menu_onboarding",
+      "action_model": "ir.actions.act_window",
+      "action_id": 90,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 用户界面 / 入职步骤",
+      "menu_xmlid": "onboarding.menu_onboarding_step",
+      "action_model": "ir.actions.act_window",
+      "action_id": 91,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 资源 / 工作时间表",
+      "menu_xmlid": "resource.menu_resource_calendar",
+      "action_model": "ir.actions.act_window",
+      "action_id": 98,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / EMail",
+      "menu_xmlid": "mail.menu_mail_mail",
+      "action_model": "ir.actions.act_window",
+      "action_id": 125,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论",
+      "menu_xmlid": "mail.mail_menu_technical",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 消息",
+      "menu_xmlid": "mail.menu_mail_message",
+      "action_model": "ir.actions.act_window",
+      "action_id": 123,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 隐私 / 隐私日志",
+      "menu_xmlid": "privacy_lookup.pricacy_log_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 175,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电话/短信息 / 短信息",
+      "menu_xmlid": "sms.sms_sms_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 234,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 翻译",
+      "menu_xmlid": "base.menu_translation",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 自动化 / 计划的操作",
+      "menu_xmlid": "base.menu_ir_cron_act",
+      "action_model": "ir.actions.act_window",
+      "action_id": 14,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 用户界面 / 视图",
+      "menu_xmlid": "base.menu_action_ui_view",
+      "action_model": "ir.actions.act_window",
+      "action_id": 30,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 报表 / 打印纸设置",
+      "menu_xmlid": "base.paper_format_menuitem",
+      "action_model": "ir.actions.act_window",
+      "action_id": 75,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 资源 / 休息时间",
+      "menu_xmlid": "resource.menu_view_resource_calendar_leaves_search",
+      "action_model": "ir.actions.act_window",
+      "action_id": 94,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 安排的消息",
+      "menu_xmlid": "mail.mail_message_schedule_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 124,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电话/短信息 / 短信息模板",
+      "menu_xmlid": "sms.sms_template_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 236,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 翻译 / 导入/导出",
+      "menu_xmlid": "base.menu_translation_export",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 常规设置",
+      "menu_xmlid": "base.menu_config",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件",
+      "menu_xmlid": "base.menu_email",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 自动化 / 计划行动触发器",
+      "menu_xmlid": "base.ir_cron_trigger_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 15,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 安全 / 记录规则",
+      "menu_xmlid": "base.menu_action_rule",
+      "action_model": "ir.actions.act_window",
+      "action_id": 27,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 用户界面 / 自定义视图",
+      "menu_xmlid": "base.menu_action_ui_view_custom",
+      "action_model": "ir.actions.act_window",
+      "action_id": 32,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 用户和公司 / 用户组",
+      "menu_xmlid": "base.menu_action_res_groups",
+      "action_model": "ir.actions.act_window",
+      "action_id": 68,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "smart_construction_core.group_sc_super_admin",
+        "smart_core.group_smart_core_admin"
+      ],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 报表 / 报告",
+      "menu_xmlid": "base.reports_menuitem",
+      "action_model": "ir.actions.act_window",
+      "action_id": 76,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 资源 / 资源",
+      "menu_xmlid": "resource.menu_resource_resource",
+      "action_model": "ir.actions.act_window",
+      "action_id": 92,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电话/短信息",
+      "menu_xmlid": "phone_validation.phone_menu_main",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电话/短信息 / 电话黑名单",
+      "menu_xmlid": "phone_validation.phone_blacklist_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 170,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 翻译 / 申请条款",
+      "menu_xmlid": "base.menu_translation_app",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 子类型",
+      "menu_xmlid": "mail.menu_message_subtype",
+      "action_model": "ir.actions.act_window",
+      "action_id": 120,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 操作",
+      "menu_xmlid": "base.next_id_6",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 用户界面 / 筛选条件",
+      "menu_xmlid": "base.menu_ir_filters",
+      "action_model": "ir.actions.act_window",
+      "action_id": 16,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / 邮件发送服务器",
+      "menu_xmlid": "base.menu_mail_servers",
+      "action_model": "ir.actions.act_window",
+      "action_id": 17,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 用户界面 / 游览",
+      "menu_xmlid": "web_tour.menu_tour_action",
+      "action_model": "ir.actions.act_window",
+      "action_id": 85,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / IAP",
+      "menu_xmlid": "iap.iap_root_menu",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 追踪值",
+      "menu_xmlid": "mail.menu_mail_tracking_value",
+      "action_model": "ir.actions.act_window",
+      "action_id": 121,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / 收件服务器",
+      "menu_xmlid": "mail.menu_action_fetchmail_server_tree",
+      "action_model": "ir.actions.act_window",
+      "action_id": 119,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 用户界面",
+      "menu_xmlid": "base.next_id_2",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 数据库结构",
+      "menu_xmlid": "base.next_id_9",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 自动化",
+      "menu_xmlid": "base.menu_automation",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 数据库结构 / 小数精度",
+      "menu_xmlid": "base.menu_decimal_precision_form",
+      "action_model": "ir.actions.act_window",
+      "action_id": 4,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 操作 / 操作",
+      "menu_xmlid": "base.menu_ir_sequence_actions",
+      "action_model": "ir.actions.act_window",
+      "action_id": 5,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 操作 / 报告",
+      "menu_xmlid": "base.menu_ir_action_report",
+      "action_model": "ir.actions.act_window",
+      "action_id": 6,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 操作 / 窗口动作",
+      "menu_xmlid": "base.menu_ir_action_window",
+      "action_model": "ir.actions.act_window",
+      "action_id": 7,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 操作 / 客户端动作",
+      "menu_xmlid": "base.menu_ir_client_actions_report",
+      "action_model": "ir.actions.act_window",
+      "action_id": 8,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 操作 / 服务器操作",
+      "menu_xmlid": "base.menu_server_action",
+      "action_model": "ir.actions.act_window",
+      "action_id": 9,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 操作 / 配置向导",
+      "menu_xmlid": "base.menu_ir_actions_todo_form",
+      "action_model": "ir.actions.act_window",
+      "action_id": 10,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 数据库结构 / 资产",
+      "menu_xmlid": "base.menu_action_asset",
+      "action_model": "ir.actions.act_window",
+      "action_id": 12,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 参数 / 系统参数",
+      "menu_xmlid": "base.ir_config_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 13,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 数据库结构 / 模型",
+      "menu_xmlid": "base.ir_model_model_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 19,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 数据库结构 / 字段",
+      "menu_xmlid": "base.ir_model_model_fields",
+      "action_model": "ir.actions.act_window",
+      "action_id": 20,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 数据库结构 / 字段选择",
+      "menu_xmlid": "base.ir_model_model_fields_selection",
+      "action_model": "ir.actions.act_window",
+      "action_id": 21,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 序号与标识 / 外部标识符",
+      "menu_xmlid": "base.ir_model_data_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 22,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 数据库结构 / 模型约束",
+      "menu_xmlid": "base.ir_model_constraint_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 23,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 数据库结构 / 多对多关系",
+      "menu_xmlid": "base.ir_model_relation_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 24,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 安全 / 访问权限",
+      "menu_xmlid": "base.menu_ir_access_act",
+      "action_model": "ir.actions.act_window",
+      "action_id": 25,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 数据库结构 / 附件",
+      "menu_xmlid": "base.menu_action_attachment",
+      "action_model": "ir.actions.act_window",
+      "action_id": 26,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 序号与标识 / 序列  Sequences",
+      "menu_xmlid": "base.menu_ir_sequence_form",
+      "action_model": "ir.actions.act_window",
+      "action_id": 28,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 操作 / 用户定义的默认值",
+      "menu_xmlid": "base.ir_default_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 33,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 数据库结构 / 记录",
+      "menu_xmlid": "base.ir_logging_all_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 37,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 翻译 / 导入/导出 / 导入翻译",
+      "menu_xmlid": "base.menu_view_base_import_language",
+      "action_model": "ir.actions.act_window",
+      "action_id": 44,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 翻译 / 导入/导出 / Export Translation",
+      "menu_xmlid": "base.menu_wizard_lang_export",
+      "action_model": "ir.actions.act_window",
+      "action_id": 47,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 数据库结构 / 概要分析",
+      "menu_xmlid": "base.menu_ir_profile",
+      "action_model": "ir.actions.act_window",
+      "action_id": 51,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "06_observability_diagnosis_and_audit",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 用户和公司 / 公司",
+      "menu_xmlid": "base.menu_action_res_company_form",
+      "action_model": "ir.actions.act_window",
+      "action_id": 52,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 参数 / 公司属性",
+      "menu_xmlid": "base.menu_ir_property_form_all",
+      "action_model": "ir.actions.act_window",
+      "action_id": 73,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / IAP / IAP 账户",
+      "menu_xmlid": "iap.iap_account_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 86,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / EMail模板",
+      "menu_xmlid": "mail.menu_email_templates",
+      "action_model": "ir.actions.act_window",
+      "action_id": 153,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 活动类型",
+      "menu_xmlid": "mail.menu_mail_activity_type",
+      "action_model": "ir.actions.act_window",
+      "action_id": 136,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 多层级审批",
+      "menu_xmlid": "base_tier_validation.menu_tier_confirmation",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 多层级审批 / 层级定义",
+      "menu_xmlid": "base_tier_validation.menu_tier_definition",
+      "action_model": "ir.actions.act_window",
+      "action_id": 168,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / 别名",
+      "menu_xmlid": "mail.mail_alias_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 148,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 活动",
+      "menu_xmlid": "mail.menu_mail_activities",
+      "action_model": "ir.actions.act_window",
+      "action_id": 137,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / 别名域",
+      "menu_xmlid": "mail.mail_alias_domain_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 147,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 活动计划",
+      "menu_xmlid": "mail.menu_mail_activity_plan",
+      "action_model": "ir.actions.act_window",
+      "action_id": 139,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 报表",
+      "menu_xmlid": "base.reporting_menuitem",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / 频道",
+      "menu_xmlid": "mail.discuss_channel_menu_settings",
+      "action_model": "ir.actions.act_window",
+      "action_id": 133,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 通知",
+      "menu_xmlid": "mail.mail_notification_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 122,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 多层级审批 / Tier Validation Exception",
+      "menu_xmlid": "base_tier_validation.menu_tier_validation_exception",
+      "action_model": "ir.actions.act_window",
+      "action_id": 169,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 序号与标识",
+      "menu_xmlid": "base.next_id_5",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / 频道/成员",
+      "menu_xmlid": "mail.discuss_channel_member_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 129,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 关注者",
+      "menu_xmlid": "mail.menu_email_followers",
+      "action_model": "ir.actions.act_window",
+      "action_id": 127,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / 允许的邮件网关",
+      "menu_xmlid": "mail.mail_gateway_allowed_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 149,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / EMail黑名单",
+      "menu_xmlid": "mail.mail_blacklist_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 155,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 参数",
+      "menu_xmlid": "base.menu_ir_property",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 安全",
+      "menu_xmlid": "base.menu_security",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 隐私",
+      "menu_xmlid": "privacy_lookup.privacy_menu",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 资源",
+      "menu_xmlid": "resource.menu_resource_config",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 点评",
+      "menu_xmlid": "rating.rating_rating_menu_technical",
+      "action_model": "ir.actions.act_window",
+      "action_id": 201,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 自定快捷方式",
+      "menu_xmlid": "base.menu_administration_shortcut",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 用户设置",
+      "menu_xmlid": "mail.res_users_settings_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 152,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "01_identity_and_security",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "medium",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / 蜗牛邮件",
+      "menu_xmlid": "snailmail.menu_snailmail_letters",
+      "action_model": "ir.actions.act_window",
+      "action_id": 238,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 顾客",
+      "menu_xmlid": "mail.mail_guest_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 150,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / RTC 会话",
+      "menu_xmlid": "mail.discuss_channel_rtc_session_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 130,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / ICE 服务器",
+      "menu_xmlid": "mail.ice_servers_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 128,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 消息反应",
+      "menu_xmlid": "mail.mail_message_reaction_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 151,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / 链接预览",
+      "menu_xmlid": "mail.mail_link_preview_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 131,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 讨论 / GIF 收藏夹",
+      "menu_xmlid": "mail.discuss_gif_favorite_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 132,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / 摘要邮件",
+      "menu_xmlid": "digest.digest_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 242,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_erp_manager"
+      ],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术 / 电子邮件 / 摘要提示",
+      "menu_xmlid": "digest.digest_tip_menu",
+      "action_model": "ir.actions.act_window",
+      "action_id": 243,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_erp_manager"
+      ],
+      "family": "04_automation_and_runtime",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置 / 技术",
+      "menu_xmlid": "base.menu_custom",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "设置",
+      "menu_xmlid": "base.menu_administration",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [
+        "base.group_system"
+      ],
+      "family": "03_system_configuration_and_technical_metadata",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "应用 / 应用",
+      "menu_xmlid": "base.menu_apps",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [
+        "base.group_system"
+      ],
+      "family": "02_application_and_product_lifecycle",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "应用 / 应用 / 主要应用",
+      "menu_xmlid": "base.menu_module_tree",
+      "action_model": "ir.actions.act_window",
+      "action_id": 38,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "02_application_and_product_lifecycle",
+      "discovery": "FOUND",
+      "platform_duty_declared": true,
+      "platform_duty_key": "platform.module_management",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "应用 / 应用 / 主题商店",
+      "menu_xmlid": "base.menu_theme_store",
+      "action_model": "ir.actions.act_url",
+      "action_id": 40,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "02_application_and_product_lifecycle",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "应用 / 应用 / 主题商店",
+      "menu_xmlid": "base.theme_store",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [],
+      "family": "02_application_and_product_lifecycle",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "应用 / 应用 / 第三方应用程序",
+      "menu_xmlid": "base.menu_third_party",
+      "action_model": "ir.actions.act_url",
+      "action_id": 39,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [],
+      "family": "02_application_and_product_lifecycle",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "应用 / 更新应用程序列表",
+      "menu_xmlid": "base.menu_view_base_module_update",
+      "action_model": "ir.actions.act_window",
+      "action_id": 42,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "02_application_and_product_lifecycle",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "应用 / 执行已安排升级",
+      "menu_xmlid": "base.menu_view_base_module_upgrade",
+      "action_model": "ir.actions.act_window",
+      "action_id": 45,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "02_application_and_product_lifecycle",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "应用 / 导入模块",
+      "menu_xmlid": "base_import_module.menu_view_base_module_import",
+      "action_model": "ir.actions.act_window",
+      "action_id": 83,
+      "action_resolves_in_snapshot": true,
+      "groups_in_snapshot": [
+        "base.group_no_one"
+      ],
+      "family": "02_application_and_product_lifecycle",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "GENERIC_ACT_WINDOW_PATH_AVAILABLE",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "path": "应用",
+      "menu_xmlid": "base.menu_management",
+      "action_model": "",
+      "action_id": 0,
+      "action_resolves_in_snapshot": false,
+      "groups_in_snapshot": [
+        "base.group_system"
+      ],
+      "family": "02_application_and_product_lifecycle",
+      "discovery": "FOUND",
+      "platform_duty_declared": false,
+      "platform_duty_key": "",
+      "published_by_platform_minimum_navigation": false,
+      "authorized_for_current_platform_admin": "NOT_VERIFIED",
+      "contract_projection": "SPECIAL_OR_CONTAINER_PATH_NOT_VERIFIED",
+      "frontend_consumption": "NOT_VERIFIED",
+      "actual_execution": "NOT_VERIFIED",
+      "indirect_business_data_risk": "low_or_not_evaluated",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    }
+  ],
+  "action_family_status": [
+    {
+      "family": "window_action",
+      "found": 744,
+      "declared_for_platform": true,
+      "backend_projection": "AVAILABLE",
+      "frontend_consumer": "PARTIAL_AVAILABLE",
+      "runtime_execution": "NOT_VERIFIED",
+      "source": "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+    },
+    {
+      "family": "server_action",
+      "found": 173,
+      "declared_for_platform": false,
+      "backend_projection": "BUTTON_PATH_CONDITIONAL",
+      "frontend_consumer": "BUTTON_ONLY",
+      "runtime_execution": "NOT_VERIFIED",
+      "source": "docs/audit/native-scene-01/native_action_inventory.md"
+    },
+    {
+      "family": "client_action",
+      "found": 9,
+      "declared_for_platform": false,
+      "backend_projection": "DECLARED_ONLY",
+      "frontend_consumer": "DISPLAY_NOTIFICATION_ONLY_OR_UNSUPPORTED",
+      "runtime_execution": "NOT_VERIFIED",
+      "source": "docs/audit/native-scene-01/native_action_inventory.md"
+    },
+    {
+      "family": "report_action",
+      "found": 40,
+      "declared_for_platform": false,
+      "backend_projection": "BACKEND_ONLY",
+      "frontend_consumer": "MISSING",
+      "runtime_execution": "NOT_VERIFIED",
+      "source": "docs/audit/native-scene-01/native_action_inventory.md"
+    },
+    {
+      "family": "url_action",
+      "found": 3,
+      "declared_for_platform": false,
+      "backend_projection": "AVAILABLE",
+      "frontend_consumer": "AVAILABLE",
+      "runtime_execution": "NOT_VERIFIED",
+      "source": "docs/audit/native-scene-01/native_action_inventory.md"
+    },
+    {
+      "family": "act_window_close",
+      "found": 969,
+      "declared_for_platform": false,
+      "backend_projection": "DYNAMIC_RESULT_VISIBLE",
+      "frontend_consumer": "NOT_INTEGRATED",
+      "runtime_execution": "NOT_VERIFIED",
+      "source": "docs/audit/native-scene-01/native_action_inventory.md"
+    }
+  ],
+  "business_data_access_domain": {
+    "inherits_platform_system_management": false,
+    "current_explicit_grant_model_found": false,
+    "default_policy": "DENY_FOR_PLATFORM_ADMIN_IDENTITY",
+    "runtime_cross_tenant_access": "NOT_VERIFIED"
+  },
+  "findings": [
+    {
+      "id": "NC-01",
+      "status": "FAIL",
+      "finding": "设置和应用原生管理树未由平台最小导航或职责目录发布。",
+      "evidence": [
+        "addons/smart_core/core/platform_minimum_nav_contract.py:71",
+        "addons/smart_core/core/platform_duty_contract.py:28"
+      ]
+    },
+    {
+      "id": "NC-02",
+      "status": "FAIL",
+      "finding": "平台职责目录只覆盖少量平台/运营入口，不能代表完整 Odoo 系统维护能力。",
+      "evidence": [
+        "addons/smart_core/data/platform_capability_catalog_v1.json"
+      ]
+    },
+    {
+      "id": "NC-03",
+      "status": "FAIL",
+      "finding": "Report Action 后端有投影，自定义前端无 report_name/report_type 消费。",
+      "evidence": [
+        "addons/smart_core/app_config_engine/services/assemblers/client_url_report.py:72",
+        "docs/audit/native-scene-01/native_action_inventory.md:114"
+      ]
+    },
+    {
+      "id": "NC-04",
+      "status": "FAIL",
+      "finding": "Client Action 没有通用 renderer；当前仅明确处理 display_notification 结果。",
+      "evidence": [
+        "frontend/apps/web/src/app/contract/nativeActionNotification.ts:1",
+        "docs/audit/native-scene-01/native_action_inventory.md:120"
+      ]
+    },
+    {
+      "id": "NC-05",
+      "status": "NOT_VERIFIED",
+      "finding": "res.config.settings 未发现平台路由或前端专项消费；设置页面结构是否可由当前 ActionView 正确承接未验证。",
+      "evidence": [
+        "frontend/apps/web/src/router/index.ts:201",
+        "docs/audit/native-scene-01/native_action_inventory.md:114"
+      ]
+    },
+    {
+      "id": "NC-06",
+      "status": "NOT_VERIFIED",
+      "finding": "当前 main 精确平台的模块集、菜单组、ACL 与实际可打开性未绑定运行身份。",
+      "evidence": [
+        ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json"
+      ]
+    }
+  ],
+  "summary": {
+    "FAIL": 4,
+    "NOT_VERIFIED": 2,
+    "PASS_SOURCE_ONLY": 0,
+    "NOT_APPLICABLE": 0
+  }
+}
