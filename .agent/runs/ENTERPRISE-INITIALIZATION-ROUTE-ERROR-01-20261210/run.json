@@ -21,6 +21,7 @@
     "addons/smart_core/handlers/execute_button.py",
     "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "frontend/apps/web/src/app/contracts/v2/schema.ts",
@@ -168,9 +169,9 @@
     }
   },
   "blockers": [
-    "Real-user validation proved all initialization buttons enabled but action 965 still could not open because the P0 producer only matched the native Action id directly. The scene registry declares the same target through a unique res.company list/form mapping; the producer must use that model/view mapping only when it resolves one Scene and remain fail-closed on ambiguity."
+    "Real-user validation proved all initialization buttons enabled but action 965 still could not open because the P0 producer only matched the native Action id directly. The producer now uses exact action identity, a unique model/view Scene mapping, then the exact native delegate Scene identity, while remaining fail-closed on ambiguity. The sole product fact-closure test now verifies every installed initialization Action is present in Contract V2 with the matching Action identity and a valid Scene entry target before deployment."
   ],
-  "next_exact_step": "Validate unique Action identity and model/view Scene resolution, publish the exact follow-up head, merge, redeploy, and rerun the enterprise-initialization button journey.",
+  "next_exact_step": "Run the governed local iteration selector, publish the exact follow-up head, merge, redeploy, and rerun the enterprise-initialization button journey.",
   "id": "ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210",
   "branch": "fix/enterprise-initialization-scene-alias-20261210",
   "status": "active",

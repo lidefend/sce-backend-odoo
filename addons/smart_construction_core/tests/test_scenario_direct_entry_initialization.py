@@ -8,6 +8,10 @@ from xml.etree import ElementTree
 from odoo.exceptions import ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
+from odoo.addons.smart_core.core.contract_version_negotiation import (
+    WEB_CLIENT_CONTRACT_CAPABILITIES,
+)
+from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 from ..services.scenario_product_declarations import (
     DIRECT_CONFIGURATION_MENU_XMLIDS,
     DIRECT_PLATFORM_MENU_XMLIDS,
@@ -64,6 +68,99 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertTrue(menus, 'installation produced no direct-entry facts')
         self.assertEqual(sorted((menu.id, menu.sc_direct_platform_kind) for menu in menus),
                          sorted((row['menu_id'], row['kind']) for row in surface['direct_platform_pages']))
+
+        initialization_action = self.env.ref(
+            'smart_construction_core.action_sc_enterprise_initialization'
+        )
+        initialization_menu = self.env.ref(
+            'smart_construction_core.menu_sc_enterprise_initialization'
+        )
+        initialization_view = self.env.ref(
+            'smart_construction_core.view_sc_enterprise_initialization_form'
+        )
+        result = UiContractV2Handler(
+            self.env,
+            su_env=self.env['ir.model'].sudo().env,
+        ).handle({
+            'op': 'action_open',
+            'model': 'res.company',
+            'action_id': initialization_action.id,
+            'menu_id': initialization_menu.id,
+            'scene_key': (
+                'entry.smart_construction_core.'
+                'menu_sc_enterprise_initialization'
+            ),
+            'view_type': 'form',
+            'render_profile': 'readonly',
+            'client_type': 'web_pc',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(
+                WEB_CLIENT_CONTRACT_CAPABILITIES
+            ),
+            'delivery_profile': 'full',
+            'context': {'company_id': self.env.company.id},
+        })
+        result = (
+            result.to_legacy_dict()
+            if hasattr(result, 'to_legacy_dict')
+            else result
+        )
+        self.assertTrue(result.get('ok', True), result.get('error'))
+        action_rules = {
+            str(row.get('actionId') or ''): row
+            for row in result['data']['actionContract']['actionRuleList']
+            if str(row.get('intent') or '') == 'execute_button'
+        }
+        native_actions = [
+            button
+            for button in initialization_view.sudo()._get_combined_arch().iter(
+                'button'
+            )
+            if button.get('type') == 'action'
+        ]
+        self.assertTrue(native_actions)
+        for button in native_actions:
+            action_id = int(button.get('name') or 0)
+            self.assertGreater(action_id, 0, button.attrib)
+            rule = action_rules.get(f'action.id.{action_id}')
+            self.assertIsNotNone(
+                rule,
+                f'installed native action {action_id} is absent from Contract V2',
+            )
+            target = (
+                rule.get('target')
+                if isinstance(rule.get('target'), dict)
+                else {}
+            )
+            entry_target = (
+                target.get('entry_target')
+                if isinstance(target.get('entry_target'), dict)
+                else {}
+            )
+            self.assertEqual(rule.get('executionScope'), 'navigation', rule)
+            self.assertEqual(int(target.get('action_id') or 0), action_id, rule)
+            self.assertEqual(entry_target.get('type'), 'scene', rule)
+            self.assertTrue(
+                str(entry_target.get('scene_key') or '').strip(),
+                rule,
+            )
+        for rule in action_rules.values():
+            execution_scope = str(rule.get('executionScope') or '').strip()
+            self.assertIn(execution_scope, {'navigation', 'context'}, rule)
+            if execution_scope != 'context':
+                continue
+            button = (
+                rule.get('button')
+                if isinstance(rule.get('button'), dict)
+                else {}
+            )
+            self.assertEqual(button.get('type'), 'server_action', rule)
+            self.assertGreater(
+                int(button.get('server_action_id') or 0),
+                0,
+                rule,
+            )
+
         record = self.env['sc.product.policy'].sudo().search([('product_key', '=', 'construction.standard')])
         self.assertEqual(len(record), 1)
         policy = record.to_runtime_dict()

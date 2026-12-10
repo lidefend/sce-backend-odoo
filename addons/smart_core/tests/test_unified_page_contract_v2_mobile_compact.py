@@ -4084,7 +4084,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         )
         self.assertEqual(rule["target"], {})
 
-    def test_ambiguous_native_action_model_view_scene_mapping_fails_closed(self):
+    def test_ambiguous_model_view_uses_exact_native_delegate_scene(self):
         class Action:
             id = 965
 
@@ -4109,7 +4109,11 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
                 model="res.company",
                 view_modes=["tree", "form"],
             )
-        self.assertEqual(scene_key, "")
+        self.assertEqual(
+            scene_key,
+            "entry.smart_construction_core.action_sc_enterprise_company",
+            "ambiguous product mappings must not invent a scene; the exact action identity remains authoritative",
+        )
 
     def test_final_layout_modifier_hydration_hides_native_ancestor_from_record(self):
         contract = {

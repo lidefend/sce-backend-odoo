@@ -6054,11 +6054,28 @@ def _resolve_native_action_scene_key(
                 candidates.add(scene_key)
     if len(candidates) == 1:
         return next(iter(candidates))
-    return resolve_scene_key(
+    resolved = resolve_scene_key(
         env,
         action_id=action_id,
         model=model,
         view_modes=view_modes,
+    )
+    if resolved:
+        return resolved
+    return _native_delegate_scene_key(
+        action_id=action_id,
+        action_xmlid=action_xmlid,
+    )
+
+
+def _native_delegate_scene_key(*, action_id: int, action_xmlid: str) -> str:
+    try:
+        from ..delivery.scene_identity import native_delegate_scene_key
+    except ImportError:
+        from delivery.scene_identity import native_delegate_scene_key
+    return native_delegate_scene_key(
+        action_id=action_id,
+        action_xmlid=action_xmlid,
     )
 
 
