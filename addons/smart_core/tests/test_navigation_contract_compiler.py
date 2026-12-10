@@ -203,6 +203,21 @@ class NavigationContractCompilerTests(unittest.TestCase):
         self.assertEqual(result.navigation["product_policy"]["entries"][0]["route"], "/s/my_work.workspace")
         self.assertEqual(result.route_authority["primary_actions"][0]["route"], "/s/my_work.workspace")
 
+    def test_exact_native_delegate_key_survives_final_scene_compilation(self):
+        nav = [{
+            "menu_id": 10,
+            "action_id": 20,
+            "menu_xmlid": "module.menu",
+            "scene_key": "entry.module.menu",
+            "route": "/a/20?menu_id=10",
+        }]
+        result = self.compile(_authority((10, 20)), nav)
+        self.assertEqual(result.nav[0]["scene_key"], "entry.module.menu")
+        self.assertEqual(result.nav[0]["route"], "/s/entry.module.menu")
+        self.assertEqual(result.nav[0]["content_kind"], "native_delegate")
+        self.assertEqual(len(result.scene_shells), 1)
+        self.assertEqual(result.scene_shells[0]["target"]["action_id"], 20)
+
     def test_scenario_surface_tree_consumes_final_scene_route(self):
         stale_target = {
             "type": "scene",

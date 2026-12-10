@@ -275,6 +275,7 @@
     "fix/scenario-menu-fact-enumeration-20261106": ".agent/runs/SCENARIO-MENU-FACT-ENUMERATION-20261106/run.json",
     "fix/scene-fact-data-convergence-20261104": ".agent/runs/SCENE-FACT-DATA-CONVERGENCE-20261104/run.json",
     "fix/scene-form-identity-propagation-20261208": ".agent/runs/SCENE-FORM-IDENTITY-PROPAGATION-01-20261208/run.json",
+    "fix/scene-native-delegate-identity-20261210": ".agent/runs/SCENE-NATIVE-DELEGATE-IDENTITY-01-20261210/run.json",
     "fix/scene-navigation-projection": ".agent/runs/SCENE-NAVIGATION-PROJECTION/run.json",
     "fix/scheduled-ci-mechanism-impact-rg": ".agent/runs/CI-SCHEDULED-MECHANISM-IMPACT-20261107/run.json",
     "fix/scheduled-ci-navigation-20261119": ".agent/runs/SCHEDULED-CI-COVERAGE-20261119/run.json",

@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e3603490745d279f24799d32670344d012a093f8",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SCENE-NATIVE-DELEGATE-IDENTITY-01-20261210.yaml",
+    ".agent/runs/SCENE-NATIVE-DELEGATE-IDENTITY-01-20261210/run.json",
+    "addons/smart_core/delivery/scene_shell_compiler.py",
+    "addons/smart_core/tests/test_scene_shell_compiler.py",
+    "addons/smart_core/tests/test_navigation_contract_compiler.py",
+    "docs/ops/iterations/scene_native_delegate_identity_01_20261210.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing worktree-scoped offline contract tests only; exact-head PR CI, governed daily deployment and the registered demo user journey are separate downstream evidence"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Compile the affected Scene identity matrix, including exact native delegate acceptance and mismatched/unknown identity rejection."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact candidate changes final startup navigation compilation and requires current-base integration proof."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a daily development repair and user-journey verification; exact-head PR CI plus governed daily deployment and acceptance are the required path. No release qualification is claimed."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The final startup contract consumed by the frontend must bind to the exact backend Scene compilation candidate."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "scene_shell_identity": {
+      "target": "verify.scene.shell_compiler.unit",
+      "inputs": [
+        "addons/smart_core/delivery/scene_shell_compiler.py",
+        "addons/smart_core/delivery/scene_identity.py",
+        "addons/smart_core/tests/test_scene_shell_compiler.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "navigation_contract_identity": {
+      "target": "verify.navigation_contract_compiler.unit",
+      "inputs": [
+        "addons/smart_core/delivery/navigation_contract_compiler.py",
+        "addons/smart_core/delivery/scene_shell_compiler.py",
+        "addons/smart_core/delivery/scene_identity.py",
+        "addons/smart_core/tests/test_navigation_contract_compiler.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "Deployed system.init returns 500 because SceneShellCompiler rejects entry.smart_construction_core.menu_sc_my_work before applying the exact native delegate identity rule."
+  ],
+  "next_exact_step": "Commit the exact P0 Scene identity repair, publish the governed protected PR, and wait for all required checks on that exact head.",
+  "id": "SCENE-NATIVE-DELEGATE-IDENTITY-01-20261210",
+  "branch": "fix/scene-native-delegate-identity-20261210",
+  "status": "active",
+  "goal": ".agent/goals/SCENE-NATIVE-DELEGATE-IDENTITY-01-20261210.yaml",
+  "record": "docs/ops/iterations/scene_native_delegate_identity_01_20261210.md"
+}

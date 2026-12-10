@@ -334,29 +334,35 @@ class SceneShellCompiler:
                 candidate["meta"] = meta
                 return candidate
             scene_key = target["scene_key"]
+            native_delegate_key = (
+                native_scene_key_from_target(target)
+                if target["action_id"] > 0
+                else ""
+            )
             if scene_key:
-                if scene_key not in designed:
+                if scene_key not in designed and scene_key != native_delegate_key:
                     raise ValueError(
                         "scene target lacks an explicitly designed scene contract: %s"
                         % scene_key
                     )
-                candidate["content_kind"] = CONTENT_DESIGNED_SCENE
-                candidate["scene_key"] = scene_key
-                candidate["route"] = "/s/%s" % scene_key
-                meta.update({
-                    "content_kind": CONTENT_DESIGNED_SCENE,
-                    "scene_key": scene_key,
-                    "route": candidate["route"],
-                })
-                candidate["meta"] = meta
-                if scene_key not in seen_scene_keys:
-                    seen_scene_keys.add(scene_key)
-                    designed_keys.append(scene_key)
-                return candidate
+                if scene_key in designed:
+                    candidate["content_kind"] = CONTENT_DESIGNED_SCENE
+                    candidate["scene_key"] = scene_key
+                    candidate["route"] = "/s/%s" % scene_key
+                    meta.update({
+                        "content_kind": CONTENT_DESIGNED_SCENE,
+                        "scene_key": scene_key,
+                        "route": candidate["route"],
+                    })
+                    candidate["meta"] = meta
+                    if scene_key not in seen_scene_keys:
+                        seen_scene_keys.add(scene_key)
+                        designed_keys.append(scene_key)
+                    return candidate
 
             if target["action_id"] <= 0:
                 return None
-            scene_key = native_scene_key_from_target(target)
+            scene_key = native_delegate_key
             if scene_key in designed:
                 raise ValueError("scene key has conflicting execution kinds: %s" % scene_key)
             native_target = _native_target(candidate, scene_key)
