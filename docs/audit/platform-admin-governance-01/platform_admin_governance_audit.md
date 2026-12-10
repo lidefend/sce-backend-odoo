@@ -2,7 +2,7 @@
 
 ## 平台管理员职责与系统维护权限全量只读审计
 
-状态：源码级审计完成，精确运行时待绑定
+状态：源码级审计完成并处理首轮独立评审 R1-R4，精确运行时待绑定
 基线：`origin/main@12b5938c0c58e5a4dab18d9618ea18bf4fed1111`
 分支：`audit/platform-admin-governance-01`
 审计性质：只读，不修改产品源码、数据库、Group、ACL、Record Rule、运行环境或部署
@@ -69,7 +69,8 @@ Registry 快照产生于旧源码 `cb769bd0e7004ab8cff9b3d533ce02987d923f35`，�
 | 平台控制管理员 | `group_smart_core_admin + 平台控制库 + platform-admin audience` | 同时承担系统维护与平台运营，未拆分 | FAIL |
 | 租户配置管理员 | `group_smart_core_admin + 非平台控制库` | 可访问本租户自有业务数据；只需保证不跨租户 | PASS source |
 | 安全管理员 | `group_smart_core_security_admin` | 独立存在，可作为维护审批人 | PASS |
-| 技术恢复管理员 | `base.group_system` | 本身独立于平台组；现有 `group_sc_super_admin` 却是技术组与业务全能力组合，不能作为目标技术恢复身份 | FAIL |
+| Odoo 原生系统管理员 | `base.group_system` | 原生组身份存在且独立于平台组；这一事实不等于受控技术恢复职责已实现 | PASS source，仅限组成员事实 |
+| 受控技术恢复管理员 | 无独立授权载体 | 缺少限定操作范围、有效期、逐次独立审批、完整事由审计和默认无业务数据保证 | FAIL |
 | 平台系统管理员 | 无独立载体 | 当前被平台控制职责吸收 | FAIL |
 | 平台运营管理员 | 无独立载体 | 当前被同一平台职责目录吸收 | FAIL |
 | 平台支持身份 | 仅 `support.diagnostics=planned` | 无独立 P0 身份、权限和执行契约 | FAIL |
@@ -126,6 +127,21 @@ Registry 快照产生于旧源码 `cb769bd0e7004ab8cff9b3d533ce02987d923f35`，�
 
 #### A. `group_sc_super_admin` 不能作为技术恢复管理员
 
+首先必须区分两个事实：
+
+1. `base.group_system` 是 Odoo 原生系统管理员组，`user_is_break_glass_technical_admin()`
+   已能判断用户是否属于该组。
+2. 目标“受控技术恢复管理员”要求操作范围、有效期、逐次独立审批、事由和审计，并默认
+   无租户业务数据权限；当前源码没有独立载体实现这些约束。
+
+该谓词实际只执行：
+
+```text
+base.group_system membership
+```
+
+因此它只能证明“Odoo 原生系统管理员身份存在”，不能证明“受控技术恢复管理员已实现”。
+
 `smart_construction_core.group_sc_super_admin` 同时隐含：
 
 - `base.group_system`
@@ -168,7 +184,8 @@ Registry 快照产生于旧源码 `cb769bd0e7004ab8cff9b3d533ce02987d923f35`，�
 | 平台组是否隐含系统组 | PASS，不隐含 |
 | 平台管理员是否拥有完整系统维护能力 | FAIL |
 | 平台系统管理员与运营管理员是否分离 | FAIL |
-| 技术恢复管理员是否默认无业务数据 | FAIL，现有全能力组合与目标冲突 |
+| Odoo 原生系统管理员组是否存在 | PASS source，仅限组成员事实 |
+| 受控技术恢复管理员是否已实现 | FAIL，缺少范围、期限、审批、事由审计和无业务数据保证 |
 | 当前运行态用户/组/ACL 闭包 | NOT_VERIFIED |
 
 ## 4. P0-2：Odoo 原生管理能力发现
@@ -253,9 +270,9 @@ Registry 快照产生于旧源码 `cb769bd0e7004ab8cff9b3d533ce02987d923f35`，�
 | 平台首页 | `/` | 平台 duty 投影 | PASS source |
 | 新建租户 | 原生 Wizard | platform manager 方法 + SUPERUSER 建库 | PASS source |
 | 租户登记 | 原生 Window Action | 平台组 ACL，生命周期方法重验 | PASS source |
-| 维护访问 | 原生 Window Action | 读取平台/安全管理员；批准按钮仅安全管理员 | FAIL declaration mismatch |
+| 维护访问 | 原生 Window Action | 读取平台/安全管理员；批准按钮和 API 决策入口仅安全管理员 | FAIL declaration mismatch |
 | 申请维护 | 原生 Wizard | 平台组 ACL + 方法重验 | PASS source |
-| 运维任务 | 原生 Window Action | 视图只读，但模型 ACL 仍为 `1111` | FAIL semantic mismatch |
+| 运维任务 | 原生 Window Action + 只读状态 API | 视图/API 读取为只读，但模型 ACL 仍为 `1111`，通用 `api.data.write` 可写全部字段 | FAIL semantic mismatch |
 | 发布运营 | 专业 SPA | 专用 Handler 重验平台控制身份 | PASS source |
 | 能力浏览器 | 专业 SPA | 平台或租户配置身份，仅当前数据库 | PASS source |
 | 模块管理 | `base.open_module_tree` | 原生模块动作需要底层技术权限 | NOT_VERIFIED |
@@ -273,10 +290,22 @@ Registry 快照产生于旧源码 `cb769bd0e7004ab8cff9b3d533ce02987d923f35`，�
 
 开放。请求者也不能自批。
 
+`platform.maintenance_access` 的职责投影同时包含 `read` 与 `approve`，但非决策 API 只允许
+平台控制管理员或安全管理员读取，决策 API 只允许安全管理员。职责投影没有按 principal
+拆分审批能力，造成“看见职责 capability”和“实际可批准”的语义偏差。
+
+目标不是从维护访问职责中简单删除审批，而是拆成 principal-bound 能力：
+
+- 平台控制管理员：申请、读取；
+- 安全管理员：读取、独立批准、驳回、撤销和到期；
+- 任何身份不得批准自己申请的维护访问；
+- 职责投影、按钮可见性和 API 二次授权必须使用同一 identity/capability 判定。
+
 证据：
 
 - `addons/smart_core/core/platform_duty_contract.py:66`
 - `addons/smart_core/views/platform_company_access_views.xml:325`
+- `addons/smart_core/controllers/platform_maintenance_access_controller.py:135`
 - `addons/smart_core/models/platform_database_registry.py:587`
 
 #### F-D02：模块管理职责不能由纯平台组证明
@@ -300,7 +329,32 @@ Registry 快照产生于旧源码 `cb769bd0e7004ab8cff9b3d533ce02987d923f35`，�
 read=1 write=1 create=1 unlink=1
 ```
 
-且 `api.data.write` 对平台控制管理员开放。页面只读不能证明模型不可写。
+同时：
+
+- `api.data.write` 对平台控制管理员开放；
+- `sc.ops.job` 没有模型级字段白名单或状态机写保护；
+- 只读状态 API `GET /api/ops/job/status` 在通过平台环境校验后使用 `sudo()` 读取；
+- 内部 `start_platform_ops_job()` / `finish_platform_ops_job()` 是专用生命周期写入入口。
+
+因此当前事实不是“运维任务整体只读”，而是：
+
+```text
+页面读取：只读
+状态 API：只读
+通用 Handler：可创建、修改、删除全部声明字段
+专用生命周期：系统内部创建和完成
+```
+
+目标模型应明确：
+
+- 交互式平台管理员通过运维任务页面读取状态；
+- 通用 `api.data.create/write/unlink` 不得修改 `sc.ops.job`；
+- 创建、启动、完成、失败和取消只能通过专用运维执行器或生命周期方法；
+- `status`、`started_at`、`finished_at`、`result_json`、`error_message`、`trace_id`
+  为系统拥有的状态/证据字段；`job_type` 和 `payload_json` 也只能由受控执行器写入；
+- 生命周期方法校验来源身份、允许的 `job_type`、状态迁移和幂等/审计；
+- 正例证明专用执行器可完成 running → done/failed；反例证明显式拒绝通用写、
+  删除、跳转状态和篡改终态记录。
 
 ## 6. P0-4：平台、租户系统、业务数据三平面
 
@@ -406,7 +460,7 @@ read=1 write=1 create=1 unlink=1
 | 平台系统管理员 | 完整维护 | 受控维护 | 默认拒绝 | 未独立，系统维护桥缺失 |
 | 平台运营管理员 | 运营职责 | 运营职责 | 默认拒绝 | 与平台系统管理员合并 |
 | 租户配置管理员 | 无 | 本租户配置 | 可使用本租户业务数据 | 组存在；导出和业务规则属于租户自有数据使用 |
-| 技术恢复管理员 | 按授权范围 | 按授权范围 | 默认拒绝 | `base.group_system` 独立；但 `group_sc_super_admin` 是业务全能力集合，不能混用 |
+| 技术恢复管理员 | 按授权范围 | 按授权范围 | 默认拒绝 | 未实现；`base.group_system` 只证明原生组存在，`group_sc_super_admin` 不能混用 |
 
 ## 9. 最终审计结论
 
@@ -425,7 +479,10 @@ read=1 write=1 create=1 unlink=1
 | 身份和 ACL 源码审计 | PASS |
 | 原生管理工作台完整交付 | FAIL |
 | 平台系统管理员与运营管理员分离 | FAIL |
-| 技术恢复身份默认无业务数据 | FAIL |
+| Odoo 原生系统管理员组存在 | PASS source，仅限组成员事实 |
+| 受控技术恢复身份及默认无业务数据 | FAIL，尚未实现 |
+| 运维任务职责与通用写授权一致 | FAIL，页面只读与模型 `1111`、通用写入口冲突 |
+| 维护访问审批按 principal 声明 | FAIL，职责同时声明 read/approve，但审批只属于安全管理员 |
 | maintenance access 不作为业务数据 grant | PASS，源码与测试证据成立 |
 | 业务数据显式授权模型 | FAIL，尚未实现 |
 | 跨租户直接路径源码审计 | PASS，未发现明确通用直通 |

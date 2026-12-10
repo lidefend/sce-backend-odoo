@@ -72,12 +72,26 @@
       "status": "PASS_SOURCE_ONLY"
     },
     {
-      "identity": "technical_recovery_admin",
+      "identity": "odoo_native_system_admin",
       "implemented": true,
       "group_xmlid": "base.group_system",
       "predicate": "user_is_break_glass_technical_admin(user)",
+      "proven_scope": "Odoo native system-group membership only; the predicate does not infer customer business-data scope",
+      "not_proven": [
+        "operation scope is limited",
+        "authorization expires",
+        "each recovery operation has independent approval",
+        "recovery reason and audit are complete",
+        "the identity cannot access tenant business data"
+      ],
       "implies_platform_control_admin": false,
       "status": "PASS_SOURCE_ONLY"
+    },
+    {
+      "identity": "technical_recovery_admin",
+      "implemented": false,
+      "current_overlap": "Only the native base.group_system group and a group-membership predicate exist. No scoped, expiring, independently approved or per-operation audited recovery authorization was found.",
+      "status": "FAIL"
     },
     {
       "identity": "platform_system_admin",
@@ -221,7 +235,7 @@
       "name": "user_is_break_glass_technical_admin",
       "path": "addons/smart_core/security/platform_admin.py",
       "line": 308,
-      "logic": "base.group_system only"
+      "logic": "base.group_system membership only; proves Odoo native system-admin membership, not implementation of the restricted technical-recovery role"
     },
     {
       "name": "has_customer_business_data_scope",
@@ -1027,7 +1041,19 @@
     "source": "config/ops/daily_runtime_database_duties.v1.json",
     "built_in_admin_binding": "addons/smart_core/hooks.py:7 and addons/smart_core/security/smart_core_security.xml:44",
     "dedicated_platform_system_admin_bootstrap_found": false,
-    "security_admin_bootstrap_found": "scripts/ops/platform_security_admin_bootstrap.py"
+    "security_admin_bootstrap_found": "scripts/ops/platform_security_admin_bootstrap.py",
+    "dedicated_technical_recovery_authorization_found": false
+  },
+  "identity_summary": {
+    "implemented_current_identity_facts": 4,
+    "implemented_target_roles": 1,
+    "native_system_admin_is_not_technical_recovery_role": true,
+    "target_role_status": {
+      "platform_system_admin": "FAIL",
+      "platform_operations_admin": "FAIL",
+      "tenant_config_admin": "PASS_SOURCE_ONLY",
+      "technical_recovery_admin": "FAIL"
+    }
   },
   "findings": [
     {
@@ -1108,11 +1134,22 @@
       "evidence": [
         "addons/smart_core/data/platform_capability_catalog_v1.json"
       ]
+    },
+    {
+      "id": "ID-09",
+      "severity": "high",
+      "status": "FAIL",
+      "finding": "base.group_system 的 Odoo 原生系统管理员身份存在，但受控技术恢复管理员尚未实现。现谓词只检查组成员，没有限定操作范围、有效期、逐次独立审批、完整事由审计和默认无业务数据保证。",
+      "evidence": [
+        "addons/smart_core/security/platform_admin.py:308",
+        "addons/smart_core/tests/test_platform_admin_boundary.py:86",
+        "addons/smart_core/security/platform_admin.py:314"
+      ]
     }
   ],
   "summary": {
     "PASS_SOURCE_ONLY": 3,
-    "FAIL": 4,
+    "FAIL": 5,
     "NOT_VERIFIED": 1,
     "NOT_APPLICABLE": 0
   }

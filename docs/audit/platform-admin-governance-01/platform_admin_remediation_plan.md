@@ -1,6 +1,6 @@
 # 平台管理员治理整改计划
 
-状态：待架构负责人确认，未实施
+状态：已按 PR #1200 首轮审查 R1-R4 修订，待独立复审，未实施
 前置审计：`platform_admin_governance_audit.md`
 
 ## 原则
@@ -20,9 +20,11 @@
 - 问题：`ID-01`、`ID-02`。
 - 当前源码：`addons/smart_core/security/platform_admin.py`、
   `addons/smart_core/core/platform_duty_contract.py`。
-- 当前行为：平台系统维护与平台运营共用平台控制身份。
+- 当前行为：平台系统维护与平台运营共用平台控制身份；`base.group_system` 只提供
+  原生组成员判断，受控技术恢复角色没有独立授权载体。
 - 目标行为：平台系统管理员、平台运营管理员、租户配置管理员、技术恢复管理员分别声明、
-  分别授权。
+  分别授权。Odoo 原生系统管理员组与受控技术恢复管理员必须是两个事实：前者只证明原生
+  组身份，后者必须具备操作范围、有效期、逐次独立审批、事由、审计和默认无业务数据边界。
 - 最小范围：P0 身份谓词、职责声明和测试；不改现有用户。
 - 依赖：架构负责人确认目标身份矩阵。
 - 验收：四种身份的正例、重叠例和交叉拒绝例；不通过组名隐式推导业务权限。
@@ -75,7 +77,7 @@
 - 当前行为：backup/restore/upgrade/inspect/migrate 共用同一独立审批模式。
 - 目标行为：低成本只读、普通系统变更、高风险数据/架构操作分级；审批只用于风险要求。
 - 最小范围：声明和验证器。
-- 依赖：REM-02、REM-04。
+- 依赖：REM-02、REM-04、REM-12。
 - 验收：只读巡检、普通配置、恢复迁移分别走正确路径；不得降低高风险门禁。
 - 数据库变化：否或仅声明载体。
 - 现有租户影响：不自动重写历史授权。
@@ -152,11 +154,66 @@
 - 数据库变化：仅隔离测试库。
 - 现有租户影响：无。
 
+### REM-11：收口运维任务职责与专用写入边界
+
+- 问题：`BD-06`、报告 `F-D03`。
+- 责任模块：`smart_core`。
+- 当前源码：
+  - `addons/smart_core/views/platform_company_access_views.xml:470`；
+  - `addons/smart_core/security/ir.model.access.csv:13`；
+  - `addons/smart_core/handlers/api_data_write.py:70`；
+  - `addons/smart_core/security/platform_company_access.py:100`。
+- 当前行为：`sc.ops.job` 页面和状态 API 只读，但平台管理员 ACL 为 `1,1,1,1`，
+  通用 `api.data.write` 又能通过该 ACL 修改全部字段；专用生命周期方法与通用写入口没有
+  权责分离。
+- 目标行为：
+  - 交互式平台管理员只读取任务与结果；
+  - 通用 `api.data.create/write/unlink` 拒绝修改 `sc.ops.job`；
+  - 创建、完成、失败和取消只通过专用运维执行器或受控生命周期方法；
+  - `status`、`started_at`、`finished_at`、`result_json`、`error_message`、`trace_id`
+    为系统拥有字段；`job_type`、`payload_json` 只能由受控执行器写入；
+  - 执行器和状态机校验来源身份、允许的 `job_type`、允许的状态迁移、幂等和审计。
+- 最小范围：`sc.ops.job` ACL、模型字段/状态护栏、Handler 拒绝规则和生命周期测试。
+- 依赖：REM-02、REM-04。
+- 验收：
+  - 正向：专用执行器可从 `running` 进入 `done` 或 `failed`，并返回回读；
+  - 反向：平台管理员通用 create/write/unlink、删除、跳转状态和篡改终态均被拒绝；
+  - 页面只读、ACL、通用 Handler 和专用执行器的授权结论一致。
+- 数据库变化：可能需要审计载体，不做数据迁移前单独确认。
+- 现有租户影响：默认不涉及租户业务数据；若共享执行器需逐环境审查。
+
+### REM-12：按 principal 拆分维护访问职责
+
+- 问题：`BD-07`、报告 `F-D01`。
+- 责任模块：`smart_core`。
+- 当前源码：
+  - `addons/smart_core/core/platform_duty_contract.py:66`；
+  - `addons/smart_core/controllers/platform_maintenance_access_controller.py:135`；
+  - `addons/smart_core/views/platform_company_access_views.xml:331`。
+- 当前行为：`platform.maintenance_access` 同时投影 `read` 与 `approve`，但批准/撤销按钮
+  和 API 决策入口只允许独立安全管理员；职责声明没有按 principal 绑定。
+- 目标行为：
+  - 平台控制管理员：申请、读取；
+  - 安全管理员：读取、独立批准、驳回、撤销和到期；
+  - 任何身份不得批准自己申请的维护访问；
+  - 职责投影、导航、按钮可见性、API 授权和模型状态机使用同一 principal/capability
+    判定；
+  - 审批能力不再作为普通平台控制职责的隐含子能力。
+- 最小范围：职责 capability 目录、身份谓词、控制器二次校验和视图按钮投影。
+- 依赖：REM-01、REM-02、REM-05。
+- 验收：
+  - 平台管理员可申请/读取但不能批准/撤销；
+  - 安全管理员可审批但不能自批；
+  - 无权限身份既看不到审批动作，也不能调用决策 API；
+  - 职责 capability、按钮和 API 的正反向授权结果逐项一致。
+- 数据库变化：否。
+- 现有租户影响：无；仅影响平台控制库维护访问办理面。
+
 ## 建议顺序
 
-1. REM-01、REM-02：先冻结身份和双轴授权。
-2. REM-03、REM-05：拆分系统/运营职责并定义风险分级。
-3. REM-04、REM-06、REM-07：建立受控执行器、业务 grant 和绕过护栏。
+1. REM-01、REM-02：先冻结身份和双轴授权，明确原生系统组与受控恢复角色的差异。
+2. REM-03、REM-05、REM-12：拆分系统/运营职责、定义风险分级并按 principal 拆分维护审批。
+3. REM-04、REM-06、REM-07、REM-11：建立受控执行器、业务 grant、绕过护栏和运维任务专用写入边界。
 4. REM-08：确认租户配置管理员不跨租户，并拆分技术恢复的全业务组合。
 5. REM-09：完善系统管理控制台和原生动作消费。
 6. REM-10：最后执行精确 head 运行验证。

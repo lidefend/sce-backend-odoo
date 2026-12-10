@@ -34,7 +34,21 @@
       "tenant payload operator grant/import"
     ],
     "general_system_maintenance_consumer_found": false,
-    "status": "PASS_SOURCE_ONLY_FOR_BUSINESS_SCOPE_SEPARATION"
+    "status": "PASS_SOURCE_ONLY_FOR_BUSINESS_SCOPE_SEPARATION",
+    "request_principals": [
+      "platform_control_admin",
+      "security_admin"
+    ],
+    "read_principals": [
+      "platform_control_admin",
+      "security_admin"
+    ],
+    "decision_principals": [
+      "security_admin"
+    ],
+    "self_approval_allowed": false,
+    "duty_principal_binding_status": "FAIL",
+    "duty_principal_binding_note": "The platform duty exposes read and approve together, while the decision API and buttons are restricted to the independent security administrator."
   },
   "matrix": [
     {
@@ -122,10 +136,10 @@
       "capability": "tenant_job_and_health",
       "scope": "System state/jobs",
       "current_authority": "platform/local job records; tenant remote aggregation not proven",
-      "execution_path": "sc.ops.job/read APIs; remote P4 jobs not unified",
+      "execution_path": "Read-only view/API plus platform-admin generic api.data.write over sc.ops.job; dedicated lifecycle functions are internal and not unified with tenant jobs",
       "runtime_result": "NOT_VERIFIED",
-      "business_data_exposure": "No business data intent found",
-      "verdict": "NOT_VERIFIED"
+      "business_data_exposure": "No business data intent found; control-plane job record integrity is not bounded",
+      "verdict": "FAIL"
     },
     {
       "plane": "tenant_business_data",
@@ -221,11 +235,32 @@
         "docs/governance/database_architecture_policy.md:76",
         "addons/smart_core/security/platform_admin.py:207"
       ]
+    },
+    {
+      "id": "BD-06",
+      "status": "FAIL",
+      "finding": "sc.ops.job 的界面和状态 API 为只读，但平台管理员 ACL 为 1111，且通用 api.data.write 对平台控制管理员开放；缺少字段白名单和状态机写保护。",
+      "evidence": [
+        "addons/smart_core/views/platform_company_access_views.xml:470",
+        "addons/smart_core/security/ir.model.access.csv:13",
+        "addons/smart_core/handlers/api_data_write.py:70",
+        "addons/smart_core/models/subscription.py:351"
+      ]
+    },
+    {
+      "id": "BD-07",
+      "status": "FAIL",
+      "finding": "platform.maintenance_access 在平台职责中同时声明 read 和 approve，但批准按钮及决策 API 只允许独立安全管理员；申请、读取和审批未按 principal 拆分。",
+      "evidence": [
+        "addons/smart_core/core/platform_duty_contract.py:66",
+        "addons/smart_core/controllers/platform_maintenance_access_controller.py:135",
+        "addons/smart_core/views/platform_company_access_views.xml:331"
+      ]
     }
   ],
   "summary": {
     "PASS_SOURCE_ONLY": 2,
-    "FAIL": 2,
+    "FAIL": 4,
     "NOT_VERIFIED": 1,
     "NOT_APPLICABLE": 0
   }
