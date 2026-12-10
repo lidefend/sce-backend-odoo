@@ -345,7 +345,7 @@ if [[ "${branch_exists}" == "1" ]]; then
 else
   push_args=(-u "$remote" "$branch")
 fi
-if ! git push "${push_args[@]}"; then
+if ! SCE_GOVERNED_PUSH=1 git push "${push_args[@]}"; then
   echo "❌ sync_failed: successful_remotes=none failed_remote=${remote}" >&2
   echo "recovery_command: make pr.push" >&2
   exit 5

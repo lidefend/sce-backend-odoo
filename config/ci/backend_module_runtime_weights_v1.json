@@ -71,9 +71,15 @@
         "addons/smart_construction_core/security/sc_role_groups.xml",
         "addons/smart_construction_core/services/business_capability_catalog.py",
         "addons/smart_construction_core/services/business_role_capabilities.py",
+        "addons/smart_construction_core/services/__init__.py",
+        "addons/smart_construction_core/services/handling_capability_catalog.py",
         "addons/smart_construction_core/services/locked_menu_policy_contract.py",
         "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/services/product_menu_source.py",
         "addons/smart_construction_core/services/project_entry_context_service.py",
+        "addons/smart_construction_core/models/support/product_scenario.py",
+        "addons/smart_core/delivery/handling_capability_authority.py",
+        "addons/smart_core/delivery/scene_identity.py",
         "addons/smart_construction_core/views/support/business_role_views.xml"
         ]
       },
@@ -98,8 +104,15 @@
           "addons/smart_construction_core/data/product_policy_menu_sync.xml",
           "addons/smart_construction_core/data/product_scenario_seed.xml",
           "addons/smart_construction_core/data/scenario_product_surface.json",
+          "addons/smart_construction_core/migrations/17.0.0.191/pre-migrate.py",
+          "addons/smart_construction_core/models/support/product_policy_sync.py",
+          "addons/smart_construction_core/models/support/product_scenario.py",
+          "addons/smart_construction_core/services/handling_capability_catalog.py",
+          "addons/smart_construction_core/services/product_menu_source.py",
+          "addons/smart_construction_core/services/__init__.py",
           "addons/smart_construction_core/services/scenario_surface_projection.py",
-          "addons/smart_construction_core/migrations/17.0.0.191/pre-migrate.py"
+          "addons/smart_core/delivery/handling_capability_authority.py",
+          "addons/smart_core/delivery/scene_identity.py"
         ]
       },
       {
@@ -392,6 +405,8 @@
         "path": "addons/smart_core/tests/test_scene_shell_compiler.py",
         "target": "verify.scene.shell_compiler.unit",
         "runtime_inputs": [
+          "addons/smart_core/delivery/handling_capability_authority.py",
+          "addons/smart_core/delivery/scene_identity.py",
           "addons/smart_core/delivery/scene_shell_compiler.py"
         ]
       },

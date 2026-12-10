@@ -2829,6 +2829,12 @@ RULES = (
         "verify.agent.resume.unit",
     )),
     Rule((
+        "scripts/git-hooks/pre-push",
+        "scripts/ops/git_safe_push.sh",
+    ), (
+        "verify.pr.push.unit",
+    )),
+    Rule((
         "scripts/ops/agent_run_context.py",
         "scripts/ops/generated_evidence_paths.py",
         "scripts/verify/test_agent_run_context.py",
