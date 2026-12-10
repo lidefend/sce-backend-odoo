@@ -82,6 +82,9 @@ SceneReady 页面实现、`native_delegate` / `designed_scene` 实现标签或�
   `surface_policies.*` 漂移口径。
 - 将“presentation tier 被误当成单一主动作业务语义”登记为 `PIT-137`，后续集合页
   只能按呈现层级消费，并通过真实契约路径和声明归属守卫防止回归。
+- 契约 schema 字节变化后同步重钉统一页面契约装配缓存输入
+  `ASSEMBLED_CACHE_INPUTS_SHA256=627c604e...46407`，并把
+  `ASSEMBLED_CONTRACT_CACHE_VERSION` 提升到 `v223`，避免继续服务旧装配结果。
 - 列表 surface intent 此前在无契约声明时仍生成“业务列表 / 去我的工作”默认入口，属于
   无契约依据的产品语义。现无 `surfacePolicies.intent_profile` 时整段 focus intent 不展示，
   empty-state 主按钮也必须同时具备契约声明的 label 和 target。
@@ -123,7 +126,7 @@ SceneReady 页面实现、`native_delegate` / `designed_scene` 实现标签或�
 - `make verify.frontend.build`：PASS，构建指纹
   `6b0b08e70c0156444bd3e94baa443e7b0c5d740b222c057e1787ecd724d2b0d1`。
 - `make ci.local.iteration`：PASS；最终增量回执
-  `.runtime/frontend-dev-validation/executions/20261210T155146Z-1645003-764252612/receipt.json`。
+  `.runtime/frontend-dev-validation/executions/20261210T155558Z-1688407-412388949/receipt.json`。
 - `make ci.delivery.freeze.prepare`：PASS；生成证据已刷新并通过 preflight，当前候选等待提交冻结。
 
 ## 未执行
