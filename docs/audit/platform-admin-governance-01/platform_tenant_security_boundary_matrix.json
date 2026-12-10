@@ -1,0 +1,267 @@
+{
+  "schema": "platform_tenant_security_boundary_matrix.v1",
+  "baseline": {
+    "branch": "audit/platform-admin-governance-01",
+    "source": "origin/main",
+    "sha": "12b5938c0c58e5a4dab18d9618ea18bf4fed1111"
+  },
+  "axes": {
+    "system_maintenance": [
+      "platform_control",
+      "tenant_system"
+    ],
+    "business_data": [
+      "tenant_business_data"
+    ],
+    "orthogonality_rule": "platform system-maintenance authority never implies tenant business-data access; tenant configuration administrators may use their own tenant business data"
+  },
+  "maintenance_access_semantics": {
+    "declared_capabilities": [
+      "backup",
+      "restore",
+      "upgrade",
+      "inspect",
+      "migrate"
+    ],
+    "authorized_operations": [
+      "provision",
+      "grant"
+    ],
+    "grants_business_data_scope": false,
+    "independent_approver_required": true,
+    "max_validity_hours": 24,
+    "actual_consumer_found": [
+      "tenant payload operator grant/import"
+    ],
+    "general_system_maintenance_consumer_found": false,
+    "status": "PASS_SOURCE_ONLY_FOR_BUSINESS_SCOPE_SEPARATION",
+    "request_principals": [
+      "platform_control_admin",
+      "security_admin"
+    ],
+    "read_principals": [
+      "platform_control_admin",
+      "security_admin"
+    ],
+    "decision_principals": [
+      "security_admin"
+    ],
+    "self_approval_allowed": false,
+    "duty_principal_binding_status": "FAIL",
+    "duty_principal_binding_note": "The platform duty exposes read and approve together, while the decision API and buttons are restricted to the independent security administrator."
+  },
+  "matrix": [
+    {
+      "plane": "platform_control",
+      "capability": "platform_user_and_group_maintenance",
+      "scope": "Platform users/groups/security",
+      "current_authority": "smart_core.group_smart_core_admin plus current instance/audience",
+      "execution_path": "Native user/group actions plus ACL",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "Must not grant tenant business data",
+      "verdict": "NOT_SEPARATE_FROM_SYSTEM_MAINTENANCE"
+    },
+    {
+      "plane": "platform_control",
+      "capability": "platform_settings_and_technical_configuration",
+      "scope": "System parameters/menus/actions/views/fields",
+      "current_authority": "No complete platform duty; native menus require native groups",
+      "execution_path": "Native Odoo actions/forms",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "Indirect access depends on action semantics",
+      "verdict": "FAIL"
+    },
+    {
+      "plane": "platform_control",
+      "capability": "platform_module_lifecycle",
+      "scope": "Platform module install/upgrade",
+      "current_authority": "base.open_module_tree plus underlying native authorization",
+      "execution_path": "Native module action",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "Business data not directly exposed in platform DB",
+      "verdict": "PARTIAL"
+    },
+    {
+      "plane": "platform_control",
+      "capability": "tenant_lifecycle",
+      "scope": "Namespace/database/alias lifecycle",
+      "current_authority": "platform_control + model methods + SUPERUSER executor",
+      "execution_path": "Managed model methods and database services",
+      "runtime_result": "SOURCE_VERIFIED",
+      "business_data_exposure": "No business record query found",
+      "verdict": "PASS_SOURCE_ONLY"
+    },
+    {
+      "plane": "platform_control",
+      "capability": "product_release_and_rollback",
+      "scope": "Product policy/snapshot/release",
+      "current_authority": "verified platform control",
+      "execution_path": "release.operator intents and model service",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "Release metadata only in current source",
+      "verdict": "PASS_SOURCE_ONLY"
+    },
+    {
+      "plane": "tenant_system",
+      "capability": "tenant_module_install_upgrade",
+      "scope": "Tenant module/system lifecycle",
+      "current_authority": "Current tenant creation is controlled; general tenant upgrade interaction not found",
+      "execution_path": "Registry + SUPERUSER module service during create; P4 ops for upgrade",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "No intentional business-record read; execution surface incomplete",
+      "verdict": "PARTIAL"
+    },
+    {
+      "plane": "tenant_system",
+      "capability": "tenant_settings_and_metadata",
+      "scope": "Tenant system config/technical metadata",
+      "current_authority": "No platform system-maintenance bridge to tenant instance",
+      "execution_path": "No general controlled executor binding found",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "Must remain command-bound",
+      "verdict": "FAIL"
+    },
+    {
+      "plane": "tenant_system",
+      "capability": "tenant_backup_restore_inspect",
+      "scope": "Database maintenance capabilities",
+      "current_authority": "maintenance_access capability vocabulary",
+      "execution_path": "Only payload operator consumer found; other capabilities lack unified executor",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "Maintenance access never grants business scope",
+      "verdict": "PARTIAL"
+    },
+    {
+      "plane": "tenant_system",
+      "capability": "tenant_job_and_health",
+      "scope": "System state/jobs",
+      "current_authority": "platform/local job records; tenant remote aggregation not proven",
+      "execution_path": "Read-only view/API plus platform-admin generic api.data.write over sc.ops.job; dedicated lifecycle functions are internal and not unified with tenant jobs",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "No business data intent found; control-plane job record integrity is not bounded",
+      "verdict": "FAIL"
+    },
+    {
+      "plane": "tenant_business_data",
+      "capability": "business_record_query",
+      "scope": "Projects/contracts/payments/finance/approval bodies",
+      "current_authority": "native tenant ACL/rules/company scope",
+      "execution_path": "api.data with NativeOperationProxy",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "No platform-control cross-tenant generic path found",
+      "verdict": "DENY_BY_DEFAULT_SOURCE_ONLY"
+    },
+    {
+      "plane": "tenant_business_data",
+      "capability": "business_attachment_access",
+      "scope": "Attachments/chatter/approval content",
+      "current_authority": "tenant ACL/rules/relation authorization",
+      "execution_path": "file/chatter/API paths",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "No platform-control direct route found",
+      "verdict": "DENY_BY_DEFAULT_SOURCE_ONLY"
+    },
+    {
+      "plane": "tenant_business_data",
+      "capability": "business_export",
+      "scope": "Record export",
+      "current_authority": "tenant ACL/rules/export policy",
+      "execution_path": "api.data export/batch",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "Platform control identity not tenant identity",
+      "verdict": "DENY_BY_DEFAULT_SOURCE_ONLY"
+    },
+    {
+      "plane": "tenant_business_data",
+      "capability": "explicit_business_data_grant",
+      "scope": "Scoped business-data authorization",
+      "current_authority": "No dedicated grant model found",
+      "execution_path": "No dedicated execution binding found",
+      "runtime_result": "NOT_APPLICABLE_CURRENT_MODEL",
+      "business_data_exposure": "Target design requires separate authorization",
+      "verdict": "FAIL_NOT_IMPLEMENTED"
+    },
+    {
+      "plane": "tenant_business_data",
+      "capability": "tenant_config_admin_own_business_data",
+      "scope": "Current tenant-owned projects, contracts, payments, finance, approvals and attachments",
+      "current_authority": "Tenant-local configuration and business role groups",
+      "execution_path": "Native tenant ACL, Record Rules and tenant-local intents",
+      "runtime_result": "NOT_VERIFIED",
+      "business_data_exposure": "Permitted inside the owning tenant by owner ruling",
+      "verdict": "PASS_SOURCE_ONLY"
+    }
+  ],
+  "findings": [
+    {
+      "id": "BD-01",
+      "status": "PASS_SOURCE_ONLY",
+      "finding": "maintenance_access 明确不授予业务数据范围，审批、期限和审计状态机存在。",
+      "evidence": [
+        "addons/smart_core/security/database_governance.py:137",
+        "addons/smart_core/models/platform_database_registry.py:307",
+        "addons/smart_core/tests/test_platform_database_governance_orm.py:351"
+      ]
+    },
+    {
+      "id": "BD-02",
+      "status": "FAIL",
+      "finding": "系统维护能力没有独立授权平面，且租户系统维护缺少统一受控执行器。",
+      "evidence": [
+        "addons/smart_core/core/platform_duty_contract.py:28"
+      ]
+    },
+    {
+      "id": "BD-03",
+      "status": "FAIL_NOT_IMPLEMENTED",
+      "finding": "业务数据显式授权域在目标模型中存在，但当前没有 grant 模型和执行绑定。",
+      "evidence": [
+        "addons/smart_core/security/platform_admin.py:314"
+      ]
+    },
+    {
+      "id": "BD-04",
+      "status": "NOT_VERIFIED",
+      "finding": "当前 head 未绑定平台控制库和租户库，无法对真实记录、附件和导出路径执行负向运行验证。",
+      "evidence": [
+        ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json"
+      ]
+    },
+    {
+      "id": "BD-05",
+      "status": "PASS_SOURCE_ONLY",
+      "finding": "租户配置管理员访问本租户业务数据属于租户自有数据使用，不再要求租户内部系统维护权与业务数据权隔离；只保留平台控制库和其他租户隔离。",
+      "evidence": [
+        "docs/governance/database_architecture_policy.md:76",
+        "addons/smart_core/security/platform_admin.py:207"
+      ]
+    },
+    {
+      "id": "BD-06",
+      "status": "FAIL",
+      "finding": "sc.ops.job 的界面和状态 API 为只读，但平台管理员 ACL 为 1111，且通用 api.data.write 对平台控制管理员开放；缺少字段白名单和状态机写保护。",
+      "evidence": [
+        "addons/smart_core/views/platform_company_access_views.xml:470",
+        "addons/smart_core/security/ir.model.access.csv:13",
+        "addons/smart_core/handlers/api_data_write.py:70",
+        "addons/smart_core/models/subscription.py:351"
+      ]
+    },
+    {
+      "id": "BD-07",
+      "status": "FAIL",
+      "finding": "platform.maintenance_access 在平台职责中同时声明 read 和 approve，但批准按钮及决策 API 只允许独立安全管理员；申请、读取和审批未按 principal 拆分。",
+      "evidence": [
+        "addons/smart_core/core/platform_duty_contract.py:66",
+        "addons/smart_core/controllers/platform_maintenance_access_controller.py:135",
+        "addons/smart_core/views/platform_company_access_views.xml:331"
+      ]
+    }
+  ],
+  "summary": {
+    "PASS_SOURCE_ONLY": 2,
+    "FAIL": 4,
+    "NOT_VERIFIED": 1,
+    "NOT_APPLICABLE": 0
+  }
+}
