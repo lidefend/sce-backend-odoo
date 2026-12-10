@@ -153,7 +153,7 @@ assert(!dailyReadonlyRequest('POST','/api/v1/intent',{intent:'api.data',op:'unli
 assert(dailyReadonlyRequest('POST','/api/v1/intent',{intent:'api.data',params:{op:'read',context:{lang:'zh_CN'}}}));
 assert(!dailyReadonlyRequest('POST','/web/dataset/call_kw',{}));
 assert(!dailyReadonlyRequest('DELETE','/api/v1/intent',{}));
-const declared = {scene_ready_contract:{scenes:[{scene:{key:'projects.list',title:'Projects'},page:{route:'/s/projects.list'}}]},role_surface:{landing_path:'/s/projects.list',landing_scene_key:'projects.list'},default_route:{route:'/',scene_key:'workspace.home'}};
+const declared = {scenes:[{code:'projects.list',name:'Projects',target:{route:'/s/projects.list'}}],role_surface:{landing_path:'/s/projects.list',landing_scene_key:'projects.list'},default_route:{route:'/',scene_key:'workspace.home'}};
 assert.equal(dailyDeclaredLanding(declared).route,'/s/projects.list');
 assert(!dailyLandingMatches('https://daily.test/',dailyDeclaredLanding(declared),'https://daily.test'));
 assert(dailyLandingMatches('https://daily.test/s/projects.list',dailyDeclaredLanding(declared),'https://daily.test'));

@@ -45,24 +45,9 @@ export type ActionGroupVM = {
   actions: ActionButtonVM[];
 };
 
-export type ProjectionMetricVM = {
-  key: string;
-  label: string;
-  value: string;
-  tone: string;
-};
-
 export type GroupSummaryVM = {
   visible: boolean;
   items: Array<Record<string, unknown>>;
-};
-
-export type ListContentVM = {
-  summaryItems: ProjectionMetricVM[];
-};
-
-export type KanbanContentVM = {
-  overviewItems: ProjectionMetricVM[];
 };
 
 export type AdvancedContentVM = {
@@ -106,11 +91,6 @@ export type ActionPageVM = {
     summary: string;
     actions: FocusActionVM[];
   };
-  strictAlert?: {
-    title: string;
-    summary: string;
-    defaultsSummary?: string;
-  };
   groupSummary?: GroupSummaryVM;
   actions: {
     primary: ActionButtonVM[];
@@ -118,8 +98,6 @@ export type ActionPageVM = {
   };
   content: {
     kind: 'list' | 'kanban' | 'advanced';
-    list?: ListContentVM;
-    kanban?: KanbanContentVM;
     advanced?: AdvancedContentVM;
   };
   empty?: {
@@ -139,7 +117,6 @@ export type ActionPageVM = {
     savedFilters: boolean;
     groupBy: boolean;
     focus: boolean;
-    strictAlert: boolean;
     groupSummary: boolean;
     quickActions: boolean;
     hud: boolean;

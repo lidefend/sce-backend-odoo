@@ -39,11 +39,13 @@ import {
   deriveGroupByChipsFromContract,
   deriveSavedFilterChipsFromContract,
 } from '../src/app/action_runtime/useActionViewLoadPreflightRuntime';
+import { useActionViewActionGroupingRuntime } from '../src/app/action_runtime/useActionViewActionGroupingRuntime';
 import { resolveLoadedActionPrimaryBudget } from '../src/app/action_runtime/useActionViewActionPresentationRuntime';
 import { resolveDeclaredSurfaceBudget } from '../src/app/runtime/actionViewSurfacePolicyBudget';
 import {
   resolveContractV2FieldDescriptorMap,
   resolveContractV2FormFieldMap,
+  resolveContractV2MetricFields,
 } from '../src/app/contracts/v2/store';
 import type { ContractV2NormalizedStore } from '../src/app/contracts/v2/types';
 import {
@@ -275,6 +277,32 @@ const storeWithListProfile = (listProfile: Record<string, unknown>) => ({
     actionContract: { surfacePolicies: {} },
   },
 }) as unknown as ContractV2NormalizedStore;
+
+assert.deepEqual(
+  resolveContractV2MetricFields(null),
+  [],
+  'metric presence is not evaluated before the contract arrives',
+);
+cases += 1;
+assert.deepEqual(
+  resolveContractV2MetricFields(storeWithListProfile({ metric_fields: ['amount_total', 'amount_total', ' budget_total '] })),
+  ['amount_total', 'budget_total'],
+  'the declared metric field list is the only metric presence authority',
+);
+cases += 1;
+assert.deepEqual(
+  resolveContractV2MetricFields(storeWithListProfile({ metric_fields: [] })),
+  [],
+  'an explicit empty metric list declares that the collection has no metric field',
+);
+cases += 1;
+assert.throws(
+  () => resolveContractV2MetricFields(storeWithListProfile({ columns: ['name'] })),
+  (error: unknown) => isContractGapError(error)
+    && error.defect.missing === 'layoutContract.listProfile.metric_fields',
+  'an absent metric declaration must stop instead of becoming an empty metric set',
+);
+cases += 1;
 
 // 1) Readiness: the contract has not arrived yet, so there is nothing to
 //    project.  This used to throw and poison the consuming computed.
@@ -940,5 +968,46 @@ assert.throws(
     && error.defect.missing === 'surface_policies.actions_primary_max',
   'loaded contract with no primary action budget still fails closed',
 );
+
+const actionGrouping = useActionViewActionGroupingRuntime();
+assert.deepEqual(
+  actionGrouping.resolveContractPrimaryActions({
+    groups: [],
+    actionPrimaryBudget: 3,
+    allButtons: [
+      { key: 'first-not-primary' },
+      { key: 'primary-low', presentationTier: 'primary', presentationPriority: 10 },
+      { key: 'primary-high', presentationTier: 'primary', presentationPriority: 20 },
+      { key: 'secondary', presentationTier: 'secondary', presentationPriority: 100 },
+    ],
+  }).map((action) => action.key),
+  ['primary-high', 'primary-low'],
+  'primary actions are the declared primary tier ordered by declared priority, never the first N actions',
+);
+cases += 1;
+assert.deepEqual(
+  actionGrouping.resolveContractPrimaryActions({
+    groups: [],
+    actionPrimaryBudget: 3,
+    allButtons: [{ key: 'first-not-primary' }, { key: 'second-not-primary' }],
+  }),
+  [],
+  'without a declared primary tier the frontend exposes no primary action',
+);
+cases += 1;
+assert.throws(
+  () => actionGrouping.resolveContractPrimaryActions({
+    groups: [],
+    actionPrimaryBudget: 1,
+    allButtons: [
+      { key: 'primary-a', presentationTier: 'primary' },
+      { key: 'primary-b', presentationTier: 'primary' },
+    ],
+  }),
+  (error: unknown) => isContractGapError(error)
+    && error.defect.missing === 'actionContract.actionRuleList[presentation.tier=primary]',
+  'declared primary actions beyond the budget stop instead of being silently sliced',
+);
+cases += 1;
 
 console.log(`[frontend.contract.shape.projection] PASS cases=${cases}`);

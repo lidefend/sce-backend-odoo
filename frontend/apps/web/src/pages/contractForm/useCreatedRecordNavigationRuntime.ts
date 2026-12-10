@@ -78,6 +78,7 @@ export async function executeRecordFormReturn(params: {
 export function useCreatedRecordNavigationRuntime(params: {
   applyProjectionRefreshPolicy: (policy?: ContractAction['refreshPolicy']) => Promise<void>;
   currentQuery: () => Record<string, unknown>;
+  sceneKey: () => string;
   isQuickIntakeMode: () => boolean;
   isStandardIntakeMode: () => boolean;
   modelName: () => string;
@@ -89,8 +90,6 @@ export function useCreatedRecordNavigationRuntime(params: {
   async function navigateCreatedRecord(options: {
     createdId: number | string;
     createdLabel?: string;
-    nextSceneKey: string;
-    nextSceneRoute: string;
     refreshPolicy?: ContractAction['refreshPolicy'];
     recovery?: 'upload' | 'submit';
     feedback?: { result: unknown; owner: ActionFeedbackOwner };
@@ -120,9 +119,9 @@ export function useCreatedRecordNavigationRuntime(params: {
       throw contractGapError({ kind: 'contract_defect', missing: 'created notification navigation owner',
         requiredDeclarationLayer: 'P0: created record navigation' }, 'Missing created notification handoff');
     }
-    const nextSceneKey = String(options.nextSceneKey || '').trim();
-    const resolvedNextTarget = nextSceneKey
-      ? buildPageRouteTarget(nextSceneKey, {
+    const sceneKey = String(params.sceneKey() || '').trim();
+    const resolvedNextTarget = sceneKey
+      ? buildPageRouteTarget(sceneKey, {
           record_id: String(options.createdId),
           ...params.resolveWorkspaceContextQuery(),
         })
@@ -143,14 +142,14 @@ export function useCreatedRecordNavigationRuntime(params: {
         return true;
       }
     }
-    if (!nextSceneKey) {
+    if (!sceneKey) {
       throw contractGapError({
         kind: 'contract_defect',
-        missing: 'created_record.next_scene_key',
-        requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
-      }, '新建记录完成后缺少已生效场景身份');
+        missing: 'pageInfo.sceneKey',
+        requiredDeclarationLayer: 'P0:smart_core:ui.contract.v2.pageInfo',
+      }, '新建记录完成后缺少当前已生效 Contract Scene 身份');
     }
-    const createdRoute = params.router.resolve(buildPageRouteTarget(nextSceneKey, {
+    const createdRoute = params.router.resolve(buildPageRouteTarget(sceneKey, {
       ...pickContractNavQuery(currentQuery),
       record_id: String(options.createdId),
       ...(options.recovery ? { create_recovery: options.recovery } : {}),

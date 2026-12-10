@@ -21,6 +21,7 @@ import type {
 
 import type { ContractV2SourceContext } from './types';
 import { resolveDeclaredModifierFieldValue } from '../../modifierEngine';
+import { contractGapError } from '../../contract/contractGap';
 
 export type ContractV2FieldStatusByCode = Record<string, {
   visible?: boolean;
@@ -281,6 +282,36 @@ export function resolveContractV2RuntimePolicy(store: ContractV2NormalizedStore 
 
 export function resolveContractV2ListProfile(store: ContractV2NormalizedStore | null): ContractV2Dictionary {
   return store ? asDict(store.snapshot.layoutContract.listProfile) : {};
+}
+
+/**
+ * Presence and membership of collection metric fields are product semantics.
+ * An empty declared list means "this collection has no metric field"; an
+ * absent declaration is a contract gap, never the same silent state.
+ */
+export function resolveContractV2MetricFields(store: ContractV2NormalizedStore | null): string[] {
+  if (!store) return [];
+  const profile = resolveContractV2ListProfile(store);
+  if (!Object.keys(profile).length) return [];
+  if (!Object.prototype.hasOwnProperty.call(profile, 'metric_fields')) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'layoutContract.listProfile.metric_fields',
+      requiredDeclarationLayer: 'P0:smart_core:contract_governance_list_surface.metric_fields',
+    }, '列表契约未声明指标字段集合');
+  }
+  if (!Array.isArray(profile.metric_fields)) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'layoutContract.listProfile.metric_fields',
+      requiredDeclarationLayer: 'P0:smart_core:contract_governance_list_surface.metric_fields',
+    }, '列表契约 metric_fields 必须是数组');
+  }
+  return Array.from(new Set(
+    profile.metric_fields
+      .map((item) => asText(item))
+      .filter(Boolean),
+  ));
 }
 
 export function resolveContractV2CalendarProfile(store: ContractV2NormalizedStore | null): ContractV2Dictionary {
@@ -614,7 +645,10 @@ export function collectContractV2FieldContainerStatusByCode(store: ContractV2Nor
   return out;
 }
 
-export function resolveContractV2RequiredFieldCodes(store: ContractV2NormalizedStore | null): string[] {
+export function resolveContractV2RequiredFieldCodes(
+  store: ContractV2NormalizedStore | null,
+  renderProfile = '',
+): string[] {
   if (!store) return [];
   const required = new Set<string>();
   Object.values(resolveContractV2FieldDescriptorMap(store)).forEach((row) => {
@@ -626,6 +660,17 @@ export function resolveContractV2RequiredFieldCodes(store: ContractV2NormalizedS
   store.snapshot.actionContract.actionRuleList.forEach((rule) => {
     const submitPolicy = asDict(rule.submitPolicy);
     asList(submitPolicy.requiredFields).map(asText).filter(Boolean).forEach((field) => required.add(field));
+  });
+  const profile = asText(renderProfile).toLowerCase();
+  asList(store.snapshot.runtimeContract.validationRules).forEach((rawRule) => {
+    const rule = asDict(rawRule);
+    if (asText(rule.code).toUpperCase() !== 'REQUIRED') return;
+    const whenProfiles = asList(rule.when_profiles)
+      .map((item) => asText(item).toLowerCase())
+      .filter(Boolean);
+    if (profile && whenProfiles.length && !whenProfiles.includes(profile)) return;
+    const field = asText(rule.field);
+    if (field) required.add(field);
   });
   return Array.from(required);
 }

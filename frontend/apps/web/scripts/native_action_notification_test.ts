@@ -144,12 +144,13 @@ const intakeNavigation = useFormNavigationActionsRuntime({ router, sceneKey: () 
   resolveLandingPath: () => '/source', resolveWorkspaceContextQuery: () => ({}),
 });
 const createdNavigation = useCreatedRecordNavigationRuntime({ router, currentQuery: () => createQuery.value,
+  sceneKey: () => 'declared.record',
   modelName: () => 'declared.model', isQuickIntakeMode: () => intake, isStandardIntakeMode: () => false,
   resolveWorkspaceContextQuery: () => ({}), applyProjectionRefreshPolicy: async () => {},
   returnToIntakeList: intakeNavigation.returnToIntakeList,
   navigateNotificationTarget: navigation.navigateNotificationTarget,
 });
-const createdOptions = { createdId: 7, nextSceneKey: 'declared.record', nextSceneRoute: '' };
+const createdOptions = { createdId: 7 };
 await router.push('/source'); fixture = navigationOwner();
 const beforeCreated = navigationShown;
 assert.equal(await createdNavigation.navigateCreatedRecord({ ...createdOptions, feedback: { result, owner: fixture.owner } }), true);

@@ -16,8 +16,8 @@ Generated from `test_inventory.csv`.
 
 | Layer | Count |
 | --- | ---: |
-| governance | 633 |
-| contract | 448 |
+| governance | 632 |
+| contract | 449 |
 | unit | 376 |
 | odoo_integration | 169 |
 | e2e | 58 |
@@ -152,8 +152,8 @@ Generated from `test_inventory.csv`.
 
 | Owner | Count |
 | --- | ---: |
-| architecture owner | 633 |
-| platform owner | 448 |
+| architecture owner | 632 |
+| platform owner | 449 |
 | test owner | 377 |
 | backend owner | 169 |
 | qa owner | 58 |
@@ -379,6 +379,7 @@ Generated from `test_inventory.csv`.
 | `scripts/verify/product_primary_center` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/system_init_contract` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_acceptance_evolution` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
+| `scripts/verify/test_contract_v2` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_data_space` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_demo_usage` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_extension_hook` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |

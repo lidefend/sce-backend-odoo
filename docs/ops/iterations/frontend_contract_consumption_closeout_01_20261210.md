@@ -1,0 +1,124 @@
+# Frontend Contract Consumption Closeout 01
+
+日期：2026-12-10
+
+## 目标
+
+前端产品页面只消费 `system.init` 导航事实和 `ui.contract.v2`，不再读取
+SceneReady 页面实现、`native_delegate` / `designed_scene` 实现标签或第二次
+`system.init(scene_ready_mode=full)` 补抓。
+
+## 边界
+
+- 本轮只修改前端消费、对应单测、静态守卫和批次记录。
+- 不修改后端契约、schema、原生 Action、Menu、ACL、Record Rule 或数据库。
+- 不重复验证 Odoo 原生机制。
+- 不部署，不热修。
+
+## 状态
+
+候选身份：
+
+- branch：`refactor/frontend-contract-consumption-closeout-20261210`
+- baseline：`c3a766112e5f3b12fae0495eb079821c31297123`
+
+批次实现已完成，正在执行冻结前验证。
+
+## 消费边界
+
+- `system.init` 只负责启动和导航：会话直接使用 `scenes`、`navigation`、
+  `route_authority`、`default_route`、`role_surface`、`capabilities` 等启动事实。
+- `scene_ready_contract` 只在初始化契约解码器中做结构校验，不再写入会话作为产品页面第二事实源。
+- `/p/:sceneKey` 只通过一次 `ui.contract.v2` 请求获得页面字段、验证、动作、布局、权限和身份。
+- 创建后的落点使用当前 Contract V2 的 `pageInfo.sceneKey`，不再消费 `next_scene_key/route`。
+
+## 本轮变更
+
+- 删除前端 SceneReady 页面消费：`sceneReadyResolver`、`SceneBlocksRenderer`、
+  `sceneBlockAction`、`actionViewStrictContract`、`contractStrictMode`。
+- 删除 ActionView、ContractFormPage 中的第二次 `system.init(scene_ready_mode=full)`
+  补抓、`native_delegate/designed_scene` 标签判断和旧 strict 投影分支。
+- Scene 注册表只保留 `system.init.scenes` 的导航事实，不再合并
+  `scene_ready_contract.scenes`。
+- Contract V2 必填字段统一包含 `runtimeContract.validationRules`、字段状态与提交策略。
+- 列表动作与表单动作只使用 Contract V2 action rule、button status 和 `actionSemantics`。
+- 更新初始化契约消费者声明：`scene_ready_contract` 的实际消费者是初始化解码器，
+  不是 Session 页面运行时。
+- 静态守卫新增产品页实现词和第二 SceneReady 源扫描，发现即 FAIL。
+
+## 契约表达的系统判断
+
+本轮不采用“页面看起来能打开”作为契约表达证明，而使用三层可审计判据：
+
+1. **契约根语义完整分类**
+   - `contract_v2_render_authority_matrix.py` 从 schema 根属性递归收集契约域。
+   - 每个根域必须登记为 `rendered_or_interaction_authority`、
+     `validated_non_visual_authority` 或显式 gap。
+   - 新增未分类根域直接 FAIL；当前结果：16 个根域、447 个 schema 字段、
+     `unclassified=0`、`decoded_runtime_authority_gap=0`。
+2. **关键语义真实消费**
+   - `frontend_contract_basis_ledger.json` 为关键语义绑定声明站点、消费符号、
+     缺失停机行为、回归守卫和行为测试。
+   - 当前 48 条绑定，`scene_implementation_sites=0`、`open_defects=0`。
+3. **可判别行为反例**
+   - 契约字段缺失、非法或集合为空时必须有对应行为断言。
+   - 仅构建成功、文本命中或静态字符串扫描不能证明语义已表达。
+
+本轮通过该系统判据发现并修复了两处真实缺口：
+
+- 列表指标只有运行时 `metric_fields`，schema 未正式声明；同时前端还保留了无契约承载的
+  summary/overview 指标条。现已正式声明并消费 `metric_fields`，显式 `[]` 表示无指标，
+  缺失则 `ContractGapError`；无契约的 summary/overview 指标条已删除。
+- 列表“主动作”此前由前端按 `actions_primary_max` 对前 N 条动作切片，属于无契约依据的
+  排序判断。现改为只认 `actionRuleList[].presentation.tier=primary`，按
+  `presentationPriority` 排序；`actions_primary_max` 只是数量上限，超限停机，无 primary
+  声明则不展示主动作。
+- 列表 surface intent 此前在无契约声明时仍生成“业务列表 / 去我的工作”默认入口，属于
+  无契约依据的产品语义。现无 `surfacePolicies.intent_profile` 时整段 focus intent 不展示，
+  empty-state 主按钮也必须同时具备契约声明的 label 和 target。
+- `list_project.json` 示例仍使用 `columnLabels`，与实际契约和消费端的 `column_labels`
+  不一致；已纠正示例，schema 对 `listProfile` 顶层字段由开放对象收紧为显式字段集合。
+
+## 验证
+
+- `make verify.frontend.typecheck.strict`：PASS。
+- `make verify.frontend.lint.src`：PASS。
+- `make verify.frontend.lint.scripts`：PASS。
+- `make verify.frontend.scene_entry_contract.unit`：PASS，128 个测试/断言计数；回执日志
+  `.runtime/agent-runs/FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210/scene_entry_contract.log`。
+- `make verify.frontend.scene_shell_contract.unit`：PASS，1 个测试；回执日志
+  `.runtime/agent-runs/FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210/scene_shell_contract.log`。
+- `make verify.frontend.contract_basis.unit`：PASS，25 个测试；回执日志
+  `.runtime/agent-runs/FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210/contract_basis.log`。
+- `make verify.frontend.contract_basis.enforce`：PASS，`scene_implementation_sites=0`、
+  `open_defects=0`。
+- `make verify.unified_page_contract.v2.schema`：PASS。
+- `make verify.frontend.contract_v2_render_authority.unit`：PASS，16 个根契约域、
+  447 个 schema 字段、`unclassified=0`。
+- `make verify.frontend.contract_shape_projection.unit`：PASS，110 个测试/断言计数；
+  `metric_fields` 的缺失/空集合、primary tier、priority 和预算超限均有正反例。
+- `make verify.frontend.contract_header_action.unit`：PASS，真实动作构建链、通知导航、
+  保存草稿语义和提交语义均通过。
+- `make verify.frontend.contract_form_save_failure_recovery.unit`：PASS，创建后上传恢复、
+  创建后提交交接和权限拒绝路径通过。
+- `make verify.frontend.list_surface_search_contract.unit`：PASS，26 个测试。
+- `make verify.frontend.standard_preview.unit`：PASS，146 个测试。
+- `make verify.frontend.localized_display.unit`：PASS。
+- `make verify.system_init.contract.schema.guard`：PASS。
+- `make verify.product.fact_closure.orm`：PASS，1 个真实 ORM 测试；仅验证产品事实到契约闭包，
+  不重复验证 Odoo 原生机制。
+- `make verify.frontend.build`：PASS，构建指纹
+  `3911192b636503cd1f949559318f9dc01a20e0b043741d767a049b79c694cd74`。
+- `make ci.local.iteration`：PASS；最终增量回执
+  `.runtime/frontend-dev-validation/executions/20261210T145300Z-1080474-716872121/receipt.json`。
+- `make ci.delivery.freeze.prepare`：PASS；生成证据已刷新并通过 preflight，当前候选等待提交冻结。
+
+## 未执行
+
+- 精确 HEAD 远端 PR CI 尚未执行。
+- PR 合并、主线部署和真实租户用户验收尚未执行。
+
+## 回滚
+
+回退本批次前端契约消费收口提交。未修改数据库、Scene 数据、ACL、Record Rule 或原生
+Action/Menu。

@@ -4,7 +4,6 @@ type Dict = Record<string, unknown>;
 
 export function resolveActionViewSortSeed(options: {
   currentSortRaw?: unknown;
-  sceneReadyDefaultSortRaw?: unknown;
   sceneDefaultSortRaw?: unknown;
   searchDefaultOrderRaw?: unknown;
   viewOrderRaw?: unknown;
@@ -14,7 +13,6 @@ export function resolveActionViewSortSeed(options: {
   const currentSort = String(options.currentSortRaw || '').trim();
   if (currentSort) return currentSort;
   const candidates = [
-    options.sceneReadyDefaultSortRaw,
     options.sceneDefaultSortRaw,
     options.searchDefaultOrderRaw,
     options.viewOrderRaw,

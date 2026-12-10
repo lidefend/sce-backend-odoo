@@ -96,15 +96,20 @@ export interface SceneLayout {
   header: 'compact' | 'full';
 }
 
+/**
+ * Product navigation projection published by system.init.
+ *
+ * Page content, validation, actions and record semantics belong to Contract V2
+ * loaded by /p/:sceneKey. This registry intentionally carries navigation facts
+ * only; it must not grow a second page runtime payload.
+ */
 export interface Scene {
   [key: string]: unknown;
   key: string;
   label: string;
   icon?: string;
   route: string;
-  content_kind?: 'designed_scene' | 'native_delegate' | '';
   target: SceneTarget;
-  validation_surface?: Record<string, unknown>;
   capabilities?: string[];
   breadcrumbs?: Array<{ label: string; to?: string }>;
   tiles?: SceneTile[];
@@ -112,20 +117,6 @@ export interface Scene {
   filters?: unknown[];
   default_sort?: string;
   page?: Record<string, unknown>;
-  scene_ready?: {
-    runtime_handoff_surface?: Record<string, unknown>;
-    runtime_policy?: Record<string, unknown>;
-    switch_surface?: Record<string, unknown>;
-    product_delivery_surface?: Record<string, unknown>;
-    search_surface?: Record<string, unknown>;
-    permission_surface?: Record<string, unknown>;
-    action_surface?: Record<string, unknown>;
-    workflow_surface?: Record<string, unknown>;
-    handling_entry_catalog?: Record<string, unknown>;
-    actions?: Array<Record<string, unknown>>;
-    scene_blocks?: Array<Record<string, unknown>>;
-    scene_blocks_by_view?: Record<string, Array<Record<string, unknown>>>;
-  };
   layout?: SceneLayout;
 }
 
@@ -170,7 +161,16 @@ function coerceSceneSource(source: Scene[]) {
   return source
     .map((scene) => {
       if (scene && typeof scene === 'object' && 'key' in scene && 'route' in scene) {
-        return { ...scene, layout: normalizeSceneLayout(scene.layout) };
+        const route = normalizeDeliverySceneRoute(scene.key, scene.route);
+        return {
+          ...scene,
+          route,
+          target: {
+            ...(scene.target || {}),
+            route: normalizeDeliverySceneRoute(scene.key, String(scene.target?.route || route)),
+          },
+          layout: normalizeSceneLayout(scene.layout),
+        };
       }
       const raw = scene as unknown as {
         code?: string;
@@ -186,36 +186,34 @@ function coerceSceneSource(source: Scene[]) {
         filters?: unknown[];
         default_sort?: string;
       };
-      if (raw?.code) {
-        const route = resolveSceneRoute(raw.code, raw.route || `/s/${raw.code}`);
-        const target =
-          raw.target && typeof raw.target === 'object' && (
-            raw.target.action_id ||
-            raw.target.menu_id ||
-            raw.target.model ||
-            raw.target.route
-          )
-            ? {
-                ...raw.target,
-                route: resolveSceneRoute(raw.code, String(raw.target.route || route)),
-              }
-            : { route };
-        return {
-          key: raw.code,
-          label: raw.name || raw.code,
-          icon: raw.icon,
-          route,
-          target,
-          capabilities: raw.capabilities ?? [],
-          breadcrumbs: raw.breadcrumbs ?? [],
-          tiles: raw.tiles ?? [],
-          list_profile: raw.list_profile,
-          filters: raw.filters,
-          default_sort: raw.default_sort,
-          layout: normalizeSceneLayout(raw.layout),
-        } as Scene;
-      }
-      return null;
+      if (!raw?.code) return null;
+      const resolvedRoute = normalizeDeliverySceneRoute(
+        raw.code,
+        resolveSceneRoute(raw.code, raw.route || raw.target?.route || `/s/${raw.code}`),
+      );
+      const target =
+        raw.target && typeof raw.target === 'object' && (
+          raw.target.action_id
+          || raw.target.menu_id
+          || raw.target.model
+          || raw.target.route
+        )
+          ? { ...raw.target, route: resolvedRoute }
+          : { route: resolvedRoute };
+      return {
+        key: raw.code,
+        label: raw.name || raw.code,
+        icon: raw.icon,
+        route: resolvedRoute,
+        target,
+        capabilities: raw.capabilities ?? [],
+        breadcrumbs: raw.breadcrumbs ?? [],
+        tiles: raw.tiles ?? [],
+        list_profile: raw.list_profile,
+        filters: raw.filters,
+        default_sort: raw.default_sort,
+        layout: normalizeSceneLayout(raw.layout),
+      } as Scene;
     })
     .filter((scene): scene is Scene => Boolean(scene));
 }
@@ -233,165 +231,12 @@ function buildSceneRegistry(source: Scene[]) {
   return sceneRegistry;
 }
 
-function asText(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
 export function declaredSceneRecordEntry(target: SceneTarget | null | undefined): unknown {
   if (!target) return undefined;
   if (Object.prototype.hasOwnProperty.call(target, 'record_entry')) {
     return target.record_entry;
   }
   return undefined;
-}
-
-function asContentKind(value: unknown): 'designed_scene' | 'native_delegate' | '' {
-  const text = asText(value);
-  return text === 'designed_scene' || text === 'native_delegate' ? text : '';
-}
-
-function toSceneFromSceneReadyEntry(entry: unknown): Scene | null {
-  if (!entry || typeof entry !== 'object') {
-    return null;
-  }
-  const row = entry as Record<string, unknown>;
-  const sceneRow = (row.scene && typeof row.scene === 'object') ? row.scene as Record<string, unknown> : {};
-  const pageRow = (row.page && typeof row.page === 'object') ? row.page as Record<string, unknown> : {};
-  const metaRow = (row.meta && typeof row.meta === 'object') ? row.meta as Record<string, unknown> : {};
-  const targetRow = (row.target && typeof row.target === 'object')
-    ? row.target as Record<string, unknown>
-    : {};
-  const permissionRow = (row.permission_surface && typeof row.permission_surface === 'object')
-    ? row.permission_surface as Record<string, unknown>
-    : {};
-  const validationRow = (row.validation_surface && typeof row.validation_surface === 'object')
-    ? row.validation_surface as Record<string, unknown>
-    : ((metaRow.validation_surface && typeof metaRow.validation_surface === 'object')
-      ? metaRow.validation_surface as Record<string, unknown>
-      : {});
-  const searchRow = (row.search_surface && typeof row.search_surface === 'object')
-    ? row.search_surface as Record<string, unknown>
-    : {};
-  const actionsRow = Array.isArray(row.actions)
-    ? row.actions as Array<Record<string, unknown>>
-    : [];
-  const sceneBlocksRow = Array.isArray(row.scene_blocks)
-    ? row.scene_blocks as Array<Record<string, unknown>>
-    : [];
-  const sceneBlocksByViewRaw = (row.scene_blocks_by_view && typeof row.scene_blocks_by_view === 'object')
-    ? row.scene_blocks_by_view as Record<string, unknown>
-    : {};
-  const sceneBlocksByViewRow: Record<string, Array<Record<string, unknown>>> = {};
-  (['form', 'list', 'kanban'] as const).forEach((mode) => {
-    const blocks = sceneBlocksByViewRaw[mode];
-    if (!Array.isArray(blocks)) return;
-    sceneBlocksByViewRow[mode] = blocks.filter((item) => item && typeof item === 'object') as Array<Record<string, unknown>>;
-  });
-  const actionSurfaceRow = (row.action_surface && typeof row.action_surface === 'object')
-    ? row.action_surface as Record<string, unknown>
-    : {};
-  const workflowRow = (row.workflow_surface && typeof row.workflow_surface === 'object')
-    ? row.workflow_surface as Record<string, unknown>
-    : {};
-  const handlingEntryCatalogRow = (row.handling_entry_catalog && typeof row.handling_entry_catalog === 'object')
-    ? row.handling_entry_catalog as Record<string, unknown>
-    : {};
-  const runtimeHandoffRow = (row.runtime_handoff_surface && typeof row.runtime_handoff_surface === 'object')
-    ? row.runtime_handoff_surface as Record<string, unknown>
-    : {};
-  const productDeliveryRow = (row.product_delivery_surface && typeof row.product_delivery_surface === 'object')
-    ? row.product_delivery_surface as Record<string, unknown>
-    : {};
-  const switchSurfaceRow = (row.switch_surface && typeof row.switch_surface === 'object')
-    ? row.switch_surface as Record<string, unknown>
-    : {};
-  const blockRows = Array.isArray(row.blocks)
-    ? row.blocks as Array<Record<string, unknown>>
-    : [];
-
-  const sceneKey = asText(sceneRow.key || pageRow.scene_key);
-  if (!sceneKey) {
-    return null;
-  }
-  const defaultRoute = `/s/${sceneKey}`;
-  const resolvedRoute = resolveSceneRoute(sceneKey, asText(pageRow.route) || asText(targetRow.route) || defaultRoute);
-  const route = normalizeDeliverySceneRoute(sceneKey, resolvedRoute);
-  const actionId = Number(targetRow.action_id || 0);
-  const menuId = Number(targetRow.menu_id || 0);
-  const requiredCapabilities = Array.isArray(permissionRow.required_capabilities)
-    ? permissionRow.required_capabilities.map((item) => asText(item)).filter(Boolean)
-    : [];
-  const listColumns = blockRows
-    .map((item) => {
-      const fields = Array.isArray(item.fields) ? item.fields : [];
-      return fields
-        .map((field) => {
-          if (typeof field === 'string') return asText(field);
-          if (field && typeof field === 'object') {
-            const payload = field as Record<string, unknown>;
-            return asText(payload.name || payload.field || payload.key);
-          }
-          return '';
-        })
-        .filter(Boolean);
-    })
-    .find((cols) => cols.length > 0) || [];
-  const searchFilters = Array.isArray(searchRow.filters) ? searchRow.filters : [];
-  const defaultSort = asText(searchRow.default_sort);
-
-  const target: SceneTarget = {
-    intent: asText(targetRow.intent) || undefined,
-    entry_intent: asText(targetRow.entry_intent) || undefined,
-    route,
-    action_id: actionId > 0 ? actionId : undefined,
-    menu_id: menuId > 0 ? menuId : undefined,
-    model: asText(targetRow.model) || undefined,
-    view_mode: asText(targetRow.view_mode) || undefined,
-    view_xmlid: asText(targetRow.view_xmlid) || undefined,
-    record_id_from: asText(targetRow.record_id_from) || undefined,
-  };
-  for (const key of ['record_entry'] as const) {
-    if (Object.prototype.hasOwnProperty.call(targetRow, key)) {
-      target[key] = targetRow[key];
-    }
-  }
-
-  return {
-    key: sceneKey,
-    label: asText(sceneRow.title) || sceneKey,
-    route,
-    content_kind: asContentKind(metaRow.content_kind),
-    target,
-    validation_surface: validationRow,
-    capabilities: requiredCapabilities,
-    list_profile: {
-      columns: listColumns,
-    },
-    filters: searchFilters,
-    default_sort: defaultSort,
-    runtime_handoff_surface: runtimeHandoffRow,
-    scene_ready: {
-      search_surface: searchRow,
-      permission_surface: permissionRow,
-      action_surface: actionSurfaceRow,
-      workflow_surface: workflowRow,
-      runtime_handoff_surface: runtimeHandoffRow,
-      product_delivery_surface: productDeliveryRow,
-      switch_surface: switchSurfaceRow,
-      handling_entry_catalog: handlingEntryCatalogRow,
-      actions: actionsRow,
-      scene_blocks: sceneBlocksRow,
-      scene_blocks_by_view: sceneBlocksByViewRow,
-    },
-    layout: normalizeSceneLayout(),
-  };
-}
-
-function scenesFromSceneReadyContract(contract?: { scenes?: unknown[] } | null): Scene[] {
-  const rows = Array.isArray(contract?.scenes) ? contract?.scenes : [];
-  return rows
-    .map((entry) => toSceneFromSceneReadyEntry(entry))
-    .filter((entry): entry is Scene => Boolean(entry));
 }
 
 buildSceneRegistry([]);
@@ -403,28 +248,6 @@ export function getSceneRegistryDiagnostics() {
 export function setSceneRegistry(scenes?: Scene[] | null) {
   const source = Array.isArray(scenes) ? scenes : [];
   return buildSceneRegistry(source);
-}
-
-export function setSceneRegistryFromSceneReadyContract(contract?: { scenes?: unknown[] } | null) {
-  const source = scenesFromSceneReadyContract(contract);
-  return buildSceneRegistry(source);
-}
-
-/**
- * Merge the richer scene-ready rows over the system.init scene catalogue.
- *
- * ``system.init.scenes`` remains the released-scene inventory; the ready
- * contract enriches only the scenes it carries. Replacing the inventory with
- * the subset made valid action-backed scenes such as enterprise.department,
- * enterprise.post, enterprise.user and portal.notifications disappear from the
- * client registry even though the server published them.
- */
-export function mergeSceneRegistryFromSceneReadyContract(contract?: { scenes?: unknown[] } | null) {
-  const byKey = new Map(sceneRegistry.map((scene) => [scene.key, scene]));
-  for (const scene of scenesFromSceneReadyContract(contract)) {
-    byKey.set(scene.key, scene);
-  }
-  return buildSceneRegistry([...byKey.values()]);
 }
 
 export function getSceneByKey(key: string) {

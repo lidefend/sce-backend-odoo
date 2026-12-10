@@ -52,7 +52,7 @@
         "name",
         "stage_id"
       ],
-      "columnLabels": {
+      "column_labels": {
         "name": "Name",
         "stage_id": "Stage"
       },

@@ -934,8 +934,7 @@ function dailyReadonlyRequest(method, pathname, body) {
 }
 
 function dailyDeclaredLanding(init) {
-  if (init?.scene_ready_contract?.scenes?.length) dailyRuntime.setSceneRegistryFromSceneReadyContract(init.scene_ready_contract);
-  else dailyRuntime.setSceneRegistry(Array.isArray(init?.scenes) ? init.scenes : []);
+  dailyRuntime.setSceneRegistry(Array.isArray(init?.scenes) ? init.scenes : []);
   const availablePath = raw => {
     const route = dailyRuntime.normalizeLegacyWorkbenchPath(String(raw || '').trim());
     if (!route.startsWith('/') || route.startsWith('//')) return '';

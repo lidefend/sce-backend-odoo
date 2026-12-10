@@ -1,0 +1,180 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c3a766112e5f3b12fae0495eb079821c31297123",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210.yaml",
+    ".agent/runs/FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210/run.json",
+    "docs/architecture/frontend_contract_basis_ledger.json",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/frontend_productization/rendering-detail/contract-v2-render-authority-matrix-v1.json",
+    "contracts/schemas/system-init.yaml",
+    "contracts/generated/contract_structure_fingerprint.json",
+    "config/ci/path_ownership_v1.json",
+    "addons/smart_core/core/system_init_contract_schema_generated.py",
+    "frontend/packages/schema/src/systemInitContract.generated.ts",
+    "docs/ops/iterations/frontend_contract_consumption_closeout_01_20261210.md",
+    "frontend/apps/web/scripts/scene_entry_contract_test.ts",
+    "frontend/apps/web/scripts/scene_shell_contract_test.ts",
+    "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+    "frontend/apps/web/scripts/contract_form_save_failure_recovery_test.ts",
+    "frontend/apps/web/scripts/contract_shape_projection_test.ts",
+    "frontend/apps/web/scripts/session_system_init_application_test.ts",
+    "frontend/apps/web/scripts/native_action_notification_test.ts",
+    "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
+    "frontend/apps/web/scripts/standard_page_type_browser.mjs",
+    "frontend/apps/web/scripts/view_type_render_coverage_probe.ts",
+    "frontend/apps/web/src/app/assemblers/action/actionPageAdapters.ts",
+    "frontend/apps/web/src/app/assemblers/action/actionPageSections.ts",
+    "frontend/apps/web/src/app/assemblers/action/actionPageVm.ts",
+    "frontend/apps/web/src/app/assemblers/action/useActionPageModel.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionGroupingRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionPresentationRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewAdvancedDisplayRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewContentDisplayRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewCollectionMetricRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewContractActionButtonRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewModeRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewSurfaceIntentRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewLoadPreflightRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewLoadRequestRuntime.ts",
+    "frontend/apps/web/src/app/contractStrictMode.ts",
+    "frontend/apps/web/src/app/contracts/actionViewAdvancedContract.ts",
+    "frontend/apps/web/src/app/contracts/actionViewSurfaceContract.ts",
+    "frontend/apps/web/src/app/contracts/actionViewStrictContract.ts",
+    "frontend/apps/web/src/app/contracts/v2/store.ts",
+    "frontend/apps/web/src/app/contracts/v2/types.ts",
+    "frontend/apps/web/src/app/resolvers/sceneRegistry.ts",
+    "frontend/apps/web/src/app/resolvers/sceneReadyResolver.ts",
+    "frontend/apps/web/src/app/runtime/actionViewLoadPreflightRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewLoadRequestRuntime.ts",
+    "frontend/apps/web/src/app/sceneEntryContract.ts",
+    "frontend/apps/web/src/components/scene/SceneBlocksRenderer.vue",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/ContractFormActionBlocks.vue",
+    "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+    "frontend/apps/web/src/pages/contractForm/sceneValidation.ts",
+    "frontend/apps/web/src/pages/contractForm/useCreatedRecordNavigationRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordContractSemantics.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+    "frontend/apps/web/src/pages/contractForm/sceneBlockAction.ts",
+    "frontend/apps/web/src/stores/appInitFailure.ts",
+    "frontend/apps/web/src/stores/session.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "scripts/verify/frontend_contract_basis_guard.py",
+    "scripts/verify/frontend_list_surface_structure_browser.mjs",
+    "scripts/verify/frontend_localized_display_contract_test.ts",
+    "scripts/verify/test_frontend_list_surface_search_contract.py",
+    "scripts/verify/test_frontend_contract_basis_guard.py",
+    "scripts/verify/contract_v2_render_authority_matrix.py",
+    "scripts/verify/test_contract_v2_render_authority_matrix.py",
+    "make/frontend.mk",
+    "make/dev_test.mk",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/verify/scene_ready_blocks_by_view_guard.py",
+    "scripts/verify/frontend_scene_contract_consumption_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing worktree-scoped frontend Make targets; no database, service or deployment writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The change is frontend source and verification-tool scope; run all affected non-zero unit, type, lint and contract-basis gates."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact candidate must pass required integration checks against the current target base before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated only on exact remote main after integration and does not substitute for PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The run keeps the same source identity for any shared frontend/contract target; this batch changes only the consumer and does not alter the backend producer."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "scene_entry_contract": {
+      "target": "verify.frontend.scene_entry_contract.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/scene_entry_contract_test.ts",
+        "frontend/apps/web/src/app/resolvers/sceneRegistry.ts",
+        "frontend/apps/web/src/app/sceneEntryContract.ts"
+      ],
+      "kind": "offline"
+    },
+    "scene_shell_contract": {
+      "target": "verify.frontend.scene_shell_contract.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/scene_shell_contract_test.ts",
+        "frontend/apps/web/src/app/resolvers/sceneRegistry.ts",
+        "frontend/apps/web/src/app/sceneActionTarget.ts"
+      ],
+      "kind": "offline"
+    },
+    "contract_basis": {
+      "target": "verify.frontend.contract_basis.unit",
+      "inputs": [
+        "docs/architecture/frontend_contract_basis_ledger.json",
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "contract_shape": {
+      "target": "verify.frontend.contract_shape_projection.unit",
+      "inputs": [
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "frontend/apps/web/scripts/contract_shape_projection_test.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewActionGroupingRuntime.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewCollectionMetricRuntime.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewContractActionButtonRuntime.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/app/contracts/v2/types.ts"
+      ],
+      "kind": "offline"
+    },
+    "contract_domain_coverage": {
+      "target": "verify.frontend.contract_v2_render_authority.unit",
+      "inputs": [
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/frontend_productization/rendering-detail/contract-v2-render-authority-matrix-v1.json",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/p4_p0_03_contract_form_split_evidence.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+        "make/frontend.mk",
+        "scripts/verify/contract_v2_render_authority_matrix.py",
+        "scripts/verify/test_contract_v2_render_authority_matrix.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Review the refreshed generated evidence, commit the frozen candidate, push the exact HEAD and require current-base PR CI.",
+  "id": "FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210",
+  "branch": "refactor/frontend-contract-consumption-closeout-20261210",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210.yaml",
+  "record": "docs/ops/iterations/frontend_contract_consumption_closeout_01_20261210.md"
+}

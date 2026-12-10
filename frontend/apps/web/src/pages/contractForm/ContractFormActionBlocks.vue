@@ -1,10 +1,4 @@
 <template>
-  <section v-if="strictContractMissingSummary && !isIntakeCreateMode" class="block contract-missing-block">
-    <h3>配置状态提示</h3>
-    <p class="contract-missing-summary">{{ strictContractMissingSummary }}</p>
-    <p v-if="strictContractDefaultsSummary" class="contract-missing-defaults">{{ strictContractDefaultsSummary }}</p>
-  </section>
-
   <section v-if="workflowTransitions.length && !isIntakeCreateMode && !suppressWorkflowTransitionsGate" class="block">
     <h3>流程操作</h3>
     <div class="chips">
@@ -51,8 +45,6 @@ type WorkflowTransitionRow = {
 };
 
 const props = defineProps<{
-  strictContractMissingSummary: string;
-  strictContractDefaultsSummary: string;
   workflowTransitions: WorkflowTransitionRow[];
   bodyActions: ContractAction[];
   isIntakeCreateMode: boolean;

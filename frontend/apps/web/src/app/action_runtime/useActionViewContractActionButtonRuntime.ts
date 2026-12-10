@@ -18,6 +18,8 @@ type ProjectionRefreshPolicy = {
 type ContractActionButton = {
   key: string;
   label: string;
+  presentationTier?: string;
+  presentationPriority?: number;
   kind: string;
   level: string;
   actionId: number | null;
@@ -108,6 +110,14 @@ export function useActionViewContractActionButtonRuntime(options: UseActionViewC
     return {
       key,
       label: rawLabel,
+      presentationTier: String(
+        (row.presentation && typeof row.presentation === 'object'
+          ? (row.presentation as Dict).tier
+          : '') || '',
+      ).trim().toLowerCase() || undefined,
+      presentationPriority: Number.isFinite(Number(row.presentation_priority))
+        ? Number(row.presentation_priority)
+        : undefined,
       kind,
       level,
       actionId,

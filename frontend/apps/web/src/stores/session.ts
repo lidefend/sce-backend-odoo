@@ -8,7 +8,6 @@ import { navigationProjectionActions, navigationProjectionState, type Navigation
 import { config } from '../config';
 import {
   getSceneByKey,
-  mergeSceneRegistryFromSceneReadyContract,
   setSceneRegistry,
 } from '../app/resolvers/sceneRegistry';
 import type { Scene } from '../app/resolvers/sceneRegistry';
@@ -276,17 +275,6 @@ export interface PageContract {
   actions?: Record<string, unknown>;
 }
 
-export interface SceneReadyContract {
-  contract_version?: string;
-  schema_version?: string;
-  scene_version?: string;
-  source_schema_version?: string;
-  scene_channel?: string;
-  active_scene_key?: string;
-  scenes?: Array<Record<string, unknown>>;
-  meta?: Record<string, unknown>;
-}
-
 export interface SceneGovernancePayload {
   contract_version?: string;
   scene_channel?: string;
@@ -338,7 +326,6 @@ export interface SessionState extends NavigationProjectionState {
   errorStateContract: unknown;
   pageContracts: Record<string, PageContract>;
   publicPageContractStatus: 'idle' | 'loading' | 'ready' | 'error';
-  sceneReadyContract: SceneReadyContract | null;
   sceneGovernance: SceneGovernancePayload | null;
   lastTraceId: string;
   lastIntent: string;
@@ -503,7 +490,6 @@ export const useSessionStore = defineStore('session', {
     errorStateContract: null,
     pageContracts: {},
     publicPageContractStatus: 'idle',
-    sceneReadyContract: null,
     sceneGovernance: null,
     lastTraceId: '',
     lastIntent: '',
@@ -800,7 +786,6 @@ export const useSessionStore = defineStore('session', {
       this.workspaceHomeRef = null;
       this.publicPageContractStatus = 'idle';
       this.pageContracts = {};
-      this.sceneReadyContract = null;
       this.sceneGovernance = null;
       setSceneRegistry([]);
       this.lastTraceId = '';
@@ -854,7 +839,6 @@ export const useSessionStore = defineStore('session', {
       this.errorStateContract = null;
       this.publicPageContractStatus = 'idle';
       this.pageContracts = {};
-      this.sceneReadyContract = null;
       this.sceneGovernance = null;
       setSceneRegistry([]);
       this.lastTraceId = '';
@@ -1241,7 +1225,6 @@ export const useSessionStore = defineStore('session', {
       this.errorStateContract = null;
       this.publicPageContractStatus = 'idle';
       this.pageContracts = {};
-      this.sceneReadyContract = null;
       this.sceneGovernance = null;
       this.defaultRoute = null;
       // Preserve user-owned recent activity pages across this authoritative
@@ -1498,14 +1481,10 @@ export const useSessionStore = defineStore('session', {
       this.errorStateContract = (result as AppInitResponse & { page_contracts?: { error_states?: unknown } }).page_contracts?.error_states;
       this.publicPageContractStatus = 'idle';
       this.pageContracts = ((result as AppInitResponse & { page_contracts?: { pages?: Record<string, PageContract> } }).page_contracts?.pages ?? {});
-      this.sceneReadyContract = ((result as AppInitResponse & { scene_ready_contract?: SceneReadyContract }).scene_ready_contract ?? null);
       this.sceneGovernance = (
         result.startup_inspect?.scene_governance as SceneGovernancePayload | undefined
       ) ?? null;
       setSceneRegistry(this.scenes);
-      if (this.sceneReadyContract?.scenes?.length) {
-        mergeSceneRegistryFromSceneReadyContract(this.sceneReadyContract);
-      }
       this.initMeta = {
         ...result.init_meta,
         nav_meta: result.nav_meta,

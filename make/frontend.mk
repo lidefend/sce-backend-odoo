@@ -733,6 +733,7 @@ verify.frontend.form_structure_surface_contract.unit: guard.prod.forbid
 
 .PHONY: verify.frontend.contract_v2_render_authority.unit
 verify.frontend.contract_v2_render_authority.unit: guard.prod.forbid
+	@python3 -m unittest scripts.verify.test_contract_v2_render_authority_matrix
 	@python3 scripts/verify/contract_v2_render_authority_matrix.py --check
 
 .PHONY: verify.frontend.contract_v2_runtime_policy.unit

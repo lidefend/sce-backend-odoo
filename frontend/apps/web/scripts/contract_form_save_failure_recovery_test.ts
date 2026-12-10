@@ -126,7 +126,6 @@ function buildHarness(options: {
     resolvePendingMany2manyTagCreates: async () => [] as string[],
     router,
     sanitizeUiErrorMessage,
-    sceneReadyFormSurface: ref({ nextSceneKey: '', nextSceneRoute: '' }),
     session: {
       loadAppInit: async () => undefined,
       logout: async () => undefined,
@@ -296,7 +295,7 @@ console.log('[contract-form-save-failure-recovery] create submit handoff defers 
   assert.equal(harness.calls.creates.length, 1);
   assert.deepEqual(harness.calls.completedActivities, ['new:x.document:page:create-1']);
   assert.deepEqual(harness.calls.completionRedirectCounts, [1]);
-  assert.deepEqual(harness.calls.redirects, [{ createdId: 900, nextSceneKey: '', nextSceneRoute: '', refreshPolicy: undefined, recovery: 'upload' }]);
+  assert.deepEqual(harness.calls.redirects, [{ createdId: 900, refreshPolicy: undefined, recovery: 'upload' }]);
   assert.equal(harness.calls.reloads, 0, 'never reload the empty new route');
 }
 console.log('[contract-form-save-failure-recovery] post-create upload failure opens generated record PASS count=1');

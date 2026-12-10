@@ -1,7 +1,9 @@
-type Dict = Record<string, unknown>;
+import { contractGapError } from '../contract/contractGap';
 
 type ContractActionButton = {
   key: string;
+  presentationTier?: string;
+  presentationPriority?: number;
 };
 
 type ActionGroup = {
@@ -24,8 +26,6 @@ type ContractActionGroupRaw = {
 
 export function useActionViewActionGroupingRuntime() {
   function resolveContractActionGroups(options: {
-    strictContractMode: boolean;
-    actionSurface: Dict;
     contractActionGroupsRaw: ContractActionGroupRaw[];
     allButtons: ContractActionButton[];
     pageText: (key: string, fallback: string) => string;
@@ -33,27 +33,6 @@ export function useActionViewActionGroupingRuntime() {
     const all = options.allButtons;
     if (!all.length) return [];
     const map = new Map(all.map((item) => [item.key, item]));
-
-    if (options.strictContractMode) {
-      const groupsRaw = Array.isArray(options.actionSurface.groups)
-        ? (options.actionSurface.groups as Array<Record<string, unknown>>)
-        : [];
-      const grouped: ActionGroup[] = [];
-      for (const row of groupsRaw) {
-        const groupKey = String(row.key || '').trim();
-        if (!groupKey) continue;
-        const actionKeys = Array.isArray(row.actions) ? row.actions : [];
-        const actions = actionKeys
-          .map((item) => {
-            const actionKey = typeof item === 'string' ? item : String((item as Record<string, unknown>)?.key || '');
-            return map.get(actionKey);
-          })
-          .filter((item): item is ContractActionButton => Boolean(item));
-        if (actions.length) grouped.push({ key: groupKey, label: String(row.label || groupKey), actions });
-      }
-      if (grouped.length) return grouped;
-      return [{ key: 'flat', label: options.pageText('group_label_flat', '操作'), actions: all }];
-    }
 
     const grouped: ActionGroup[] = [];
     const used = new Set<string>();
@@ -83,7 +62,20 @@ export function useActionViewActionGroupingRuntime() {
     allButtons: ContractActionButton[];
     actionPrimaryBudget: number;
   }): ContractActionButton[] {
-    return options.allButtons.slice(0, options.actionPrimaryBudget);
+    const declared = options.allButtons
+      .filter((action) => String(action.presentationTier || '').trim().toLowerCase() === 'primary')
+      .sort((left, right) => (
+        Number(right.presentationPriority || 0) - Number(left.presentationPriority || 0)
+        || String(left.key).localeCompare(String(right.key))
+      ));
+    if (declared.length > options.actionPrimaryBudget) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'actionContract.actionRuleList[presentation.tier=primary]',
+        requiredDeclarationLayer: 'P0:smart_core:contract_governance_user_surface.actions_primary_max',
+      }, '声明的主动作数量超过 surface_policies.actions_primary_max');
+    }
+    return declared;
   }
 
   function resolveContractOverflowActions(options: {
@@ -111,16 +103,12 @@ export function useActionViewActionGroupingRuntime() {
   }
 
   function resolveContractActionPresentation(options: {
-    strictContractMode: boolean;
-    actionSurface: Dict;
     contractActionGroupsRaw: ContractActionGroupRaw[];
     allButtons: ContractActionButton[];
     actionPrimaryBudget: number;
     pageText: (key: string, fallback: string) => string;
   }): ActionPresentation {
     const groups = resolveContractActionGroups({
-      strictContractMode: options.strictContractMode,
-      actionSurface: options.actionSurface,
       contractActionGroupsRaw: options.contractActionGroupsRaw,
       allButtons: options.allButtons,
       pageText: options.pageText,

@@ -14,6 +14,8 @@ type Dict = Record<string, unknown>;
 type ContractActionButton = {
   key: string;
   label: string;
+  presentationTier?: string;
+  presentationPriority?: number;
   enabled?: boolean;
   hint?: string;
   selection?: 'none' | 'single' | 'multi';
@@ -50,11 +52,8 @@ type ActionGroup = {
 
 type UseActionViewActionPresentationRuntimeOptions = {
   actionContract: Ref<ContractV2NormalizedStore | null>;
-  strictContractMode: Ref<boolean>;
   toContractActionButton: (row: Dict, dedup: Set<string>) => ContractActionButton | null;
   resolveContractActionPresentation: (options: {
-    strictContractMode: boolean;
-    actionSurface: Dict;
     contractActionGroupsRaw: ContractActionGroupRaw[];
     allButtons: ContractActionButton[];
     actionPrimaryBudget: number;
@@ -136,6 +135,8 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
       unified_page_contract_v2_source_widget_id: action.sourceWidgetId,
       unified_page_contract_v2_source_channel: sourceChannel,
       unified_page_contract_v2_refresh_mode: action.refreshMode,
+      presentation: action.presentation,
+      presentation_priority: action.presentationPriority,
     });
   }
   return normalized;
@@ -175,8 +176,6 @@ export function useActionViewActionPresentationRuntime(options: UseActionViewAct
 
   const contractActionPresentation = computed(() => {
     return options.resolveContractActionPresentation({
-      strictContractMode: options.strictContractMode.value,
-      actionSurface: {},
       contractActionGroupsRaw: [],
       allButtons: genericContractActionButtons.value,
       actionPrimaryBudget: actionPrimaryBudget.value,

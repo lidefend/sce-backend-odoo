@@ -3111,11 +3111,6 @@
       "owner": "platform-team",
       "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；运行手册声明：docs/ops/verify/README.md。登记待接线或退役，B3 按族处理。"
     },
-    "verify.scene.ready.blocks_by_view.guard": {
-      "disposition": "diagnostic_cli",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；运行手册声明：docs/architecture/scene_ready_blocks_by_view_contract_plan_v1.md。登记待接线或退役，B3 按族处理。"
-    },
     "verify.scene.registry_asset_snapshot.company_primary": {
       "disposition": "candidate",
       "owner": "platform-team",

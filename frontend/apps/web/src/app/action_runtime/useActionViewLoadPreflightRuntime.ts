@@ -81,7 +81,6 @@ type ExecuteLoadPreflightOptions = {
   routeGroupByRaw: unknown;
   routeGroupClearedRaw?: unknown;
   routeGroupValueRaw?: unknown;
-  sceneReadyDefaultSortRaw: unknown;
   sceneDefaultSortRaw: unknown;
   currentSortRaw: string;
   activeContractFilterKey: string;
@@ -304,7 +303,6 @@ export function useActionViewLoadPreflightRuntime() {
     const fallbackSort = options.extractListOrderFromContract(contract) || '';
     const sortValue = sanitizeOrderValue(options.resolveLoadPreflightSortValue({
       currentSortRaw: sanitizeOrderValue(options.currentSortRaw, orderFields),
-      sceneReadyDefaultSortRaw: sanitizeOrderValue(options.sceneReadyDefaultSortRaw, orderFields),
       sceneDefaultSortRaw: sanitizeOrderValue(options.sceneDefaultSortRaw, orderFields),
       searchDefaultOrderRaw: sanitizeOrderValue(v2PrimaryParams.order || searchDefaults?.order, orderFields),
       viewOrderRaw: '',

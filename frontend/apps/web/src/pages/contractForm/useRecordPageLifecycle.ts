@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, nextTick, ref } from 'vue';
-import { dispatchSceneBlockAction } from './sceneBlockAction';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
 import type { FormRecordHydrationTarget } from './recordHydration';
 import { readonlyMainDataCoversFields } from './readonlyMainDataCoverage';
@@ -93,7 +92,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     route,
     router,
     session,
-    setStatusbarValue,
     showHud,
     showOne2manyErrors,
     snapshotOriginalFormValues,
@@ -466,9 +464,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
     nativeLayoutVisibilityRevision.value += 1;
   }
-  function handleSceneBlockAction(payload: { action?: { target?: Record<string, unknown> } }) {
-    dispatchSceneBlockAction(payload, { router, setStatusbarValue });
-  }
   async function reload() {
     const reloadIdentity = formRouteIdentity();
     if (activeReloadPromise && reloadIdentity && reloadIdentity === activeReloadIdentity) {
@@ -603,7 +598,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     hudEntries,
     loadContract,
     loadRecord,
-    handleSceneBlockAction,
     reload,
     ensureFormInitialReload,
     preloadFormAuxiliaryData,

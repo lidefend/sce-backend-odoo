@@ -152,6 +152,20 @@ class FrontendContractBasisGuardTest(unittest.TestCase):
         self.assertNotIn("required_capabilities", preflight)
         self.assertNotIn("requiredCapabilities", preflight)
 
+    def test_scene_implementation_labels_and_hydration_are_blocked(self) -> None:
+        sites = {
+            "frontend/apps/web/src/pages/example.ts": {
+                "native_delegate_implementation_label",
+                "scene_ready_full_hydration",
+                "scene_ready_page_source",
+            },
+        }
+        errors = MODULE.check(self.ledger, scene_implementation_sites=sites)
+        self.assertTrue(any("backend implementation labels" in error for error in errors), errors)
+
+    def test_scene_implementation_scan_is_clean(self) -> None:
+        self.assertEqual(MODULE.scan_scene_implementation_sites(), {})
+
 
 if __name__ == "__main__":
     unittest.main()

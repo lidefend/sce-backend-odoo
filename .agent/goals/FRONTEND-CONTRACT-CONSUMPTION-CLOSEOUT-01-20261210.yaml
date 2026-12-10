@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210",
+    "title": "Converge product pages onto Contract V2 without implementation-kind branches",
+    "status": "verification_pending",
+    "formal_product_layer": "P0",
+    "layer_target": "frontend contract consumption and navigation projection",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_consumption",
+    "objective": "Remove product-page consumption of SceneReady augmentation, native delegate implementation labels and duplicate scene navigation facts so every page behavior is driven by system.init navigation facts and ui.contract.v2.",
+    "why_here": "The backend already computes native facts, Scene identity, authorization and Contract V2. The remaining split is in the Web consumer, which still hydrates a legacy SceneReady payload and switches behavior on backend implementation labels.",
+    "why_not_elsewhere": [
+      "No business fact, native Action, Menu, ACL or contract schema change is required.",
+      "Adding another backend compatibility field would preserve the second consumer path.",
+      "The changed behavior is entirely the frontend projection of already issued contracts."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/app/sceneEntryContract.ts",
+        "frontend/apps/web/src/app/resolvers/sceneRegistry.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/useRecordContractSemantics.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+        "frontend/apps/web/src/pages/contractForm/useCreatedRecordNavigationRuntime.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py"
+      ],
+      "product_behavior": "A product page loads once through /p/:sceneKey and one Contract V2, consumes only declared validation, action, layout and navigation semantics, and fails closed when required declarations are absent."
+    },
+    "acceptance": [
+      "No product page requests a second system.init full SceneReady payload.",
+      "No frontend product source branches on native_delegate or designed_scene.",
+      "No page mounts SceneReady scene_blocks or legacy strict surface/projection payloads.",
+      "Required fields and validation rules are consumed from ui.contract.v2.",
+      "Action presentation and execution consume ui.contract.v2 action rules and actionSemantics.",
+      "Created-record navigation uses the currently effective Contract Scene identity.",
+      "A static guard fails on reintroduction of SceneReady page implementation labels and hydration.",
+      "Affected frontend checks pass with non-zero tests; exact-head PR CI remains separate."
+    ],
+    "exclusions": [
+      "backend contract or schema changes",
+      "native Action, Menu, ACL or Record Rule changes",
+      "database migration or persistent runtime writes",
+      "Odoo native mechanism re-verification",
+      "deployment before protected integration",
+      "unrelated PageContract or business-config runtime models"
+    ],
+    "rollback": "Revert the frontend Contract V2 consumption closeout commits.",
+    "run": ".agent/runs/FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210/run.json"
+  }
+}

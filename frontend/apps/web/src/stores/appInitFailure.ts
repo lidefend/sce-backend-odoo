@@ -23,7 +23,6 @@ export function resolveAppInitFailureState(err: unknown) {
     capabilities: [],
     capabilityCatalog: {},
     capabilityGroups: [],
-    sceneReadyContract: null,
     sceneGovernance: null,
     defaultRoute: null,
   };

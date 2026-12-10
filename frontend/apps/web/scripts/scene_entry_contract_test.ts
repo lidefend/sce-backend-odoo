@@ -2,7 +2,6 @@ import { strict as assert } from 'node:assert';
 import {
   ownsSceneRoute,
   ownsSceneActivity,
-  shouldHydrateSceneContent,
   resolveDeclaredSceneRecordId,
   resolveSceneRouteKey,
   resolveSceneRuntimeDiagnostic,
@@ -11,23 +10,10 @@ import {
 
 import {
   getSceneByKey,
-  mergeSceneRegistryFromSceneReadyContract,
   setSceneRegistry,
-  setSceneRegistryFromSceneReadyContract,
 } from '../src/app/resolvers/sceneRegistry';
 let cases = 0;
 const equal: typeof assert.equal = (...args) => { cases += 1; assert.equal(...args); };
-
-// Native delegation explicitly declares that no scene blocks need hydration.
-// Missing/unknown declarations retain the fetch path; they do not acquire the
-// native-delegate exemption from an empty block array or a model name.
-for (const hasContent of [false, true]) {
-  equal(shouldHydrateSceneContent('native_delegate', hasContent), false);
-}
-for (const kind of ['designed_scene', 'registry', '', undefined, null, 'native_delegate_typo']) {
-  equal(shouldHydrateSceneContent(kind, false), true);
-  equal(shouldHydrateSceneContent(kind, true), false);
-}
 
 // The scene runtime owns exactly one route.
 equal(ownsSceneRoute('scene'), true);
@@ -136,9 +122,10 @@ equal(resolveSceneContractEntryIntent({ ...base, routeName: 'scene', declaredTar
 equal(resolveSceneContractEntryIntent({ ...base, routeName: 'scene', declaredTarget: null }), '');
 equal(resolveSceneContractEntryIntent({ ...base, routeName: 'scene', declaredTarget: { entry_intent: 'override.entry', intent: 'base.entry' } }), 'override.entry');
 
-setSceneRegistryFromSceneReadyContract({ scenes: [{
-  scene: { key: 'custom.dashboard', title: 'Configured title' },
-  page: { route: '/s/custom.dashboard' },
+setSceneRegistry([{
+  key: 'custom.dashboard',
+  label: 'Configured title',
+  route: '/s/custom.dashboard',
   target: {
     intent: 'custom.entry',
     entry_intent: 'custom.override',
@@ -146,13 +133,15 @@ setSceneRegistryFromSceneReadyContract({ scenes: [{
     view_xmlid: 'demo.view_custom_form',
     record_id_from: 'project_id',
   },
-}] });
+  layout: { kind: 'workspace', sidebar: 'fixed', header: 'full' },
+}]);
 const projected = getSceneByKey('custom.dashboard');
 equal(projected?.label, 'Configured title');
 equal(projected?.target.intent, 'custom.entry');
 equal(projected?.target.entry_intent, 'custom.override');
 equal(projected?.target.view_xmlid, 'demo.view_custom_form');
 equal(projected?.target.record_id_from, 'project_id');
+equal(projected?.route, '/p/custom.dashboard');
 equal(resolveSceneContractEntryIntent({ ...base, routeName: 'scene', declaredTarget: projected?.target }), 'custom.override');
 equal(getSceneByKey('fixture.missing'), null, 'no synthetic scene when absent from effective contract');
 
@@ -166,18 +155,20 @@ setSceneRegistry([{
   label: 'Catalogue title',
   route: '/s/custom.dashboard',
   target: { route: '/s/custom.dashboard' },
+  layout: { kind: 'workspace', sidebar: 'fixed', header: 'full' },
+}, {
+  key: 'custom.dashboard.refreshed',
+  label: 'Refreshed title',
+  route: '/s/custom.dashboard.refreshed',
+  target: { intent: 'custom.refreshed' },
+  layout: { kind: 'workspace', sidebar: 'fixed', header: 'full' },
 }]);
-mergeSceneRegistryFromSceneReadyContract({ scenes: [{
-  scene: { key: 'custom.dashboard', title: 'Configured title' },
-  page: { route: '/s/custom.dashboard' },
-  target: { intent: 'custom.entry' },
-}] });
 equal(
   getSceneByKey('enterprise.department')?.target.action_id,
   804,
-  'ready rows enrich, rather than replace, the released scene catalogue',
+  'the released scene catalogue remains the navigation authority',
 );
-equal(getSceneByKey('custom.dashboard')?.label, 'Configured title', 'ready rows override the matching catalogue identity');
+equal(getSceneByKey('custom.dashboard.refreshed')?.label, 'Refreshed title');
 console.log(`[scene_entry_contract_test] PASS cases=${cases}`);
 
 import { resolveSceneRuntimeFetchRequest } from '../src/app/sceneRuntimeFetchContract';

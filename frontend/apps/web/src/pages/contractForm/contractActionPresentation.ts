@@ -97,7 +97,6 @@ export function buildContractFormActions(params: {
   model: string;
   recordId: number;
   renderProfile: 'create' | 'edit' | 'readonly';
-  sceneReadyActions: Array<Record<string, unknown>>;
   v2ButtonStatus: Record<string, ContractV2ButtonStatus>;
   v2ActionRuleList: Array<Record<string, unknown>>;
   resolveActionReference?: (requested: { actionId: number | null; actionReference: string; menuId: number | null }) => AuthorizedWindowActionTarget | null;

@@ -47,11 +47,6 @@
       @driver-change="handleSceneDriverChange"
     >
     <template #standard>
-    <SceneBlocksRenderer
-      v-if="showSceneBlocksDebug && sceneReadyListSurface.sceneBlocks.length"
-      :blocks="sceneReadyListSurface.sceneBlocks"
-      @action="handleSceneBlockAction"
-    />
     <section v-if="isSectionVisible('route_preset', { defaultEnabled: pageSectionEnabled('route_preset', false), tag: 'section', vmVisible: Boolean(vm.filters.routePreset) })" class="route-preset" :style="getSectionStyle('route_preset')">
       <p>
         {{ t('route_preset_applied_prefix', '已应用推荐筛选：') }}{{ vm.filters.routePreset?.label }}
@@ -69,11 +64,6 @@
           {{ item.label }}
         </ScButton>
       </div>
-    </section>
-    <section v-if="vm.sections.strictAlert && vm.strictAlert" class="contract-missing-alert">
-      <p class="contract-missing-title">{{ vm.strictAlert.title }}</p>
-      <p class="contract-missing-summary">{{ vm.strictAlert.summary }}</p>
-      <p v-if="vm.strictAlert.defaultsSummary" class="contract-missing-defaults">{{ vm.strictAlert.defaultsSummary }}</p>
     </section>
     <section v-if="batchMessage && !standardListOperationsInCard" class="contract-block batch-feedback" role="status" aria-live="polite">
       <p>{{ batchMessage }}</p>
@@ -290,12 +280,6 @@
         </section>
       </div>
     </section>
-    <section v-if="vm.content.kind === 'kanban' && hasLedgerOverviewStrip && (vm.content.kanban?.overviewItems || []).length" class="ledger-overview-strip">
-      <ScCard v-for="item in vm.content.kanban?.overviewItems || []" :key="item.key" class="ledger-overview-card" :class="`tone-${item.tone}`" appearance="metric">
-        <p class="ledger-overview-label">{{ item.label }}</p>
-        <p class="ledger-overview-value">{{ item.value }}</p>
-      </ScCard>
-    </section>
     <KanbanPage
       v-if="vm.content.kind === 'kanban'"
       :title="vm.page.title"
@@ -427,7 +411,6 @@
       :scene-key="vm.page.sceneKey"
       :enable-summary-strip="pageSectionEnabled('summary_strip', false)"
       :enable-grouped-rows="listGroupedRowsEnabled"
-      :summary-items="vm.content.list?.summaryItems || []"
       :selected-ids="selectedIds"
       :selection-enabled="selectionEnabled"
       :selection-actions="selectionActions"
@@ -839,7 +822,7 @@
       <p class="empty-next-hint">{{ vm.empty.hint }}</p>
       <p class="empty-next-reason">{{ vm.empty.reason }}</p>
       <div class="focus-actions">
-        <ScButton variant="primary" size="small" type="button" @click="openFocusAction(vm.empty.primaryAction)">{{ vm.empty.primaryAction.label }}</ScButton>
+        <ScButton v-if="vm.empty.primaryAction.label && vm.empty.primaryAction.to" variant="primary" size="small" type="button" @click="openFocusAction(vm.empty.primaryAction)">{{ vm.empty.primaryAction.label }}</ScButton>
         <ScButton
           v-if="vm.empty.secondaryAction"
           variant="ghost"
@@ -865,7 +848,6 @@
   </ScPage>
 </template>
 <script setup lang="ts">
-import { shouldHydrateSceneContent } from '../app/sceneEntryContract';
 import { collectColumnSelections } from '../app/presentation/collectionStatusPresentation';
 import { listColumnVisibilityBlockReason } from '../pages/listPage/listColumnVisibility';
 import { FIELD_VALUE_FALSE_TEXT, FIELD_VALUE_TRUE_TEXT } from '../utils/fieldSemantics.ts';
@@ -912,7 +894,6 @@ import { resolveAction, resolveActionFromContract } from '../app/resolvers/actio
 import { resolveMenuAction } from '../app/resolvers/menuResolver';
 import { loadActionContractStore } from '../api/contract';
 import { config } from '../config';
-import { intentRequest } from '../api/intents';
 import { useSessionStore } from '../stores/session';
 import ListPage from '../pages/ListPage.vue';
 import KanbanPage from '../pages/KanbanPage.vue';
@@ -925,12 +906,11 @@ import { resolveAnalysisSurfaceModel } from '../app/contracts/actionViewAnalysis
 import StatusPanel from '../components/StatusPanel.vue';
 import DevContextPanel from '../components/DevContextPanel.vue';
 import GroupSummaryBar from '../components/GroupSummaryBar.vue';
-import SceneBlocksRenderer from '../components/scene/SceneBlocksRenderer.vue';
 import ActionSurfaceToolbar from '../components/action/ActionSurfaceToolbar.vue';
 import ActionSurfaceRendererHost from '../components/action/ActionSurfaceRendererHost.vue';
 import { useActionViewSceneComponentDriverRuntime } from '../app/action_runtime/useActionViewSceneComponentDriverRuntime';
 import { deriveListStatus } from '../app/view_state';
-import { isHudEnabled, isSceneBlocksDebugEnabled } from '../config/debug';
+import { isHudEnabled } from '../config/debug';
 import { ErrorCodes } from '../app/error_codes';
 import { useStatus } from '../composables/useStatus';
 import { parseContractContextRaw, resolveContractAccessPolicy, resolveContractReadRight, resolveContractViewMode } from '../app/contractActionRuntime';
@@ -940,7 +920,6 @@ import { detectObjectMethodFromActionKey, normalizeActionKind, toPositiveInt } f
 import { grantButtonNavigationAuthority } from '../app/buttonNavigationAuthority';
 import { findActionMeta, findMenuNode } from '../app/menu';
 import { getSceneByKey, type Scene, type SceneListProfile } from '../app/resolvers/sceneRegistry';
-import { findSceneReadyEntry, resolveCollectionSceneReady } from '../app/resolvers/sceneReadyResolver';
 import { normalizeSceneActionProtocol, type MutationContract, type ProjectionRefreshPolicy } from '../app/sceneActionProtocol';
 import { executeProjectionRefresh } from '../app/projectionRefreshRuntime';
 import { executeSceneMutation } from '../app/sceneMutationRuntime';
@@ -1004,7 +983,6 @@ import { useActionViewHudEntriesRuntime } from '../app/action_runtime/useActionV
 import { useActionViewHudEntriesInputRuntime } from '../app/action_runtime/useActionViewHudEntriesInputRuntime';
 import { useActionViewSurfaceIntentRuntime } from '../app/action_runtime/useActionViewSurfaceIntentRuntime';
 import { useActionViewAdvancedDisplayRuntime } from '../app/action_runtime/useActionViewAdvancedDisplayRuntime';
-import { useActionViewContentDisplayRuntime } from '../app/action_runtime/useActionViewContentDisplayRuntime';
 import { useActionViewLoadRequestPhaseRuntime } from '../app/action_runtime/useActionViewLoadRequestPhaseRuntime';
 import { useActionViewLoadCatchPhaseRuntime } from '../app/action_runtime/useActionViewLoadCatchPhaseRuntime';
 import { useActionViewLoadSuccessDynamicInputRuntime } from '../app/action_runtime/useActionViewLoadSuccessDynamicInputRuntime';
@@ -1183,7 +1161,6 @@ import { usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { executePageContractAction } from '../app/pageContractActionRuntime';
 import { resolvePageMode } from '../app/pageMode';
-import { useActionViewStrictContractBundle } from '../app/contracts/actionViewStrictContract';
 import {
   normalizeActionViewMode,
   resolveActionCollectionPresentation,
@@ -1203,9 +1180,6 @@ import {
   resolveContractV2SurfacePolicies,
 } from '../app/contracts/v2';
 import {
-  mapProjectionMetricItems,
-} from '../app/contracts/actionViewProjectionContract';
-import {
   hasActionViewNoiseMarker,
   isActionViewNumericToken,
 } from '../app/contracts/actionViewContractSanitizer';
@@ -1213,6 +1187,7 @@ import {
   resolveActionViewAdvancedHint,
   resolveActionViewAdvancedTitle,
 } from '../app/contracts/actionViewAdvancedContract';
+import { resolveDeclaredKanbanTitleField } from '../app/runtime/actionViewKanbanTitleField';
 import {
   resolveCollectionCreateAuthority,
   resolveCollectionCreateEntry,
@@ -1456,7 +1431,6 @@ const scene = computed<Scene | null>(() => {
 });
 const declaredSceneLabel = computed(() => String(scene.value?.label || '').trim());
 const pageMode = computed(() => resolvePageMode(sceneKey.value, String(scene.value?.layout?.kind || '')));
-const hasLedgerOverviewStrip = computed(() => String(scene.value?.layout?.kind || '').trim().toLowerCase() === 'ledger');
 
 const listProfile = computed<SceneListProfile | null>(() => {
   return extractListProfile(actionContract.value);
@@ -1507,88 +1481,6 @@ const listColumnPreferenceScope = computed(() => {
     model: resolvedModelRef.value || model.value,
   });
 });
-const sceneReadyEntry = computed<Record<string, unknown> | null>(() => {
-  if (!sceneContextEnabled.value || !sceneKey.value) return null;
-  return findSceneReadyEntry(session.sceneReadyContract, sceneKey.value);
-});
-const sceneReadyCollectionMode = computed<'list' | 'kanban'>(() => {
-  const raw = String(route.query.view_mode || '').trim().toLowerCase();
-  return raw === 'kanban' ? 'kanban' : 'list';
-});
-const sceneReadyListSurface = computed(() => resolveCollectionSceneReady(sceneReadyEntry.value, sceneReadyCollectionMode.value));
-const sceneReadyHydrateRequested = ref(false);
-function handleSceneBlockAction(payload: { action?: { target?: Record<string, unknown> } }) {
-  const target = payload?.action?.target && typeof payload.action.target === 'object'
-    ? payload.action.target
-    : {};
-  const targetKind = String(target.kind || '').trim();
-  if (targetKind === 'quick_filter') {
-    const filterKey = String(target.filter_key || '').trim();
-    if (filterKey) {
-      applyContractFilter(filterKey);
-      return;
-    }
-  }
-  if (targetKind === 'view_mode') {
-    const mode = String(target.view_mode || '').trim();
-    if (mode) {
-      switchViewMode(mode);
-      return;
-    }
-  }
-  const route = String(target.route || '').trim();
-  if (route) {
-    void router.push(route);
-    return;
-  }
-  const sceneKey = String(target.scene_key || '').trim();
-  if (sceneKey) {
-    void router.push(buildPageRouteTarget(sceneKey) as never);
-  }
-}
-watch(
-  () => [sceneKey.value, sceneReadyListSurface.value.sceneBlocks.length],
-  async ([sceneKeyValue, blockCount]) => {
-    const meta = sceneReadyEntry.value?.meta as Record<string, unknown> | undefined;
-    if (!sceneKeyValue || !shouldHydrateSceneContent(meta?.content_kind, Number(blockCount || 0) > 0) || sceneReadyHydrateRequested.value) return;
-    sceneReadyHydrateRequested.value = true;
-    try {
-      const result = await intentRequest<Record<string, unknown>>({
-        intent: 'system.init',
-        params: {
-          scene: 'web',
-          with_preload: false,
-          scene_ready_mode: 'full',
-          with: ['workspace_home'],
-          ...(config.startupRootXmlid ? { root_xmlid: config.startupRootXmlid } : {}),
-          scene_key: sceneKeyValue,
-        },
-        meta: { startup_chain_bypass: true },
-      });
-      const contract = result.scene_ready_contract;
-      if (contract && typeof contract === 'object' && Array.isArray((contract as Record<string, unknown>).scenes)) {
-        session.sceneReadyContract = contract as never;
-      }
-    } catch (err) {
-      void err;
-    }
-  },
-  { immediate: true },
-);
-const {
-  strictContractMode,
-  strictSurfaceContract,
-  strictProjectionContract,
-  strictContractMissingSummary,
-  strictContractDefaultsSummary,
-  strictAdvancedViewContract,
-  strictViewModeLabelMap,
-} = useActionViewStrictContractBundle({
-  sceneKey: computed(() => (sceneContextEnabled.value ? sceneKey.value : '')),
-  sceneReadyEntry,
-  pageText,
-});
-
 const model = computed(() => actionMeta.value?.model ?? '');
 const injectedTitle = inject('pageTitle', computed(() => ''));
 const currentMenuTitle = computed(() => {
@@ -1849,8 +1741,6 @@ const {
   viewModeLabel,
   switchViewMode,
 } = useActionViewModeRuntime({
-  strictContractMode,
-  strictViewModeLabelMap,
   pageText,
   preferredViewMode,
   viewMode,
@@ -1931,26 +1821,19 @@ const {
   resolveCollectionAmount,
   isCompletedState,
 } = useActionViewCollectionMetricRuntime({
+  actionContract,
   listProfile,
   listColumnOptions,
 });
 
-const {
-  ledgerOverviewItems,
-  listSummaryItems,
-  kanbanTitleField,
-} = useActionViewContentDisplayRuntime({
-  strictProjectionContract,
-  mapProjectionMetricItems,
-  kanbanTitleFieldHint,
-  kanbanFields,
-});
+const kanbanTitleField = computed(() => resolveDeclaredKanbanTitleField(
+  kanbanTitleFieldHint.value,
+  kanbanFields.value,
+));
 const {
   advancedViewTitle,
   advancedViewHint,
 } = useActionViewAdvancedDisplayRuntime({
-  strictContractMode,
-  strictAdvancedViewContract,
   viewMode,
   pageText,
   resolveActionViewAdvancedTitle,
@@ -1960,8 +1843,6 @@ const {
   surfaceIntent,
 } = useActionViewSurfaceIntentRuntime({
   actionContract,
-  strictContractMode,
-  strictSurfaceContract,
   pageText,
   resolveActionViewSurfaceIntent,
 });
@@ -1995,7 +1876,6 @@ const pageIdentity = usePublishedPageIdentity(actionIdentityInput, { routeKey: (
     instanceRouteKey: instanceActivityRouteKey.value, currentRouteKey: currentActionActivityRouteKey() }),
   onTitle: (title) => session.updateActiveActivityTitle(title, route.fullPath), immediate: true });
 const pageTitle = computed(() => pageIdentity.value.title);
-const showSceneBlocksDebug = computed(() => isSceneBlocksDebugEnabled(route));
 function resolveContractActionCountForHud() {
   const contract = actionContract.value;
   if (!contract) return 0;
@@ -2115,7 +1995,6 @@ const {
   contractOverflowActionGroups,
 } = useActionViewActionPresentationRuntime({
   actionContract,
-  strictContractMode,
   toContractActionButton: (row, dedup) => applyActionViewV2ButtonStatus(
     toContractActionButton(row, dedup) as ContractActionButton | null,
     collectContractV2ButtonStatusById(actionContract.value),
@@ -2164,11 +2043,6 @@ const { vm } = useActionPageModel({
   focus: {
     surfaceIntent,
   },
-  strict: {
-    missingSummary: strictContractMissingSummary,
-    defaultsSummary: strictContractDefaultsSummary,
-    title: computed(() => t('strict_contract_missing_title', '配置缺口提示')),
-  },
   groupSummary: {
     items: groupSummaryItems,
   },
@@ -2177,8 +2051,6 @@ const { vm } = useActionPageModel({
     overflowGroups: contractOverflowActionGroups,
   },
   content: {
-    listSummaryItems,
-    kanbanOverviewItems: ledgerOverviewItems,
     advancedTitle: advancedViewTitle,
     advancedHint: advancedViewHint,
     advancedRows,
@@ -2835,7 +2707,6 @@ const {
     routeGroupByRaw: routeQueryMap.value.group_by,
     routeGroupClearedRaw: routeQueryMap.value.group_by_cleared,
     routeGroupValueRaw: routeQueryMap.value.group_value,
-    sceneReadyDefaultSortRaw: '',
     sceneDefaultSortRaw: '',
     currentSortRaw: sortValue.value,
     activeContractFilterKey: activeContractFilterKey.value,
@@ -3029,7 +2900,6 @@ const {
   buildLoadRequestInput,
 } = useActionViewLoadRequestInputRuntime({
   staticInput: () => ({
-    sceneReadyColumns: [],
     listProfile: listProfile.value,
     actionId: actionId.value,
     resolveEffectiveFilterDomainRaw,

@@ -240,8 +240,6 @@ export function resolveRenderableActionViewMode(
 
 export function resolveActionViewModeLabel(options: {
   mode: string;
-  strictContractMode: boolean;
-  strictLabelMap: Record<string, string>;
   pageText: (key: string, fallback: string) => string;
   contract?: ContractV2NormalizedStore | null;
 }): string {
@@ -249,8 +247,6 @@ export function resolveActionViewModeLabel(options: {
   if (normalized === 'tree' || normalized === 'kanban' || normalized === 'hierarchy') {
     return resolveActionCollectionPresentation(options.contract || null, normalized).label;
   }
-  const strictLabel = options.strictLabelMap[normalized];
-  if (options.strictContractMode && strictLabel) return strictLabel;
   if (normalized === 'pivot') return options.pageText('view_mode_pivot', '透视');
   if (normalized === 'graph') return options.pageText('view_mode_graph', '图表');
   if (normalized === 'calendar') return options.pageText('view_mode_calendar', '日历');
@@ -261,32 +257,28 @@ export function resolveActionViewModeLabel(options: {
 }
 
 export function resolveActionViewSurfaceIntent(options: {
-  strictContractMode: boolean;
-  strictSurfaceContract: Dict;
   contractSurfaceIntent: SurfaceIntentContract;
   pageText: (key: string, fallback: string) => string;
 }): SurfaceIntent {
-  const intentSource = options.strictContractMode
-    ? asDict(options.strictSurfaceContract.intent)
-    : asDict(options.contractSurfaceIntent);
+  const intentSource = asDict(options.contractSurfaceIntent);
   const primaryAction = asDict(intentSource.primary_action);
   const secondaryAction = asDict(intentSource.secondary_action);
   const actions = Array.isArray(intentSource.actions) ? (intentSource.actions as FocusNavAction[]) : [];
   const secondaryTarget = String(secondaryAction.target || '').trim();
 
   return {
-    title: String(intentSource.title || '').trim() || options.pageText('intent_title_default', '业务列表'),
-    summary: String(intentSource.summary || '').trim() || options.pageText('intent_summary_default', '请通过页面动作继续处理。'),
+    title: String(intentSource.title || '').trim(),
+    summary: String(intentSource.summary || '').trim(),
     actions,
-    emptyTitle: String(intentSource.empty_title || '').trim() || options.pageText('empty_title_default', '暂无可展示内容'),
+    emptyTitle: String(intentSource.empty_title || '').trim(),
     emptyHint: String(intentSource.empty_hint || '').trim() || options.pageText('empty_hint_default', ''),
     primaryAction: {
-      label: String(primaryAction.label || '').trim() || options.pageText('primary_action_default', '去我的工作'),
-      to: String(primaryAction.target || '/my-work'),
+      label: String(primaryAction.label || '').trim(),
+      to: String(primaryAction.target || '').trim(),
     },
     secondaryAction: Object.keys(secondaryAction).length && secondaryTarget
       ? {
-          label: String(secondaryAction.label || '').trim() || options.pageText('secondary_action_default', '进入场景'),
+          label: String(secondaryAction.label || '').trim(),
           to: secondaryTarget,
         }
       : undefined,

@@ -2726,8 +2726,11 @@
     },
     "listProfile": {
       "type": "object",
-      "additionalProperties": true,
+      "additionalProperties": false,
       "properties": {
+        "source": {
+          "type": "string"
+        },
         "columns": {
           "type": "array",
           "items": {
@@ -2735,11 +2738,86 @@
           },
           "uniqueItems": true
         },
+        "fact_columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true
+        },
+        "hidden_columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true
+        },
+        "cross_device_critical_columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true
+        },
+        "column_labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "primary_field": {
           "$ref": "#/$defs/id"
         },
         "row_primary": {
           "type": "string"
+        },
+        "row_secondary": {
+          "type": "string"
+        },
+        "show_row_number": {
+          "type": "boolean"
+        },
+        "status_field": {
+          "$ref": "#/$defs/id"
+        },
+        "metric_fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true
+        },
+        "preference_policy": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "batch_policy": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "selection_policy": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "grouping": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "column_policy": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "kanban_profile": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "collection_presentation": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "sourceAuthority": {
+          "type": "object",
+          "additionalProperties": true
         },
         "columnOccurrences": {
           "type": "array",
@@ -4055,6 +4133,33 @@
         }
       }
     },
+    "actionPresentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tier"
+      ],
+      "properties": {
+        "tier": {
+          "enum": [
+            "primary",
+            "secondary",
+            "overflow",
+            "configuration"
+          ]
+        },
+        "region": {
+          "type": "string"
+        },
+        "requires_reason": {
+          "type": "boolean"
+        },
+        "reason_input": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
     "actionRule": {
       "type": "object",
       "additionalProperties": false,
@@ -4306,7 +4411,7 @@
           "uniqueItems": true
         },
         "presentation": {
-          "type": "object"
+          "$ref": "#/$defs/actionPresentation"
         },
         "required_params": {
           "type": "array",

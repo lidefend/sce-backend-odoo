@@ -6,8 +6,6 @@ type Dict = Record<string, unknown>;
 
 type UseActionViewSurfaceIntentRuntimeOptions = {
   actionContract: Ref<ContractV2NormalizedStore | null>;
-  strictContractMode: Ref<boolean>;
-  strictSurfaceContract: Ref<Dict>;
   pageText: (key: string, fallback?: string) => string;
   resolveActionViewSurfaceIntent: (input: Dict) => unknown;
 };
@@ -24,8 +22,6 @@ export function useActionViewSurfaceIntentRuntime(options: UseActionViewSurfaceI
 
   const surfaceIntent = computed(() => {
     return options.resolveActionViewSurfaceIntent({
-      strictContractMode: options.strictContractMode.value,
-      strictSurfaceContract: options.strictSurfaceContract.value,
       contractSurfaceIntent: contractSurfaceIntent.value,
       pageText: options.pageText,
     });

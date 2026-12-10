@@ -368,6 +368,7 @@ export interface ContractV2ListProfile extends ContractV2Dictionary {
   primary_field?: string;
   row_primary?: string;
   columnOccurrences?: ContractV2ListColumnOccurrence[];
+  metric_fields?: string[];
 }
 
 export interface ContractV2Widget {
