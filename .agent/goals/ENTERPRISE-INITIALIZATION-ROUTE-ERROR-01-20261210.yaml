@@ -13,8 +13,9 @@ goal:
   objective: >-
     Determine why the authorized enterprise-initialization list entry reaches a
     generic operation error after a successful system.init and ui.contract.v2,
-    then repair the owning route or contract-consumption layer without changing
-    permissions or business data.
+    then repair the owning route or contract-consumption layer and publish the
+    complete native action execution semantics without changing permissions or
+    business data.
   why_here: >-
     The backend navigation and contract are delivered successfully. The
     remaining failure is in the frontend route transition or contract page
@@ -30,6 +31,9 @@ goal:
     - The failed browser state records its exact URL and error component identity.
     - The owning layer is identified from evidence rather than guessed.
     - The enterprise-initialization list opens from the real navigation for wutao.
+    - Its authorized native actions are enabled and open their declared targets.
+    - Recordless window and context-scoped server capabilities are distinguishable
+      from record execution.
     - Affected non-zero frontend and contract tests pass before deployment.
   exclusions:
     - Database migration or reseed

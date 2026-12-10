@@ -2825,6 +2825,10 @@ function decodeActionRule(
   const entitlementEvaluated = optionalBooleanField(raw, 'entitlementEvaluated', path, issues);
   const authorizationAllowed = optionalBooleanField(raw, 'authorizationAllowed', path, issues);
   const businessAvailable = optionalBooleanField(raw, 'businessAvailable', path, issues);
+  const executionScope = optionalString(raw, 'executionScope');
+  if (executionScope && !['record', 'recordset', 'navigation', 'context'].includes(executionScope)) {
+    issues.push({ path: `${path}.executionScope`, message: 'must be record, recordset, navigation, or context' });
+  }
   const selection = decodeActionSelection(raw.selection, `${path}.selection`, issues);
   const visibleProfiles = Object.prototype.hasOwnProperty.call(raw, 'visibleProfiles')
     ? decodeUniqueStringArray(raw.visibleProfiles, `${path}.visibleProfiles`, issues)
@@ -2842,7 +2846,7 @@ function decodeActionRule(
   if (reasonMessage && !optionalString(raw, 'reasonCode')) issues.push({ path: `${path}.reasonMessage`, message: 'requires its declared reasonCode' });
   return {
     ...(reasonMessage !== undefined ? { reasonMessage } : {}),
-    ...(optionalString(raw, 'executionScope') ? { executionScope: optionalString(raw, 'executionScope') } : {}),
+    ...(executionScope ? { executionScope } : {}),
     ...(selection ? { selection } : {}),
     actionId,
     ...(actionSemantics ? { actionSemantics } : {}),

@@ -28,7 +28,7 @@ export type FormActionExecutionPlan =
   | {
     kind: 'record_button';
     model: string;
-    recordId: number;
+    recordId: number | null;
     methodName: string;
     buttonType: 'object' | 'action' | 'server';
     authorityActionId: string;
@@ -79,6 +79,20 @@ export function buildFormActionExecutionPlan(params: {
   if (actionKey === 'cancel' && !action.methodName) {
     return { kind: 'cancel' };
   }
+  // The contract declares navigation execution and its resolved Scene target.
+  // The consumer opens exactly that target without deriving record semantics.
+  if (action.executionScope === 'navigation') {
+    if (!action.actionId || !action.entryTarget || !action.sceneKey) return { kind: 'unsupported' };
+    return {
+      kind: 'open_action',
+      actionId: action.actionId,
+      menuId: action.menuId || undefined,
+      target: action.target || undefined,
+      domainRaw: action.domainRaw || undefined,
+      ...(action.entryTarget ? { entryTarget: action.entryTarget } : {}),
+      ...(action.sceneKey ? { sceneKey: action.sceneKey } : {}),
+    };
+  }
   if (action.kind === 'open') {
     if (action.actionId) {
       return {
@@ -111,7 +125,11 @@ export function buildFormActionExecutionPlan(params: {
       refreshPolicy: action.refreshPolicy,
     };
   }
-  if ((action.kind === 'object' || action.kind === 'action' || action.kind === 'server') && action.methodName && params.recordId) {
+  if (
+    (action.kind === 'object' || action.kind === 'action' || action.kind === 'server')
+    && action.methodName
+    && (params.recordId || action.executionScope === 'context')
+  ) {
     return {
       kind: 'record_button',
       model: action.targetModel || params.modelName,

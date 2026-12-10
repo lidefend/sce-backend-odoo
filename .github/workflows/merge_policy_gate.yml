@@ -21,7 +21,7 @@ concurrency:
 jobs:
   classify:
     if: github.event.action != 'labeled' || github.event.label.name == 'ci:candidate'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       lane: ${{ steps.risk.outputs.lane }}
       head: ${{ steps.identity.outputs.head }}
@@ -54,7 +54,7 @@ jobs:
   fast:
     needs: classify
     if: needs.classify.outputs.lane == 'FAST'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -75,7 +75,7 @@ jobs:
   wait_for_fact_checks:
     needs: classify
     if: needs.classify.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
       GH_TOKEN: ${{ github.token }}
@@ -179,7 +179,7 @@ jobs:
     name: merge_policy_gate
     needs: [classify, fast, wait_for_fact_checks]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

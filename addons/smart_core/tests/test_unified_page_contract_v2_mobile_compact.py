@@ -7,6 +7,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from copy import deepcopy
 from pathlib import Path
+from unittest import mock
 
 
 CORE_DIR = Path(__file__).resolve().parents[1] / "core"
@@ -3893,6 +3894,182 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
 
         identities = [row["backendIdentity"] for row in contract["actionContract"]["actionRuleList"]]
         self.assertEqual(identities, ["button:object:action_native"])
+
+    def test_native_navigation_action_publishes_its_resolved_scene_target(self):
+        class Action:
+            id = 965
+            _name = "ir.actions.act_window"
+            res_model = "res.company"
+            view_mode = "tree,form"
+
+            def exists(self):
+                return self
+
+        class ActionModel:
+            def sudo(self):
+                return self
+
+            def browse(self, action_id):
+                return Action() if action_id == 965 else None
+
+        class Env:
+            def __getitem__(self, model_name):
+                if model_name == "ir.actions.act_window":
+                    return ActionModel()
+                if model_name == "res.company":
+                    return type("CompanyModel", (), {"_fields": {}})()
+                raise AssertionError(model_name)
+
+            def ref(self, _xmlid, raise_if_not_found=False):
+                del raise_if_not_found
+                return None
+
+        source = {
+            "model": "res.company",
+            "view_type": "form",
+            "fields": {},
+            "views": {"form": {"layout": [{"type": "sheet", "children": [{
+                "type": "button",
+                "name": "965",
+                "action": {
+                    "name": "965",
+                    "label": "企业信息",
+                    "kind": "open",
+                    "intent": "open",
+                    "native_identity": {
+                        "authoritative": True,
+                        "canonical_region": "layout",
+                        "projection_region": "layout",
+                        "native_locator": "/form[1]/sheet[1]/group[1]/button[1]",
+                        "occurrence_index": 1,
+                        "name": "965",
+                        "type": "action",
+                    },
+                    "payload": {
+                        "ref": "965",
+                        "type": "action",
+                        "groups_xmlids": [],
+                    },
+                },
+            }]}]}},
+            "record": {},
+        }
+        with mock.patch.object(assembler, "resolve_scene_key", return_value="enterprise.company"):
+            contract = assembler.assemble_unified_page_contract_v2(
+                source,
+                source_type="ui.contract",
+                client_type="web_pc",
+                request_id="test.native.navigation.target",
+                node_actor_env=Env(),
+            )
+        rule = contract["actionContract"]["actionRuleList"][0]
+        self.assertEqual(rule["executionScope"], "navigation")
+        self.assertEqual(rule["target"]["action_id"], 965)
+        self.assertEqual(rule["target"]["model"], "res.company")
+        self.assertEqual(rule["target"]["view_modes"], ["tree", "form"])
+        self.assertEqual(
+            rule["target"]["entry_target"],
+            {
+                "type": "scene",
+                "scene_key": "enterprise.company",
+                "route": "/s/enterprise.company",
+                "compatibility_refs": {
+                    "action_id": 965,
+                    "model": "res.company",
+                    "view_modes": ["tree", "form"],
+                },
+            },
+        )
+
+    def test_native_server_action_button_publishes_context_execution_identity(self):
+        class ServerAction:
+            id = 7
+            _name = "ir.actions.server"
+
+            def exists(self):
+                return self
+
+            def get_external_id(self):
+                return {7: "x_product.action_native_server"}
+
+        class EmptyActionModel:
+            def sudo(self):
+                return self
+
+            def browse(self, action_id):
+                del action_id
+                return type("MissingAction", (), {"exists": lambda self: False})()
+
+        class ServerActionModel:
+            def sudo(self):
+                return self
+
+            def browse(self, action_id):
+                return ServerAction() if action_id == 7 else None
+
+        class Env:
+            def __getitem__(self, model_name):
+                if model_name == "ir.actions.act_window":
+                    return EmptyActionModel()
+                if model_name == "ir.actions.server":
+                    return ServerActionModel()
+                if model_name == "x.document":
+                    return type("DocumentModel", (), {"_fields": {}})()
+                raise AssertionError(model_name)
+
+            def ref(self, _xmlid, raise_if_not_found=False):
+                del raise_if_not_found
+                return None
+
+        contract = assembler.assemble_unified_page_contract_v2(
+            {
+                "model": "x.document",
+                "view_type": "form",
+                "fields": {},
+                "views": {"form": {"layout": [{"type": "sheet", "children": [{
+                    "type": "button",
+                    "name": "7",
+                    "action": {
+                        "name": "7",
+                        "label": "服务端动作",
+                        "kind": "open",
+                        "intent": "open",
+                        "native_identity": {
+                            "authoritative": True,
+                            "canonical_region": "layout",
+                            "projection_region": "layout",
+                            "native_locator": "/form[1]/sheet[1]/group[1]/button[1]",
+                            "occurrence_index": 1,
+                            "name": "7",
+                            "type": "action",
+                        },
+                        "payload": {
+                            "ref": "7",
+                            "type": "action",
+                            "groups_xmlids": [],
+                        },
+                    },
+                }]}]}},
+                "record": {},
+            },
+            source_type="ui.contract",
+            client_type="web_pc",
+            request_id="test.native.server.action",
+            node_actor_env=Env(),
+        )
+        rule = contract["actionContract"]["actionRuleList"][0]
+        self.assertEqual(rule["executionScope"], "context")
+        self.assertEqual(rule["intent"], "execute_button")
+        self.assertEqual(
+            rule["button"],
+            {
+                "name": "7",
+                "type": "server_action",
+                "server_action_id": 7,
+                "xml_id": "x_product.action_native_server",
+            },
+        )
+        self.assertEqual(rule["target"], {})
 
     def test_final_layout_modifier_hydration_hides_native_ancestor_from_record(self):
         contract = {

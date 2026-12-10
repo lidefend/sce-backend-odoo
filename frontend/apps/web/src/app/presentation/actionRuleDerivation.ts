@@ -30,6 +30,7 @@ export type ActionRuleExecutionShape = {
 export function resolveActionExecutionShape(row: Record<string, unknown>): ActionRuleExecutionShape {
   const sourceWidgetId = text(row.sourceWidgetId || row.source_widget_id);
   const targetScope = text(row.targetScope || row.target_scope).toLowerCase();
+  const declaredExecutionScope = text(row.executionScope || row.execution_scope).toLowerCase();
   const target = parseMaybeJsonRecord(row.target);
   const button = parseMaybeJsonRecord(row.button);
   const clientMode = text(target.mode || target.client_mode);
@@ -73,10 +74,16 @@ export function resolveActionExecutionShape(row: Record<string, unknown>): Actio
     effectiveKind,
     methodName: buttonName,
     buttonType,
-    // A declared record action cannot run against a record that does not exist
-    // yet; the platform persists the draft first and only then executes it.
-    requiresPersistedRecord: ['object', 'server', 'action', 'mutation'].includes(effectiveKind)
-      || ['row', 'smart'].includes(level),
+    // The contract declares whether a native action operates on a record or is
+    // pure navigation. A navigation action already carries its resolved Scene
+    // target and must not be disabled by the source form's draft state.
+    requiresPersistedRecord: ['navigation', 'context'].includes(declaredExecutionScope)
+      ? false
+      : ['record', 'recordset'].includes(declaredExecutionScope)
+        && ['object', 'server', 'action', 'mutation'].includes(effectiveKind)
+        ? true
+        : ['object', 'server', 'mutation'].includes(effectiveKind)
+          || ['row', 'smart'].includes(level),
   };
 }
 

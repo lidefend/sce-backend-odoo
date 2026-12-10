@@ -16,7 +16,12 @@ import { resolveActionExecutionShape, resolveStateDerivedStatus } from '../../ap
 import type { ActionRuleExecutionShape } from '../../app/presentation/actionRuleDerivation';
 import type { ContractV2ActionRule, ContractV2Dictionary } from '../../app/contracts/v2/types';
 
-export type AuthorizedWindowActionTarget = { actionId: number; menuId: number };
+export type AuthorizedWindowActionTarget = {
+  actionId: number;
+  menuId: number;
+  sceneKey?: string;
+  entryTarget?: Record<string, unknown>;
+};
 
 export function resolveContractActionForNativeOccurrence(
   actions: ContractAction[],
@@ -61,8 +66,29 @@ export function resolveAuthorizedWindowActionTarget(
   });
   const pairs = new Map<string, AuthorizedWindowActionTarget>();
   candidates.forEach((entry) => {
-    const pair = { actionId: toPositiveInt(entry.action_id) as number, menuId: toPositiveInt(entry.menu_id) || 0 };
-    pairs.set(`${pair.menuId}:${pair.actionId}`, pair);
+    const actionId = toPositiveInt(entry.action_id);
+    const menuId = toPositiveInt(entry.menu_id) || 0;
+    const pairKey = `${menuId}:${actionId}`;
+    const existing = pairs.get(pairKey);
+    if (existing) return;
+    const declaredEntryTarget = entry.entry_target && typeof entry.entry_target === 'object'
+      && !Array.isArray(entry.entry_target)
+      ? entry.entry_target
+      : {};
+    const entryTargetScene = String(declaredEntryTarget.scene_key || declaredEntryTarget.sceneKey || '').trim();
+    const sceneKey = entryTargetScene || String(entry.scene_key || '').trim();
+    pairs.set(pairKey, {
+      actionId,
+      menuId,
+      ...(sceneKey
+        ? {
+          sceneKey,
+          entryTarget: Object.keys(declaredEntryTarget).length
+            ? declaredEntryTarget
+            : { type: 'scene', scene_key: sceneKey },
+        }
+        : {}),
+    });
   });
   return pairs.size === 1 ? [...pairs.values()][0] : null;
 }
@@ -106,6 +132,7 @@ export function buildContractFormActions(params: {
         actionSemantics: row.actionSemantics,
         label: String(row.label || key).trim() || key,
         kind: shape.kind,
+        executionScope: String(row.executionScope || row.execution_scope || '').trim(),
         executionShape: shape,
         intent: String(row.intent || '').trim(),
         level: shape.level,
@@ -206,7 +233,9 @@ export function buildContractFormActions(params: {
     const authorizedWindowTarget = effectiveKind === 'open' && hasWindowActionSelector && params.resolveActionReference
       ? params.resolveActionReference({ actionId: requestedActionId, actionReference, menuId: requestedMenuId })
       : null;
-    const requiresAuthorizedResolution = Boolean(params.resolveActionReference && hasWindowActionSelector);
+    const requiresAuthorizedResolution = Boolean(
+      params.resolveActionReference && hasWindowActionSelector && effectiveKind === 'open',
+    );
     const actionId = authorizedWindowTarget?.actionId ?? (requiresAuthorizedResolution ? null : requestedActionId);
     const menuId = authorizedWindowTarget?.menuId ?? (requiresAuthorizedResolution ? null : requestedMenuId);
     const openUrl = String(payload.url || row.url || '').trim();
@@ -276,13 +305,23 @@ export function buildContractFormActions(params: {
         && status.disabled !== true
       );
     const requiresSavedRecord = needRecord && !params.recordId;
+    const executionScope = String(row.executionScope || row.execution_scope || '').trim().toLowerCase();
+    // Navigation is wholly declared by the contract: execution scope plus the
+    // resolved Scene target. Missing target expression stays visible but fails
+    // closed; the consumer never matches the action reference itself.
+    const navigationTargetMissing = executionScope === 'navigation'
+      && (
+        String(declaredEntryTarget.type || '').trim() !== 'scene'
+        || !String(declaredEntryTarget.scene_key || declaredEntryTarget.sceneKey || '').trim()
+      );
     const enabled = authorizationAllowed
       && declaredDenial === ''
       && contractAllowed
       && contractEnabled
       && !contractDisabled
       && status.disabled !== true
-      && !requiresSavedRecord;
+      && !requiresSavedRecord
+      && !navigationTargetMissing;
     out.push({
       key,
       authorityActionId,
@@ -290,6 +329,7 @@ export function buildContractFormActions(params: {
       nativeIdentity: parseMaybeJsonRecord(row.nativeIdentity || row.native_identity),
       label: normalizeActionLabel(row.label, key),
       kind: effectiveKind,
+      executionScope,
       level,
       selection,
       actionId,
@@ -305,11 +345,12 @@ export function buildContractFormActions(params: {
         : String(row.target_model || row.model || params.model || '').trim(),
       context: parseMaybeJsonRecord(payload.context_raw),
       domainRaw: String(payload.domain_raw || '').trim(),
-      entryTarget: Object.keys(declaredEntryTarget).length ? declaredEntryTarget : undefined,
+      entryTarget: Object.keys(declaredEntryTarget).length ? declaredEntryTarget : authorizedWindowTarget?.entryTarget,
       sceneKey: String(
         targetRaw.scene_key
         || targetRaw.sceneKey
         || declaredEntryTarget.scene_key
+        || authorizedWindowTarget?.sceneKey
         || row.scene_key
         || '',
       ).trim() || undefined,
@@ -329,6 +370,8 @@ export function buildContractFormActions(params: {
         ? status.reasonMessage || status.reasonCode || 'disabled_by_status_contract'
         : needRecord && !params.recordId
           ? 'requires record id'
+          : navigationTargetMissing
+            ? 'navigation target unresolved'
           : declaredDenial
             ? String(row.reasonMessage || row.reasonCode || declaredDenial)
             : contractAllowed

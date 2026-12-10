@@ -459,7 +459,7 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
 
         result = handler._run_server_action({"server_action_id": 7}, model="x.model", res_ids=[1])
 
-        self.assertTrue(result["ok"])
+        self.assertTrue(result["ok"], result)
         self.assertEqual(action.run_calls, 1)
 
     def test_handle_server_action_name_collision_runs_only_server_action(self):
@@ -529,6 +529,47 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
         self.assertEqual(recordset.method_calls, 0)
         self.assertEqual(action.run_calls, 0)
         self.assertEqual(result["data"]["result"]["reason_code"], "DRY_RUN")
+
+    def test_context_scoped_server_action_runs_without_a_source_record(self):
+        module = _load_handler()
+        action = _Action("x.model")
+        recordset = _Recordset()
+        button_model = _ButtonModel(recordset)
+        env = _Env({
+            "x.model": button_model,
+            "ir.actions.server": _ActionModel(action),
+        })
+        handler = module.ExecuteButtonHandler(
+            env=env,
+            payload={
+                "params": {
+                    "model": "x.model",
+                    "button": _authority_button(
+                        method="shared_action",
+                        button_type="server",
+                        execution_scope="context",
+                    ),
+                },
+                "meta": {"action_id": 41, "menu_id": 51},
+            },
+            context={"trace_id": "trace"},
+        )
+        handler._load_current_action_contract = lambda **kwargs: (
+            _authorized_contract(
+                method="shared_action",
+                button_type="server",
+                execution_scope="context",
+            )
+            if kwargs.get("record_id") == 0
+            else self.fail("recordless server action must load a recordless contract")
+        )
+
+        result = handler.handle()
+
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(action.run_calls, 1)
+        self.assertEqual(recordset.method_calls, 0)
+        self.assertEqual(button_model.access_modes, ["write"])
 
     def test_handle_object_action_name_collision_runs_only_model_method(self):
         module = _load_handler()

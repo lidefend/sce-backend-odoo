@@ -23,6 +23,7 @@ export type ContractAction = {
   nativeIdentity?: Record<string, unknown>;
   label: string;
   kind: string;
+  executionScope?: string;
   level: string;
   selection: 'none' | 'single' | 'multi';
   actionId: number | null;

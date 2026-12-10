@@ -160,7 +160,8 @@ export function useFormActionRuntime(params: {
       }
     }
     if (plan.kind === 'record_button') {
-      if (!await params.ensureSavedBeforeRecordAction() || (owner && !owner.owns())) return;
+      if (plan.recordId !== null
+        && (!await params.ensureSavedBeforeRecordAction() || (owner && !owner.owns()))) return;
       const actionParams = await params.collectActionParams(action);
       if (actionParams === null || (owner && !owner.owns())) return;
       const actionIdentity = activityIdentity(action);
@@ -168,10 +169,11 @@ export function useFormActionRuntime(params: {
       try {
         const response = await executeRecordButton({
           model: plan.model,
-          res_id: plan.recordId,
+          res_id: plan.recordId ?? [],
           button: {
             name: plan.methodName,
             type: plan.buttonType,
+            execution_scope: action.executionScope,
             action_id: plan.authorityActionId,
             backend_identity: plan.backendIdentity,
             source_widget_id: plan.sourceWidgetId,
