@@ -93,3 +93,7 @@ Additional local evidence:
   fact closure ORM gate reported one non-zero test.
 - `verify.unified_page_contract.v2.assembler`: PASS after bumping the assembled
   cache version to `v214` and re-pinning its 63-test input fingerprint.
+- The exact-head PR run exposed an environment defect: GitHub's
+  `ubuntu-latest` had advanced to 26.04, while the pinned Playwright release does
+  not support that image. The release lane is now pinned to GitHub-hosted
+  `ubuntu-24.04`, with workflow security and delivery-hardening guards updated.

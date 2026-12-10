@@ -380,7 +380,7 @@ require(
 )
 workflow = require(
     ".github/workflows/frontend_release_gate.yml",
-    "runs-on: ubuntu-latest",
+    "runs-on: ubuntu-24.04",
     "PERFORMANCE_CONTROL_SHA:",
     "PERFORMANCE_CONTROL_REPORT:",
     "PERFORMANCE_SESSION_ID:",

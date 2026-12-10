@@ -61,7 +61,7 @@ def scan(root: Path) -> list[Finding]:
         if re.search(r"(?m)^\s+[a-z_-]+:\s*write\s*$", lowered):
             findings.add(Finding("GA002", relative, "WRITE_TOKEN_PERMISSION"))
         for runner in re.findall(r"(?m)^\s*runs-on:\s*(.+)$", text):
-            if runner.strip() != 'ubuntu-latest':
+            if runner.strip() not in {"ubuntu-latest", "ubuntu-24.04"}:
                 findings.add(Finding("GA021", relative, "CI_RUNNER_NOT_GITHUB_HOSTED"))
         if "pull_request_target:" in text:
             findings.add(Finding("GA003", relative, "PULL_REQUEST_TARGET_FORBIDDEN"))

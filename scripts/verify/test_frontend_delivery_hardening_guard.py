@@ -72,7 +72,7 @@ class ReleaseHardeningRouteContractTest(unittest.TestCase):
         workflow = (
             ROOT / ".github/workflows/frontend_release_gate.yml"
         ).read_text(encoding="utf-8")
-        self.assertIn("runs-on: ubuntu-latest", workflow)
+        self.assertIn("runs-on: ubuntu-24.04", workflow)
         self.assertNotIn("self-hosted", workflow)
         self.assertNotIn('"huawei"', workflow)
         self.assertIn("PERFORMANCE_CONTROL_SHA:", workflow)
