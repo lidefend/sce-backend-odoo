@@ -370,6 +370,17 @@ class FormStructureSurfaceBoundariesTest(unittest.TestCase):
     def setUp(self):
         self.module = _load_handler()
 
+    def test_timeline_scopes_only_include_backed_attachment_capability(self):
+        handler = self.module.UiContractV2Handler
+        self.assertEqual(
+            handler._collaboration_timeline_scopes(attachment_enabled=False),
+            ["activity", "todo", "audit"],
+        )
+        self.assertEqual(
+            handler._collaboration_timeline_scopes(attachment_enabled=True),
+            ["activity", "todo", "attachments", "audit"],
+        )
+
     def test_capability_alone_declares_no_region(self):
         handler = self.module.UiContractV2Handler(env={}, su_env={})
         self.assertEqual(

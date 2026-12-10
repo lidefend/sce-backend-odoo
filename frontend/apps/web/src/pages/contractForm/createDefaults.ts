@@ -76,9 +76,9 @@ export function resolveCreateDefaultGetRequest(params: {
     .map((name) => String(name || '').trim())
     .filter((name) => name && allowedFields.has(name)))]
     .sort();
-  if (!fields.length) {
-    throw new Error('create contract primary data source has no applicable fields');
-  }
+  // Action-only forms may legitimately have no value-bearing fields. The
+  // source is still validated, but there is no default_get surface to load.
+  if (!fields.length) return null;
   const context = sourceParams.context;
   if (context !== undefined && (!context || typeof context !== 'object' || Array.isArray(context))) {
     throw new Error('create contract primary data source context must be an object');

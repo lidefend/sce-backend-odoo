@@ -40,8 +40,9 @@ class GitHubActionsSecurityGuardTests(unittest.TestCase):
             for runner in ('[self-hosted, huawei, ubuntu22]', '${{ inputs.runner }}'):
                 self.write(root, 'fixture.yml', 'permissions:\n  contents: read\njobs:\n  check:\n    runs-on: ' + runner + '\n')
                 self.assertIn('CI_RUNNER_NOT_GITHUB_HOSTED', {x.classification for x in guard.scan(root)})
-            self.write(root, 'fixture.yml', 'permissions:\n  contents: read\njobs:\n  check:\n    runs-on: ubuntu-latest\n')
-            self.assertEqual(guard.scan(root), [])
+            for runner in ("ubuntu-latest", "ubuntu-24.04"):
+                self.write(root, 'fixture.yml', 'permissions:\n  contents: read\njobs:\n  check:\n    runs-on: ' + runner + '\n')
+                self.assertEqual(guard.scan(root), [])
 
     def test_safe_public_guard_passes(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

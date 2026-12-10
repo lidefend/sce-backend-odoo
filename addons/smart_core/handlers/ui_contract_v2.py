@@ -107,7 +107,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v213"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v214"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -3709,7 +3709,9 @@ class UiContractV2Handler(BaseIntentHandler):
             "intent": "chatter.timeline",
             "include_audit": True,
             "page_size": 40,
-            "scopes": ["activity", "todo", "attachments", "audit"],
+            "scopes": self._collaboration_timeline_scopes(
+                attachment_enabled=attachment_enabled,
+            ),
             "default_scope": "activity",
         }
         collaboration["events"] = {
@@ -3730,6 +3732,15 @@ class UiContractV2Handler(BaseIntentHandler):
             "runtime_carrier": "ui.contract.v2.collaboration",
         }
         source_contract["collaboration"] = collaboration
+
+    @staticmethod
+    def _collaboration_timeline_scopes(*, attachment_enabled: bool) -> list[str]:
+        """Publish only collaboration scopes backed by their contracts."""
+        scopes = ["activity", "todo"]
+        if attachment_enabled:
+            scopes.append("attachments")
+        scopes.append("audit")
+        return scopes
 
     def _inject_standard_submit_header_button(self, source_contract: dict[str, Any], *, model: str, view_type: str, render_profile: str = "", record_id: Any = None) -> None:
         try:
