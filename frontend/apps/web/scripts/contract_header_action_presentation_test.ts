@@ -614,6 +614,76 @@ assert.deepEqual(governedWindowRoute, {
   query: {},
 }, 'window action navigation uses the authorized target Scene');
 
+const declaredDraftSave = buildFormActionExecutionPlan({
+  action: {
+    key: 'leave-for-cross-device-resume',
+    label: '保存草稿',
+    kind: 'action',
+    executionScope: 'record',
+    enabled: true,
+    actionSemantics: {
+      kind: 'persistence',
+      purpose: 'save_draft',
+      executor: 'record.save',
+      origin: 'platform_form_action',
+    },
+  } as never,
+  modelName: 'sample.record',
+  recordId: null,
+});
+assert.equal(declaredDraftSave.kind, 'save', 'record.save semantics, not the business key, define draft persistence');
+
+const directSubmitWithLegacyDraftKey = buildFormActionExecutionPlan({
+  action: {
+    key: 'save_draft',
+    label: '提交',
+    kind: 'object',
+    executionScope: 'record',
+    methodName: 'action_submit',
+    targetModel: 'sample.record',
+    authorityActionId: 'action.sample_submit',
+    backendIdentity: 'native_button:object:action_submit',
+    sourceWidgetId: 'page.header',
+    enabled: true,
+    actionSemantics: {
+      kind: 'business',
+      purpose: 'submit',
+      executor: 'contract.action',
+      origin: 'workflow.contract.service',
+    },
+  } as never,
+  modelName: 'sample.record',
+  recordId: 17,
+});
+assert.equal(directSubmitWithLegacyDraftKey.kind, 'record_button');
+assert.equal(directSubmitWithLegacyDraftKey.methodName, 'action_submit');
+assert.equal(
+  buildFormActionExecutionPlan({
+    action: {
+      key: 'submit_intake',
+      label: '提交',
+      kind: 'object',
+      executionScope: 'record',
+      methodName: 'action_submit',
+      targetModel: 'sample.record',
+      authorityActionId: 'action.sample_submit',
+      backendIdentity: 'native_button:object:action_submit',
+      sourceWidgetId: 'page.header',
+      enabled: true,
+      actionSemantics: {
+        kind: 'business',
+        purpose: 'submit',
+        executor: 'contract.action',
+        origin: 'workflow.contract.service',
+      },
+    } as never,
+    modelName: 'sample.record',
+    recordId: 17,
+  }).kind,
+  'record_button',
+  'submission remains direct and is not converted into a draft save by a legacy key',
+);
+
 const recordlessNativeActionSnapshot = decodeSnapshotWithActions([{
   ...rule('enterprise-info', 'page.root', 'page', {
     actionId: 'action.id.965',

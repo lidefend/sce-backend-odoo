@@ -110,6 +110,7 @@
     "fix/collaboration-timeline-scope-20261129": ".agent/runs/COLLABORATION-TIMELINE-SCOPE-20261129/run.json",
     "fix/contract-consumer-evidence-20261125": ".agent/runs/CONTRACT-CONSUMER-EVIDENCE-20261125/run.json",
     "fix/contract-governance-reduction-01-20261208": ".agent/runs/CONTRACT-REDUCTION-01-20261208/run.json",
+    "fix/contract-page-admission-single-authority-20261210": ".agent/runs/CONTRACT-PAGE-ADMISSION-SINGLE-AUTHORITY-01-20261210/run.json",
     "fix/contract-polymorphic-reference-01-20261127": ".agent/runs/CONTRACT-POLYMORPHIC-REFERENCE-01/run.json",
     "fix/daily-acceptance-demo-profile-20261019": ".agent/runs/ACCEPTANCE-EVIDENCE-LAYER-REUSE-20261019/run.json",
     "fix/daily-entry-cookie-session-scope-20261019": ".agent/runs/DAILY-ENTRY-COOKIE-SESSION-SCOPE-20261019/run.json",
