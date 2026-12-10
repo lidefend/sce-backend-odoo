@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: PLATFORM-ADMIN-GOVERNANCE-01
   title: 平台管理员职责与系统维护权限全量只读审计
-  status: pending_merge_decision
+  status: completed
   kind: read_only_governance_audit
   formal_product_layer: P0
   supporting_layers:
@@ -53,8 +53,10 @@ goal:
     permission or deployment rollback is involved.
   completion:
     audit: completed
-    architecture_review: pending_owner
+    architecture_review: approved
     remediation: not_authorized
-    mainline_integration: not_requested
+    mainline_integration: completed
+    merge_pr: 1200
+    merge_commit: 967618442bda0cc2bfb6fefb102c14fb225742b6
     deployment: not_applicable
     user_acceptance: not_applicable

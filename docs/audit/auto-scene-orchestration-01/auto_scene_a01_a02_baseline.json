@@ -1,0 +1,307 @@
+{
+  "schema": "auto_scene_orchestration.a01_a02_baseline.v1",
+  "baseline": {
+    "source": "origin/main",
+    "sha": "967618442bda0cc2bfb6fefb102c14fb225742b6",
+    "observed_at": "2026-12-10",
+    "mode": "read_only_source_analysis"
+  },
+  "scope": {
+    "A01": "native atomic capability discovery",
+    "A02": "business relation graph and evidence rules",
+    "excluded": [
+      "scene publication",
+      "Contract V2 payload changes",
+      "database writes",
+      "ACL or record-rule changes",
+      "restoration of removed Composite page generation"
+    ]
+  },
+  "implementation_status": {
+    "A01": "completed_pure_graph",
+    "A02": "completed_pure_graph",
+    "runtime_collector": "pending",
+    "A03": "pending",
+    "A04": "pending",
+    "A05": "pending",
+    "A06": "pending"
+  },
+  "current_fact_sources": [
+    {
+      "key": "installed_odoo_registry",
+      "authority": "runtime installed facts",
+      "facts": [
+        "models",
+        "fields",
+        "relational fields and inverse metadata",
+        "window/server/client/url/report actions",
+        "views",
+        "menus",
+        "ACL",
+        "record rules"
+      ],
+      "usage": "A01 primary source when a current database identity is bound"
+    },
+    {
+      "key": "product_menu_source",
+      "authority": "maintained Odoo XML product-entry facts",
+      "path": "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+      "projection": "addons/smart_construction_core/services/product_menu_source.py",
+      "current_counts": {
+        "centers": 11,
+        "level_two_entries": 97
+      },
+      "usage": "product-entry identity and product organization; not a business-data authority"
+    },
+    {
+      "key": "scene_shell_identity",
+      "authority": "stable native Scene identity",
+      "paths": [
+        "addons/smart_core/delivery/scene_identity.py",
+        "addons/smart_core/delivery/scene_shell_compiler.py"
+      ],
+      "usage": "wrap actionable native entries without owning menu/action/view facts"
+    },
+    {
+      "key": "contract_v2_native_projection",
+      "authority": "formal delivery contract",
+      "paths": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py"
+      ],
+      "usage": "consume discovered atomic facts and compile the final deliverable contract"
+    },
+    {
+      "key": "scene_provider_registry",
+      "authority": "scene content provider locator",
+      "path": "addons/smart_scene/core/scene_provider_registry.py",
+      "usage": "resolve explicitly registered scene content providers only; no general capability discovery"
+    },
+    {
+      "key": "native_scene_evidence",
+      "authority": "historical read-only inventory",
+      "path": "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json",
+      "source_revision": "cb769bd0e7004ab8cff9b3d533ce02987d923f35",
+      "current_head_proof": false,
+      "observed_counts": {
+        "menus": 720,
+        "missing_scenario_action_menus": 475,
+        "explicit_exemption_menus": 1
+      }
+    }
+  ],
+  "static_mapping_liabilities": [
+    {
+      "key": "CAPABILITY_ENTRY_SCENE_MAP",
+      "path": "addons/smart_construction_scene/services/capability_scene_targets.py",
+      "entry_count": 52,
+      "problem": "capability-to-scene pairs are maintained independently of native action/view facts",
+      "target_disposition": "derive or retire after evidence-based validation; do not add entries"
+    },
+    {
+      "key": "CAPABILITY_ENTRY_NATIVE_TARGETS",
+      "path": "addons/smart_construction_scene/services/capability_scene_targets.py",
+      "entry_count": 41,
+      "problem": "menu/action targets duplicate facts already present in product-menu and installed native registries",
+      "target_disposition": "replace with exact XMLID resolution plus uniqueness checks"
+    },
+    {
+      "key": "EXECUTION_SOURCE_SCENE_MAP",
+      "path": "addons/smart_construction_scene/services/capability_scene_targets.py",
+      "entry_count": 3,
+      "problem": "model-to-scene targets are static and unknown models silently fall back to projects.list",
+      "reason_code": "EXECUTION_SOURCE_DEFAULT_SILENT",
+      "target_disposition": "derive from canonical scene target claims; fail closed when no unique claim exists"
+    }
+  ],
+  "a01_discovery_contract": {
+    "candidate_families": [
+      "navigation_container",
+      "window_action",
+      "object_button",
+      "window_action_button",
+      "server_action",
+      "client_action",
+      "url_action",
+      "report_action",
+      "wizard",
+      "search",
+      "import_export_batch",
+      "collaboration_attachment",
+      "projection_read",
+      "operational_automation"
+    ],
+    "required_capability_envelope": [
+      "stable_capability_key",
+      "native_family",
+      "module",
+      "model",
+      "action_ref",
+      "menu_ref",
+      "view_refs",
+      "field_refs",
+      "permission_summary",
+      "execution_contract_ref",
+      "presentation_contract_ref",
+      "readback_contract_ref",
+      "evidence_refs",
+      "maturity",
+      "reason_codes"
+    ],
+    "identity_precedence": [
+      "exact action XMLID",
+      "exact menu XMLID plus exact action XMLID",
+      "exact scene-entry target already declared by product_menu_source",
+      "runtime menu/action ID only when the same request resolves one unambiguous XMLID",
+      "unique model plus view-mode claim",
+      "fail closed"
+    ],
+    "forbidden_inference": [
+      "translated labels",
+      "model-name prefixes",
+      "frontend route names",
+      "duplicate static mapping tables",
+      "arbitrary database IDs without stable XMLID validation",
+      "default scene fallback"
+    ],
+    "reason_codes": [
+      "NATIVE_IDENTITY_INCOMPLETE",
+      "ACTION_NOT_FOUND",
+      "ACTION_TYPE_UNSUPPORTED",
+      "MENU_ACTION_MISMATCH",
+      "MODEL_NOT_FOUND",
+      "VIEW_NOT_FOUND",
+      "AMBIGUOUS_NATIVE_IDENTITY",
+      "AMBIGUOUS_SCENE_CLAIM",
+      "NO_PROVABLE_SCENE_CLAIM",
+      "UNSUPPORTED_EXECUTION_FAMILY",
+      "EVIDENCE_MISSING"
+    ]
+  },
+  "a02_relation_graph": {
+    "nodes": [
+      "module",
+      "model",
+      "field",
+      "action",
+      "view",
+      "menu",
+      "scene"
+    ],
+    "edges": [
+      {
+        "type": "model_has_field",
+        "source": "model",
+        "target": "field",
+        "proof": "installed field metadata"
+      },
+      {
+        "type": "field_targets_model",
+        "source": "field",
+        "target": "model",
+        "proof": "comodel_name on a relational field"
+      },
+      {
+        "type": "field_has_inverse",
+        "source": "field",
+        "target": "field",
+        "proof": "inverse_name resolved on the target model"
+      },
+      {
+        "type": "action_targets_model",
+        "source": "action",
+        "target": "model",
+        "proof": "action res_model or model-specific execution facts"
+      },
+      {
+        "type": "action_uses_view",
+        "source": "action",
+        "target": "view",
+        "proof": "action view IDs or resolved embedded view types"
+      },
+      {
+        "type": "menu_opens_action",
+        "source": "menu",
+        "target": "action",
+        "proof": "menu action reference"
+      },
+      {
+        "type": "scene_claims_native_target",
+        "source": "scene",
+        "target": "action_or_menu",
+        "proof": "canonical scene target declaration"
+      },
+      {
+        "type": "scene_uses_model",
+        "source": "scene",
+        "target": "model",
+        "proof": "resolved target model"
+      }
+    ],
+    "relation_strength": {
+      "strong": [
+        "many2one",
+        "one2many_with_resolved_inverse",
+        "explicit _inherits"
+      ],
+      "medium": [
+        "many2many_with_declared_relation"
+      ],
+      "weak": [
+        "reference",
+        "many2one_reference",
+        "comodel resolved only from translated label"
+      ]
+    },
+    "composition_rules": [
+      "A relation must cite the source model, field, target model and native metadata.",
+      "Only strong and medium edges can connect atomic scenes in the initial phase.",
+      "Weak edges may be retained as diagnostics but cannot create a composite scene.",
+      "A shared model alone is insufficient if multiple competing scenes claim the same target.",
+      "Scene ownership must be canonical and unique; aliases never claim identity.",
+      "A composite candidate must retain the native actions/views of every atomic member.",
+      "Permission/company/record-rule verdicts are consumed separately and never inferred by the graph.",
+      "The initial graph depth is bounded to two business relations; broader closure requires separate evidence."
+    ]
+  },
+  "first_acceptance_domains": [
+    {
+      "center_key": "construction.center.project",
+      "observed_product_entries": 13,
+      "A01_question": "Can project actions, models and views be discovered without static capability maps?"
+    },
+    {
+      "center_key": "construction.center.contract",
+      "observed_product_entries": 8,
+      "A01_question": "Can contract actions retain their real model/view and business-action execution facts?"
+    },
+    {
+      "center_key": "construction.center.cost",
+      "observed_product_entries": 4,
+      "A01_question": "Can cost projections and import/batch commands remain separate capability families?"
+    },
+    {
+      "center_key": "construction.center.finance",
+      "observed_product_entries": 14,
+      "A01_question": "Can payment and finance actions be composed from relations without inventing business semantics?"
+    },
+    {
+      "center_key": "construction.center.administration",
+      "observed_product_entries": 8,
+      "A01_question": "Can organization and permission entries be discovered while keeping their native permission boundaries?"
+    }
+  ],
+  "acceptance_for_this_phase": {
+    "A01": [
+      "Current fact sources, static map liabilities and evidence precedence are explicit.",
+      "Every future atomic candidate must have stable identity or a fail-closed reason.",
+      "No new per-scene mapping table is introduced."
+    ],
+    "A02": [
+      "All graph edges have a source fact and proof path.",
+      "Label/model-prefix inference is prohibited by design.",
+      "Ambiguous claims cannot produce a composite scene.",
+      "The first implementation slice can be tested with synthetic fact snapshots before runtime wiring."
+    ]
+  }
+}

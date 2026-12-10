@@ -2,6 +2,28 @@
   "schema_version": "ci-path-ownership/v1",
   "categories": [
     {
+      "id": "auto_scene_native_capability_graph",
+      "patterns": [
+        "addons/smart_core/delivery/native_capability_graph.py",
+        "scripts/verify/test_auto_scene_native_capability_graph.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": true,
+      "backend_runtime": false,
+      "control_plane": true,
+      "frontend_full": false,
+      "agent_run_registration": false,
+      "agent_governance": false,
+      "backend_tooling": true,
+      "frontend_runtime": false,
+      "tool_checks": [
+        "verify.auto_scene.native_graph.unit",
+        "verify.test.coverage.registry"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "odoo_runtime_dependency_manifest",
       "patterns": [
         "requirements-odoo.txt"

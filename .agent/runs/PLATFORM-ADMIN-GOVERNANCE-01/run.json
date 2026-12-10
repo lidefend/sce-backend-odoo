@@ -2,7 +2,7 @@
   "schema_version": 2,
   "id": "PLATFORM-ADMIN-GOVERNANCE-01",
   "branch": "audit/platform-admin-governance-01",
-  "status": "pending_merge_decision",
+  "status": "completed",
   "baseline_sha": "c3a766112e5f3b12fae0495eb079821c31297123",
   "audit_source_sha": "12b5938c0c58e5a4dab18d9618ea18bf4fed1111",
   "main_sync_sha": "c3a766112e5f3b12fae0495eb079821c31297123",
@@ -116,7 +116,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Push the exact main-synchronized audit head, rerun required checks, merge through the protected PR flow, then read back main and retire the audit run binding.",
+  "next_exact_step": "Completed through PR #1200 at merge commit 967618442bda0cc2bfb6fefb102c14fb225742b6; retain as historical evidence and do not reopen for remediation.",
   "write_replay_authorized": false,
   "candidate_evidence": false
 }

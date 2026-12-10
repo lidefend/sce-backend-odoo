@@ -250,6 +250,11 @@ verify.scene.shell_compiler.unit: guard.prod.forbid
 	@python3 -m py_compile addons/smart_core/delivery/scene_shell_compiler.py addons/smart_core/tests/test_scene_shell_compiler.py
 	@python3 addons/smart_core/tests/test_scene_shell_compiler.py
 
+.PHONY: verify.auto_scene.native_graph.unit
+verify.auto_scene.native_graph.unit: guard.prod.forbid
+	@python3 -m py_compile addons/smart_core/delivery/native_capability_graph.py scripts/verify/test_auto_scene_native_capability_graph.py
+	@python3 scripts/verify/test_auto_scene_native_capability_graph.py
+
 .PHONY: verify.frontend.navigation_shell.unit
 verify.frontend.navigation_shell.unit: guard.prod.forbid verify.frontend.scene_entry_contract.unit verify.backend.navigation_delivery.unit
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/canonical_navigation_model_test.ts --bundle --platform=node --format=esm --outfile=/tmp/canonical-navigation-model-test.mjs >/dev/null
