@@ -6,20 +6,22 @@ goal:
   kind: governed_delivery
   baseline_sha: 7c8ef60c1ceb567daaed2572fbf267785be616db
   formal_product_layer: P0
-  layer_target: frontend Scene route consumption for the enterprise-initialization entry
+  layer_target: Contract V2 native Action target projection and post-deploy user consumption
   module:
+    - smart_core
+    - smart_construction_core
     - frontend
   standard_vs_user_specific: standard platform mechanism
   objective: >-
-    Determine why the authorized enterprise-initialization list entry reaches a
-    generic operation error after a successful system.init and ui.contract.v2,
-    then repair the owning route or contract-consumption layer and publish the
-    complete native action execution semantics without changing permissions or
-    business data.
+    Determine why authorized enterprise-initialization native actions reach an
+    unusable route after a successful system.init and ui.contract.v2, repair the
+    owning Contract V2 target projection or route-consumption layer, and prove
+    installed facts reconcile to executable targets before deployment without
+    changing permissions or business data.
   why_here: >-
-    The backend navigation and contract are delivered successfully. The
-    remaining failure is in the frontend route transition or contract page
-    consumption for the native-delegate Scene identity.
+    The backend navigation is delivered, but nested native Action targets must
+    be reconciled from installed Action/Scene facts into Contract V2. The
+    frontend then consumes the issued targets without reconstructing identity.
   why_not_elsewhere:
     - Do not change user groups, menus, ACLs, Scene records, or demo business data.
     - Do not add a model-name or enterprise-initialization special case in the frontend.
@@ -31,6 +33,8 @@ goal:
     - The failed browser state records its exact URL and error component identity.
     - The owning layer is identified from evidence rather than guessed.
     - The enterprise-initialization list opens from the real navigation for wutao.
+    - Every installed initialization Action is present in Contract V2 with the
+      same Action identity and a valid Scene entry target.
     - Its authorized native actions are enabled and open their declared targets.
     - Recordless window and context-scoped server capabilities are distinguishable
       from record execution.

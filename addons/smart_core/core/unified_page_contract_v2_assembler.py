@@ -5993,8 +5993,9 @@ def _complete_native_action_execution_targets(
             for value in _text(action.view_mode).split(",")
             if value.strip()
         ]
-        scene_key = resolve_scene_key(
+        scene_key = _resolve_native_action_scene_key(
             env,
+            action=action,
             action_id=action_id,
             model=model,
             view_modes=view_modes,
@@ -6015,6 +6016,67 @@ def _complete_native_action_execution_targets(
             view_modes=view_modes,
         )
         rule["target"] = target
+
+
+def _extension_scene_maps(env: Any) -> dict[str, Any]:
+    try:
+        from odoo.addons.smart_core.utils.extension_hooks import call_extension_hook_first
+
+        payload = call_extension_hook_first(env, "smart_core_nav_scene_maps", env)
+    except Exception:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _resolve_native_action_scene_key(
+    env: Any,
+    *,
+    action: Any,
+    action_id: int,
+    model: str,
+    view_modes: list[str],
+) -> str:
+    """Resolve one Scene from action identity, then one unique model/view fact."""
+    maps = _extension_scene_maps(env)
+    external_ids = action.get_external_id() if hasattr(action, "get_external_id") else {}
+    action_xmlid = _text(external_ids.get(action.id)) if isinstance(external_ids, dict) else ""
+    action_scene_map = _dict(maps.get("action_xmlid_scene_map"))
+    if action_xmlid and _text(action_scene_map.get(action_xmlid)):
+        return _text(action_scene_map.get(action_xmlid))
+
+    model_view_scene_map = _dict(maps.get("model_view_scene_map"))
+    candidates: set[str] = set()
+    for raw_view_mode in view_modes:
+        view_mode = "list" if _text(raw_view_mode).lower() in {"tree", "list", "kanban"} else _text(raw_view_mode).lower()
+        for key in ((model, view_mode), f"{model}:{view_mode}"):
+            scene_key = _text(model_view_scene_map.get(key))
+            if scene_key:
+                candidates.add(scene_key)
+    if len(candidates) == 1:
+        return next(iter(candidates))
+    resolved = resolve_scene_key(
+        env,
+        action_id=action_id,
+        model=model,
+        view_modes=view_modes,
+    )
+    if resolved:
+        return resolved
+    return _native_delegate_scene_key(
+        action_id=action_id,
+        action_xmlid=action_xmlid,
+    )
+
+
+def _native_delegate_scene_key(*, action_id: int, action_xmlid: str) -> str:
+    try:
+        from ..delivery.scene_identity import native_delegate_scene_key
+    except ImportError:
+        from delivery.scene_identity import native_delegate_scene_key
+    return native_delegate_scene_key(
+        action_id=action_id,
+        action_xmlid=action_xmlid,
+    )
 
 
 def _action_explicitly_visible(rule: dict[str, Any]) -> bool:

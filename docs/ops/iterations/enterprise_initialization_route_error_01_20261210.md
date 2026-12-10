@@ -123,6 +123,28 @@ No model, menu, ACL, Scene data, or business record was added. The real journey
 must prove that representative atomic entries open their actual contracts after
 the exact candidate is merged and deployed.
 
+### Contract target verification layers
+
+Two deployment-time discoveries exposed a verification design defect: mocked
+unit tests proved the resolver algorithm, but did not prove that installed facts
+produced executable targets in Contract V2.
+
+The affected owned-logic checks now have three distinct responsibilities:
+
+1. **Mechanism unit**: exact action identity wins; a unique model/view mapping
+   is accepted; ambiguous candidates fail closed.
+2. **Real ORM reconciliation**: the sole
+   `verify.product.fact_closure.orm` test projects the installed initialization
+   Action/Menu/View facts through Contract V2. Every native action button must
+   be present with its matching Action identity plus a valid Scene
+   `entry_target`, or a valid server Action execution identity.
+3. **Deployed user journey**: buttons are enabled and representative entries
+   actually navigate and render their product pages.
+
+This does not revalidate Odoo's native menu, Action, ACL or ORM mechanisms. It
+validates the repository-owned transformation from effective facts to the
+delivered contract before deployment.
+
 ### Native action capability classification
 
 The final contract now distinguishes native execution capabilities instead of
