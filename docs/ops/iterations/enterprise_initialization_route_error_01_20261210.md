@@ -91,3 +91,5 @@ Additional local evidence:
 - `verify.frontend.contract_v2_runtime_policy.unit`: PASS, 48 declared cases.
 - `ci.local.iteration` after the backend scope repair: PASS, affected product
   fact closure ORM gate reported one non-zero test.
+- `verify.unified_page_contract.v2.assembler`: PASS after bumping the assembled
+  cache version to `v214` and re-pinning its 63-test input fingerprint.
