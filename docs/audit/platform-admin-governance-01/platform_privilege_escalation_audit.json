@@ -1,0 +1,299 @@
+{
+  "schema": "platform_privilege_escalation_audit.v1",
+  "baseline": {
+    "branch": "audit/platform-admin-governance-01",
+    "source": "origin/main",
+    "sha": "12b5938c0c58e5a4dab18d9618ea18bf4fed1111"
+  },
+  "method": {
+    "static_source": true,
+    "existing_inventory": true,
+    "runtime_attack_execution": false,
+    "real_customer_data_read": false
+  },
+  "paths": [
+    {
+      "id": "PE-01",
+      "path": "grant groups or users to expand business-data access",
+      "preconditions": [
+        "ability to edit res.groups/res.users"
+      ],
+      "current_platform_admin_source_access": false,
+      "current_platform_admin_cross_instance_access": false,
+      "entry": "native user/group administration",
+      "authorization": "base.group_system or native res.groups/res.users ACL",
+      "execution": "Odoo ORM",
+      "reaches_tenant_business_data": "NOT_VERIFIED",
+      "status": "NOT_VERIFIED",
+      "reason": "Platform group does not imply native system rights, but a same-account technical admin can alter rules in a tenant DB it administers. No current exact-head runtime identity is bound.",
+      "risk": "critical",
+      "evidence": [
+        "addons/smart_core/security/platform_admin.py:21",
+        "addons/smart_core/security/smart_core_security.xml:25"
+      ]
+    },
+    {
+      "id": "PE-02",
+      "path": "modify record rules to expose records",
+      "preconditions": [
+        "base.group_system or tenant rule-edit permission"
+      ],
+      "current_platform_admin_source_access": false,
+      "current_platform_admin_cross_instance_access": false,
+      "entry": "Settings > Technical > Security > Record Rules",
+      "authorization": "base.group_system/native ACL",
+      "execution": "ir.rule writes",
+      "reaches_tenant_business_data": "NOT_VERIFIED",
+      "status": "NOT_VERIFIED",
+      "reason": "No platform duty or platform ACL grants ir.rule; current platform admin group alone lacks native settings root. Same-account break-glass remains separate.",
+      "risk": "critical",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json"
+      ]
+    },
+    {
+      "id": "PE-03",
+      "path": "create server action to run business ORM code",
+      "preconditions": [
+        "base.group_system/native ir.actions.server permission"
+      ],
+      "current_platform_admin_source_access": false,
+      "current_platform_admin_cross_instance_access": false,
+      "entry": "Settings > Technical > Actions > Server Actions",
+      "authorization": "native technical groups and action ACL",
+      "execution": "ir.actions.server execution",
+      "reaches_tenant_business_data": "NOT_VERIFIED",
+      "status": "NOT_VERIFIED",
+      "reason": "Platform group alone has no server-action entry or ACL; future system-maintenance bridge must prevent arbitrary business ORM execution.",
+      "risk": "critical",
+      "evidence": [
+        "docs/audit/native-scene-01/evidence/navigation_capability_inventory_v1.json",
+        "docs/architecture/native_atomic_capability_contract_coverage_v1.md"
+      ]
+    },
+    {
+      "id": "PE-04",
+      "path": "create automation action to read or mutate records",
+      "preconditions": [
+        "native automation/technical access"
+      ],
+      "current_platform_admin_source_access": false,
+      "current_platform_admin_cross_instance_access": false,
+      "entry": "Automation / scheduled actions",
+      "authorization": "native technical ACL",
+      "execution": "ir.cron/base_automation and server callbacks",
+      "reaches_tenant_business_data": "NOT_VERIFIED",
+      "status": "NOT_VERIFIED",
+      "reason": "No current platform duty or ACL path found; operational automation remains a separate execution family.",
+      "risk": "critical",
+      "evidence": [
+        "docs/architecture/native_atomic_capability_contract_coverage_v1.md"
+      ]
+    },
+    {
+      "id": "PE-05",
+      "path": "modify report templates to export business data",
+      "preconditions": [
+        "native report/technical access"
+      ],
+      "current_platform_admin_source_access": false,
+      "current_platform_admin_cross_instance_access": false,
+      "entry": "Settings > Technical > Actions > Reports",
+      "authorization": "native report/technical ACL",
+      "execution": "ir.actions.report/QWeb",
+      "reaches_tenant_business_data": "NOT_VERIFIED",
+      "status": "NOT_VERIFIED",
+      "reason": "Current custom frontend has no report consumer; platform group alone does not grant report model settings.",
+      "risk": "high",
+      "evidence": [
+        "docs/audit/native-scene-01/native_action_inventory.md:114",
+        "frontend/apps/web/src"
+      ]
+    },
+    {
+      "id": "PE-06",
+      "path": "change system parameters that influence access control",
+      "preconditions": [
+        "parameter write authority"
+      ],
+      "current_platform_admin_source_access": "partial_platform_models_only",
+      "current_platform_admin_cross_instance_access": false,
+      "entry": "product system parameter catalog and approved proxy models",
+      "authorization": "configuration handlers and native ACL",
+      "execution": "sc.product.system.parameter.change",
+      "reaches_tenant_business_data": "NOT_VERIFIED",
+      "status": "NOT_VERIFIED",
+      "reason": "Raw ir.config_parameter is not exposed by product catalog; parameter side effects on access rules are not exhaustively classified.",
+      "risk": "high",
+      "evidence": [
+        "addons/smart_construction_core/handlers/product_system_parameter_change.py",
+        "addons/smart_construction_core/data/product_system_parameter_catalog_v1.json"
+      ]
+    },
+    {
+      "id": "PE-07",
+      "path": "install or upgrade modules to alter access behavior",
+      "preconditions": [
+        "module install/upgrade permission and target selection"
+      ],
+      "current_platform_admin_source_access": "duty_declared_not_runtime_verified",
+      "current_platform_admin_cross_instance_access": "controlled_create_only",
+      "entry": "base.open_module_tree / platform tenant creation",
+      "authorization": "platform duty + native action authorization + module method permissions",
+      "execution": "button_immediate_install / P4 upgrade",
+      "reaches_tenant_business_data": "NOT_VERIFIED",
+      "status": "NOT_VERIFIED",
+      "reason": "Platform DB module action exists; tenant creation uses a narrowed SUPERUSER module bootstrap. A general tenant module upgrade executor is absent.",
+      "risk": "critical",
+      "evidence": [
+        "addons/smart_core/core/platform_duty_contract.py:117",
+        "addons/smart_core/models/platform_tenant_management.py:264"
+      ]
+    },
+    {
+      "id": "PE-08",
+      "path": "use sudo or internal API/background tasks to query records",
+      "preconditions": [
+        "server-side code execution or privileged callable"
+      ],
+      "current_platform_admin_source_access": false,
+      "current_platform_admin_cross_instance_access": false,
+      "entry": "generic intents/executors/background jobs",
+      "authorization": "NativeOperationProxy, ACL/rules, signed maintenance operator, platform identity",
+      "execution": "api.data/execute_button, tenant payload operator, database bootstrap",
+      "reaches_tenant_business_data": "NOT_VERIFIED",
+      "status": "NOT_VERIFIED",
+      "reason": "Current source contains no identified generic cross-tenant business record path; payload importer is a separate forbidden-admin-privilege service identity. General completeness is not proven.",
+      "risk": "critical",
+      "evidence": [
+        "addons/smart_core/security/tenant_payload_operator_policy.py:43",
+        "addons/smart_core/models/platform_tenant_management.py:303",
+        "addons/smart_core/handlers/execute_button.py:54"
+      ]
+    },
+    {
+      "id": "PE-09",
+      "path": "read business content through attachments/chatter/approval endpoints",
+      "preconditions": [
+        "tenant record/attachment access"
+      ],
+      "current_platform_admin_source_access": false,
+      "current_platform_admin_cross_instance_access": false,
+      "entry": "file/chatter/approval intents",
+      "authorization": "tenant ACL/rules/relation scope",
+      "execution": "ir.attachment/mail/tier services",
+      "reaches_tenant_business_data": "NOT_VERIFIED",
+      "status": "NOT_VERIFIED",
+      "reason": "No platform identity path found; platform token audience is rejected on tenant namespace. Actual attachment/export denial not executed on current head.",
+      "risk": "critical",
+      "evidence": [
+        "addons/smart_core/security/auth.py:150",
+        "addons/smart_core/security/namespace_resolver.py:162"
+      ]
+    },
+    {
+      "id": "PE-10",
+      "path": "switch database/context to cross tenant boundary",
+      "preconditions": [
+        "namespace/db header/token manipulation"
+      ],
+      "current_platform_admin_source_access": false,
+      "current_platform_admin_cross_instance_access": false,
+      "entry": "API namespace/database routing",
+      "authorization": "entry namespace + token db/audience match",
+      "execution": "namespace resolver and auth",
+      "reaches_tenant_business_data": "NOT_VERIFIED",
+      "status": "PASS_SOURCE_ONLY",
+      "reason": "Namespace target is asserted against current instance; token database/namespace/audience mismatches fail closed. Runtime negative path remains NOT_VERIFIED.",
+      "risk": "critical",
+      "evidence": [
+        "addons/smart_core/security/auth.py:150",
+        "addons/smart_core/security/namespace_resolver.py:162"
+      ]
+    },
+    {
+      "id": "PE-11",
+      "path": "use maintenance_access as a business-data grant",
+      "preconditions": [
+        "approved maintenance access"
+      ],
+      "current_platform_admin_source_access": false,
+      "current_platform_admin_cross_instance_access": false,
+      "entry": "sc.platform.maintenance.access",
+      "authorization": "platform requester + independent security approver",
+      "execution": "state machine and payload importer",
+      "reaches_tenant_business_data": "NO_GENERAL_DATA_SCOPE",
+      "status": "PASS_SOURCE_ONLY",
+      "reason": "The model always reports no business scope and returns an empty business company set; payload import is a separate explicitly scoped operation.",
+      "risk": "critical",
+      "evidence": [
+        "addons/smart_core/security/database_governance.py:168",
+        "addons/smart_core/models/platform_database_registry.py:668"
+      ]
+    }
+  ],
+  "global_controls": [
+    {
+      "control": "platform_control_requires_group_instance_audience",
+      "status": "PASS_SOURCE_ONLY",
+      "evidence": "addons/smart_core/security/platform_admin.py:148"
+    },
+    {
+      "control": "namespace_target_must_match_current_database",
+      "status": "PASS_SOURCE_ONLY",
+      "evidence": "addons/smart_core/security/namespace_resolver.py:162"
+    },
+    {
+      "control": "token_database_namespace_audience_must_match",
+      "status": "PASS_SOURCE_ONLY",
+      "evidence": "addons/smart_core/security/auth.py:150"
+    },
+    {
+      "control": "maintenance_access_never_grants_business_scope",
+      "status": "PASS_SOURCE_ONLY",
+      "evidence": "addons/smart_core/models/platform_database_registry.py:668"
+    },
+    {
+      "control": "tenant_payload_operator_forbids_admin_groups",
+      "status": "PASS_SOURCE_ONLY",
+      "evidence": "addons/smart_core/security/tenant_payload_operator_policy.py:43"
+    },
+    {
+      "control": "platform system maintenance command executor separates business query from system action",
+      "status": "FAIL_NOT_IMPLEMENTED",
+      "evidence": "No general governed executor found; tenant creation has a narrow bootstrap executor only."
+    },
+    {
+      "control": "all indirect paths execute-proven on current head",
+      "status": "NOT_VERIFIED",
+      "evidence": ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json"
+    }
+  ],
+  "findings": [
+    {
+      "id": "PE-F01",
+      "status": "FAIL",
+      "finding": "没有统一机制阻止未来系统维护技术动作通过 Server Action、Record Rule 或模块升级间接扩大业务数据访问。",
+      "evidence": [
+        "docs/architecture/native_atomic_capability_contract_coverage_v1.md"
+      ]
+    },
+    {
+      "id": "PE-F02",
+      "status": "NOT_VERIFIED",
+      "finding": "现有源码未发现明确的平台管理员跨租户业务记录直通路径，但这不等于运行态隔离已验收。"
+    },
+    {
+      "id": "PE-F03",
+      "status": "PASS_SOURCE_ONLY",
+      "finding": "maintenance_access 本身不承担业务数据授权；业务数据 grant 是独立且尚未实现的平面。"
+    }
+  ],
+  "summary": {
+    "paths_total": 11,
+    "PASS_SOURCE_ONLY": 2,
+    "FAIL": 1,
+    "NOT_VERIFIED": 9,
+    "NOT_APPLICABLE": 0
+  }
+}
