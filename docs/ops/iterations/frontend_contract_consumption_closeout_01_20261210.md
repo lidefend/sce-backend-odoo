@@ -20,7 +20,7 @@ SceneReady 页面实现、`native_delegate` / `designed_scene` 实现标签或�
 候选身份：
 
 - branch：`refactor/frontend-contract-consumption-closeout-20261210`
-- baseline：`c3a766112e5f3b12fae0495eb079821c31297123`
+- baseline：`967618442bda0cc2bfb6fefb102c14fb225742b6`
 
 批次实现已完成，正在执行冻结前验证。
 

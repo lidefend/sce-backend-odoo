@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "c3a766112e5f3b12fae0495eb079821c31297123",
+  "baseline_sha": "967618442bda0cc2bfb6fefb102c14fb225742b6",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210.yaml",
