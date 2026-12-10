@@ -2035,10 +2035,12 @@ verify.ci.orm_selection.unit: verify.contract.mechanism_impact.unit
 verify.configuration.fact_validity.orm: guard.prod.forbid
 	@python3 scripts/ci/contract_mechanism_impact.py --configuration-test
 
-# Installation plus direct fact/contract reconciliation, without class regressions.
-.PHONY: verify.configuration.database_facts
-verify.configuration.database_facts: guard.prod.forbid
+# Sole product-iteration proof: installation plus direct fact/contract reconciliation.
+.PHONY: verify.product.fact_closure.orm verify.configuration.database_facts
+verify.product.fact_closure.orm: guard.prod.forbid
 	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract
+
+verify.configuration.database_facts: verify.product.fact_closure.orm
 
 # The selection logic changed; verify its decisions without booting Odoo.
 .PHONY: verify.ci.precise_selection.unit
@@ -2072,7 +2074,7 @@ verify.contract.generation.baseline.unit: guard.prod.forbid verify.contract.sche
 verify.contract.generation.baseline: verify.contract.generation.baseline.unit verify.contract.generation.baseline.installed
 
 verify.contract.generation.baseline.installed: guard.prod.forbid
-	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS='/smart_construction_core:TestProductCapabilityContractMatrix.test_all_product_handling_capabilities_align_with_contract_facts,/smart_construction_core:TestProductCapabilityContractMatrix.test_all_product_action_controls_align_with_native_contract_facts,/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract'
+	@$(MAKE) --no-print-directory verify.product.fact_closure.orm
 
 .PHONY: verify.contract.generation.baseline.supplement
 verify.contract.generation.baseline.supplement: guard.prod.forbid

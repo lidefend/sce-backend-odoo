@@ -48,6 +48,18 @@
 
 ## 5. 验证
 
+- `make verify.product.fact_closure.orm`
+  - PASS：1 test
+  - 结论一：XML 产品事实可以安装。
+  - 结论二：安装后的数据库事实与最终生成契约逐项一致。
+  - 回读：`CONFIG_FACT_ALIGNMENT={"result":"matched","obligations":["database_installation","installed_facts_to_generated_contract"],...}`
+- `PYTHONPATH=scripts/ci python3 -m unittest scripts.ci.test_contract_mechanism_impact scripts.ci.test_backend_suite_plan`
+  - PASS：118 tests（闭合验证政策与选测器反向阻断）
+- 永久门槛：施工产品迭代只能选择
+  `TestScenarioDirectInitialization.test_installed_database_facts_match_contract`。
+  任何新增 ORM selector、原生组继承、`has_group`、ACL、Record Rule、Action/Menu 执行、
+  用户组分配/撤销/并发、浏览器权限矩阵或 `TestBusinessRole` 类级回归都会在计划阶段
+  fail-closed 阻断。
 - `python3 -m unittest scripts.ops.test_promote_product_ten_center_policy scripts.ci.test_contract_mechanism_impact && python3 addons/smart_core/tests/test_scene_shell_compiler.py`
   - PASS：63 tests（产品 XML/JSON 投影、P0 准入与解析、Scene 身份）
 - `LOCAL_TEST_TEMPLATE_MODULE=smart_construction_core make local.test.test MODULE=smart_construction_core TEST_TAGS=...`

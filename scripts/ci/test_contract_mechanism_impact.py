@@ -13,6 +13,48 @@ except ImportError:
 
 
 class ContractMechanismImpactTests(unittest.TestCase):
+    def test_product_fact_closure_is_the_sole_product_iteration_proof(self):
+        paths = [
+            'addons/smart_construction_core/models/support/business_role.py',
+            'addons/smart_core/delivery/scene_identity.py',
+            'frontend/apps/web/src/pages/ActionView.vue',
+        ]
+        scope = impact.product_fact_closure_scope(
+            paths,
+            root=impact.ROOT,
+            base='a' * 40,
+            head='b' * 40,
+        )
+        self.assertEqual('verify.product.fact_closure.orm', scope['target'])
+        self.assertEqual(
+            ['*/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract'],
+            scope['selectors'],
+        )
+        self.assertEqual(
+            [
+                'addons/smart_construction_core/models/support/business_role.py',
+                'addons/smart_core/delivery/scene_identity.py',
+            ],
+            scope['paths'],
+        )
+        self.assertEqual(
+            ['database_installation', 'installed_facts_to_generated_contract'],
+            scope['evidence_obligations'],
+        )
+        impact.assert_product_fact_closure_selectors(scope, scope['selectors'])
+        with self.assertRaisesRegex(ValueError, 'Odoo native or unrelated validation is forbidden'):
+            impact.assert_product_fact_closure_selectors(
+                scope,
+                [scope['selector'], '*/smart_construction_core:TestBusinessRole'],
+            )
+        self.assertIsNone(
+            impact.product_fact_closure_scope(
+                ['docs/ops/iterations/example.md'],
+                root=impact.ROOT,
+                base='a' * 40,
+            )
+        )
+
     def test_configuration_test_accepts_remote_scope_json(self):
         scope = {
             'module': impact.CONFIG_MODULE,

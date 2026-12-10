@@ -15,6 +15,74 @@ import backend_suite_plan as planner
 
 
 class ShardPlanTest(unittest.TestCase):
+    def setUp(self):
+        closure = patch.object(
+            planner.mechanism_impact,
+            'product_fact_closure_scope',
+            return_value=None,
+        )
+        closure.start()
+        self.addCleanup(closure.stop)
+
+    def test_product_fact_closure_rejects_native_and_unrelated_selectors(self):
+        module = 'smart_construction_core'
+        closure = {
+            'schema': 'product-fact-closure/v1',
+            'module': module,
+            'target': 'verify.product.fact_closure.orm',
+            'selector': f'*/{module}:TestScenarioDirectInitialization.test_installed_database_facts_match_contract',
+            'selectors': [
+                f'*/{module}:TestScenarioDirectInitialization.test_installed_database_facts_match_contract'
+            ],
+            'test_path': f'addons/{module}/tests/test_scenario_direct_entry_initialization.py',
+            'paths': [f'addons/{module}/models/support/business_role.py'],
+            'base': 'a' * 40,
+            'head': 'b' * 40,
+            'evidence_obligations': [
+                'database_installation',
+                'installed_facts_to_generated_contract',
+            ],
+            'reason': 'product_fact_installation_and_contract_reconciliation',
+        }
+        complete = {
+            'base': 'a' * 40,
+            'head': 'b' * 40,
+            'modules': [module, 'smart_core'],
+            'excluded': [],
+            'changed_paths': [closure['paths'][0]],
+            'changed_test_coverage': [
+                {
+                    'module': module,
+                    'path': closure['test_path'],
+                    'execution_selector': closure['selector'],
+                },
+                {
+                    'module': module,
+                    'path': f'addons/{module}/tests/test_business_role.py',
+                    'execution_selector': f'*/{module}:TestBusinessRole.test_custom_role_business_duty_grants_native_capability',
+                },
+            ],
+            'independent_audits': {'audits': []},
+            'preparation_groups': [],
+        }
+        with patch.object(planner, 'build_plan', return_value=copy.deepcopy(complete)), \
+                patch.object(planner.mechanism_impact, 'product_fact_closure_scope', return_value=closure):
+            result = planner.build_focused_plan('a' * 40, 'b' * 40)
+        self.assertEqual([module], result['modules'])
+        self.assertEqual(
+            closure['selectors'],
+            result['focused_selectors'][module],
+        )
+        self.assertEqual(
+            [closure['selector']],
+            [row['execution_selector'] for row in result['changed_test_coverage']],
+        )
+        self.assertEqual(1, len(result['shards']))
+        tampered = copy.deepcopy(result)
+        tampered['focused_selectors'][module].append(f'*/{module}:TestBusinessRole')
+        with self.assertRaisesRegex(ValueError, 'Odoo native or unrelated validation is forbidden'):
+            planner.validate_execution_plan(result, tampered)
+
     def test_added_registration_selects_new_test_and_rejects_other_initialization(self):
         registration = 'addons/core/tests/__init__.py'
         new_test = 'addons/core/tests/test_new.py'

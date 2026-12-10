@@ -707,6 +707,45 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
     if not base:
         raise ValueError('focused backend plan requires an integration base')
     complete = build_plan(base, head, include_inputs=include_inputs)
+    closure = mechanism_impact.product_fact_closure_scope(
+        complete.get('changed_paths') or [],
+        root=impact.ROOT,
+        base=base,
+        head=head,
+    )
+    if closure:
+        module = closure['module']
+        if module not in complete.get('modules', []):
+            raise ValueError('product fact closure module is outside backend impact scope')
+        rows = complete.get('changed_test_coverage') or []
+        selected_rows = [
+            row for row in rows
+            if row.get('execution_selector') == closure['selector']
+        ]
+        mechanism_impact.assert_product_fact_closure_selectors(
+            closure,
+            closure['selectors'],
+        )
+        tasks, _ = execution_tasks(head, [module], {}, segment_limits={})
+        complete.update(
+            scope_mode='focused',
+            modules=[module],
+            excluded=sorted((set(complete.get('excluded', [])) | set(complete['modules'])) - {module}),
+            preparation_groups=[],
+            module_segments={},
+            shards=partition_tasks(tasks),
+            focused_modules=[module],
+            focused_selectors={module: closure['selectors']},
+            focused_orm_files={module: [closure['test_path']]},
+            focused_python_files={},
+            focused_reason='product_fact_closure_only',
+            configuration_fact_scope=None,
+            generation_baseline_scope=None,
+            product_fact_closure_scope=closure,
+            nonselected_changed_tests=rows,
+            changed_test_coverage=selected_rows,
+        )
+        return complete
     modules, selectors, mode = focused_scope(
         complete,
         complete.get('changed_test_coverage') or [],
@@ -1206,8 +1245,18 @@ def apply_reuse_decision(plan: dict, decisions: list[dict]) -> dict:
 
 def validate_execution_plan(plan: dict, required: dict) -> dict:
     """Consume the frozen partition, proving identity and disjoint coverage."""
+    closure = required.get('product_fact_closure_scope')
+    if closure:
+        mechanism_impact.assert_product_fact_closure_selectors(
+            closure,
+            required.get('focused_selectors', {}).get(closure['module'], []),
+        )
+        if required.get('modules') != [closure['module']]:
+            raise ValueError('Odoo native or unrelated modules are forbidden in product iteration')
+        if plan.get('modules') != [closure['module']]:
+            raise ValueError('frozen product fact closure modules differ from the sole proof')
     for key in ('base', 'head', 'modules', 'changed_test_coverage', 'preparation_groups',
-                'independent_audits', 'scope_mode', 'focused_selectors', 'focused_orm_files', 'focused_python_files', 'configuration_fact_scope', 'generation_baseline_scope', 'nonselected_changed_tests'):
+                'independent_audits', 'scope_mode', 'focused_selectors', 'focused_orm_files', 'focused_python_files', 'configuration_fact_scope', 'generation_baseline_scope', 'product_fact_closure_scope', 'nonselected_changed_tests'):
         if plan.get(key) != required.get(key):
             raise ValueError('frozen plan differs from required ' + key)
     if plan.get('suite', 'product') != required.get('suite', 'product'):

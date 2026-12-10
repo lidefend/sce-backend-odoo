@@ -2,11 +2,13 @@
   "schema_version": 2,
   "baseline_sha": "180aba4140aaf2e25790c943eae2aef3cadafdda",
   "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
     ".agent/goals/DAILY-IDENTITY-MIGRATION-SQL-01-20261210.yaml",
     ".agent/goals/SCENE-HANDLING-CAPABILITY-ADMISSION-01-20261210.yaml",
     ".agent/runs/DAILY-IDENTITY-MIGRATION-SQL-01-20261210/run.json",
     ".agent/runs/SCENE-HANDLING-CAPABILITY-ADMISSION-01-20261210/run.json",
+    "AGENTS.md",
     "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
     "addons/smart_core/delivery/handling_capability_authority.py",
     "addons/smart_core/delivery/scene_identity.py",
@@ -36,9 +38,12 @@
     "docs/ops/iterations/daily_identity_migration_sql_01_20261210.md",
     "docs/ops/iterations/scene_handling_capability_admission_01_20261210.md",
     "config/ci/backend_module_runtime_weights_v1.json",
+    "config/ci/contract_mechanism_impact_v1.json",
     "config/ci/path_ownership_v1.json",
     "scripts/audit/build_scenario_product_organization.py",
     "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/test_backend_suite_plan.py",
     "scripts/ci/test_contract_mechanism_impact.py",
     "scripts/ops/formal_product_menu_policy_restore.py",
     "scripts/ops/promote_product_ten_center_policy.py",
@@ -53,6 +58,7 @@
     "scripts/verify/system_permission_role_inventory.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/workflow_action_semantics_completeness_guard.py"
+    ,"make/ci.mk"
   ],
   "environment": {
     "kind": "runtime",
@@ -61,18 +67,18 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make ci.local.iteration and affected ORM classes",
-      "reason": "Exercise XML fact materialization, Scene admission, role capability expansion and generated projections."
+      "entrypoint": "make verify.product.fact_closure.orm and product fact closure selector unit tests",
+      "reason": "Prove XML product installation and installed database facts to final generated contract only."
     },
     "remote_integration": {
       "status": "required",
-      "entrypoint": "exact-head required PR CI",
-      "reason": "The XML loading, role versions and upgrade path require integrated backend coverage."
+      "entrypoint": "exact-head required PR CI with product fact closure-only backend selectors",
+      "reason": "Block any backend plan that expands beyond the sole product fact closure proof or selects Odoo native authorization mechanisms."
     },
     "scheduled_release": {
       "status": "required",
       "entrypoint": "daily.runtime.main.release from exact merged main",
-      "reason": "The real daily databases prove the upgrade materializes product facts without JSON migration."
+      "reason": "The real daily databases prove XML product facts install/upgrade and installed facts match the final generated contract."
     }
   },
   "channel_handoff": {
@@ -86,9 +92,26 @@
     "id": "OWNED-LOGIC-CONTRACT-V1",
     "path": "config/ci/owned_logic_validation_baseline_v1.json"
   },
-  "checks": {},
+  "checks": {
+    "product_fact_closure_orm": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "AGENTS.md",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "make/ci.mk",
+        "scripts/ci/backend_suite_plan.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_backend_suite_plan.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1796874287801528654/receipt.json"
+      }
+    }
+  },
   "blockers": [],
-  "next_exact_step": "Run product-menu pure tests, affected ORM role/scenario tests, then ci.local.iteration.",
+  "next_exact_step": "Commit the closure-only validation guard, generate the exact backend plan, push, and rerun exact-head required CI.",
   "id": "SCENE-HANDLING-CAPABILITY-ADMISSION-01-20261210",
   "branch": "fix/daily-identity-migration-sql-20261210",
   "status": "active",

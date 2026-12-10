@@ -92,6 +92,34 @@
     "customer_addons/*/security/*.xml",
     "customer_addons/*/security/*.csv"
   ],
+  "product_fact_closure": {
+    "schema": "product-fact-closure/v1",
+    "module": "smart_construction_core",
+    "target": "verify.product.fact_closure.orm",
+    "selector": "*/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+    "test_path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "trigger_patterns": [
+      "addons/*",
+      "demo_addons/*",
+      "customer_addons/*"
+    ],
+    "evidence_obligations": [
+      "database_installation",
+      "installed_facts_to_generated_contract"
+    ],
+    "forbidden_native_validation": [
+      "atomic capability discovery",
+      "res.groups inheritance",
+      "has_group",
+      "ACL",
+      "Record Rule",
+      "native Action execution",
+      "native Menu execution",
+      "user group assignment, revocation or concurrency",
+      "browser permission matrix",
+      "TestBusinessRole class execution"
+    ]
+  },
   "presentation_patterns": [
     "frontend/apps/web/src/**",
     "frontend/packages/ui/src/**",

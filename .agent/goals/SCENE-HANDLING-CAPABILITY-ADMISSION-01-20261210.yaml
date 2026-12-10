@@ -31,10 +31,14 @@ goal:
     - Every product entry is admitted by a maintained product scenario.
     - Enterprise role versions select product handling capabilities and expand to native groups.
     - JSON files are generated from XML and are never migration/runtime inputs.
-    - The exact-head local and remote gate sets pass before merge.
+    - XML product facts install and installed database facts match the final generated contract item by item.
+    - Any backend plan that adds Odoo native authorization mechanisms or another ORM selector fails closed before execution.
+    - The exact-head required remote checks pass before merge.
   exclusions:
     - New atomic-capability discovery engine
     - Native ACL/action/menu execution rewrite
+    - Verification of Odoo atomic capability discovery, group inheritance, has_group, ACL, Record Rule or native execution
+    - User group assignment, revocation, concurrency and browser permission matrices
     - Demo business-data migration or reseeding
     - Frontend semantic inference
   rollback: Revert the product-fact XML/Scene-admission change and regenerate the JSON artifacts.

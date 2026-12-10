@@ -1,5 +1,25 @@
 # Agent Instructions
 
+## 产品迭代验证唯一门槛（2026-12-10，所有者最新裁定，最高优先）
+
+- 每一次会改动施工产品、产品事实、Scene 准入、合同生成或契约投影的迭代，只允许
+  用以下两个结论判定产品收口：
+  1. 维护中的 XML 产品事实能否完成安装/升级；
+  2. 安装后数据库生效事实能否与最终生成契约逐项一致。
+- 唯一必需入口是 `make verify.product.fact_closure.orm`。该入口必须选择且只选择
+  `TestScenarioDirectInitialization.test_installed_database_facts_match_contract`。
+  证据必须同时声明 `database_installation` 与
+  `installed_facts_to_generated_contract`，缺一不得记通过。
+- Odoo 自身机制不是本项目的验证对象。原子能力发现、`res.groups` 继承、`has_group`、
+  ACL、Record Rule、原生 Action/Menu 执行、用户组分配/撤销/并发、浏览器权限矩阵、
+  原生 ORM 语义及 `TestBusinessRole` 类级回归不得进入产品迭代验证计划。
+- 任何计划、Make 入口、CI 选测或冻结计划一旦同时选择上述原生机制验证，或者在选择
+  唯一门槛之外扩展 ORM selector，必须直接 fail-closed 阻断，不得提示后继续。
+- 平台必需的静态、构建、发布身份和安全门禁可以继续运行，但它们只证明平台交付条件，
+  不能替代上述两个产品结论，也不能被解释为产品办理能力成立。
+- 该节覆盖历史流程中与本裁定冲突的“全模块原生权限回归”“真实角色 ACL 矩阵”等验证
+  要求；历史记录保留，但不得据此重新扩大后续迭代范围。
+
 ## 机制基线与配置精准验证（2026-12-03，所有者最新裁定，最高优先）
 
 - P0 独占契约协议结构、schema、节点类型、身份、组合、校验和生成机制；P1/P2/P3
