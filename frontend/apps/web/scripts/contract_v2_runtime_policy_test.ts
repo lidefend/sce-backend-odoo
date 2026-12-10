@@ -510,6 +510,18 @@ for (const [label, malformed, expected] of [
     /timeline\.intent must equal chatter\.timeline/,
   ],
   [
+    'attachment scope requires attachment contract',
+    {
+      ...validCollaboration,
+      attachments: undefined,
+      timeline: {
+        ...validCollaboration.timeline,
+        scopes: ['activity', 'todo', 'attachments', 'audit'],
+      },
+    },
+    /must not include attachments without an enabled attachments contract/,
+  ],
+  [
     'default scope must be declared',
     { ...validCollaboration, timeline: { ...validCollaboration.timeline, default_scope: 'audit', scopes: ['activity'] } },
     /timeline\.default_scope must be included in scopes/,

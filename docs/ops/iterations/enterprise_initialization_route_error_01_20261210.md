@@ -54,3 +54,40 @@ Its product surface is composed from native atomic actions. The frontend must
 consume that contract without adding a field-count precondition. A missing
 attachment declaration means no attachment surface; a declared attachment
 capability without its contract remains a contract inconsistency.
+
+## Backend Mechanism Review
+
+The platform-native form is declared in
+`addons/smart_construction_core/views/support/enterprise_initialization_views.xml`.
+It contains four native groups and fifteen native action buttons, with no value
+field nodes. The action is a native `ir.actions.act_window` on `res.company`.
+
+The contract chain is:
+
+1. `UiContractV2Handler._handle_scene_contract()` resolves the Scene target and
+   re-enters the native contract path.
+2. `_dispatch_native_surface_source()` resolves the native Action through the
+   existing `ActionDispatcher`.
+3. `_enrich_native_form_composition()` projects the native form through
+   `build_native_form_structure_contract()`. Its slots, groups, fields and
+   ownership are derived from the actual native container tree.
+4. `_ui_contract_data_source()` publishes form create data through
+   `api.data/default_get`. It is a model data source, not a requirement that the
+   action-only view owns those fields.
+5. `_inject_collaboration_contract()` adds chatter, follower, timeline and
+   optional attachment capabilities from native model/field and upload policy
+   facts.
+
+The timeline previously advertised the attachment scope unconditionally, even
+when attachment capability was disabled. The backend now derives scopes from
+enabled capabilities, and the frontend decoder rejects an attachment scope if
+the attachment contract is absent. Thus absence remains valid when attachment
+is not declared, while a contradictory declaration fails closed.
+
+Additional local evidence:
+
+- `verify.node_component_validation.unit`: PASS, 277 tests across the backend
+  contract boundary checks.
+- `verify.frontend.contract_v2_runtime_policy.unit`: PASS, 48 declared cases.
+- `ci.local.iteration` after the backend scope repair: PASS, affected product
+  fact closure ORM gate reported one non-zero test.

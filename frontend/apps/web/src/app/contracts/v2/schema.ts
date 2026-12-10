@@ -2574,6 +2574,12 @@ function decodeCollaborationContract(
   if (timeline?.enabled && events?.enabled !== true) {
     issues.push({ path: `${path}.events`, message: 'must be enabled when timeline is enabled' });
   }
+  if (timeline?.scopes.includes('attachments') && attachments?.enabled !== true) {
+    issues.push({
+      path: `${path}.timeline.scopes`,
+      message: 'must not include attachments without an enabled attachments contract',
+    });
+  }
   if (!timeline || !events || !sourceAuthority) return undefined;
   return {
     ...(userSearchIntent === 'collaboration.users.search' ? { user_search_intent: userSearchIntent } : {}),

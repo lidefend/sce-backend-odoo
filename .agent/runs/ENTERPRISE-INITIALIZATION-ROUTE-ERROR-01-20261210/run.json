@@ -5,6 +5,10 @@
     ".agent/active-runs.json",
     ".agent/goals/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210.yaml",
     ".agent/runs/ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210/run.json",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "frontend/apps/web/src/app/contracts/v2/schema.ts",
+    "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
     "frontend/apps/web/src/pages/contractForm/createDefaults.ts",
     "frontend/apps/web/scripts/create_default_hydration_test.ts",
     "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
@@ -43,6 +47,26 @@
     "path": "config/ci/owned_logic_validation_baseline_v1.json"
   },
   "checks": {
+    "backend_contract_boundaries": {
+      "target": "verify.node_component_validation.unit",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "addons/smart_core/tests/test_node_component_validation.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "make/contract.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_contract_policy": {
+      "target": "verify.frontend.contract_v2_runtime_policy.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
     "create_default_hydration": {
       "target": "verify.frontend.create_default_hydration.unit",
       "inputs": [
@@ -64,9 +88,9 @@
     }
   },
   "blockers": [
-    "The action-only enterprise-initialization form has zero value-bearing fields, so create-default hydration throws before recording status or issuing default_get."
+    "The action-only enterprise-initialization form has zero value-bearing fields, so create-default hydration throws before recording status or issuing default_get; collaboration timeline also needs to stop advertising an attachment scope without an attachment contract."
   ],
-  "next_exact_step": "Commit and publish the exact frontend consumer repair, then merge through exact-head required CI.",
+  "next_exact_step": "Commit the backend scope-consistency closure, push the updated exact head and run its required remote checks.",
   "id": "ENTERPRISE-INITIALIZATION-ROUTE-ERROR-01-20261210",
   "branch": "fix/enterprise-initialization-route-error-20261210",
   "status": "active",
