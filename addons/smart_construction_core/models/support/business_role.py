@@ -991,10 +991,12 @@ class BusinessRoleCapability(models.Model):
         index = handling_capability_index(self.env)
         for row in self:
             capability = index.get(row.capability_key) or {}
-            row.business_surface = _text(capability.get("owner_center"))
-            row.capability_description = _text(
-                capability.get("description")
-            )
+            row.business_surface = str(
+                capability.get("owner_center") or ""
+            ).strip()
+            row.capability_description = str(
+                capability.get("description") or ""
+            ).strip()
             row.industry_capabilities = "、".join(
                 capability.get("industry_capabilities") or []
             )
