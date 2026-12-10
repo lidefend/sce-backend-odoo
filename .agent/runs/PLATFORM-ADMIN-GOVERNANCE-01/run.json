@@ -3,7 +3,9 @@
   "id": "PLATFORM-ADMIN-GOVERNANCE-01",
   "branch": "audit/platform-admin-governance-01",
   "status": "pending_merge_decision",
-  "baseline_sha": "12b5938c0c58e5a4dab18d9618ea18bf4fed1111",
+  "baseline_sha": "c3a766112e5f3b12fae0495eb079821c31297123",
+  "audit_source_sha": "12b5938c0c58e5a4dab18d9618ea18bf4fed1111",
+  "main_sync_sha": "c3a766112e5f3b12fae0495eb079821c31297123",
   "goal": ".agent/goals/PLATFORM-ADMIN-GOVERNANCE-01.yaml",
   "record": "docs/ops/iterations/platform_admin_governance_01_20261210.md",
   "scope": [
@@ -32,7 +34,7 @@
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "The owner requested a review-only audit PR; CI must bind to its exact head, but this does not authorize merge or release."
+      "reason": "The owner approved the audit PR. Exact-head CI and the protected merge must bind the synchronized candidate; release and deployment remain excluded."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -114,7 +116,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish the exact audit candidate as a review-only GitHub PR and wait for the architecture owner's independent review; do not merge, start remediation or deploy.",
+  "next_exact_step": "Push the exact main-synchronized audit head, rerun required checks, merge through the protected PR flow, then read back main and retire the audit run binding.",
   "write_replay_authorized": false,
   "candidate_evidence": false
 }

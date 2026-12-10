@@ -74,6 +74,13 @@ the original baseline and scope while resolving four findings:
 This revision remains governance-only. `AUTO-SCENE-ORCHESTRATION-01` is a
 separate architecture track and is not included in this PR.
 
+After owner approval, the published audit branch was synchronized to live main
+`c3a766112e5f3b12fae0495eb079821c31297123` through
+`make workspace.branch.merge-main` start/finish. No conflict was produced. The
+merge commit preserves the two reviewed audit commits; unrelated product files
+belong to already-merged main changes and are not part of this audit's owned
+diff.
+
 ## Outputs
 
 - `docs/audit/platform-admin-governance-01/platform_admin_governance_audit.md`
