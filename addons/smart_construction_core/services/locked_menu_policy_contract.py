@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Versioned construction menu policy contract shared by release paths.
+"""Generated construction product-policy contract shared by release paths.
 
-P1 product_menu_source.json owns the facts. Runtime reads only its shipped
-module projection and SHA-256 lock. CI verifies all compatibility projections
-against that source. Runtime never falls back to scripts or image snapshots.
+The canonical facts live in ``data/product_policy_menu_sync.xml`` and are
+loaded by Odoo into ``sc.product.policy``. This JSON contract is a generated,
+SHA-256-locked verification artifact. CI verifies it against the XML source;
+it is never a seed or migration authority.
 """
 
 from __future__ import annotations
@@ -133,9 +134,9 @@ def stable_menu_identity(group_label: str, menu: dict) -> tuple[str, str, str]:
 
 
 def _source_contract_root() -> Path:
-    # Runtime consumes the shipped P1 projection, never a verifier baseline or
-    # an independently copied image snapshot. The generation gate binds it to
-    # product_menu_source.json.
+    # Runtime consumes the shipped generated projection, never a verifier
+    # baseline or an independently copied image snapshot. The generation gate
+    # binds it to product_policy_menu_sync.xml.
     return Path(__file__).resolve().parents[1] / "data"
 
 

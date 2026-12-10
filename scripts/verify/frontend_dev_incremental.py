@@ -1957,6 +1957,8 @@ RULES = (
         "verify.frontend.decision_authority.unit",
     )),
     Rule((
+        "addons/smart_core/delivery/handling_capability_authority.py",
+        "addons/smart_core/delivery/scene_identity.py",
         "addons/smart_core/delivery/scene_shell_compiler.py",
         "addons/smart_core/tests/test_scene_shell_compiler.py",
     ), (
@@ -2655,6 +2657,7 @@ RULES = (
         "addons/smart_construction_core/services/product_capability_admission.py",
         "addons/smart_construction_core/services/capability_registry.py",
         "addons/smart_construction_core/services/product_menu_source.py",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
     ), (
         "verify.capability.identity_boundary.unit",
     )),
@@ -2680,6 +2683,8 @@ RULES = (
         "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
         "scripts/verify/test_product_center_policy.py",
         "scripts/ops/promote_product_ten_center_policy.py",
+        "scripts/ops/formal_product_menu_policy_restore.py",
+        "scripts/verify/product_native_menu_inventory.py",
     ), (
         "verify.product_center.policy.unit",
     )),
@@ -3329,7 +3334,6 @@ RULES = (
     Rule((
         "addons/smart_construction_core/migrations/17.0.0.180/pre-migrate.py",
         "addons/smart_construction_core/migrations/17.0.0.181/pre-migrate.py",
-        "addons/smart_construction_core/migrations/17.0.0.191/pre-migrate.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     ), (
         "verify.smart_construction_core.migration_compatibility.orm",
@@ -3928,6 +3932,7 @@ RULES = (
         "addons/smart_construction_core/services/business_capability_authorization.py",
         "addons/smart_construction_core/services/business_role_capabilities.py",
         "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/services/handling_capability_catalog.py",
         "addons/smart_construction_core/models/support/business_role.py",
         "addons/smart_construction_core/models/support/business_role_change.py",
         "addons/smart_construction_core/models/support/approval_policy.py",
@@ -3937,6 +3942,9 @@ RULES = (
         "addons/smart_construction_core/views/support/business_role_views.xml",
         "addons/smart_construction_core/tests/test_business_role.py",
     ), ("verify.business_role.orm",)),
+    Rule((
+        "scripts/verify/system_permission_role_inventory.py",
+    ), ("verify.system.permission_role.inventory.unit",)),
     Rule((
         "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
     ), (

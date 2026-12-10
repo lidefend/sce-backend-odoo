@@ -490,12 +490,13 @@ class ContractMechanismImpactTests(unittest.TestCase):
     def test_facts_are_inputs_not_mechanism_changes(self):
         paths = ['addons/smart_construction_core/views/core/project_views.xml',
                  'addons/smart_construction_core/data/business_categories.xml',
+                 'addons/smart_construction_core/data/product_policy_menu_sync.xml',
                  'addons/smart_construction_core/data/product_menu_source.json',
                  'config/product_menu_contract_v1.json']
         result = impact.assess(paths)
         self.assertFalse(result['mechanism_changed'])
-        self.assertEqual(sorted(paths[:2]), result['configuration_facts'])
-        self.assertEqual(sorted(paths[2:]), result['configuration_artifacts'])
+        self.assertEqual(sorted(paths[:3]), result['configuration_facts'])
+        self.assertEqual(sorted(paths[3:]), result['configuration_artifacts'])
         self.assertEqual('inherited_locked_mechanism', result['alignment'])
         self.assertFalse(result['tests_executed'])
         self.assertFalse(risk.classify(paths, event_name='pull_request').frontend_contract_release_required)

@@ -121,8 +121,8 @@ def _ensure_business_scenarios(env, companies):
 def _ensure_acceptance_scenario_bindings(env):
     """Bind declared acceptance surfaces to their product scenario.
 
-    Product menus whose release is declared in ``product_menu_source.json`` may
-    predate the one-shot scenario seed. The isolated acceptance database must
+    Product menus whose release is declared in ``product_policy_menu_sync.xml``
+    may predate the one-shot scenario seed. The isolated acceptance database must
     still exercise the declared product route, so this fixture reconciles only
     the exact missing menu/scenario bindings it names. Existing maintained
     bindings are validated and never adopted or rebound.

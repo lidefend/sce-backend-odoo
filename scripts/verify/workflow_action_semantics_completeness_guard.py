@@ -32,6 +32,7 @@ import json
 import sys
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,7 +41,10 @@ WORKFLOW_SERVICE = ROOT / "addons/smart_construction_core/models/support/workflo
 PAYMENT_ACTIONS = ROOT / "addons/smart_construction_core/services/payment_request_action_projection.py"
 FINANCIAL_WORKSPACE = ROOT / "addons/smart_construction_core/services/financial_workspace_contract.py"
 CAPABILITY_REGISTRY = ROOT / "addons/smart_construction_core/services/capability_registry.py"
-ROLE_CATALOG = ROOT / "addons/smart_construction_core/data/product_menu_source.json"
+ROLE_CATALOG = (
+    ROOT
+    / "addons/smart_construction_core/data/product_policy_menu_sync.xml"
+)
 SECURITY_DIR = ROOT / "addons/smart_construction_core/security"
 SECURITY_MODULE = "smart_construction_core"
 # The one authority for the declared `(kind, purpose, executor)` vocabulary.
@@ -203,8 +207,8 @@ def role_vocabulary(
     registry_path: Path, role_catalog_path: Path
 ) -> tuple[set[str], set[str], list[str]]:
     """Read the same declared role catalog consumed by the identity resolver."""
-    catalog = json.loads(role_catalog_path.read_text(encoding="utf-8"))
-    rows = catalog["product_policy_profiles"]["role_catalog"]["default_roles"]
+    catalog = _load_product_catalog(role_catalog_path)
+    rows = catalog["role_catalog"]["default_roles"]
     vocabulary = {str(row["role_code"]) for row in rows if row.get("group_xmlids") or row.get("capability_group_xmlids")}
     errors = []
 
@@ -227,13 +231,27 @@ def role_vocabulary(
 
 def declared_group_roles(catalog_path: Path) -> dict[str, str]:
     """Read formal bindings only; group spelling is not role authority."""
-    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
-    rows = catalog["product_policy_profiles"]["role_catalog"]["default_roles"]
+    catalog = _load_product_catalog(catalog_path)
+    rows = catalog["role_catalog"]["default_roles"]
     result = {}
     for row in sorted(rows, key=lambda item: item["precedence"]):
         for group in [*row.get("group_xmlids", []), *row.get("capability_group_xmlids", [])]:
             result.setdefault(group, row["role_code"])
     return result
+
+
+def _load_product_catalog(path: Path) -> dict[str, Any]:
+    root = ET.parse(path).getroot()
+    value = root.find(
+        ".//function[@name='sync_construction_menu_product_policies']/value"
+    )
+    if value is None or not value.get("eval"):
+        raise ValueError("product menu XML fact payload is missing: %s" % path)
+    source = ast.literal_eval(value.get("eval"))
+    catalog = source.get("product_policy_profiles") if isinstance(source, dict) else None
+    if not isinstance(catalog, dict):
+        raise ValueError("product policy XML payload is invalid: %s" % path)
+    return catalog
 
 
 def declared_group_xmlids(path: Path) -> set[str]:

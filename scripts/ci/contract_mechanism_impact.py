@@ -709,8 +709,8 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
             if source(carrier, base) != source(carrier, head):
                 return None
             allowed = {
-                'sc.product.scenario': {'initialize_navigation_entry_exemptions', 'import_scenario_product_surface', 'initialize_external_navigation_centers'},
-                'sc.product.policy': {'sync_construction_menu_product_policies', 'protect_product_menu_records', 'initialize_identity_declarations'},
+                'sc.product.scenario': {'initialize_navigation_entry_exemptions', 'import_scenario_product_surface', 'initialize_external_navigation_centers', 'validate_handling_admission'},
+                'sc.product.policy': {'sync_construction_menu_product_policies', 'protect_product_menu_records'},
             }
             for path in product:
                 tree = ElementTree.fromstring(source(path, head))

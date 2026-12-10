@@ -1,4 +1,3 @@
-import runpy
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -65,6 +64,58 @@ class TestScenarioDirectInitialization(TransactionCase):
         record = self.env['sc.product.policy'].sudo().search([('product_key', '=', 'construction.standard')])
         self.assertEqual(len(record), 1)
         policy = record.to_runtime_dict()
+        from ..services.locked_menu_policy_contract import (
+            load_locked_menu_policy_contract,
+        )
+
+        generated = load_locked_menu_policy_contract()["products"][
+            "construction.standard"
+        ]
+        generated_rows = {
+            menu["menu_xmlid"]: {
+                "scene_key": menu.get("scene_key"),
+                "action_xmlid": menu.get("action_xmlid"),
+                "res_model": menu.get("res_model"),
+                "release_state": menu.get("release_state"),
+            }
+            for group in generated.get("menu_groups") or []
+            for menu in group.get("menus") or []
+        }
+        product_menus = [
+            menu
+            for group in policy["menu_groups"]
+            for menu in group.get("menus") or []
+        ]
+        self.assertEqual(
+            len({
+                str(menu.get("scene_key") or "").strip()
+                for menu in product_menus
+            }),
+            len(product_menus),
+        )
+        self.assertTrue(all(str(menu.get("scene_key") or "").strip() for menu in product_menus))
+        actual_rows = {
+            menu["menu_xmlid"]: {
+                "scene_key": menu.get("scene_key"),
+                "action_xmlid": menu.get("action_xmlid"),
+                "res_model": menu.get("res_model"),
+                "release_state": menu.get("release_state"),
+            }
+            for menu in product_menus
+        }
+        self.assertEqual(actual_rows, generated_rows)
+        self.assertEqual(
+            record.role_catalog,
+            load_locked_menu_policy_contract()["payload"]["role_catalog"],
+        )
+        admission = self.env["sc.product.scenario"].validate_handling_admission()
+        self.assertEqual(admission["status"], "ok")
+        self.assertEqual(admission["product_entry_count"], len(product_menus))
+        from ..services.handling_capability_catalog import handling_capability_catalog
+        handling_rows = handling_capability_catalog(self.env)
+        self.assertTrue(handling_rows)
+        self.assertTrue(all(row["industry_capabilities"] for row in handling_rows))
+        self.assertTrue(all(row["entry_scene_keys"] for row in handling_rows))
         self.assertEqual(policy['role_catalog'], record.role_catalog)
         self.assertEqual(policy['role_surface'], record.role_surface)
         def menu_facts(groups):
@@ -97,15 +148,12 @@ class TestScenarioDirectInitialization(TransactionCase):
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
-    def test_existing_identity_declarations_migrate_from_shipped_contract(self):
+    def test_existing_identity_declarations_sync_from_xml_facts(self):
         from ..services.product_default_roles import load_product_default_roles
+        from ..services.product_menu_source import load_raw_source
 
-        contract_path = (
-            Path(__file__).resolve().parents[1]
-            / "data"
-            / "formal_business_product_menu_policy_v1.json"
-        )
-        contract = json.loads(contract_path.read_text(encoding="utf-8"))
+        source = load_raw_source()
+        contract = source["product_policy_profiles"]
         Policy = self.env["sc.product.policy"].sudo().with_context(active_test=False)
         records = Policy.search([
             ("product_key", "in", ("construction.standard", "construction.preview")),
@@ -122,20 +170,9 @@ class TestScenarioDirectInitialization(TransactionCase):
         ):
             load_product_default_roles(self.env)
 
-        migration_path = (
-            Path(__file__).resolve().parents[1]
-            / "migrations"
-            / "17.0.0.191"
-            / "pre-migrate.py"
-        )
-        migration = runpy.run_path(str(migration_path), run_name="daily_identity_migration")
-        migrated = migration["migrate"](self.env.cr, "17.0.0.190")
+        self.assertTrue(Policy.sync_construction_menu_product_policies())
         records.invalidate_recordset(["role_catalog", "role_surface"])
 
-        self.assertEqual(
-            set(migrated),
-            {"construction.standard", "construction.preview"},
-        )
         for record in records:
             self.assertEqual(record.role_catalog, contract["role_catalog"])
         loaded = load_product_default_roles(self.env)

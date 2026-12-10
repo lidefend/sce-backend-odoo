@@ -10,7 +10,8 @@ from pathlib import Path
 from scripts.ops.promote_product_ten_center_policy import (
     BASELINE,
     TARGET_CENTERS,
-    promote, load_source, project, artifacts, resolve_native_source, native_facts, SOURCE_PATH,
+    promote, load_source, load_raw_source, project, artifacts,
+    resolve_native_source, native_facts,
 )
 
 
@@ -39,7 +40,8 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
         self.assertFalse({"物资与分包", "施工管理", "组织行政", "配置中心"}.intersection(groups))
         expected = {
             "account.menu_action_move_journal_line_form", "account.menu_action_account_moves_all",
-            "account.menu_action_account_form", "smart_construction_core.menu_sc_account_journal_foundation",
+            "smart_construction_core.menu_sc_account_chart_foundation",
+            "smart_construction_core.menu_sc_account_journal_foundation",
             "smart_construction_core.menu_sc_analytic_account_foundation", "smart_construction_core.menu_sc_analytic_distribution_foundation",
         }
         actual = {row["menu_xmlid"] for row in groups["会计账务中心"]["menus"]}
@@ -47,7 +49,7 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
         self.assertFalse(actual.intersection({"account.menu_action_account_journal_form", "account.account_analytic_def_account", "account.menu_analytic__distribution_model"}))
         self.assertEqual(
             sum(xmlid.startswith("smart_construction_core.") for xmlid in actual),
-            3,
+            4,
         )
         self.assertTrue(all(row.get("action_xmlid") and row.get("res_model") for row in groups["会计账务中心"]["menus"]))
 
@@ -63,13 +65,13 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
             for group in product["menu_groups"]:
                 for row in group["menus"]:
                     depth = len([part for part in row["visible_menu_path"].split(" / ") if part])
-                    if group["group_label"] == "项目中心":
+                    if group["group_label"] in {"项目中心", "供应链与资源中心"}:
                         self.assertEqual(depth, 4)
                     else:
                         self.assertEqual(depth, 3)
 
     def test_finance_entries_publish_in_both_products_without_permission_overrides(self):
-        raw = json.loads(SOURCE_PATH.read_text())
+        raw = load_raw_source()
         keys = {"smart_construction_core." + key for key in (
             "menu_payment_ledger", "menu_sc_treasury_ledger", "menu_sc_settlement_order")}
         selected = [row for row in raw["entries"] if row["menu_xmlid"] in keys]
@@ -132,7 +134,7 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
             self.assertTrue(row["visible_menu_path"].endswith(" / 测试快速入口"))
 
     def test_native_fact_change_flows_without_second_menu_declaration(self):
-        raw = json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
+        raw = load_raw_source()
         facts = native_facts()
         key = "smart_construction_core.menu_sc_project_quick_create"
         facts[key]["name"] = "原生新名称"
@@ -144,7 +146,7 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
             self.assertEqual(row["view_modes"], ["form"])
 
     def test_native_move_flows_and_inactive_publication_fails(self):
-        raw = json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
+        raw = load_raw_source()
         facts = native_facts()
         key = "smart_construction_core.menu_sc_project_quick_create"
         facts[key]["parent_id"] = "smart_construction_core.menu_sc_project_partner_group_wave1"
@@ -156,13 +158,13 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
             resolve_native_source(raw, facts)
 
     def test_own_menu_source_has_no_duplicate_native_facts(self):
-        raw = json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
+        raw = load_raw_source()
         for entry in raw["entries"]:
             if entry["menu_xmlid"].startswith("smart_construction_core."):
                 self.assertFalse(set(entry) & {"name", "label", "action_xmlid", "model", "parent_id", "sequence", "external_presentation"})
 
     def test_native_parent_inactive_and_duplicate_facts_are_rejected(self):
-        raw = json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
+        raw = load_raw_source()
         facts = native_facts()
         facts["smart_construction_core.menu_sc_project_management_group"]["active"] = "False"
         with self.assertRaisesRegex(ValueError, "inactive native parent"):
@@ -198,7 +200,7 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
             self.assertEqual(row["visible_menu_path"], "智慧施工管理平台 / 产品配置 / 菜单配置")
 
     def test_external_adaptation_requires_unavailable_source_and_provenance(self):
-        raw = json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
+        raw = load_raw_source()
         external = next(row for row in raw["entries"] if row.get("external_presentation"))
         external["external_presentation"].pop("integration_reason")
         with self.assertRaisesRegex(ValueError, "integration reason"):
@@ -210,7 +212,7 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
             resolve_native_source(raw)
 
     def test_selection_cannot_shadow_native_permissions_or_view_facts(self):
-        raw = json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
+        raw = load_raw_source()
         for field in ("groups_id", "domain", "view_id", "view_modes", "readonly", "active"):
             with self.subTest(field=field):
                 candidate = copy.deepcopy(raw)
@@ -225,7 +227,7 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
             rows = group["menus"]
             self.assertEqual([row["menu_xmlid"] for row in sorted(rows, key=lambda row: row["sequence"])],
                              [row["menu_xmlid"] for row in rows])
-        raw = json.loads(SOURCE_PATH.read_text())
+        raw = load_raw_source()
         next(row for row in raw["entries"] if row.get("external_presentation"))["external_presentation"].pop("sequence")
         with self.assertRaisesRegex(ValueError, "placement sequence"):
             resolve_native_source(raw)
@@ -235,7 +237,7 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
         def menus(payload):
             return {product["edition_key"]: {row["menu_xmlid"]: row for group in product["menu_groups"] for row in group["menus"]} for product in payload["products"]}
         before = menus(project(source)[1])
-        self.assertEqual(len(before["standard"]), 132)
+        self.assertEqual(len(before["standard"]), len(load_raw_source()["entries"]))
         self.assertEqual(set(before["standard"]), set(before["preview"]))
         self.assertEqual(before["standard"], before["preview"])
         self.assertIn("smart_construction_core.menu_sc_project_quick_create", before["standard"])
@@ -253,7 +255,7 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
         self.assertEqual(after["preview"][key]["release_state"], "preview")
 
     def test_missing_state_and_standard_preview_widening_fail_closed(self):
-        raw = json.loads(SOURCE_PATH.read_text())
+        raw = load_raw_source()
         raw["entries"][0].pop("release_state")
         with self.assertRaisesRegex(ValueError, "explicit release state"):
             resolve_native_source(raw)
@@ -263,7 +265,7 @@ class ProductTenCenterPolicyPromotionTests(unittest.TestCase):
             project(source)
 
     def test_retired_experimental_entry_cannot_enter_preview(self):
-        raw = json.loads(SOURCE_PATH.read_text())
+        raw = load_raw_source()
         retired = raw["excluded_entries"][0]
         self.assertEqual(retired["disposition"], "retired_experiment")
         raw["entries"].append({"menu_xmlid": retired["menu_xmlid"], "release_state": "preview", "delivery": "PREVIEW_FOUNDATION", "source_kind": "p1_locked_menu_surface_projection"})

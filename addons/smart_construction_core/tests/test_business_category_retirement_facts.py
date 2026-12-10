@@ -112,7 +112,7 @@ class TestBusinessCategoryRetirementFacts(TransactionCase):
 
     def test_scenario_entries_are_references_not_policy_sources(self):
         from odoo.addons.smart_construction_core.services.product_menu_source import (
-            SOURCE_PATH,
+            load_raw_source,
         )
 
         Entry = self.env["sc.product.scenario.entry"].sudo()
@@ -131,7 +131,7 @@ class TestBusinessCategoryRetirementFacts(TransactionCase):
             "model",
         }
         self.assertFalse(retired_or_policy_fields & set(Entry._fields))
-        menu_source = json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
+        menu_source = load_raw_source()
         declared_scene_entries = {
             str(entry.get("menu_xmlid") or "").strip()
             for entry in menu_source.get("entries") or []

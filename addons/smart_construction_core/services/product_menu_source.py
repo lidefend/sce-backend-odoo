@@ -1,24 +1,43 @@
 # -*- coding: utf-8 -*-
-"""Product seed projections and explicit published-snapshot qualification.
+"""Resolve XML-owned product facts and their generated JSON projections.
 
-load_menu_release_states is seed-only; runtime consumers use the published API.
+The maintained source is ``data/product_policy_menu_sync.xml`` and is loaded
+into the product policy by Odoo's data XML loader. JSON files are generated
+transfer/verification artifacts and are never read as product facts.
 """
 from __future__ import annotations
 
 import ast
 import copy
+import importlib.util
 from functools import lru_cache
 from xml.etree import ElementTree
 import json
 import re
 from pathlib import Path
 
-SOURCE_PATH = Path(__file__).resolve().parents[1] / "data/product_menu_source.json"
+SOURCE_PATH = (
+    Path(__file__).resolve().parents[1] / "data/product_policy_menu_sync.xml"
+)
+GENERATED_SOURCE_PATH = SOURCE_PATH.with_name("product_menu_source.json")
 CENTER_BASELINE_PATH = (
     Path(__file__).resolve().parents[1]
     / "data"
     / "product_primary_center_baseline_v1.json"
 )
+_SCENE_IDENTITY_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "smart_core"
+    / "delivery"
+    / "scene_identity.py"
+)
+_scene_identity_spec = importlib.util.spec_from_file_location(
+    "sce_platform_scene_identity",
+    _SCENE_IDENTITY_PATH,
+)
+_scene_identity = importlib.util.module_from_spec(_scene_identity_spec)
+_scene_identity_spec.loader.exec_module(_scene_identity)
+native_delegate_scene_key = _scene_identity.native_delegate_scene_key
 
 
 @lru_cache(maxsize=1)
@@ -98,11 +117,32 @@ def stable_center_key(value):
     center = center_identity(value)
     return str(center.get("stable_key") or "").strip() if center else ""
 
-def load_source(path=SOURCE_PATH):
-    source = json.loads(Path(path).read_text(encoding="utf-8"))
+def load_raw_source(path=SOURCE_PATH):
+    """Load canonical Odoo XML product facts without using Odoo ORM."""
+    path = Path(path)
+    if path.suffix.lower() != ".xml":
+        raise ValueError("product facts must be loaded from Odoo XML")
+    try:
+        root = ElementTree.parse(path).getroot()
+    except (OSError, ElementTree.ParseError) as exc:
+        raise ValueError("invalid product fact XML: %s" % exc) from exc
+    function = root.find(
+        ".//function[@name='sync_construction_menu_product_policies']"
+    )
+    value = function.find("value") if function is not None else None
+    raw = str(value.get("eval") or "").strip() if value is not None else ""
+    if not raw:
+        raise ValueError("product fact XML payload is missing")
+    source = ast.literal_eval(raw)
+    if not isinstance(source, dict):
+        raise ValueError("product fact XML payload must contain one object")
     if source.get("schema") != "construction.product_menu_source.v1":
         raise ValueError("invalid product menu source schema")
-    return resolve_native_source(source)
+    return source
+
+
+def load_source(path=SOURCE_PATH):
+    return resolve_native_source(load_raw_source(path))
 
 
 def load_menu_release_states():
@@ -350,6 +390,10 @@ def _menu_row(center: dict, label: str, menu_xmlid: str, action_xmlid: str, mode
     center_name = center["name"]
     center_key = center["center_key"]
     capability_key = "construction.menu.%s" % menu_xmlid.replace(".", "_")
+    scene_key = native_delegate_scene_key(
+        menu_xmlid=menu_xmlid,
+        action_xmlid=action_xmlid,
+    )
     domain_label = path[-2] if len(path) > 1 else center_name
     return {
         "access_level": "public", "action_xmlid": action_xmlid,
@@ -372,7 +416,9 @@ def _menu_row(center: dict, label: str, menu_xmlid: str, action_xmlid: str, mode
         "product_domain": center_name, "product_domain_label": domain_label, "product_key": center_name,
         "productization_source": source_kind, "release_domain": "construction",
         "release_state": "released", "res_model": model, "source_kind": source_kind,
-        "target_scene_key": "", "title": label, "view_modes": ["tree", "form"],
+        "scene_key": scene_key,
+        "target_scene_key": scene_key,
+        "title": label, "view_modes": ["tree", "form"],
         "visible_menu_path": " / ".join(("智慧施工管理平台", center_name, *path)),
     }
 

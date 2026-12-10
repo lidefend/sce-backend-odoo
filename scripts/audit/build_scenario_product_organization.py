@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = ROOT / "addons/smart_construction_core"
-SOURCE_PATH = MODULE / "data/product_menu_source.json"
+SOURCE_PATH = MODULE / "data/product_policy_menu_sync.xml"
 CENTER_PATH = ROOT / "config/product_primary_center_baseline_v1.json"
 JSON_OUTPUT = ROOT / "config/product_scenario_organization_v1.json"
 MARKDOWN_OUTPUT = ROOT / "docs/product/product_scenario_organization_v1.md"
@@ -76,6 +76,18 @@ def _load_product_source():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.load_source()
+
+
+def _load_product_raw_source():
+    spec = importlib.util.spec_from_file_location(
+        "scenario_organization_product_menu_source_raw",
+        MODULE / "services/product_menu_source.py",
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError("product menu source is unavailable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.load_raw_source()
 
 
 def page(menu_xmlid, purpose, mode="办理"):
@@ -965,14 +977,15 @@ def apply_declared_scenarios(scenarios, declarations):
     return direct
 
 
+_product_raw_source = _load_product_raw_source()
 _declared_direct = apply_declared_scenarios(
-    SCENARIOS, json.loads(SOURCE_PATH.read_text(encoding="utf-8")).get("scenario_definitions", []),
+    SCENARIOS, _product_raw_source.get("scenario_definitions", []),
 )
 DIRECT_PLATFORM_PAGES = tuple({**dict(DIRECT_PLATFORM_PAGES), **_declared_direct}.items())
 
 
 DIRECT_PLATFORM_PAGES += apply_declared_page_extensions(
-    SCENARIOS, json.loads(SOURCE_PATH.read_text(encoding="utf-8")).get("scenario_page_extensions", []),
+    SCENARIOS, _product_raw_source.get("scenario_page_extensions", []),
 )
 
 
@@ -1936,7 +1949,7 @@ def build_payload(product_pages):
         "basis": {
             "center_count": len(PRODUCT_CENTERS),
             "center_source": "config/product_primary_center_baseline_v1.json",
-            "page_source": "addons/smart_construction_core/data/product_menu_source.json",
+            "page_source": "addons/smart_construction_core/data/product_policy_menu_sync.xml",
             "page_identity": "menu_xmlid",
             "multi_reference_rule": "One primary organization row per released page; shared use is described as references to the same identity.",
         },
@@ -2007,7 +2020,7 @@ def build_runtime_surface(payload):
         "source_design": [
             "config/product_scenario_organization_v1.json",
             "config/product_primary_center_baseline_v1.json",
-            "addons/smart_construction_core/data/product_menu_source.json",
+            "addons/smart_construction_core/data/product_policy_menu_sync.xml",
         ],
         "taxonomy": {
             "L0": "product_center",

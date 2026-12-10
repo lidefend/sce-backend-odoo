@@ -40,7 +40,7 @@ LEGACY_WEB_ROUTE_PATTERN = re.compile(r"sc_web_route")
 PRODUCT_ROUTE_FACT_CARRIERS = (
     ROOT / "addons/smart_construction_core/services/product_menu_source.py",
     ROOT / "addons/smart_construction_core/models/support/product_policy_sync.py",
-    ROOT / "addons/smart_construction_core/data/product_menu_source.json",
+    ROOT / "addons/smart_construction_core/data/product_policy_menu_sync.xml",
 )
 
 

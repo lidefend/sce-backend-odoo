@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Generate/check compatibility artifacts from P1-owned menu metadata.
-
-This tool owns serialization only. Product identities, targets, versions and
-roles live in smart_construction_core/data/product_menu_source.json.
+"""Generate/check JSON transfer artifacts from the XML-owned P1 product facts.
 
 The write path is executed only by contract.product_menu.generate; the check
 path is executed by the read-only product menu guards.
@@ -30,10 +27,12 @@ _spec = importlib.util.spec_from_file_location("p1_product_menu_source", MODULE 
 _source = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_source)
 load_source = _source.load_source
+load_raw_source = _source.load_raw_source
 project = _source.project
 resolve_native_source = _source.resolve_native_source
 native_facts = _source.native_facts
 SOURCE_PATH = _source.SOURCE_PATH
+GENERATED_SOURCE_PATH = _source.GENERATED_SOURCE_PATH
 TARGET_CENTERS = tuple(row["name"] for row in load_source()["product_contract"]["centers"])
 
 
@@ -50,9 +49,12 @@ def promote(payload: dict) -> dict:
 def artifacts(source=None) -> dict[Path, str]:
     contract, publication = project(source if source is not None else load_source())
     rendered = json.dumps(publication, ensure_ascii=False, indent=2) + "\n"
+    raw_source = load_raw_source()
+    generated_source = json.dumps(raw_source, ensure_ascii=False, indent=2) + "\n"
     digest = hashlib.sha256(rendered.encode("utf-8")).hexdigest()
     lock = f"{digest}  {BASELINE.name}\n"
     return {
+        GENERATED_SOURCE_PATH: generated_source,
         PRODUCT_CONTRACT: json.dumps(contract, ensure_ascii=False, indent=2) + "\n",
         BASELINE: rendered, CHECKSUM: lock,
         RUNTIME_CONTRACT: rendered, RUNTIME_CHECKSUM: lock,
