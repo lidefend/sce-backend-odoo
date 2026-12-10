@@ -1,0 +1,43 @@
+schema_version: 1
+goal:
+  id: SCENE-NATIVE-DELEGATE-IDENTITY-01-20261210
+  title: Resolve exact native Scene delegate identities during system.init
+  status: active
+  kind: governed_delivery
+  baseline_sha: e3603490745d279f24799d32670344d012a093f8
+  formal_product_layer: P0
+  layer_target: final navigation Scene identity compilation
+  module:
+    - smart_core
+  standard_vs_user_specific: standard platform mechanism
+  objective: >-
+    Let final navigation entries carrying the exact native menu/action-derived
+    Scene delegate key compile through the native delegate path, while unknown
+    Scene identities and mismatched menu/action identities remain fail-closed.
+  why_here: >-
+    SceneShellCompiler owns the conversion from authorized native navigation
+    identities into the final executable Scene contract. Native delegate keys
+    are an output identity of this compiler, not a second designed Scene
+    declaration.
+  why_not_elsewhere:
+    - Do not weaken designed Scene admission in smart_core.
+    - Do not patch tenant permissions, menu data, Scene records or the demo database.
+    - Do not special-case my_work in the platform or construction module.
+    - Do not accept arbitrary entry.* keys without proving the native target identity.
+  blast_radius: >-
+    Final navigation compilation for native-action leaves that carry an explicit
+    target Scene key. Designed Scene declarations, containers, actionless Scene
+    menus and unknown Scene targets keep their existing behavior.
+  acceptance:
+    - A node carrying the exact native delegate key for its own menu/action compiles as native_delegate.
+    - A native delegate key derived from a different menu/action, or an undeclared designed Scene key, fails closed.
+    - The affected non-zero unit suites pass.
+    - system.init succeeds for the deployed configuration administrator and the existing enterprise-initialization user journey no longer stops at navigation compilation.
+  exclusions:
+    - Database migration, reseed or direct repair
+    - Permission, ACL, record-rule or menu-data changes
+    - Frontend source changes
+    - Business workflow redesign
+  rollback: Revert the P0 Scene identity classification change and redeploy the previous accepted main.
+  run: .agent/runs/SCENE-NATIVE-DELEGATE-IDENTITY-01-20261210/run.json
+  record: docs/ops/iterations/scene_native_delegate_identity_01_20261210.md

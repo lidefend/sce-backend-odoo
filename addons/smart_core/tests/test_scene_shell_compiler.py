@@ -123,6 +123,51 @@ class SceneShellCompilerTests(unittest.TestCase):
         self.assertNotIn("entry_intent", shell["target"])
         self.assertEqual(shell["meta"]["content_kind"], "native_delegate")
 
+    def test_exact_native_delegate_scene_key_uses_native_delegate_path(self):
+        leaf = _leaf(
+            719,
+            962,
+            label="我的工作",
+            menu_xmlid="smart_construction_core.menu_sc_my_work",
+            action_xmlid="smart_construction_core.action_sc_my_work",
+            route="/a/962?menu_id=719",
+            scene_key="entry.smart_construction_core.menu_sc_my_work",
+        )
+        result = self.compiler.compile([leaf], designed_scene_keys=set())
+        node = result.nav[0]
+        self.assertEqual(
+            node["scene_key"],
+            "entry.smart_construction_core.menu_sc_my_work",
+        )
+        self.assertEqual(
+            node["route"],
+            "/s/entry.smart_construction_core.menu_sc_my_work",
+        )
+        self.assertEqual(node["content_kind"], "native_delegate")
+        self.assertEqual(
+            result.native_delegate_scene_keys,
+            ["entry.smart_construction_core.menu_sc_my_work"],
+        )
+        self.assertEqual(len(result.scene_shell_rows), 1)
+
+    def test_native_delegate_scene_key_for_another_target_fails_closed(self):
+        leaf = _leaf(
+            719,
+            962,
+            label="我的工作",
+            menu_xmlid="smart_construction_core.menu_sc_my_work",
+            action_xmlid="smart_construction_core.action_sc_my_work",
+            route="/a/962?menu_id=719",
+            scene_key=MODULE.native_delegate_scene_key(
+                menu_id=720,
+                action_id=963,
+                menu_xmlid="smart_construction_core.menu_sc_other_work",
+                action_xmlid="smart_construction_core.action_sc_other_work",
+            ),
+        )
+        with self.assertRaisesRegex(ValueError, "explicitly designed scene contract"):
+            self.compiler.compile([leaf], designed_scene_keys=set())
+
     def test_native_delegate_preserves_formal_record_entry(self):
         leaf = _leaf(
             719,
