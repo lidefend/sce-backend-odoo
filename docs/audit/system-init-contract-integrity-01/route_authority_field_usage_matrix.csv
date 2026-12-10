@@ -26,11 +26,11 @@ view_id,88,primary_actions|admin_actions|denied_actions,MenuService route-entry 
 domain,88,primary_actions|admin_actions|denied_actions,MenuService route-entry builders,router/index.ts currentAction.domain; actionResolver.ts; ActionView.vue,page_level_transitional,current source contradicts older no-consumer claim
 context,88,primary_actions|admin_actions|denied_actions,MenuService route-entry builders,router/index.ts currentAction.context; actionResolver.ts; ActionView.vue,page_level_transitional,current source contradicts older no-consumer claim
 route,90,all route buckets,MenuService route-entry builders and final route projection,routeAuthority.ts canonicalNavigation.ts router/index.ts actionRoutePolicy.ts,startup_required,keep final authorized route
-scene_key,1,role_home_actions,MenuService route-entry builders,routeAuthorityEntries users and actionRoutePolicy.ts,startup_contextual,keep when declared target uses scene identity
-entry_target,5,primary_actions|role_home_actions|admin_actions,MenuService route-entry builders,router/index.ts canonicalNavigation.ts actionRoutePolicy.ts,startup_required,keep declared surface/scene target
-allowed_operation,90,all route buckets,MenuService route-entry builders,actionRoutePolicy.ts scene admission,authority_semantics,keep; denied rows use none
+scene_key,1,role_home_actions,MenuService route-entry builders,routeAuthorityEntries users; page Scene admission is owned by Contract V2,startup_contextual,keep when declared target uses scene identity
+entry_target,5,primary_actions|role_home_actions|admin_actions,MenuService route-entry builders,router/index.ts canonicalNavigation.ts; page Scene admission is owned by Contract V2,startup_required,keep declared surface/scene target
+allowed_operation,90,all route buckets,MenuService route-entry builders,routeAuthority.ts strict normalization; page Scene admission is owned by Contract V2,authority_semantics,keep; denied rows use none
 required_capability,90,all route buckets,MenuService route-entry builders,no direct frontend decision consumer found,backend_or_diagnostic,retain pending capability and native ACL closure review
-context_requirements,90,all route buckets,MenuService route-entry builders,routeAuthority.ts router/index.ts actionRoutePolicy.ts,startup_required,keep explicit context admission
+context_requirements,90,all route buckets,MenuService route-entry builders,routeAuthority.ts router/index.ts; page Scene admission is owned by Contract V2,startup_required,keep explicit context admission
 entry.source,90,all route buckets,MenuService route-entry builders,canonicalNavigation.ts compares entry.source with the navigation authority source,authority_provenance,keep while canonical navigation uses entry-level source consistency comparison
 reason_code,85,denied_actions,MenuService denial builders,no direct route_authority frontend consumer found,diagnostic_or_authority_evidence,retain explicit denial evidence
 business_scene_composition,1,route_authority object,delivery_engine route_authority composition,no direct Web startup consumer found,backend_or_release,retain pending release-operator consumer review

@@ -584,7 +584,7 @@ const recordId = ref(501);
 const action = {
   key: 'submit', label: 'Submit', kind: 'object', level: 'header', selection: 'single',
   authorityActionId: 'action.submit', backendIdentity: 'button:object:action_submit',
-  actionId: null, methodName: 'action_submit', targetModel: 'x.document', context: {},
+  actionId: null, executionScope: 'record', methodName: 'action_submit', targetModel: 'x.document', context: {},
   domainRaw: '', target: '', url: '', enabled: true, hint: '', intent: '', semantic: 'primary_action',
   sourceWidgetId: 'page.root', clientMode: '', visibleProfiles: ['edit'], requiredParams: [],
   requiresReason: false, authorizationAllowed: true, requiresSavedRecord: false,
@@ -633,6 +633,7 @@ const runtime = usePrimaryFormActionRuntime({
     assert.deepEqual(request.button, {
       name: 'action_submit',
       type: 'object',
+      execution_scope: 'record',
       action_id: 'action.submit',
       backend_identity: 'button:object:action_submit',
       source_widget_id: 'page.root',

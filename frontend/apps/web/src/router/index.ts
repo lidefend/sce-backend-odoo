@@ -18,7 +18,7 @@ import { resolveRouteContractTitle, resolveRoutePageIdentity } from '../app/page
 import type { NavMeta } from '@sc/schema';
 import type { PageContract } from '../stores/session';
 import { findRouteAuthority, routeAuthorityEntries, validateRouteAuthorityContext } from '../app/routeAuthority';
-import { isAuthorizedSceneNavigation, resolveAuthorizedConfigurationRoute } from '../services/actionRoutePolicy';
+import { resolveAuthorizedConfigurationRoute } from '../services/actionRoutePolicy';
 import {
   resolveSceneActivityTitle,
   shouldDeferActivityPageTitle,
@@ -266,23 +266,9 @@ router.beforeEach(async (to) => {
   if (!isLoginRoute && to.name !== 'access-denied' && session.isReady) {
     if (to.name === 'page') {
       const sceneKey = routeQueryText(to.params.sceneKey);
-      const scope = {
-        companyId: Number(session.recordContext?.company_id || session.recordContext?.selected?.company_id || 0) || null,
-        selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null,
-      };
-      const authorized = isAuthorizedSceneNavigation({
-        routeName: 'page',
-        sceneKey,
-        authority: session.routeAuthority,
-        query: to.query as Record<string, unknown>,
-        ...scope,
-      });
-      if (!authorized) {
-        return {
-          name: 'access-denied',
-          query: { from: to.fullPath, reason: 'SCENE_CONTRACT_ENTRY_DENIED' },
-        };
-      }
+      // Product page admission belongs to the backend Contract V2 request.
+      // A nested native Action Scene intentionally has no menu identity, so
+      // system.init navigation must not become a second page whitelist.
       const entry = routeAuthorityEntries(session.routeAuthority).find((row) => (
         row.scene_key === sceneKey
         || String(row.entry_target?.scene_key || '').trim() === sceneKey
