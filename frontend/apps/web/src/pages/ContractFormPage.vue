@@ -1067,6 +1067,8 @@ const {
     resolveContractV2Collaboration(v2ContractStore.value),
   ),
   active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
+  surfaceIdentity: formActionSurfaceIdentity,
+  dismissConfirmation: (owner) => intentConfirmationRef.value?.cancel(owner),
 });
 const attachmentViewerRef = ref<NativeAttachmentViewerLike | null>(null);
 const chatterTimelineLoading = chatterLoading;
@@ -1116,12 +1118,10 @@ async function confirmAndDeleteNativeMessage(entry: ChatterTimelineEntry) {
   const author = String(entry.message?.author_name || entry.typeLabel || '当前用户').trim() || '当前用户';
   const body = String(entry.body || entry.title || '').trim();
   const summary = body.length > 36 ? `${body.slice(0, 36)}…` : body;
-  const confirmed = await intentConfirmationRef.value?.confirm({
+  await deleteNativeMessage(entry, (owner) => intentConfirmationRef.value?.confirm({
     actionLabel: '删除消息',
     message: `${author}发布的消息“${summary || '无正文'}”删除后无法恢复，是否继续？`,
-  });
-  if (confirmed !== true) return;
-  await deleteNativeMessage(entry);
+  }, owner) ?? Promise.resolve(false));
 }
 async function confirmAndUpdateNativeActivity(entry: ChatterTimelineEntry, action: 'done' | 'cancel') {
   if (action === 'done') {
@@ -1131,12 +1131,10 @@ async function confirmAndUpdateNativeActivity(entry: ChatterTimelineEntry, actio
   const activityTitle = String(entry.title || entry.body || '当前计划').trim() || '当前计划';
   const assignee = String(entry.activity?.assignee_name || '').trim();
   const target = assignee ? `计划“${activityTitle}”（负责人：${assignee}）` : `计划“${activityTitle}”`;
-  const confirmed = await intentConfirmationRef.value?.confirm({
+  await updateNativeActivity(entry, action, (owner) => intentConfirmationRef.value?.confirm({
     actionLabel: '取消计划',
     message: `${target}取消后将从待办中移除，是否继续？`,
-  });
-  if (confirmed !== true) return;
-  await updateNativeActivity(entry, action);
+  }, owner) ?? Promise.resolve(false));
 }
 const recordDeleteBusy = ref(false);
 const recordDeleteDecision = computed(() => resolveRecordDeleteDecision({

@@ -61,6 +61,7 @@
     "frontend/apps/web/scripts/native_action_contract_consumption_test.ts",
     "frontend/apps/web/scripts/native_action_execution_test.mjs",
     "frontend/apps/web/scripts/native_action_notification_test.ts",
+    "frontend/apps/web/scripts/native_chatter_ownership_test.mjs",
     "frontend/apps/web/scripts/native_import_lifecycle_test.ts",
     "frontend/apps/web/scripts/native_modifier_test.ts",
     "frontend/apps/web/scripts/onchange_roundtrip_race_test.mjs",
@@ -225,6 +226,8 @@
     "frontend/apps/web/src/layouts/AppShell.vue",
     "frontend/apps/web/src/layouts/loadAppShell.ts",
     "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/useNativeAttachmentRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "frontend/apps/web/src/pages/KanbanPage.vue",
     "frontend/apps/web/src/pages/ListPage.vue",
@@ -972,10 +975,22 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "record-collaboration-ownership": {
+      "target": "verify.frontend.native_collaboration_presentation.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/native_collaboration_presentation_test.ts",
+        "frontend/apps/web/scripts/native_chatter_ownership_test.mjs",
+        "frontend/apps/web/src",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit ownership of record collaboration mutations and their follow-up reads from the active form. Keep the pending relation-search contract additions in the separate producer track.",
+  "next_exact_step": "Audit the separate record attachment panel for stale upload and delete receipts. Keep pending relation-search contract additions in the separate producer track.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

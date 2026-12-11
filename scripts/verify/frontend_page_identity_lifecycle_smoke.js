@@ -109,15 +109,17 @@ async function verifyContractViewReturn() {
   const loadedIdentity = VUE.ref('tree');
   const bootstrap = VUE.ref({ viewType: 'tree' });
   const loadedViews = [];
+  let releasedReads = 0;
   const stop = vm.runInNewContext(observer.getText(source), {
     watch: VUE.watch,
     pageIdentity,
     loadedIdentity,
     bootstrap,
-    loadPageContract: (identity) => {
-      loadedViews.push(identity.key);
+    reload: () => {
+      loadedViews.push(pageIdentity.value.key);
       bootstrap.value = null;
     },
+    releasePendingRead: () => { releasedReads += 1; },
   });
   equal(loadedViews, [], 'an already-renderable matching view reuses the issued bootstrap');
   pageIdentity.value = { key: 'kanban' };
@@ -125,6 +127,10 @@ async function verifyContractViewReturn() {
   pageIdentity.value = { key: 'tree' };
   await VUE.nextTick();
   equal(loadedViews, ['kanban', 'tree'], 'returning while a view is pending reloads the original bootstrap');
+  pageIdentity.value = null;
+  await VUE.nextTick();
+  equal(releasedReads, 1, 'losing the Scene identity releases the pending read');
+  equal(loadedViews, ['kanban', 'tree'], 'losing the Scene identity cannot issue another read');
   stop();
 }
 

@@ -4,13 +4,13 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1795`
+- Total assets: `1796`
 - Review queue: `4`
 - Unknown runtime: `3`
 - Long-running assets: `256`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
-- PR dedupe candidates: `1314`
+- PR dedupe candidates: `1315`
 
 ## By Layer
 
@@ -22,7 +22,7 @@ Generated from `test_inventory.csv`.
 | odoo_integration | 169 |
 | e2e | 58 |
 | security | 57 |
-| frontend_acceptance | 49 |
+| frontend_acceptance | 50 |
 | data_migration | 3 |
 | gate | 2 |
 
@@ -30,7 +30,7 @@ Generated from `test_inventory.csv`.
 
 | Decision Gate | Count |
 | --- | ---: |
-| pr_candidate | 1533 |
+| pr_candidate | 1534 |
 | integration_candidate | 197 |
 | release_candidate | 56 |
 | manual_review | 4 |
@@ -43,7 +43,7 @@ Generated from `test_inventory.csv`.
 
 | Disposition | Count |
 | --- | ---: |
-| deduplicate_before_required | 1314 |
+| deduplicate_before_required | 1315 |
 | covered_by_aggregate | 220 |
 | keep_integration_or_release_only | 196 |
 | keep_release_only | 56 |
@@ -142,7 +142,7 @@ Generated from `test_inventory.csv`.
 
 | Runtime | Count |
 | --- | ---: |
-| <5m | 1535 |
+| <5m | 1536 |
 | 10-30m | 198 |
 | 30-60m | 58 |
 | unknown | 3 |
@@ -158,7 +158,7 @@ Generated from `test_inventory.csv`.
 | backend owner | 169 |
 | qa owner | 58 |
 | security owner | 57 |
-| frontend owner | 50 |
+| frontend owner | 51 |
 | data owner | 3 |
 
 ## By Directory
@@ -167,7 +167,7 @@ Generated from `test_inventory.csv`.
 | --- | ---: |
 | scripts/verify | 1517 |
 | scripts/ops | 132 |
-| frontend/apps/web/scripts | 62 |
+| frontend/apps/web/scripts | 63 |
 | scripts/ci | 54 |
 | scripts/audit | 14 |
 | make | 5 |
@@ -222,6 +222,7 @@ Generated from `test_inventory.csv`.
 | T-ASSET-cb6e1d4e | frontend_acceptance | `frontend/apps/web/scripts/low_code_workbench_product_acceptance.mjs` | frontend owner |
 | T-ASSET-cbcd9385 | frontend_acceptance | `frontend/apps/web/scripts/native_action_execution_test.mjs` | frontend owner |
 | T-ASSET-5512810b | frontend_acceptance | `frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs` | frontend owner |
+| T-ASSET-8fa98d52 | frontend_acceptance | `frontend/apps/web/scripts/native_chatter_ownership_test.mjs` | frontend owner |
 | T-ASSET-9cd23aa5 | frontend_acceptance | `frontend/apps/web/scripts/native_tab_text_component_test.mjs` | frontend owner |
 | T-ASSET-1d7ccca7 | frontend_acceptance | `frontend/apps/web/scripts/node_component_consumption_component_test.mjs` | frontend owner |
 | T-ASSET-68bbc50c | frontend_acceptance | `frontend/apps/web/scripts/onchange_roundtrip_race_test.mjs` | frontend owner |
@@ -275,8 +276,7 @@ Generated from `test_inventory.csv`.
 | T-ASSET-197bfe6a | unit | `scripts/ci/test_backend_impact_plan.py` | test owner |
 | T-ASSET-54ea7ac4 | unit | `scripts/ci/test_backend_iteration_lanes.py` | test owner |
 | T-ASSET-ed18de8c | unit | `scripts/ci/test_backend_suite_plan.py` | test owner |
-| T-ASSET-33ece664 | unit | `scripts/ci/test_backend_test_receipt.py` | test owner |
-| ... | ... | 1234 more | ... |
+| ... | ... | 1235 more | ... |
 
 ## Dedupe Hotspots
 

@@ -2344,7 +2344,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "be959ab74f01405e21d971c6d4cf83ee2b95fda12bb8cc34cf9c7b04abb57ef9",
+      "digest": "5a880ebb55273e48fbdaef89f24798f20ef4d7fd73a77029d524b4b055bc868c",
       "nativeStyleSelectors": [],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -3373,7 +3373,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "6bef33c5b7b95479f889d8e1e8bf03d283929d79426b9b3589f368b38027b469",
+  "currentInputDigest": "a768e72eb123e1357d02f5e66605f8d5adeb02882915e6119a9702328fcbc8f0",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

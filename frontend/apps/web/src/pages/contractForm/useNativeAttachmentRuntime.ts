@@ -15,11 +15,6 @@ export type NativeAttachmentViewerLike = {
   open: (target: { id: number }, name?: string) => Promise<void> | void;
 };
 
-export type UploadedNativeAttachment = {
-  id: number;
-  name: string;
-};
-
 export function nativeAttachmentRefreshDecision(targetModel: string, targetId: number, currentModel: string, currentId: number, dirty: boolean) {
   if (!targetId || targetId !== currentId || targetModel !== currentModel) return 'different_record';
   return dirty ? 'deferred' : 'refresh';
@@ -155,35 +150,6 @@ export function useNativeAttachmentRuntime(params: {
     }
   }
 
-  async function uploadMessageAttachments(files: File[]): Promise<UploadedNativeAttachment[] | null> {
-    const recordId = params.recordId();
-    const modelName = params.model();
-    if (!files.length) return [];
-    if (!recordId || !modelName || !params.canUpload()) return null;
-    error.value = '';
-    const uploaded: UploadedNativeAttachment[] = [];
-    for (const file of files) {
-      if (!validateAttachment(file)) return null;
-      try {
-        const { data, mimetype } = await fileToBase64(file);
-        const response = await uploadFile({
-          model: modelName,
-          res_id: recordId,
-          name: file.name,
-          mimetype,
-          data,
-        });
-        const id = Number(response?.id || 0);
-        if (!id) throw new Error(params.resolveLabel('upload_failed', '附件上传失败'));
-        uploaded.push({ id, name: file.name });
-      } catch (err) {
-        error.value = err instanceof Error ? err.message : params.resolveLabel('upload_failed', '附件上传失败');
-        return null;
-      }
-    }
-    return uploaded;
-  }
-
   function validateAttachment(file: File) {
     if (file.size > params.maxBytes()) {
       error.value = params.resolveLabel('size_exceeded', '文件过大');
@@ -208,6 +174,5 @@ export function useNativeAttachmentRuntime(params: {
     uploadPendingAttachments,
     openAttachment,
     deleteAttachment,
-    uploadMessageAttachments,
   };
 }
