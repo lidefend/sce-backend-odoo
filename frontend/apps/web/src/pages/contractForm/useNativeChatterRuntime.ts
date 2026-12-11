@@ -1,3 +1,8 @@
+import {
+  isAttachmentContinuationConflict, readAnchoredAttachmentContinuation, resolveAttachmentTimelinePaging,
+  type AttachmentContinuation,
+} from '../../../../../packages/schema/src/attachmentTimelineWire';
+import { canonicalIntentRequestValue } from '../../api/intentRequestIdentity';
 import type { UploadParentAttachment } from './nativeAttachmentUpload';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
@@ -42,6 +47,8 @@ type TimelineScopeState = {
   entries: ChatterTimelineEntry[];
   hasMore: boolean;
   nextOffset: number;
+  attachmentKey: string;
+  attachmentContinuation: AttachmentContinuation | null;
   loading: boolean;
   loaded: boolean;
   total: number | null;
@@ -60,6 +67,8 @@ function emptyTimelineScopeState(): TimelineScopeState {
     entries: [],
     hasMore: false,
     nextOffset: 0,
+    attachmentKey: '',
+    attachmentContinuation: null,
     loading: false,
     loaded: false,
     total: null,
@@ -88,6 +97,8 @@ export function useNativeChatterRuntime(params: {
   eventsContract: () => NativeCollaborationEventsContract | null;
   userSearchIntent: () => 'collaboration.users.search' | null;
   attachmentContract: () => Record<string, unknown> | null;
+  attachmentPagingDeclaration?: () => unknown;
+  attachmentReadContext?: () => Record<string, unknown>;
   uploadAttachment: UploadParentAttachment;
   active?: () => boolean;
   surfaceIdentity: () => string;
@@ -337,6 +348,21 @@ export function useNativeChatterRuntime(params: {
     return { contract, scope: requested };
   }
 
+  function attachmentTimelineAuthority(contract: NativeTimelineContract) {
+    const paging = resolveAttachmentTimelinePaging(params.attachmentPagingDeclaration?.());
+    const context = canonicalIntentRequestValue(params.attachmentReadContext?.() ?? {}) as Record<string, unknown>;
+    return { paging, context, key: JSON.stringify([paging, contract.pageSize, context]) };
+  }
+
+  watch(() => {
+    const contract = params.timelineContract();
+    return contract?.scopes.includes('attachments') ? attachmentTimelineAuthority(contract).key : '';
+  }, () => {
+    requests.invalidate('timeline:attachments');
+    clearTimelineState('attachments');
+    if (activeTimelineScope.value === 'attachments') void loadTimeline();
+  }, { flush: 'sync' });
+
   async function loadTimeline(
     targetResId = params.recordId(),
     targetModel = params.model(),
@@ -353,17 +379,37 @@ export function useNativeChatterRuntime(params: {
     const { contract, scope } = selection;
     if (activeTimelineScope.value !== scope) activeTimelineScope.value = scope;
     const state = timelineStates[scope];
+    const attachment = scope === 'attachments' ? attachmentTimelineAuthority(contract) : null;
+    if (attachment && !attachment.paging) {
+      clearTimelineState(scope);
+      error.value = '附件分页契约不完整。';
+      return;
+    }
+    if (attachment && state.attachmentKey !== attachment.key) {
+      clearTimelineState(scope);
+      append = false;
+    }
     if (append && (!state.hasMore || !state.nextOffset)) return;
+    const continuation = append && attachment?.paging === 'anchored' ? state.attachmentContinuation : null;
+    if (append && attachment?.paging === 'anchored' && (!continuation || continuation.offset !== state.nextOffset)) return;
+    const offset = append ? state.nextOffset : 0;
     const request = requests.begin(`timeline:${scope}`);
-    const isCurrentRequest = () => requests.isCurrent(request) && activeTimelineScope.value === scope;
+    const isCurrentRequest = () => {
+      const current = params.timelineContract();
+      return requests.isCurrent(request) && activeTimelineScope.value === scope && (!attachment
+        || (current?.scopes.includes(scope) && attachmentTimelineAuthority(current).key === attachment.key));
+    };
     state.loading = true;
+    error.value = '';
     try {
       const response = await fetchChatterTimeline({
         intent: contract.intent,
         model: targetModel,
         res_id: targetResId,
         limit: contract.pageSize,
-        offset: append ? state.nextOffset : 0,
+        offset,
+        ...(continuation ? { attachment_page_anchor: continuation.anchor } : {}),
+        ...(attachment?.paging === 'anchored' ? { context: attachment.context } : {}),
         include_audit: contract.includeAudit,
         scope,
       });
@@ -377,8 +423,25 @@ export function useNativeChatterRuntime(params: {
       ) {
         throw new Error('协作视图响应与契约不一致');
       }
-      unavailable.value = false;
       const nextItems = Array.isArray(response.items) ? response.items : [];
+      if (attachment?.paging === 'anchored') {
+        if (!Array.isArray(response.items) || response.counts.attachments !== response.counts.total) {
+          throw new Error('附件列表回执不符合当前读取范围。');
+        }
+        const seen = new Set(append ? state.entries.map(item => item.id) : []);
+        for (const item of nextItems) {
+          if (item.type !== 'attachment' || typeof item.id !== 'number' || !Number.isSafeInteger(item.id) || item.id <= 0
+            || item.attachment?.id !== item.id || seen.has(item.id)) {
+            throw new Error('附件列表回执缺少有效且唯一的附件身份。');
+          }
+          seen.add(item.id);
+        }
+        state.attachmentContinuation = readAnchoredAttachmentContinuation(
+          response.paging, offset, contract.pageSize, nextItems.length, response.counts.total,
+        );
+      }
+      if (attachment) state.attachmentKey = attachment.key;
+      unavailable.value = false;
       if (append) {
         const merged = new Map(state.entries.map(item => [item.key, item]));
         nextItems.forEach(item => merged.set(item.key, item));
@@ -397,7 +460,10 @@ export function useNativeChatterRuntime(params: {
       }
     } catch (err) {
       if (!isCurrentRequest()) return;
-      if (isCollaborationAuthorityAbsence(err)) {
+      if (continuation && isAttachmentContinuationConflict(err)) {
+        clearTimelineState(scope);
+        await loadTimeline(targetResId, targetModel, false, scope);
+      } else if (isCollaborationAuthorityAbsence(err)) {
         unavailable.value = true;
         error.value = '';
         activeTimelineScope.value = null;

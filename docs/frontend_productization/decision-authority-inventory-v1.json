@@ -262,8 +262,8 @@
       "literal": "chatter.post",
       "path": "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
       "lines": [
-        119,
-        577
+        130,
+        643
       ],
       "occurrences": 2,
       "classification": "contract-derived",
@@ -1175,7 +1175,7 @@
       "literal": "empty",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1480
+        1482
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1191,7 +1191,7 @@
       "lines": [
         84,
         90,
-        1480
+        1482
       ],
       "occurrences": 3,
       "classification": "excluded-render-interaction",
@@ -1208,7 +1208,7 @@
         42,
         92,
         94,
-        1480
+        1482
       ],
       "occurrences": 4,
       "classification": "excluded-render-interaction",
@@ -1222,7 +1222,7 @@
       "literal": "success",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1480
+        1482
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

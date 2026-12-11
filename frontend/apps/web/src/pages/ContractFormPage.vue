@@ -1078,6 +1078,8 @@ const {
   activeChatterAction: () => activeChatterAction.value,
   followerContract: () => nativeFollowerContract.value,
   timelineContract: () => resolveNativeTimelineContract(resolveContractV2Collaboration(v2ContractStore.value)),
+  attachmentPagingDeclaration: () => resolveContractV2SurfacePolicies(v2ContractStore.value).attachment_timeline_paging,
+  attachmentReadContext: () => resolveContractFormReadContext(v2ContractStore.value),
   eventsContract: () => resolveNativeCollaborationEventsContract(resolveContractV2Collaboration(v2ContractStore.value)),
   attachmentContract: () => nativeAttachmentContractOrNull(
     resolveNativeAttachmentContract(resolveContractV2Collaboration(v2ContractStore.value)),

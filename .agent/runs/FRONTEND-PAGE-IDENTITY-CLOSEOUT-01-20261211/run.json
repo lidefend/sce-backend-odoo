@@ -405,7 +405,9 @@
     "frontend/apps/web/src/pages/contractForm/canonicalFormRenderer.ts",
     "frontend/apps/web/src/pages/contractForm/relationQuickCreate.ts",
     "frontend/apps/web/src/pages/contractForm/saveRecordHelpers.ts",
-    "frontend/apps/web/scripts/contract_error_business_ownership_test.ts"
+    "frontend/apps/web/scripts/contract_error_business_ownership_test.ts",
+    "frontend/packages/schema/src/attachmentTimelineWire.ts",
+    "frontend/apps/web/src/api/chatter.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -1057,7 +1059,10 @@
         "frontend/apps/web/src",
         "frontend/packages/schema",
         "frontend/pnpm-lock.yaml",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "frontend/packages/schema/src/attachmentTimelineWire.ts",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "addons/smart_core/handlers/chatter_timeline.py"
       ]
     },
     "record-attachment-ownership": {
@@ -1355,7 +1360,10 @@
         "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
         "scripts/verify/unified_page_contract_v2_intent_guard.py",
         "frontend/pnpm-lock.yaml",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "frontend/packages/schema/src/attachmentTimelineWire.ts",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "addons/smart_core/handlers/chatter_timeline.py"
       ]
     },
     "collection-field-action": {
@@ -1448,7 +1456,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Consume the published attachment_timeline_paging anchor in Web and mobile, keep it tied to the original record and scope, and restart exactly once at offset zero on ATTACHMENT_PAGE_CHANGED.",
+  "next_exact_step": "Reconcile the relation search dialog against the published field-occurrence search contract. Verify which field/search filters have an executable source, remove any unsupported fallback, and record producer gaps.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

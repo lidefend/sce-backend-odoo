@@ -416,7 +416,7 @@ import {
 } from './structuredField';
 import { attachmentFieldText, isAttachmentField } from './attachmentField';
 import {
-  attachmentTimelineRequest, attachmentTimelineTarget, readAttachmentTimelinePage, resolveAttachmentTimeline,
+  attachmentTimelineTarget, loadAttachmentTimelinePage, resolveAttachmentTimeline,
   type AttachmentTimelinePage,
 } from './attachmentTimeline';
 import {
@@ -687,7 +687,7 @@ const isListSurface = computed(() => ['list', 'tree', 'kanban', 'table'].include
 const attachmentTimelineAccess = computed(() => {
   if (!isPageReadable.value || loading.value || dataLoading.value || error.value || dataError.value) return null;
   const baseline = persistenceBaseline.value;
-  const policy = resolveAttachmentTimeline(runtimeContract.value);
+  const policy = resolveAttachmentTimeline(runtimeContract.value, asDict(actionContract.value.surfacePolicies).attachment_timeline_paging);
   const target = attachmentTimelineTarget(pageInfo.value, baseline, currentRecordId(), records.value[0]?.id);
   const session = resolveRuntimeEndpoint();
   return policy && target && session && baseline
@@ -1091,6 +1091,7 @@ function openAttachmentTimeline() {
     return pageActive && generation === contractGeneration && current?.baseline === access.baseline
       && current.target.id === access.target.id && current.target.model === access.target.model
       && current.policy.limit === access.policy.limit && current.policy.label === access.policy.label
+      && current.policy.paging === access.policy.paging
       && session?.endpoint === access.session.endpoint && session.token === access.session.token;
   };
   attachmentTimeline.value = { ownsRead, loading: false, result: null, error: '' };
@@ -1101,7 +1102,7 @@ async function loadAttachmentTimeline() {
   const access = attachmentTimelineAccess.value;
   const panel = attachmentTimeline.value;
   if (!access || !panel?.ownsRead() || panel.loading || runningActionId.value || panel.result?.next === null) return;
-  const request = { ...panel, loading: true, error: '' };
+  let request = { ...panel, loading: true, error: '' };
   attachmentTimeline.value = request;
   const ownsResponse = () => {
     if (attachmentTimeline.value !== request) return false;
@@ -1109,15 +1110,24 @@ async function loadAttachmentTimeline() {
     closeAttachmentTimeline();
     return false;
   };
-  const offset = panel.result?.next ?? 0;
-  const { intent, params } = attachmentTimelineRequest(access.target, access.policy.limit, offset);
   try {
-    const response = await requestIntentOnce(access.session.endpoint, access.session.token, {
-      intent, params: { ...contractTraceParams(contract.value), ...params },
-    }, intentTimeoutMs(currentRuntimeRetryPolicy()));
-    if (!ownsResponse()) return;
-    const result = readAttachmentTimelinePage(response.data, offset, access.policy.limit, panel.result);
-    attachmentTimeline.value = { ...request, result, loading: false };
+    const result = await loadAttachmentTimelinePage({
+      target: access.target,
+      policy: access.policy,
+      previous: panel.result,
+      owns: ownsResponse,
+      onRestart: () => {
+        request = { ...request, result: null };
+        attachmentTimeline.value = request;
+      },
+      read: async ({ intent, params }) => {
+        const response = await requestIntentOnce(access.session.endpoint, access.session.token, {
+          intent, params: { ...contractTraceParams(contract.value), ...params },
+        }, intentTimeoutMs(currentRuntimeRetryPolicy()));
+        return response.data;
+      },
+    });
+    if (result && ownsResponse()) attachmentTimeline.value = { ...request, result, loading: false };
   } catch (err) {
     if (!ownsResponse()) return;
     attachmentTimeline.value = { ...request, result: null, loading: false, error: normalizeError(err, '读取记录附件失败') };

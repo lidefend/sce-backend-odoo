@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { setImmediate } from 'node:timers';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { build } from 'esbuild';
@@ -49,7 +50,7 @@ const followerResponse = (following = false) => ({
   items: [{ id: 4 }], is_following: following, can_follow: !following, can_unfollow: following,
 });
 
-function fixture(t, { events = null, dismissConfirmation } = {}) {
+function fixture(t, { events = null, dismissConfirmation, attachmentPaging } = {}) {
   const calls = [];
   const handlers = {
     fetchChatterTimeline: ({ scope }) => timelineResponse(scope),
@@ -84,10 +85,12 @@ function fixture(t, { events = null, dismissConfirmation } = {}) {
           actions: { follow: { enabled: true }, unfollow: { enabled: true } },
         }),
         timelineContract: () => ({
-          intent: 'chatter.timeline', scopes: ['activity', 'todo'], defaultScope: 'activity', pageSize: 12,
+          intent: 'chatter.timeline', scopes: ['activity', 'todo', 'attachments'], defaultScope: 'activity', pageSize: attachmentPaging ? 2 : 12,
         }),
         eventsContract: () => events,
         userSearchIntent: () => 'collaboration.users.search',
+        attachmentPagingDeclaration: attachmentPaging?.declaration,
+        attachmentReadContext: attachmentPaging?.scope,
         attachmentContract: () => ({
           upload: { enabled: true, intent: 'file.upload', max_bytes: 20, accepted_types: ['text/plain'] },
         }),
@@ -365,4 +368,79 @@ test('a directory response cannot publish after superseding its search query', a
   oldResults.resolve({ items: [{ id: 1, name: 'First' }] });
   await oldSearch;
   assert.deepEqual(chatter.userOptions.value, [{ id: 2, name: 'Second' }]);
+});
+
+
+const attachmentSchema = JSON.parse(readFileSync('docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json', 'utf8'));
+const anchorPolicy = Object.fromEntries(Object.entries(attachmentSchema.$defs.attachmentTimelinePagingPolicy.properties)
+  .map(([name, field]) => [name, field.const]));
+const anchor = 'a'.repeat(64);
+const businessScope = { allowed_company_ids: [3], current_project_id: 11 };
+
+function attachments(ids, offset, total) {
+  const next = offset + ids.length < total ? offset + ids.length : null;
+  return { scope: 'attachments', counts_scope: 'scope', counts: { attachments: total, total },
+    items: ids.map(id => ({ type: 'attachment', key: 'attachment:' + id, id, attachment: { id } })),
+    paging: { offset, limit: 2, next_offset: next, has_more: next !== null,
+      ...(next !== null ? { next_attachment_page_anchor: anchor } : {}) },
+  };
+}
+
+test('an attachment continuation carries its original anchor and a changed prefix reloads only once', async (t) => {
+  const { chatter, handlers, requests } = fixture(t, {
+    attachmentPaging: { declaration: () => anchorPolicy, scope: () => businessScope },
+    events: { enabled: true, intent: 'chatter.events.poll', mode: 'poll', intervalMs: 60000, initialCursor: 0,
+      pauseWhenHidden: true, signalKind: 'timeline_refresh' },
+  });
+  let pages = 0;
+  handlers.fetchChatterTimeline = ({ offset }) => {
+    if (++pages === 1) return attachments([6, 9], 0, 4);
+    if (offset) throw Object.assign(new Error('conflict'), { status: 409, reasonCode: 'ATTACHMENT_PAGE_CHANGED' });
+    return attachments([7, 6], 0, 4);
+  };
+  await chatter.selectTimelineScope('attachments');
+  await chatter.loadMoreTimeline();
+  const wire = requests('fetchChatterTimeline');
+  assert.deepEqual(wire.map(request => [request.offset, request.attachment_page_anchor]), [[0, undefined], [2, anchor], [0, undefined]]);
+  assert.ok(wire.every(request => request.model === 'x.document' && request.res_id === 7
+    && JSON.stringify(request.context) === JSON.stringify(businessScope)));
+  assert.deepEqual(chatter.timeline.value.map(item => item.id), [7, 6]);
+  assert.equal(chatter.error.value, '');
+});
+
+test('a scope change discards the old anchor and suppresses a late conflict restart', async (t) => {
+  const scope = ref(businessScope);
+  const { chatter, handlers, requests } = fixture(t, {
+    attachmentPaging: { declaration: () => anchorPolicy, scope: () => scope.value },
+  });
+  const late = Promise.withResolvers();
+  handlers.fetchChatterTimeline = ({ offset, context }) => offset ? late.promise
+    : context.current_project_id === 11 ? attachments([6, 9], 0, 4) : attachments([42], 0, 1);
+  await chatter.selectTimelineScope('attachments');
+  const old = chatter.loadMoreTimeline();
+  scope.value = { ...businessScope, current_project_id: 12 };
+  late.reject(Object.assign(new Error('stale conflict'), { status: 409, reasonCode: 'ATTACHMENT_PAGE_CHANGED' }));
+  await old;
+  assert.deepEqual(requests('fetchChatterTimeline').map(({ offset, context }) => [offset, context.current_project_id]),
+    [[0, 11], [2, 11], [0, 12]]);
+  assert.deepEqual(chatter.timeline.value.map(item => item.id), [42]);
+});
+
+test('anchored attachments never append without a valid continuation and other scopes omit the anchor', async (t) => {
+  const { chatter, handlers, requests } = fixture(t, {
+    attachmentPaging: { declaration: () => anchorPolicy, scope: () => businessScope },
+  });
+  handlers.fetchChatterTimeline = ({ scope }) => {
+    if (scope !== 'attachments') return timelineResponse(scope);
+    const data = attachments([6, 9], 0, 4);
+    delete data.paging.next_attachment_page_anchor;
+    return data;
+  };
+  await chatter.selectTimelineScope('attachments');
+  assert.match(chatter.error.value, /分页契约/);
+  assert.equal(chatter.timelineHasMore.value, false);
+  await chatter.loadMoreTimeline();
+  await chatter.selectTimelineScope('activity');
+  assert.deepEqual(requests('fetchChatterTimeline').map(({ scope, attachment_page_anchor }) => [scope, attachment_page_anchor]),
+    [['attachments', undefined], ['activity', undefined]]);
 });
