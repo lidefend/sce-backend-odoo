@@ -20,6 +20,8 @@ import re
 import sys
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.ops.daily_runtime_database_duty import runtime_route_maps  # noqa: E402
@@ -40,7 +42,9 @@ AUDIENCE_MAP = "map $sc_path_ns $sc_ns_audience {"
 UPSTREAM_MAP = "map $sc_path_ns $sc_proxy_upstream {"
 ALIAS_MAP = "map $sc_path_ns $sc_declared_ns {"
 ROUTE_MAP_INCLUDE = "include /etc/nginx/sc-routes/routes.map.conf;"
-ROUTE_MAP_MOUNT = "${ROUTE_MAP_FILE}:/etc/nginx/sc-routes/routes.map.conf:ro"
+
+ROUTE_MAP_PATH = "/etc/nginx/sc-routes/routes.map.conf"
+ROUTE_MAP_MOUNT = "${ROUTE_MAP_FILE}:" + ROUTE_MAP_PATH + ":ro"
 EMPTY_DB_HEADER = 'proxy_set_header X-Odoo-DB         "";'
 NAMESPACE_HEADER = "proxy_set_header X-SC-Namespace"
 SECRET_HEADER = "proxy_set_header X-SC-Entry-Secret"
@@ -84,15 +88,15 @@ COMPOSE_REQUIRED = (
     "SC_ENTRY_ROUTE_VERSION:",
     "SC_ENTRY_PLATFORM_STRIP:",
 )
-STACK_REQUIRED = (
-    "SC_PROXY_DEFAULT_UPSTREAM:",
-    "SC_PROXY_PLATFORM_UPSTREAM:",
-    "SC_DECLARED_NAMESPACE_ALIASES:",
-    "SC_ENTRY_SHARED_SECRET:",
-    "SC_ENTRY_ROUTE_VERSION:",
-    "SC_ENTRY_PLATFORM_STRIP:",
-    "SC_ENTRY_COOKIE_SCOPE: ${SC_ENTRY_COOKIE_SCOPE}",
-    "ROUTE_MAP_FILE: ${ROUTE_MAP_FILE}",
+NGINX_STACK_ENV = (
+    "SC_PROXY_DEFAULT_UPSTREAM",
+    "SC_PROXY_PLATFORM_UPSTREAM",
+    "SC_DECLARED_NAMESPACE_ALIASES",
+    "SC_ENTRY_SHARED_SECRET",
+    "SC_ENTRY_ROUTE_VERSION",
+    "SC_ENTRY_PLATFORM_STRIP",
+    "SC_ENTRY_COOKIE_SCOPE",
+    "ROUTE_MAP_FILE",
 )
 STACK_RETIRED = (
     "SC_PROXY_DEFAULT_DB",
@@ -116,6 +120,65 @@ def _read(path: Path, errors: list[str]) -> str:
         errors.append(f"missing file: {path.relative_to(ROOT).as_posix()}")
         return ""
     return path.read_text(encoding="utf-8")
+
+
+# Quoted JSON and environment substitutions contain braces that do not
+# delimit an Nginx block.
+NGINX_SYNTAX = re.compile(
+    r'''(?P<comment>\#[^\n]*)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|'''
+    r'''\$\{[A-Z_][A-Z0-9_]*\}|\\.|[{};]'''
+)
+
+
+def _nginx_directives(text: str) -> list[tuple[str, str | None]]:
+    """Return directives and any attached blocks at the current depth."""
+    directives = []
+    depth = start = body_start = 0
+    head = ""
+    for match in NGINX_SYNTAX.finditer(text):
+        token = match.group()
+        if token == "{":
+            if not depth:
+                head = " ".join(text[start:match.start()].split())
+                body_start = match.end()
+            depth += 1
+        elif token == "}":
+            depth -= 1
+            if depth < 0:
+                raise ValueError("unexpected Nginx block end")
+            if not depth:
+                directives.append((head, text[body_start:match.start()]))
+                start = match.end()
+        elif token == ";" and not depth:
+            directives.append((" ".join(text[start:match.start()].split()), None))
+            start = match.end()
+    if depth or text[start:].strip():
+        raise ValueError("unfinished Nginx directive")
+    return directives
+
+
+def _check_nginx_service(duty_stack: str, errors: list[str]) -> None:
+    label = "config/ops/daily_runtime_duty_stack.yml"
+    try:
+        nginx = yaml.safe_load(duty_stack)["services"]["nginx"]
+        environment = nginx["environment"]
+        volumes = nginx["volumes"]
+    except (yaml.YAMLError, KeyError, TypeError):
+        errors.append(f"{label}: missing or invalid nginx service")
+        return
+    if not isinstance(environment, dict) or not isinstance(volumes, list):
+        errors.append(f"{label}: invalid nginx environment or volumes")
+        return
+    mounts = [
+        item for item in volumes
+        if (isinstance(item, str) and item.split(":")[1:2] == [ROUTE_MAP_PATH])
+        or (isinstance(item, dict) and item.get("target") == ROUTE_MAP_PATH)
+    ]
+    if mounts != [ROUTE_MAP_MOUNT]:
+        errors.append(f"{label}: nginx requires the active read-only mount {ROUTE_MAP_MOUNT}")
+    for name in NGINX_STACK_ENV:
+        if environment.get(name) != "$" + "{" + name + "}":
+            errors.append(f"{label}: nginx service must inject {name}")
 
 
 def _map_rules(text: str, header: str) -> list[str] | None:
@@ -199,12 +262,31 @@ def probe(
         errors.append(f"daily route map generation failed: {type(error).__name__}")
 
     if template:
-        template = "\n".join(line for line in template.splitlines() if not line.lstrip().startswith("#"))
+        template = NGINX_SYNTAX.sub(lambda match: "" if match.lastgroup == "comment" else match.group(), template)
+        serving_body = ""
+        serving_directives = []
+        try:
+            directives = _nginx_directives(template)
+            if (ROUTE_MAP_INCLUDE[:-1], None) not in directives:
+                errors.append("config/nginx/templates/default.conf.template: the generated namespace route map must be included")
+            servers = [
+                (body, _nginx_directives(body))
+                for head, body in directives if head == "server" and body is not None
+            ]
+            serving = [
+                (body, statements) for body, statements in servers
+                if any(statement.split()[:2] == ["listen", "80"] for statement, _ in statements)
+            ]
+            if len(serving) == 1:
+                serving_body, serving_directives = serving[0]
+            else:
+                errors.append("config/nginx/templates/default.conf.template: expected one entry server listening on port 80")
+        except ValueError as error:
+            errors.append(f"config/nginx/templates/default.conf.template: {error}")
         for needle, reason in (
             (PATH_MAP, "the path namespace map must be declared"),
             (TENANT_RULE, "the /t/<alias> prefix must resolve to the alias"),
             (PLATFORM_RULE, "the /platform-admin prefix must resolve to the platform namespace"),
-            (ROUTE_MAP_INCLUDE, "the generated namespace route map must be included"),
         ):
             if needle not in template:
                 errors.append(f"config/nginx/templates/default.conf.template: {reason} (`{needle}`)")
@@ -259,11 +341,9 @@ def probe(
         for header, (hint, empty_rule) in HINT_DETECTION_MAPS.items():
             if _map_rules(template, header) != ["default 1", empty_rule]:
                 errors.append(f"config/nginx/templates/default.conf.template: invalid database {hint} hint detection map")
-            server_refusal = (
-                rf"(?m)^  if\s*\(\$sc_client_db_{hint}_present\)\s*\{{\s*"
-                + re.escape(HINT_REFUSAL) + r"\n  }"
-            )
-            if not re.search(server_refusal, template):
+            guard = f"if ($sc_client_db_{hint}_present)"
+            blocks = [body for directive, body in serving_directives if directive == guard and body is not None]
+            if len(blocks) != 1 or _nginx_directives(blocks[0]) != [(HINT_REFUSAL[:-1], None)]:
                 errors.append(
                     f"config/nginx/templates/default.conf.template: a database {hint} hint must be refused with "
                     "HTTP 409 `NS_DATABASE_HINT_CONFLICT`"
@@ -286,8 +366,8 @@ def probe(
         ]
         if (_map_rules(template, PUBLIC_COOKIE_PATH_MAP) != public_cookie_paths
                 or _map_rules(template, COOKIE_PATH_MAP) != ["default $sc_entry_cookie_path", '"1" /']
-                or 'set $sc_entry_cookie_scope "${SC_ENTRY_COOKIE_SCOPE}";' not in template
-                or COOKIE_PATH_REWRITE not in template):
+                or ('set $sc_entry_cookie_scope "${SC_ENTRY_COOKIE_SCOPE}"', None) not in serving_directives
+                or COOKIE_PATH_REWRITE not in serving_body):
             errors.append(
                 "config/nginx/templates/default.conf.template: the session cookie path must be scoped "
                 "through the declared serving/private cookie scope"
@@ -360,15 +440,7 @@ def probe(
         if '"entryContract":"v2"' not in renderer:
             errors.append("scripts/render_nginx_conf.sh: runtime-config must publish the v2 entry contract")
     if duty_stack:
-        active_stack = [line.strip() for line in duty_stack.splitlines() if not line.lstrip().startswith("#")]
-        if f"- {ROUTE_MAP_MOUNT}" not in active_stack:
-            errors.append(f"config/ops/daily_runtime_duty_stack.yml: missing active read-only mount `{ROUTE_MAP_MOUNT}`")
-        for needle in STACK_REQUIRED:
-            if not any(line.startswith(needle) for line in active_stack):
-                errors.append(
-                    "config/ops/daily_runtime_duty_stack.yml: the duty stack must inject "
-                    f"`{needle}`"
-                )
+        _check_nginx_service(duty_stack, errors)
         for retired in STACK_RETIRED:
             if retired in duty_stack:
                 errors.append(

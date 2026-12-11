@@ -87,6 +87,25 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
                 self.assertNotEqual(stack, mutated)
                 self.assertTrue(any(self.guard.ROUTE_MAP_MOUNT in item for item in self.probe(duty_stack=mutated)))
 
+    def test_nginx_owns_the_route_mount_and_cookie_environment(self):
+        source = self.guard.DUTY_STACK.read_text(encoding="utf-8")
+        for declaration, section, diagnostic in (
+            (f"- {self.guard.ROUTE_MAP_MOUNT}", "volumes", self.guard.ROUTE_MAP_MOUNT),
+            ("SC_ENTRY_COOKIE_SCOPE: ${SC_ENTRY_COOKIE_SCOPE}", "environment", "SC_ENTRY_COOKIE_SCOPE"),
+        ):
+            with self.subTest(declaration=declaration):
+                line = f"      {declaration}\n"
+                self.assertEqual(source.count(line), 1)
+                db_section = f"    {section}:\n"
+                moved = source.replace(line, "", 1).replace(db_section, db_section + line, 1)
+                errors = self.probe(duty_stack=moved)
+                self.assertTrue(any(diagnostic in error for error in errors), errors)
+
+    def test_an_inline_comment_does_not_supply_the_route_include(self):
+        template = self.template.replace(self.guard.ROUTE_MAP_INCLUDE, "", 1)
+        template = template.replace("default upgrade;", f"default upgrade; # {self.guard.ROUTE_MAP_INCLUDE}", 1)
+        self.assertTrue(any("must be included" in error for error in self.probe(template=template)))
+
     def test_generated_upstream_must_match_route_declaration(self):
         rendered, expected = self.guard._read_route_maps()
         duty = next(name for name, aliases in expected.items() if aliases)
@@ -194,6 +213,15 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
                 self.assertNotEqual(self.template, mutated)
                 errors = self.probe(template=mutated)
                 self.assertTrue(any(hint in item and "NS_DATABASE_HINT_CONFLICT" in item for item in errors), errors)
+
+    def test_hint_refusal_must_belong_to_the_serving_server(self):
+        hint = "query"
+        block = f"  if ($sc_client_db_{hint}_present) {{\n    {self.guard.HINT_REFUSAL}\n  }}"
+        self.assertIn(block, self.template)
+        template = self.template.replace(block, "", 1)
+        moved = template + f"\nserver {{\n  listen 8088;\n{block}\n}}\n"
+        errors = self.probe(template=moved)
+        self.assertTrue(any(hint in item and "NS_DATABASE_HINT_CONFLICT" in item for item in errors), errors)
 
     def test_each_database_hint_map_reports_present_for_nonempty_input(self):
         for hint, empty in (("header", '":::"'), ("query", '""')):

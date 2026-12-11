@@ -12,3 +12,5 @@ Base `932aa3552f9daaebb51196a9374e6450b1b8b987`. P4 updates the gateway validati
 Frontend `a4d8c21a3` reproduced five stale diagnostics. The verifier follows the generated include and its read-only mount, checks the namespace maps against the declared routes, and verifies both cookie-scope values.
 
 Independent review verified the generated-map comparison and found that a commented mount and either missing database-hint refusal could still pass. The verifier now checks the active read-only mount and the header and query detection and refusal blocks separately. Mutation tests exercise both cases.
+
+The verifier reads the nginx service's resolved YAML structure for the route mount and environment. Active Nginx directives are checked at their declared scope, including the top-level route include and both hint refusals in the server listening on port 80. The new counterexamples move the mount or environment to the database service, move the refusal to another server, and leave the include only in a comment.
