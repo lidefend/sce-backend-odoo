@@ -4446,6 +4446,7 @@
           "properties": {
             "batch_failure_results": { "$ref": "#/$defs/batchFailureResultPolicy" },
             "attachment_upload_parent_write": { "$ref": "#/$defs/attachmentUploadParentWritePolicy" },
+            "attachment_timeline_paging": { "$ref": "#/$defs/attachmentTimelinePagingPolicy" },
             "import_idempotency": { "$ref": "#/$defs/importIdempotencyPolicy" },
             "collection_field_actions": {
               "type": "object",
@@ -5645,6 +5646,21 @@
           }
         }
       ]
+    },
+    "attachmentTimelinePagingPolicy": {
+      "description": "Use next_offset and paging.next_attachment_page_anchor from the previous page together. A changed consumed prefix requires restarting from offset zero. An unchanged prefix allows reading the latest remaining attachments.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intent", "scope", "order", "anchor_param", "next_anchor_field", "changed_reason_code", "changed_action"],
+      "properties": {
+        "intent": { "const": "chatter.timeline" },
+        "scope": { "const": "attachments" },
+        "order": { "const": "effective_creation_time_desc_id_desc" },
+        "anchor_param": { "const": "attachment_page_anchor" },
+        "next_anchor_field": { "const": "next_attachment_page_anchor" },
+        "changed_reason_code": { "const": "ATTACHMENT_PAGE_CHANGED" },
+        "changed_action": { "const": "reload_first_page" }
+      }
     },
     "attachmentUploadParentWritePolicy": {
       "description": "Parent record effect of file.upload. A versioned link takes the request parameters and receipt fields from recordVersionPolicy, with receipt fields nested in data.parent_record.",
