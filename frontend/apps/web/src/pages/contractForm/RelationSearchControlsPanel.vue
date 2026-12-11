@@ -48,8 +48,10 @@
           @change="toggleFacet(facet.id, item.id, $event, facet.select)"
         />
       </div>
-      <ScButton v-if="selection.facets[facet.id]?.length" :disabled="disabled" variant="ghost"
-        @click="clearFacet(facet.id)">清除{{ facet.label }}</ScButton>
+      <ScButton
+        v-if="selection.facets[facet.id]?.length" :disabled="disabled" variant="ghost"
+        @click="clearFacet(facet.id)"
+      >清除{{ facet.label }}</ScButton>
     </fieldset>
   </div>
 </template>

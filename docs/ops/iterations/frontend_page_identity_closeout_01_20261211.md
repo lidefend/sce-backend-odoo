@@ -691,7 +691,7 @@ Web 与移动端共享版本策略和写回执校验。移动端读取契约声�
 | 快速创建依赖未保存的父记录字段 | 契约范围未覆盖 | 主线真实处理器对需要草稿字段的请求返回 `RELATION_DRAFT_CONTEXT_REQUIRED`。独立登记，需发布可验证的草稿作用域后再开放该路径。 |
 | 原生关系查询依赖未保存的父记录字段 | 契约范围未覆盖 | `relation_context` 绑定已保存父记录或新建位置。新建缺草稿字段时由服务端返回 `RELATION_DRAFT_CONTEXT_REQUIRED`，已有记录按已保存值解析。待 P0 声明上下文依赖和草稿输入语义。 |
 | Web 关系搜索字段位置 | **已解决** | 搜索、选择和弹窗创建回填绑定当前字段位置。重复位置可分别使用各自的列和域，权限收回时废弃旧结果。 |
-| 关系搜索弹窗筛选、分组及 facets | **协议已发布，Web 已接入** | 主线 `7fecbdd5a` 发布按原生字段位置和搜索视图版本绑定的 `relation_search`。分组尾页的后端执行缺陷单独登记。见[关系弹窗契约接入](#web-关系弹窗筛选分组和-facets)。 |
+| 关系搜索弹窗筛选、分组及 facets | **协议已发布，Web 已接入并验证** | 主线 `7fecbdd5a` 发布按原生字段位置和搜索视图版本绑定的 `relation_search`。隔离数据库产品事实检查报告 `relation_search_controls=matched`，Web 通过正式 Scene 浏览器回归。分组尾页的后端执行缺陷单独登记。见[关系弹窗契约接入](#web-关系弹窗筛选分组和-facets)。 |
 | 关系搜索分组尾页 | 待后端专项修复 | 用主线 `7fecbdd5a` 的实际 `_build_grouped_rows` 配合隔离读取替身复现。分组共 5 条、每页 3 条，请求偏移 3 实际应用偏移 0，返回 `[1,2,3]`。服务器需要允许最后一页返回不足页大小的成员。 |
 | Web 关系候选原生字段上下文 | **已解决** | Web 内联候选和弹窗通过正式 `api.data/list` 传递 `fieldInfo.relationContext`。关系候选按字段位置持有回执。Web 和移动端共用引用校验。 |
 | 会计科目验收入口映射 | **映射已解决**，终端验收待执行 | 主线 `e7ee8de0d` 将矩阵更新为 `smart_construction_core.menu_sc_account_chart_foundation` 及对应动作。矩阵对新入口保留 `pending`，产品验收仍需真实菜单证据。 |
@@ -701,7 +701,7 @@ Web 与移动端共享版本策略和写回执校验。移动端读取契约声�
 | 零位币种 | **已解决** | 主线 `547ca51d9` 已合入 PR #1224。该 PR 的[安装后事实验证](https://github.com/lidefend/sce-backend-odoo/actions/runs/48786829233/job/149989749739)记录 `zero_decimal_monetary_descriptor=matched`，本地 170 项装配测试及 9 项移动端数值测试通过。 |
 | 引用模型字段 | **已解决** | 主线 `499baf289` 的正式读取和列表回执包含有权读取的 `referenceModelField`。Web 和移动端沿用该声明只读显示目标模型和记录 ID。 |
 | 字段联动授权 | **生产端已解决，前端已接入** | 主线 `dc4c92122` 按字段位置发布完整 `widgetStatus`，覆盖原角色视图的联动授权。Web 与移动端只消费当前表单中已声明位置的完整状态。见[双端接入与验证](#字段联动授权回填)。 |
-| 附件策略的 V2 投影归属 | 待后端专项修复 | 在主线 `e7ee8de0d` 精确复现 `verify.unified_page_contract.v2.stable_projection` 的生产端守卫失败。附件分页与父记录版本策略由 `_handle_contract` 直接写入 `actionContract.surfacePolicies`。应经集中投影器输出，并保持已发布字段和回执语义。 |
+| 附件策略的 V2 投影归属 | 待后端专项修复 | 在主线 `e7ee8de0d` 精确复现 `verify.unified_page_contract.v2.stable_projection` 的生产端守卫失败，复核 `7fecbdd5a` 后仍存在。附件分页与父记录版本策略由 `_handle_contract` 直接写入 `actionContract.surfacePolicies`。应经集中投影器输出，并保持已发布字段和回执语义。 |
 
 Web 和移动端版本化保存现在都按实际请求的 `return_fields` 顺序验证 `field_results`。验证覆盖重复位置、`false`、`null`、字段权限收回、已授权但未投影、回执缺失及意外多返回字段。移动端清除缺项的旧关系数据，遇到可读字段未投影时按原范围读回一次。Web 沿用受限投影和刷新流程，回执失配时保留既有写后恢复提示。
 
@@ -849,4 +849,4 @@ Web Chromium 在正式 Scene 路由中用合成回执覆盖局部补丁拒绝解
 
 同步主线 PR #1229 `7fecbdd5a`，从当前原生字段节点消费 `search_dialog.execution`。Web 校验父记录、视图和原生定位后，原样发送声明的来源及视图令牌。弹窗使用服务端声明的筛选项、日期周期、分组项和分面维度，显示服务端分面计数。分组窗口和行分页按服务端分组键发起，结果过期时提示重载表单。[后端协议](native_relation_search_controls_20261211.md)
 
-Scene 浏览器通过正式弹窗验证筛选、分组、分面选择及下一页的实际请求，回执使用合成数据。后端尾页复现证据保存在 `.runtime/closeout-relation-1229-group-tail-repro.log`。收到页码回退时，前端显示服务端已调整页码，并停止继续翻到同一页。草稿关系上下文与附件策略集中投影保留为独立后端专项。
+正式 Scene 浏览器的 13 项回归通过，筛选、分组、分面选择及下一页使用实际 Web 弹窗和合成 API 回执。`verify.product.fact_closure.orm` 在 `26b6ddea8` 的隔离数据库报告 `relation_search_controls=matched`，回执记录源文件未变。后端尾页复现证据保存在 `.runtime/closeout-relation-1229-group-tail-repro.log`。收到页码回退时，前端显示服务端已调整页码，并停止继续翻到同一页。草稿关系上下文与附件策略集中投影保留为独立后端专项。

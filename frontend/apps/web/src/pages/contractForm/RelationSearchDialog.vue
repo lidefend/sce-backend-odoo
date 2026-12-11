@@ -39,14 +39,22 @@
           :disabled="dialog.loading"
           @update:model-value="emit('active-group', $event)"
         />
-        <ScButton v-if="dialog.result.previousWindow !== undefined" :disabled="dialog.loading" variant="ghost"
-          @click="changeGroupWindow(dialog.result.previousWindow)">上一批分组</ScButton>
-        <ScButton v-if="dialog.result.nextWindow !== undefined" :disabled="dialog.loading" variant="ghost"
-          @click="changeGroupWindow(dialog.result.nextWindow)">下一批分组</ScButton>
-        <ScButton v-if="currentGroup?.prev !== undefined" :disabled="dialog.loading" variant="ghost"
-          @click="changeGroupPage(currentGroup.prev)">分组上一页</ScButton>
-        <ScButton v-if="currentGroup?.next !== undefined" :disabled="dialog.loading" variant="ghost"
-          @click="changeGroupPage(currentGroup.next)">分组下一页</ScButton>
+        <ScButton
+          v-if="dialog.result.previousWindow !== undefined" :disabled="dialog.loading" variant="ghost"
+          @click="changeGroupWindow(dialog.result.previousWindow)"
+        >上一批分组</ScButton>
+        <ScButton
+          v-if="dialog.result.nextWindow !== undefined" :disabled="dialog.loading" variant="ghost"
+          @click="changeGroupWindow(dialog.result.nextWindow)"
+        >下一批分组</ScButton>
+        <ScButton
+          v-if="currentGroup?.prev !== undefined" :disabled="dialog.loading" variant="ghost"
+          @click="changeGroupPage(currentGroup.prev)"
+        >分组上一页</ScButton>
+        <ScButton
+          v-if="currentGroup?.next !== undefined" :disabled="dialog.loading" variant="ghost"
+          @click="changeGroupPage(currentGroup.next)"
+        >分组下一页</ScButton>
       </div>
       <p v-if="currentGroup?.pageNotice" role="status">{{ currentGroup.pageNotice }}</p>
       <p v-if="dialog.error" class="validation-error" role="alert">{{ dialog.error }}</p>
