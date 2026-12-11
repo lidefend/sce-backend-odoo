@@ -762,7 +762,7 @@ class ApiDataHandler(BaseIntentHandler):
             }
         return normalized
 
-    def _attach_relation_display_values(self, env_model, rows, field_semantics):
+    def _attach_relation_display_values(self, env_model, rows, field_semantics=None, *, attachment_fields=()):
         """Attach ACL-respecting display labels for requested x2many values.
 
         ORM list reads intentionally preserve relational ids for mutations. The
@@ -772,7 +772,12 @@ class ApiDataHandler(BaseIntentHandler):
         records = rows if isinstance(rows, list) else []
         if not records:
             return records
-        relation_fields = []
+        relation_fields = {}
+        for field_name in attachment_fields:
+            field = env_model._fields.get(field_name)
+            if (getattr(field, "type", None) in {"many2many", "one2many"}
+                    and getattr(field, "comodel_name", None) == "ir.attachment"):
+                relation_fields[field_name] = "ir.attachment"
         for display_field, semantic in (field_semantics or {}).items():
             if str(semantic.get("presentation") or "").strip() != "relation_tags":
                 continue
@@ -781,9 +786,9 @@ class ApiDataHandler(BaseIntentHandler):
             field_type = str(getattr(field, "type", "") or "").strip().lower()
             comodel_name = str(getattr(field, "comodel_name", "") or "").strip()
             if field_type in {"many2many", "one2many"} and comodel_name:
-                relation_fields.append((field_name, comodel_name))
+                relation_fields[field_name] = comodel_name
 
-        for field_name, comodel_name in relation_fields:
+        for field_name, comodel_name in relation_fields.items():
             ids = []
             for row in records:
                 values = row.get(field_name) if isinstance(row, dict) else []
@@ -1051,7 +1056,7 @@ class ApiDataHandler(BaseIntentHandler):
         summary = group_summary if isinstance(group_summary, list) else self._build_group_summary(env_model, domain, group_by, limit=limit)
         if not summary:
             return []
-        row_fields = list(fields_safe or ["id", "name"])
+        row_fields = list(self._read_fields_with_reference_models(env_model, fields_safe or ["id", "name"]))
         if "id" not in row_fields:
             row_fields.insert(0, "id")
         page_offsets = group_page_offsets if isinstance(group_page_offsets, dict) else {}
@@ -1086,7 +1091,7 @@ class ApiDataHandler(BaseIntentHandler):
             except Exception:
                 _logger.exception("group sample query failed model=%s group=%s", env_model._name, item.get("label"))
                 sample_rows = []
-            self._attach_relation_display_values(env_model, sample_rows, field_semantics)
+            self._attach_relation_display_values(env_model, sample_rows, field_semantics, attachment_fields=row_fields)
             sample_count = len(sample_rows)
             group_aggregates = (
                 self._build_numeric_aggregates(env_model, group_domain, row_fields)
@@ -2163,12 +2168,13 @@ class ApiDataHandler(BaseIntentHandler):
         order = self._translate_semantic_order(order, field_semantics)
         domain, search_term = self._apply_search_term_domain(env_model, domain, p, fields_safe)
         domain, project_scope_meta = self._apply_record_scope(env_model, domain, p, ctx)
+        read_fields = self._read_fields_with_reference_models(env_model, fields_safe)
 
         try:
             rows, order_error, python_order_applied = self._search_read_with_order(
                 env_model,
                 domain,
-                fields_safe,
+                read_fields,
                 order,
                 limit,
                 offset,
@@ -2190,7 +2196,7 @@ class ApiDataHandler(BaseIntentHandler):
             if order_error:
                 return order_error
 
-        self._attach_relation_display_values(env_model, rows, field_semantics)
+        self._attach_relation_display_values(env_model, rows, field_semantics, attachment_fields=read_fields)
 
         need_total = self._get_bool(p, "need_total", False)
         total = env_model.search_count(domain or []) if need_total else None
@@ -2313,7 +2319,7 @@ class ApiDataHandler(BaseIntentHandler):
             "python_order_applied": bool(python_order_applied),
             "count": len(rows),
             "aggregates": bool(aggregates),
-            "fields": fields_safe,
+            "fields": read_fields,
             "domain_raw_applied": bool(domain_raw),
             "context_raw_applied": bool(context_raw),
             "group_by": group_by,
@@ -2340,6 +2346,20 @@ class ApiDataHandler(BaseIntentHandler):
             meta["group_total"] = int(group_total)
         return data, meta
 
+    def _read_fields_with_reference_models(self, env_model, fields):
+        companions = []
+        for name in fields:
+            field = env_model._fields.get(name)
+            if getattr(field, "type", None) != "many2one_reference":
+                continue
+            companion = getattr(field, "model_field", None)
+            if companion in env_model._fields and companion not in fields:
+                companions.append(companion)
+        if not companions:
+            return fields
+        allowed = set(env_model.check_field_access_rights("read", None))
+        return [*fields, *dict.fromkeys(name for name in companions if name in allowed)]
+
     def _op_read(self, model: str, p: Dict[str, Any], ctx: Dict[str, Any], sudo: bool):
         ids, ids_error = self._read_ids_param(p)
         if ids_error:
@@ -2362,7 +2382,7 @@ class ApiDataHandler(BaseIntentHandler):
             if not supports_field_action(env_model, field_action):
                 return self._err(403, "当前字段动作不可用。", reason_code=REASON_PERMISSION_DENIED)
 
-        fields_safe = self._filter_readable_fields(env_model, fields)
+        fields_safe = self._read_fields_with_reference_models(env_model, self._filter_readable_fields(env_model, fields))
         if TOKEN_FIELD in fields and supports_record_version(env_model):
             rows, project_scope_meta, error = self._read_versioned_rows(
                 env_model, ids, fields_safe, p, ctx, write_access=field_action is not None,
@@ -2381,6 +2401,7 @@ class ApiDataHandler(BaseIntentHandler):
                 rows = recs.read(["id", "name", "display_name"] if "display_name" in env_model._fields else ["id", "name"])
             _, project_scope_meta = self._apply_record_scope(env_model, [], p, ctx)
         rows = self._normalize_display_rows(env_model, rows)
+        self._attach_relation_display_values(env_model, rows, attachment_fields=fields_safe)
 
         data = {"records": rows}
         meta = {

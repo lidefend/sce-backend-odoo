@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "AUTHORIZED-RELATED-FIELD-PROJECTION-20261211",
+    "status": "active",
+    "title": "Complete authorized related field read projections",
+    "formal_product_layer": "P0",
+    "layer_target": "P0 native read projection",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Project authorized role attachment labels and native reference model fields through API data reads.",
+    "why_here": "P0 owns contract assembly and runtime route authorization.",
+    "why_not_elsewhere": [
+      "Published entry and native record facts retain their existing owners."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ],
+      "product_behavior": "Project authorized role attachment labels and native reference model fields through API data reads."
+    },
+    "exclusions": [
+      "Frontend edits",
+      "Additional ORM selectors",
+      "Deployment and persistent data writes"
+    ],
+    "run": ".agent/runs/AUTHORIZED-RELATED-FIELD-PROJECTION-20261211/run.json"
+  }
+}

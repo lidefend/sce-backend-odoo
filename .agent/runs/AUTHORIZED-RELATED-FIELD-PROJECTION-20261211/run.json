@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "547ca51d93625a6242f007a4693fd5a5f8201b07",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/AUTHORIZED-RELATED-FIELD-PROJECTION-20261211/run.json",
+    ".agent/goals/AUTHORIZED-RELATED-FIELD-PROJECTION-20261211.yaml",
+    "docs/ops/iterations/authorized_related_field_projection_20261211.md",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected API and contract checks and the sole governed product fact selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise backend PR HEAD against the current GitHub main base before considering integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "api": {
+      "kind": "offline",
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Project authorized role attachment labels and native reference model fields through API data reads.",
+  "id": "AUTHORIZED-RELATED-FIELD-PROJECTION-20261211",
+  "branch": "fix/authorized-related-field-projection-20261211",
+  "status": "active",
+  "goal": ".agent/goals/AUTHORIZED-RELATED-FIELD-PROJECTION-20261211.yaml",
+  "record": "docs/ops/iterations/authorized_related_field_projection_20261211.md"
+}
