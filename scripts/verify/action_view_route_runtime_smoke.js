@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const ts = require('../../frontend/apps/web/node_modules/typescript');
+const { watch, nextTick } = require('../../frontend/apps/web/node_modules/vue');
+const vueRouter = require('../../frontend/apps/web/node_modules/vue-router');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SOURCE = path.join(
@@ -27,6 +29,7 @@ function loadRuntime(sourcePath = SOURCE) {
     URLSearchParams,
     exports: module.exports,
     require: (name) => {
+      if (name === 'vue-router') return vueRouter;
       if (name.endsWith('navigationContext')) {
         return { pickContractNavQuery: (_current, patch) => ({ ...patch }) };
       }
@@ -60,7 +63,53 @@ function assertDeepEqual(actual, expected, label) {
   }
 }
 
-function main() {
+async function verifyListQueryNavigation() {
+  const { createActionViewQueryNavigation } = loadRuntime(
+    path.join(ROOT, 'frontend/apps/web/src/app/runtime/actionViewNavigationApplyRuntime.ts'),
+  );
+  const router = vueRouter.createRouter({
+    history: vueRouter.createMemoryHistory(),
+    routes: [{ path: '/p/:sceneKey', component: {} }],
+  });
+  await router.push('/p/list?search=initial#list');
+  const { replaceQuery, consumeCallerOwnedReload } = createActionViewQueryNavigation(router);
+  const watcherLoads = [];
+  const stopWatch = watch(
+    () => router.currentRoute.value.fullPath,
+    (fullPath) => {
+      if (!consumeCallerOwnedReload(fullPath)) watcherLoads.push(fullPath);
+    },
+  );
+  router.beforeEach((to) => {
+    if (to.query.search === 'denied') return false;
+    if (to.query.search === 'error') throw new Error('guard rejected the query');
+    if (to.query.search === 'redirect') return '/p/list?search=redirected#list';
+  });
+  router.onError(() => {});
+
+  assertDeepEqual(await replaceQuery({ search: 'owned' }, true), 'committed', 'caller-owned query is committed');
+  assertDeepEqual(router.currentRoute.value.fullPath, '/p/list?search=owned#list', 'query replacement preserves the fragment');
+  assertDeepEqual(watcherLoads, [], 'successful caller-owned query does not load twice');
+  assertDeepEqual(await replaceQuery({ search: 'owned' }, true), 'unchanged', 'duplicate replacement reports an unchanged query');
+  await router.push('/p/list?search=external#list');
+  assertDeepEqual(watcherLoads.splice(0), ['/p/list?search=external#list'], 'duplicate replacement does not swallow the next route load');
+
+  assertDeepEqual(await replaceQuery({ search: 'denied' }, true), 'failed', 'aborted query is reported as failed');
+  assertDeepEqual(await replaceQuery({ search: 'error' }, true), 'failed', 'guard error is reported as failed');
+  const superseded = replaceQuery({ search: 'latest' }, true);
+  const latest = replaceQuery({ search: 'latest' }, true);
+  assertDeepEqual(await superseded, 'failed', 'superseded same-target sync is reported as failed');
+  assertDeepEqual(await latest, 'committed', 'latest same-target sync retains ownership');
+  assertDeepEqual(watcherLoads, [], 'superseded cleanup does not allow a duplicate load');
+
+  assertDeepEqual(await replaceQuery({ search: 'redirect' }, true), 'failed', 'redirect did not commit the requested query');
+  assertDeepEqual(await replaceQuery({ search: 'patched' }), 'committed', 'route-owned patch commits');
+  await nextTick();
+  assertDeepEqual(watcherLoads, ['/p/list?search=redirected#list', '/p/list?search=patched#list'], 'redirect and route-owned patch are loaded by the watcher');
+  stopWatch();
+}
+
+async function main() {
   const runtime = loadRuntime();
   const activityQuery = loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/activityRuntimeQuery.ts'));
   const normalize = activityQuery.normalizeActivityRuntimeRouteQuery;
@@ -163,7 +212,11 @@ function main() {
     'continue processing keeps the effective Scene identity and record context',
   );
 
+  await verifyListQueryNavigation();
   console.log('[action_view_route_runtime_smoke] PASS');
 }
 
-main();
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

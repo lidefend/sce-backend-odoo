@@ -1,5 +1,6 @@
 import type { Ref } from 'vue';
 import type { SceneListProfile } from '../resolvers/sceneRegistry';
+import type { ActionViewQueryNavigationResult } from '../runtime/actionViewNavigationApplyRuntime';
 
 type Dict = Record<string, unknown>;
 
@@ -52,7 +53,7 @@ type UseActionViewRoutePresetRuntimeOptions = {
   routeContextSource: Ref<string>;
   lastTrackedPreset: Ref<string>;
   resolveWorkspaceContextQuery: () => Record<string, unknown>;
-  replaceCurrentRouteQuery: (query: Record<string, unknown>) => void | Promise<unknown>;
+  replaceCurrentRouteQuery: (query: Dict, callerOwnsReload?: boolean) => Promise<ActionViewQueryNavigationResult>;
   trackUsageEvent: (event: string, payload: Dict) => Promise<unknown>;
   load: () => Promise<void>;
   resolveActionViewRouteSnapshot: (query: Record<string, unknown>) => RouteSnapshot;
@@ -87,7 +88,6 @@ type UseActionViewRoutePresetRuntimeOptions = {
   buildActionViewRouteSyncStatePayload: (input: Dict) => Record<string, unknown>;
   buildActionViewSyncedRouteQuery: (query: Record<string, unknown>, patch: Record<string, unknown>) => Record<string, unknown>;
   resolveRouteSyncExtra: (extra?: Record<string, unknown>) => Record<string, unknown>;
-  resolveRouteSyncShouldAwaitLoad: (mode: 'fire_and_forget' | 'await') => boolean;
 };
 
 export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePresetRuntimeOptions) {
@@ -209,13 +209,10 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
     void options.replaceCurrentRouteQuery(nextQuery);
   }
 
-  function applyRoutePatchAndReload(patch: Record<string, unknown>) {
+  async function applyRoutePatchAndReload(patch: Record<string, unknown>) {
     const query = options.buildActionViewPatchedRouteQuery(options.routeQueryMap.value, patch);
-    void Promise.resolve(options.replaceCurrentRouteQuery(query))
-      .then(() => new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      }))
-      .then(() => options.load());
+    // A changed query is loaded by the route watcher.
+    if (await options.replaceCurrentRouteQuery(query) === 'unchanged') await options.load();
   }
 
   function syncRouteListState(extra?: Record<string, unknown>) {
@@ -244,24 +241,12 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
         extra: options.resolveRouteSyncExtra(extra),
       }),
     );
-    options.replaceCurrentRouteQuery(query);
-  }
-
-  function restartLoadWithRouteSync(extra?: Record<string, unknown>) {
-    syncRouteListState(extra);
-    const shouldAwaitLoad = options.resolveRouteSyncShouldAwaitLoad('await');
-    if (!shouldAwaitLoad) return Promise.resolve();
-    return options.load();
+    void options.replaceCurrentRouteQuery(query, true);
   }
 
   function syncRouteStateAndReload(extra?: Record<string, unknown>) {
     syncRouteListState(extra);
-    const shouldAwaitLoad = options.resolveRouteSyncShouldAwaitLoad('fire_and_forget');
-    if (shouldAwaitLoad) {
-      void restartLoadWithRouteSync();
-      return;
-    }
-    void options.load();
+    return options.load();
   }
 
   return {
@@ -270,6 +255,5 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
     applyRoutePatchAndReload,
     syncRouteListState,
     syncRouteStateAndReload,
-    restartLoadWithRouteSync,
   };
 }

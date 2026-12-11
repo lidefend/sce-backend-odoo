@@ -857,9 +857,9 @@ import {
   resolveLoadRouteSyncApplyState,
 } from '../app/runtime/actionViewLoadRouteApplyRuntime';
 import {
+  createActionViewQueryNavigation,
   resolveFocusActionPushState,
   resolvePortalSelfRedirectState,
-  resolveReplaceCurrentRouteState,
   resolveUrlUnsupportedRedirectState,
 } from '../app/runtime/actionViewNavigationApplyRuntime';
 import {
@@ -888,11 +888,7 @@ import {
   resolveRoutePresetSearchTerm,
   resolveRoutePresetTrackingState,
 } from '../app/runtime/actionViewRoutePresetRuntime';
-import {
-  buildActionViewRouteSyncStatePayload,
-  resolveRouteSyncExtra,
-  resolveRouteSyncShouldAwaitLoad,
-} from '../app/runtime/actionViewRouteSyncStateRuntime';
+import { buildActionViewRouteSyncStatePayload } from '../app/runtime/actionViewRouteSyncStateRuntime';
 import {
   createActionViewGroupRuntimeCapsule,
 } from '../app/runtime/actionViewGroupRuntimeState';
@@ -1868,8 +1864,14 @@ function resolveMenuCarryQuery(meta?: Record<string, unknown> | null, extra?: Re
   });
 }
 
-const suppressNextRouteReload = ref(false);
-const routePresetRuntime = useActionViewRoutePresetRuntime({
+const { replaceQuery, consumeCallerOwnedReload } = createActionViewQueryNavigation(router);
+const {
+  applyRoutePreset,
+  clearRoutePreset,
+  applyRoutePatchAndReload,
+  syncRouteListState,
+  syncRouteStateAndReload,
+} = useActionViewRoutePresetRuntime({
   routeQueryMap,
   pageText,
   showHud,
@@ -1897,10 +1899,7 @@ const routePresetRuntime = useActionViewRoutePresetRuntime({
   routeContextSource,
   lastTrackedPreset,
   resolveWorkspaceContextQuery,
-  replaceCurrentRouteQuery: (query) => {
-    const routeState = resolveReplaceCurrentRouteState({ routePath: route.path, query });
-    return router.replace(routeState.target as never).catch(() => {});
-  },
+  replaceCurrentRouteQuery: replaceQuery,
   trackUsageEvent,
   load: requestLoadPage,
   resolveActionViewRouteSnapshot,
@@ -1935,22 +1934,11 @@ const routePresetRuntime = useActionViewRoutePresetRuntime({
   buildActionViewPatchedRouteQuery,
   buildActionViewRouteSyncStatePayload,
   buildActionViewSyncedRouteQuery,
-  resolveRouteSyncExtra: (extra) => resolveRouteSyncExtra({
+  resolveRouteSyncExtra: (extra) => ({
     field_filter: serializeActionViewFieldFilter(activeCustomFilter.value),
     ...(extra || {}),
   }),
-  resolveRouteSyncShouldAwaitLoad,
 });
-
-const {
-  applyRoutePreset,
-  clearRoutePreset,
-} = routePresetRuntime;
-
-function applyRoutePatchAndReload(patch: Record<string, unknown>): void {
-  suppressNextRouteReload.value = true;
-  routePresetRuntime.applyRoutePatchAndReload(patch);
-}
 
 function updateActivityRuntimeQueryFromRoute(): void {
   const activityKey = ownedActivityKey.value;
@@ -1961,25 +1949,6 @@ function updateActivityRuntimeQueryFromRoute(): void {
     activeCustomFilter.value = nextFieldFilter;
   }
   session.updateActivityPageRuntimeQuery(activityKey, route.query);
-}
-
-function syncRouteListState(extra?: Record<string, unknown>): void {
-  suppressNextRouteReload.value = true;
-  const routeExtra = {
-    ...(extra || {}),
-    field_filter: serializeActionViewFieldFilter(activeCustomFilter.value),
-  };
-  routePresetRuntime.syncRouteListState(routeExtra);
-}
-
-function syncRouteStateAndReload(extra?: Record<string, unknown>): void {
-  suppressNextRouteReload.value = true;
-  routePresetRuntime.syncRouteStateAndReload(extra);
-}
-
-function restartLoadWithRouteSync(extra?: Record<string, unknown>): Promise<void> | void {
-  suppressNextRouteReload.value = true;
-  return routePresetRuntime.restartLoadWithRouteSync(extra) as Promise<void> | void;
 }
 
 const {
@@ -2364,7 +2333,7 @@ const {
   staticInput: {
     resolveEffectiveFilterDomainRaw,
     pageText,
-    restartLoadWithRouteSync,
+    restartLoadWithRouteSync: syncRouteStateAndReload,
     syncRouteListState,
     normalizeGroupedRouteState,
     hydrateGroupedRowsByOffset,
@@ -3255,8 +3224,7 @@ watch(
     if (!isComponentActive.value) return;
     captureInstanceRouteSnapshot();
     updateActivityRuntimeQueryFromRoute();
-    if (suppressNextRouteReload.value) {
-      suppressNextRouteReload.value = false;
+    if (consumeCallerOwnedReload(requestedRouteFullPath)) {
       applyRoutePreset();
       retainedRouteFullPath.value = requestedRouteFullPath;
       return;
