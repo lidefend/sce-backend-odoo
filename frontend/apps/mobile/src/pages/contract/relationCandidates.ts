@@ -1,4 +1,9 @@
 import { evaluateRelationDomainExpression } from '../../../../../packages/schema/src/nativeRelationDomain';
+import type { ApiDataListRequest, ApiDataListResult } from '../../../../../packages/schema/src/index';
+import {
+  buildRelationSearchRequest, readNativeRelationSearchControls, readNativeRelationSearchResult,
+  type RelationSearchControls, type RelationSearchSelection,
+} from '../../../../../packages/schema/src/nativeRelationSearch';
 import { asDict } from './primaryRecordSource';
 import { nativeRelationContextReference } from './nativeRelationContext';
 
@@ -14,6 +19,47 @@ export type RelationCandidateField = {
   domainExpression: unknown;
   runtimeDomain: unknown;
 };
+
+type Parent = { model: unknown; id: number; viewId?: number; locator?: string };
+
+export function relationPickerOccurrence(container: Dict, widgetId: string, field: string) {
+  const ownsField = (node: Dict) => node.type === 'field' && node.widgetId === widgetId && node.name === field;
+  if (ownsField(container)) return container;
+  return (Array.isArray(container.children) ? container.children : []).map(asDict).find(ownsField);
+}
+
+export function relationPickerSearchControls(entry: unknown, field: RelationCandidateField, parent: Parent) {
+  const reference = nativeRelationContextReference(field.relationContextSource, field.fieldCode, parent);
+  return readNativeRelationSearchControls(entry, parent.locator ? reference : null);
+}
+
+export function relationPickerSearchParams(
+  field: RelationCandidateField, scope: Dict, controls: RelationSearchControls | undefined,
+  selection: RelationSearchSelection, keyword: string, offset: number,
+) {
+  const request = controls && buildRelationSearchRequest(controls, selection);
+  if (!request) return undefined;
+  const limit = keyword ? field.relationEntry.options_search_limit : field.relationEntry.options_limit;
+  if (!hasRelationCandidateAuthority(field) || !isId(limit) || !Number.isSafeInteger(offset) || offset < 0) {
+    throw new Error('关系搜索缺少有效的候选字段或分页声明。');
+  }
+  return {
+    ...scope, op: 'list', model: field.relationModel,
+    fields: [...new Set(['id', 'display_name', String(field.relationEntry.display_field)])],
+    relation_search: request, limit, offset,
+    ...(keyword ? { search_term: keyword } : {}),
+    ...(request.group_by ? { group_offset: selection.groupOffset, group_page_offsets: selection.rowOffsets } : {}),
+  } satisfies ApiDataListRequest;
+}
+
+export function readRelationPickerSearchPage(
+  raw: unknown, displayField: string, offset: number, limit: number, grouped: boolean, controls: RelationSearchControls,
+) {
+  const result = readNativeRelationSearchResult(asDict(raw) as unknown as ApiDataListResult,
+    rows => candidateOptions(rows, displayField), grouped, controls);
+  const next = grouped ? null : readCandidateCursor(asDict(raw).next_offset, result.rows.length, offset, limit);
+  return { result, next };
+}
 
 function isId(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
@@ -76,7 +122,7 @@ function candidateContext(field: RelationCandidateField, scope: Dict) {
 
 export function relationCandidateParams(
   field: RelationCandidateField, scope: Dict, resolveDependency: (field: string) => unknown,
-  keyword: string, offset: number, parent?: { model: unknown; id: number; viewId?: number },
+  keyword: string, offset: number, parent?: Parent,
 ) {
   if (!hasRelationCandidateAuthority(field)) throw new Error('当前字段缺少有效的关系候选契约。');
   const entry = field.relationEntry;
@@ -113,12 +159,23 @@ export function readRelationOption(raw: unknown, displayField: string): Relation
 
 export function readRelationCandidatePage(raw: unknown, displayField: string, offset: number, limit: number) {
   const { records, next_offset: next } = asDict(raw);
-  if (!Array.isArray(records) || records.length > limit || next !== offset + records.length) {
+  if (!Array.isArray(records)) {
     throw new Error('关系候选回执缺少有效的记录列表或游标。');
   }
+  const cursor = readCandidateCursor(next, records.length, offset, limit);
+  const options = candidateOptions(records, displayField);
+  return { options, next: cursor };
+}
+
+function readCandidateCursor(next: unknown, count: number, offset: number, limit: number) {
+  if (count > limit || next !== offset + count) throw new Error('关系候选回执缺少有效的记录列表或游标。');
+  return count === limit ? offset + count : null;
+}
+
+function candidateOptions(records: unknown[], displayField: string) {
   const options = records.map(row => readRelationOption(row, displayField));
   if (options.some(option => !option) || new Set(options.map(option => option?.id)).size !== options.length) {
     throw new Error('关系候选回执缺少有效的身份或显示名称。');
   }
-  return { options: options.filter(option => option !== null), next: options.length === limit ? offset + options.length : null };
+  return options.filter(option => option !== null);
 }

@@ -60,7 +60,10 @@
 import ScButton from '../../components/design-system/ScButton.vue';
 import ScCheckbox from '../../components/design-system/ScCheckbox.vue';
 import ScSelect from '../../components/design-system/ScSelect.vue';
-import type { FacetValue, RelationSearchControls, RelationSearchResult, RelationSearchSelection } from './relationSearchControls';
+import {
+  clearRelationSearchFacet, toggleRelationSearchFacet, toggleRelationSearchFilter, toggleRelationSearchPeriod,
+  updateRelationSearchSelection, type FacetValue, type RelationSearchControls, type RelationSearchResult, type RelationSearchSelection,
+} from './relationSearchControls';
 
 const props = defineProps<{
   controls?: RelationSearchControls;
@@ -71,20 +74,15 @@ const props = defineProps<{
 const emit = defineEmits<{ 'selection-change': [selection: RelationSearchSelection] }>();
 
 function change(patch: Partial<RelationSearchSelection>) {
-  emit('selection-change', { ...props.selection, ...patch, groupOffset: 0, rowOffsets: {} });
+  emit('selection-change', updateRelationSearchSelection(props.selection, patch));
 }
 
 function toggleFilter(id: string, checked: boolean, periods: string[] = []) {
-  const filters = checked ? { ...props.selection.filters, [id]: periods } : { ...props.selection.filters };
-  if (!checked) delete filters[id];
-  change({ filters });
+  emit('selection-change', toggleRelationSearchFilter(props.selection, id, checked, periods));
 }
 
 function togglePeriod(id: string, period: string, checked: boolean) {
-  const next = new Set(props.selection.filters[id]);
-  if (checked) next.add(period);
-  else next.delete(period);
-  toggleFilter(id, next.size > 0, [...next]);
+  emit('selection-change', toggleRelationSearchPeriod(props.selection, id, period, checked));
 }
 
 function facetResult(id: string) {
@@ -92,17 +90,11 @@ function facetResult(id: string) {
 }
 
 function clearFacet(id: string) {
-  const facets = { ...props.selection.facets };
-  delete facets[id];
-  change({ facets });
+  emit('selection-change', clearRelationSearchFacet(props.selection, id));
 }
 
 function toggleFacet(id: string, value: FacetValue, checked: boolean, select: 'one' | 'multi') {
-  const next = new Set(checked && select === 'one' ? [] : props.selection.facets[id]);
-  if (checked) next.add(value);
-  else next.delete(value);
-  if (next.size) change({ facets: { ...props.selection.facets, [id]: [...next] } });
-  else clearFacet(id);
+  emit('selection-change', toggleRelationSearchFacet(props.selection, id, value, checked, select));
 }
 </script>
 

@@ -691,8 +691,9 @@ Web 与移动端共享版本策略和写回执校验。移动端读取契约声�
 | 快速创建依赖未保存的父记录字段 | 契约范围未覆盖 | 主线真实处理器对需要草稿字段的请求返回 `RELATION_DRAFT_CONTEXT_REQUIRED`。独立登记，需发布可验证的草稿作用域后再开放该路径。 |
 | 原生关系查询依赖未保存的父记录字段 | 契约范围未覆盖 | `relation_context` 绑定已保存父记录或新建位置。新建缺草稿字段时由服务端返回 `RELATION_DRAFT_CONTEXT_REQUIRED`，已有记录按已保存值解析。待 P0 声明上下文依赖和草稿输入语义。 |
 | Web 关系搜索字段位置 | **已解决** | 搜索、选择和弹窗创建回填绑定当前字段位置。重复位置可分别使用各自的列和域，权限收回时废弃旧结果。 |
-| 关系搜索弹窗筛选、分组及 facets | **协议已发布，Web 已接入并验证** | 主线 `7fecbdd5a` 发布按原生字段位置和搜索视图版本绑定的 `relation_search`。隔离数据库产品事实检查报告 `relation_search_controls=matched`，Web 通过正式 Scene 浏览器回归。分组尾页的后端执行缺陷单独登记。见[关系弹窗契约接入](#web-关系弹窗筛选分组和-facets)。 |
+| 关系搜索弹窗筛选、分组及 facets | **协议已发布，Web 和移动端已接入** | 主线 `7fecbdd5a` 发布按原生字段位置和搜索视图版本绑定的 `relation_search`，隔离数据库产品事实检查报告 `relation_search_controls=matched`。两端共用执行声明校验和请求组装。分组尾页和移动紧凑投影缺陷分别登记。见[移动端接入](#移动端关系选择器接入正式搜索契约)。 |
 | 关系搜索分组尾页 | 待后端专项修复 | 用主线 `7fecbdd5a` 的实际 `_build_grouped_rows` 配合隔离读取替身复现。分组共 5 条、每页 3 条，请求偏移 3 实际应用偏移 0，返回 `[1,2,3]`。服务器需要允许最后一页返回不足页大小的成员。 |
+| 移动紧凑投影丢失关系控件的原生节点 | 待后端专项修复 | 主线 `7fecbdd5a` 的实际 `trim_unified_page_contract_v2` 在默认节点额度 6 耗尽时仍交付控件，但裁掉其 `ownerContainerId` 指向的字段节点，导致客户端缺少 `fieldInfo.relationContext` 和已发布搜索声明。同一个字段的控件和节点应一起交付，或按正式裁剪语义一同省略。前端遇到该缺口时显式停止候选查询。 |
 | Web 关系候选原生字段上下文 | **已解决** | Web 内联候选和弹窗通过正式 `api.data/list` 传递 `fieldInfo.relationContext`。关系候选按字段位置持有回执。Web 和移动端共用引用校验。 |
 | 会计科目验收入口映射 | **映射已解决**，终端验收待执行 | 主线 `e7ee8de0d` 将矩阵更新为 `smart_construction_core.menu_sc_account_chart_foundation` 及对应动作。矩阵对新入口保留 `pending`，产品验收仍需真实菜单证据。 |
 | 付款附件分页 | **已解决** | 主线 `c3d7de59f` 的实际 handler 定向回归返回 `[6,9]` 和 `[8,7]`。Web 和移动端保留同范围锚点，已读前缀变化时各重读一次首页。见[双端配对验证](#web-和移动端附件续页锚点)。 |
@@ -850,3 +851,11 @@ Web Chromium 在正式 Scene 路由中用合成回执覆盖局部补丁拒绝解
 同步主线 PR #1229 `7fecbdd5a`，从当前原生字段节点消费 `search_dialog.execution`。Web 校验父记录、视图和原生定位后，原样发送声明的来源及视图令牌。弹窗使用服务端声明的筛选项、日期周期、分组项和分面维度，显示服务端分面计数。分组窗口和行分页按服务端分组键发起，结果过期时提示重载表单。[后端协议](native_relation_search_controls_20261211.md)
 
 正式 Scene 浏览器的 13 项回归通过，筛选、分组、分面选择及下一页使用实际 Web 弹窗和合成 API 回执。`verify.product.fact_closure.orm` 在 `26b6ddea8` 的隔离数据库报告 `relation_search_controls=matched`，回执记录源文件未变。后端尾页复现证据保存在 `.runtime/closeout-relation-1229-group-tail-repro.log`。收到页码回退时，前端显示服务端已调整页码，并停止继续翻到同一页。草稿关系上下文与附件策略集中投影保留为独立后端专项。
+
+## 移动端关系选择器接入正式搜索契约
+
+P0 前端消费层。移动端以控件身份定位同一容器的正式原生字段节点。Web 和移动端共用声明解析、选择参数、分面和分组分页回执的读取。移动端将筛选和分面选择保存在当前弹层，点击“搜索”才提交；点击分组翻页直接发起按服务端分组键绑定的查询。已选标签继续使用原生候选上下文按 ID 回读，分组中选择候选只更新本地选中状态。服务端报告搜索版本过期时，提示关闭选择器并刷新页面。
+
+本地精准验证负责双端类型检查、关系查询生命周期及移动端候选测试、H5 和微信小程序构建及受影响的浏览器路径。H5 浏览器使用合成 API 回执，小程序覆盖编译。服务端搜索协议和安装验证输入沿用 `7fecbdd5a`，本批没有后端产品源码变更。远端集成和定时主线发布资格仍由各自的精确版本门禁负责。
+
+紧凑投影复现记录为 `.runtime/closeout-mobile-relation-owner-main-repro.log`。H5 浏览器证据为 `.runtime/closeout-mobile-relation-browser-final.log`，Web 正式 Scene 回归日志为 `.runtime/closeout-mobile-native-relation-web-browser.log`。

@@ -96,10 +96,33 @@
           <button v-if="relationPicker.multiple || !relationPicker.field.required"
             class="relation-block__remove" @click="removeRelationSelection(id)">{{ relationPicker.multiple ? '移除' : '清空' }}</button>
         </view>
-        <view v-if="relationPicker.canSearch" class="field-row__remote">
-          <input class="field-row__search" type="text" confirm-type="search" placeholder="搜索候选"
+        <RelationPickerSearchControls v-if="relationPicker.controls"
+          :controls="relationPicker.controls" :selection="relationPicker.selection" :facets="relationPicker.result?.facets"
+          :disabled="relationPicker.loading || relationPicker.stale" @change="updateRelationSearchSelection" />
+        <view v-if="relationPicker.canSearch || relationPicker.controls?.request" class="field-row__remote">
+          <input v-if="relationPicker.canSearch" class="field-row__search" type="text" confirm-type="search" placeholder="搜索候选"
+            :disabled="relationPicker.stale"
             :value="relationPicker.searchInput" @input="updateRelationSearch" @confirm="searchRelationCandidates" />
-          <button class="field-row__load" @click="searchRelationCandidates">搜索</button>
+          <button class="field-row__load" :disabled="relationPicker.loading || relationPicker.stale" @click="searchRelationCandidates">搜索</button>
+        </view>
+        <view v-if="!relationPicker.loading && !relationPicker.error && !relationPicker.searchPending && relationPicker.result?.groups.length">
+          <view v-for="group in relationPicker.result.groups" :key="group.key">
+            <text>{{ group.label }}</text>
+            <view v-for="option in group.rows" :key="option.id" class="relation-block__row">
+              <text class="relation-block__summary">{{ option.label }}</text>
+              <button class="relation-block__edit" :disabled="relationPicker.selected.has(option.id)"
+                @click="chooseRelationOption(option.id, group.key)">{{ relationPicker.selected.has(option.id) ? '已选' : '选择' }}</button>
+            </view>
+            <text v-if="group.pageNotice">{{ group.pageNotice }}</text>
+            <button v-if="group.prev !== undefined" class="relation-block__more"
+              @click="changeRelationGroupPage(group.key, group.prev)">分组上一页</button>
+            <button v-if="group.next !== undefined" class="relation-block__more"
+              @click="changeRelationGroupPage(group.key, group.next)">分组下一页</button>
+          </view>
+          <button v-if="relationPicker.result.previousWindow !== undefined" class="relation-block__more"
+            @click="changeRelationGroupWindow(relationPicker.result.previousWindow)">上一批分组</button>
+          <button v-if="relationPicker.result.nextWindow !== undefined" class="relation-block__more"
+            @click="changeRelationGroupWindow(relationPicker.result.nextWindow)">下一批分组</button>
         </view>
         <view v-for="option in relationPicker.options" :key="option.id" class="relation-block__row">
           <text class="relation-block__summary">{{ option.label }}</text>
@@ -109,11 +132,11 @@
         <text v-if="relationPicker.loading">正在加载候选…</text>
         <view v-else-if="relationPicker.error">
           <text class="relation-block__error">{{ relationPicker.error }}</text>
-          <button class="relation-block__more" @click="loadRelationCandidates(true)">重试</button>
+          <button v-if="!relationPicker.stale" class="relation-block__more" @click="loadRelationCandidates(relationPicker.retryAppend)">重试</button>
         </view>
         <button v-else-if="relationPicker.next !== null" class="relation-block__more" @click="loadRelationCandidates(true)">加载更多</button>
-        <text v-else-if="relationPicker.searchInput !== relationPicker.search">点击搜索更新候选</text>
-        <text v-else-if="!relationPicker.options.length">没有匹配记录</text>
+        <text v-else-if="relationPicker.searchPending">点击搜索更新候选</text>
+        <text v-else-if="!relationPicker.options.length && !relationPicker.result?.groups.length">没有匹配记录</text>
       </view>
       <view class="relation-editor__actions">
         <button class="relation-editor__cancel" @click="closeRelationPicker">取消</button>
@@ -394,6 +417,10 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
 import { readOnchangeWidgetStatus } from '../../../../../packages/schema/src/onchangeWidgetStatus';
+import {
+  emptyRelationSearchSelection, type RelationSearchControls, type RelationSearchResult, type RelationSearchSelection,
+} from '../../../../../packages/schema/src/nativeRelationSearch';
+import RelationPickerSearchControls from './RelationPickerSearchControls.vue';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
 import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor, type NativeCommand } from './commandAuthority';
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from './followupDataSource';
@@ -439,6 +466,7 @@ import { applyMemberValue, memberWriteCommands, toggleMemberSelection } from './
 import {
   commitMany2oneSelection, hasRelationCandidateAuthority, relationCandidateLabelParams, relationCandidateParams, readMany2oneIdentity, readRelationOption,
   readRelationCandidatePage, type RelationOption,
+  relationPickerOccurrence, relationPickerSearchControls, relationPickerSearchParams, readRelationPickerSearchPage,
 } from './relationCandidates';
 import {
   changeRelationChild, childModifierAllows, initializeRelationChild,
@@ -474,6 +502,7 @@ interface ContractWidget {
   relationInverse: string;
   relationContext: unknown;
   relationContextSource: unknown;
+  relationSearchEntry: unknown;
   nativeOccurrence: Dict;
   nativeWidget: string;
   nativeSelection: SelectionOption[] | null;
@@ -568,6 +597,13 @@ interface RelationPickerState {
   options: RelationOption[];
   searchInput: string;
   search: string;
+  searchPending: boolean;
+  controls?: RelationSearchControls;
+  selection: RelationSearchSelection;
+  result?: RelationSearchResult<RelationOption>;
+  retryAppend: boolean;
+  labelsRequested: boolean;
+  stale: boolean;
   next: number | null;
   loading: boolean;
   error: string;
@@ -1346,6 +1382,8 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
         const widgetState = { ...widgetSelectorState, ...asDict(widgetStatus[widgetId]) };
         const config = asDict(widget.componentConfig);
         const descriptor = asDict(widget.fieldDescriptor);
+        const occurrence = relationPickerOccurrence(row, widgetId, fieldCode);
+        const fieldInfo = asDict(occurrence?.fieldInfo);
         const nativeType = descriptor.fieldType || descriptor.ttype || descriptor.type;
         const relation = descriptor.relation || config.relation;
         const attachment = isAttachmentField(nativeType || config.fieldType, relation);
@@ -1376,8 +1414,9 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           relationEntry: asDict(descriptor.relationEntry || config.relationEntry),
           relationInverse: asText(descriptor.relationField || descriptor.relation_field || config.relationField),
           relationContext: descriptor.context ?? asDict(row.fieldInfo).context ?? config.context,
-          relationContextSource: asDict(row.fieldInfo).relationContext,
-          nativeOccurrence: asDict(widget.nativeIdentity || row.nativeIdentity),
+          relationContextSource: !occurrence && widget.ownerContainerId && widget.nativeLocator ? null : fieldInfo.relationContext,
+          relationSearchEntry: fieldInfo.relation_entry ?? fieldInfo.relationEntry,
+          nativeOccurrence: asDict(occurrence?.nativeIdentity ?? widget.nativeIdentity ?? row.nativeIdentity),
           nativeWidget: asText(config.nativeWidget || descriptor.widgetType),
           nativeSelection: nativeSelectionOptions(descriptor.selection),
           numericDigits: descriptor.digits,
@@ -2190,6 +2229,8 @@ async function openRelationPicker(requestedField: ContractWidget) {
     || runningActionId.value || relationLoadingKey.value
     || runtime.endpoint !== baseline.endpoint || runtime.token !== baseline.credential) return;
   const viewId = formOnchangeViewId();
+  const parent = { model: baseline.model, id: baseline.id, viewId, locator: asText(field.nativeOccurrence.nativeLocator) || undefined };
+  const selection = emptyRelationSearchSelection();
   const ownsDraft = () => {
     const current = resolveRuntimeEndpoint();
     const active = editableRelationPickerFields.value.get(field.fieldCode);
@@ -2197,13 +2238,17 @@ async function openRelationPicker(requestedField: ContractWidget) {
       && current?.endpoint === runtime.endpoint && current.token === runtime.token
       && active?.widgetId === field.widgetId && active.fieldType === field.fieldType && active.required === field.required
       && active.relationModel === field.relationModel && active.relationEntry === field.relationEntry
+      && active.relationSearchEntry === field.relationSearchEntry && (asText(active.nativeOccurrence.nativeLocator) || undefined) === parent.locator
       && viewId === formOnchangeViewId() && active.relationContextSource === field.relationContextSource
       && active.relationContext === field.relationContext && active.descriptorDomain === field.descriptorDomain
       && active.domainExpression === field.domainExpression && active.runtimeDomain === field.runtimeDomain;
   };
+  let controls: RelationSearchControls | undefined;
   try {
-    relationCandidateParams(field, baseline.scope, name => relationDomainDependency(draft, name), '', 0,
-      { model: baseline.model, id: baseline.id, viewId });
+    controls = relationPickerSearchControls(field.relationSearchEntry, field, parent);
+    if (!controls?.request) {
+      relationCandidateParams(field, baseline.scope, name => relationDomainDependency(draft, name), '', 0, parent);
+    }
   } catch (error) {
     pushWarningMessages([normalizeError(error, '无法读取关系候选。')]);
     return;
@@ -2218,9 +2263,10 @@ async function openRelationPicker(requestedField: ContractWidget) {
   relationPicker.value = {
     multiple: isMemberWidget(field), field, ownsDraft, label: field.label, canSearch: Number.isSafeInteger(field.relationEntry.options_search_limit)
       && Number(field.relationEntry.options_search_limit) > 0,
-    selected: new Set(selected), labels, options: [], searchInput: '', search: '', next: 0, loading: false, error: '',
+    selected: new Set(selected), labels, options: [], searchInput: '', search: '', next: null, loading: false, error: '',
+    controls, selection, searchPending: false, retryAppend: false, labelsRequested: false, stale: false,
   };
-  void loadRelationCandidates(true);
+  void loadRelationCandidates(false);
 }
 
 function projectedRelationLabels(field: ContractWidget) {
@@ -2242,35 +2288,47 @@ async function loadRelationCandidates(append: boolean) {
   const editor = relationPicker.value;
   const runtime = resolveRuntimeEndpoint();
   const baseline = persistenceBaseline.value;
-  if (!editor?.ownsDraft() || !runtime || !baseline || (append && (editor.loading || editor.next === null))) return;
+  if (!editor?.ownsDraft() || !runtime || !baseline || editor.loading || editor.stale || (append && editor.next === null)) return;
   const offset = append ? (editor.next ?? 0) : 0;
   const ownsRead = pickerRequestOwner.begin(editor.ownsDraft);
-  relationPicker.value = { ...editor, loading: true, error: '',
-    ...(!append ? { options: [], next: 0, search: editor.searchInput.trim(),
+  relationPicker.value = { ...editor, loading: true, error: '', retryAppend: append, searchPending: false,
+    ...(!append ? { options: [], next: null, search: editor.searchInput.trim(),
       labels: new Map([...editor.labels].filter(([id]) => editor.selected.has(id))) } : {}) };
   const { field, search } = relationPicker.value;
   const draft = records.value[0]!;
   const displayField = asText(field.relationEntry.display_field);
   const trace = contractTraceParams(contract.value);
   try {
-    const params = relationCandidateParams(field, baseline.scope, name => relationDomainDependency(draft, name), search, offset,
-      { model: baseline.model, id: baseline.id, viewId: formOnchangeViewId() });
+    const ordinaryParams = (keyword: string, pageOffset: number) => relationCandidateParams(
+      field, baseline.scope, name => relationDomainDependency(draft, name), keyword, pageOffset,
+      { model: baseline.model, id: baseline.id, viewId: formOnchangeViewId(), locator: asText(field.nativeOccurrence.nativeLocator) || undefined },
+    );
+    const formal = relationPickerSearchParams(field, baseline.scope, editor.controls, editor.selection, search, offset);
+    const params = formal ?? ordinaryParams(search, offset);
     const response = await requestIntent(runtime.endpoint, runtime.token, { intent: 'api.data', params: { ...params, ...trace } });
     if (!ownsRead() || !relationPicker.value) return;
-    const page = readRelationCandidatePage(response.data, displayField, offset, params.limit);
+    const formalPage = formal && editor.controls
+      ? readRelationPickerSearchPage(response.data, displayField, offset, params.limit, Boolean(formal.relation_search.group_by), editor.controls)
+      : undefined;
+    const page = formalPage
+      ? { options: formalPage.result.rows, next: formalPage.next }
+      : readRelationCandidatePage(response.data, displayField, offset, params.limit);
     const live = relationPicker.value;
     const labels = new Map(live.labels);
     mergeRelationLabels(labels, page.options);
+    for (const group of formalPage?.result.groups ?? []) mergeRelationLabels(labels, group.rows);
     const previousIds = new Set(live.options.map(option => option.id));
     relationPicker.value = {
       ...live, labels, options: [...live.options, ...page.options.filter(option => !previousIds.has(option.id))],
-      next: page.next, loading: false,
+      next: page.next, loading: false, result: formalPage?.result,
     };
-    if (offset !== 0 || search) return;
+    if (offset !== 0 || search || live.labelsRequested) return;
     const missingIds = [...live.selected].filter(id => !labels.has(id)).slice(0, params.limit);
     if (!missingIds.length) return;
+    relationPicker.value = { ...relationPicker.value, labelsRequested: true };
+    const labelParams = relationCandidateLabelParams(ordinaryParams('', 0), baseline.scope, missingIds);
     const existing = await requestIntent(runtime.endpoint, runtime.token, { intent: 'api.data',
-      params: { ...relationCandidateLabelParams(params, baseline.scope, missingIds), ...trace } });
+      params: { ...labelParams, ...trace } });
     if (!ownsRead() || !relationPicker.value) return;
     const allowed = new Set(missingIds);
     const currentLabels = new Map(relationPicker.value.labels);
@@ -2279,7 +2337,9 @@ async function loadRelationCandidates(append: boolean) {
     relationPicker.value = { ...relationPicker.value, labels: currentLabels };
   } catch (err) {
     if (ownsRead() && relationPicker.value?.loading) {
-      relationPicker.value = { ...relationPicker.value, loading: false, error: normalizeError(err, '无法读取关系候选。') };
+      const stale = asDict(err).reason_code === 'RELATION_SEARCH_CHANGED';
+      relationPicker.value = { ...relationPicker.value, loading: false, stale,
+        error: stale ? '关系搜索配置已更新。请关闭选择器并刷新页面。' : normalizeError(err, '无法读取关系候选。') };
     }
   }
 }
@@ -2289,19 +2349,47 @@ function updateRelationSearch(event: unknown) {
   const editor = relationPicker.value;
   const searchInput = asText(asDict(asDict(event).detail).value);
   if (searchInput === editor.searchInput) return;
-  pickerRequestOwner.invalidate();
-  relationPicker.value = { ...editor, searchInput, options: [], error: '', next: null, loading: false,
-    labels: new Map([...editor.labels].filter(([id]) => editor.selected.has(id))) };
+  invalidateRelationPickerResults(editor, { searchInput, selection: { ...editor.selection, groupOffset: 0, rowOffsets: {} } });
 }
 
 function searchRelationCandidates() {
-  if (relationPicker.value?.canSearch) void loadRelationCandidates(false);
+  const editor = relationPicker.value;
+  if (editor?.canSearch || editor?.controls?.request) void loadRelationCandidates(false);
 }
 
-function chooseRelationOption(id: number) {
+function invalidateRelationPickerResults(editor: RelationPickerState, patch: Partial<RelationPickerState>) {
+  if (editor.stale || !editor.ownsDraft()) return;
+  pickerRequestOwner.invalidate();
+  relationPicker.value = { ...editor, ...patch, options: [], error: '', next: null, loading: false, searchPending: true,
+    result: editor.result && { rows: [], groups: [], facets: editor.result.facets },
+    labels: new Map([...editor.labels].filter(([id]) => editor.selected.has(id))) };
+}
+
+function updateRelationSearchSelection(selection: RelationSearchSelection) {
   const editor = relationPicker.value;
-  if (!editor?.ownsDraft() || editor.selected.has(id) || !editor.options.some(option => option.id === id)) return;
-  const selected = editor.multiple ? toggleMemberSelection(editor.selected, editor.options, id) : new Set([id]);
+  if (editor) invalidateRelationPickerResults(editor, { selection });
+}
+
+function changeRelationGroupPage(key: string, offset: number) {
+  const editor = relationPicker.value;
+  if (!editor || editor.loading) return;
+  updateRelationSearchSelection({ ...editor.selection, rowOffsets: { ...editor.selection.rowOffsets, [key]: offset } });
+  void loadRelationCandidates(false);
+}
+
+function changeRelationGroupWindow(offset: number) {
+  const editor = relationPicker.value;
+  if (!editor || editor.loading) return;
+  updateRelationSearchSelection({ ...editor.selection, groupOffset: offset, rowOffsets: {} });
+  void loadRelationCandidates(false);
+}
+
+function chooseRelationOption(id: number, groupKey?: string) {
+  const editor = relationPicker.value;
+  if (!editor?.ownsDraft() || editor.stale || editor.selected.has(id)) return;
+  const options = groupKey ? editor.result?.groups.find(group => group.key === groupKey)?.rows : editor.options;
+  if (!options?.some(option => option.id === id)) return;
+  const selected = editor.multiple ? toggleMemberSelection(editor.selected, options, id) : new Set([id]);
   relationPicker.value = { ...editor, selected };
 }
 

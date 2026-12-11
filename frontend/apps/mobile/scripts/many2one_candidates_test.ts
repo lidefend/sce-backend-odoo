@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   commitMany2oneSelection, hasRelationCandidateAuthority, readMany2oneIdentity, relationCandidateLabelParams, relationCandidateParams,
-  type RelationCandidateField,
+  readRelationPickerSearchPage, relationPickerOccurrence, relationPickerSearchControls, relationPickerSearchParams, type RelationCandidateField,
 } from '../src/pages/contract/relationCandidates';
+import {
+  emptyRelationSearchSelection, toggleRelationSearchFacet, toggleRelationSearchFilter,
+} from '../../../packages/schema/src/nativeRelationSearch';
 import { buildMobilePersistence, captureRecordPersistence } from '../src/pages/contract/recordPersistence';
 
 const field: RelationCandidateField = {
@@ -46,6 +49,62 @@ test('rejects raw project form context instead of discarding its customer filter
 const parent = { model: 'project.project', id: 7, viewId: 81 };
 const reference = { model: parent.model, record_id: parent.id, view_id: parent.viewId, field: field.fieldCode,
   locator: '/form[1]/sheet[1]/group[1]/field[2]' };
+const searchEntry = {
+  search_dialog: { execution: {
+    available: true, intent: 'api.data', operation: 'list', parameter: 'relation_search',
+    scope: 'effective_relation_candidates', facets_result: 'relation_facets',
+    filter_combination: 'or_within_group_and_across_groups', view_token: 'published-search-view',
+    source: { ...reference, entry: null },
+    filters: [{ id: 'preset-a', label: '客户', available: true }],
+    group_by: [{ id: 'group-a', label: '地区' }],
+    facets: [{ id: 'facet-a', label: '类别', available: true, select: 'one' }],
+  } },
+};
+
+test('reads the final form occurrence alongside its compact widget and rejects another occurrence', () => {
+  const occurrence = { type: 'field', name: field.fieldCode, widgetId: 'customer-2',
+    fieldInfo: { relationContext: reference, relation_entry: searchEntry } };
+  const container = { children: [{ ...occurrence, widgetId: 'customer-1' }, occurrence] };
+  assert.equal(relationPickerOccurrence(container, 'customer-2', field.fieldCode), occurrence);
+  assert.equal(relationPickerOccurrence(occurrence, 'customer-2', field.fieldCode), occurrence);
+  assert.equal(relationPickerOccurrence(container, 'customer-2', 'other_id'), undefined);
+  const candidate = { ...field, relationContextSource: reference };
+  for (const boundParent of [parent, { ...parent, locator: '/form[1]/field[1]' }, { ...parent, locator: reference.locator, id: 8 }]) {
+    assert.throws(() => relationPickerSearchControls(searchEntry, candidate, boundParent), /字段位置不一致/);
+  }
+  assert.equal(relationPickerSearchControls({}, candidate, parent), undefined);
+  assert.equal(relationPickerSearchControls({ search_dialog: { execution: { available: false,
+    reason_code: 'RELATION_DRAFT_CONTEXT_REQUIRED' } } }, candidate, parent)?.reasonCode, 'RELATION_DRAFT_CONTEXT_REQUIRED');
+});
+
+test('builds only the published search request and consumes the server group page and facet count', () => {
+  const candidate = { ...field, relationContextSource: reference };
+  const controls = relationPickerSearchControls(searchEntry, candidate, { ...parent, locator: reference.locator })!;
+  let selection = toggleRelationSearchFilter(emptyRelationSearchSelection(), 'preset-a', true);
+  selection = toggleRelationSearchFacet(selection, 'facet-a', 5, true, 'one');
+  selection = toggleRelationSearchFacet(selection, 'facet-a', 6, true, 'one');
+  selection = { ...selection, group: 'group-a', groupOffset: 2, rowOffsets: { 'server-key': 3 } };
+  assert.deepEqual(relationPickerSearchParams(candidate, scope, controls, selection, '客户', 0), {
+    ...scope, op: 'list', model: 'res.partner', fields: ['id', 'display_name', 'name'], limit: 40, offset: 0,
+    search_term: '客户', group_offset: 2, group_page_offsets: { 'server-key': 3 },
+    relation_search: { source: { ...reference, entry: null }, view_token: 'published-search-view',
+      group_by: 'group-a', filters: [{ id: 'preset-a' }], facets: ['facet-a'], facet_values: { 'facet-a': [6] } },
+  });
+  const reply = { records: [], group_paging: { has_more: true, next_group_offset: 3, prev_group_offset: 1 },
+    grouped_rows: [{ group_key: 'server-key', label: '华东', page_offset: 0, page_size: 3,
+      page_has_next: true, page_clamped: true, sample_rows: [{ id: 19, name: '新客户' }] }],
+    relation_facets: [{ id: 'facet-a', status: 'available', values: [{ id: 6, label: '甲类', count: 2 }] },
+      { id: 'outside', status: 'available', values: [] }] };
+  const { result, next } = readRelationPickerSearchPage(reply, 'name', 0, 40, true, controls);
+  assert.equal(next, null);
+  assert.equal(result.nextWindow, 3);
+  assert.equal(result.previousWindow, 1);
+  assert.deepEqual(result.groups[0].rows, [{ id: 19, label: '新客户' }]);
+  assert.equal(result.groups[0].next, undefined);
+  assert.match(result.groups[0].pageNotice, /调整/);
+  assert.deepEqual(result.facets, [reply.relation_facets[0]]);
+  assert.throws(() => readRelationPickerSearchPage({ ...reply, relation_facets: undefined }, 'name', 0, 40, true, controls), /分面结果/);
+});
 
 test('uses the published field occurrence on candidate search and does not resend field context values', () => {
   const bound = { ...field, relationContextSource: reference,
