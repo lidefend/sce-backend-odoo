@@ -46,8 +46,18 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     block_template = re.sub(r"<!--[\s\S]*?-->", "", blocks.split("<script", 1)[0])
     if re.search(r"\b(?:warnings|workflowEvidenceGateRows)\b", block_template):
         failures.append("initial workflow guidance must not be a permanent body surface")
-    if 'v-if="strictContractMissingSummary && !isIntakeCreateMode"' not in block_template:
-        failures.append("strict missing declaration must remain an explicit stop surface")
+    form = read_text("frontend/apps/web/src/pages/ContractFormPage.vue")
+    form_template = re.sub(r"<!--[\s\S]*?-->", "", form.split("<script", 1)[0])
+    lifecycle = read_text("frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts")
+    error_panel = re.search(r"""<StatusPanel\b[^>]+v-else-if="status === 'error'"[^>]+>""", form_template)
+    if not error_panel or ':contract-defect="renderErrorDefect"' not in error_panel[0]:
+        failures.append("form load failures must keep the structured contract stop surface")
+    admission = re.search(
+        r"const authorityError = formContractAuthorityError\?\.value;\s+if \(authorityError\) throw authorityError;",
+        lifecycle,
+    )
+    if not admission or "formContractAuthorityError, formData, formDataFieldNames," not in form:
+        failures.append("form lifecycle must reject a contract authority gap before record hydration")
 
     action_bar = read_text("frontend/apps/web/src/pages/contractForm/CanonicalActionBar.vue")
     action_reason_trigger = read_text("frontend/apps/web/src/pages/contractForm/ActionReasonTrigger.vue")

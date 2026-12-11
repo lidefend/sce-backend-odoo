@@ -337,7 +337,10 @@
     "scripts/verify/user_delete_data_closure_guard.py",
     "scripts/verify/web_contract_v2_frontend_architecture_guard.py",
     "scripts/verify/web_unified_page_contract_v2_guard.py",
-    "scripts/verify/workspace_home_provider_split_guard.py"
+    "scripts/verify/workspace_home_provider_split_guard.py",
+    "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+    "scripts/verify/frontend_professional_workflow_guard.py",
+    "scripts/verify/test_frontend_professional_workflow_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -1000,10 +1003,26 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "form-contract-authority-stop": {
+      "target": "verify.frontend.professional_workflow.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+        "frontend/apps/web/scripts/fixtures/contract_act_legacy_runtime_save.json",
+        "frontend/apps/web/scripts/workflow_disabled_reason_browser_test.mjs",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "frontend/apps/web/src",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "scripts/verify/frontend_professional_workflow_guard.py",
+        "scripts/verify/test_frontend_professional_workflow_guard.py",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify contract failure rendering through the actual form route and reconcile the inherited professional workflow guard. Keep pending producer-side relation search and attachment version declarations separate.",
+  "next_exact_step": "Audit the remaining form onchange dispatch and refresh ownership for overlapping requests. Keep the relation search and attachment version producer gaps on their separate tracks.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

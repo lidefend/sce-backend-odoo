@@ -1460,23 +1460,12 @@ const submissionReadinessState = computed(() => {
     ? state
     : 'info';
 });
+const formAccessBlocked = computed(() => resolveContractV2PageAccessVerdict(v2ContractStore.value).blocked);
+const declaredFormCapabilities = computed(() => resolveContractV2EffectiveFormCapabilities(v2ContractStore.value));
 const rights = computed(() => {
   const denied = { read: false, write: false, create: false, unlink: false, duplicate: false };
-  if (!v2ContractStore.value) return denied;
-  // The page does not judge its own access: the store owns the single verdict
-  // derived from the contract's declared status, so the action surfaces and this
-  // form can never disagree about a declared refusal.
-  if (resolveContractV2PageAccessVerdict(v2ContractStore.value).blocked) {
-    return denied;
-  }
-  const authoritative = resolveContractV2EffectiveFormCapabilities(v2ContractStore.value);
-  if (!authoritative) {
-    throw contractGapError({
-      kind: 'contract_defect',
-      missing: 'statusContract.globalStatus.effectiveRecordCapabilities',
-      requiredDeclarationLayer: 'P0:smart_core:unified_page_contract_v2_status',
-    }, '页面有效操作能力未声明');
-  }
+  const authoritative = declaredFormCapabilities.value;
+  if (formAccessBlocked.value || !authoritative) return denied;
   const unlinkState = recordActionStates.value.find((state) => state.operation === 'unlink');
   return {
     read: authoritative.read,
@@ -1490,35 +1479,48 @@ const saveActionRequired = computed(() => (
   !isConfigurationPreview.value
   && (renderProfile.value === 'create' || renderProfile.value === 'edit')
 ));
-const contractSaveAction = computed(() => {
-  if (!v2ContractStore.value) return null;
-  const action = contractActions.value.find((candidate) => (
-    candidate.authorityActionId === 'form.save'
-  )) || null;
-  if (!saveActionRequired.value) return action;
+const declaredSaveAction = computed(() => v2ContractStore.value
+  ? contractActions.value.find((candidate) => candidate.authorityActionId === 'form.save') ?? null
+  : null);
+const formContractAuthorityError = computed(() => {
+  if (!v2ContractStore.value || formAccessBlocked.value) return null;
+  if (!declaredFormCapabilities.value) {
+    return contractGapError({
+      kind: 'contract_defect',
+      missing: 'statusContract.globalStatus.effectiveRecordCapabilities',
+      requiredDeclarationLayer: 'P0:smart_core:unified_page_contract_v2_status',
+    }, '页面有效操作能力未声明');
+  }
+  if (!saveActionRequired.value) return null;
+  const action = declaredSaveAction.value;
   if (!action) {
-    throw contractGapError({
+    return contractGapError({
       kind: 'contract_defect',
       missing: 'actionContract.actionRuleList[actionId=form.save]',
       requiredDeclarationLayer: 'P0:smart_core:form_persistence_action',
     }, '可编辑表单未声明保存动作');
   }
   const semantics = action.actionSemantics;
+  const operation = recordId.value ? 'write' : 'create';
   if (
     semantics?.kind !== 'persistence'
     || semantics.executor !== 'record.save'
+    || (semantics.operation !== undefined && semantics.operation !== operation)
     || (semantics.purpose !== 'save' && semantics.purpose !== 'save_draft')
   ) {
-    throw contractGapError({
+    return contractGapError({
       kind: 'contract_defect',
+      failureClass: 'contract_mismatch',
       missing: 'actionContract.actionRuleList[actionId=form.save].actionSemantics',
       requiredDeclarationLayer: 'P0:smart_core:action_semantics_vocabulary',
     }, '保存动作语义声明非法');
   }
-  return action;
+  return null;
 });
+const contractSaveAction = computed(() => formAccessBlocked.value || formContractAuthorityError.value
+  ? null : declaredSaveAction.value);
 const canSave = computed(() => (
-  !isConfigurationPreview.value && Boolean(contractSaveAction.value?.enabled)
+  saveActionRequired.value && Boolean(contractSaveAction.value?.enabled)
 ));
 const { driverConfig: contractFormDriverConfig, changeDriver: changeContractFormDriver } = useContractFormComponentDriverRuntime({
   actionId: () => actionId.value || 0, model: () => model.value, renderMode: () => renderProfile.value,
@@ -2181,7 +2183,7 @@ const {
   contractActions, contractMeta,
   contractReadiness, coreFieldNames, createContractV2Store,
   decodeContractV2Snapshot, dirtyFieldSet, fieldType,
-  formData, formDataFieldNames,
+  formContractAuthorityError, formData, formDataFieldNames,
   formRouteIdentity, feedbackDependencyPresence, hydrateSelectedRelationOptions, prepareVisibleOne2manyHydration, hydrateVisibleOne2manyRows,
   initOne2manyRows, isComponentActive, layoutNodes,
   loadActionContractV2, loadError, loadModelContractV2,

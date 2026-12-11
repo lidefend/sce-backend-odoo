@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'vite';
+import { launchChromium } from '../../../../scripts/verify/playwright_runtime.mjs';
+
+const entry = '/__form_contract_authority.js';
+const fixtureEntry = '\0form-contract-authority-entry';
+const recordId = 17;
+const sceneKey = 'entry.fixture.form';
+const loadFixture = (relativePath) => JSON.parse(readFileSync(new URL(relativePath, import.meta.url), 'utf8'));
+const publishedForm = loadFixture('../../../../docs/architecture/unified_page_contract_v2/examples/form_project.json');
+const legacySave = loadFixture('./fixtures/contract_act_legacy_runtime_save.json').action;
+
+function formContract(mode) {
+  const snapshot = structuredClone(publishedForm);
+  snapshot.pageInfo.sceneKey = sceneKey;
+  snapshot.sceneEnvelope = {
+    schemaVersion: '1.0.0',
+    admission: { mode: 'scene', reasonCode: 'NATIVE_DELEGATE_VALID' },
+    identity: { key: sceneKey, organization: 'atomic', definitionSha256: 'a'.repeat(64),
+      sourceAuthority: 'scene_shell_final_contract_projection' },
+    nativeTarget: { actionId: 0, menuId: 0, model: snapshot.pageInfo.model, viewType: 'form', route: `/s/${sceneKey}` },
+    context: { companyId: 0, allowedCompanyIds: [] },
+    composition: { fingerprint: 'b'.repeat(64), providerRefs: [] },
+  };
+  // This route exercises persistence, rather than the example's onchange projection.
+  snapshot.actionContract.actionRuleList = [];
+  snapshot.statusContract.buttonStatus = [];
+  const global = snapshot.statusContract.globalStatus;
+  global.effectiveRenderProfile = mode === 'detail' ? 'readonly' : 'edit';
+  if (mode !== 'capabilities') {
+    global.effectiveRecordCapabilities = { read: true, write: mode !== 'detail', create: false, unlink: false, duplicate: false };
+  }
+  if (['semantics', 'operation', 'valid'].includes(mode)) {
+    const operation = mode === 'operation' ? 'create' : 'write';
+    snapshot.actionContract.actionRuleList.push({
+      ...legacySave,
+      target: { model: snapshot.pageInfo.model, operation },
+      actionSemantics: {
+        kind: 'persistence', executor: mode === 'semantics' ? 'record.unlink' : 'record.save',
+        purpose: 'save', operation, origin: 'platform_form_action',
+      },
+    });
+    snapshot.statusContract.buttonStatus.push({
+      btnId: 'form.save', backendIdentity: legacySave.backendIdentity, visible: true, disabled: false,
+    });
+  }
+  return snapshot;
+}
+const server = await createServer({
+  root: new URL('..', import.meta.url).pathname,
+  logLevel: 'error',
+  server: { host: '127.0.0.1', port: 0, strictPort: false, hmr: false },
+  plugins: [{
+    name: 'form-contract-authority-browser-fixture',
+    configureServer(vite) {
+      vite.middlewares.use('/__form_contract_authority.html', (_request, response) => {
+        response.setHeader('content-type', 'text/html');
+        response.end(`<!doctype html><link rel="icon" href="data:,"><div id="app"></div><script type="module" src="${entry}"></script>`);
+      });
+    },
+    resolveId(source) {
+      if (source === entry) return fixtureEntry;
+      return undefined;
+    },
+    load(id) {
+      if (id !== fixtureEntry) return undefined;
+      return `
+        import { createApp, h } from 'vue';
+        import { createPinia } from 'pinia';
+        import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
+        import { useSessionStore } from '/src/stores/session.ts';
+        import ContractPageRoute from '/src/pages/ContractPageRoute.vue';
+        import '/src/styles/design-system.css';
+
+        const router = createRouter({
+          routes: [{ path: '/p/:sceneKey', name: 'page', component: ContractPageRoute }],
+          history: createMemoryHistory(),
+        });
+        const pinia = createPinia();
+        const session = useSessionStore(pinia);
+        session.isReady = true;
+        session.initStatus = 'ready';
+        session.token = 'form-contract-authority-fixture';
+        const query = { record_id: '${recordId}', render_profile: 'edit' };
+        if (new URL(location.href).searchParams.get('case') === 'preview') query.preview_token = 'fixture-preview';
+        await router.push({ name: 'page', params: { sceneKey: '${sceneKey}' }, query });
+        createApp({ render: () => h(RouterView) }).use(pinia).use(router).mount('#app');
+      `;
+    },
+  }],
+});
+
+await server.listen();
+const address = server.httpServer?.address();
+if (!address || typeof address === 'string') throw new Error('Vite fixture did not bind a local port');
+let browser;
+try {
+  browser = await launchChromium({ headless: true });
+  const base = `http://127.0.0.1:${address.port}`;
+  const cases = [
+    ['capabilities', 'statusContract.globalStatus.effectiveRecordCapabilities', '页面有效操作能力未声明'],
+    ['missing', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
+    ['semantics', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
+    ['operation', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
+    ['detail'], ['preview'], ['valid'],
+  ];
+  for (const [mode, gap, reason] of cases) {
+    const page = await browser.newPage();
+    const errors = [];
+    const calls = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.route('**/api/v1/intent*', async (route) => {
+      const { intent, params } = route.request().postDataJSON();
+      calls.push({ intent, op: params?.op || params?.operation });
+      const data = intent === 'ui.contract.v2'
+        ? formContract(mode) : { records: [{ id: recordId, display_name: '表单契约测试记录', name: '表单契约测试记录', stage_id: 1 }] };
+      await route.fulfill({ json: { ok: true, data } });
+    });
+    try {
+      await page.goto(`${base}/__form_contract_authority.html?case=${mode}`);
+      const form = page.locator('[data-semantic-component="ContractFormPage"]');
+      if (gap) {
+        const status = form.locator(`[data-contract-gap=${JSON.stringify(gap)}][role="alert"]`);
+        await status.waitFor({ timeout: 20000 });
+        assert.match(await status.innerText(), new RegExp(reason));
+        assert.match(await status.getAttribute('data-contract-gap-layer') || '', /^P0:smart_core:/);
+        assert.equal(await form.locator('[data-workspace-primary-content]').count(), 0);
+        assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
+        assert.deepEqual(calls.map(({ intent }) => intent), ['ui.contract.v2']);
+      } else {
+        await page.locator('[data-form-record="17"][data-state="ok"]').waitFor({ timeout: 20000 });
+        assert.equal(await form.locator('[data-contract-gap]').count(), 0);
+        await form.locator('[data-workspace-primary-content]').waitFor();
+        if (mode !== 'valid') assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
+        assert.ok(calls.some(({ intent, op }) => intent === 'api.data' && op === 'read'), JSON.stringify(calls));
+        assert.ok(calls.every(({ intent, op }) => intent !== 'execute_button' && !['create', 'write', 'unlink'].includes(op)));
+      }
+      assert.deepEqual(errors, []);
+      console.log(`[form_contract_authority_browser] ${mode} PASS`);
+    } catch (error) {
+      throw new Error(`${mode}: ${error.message}\npage errors=${JSON.stringify(errors)}\ncalls=${JSON.stringify(calls)}\nDOM=${(await page.locator('body').innerText()).slice(0, 1300)}`, { cause: error });
+    } finally {
+      await page.close();
+    }
+  }
+  console.log(`[form_contract_authority_browser] PASS cases=${cases.length} actual_scene_route=true fixture_contract=true`);
+} finally {
+  await browser?.close();
+  await server.close();
+}

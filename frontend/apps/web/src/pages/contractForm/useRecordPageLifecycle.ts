@@ -48,6 +48,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     coreFieldNames,
     defaultContractFormRecord,
     dirtyFieldSet,
+    formContractAuthorityError,
     formData,
     formDataFieldNames,
     formRouteIdentity,
@@ -293,6 +294,8 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       const message = policy.message || 'contract access policy blocked this page';
       throw new ContractAccessPolicyError(message, policy.reasonCode || 'CONTRACT_ACCESS_BLOCKED');
     }
+    const authorityError = formContractAuthorityError?.value;
+    if (authorityError) throw authorityError;
     markStartupPhase('contract_loaded', 'record.loadContract');
     const hasCore = coreFieldNames.value.length > 0;
     advancedExpanded.value = renderProfile.value !== 'create' || !hasCore;

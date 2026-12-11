@@ -4,10 +4,10 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1796`
+- Total assets: `1797`
 - Review queue: `4`
 - Unknown runtime: `3`
-- Long-running assets: `256`
+- Long-running assets: `257`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
 - PR dedupe candidates: `1315`
@@ -20,7 +20,7 @@ Generated from `test_inventory.csv`.
 | contract | 449 |
 | unit | 376 |
 | odoo_integration | 169 |
-| e2e | 58 |
+| e2e | 59 |
 | security | 57 |
 | frontend_acceptance | 50 |
 | data_migration | 3 |
@@ -32,7 +32,7 @@ Generated from `test_inventory.csv`.
 | --- | ---: |
 | pr_candidate | 1534 |
 | integration_candidate | 197 |
-| release_candidate | 56 |
+| release_candidate | 57 |
 | manual_review | 4 |
 | release_required | 2 |
 | local_iteration | 1 |
@@ -46,7 +46,7 @@ Generated from `test_inventory.csv`.
 | deduplicate_before_required | 1315 |
 | covered_by_aggregate | 220 |
 | keep_integration_or_release_only | 196 |
-| keep_release_only | 56 |
+| keep_release_only | 57 |
 | canonical_entry | 5 |
 | review_or_archive | 4 |
 
@@ -144,7 +144,7 @@ Generated from `test_inventory.csv`.
 | --- | ---: |
 | <5m | 1536 |
 | 10-30m | 198 |
-| 30-60m | 58 |
+| 30-60m | 59 |
 | unknown | 3 |
 | 10-15m | 1 |
 
@@ -156,7 +156,7 @@ Generated from `test_inventory.csv`.
 | platform owner | 449 |
 | test owner | 377 |
 | backend owner | 169 |
-| qa owner | 58 |
+| qa owner | 59 |
 | security owner | 57 |
 | frontend owner | 51 |
 | data owner | 3 |
@@ -167,7 +167,7 @@ Generated from `test_inventory.csv`.
 | --- | ---: |
 | scripts/verify | 1517 |
 | scripts/ops | 132 |
-| frontend/apps/web/scripts | 63 |
+| frontend/apps/web/scripts | 64 |
 | scripts/ci | 54 |
 | scripts/audit | 14 |
 | make | 5 |

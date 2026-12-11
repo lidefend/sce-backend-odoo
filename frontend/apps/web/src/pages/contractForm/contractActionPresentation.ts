@@ -129,6 +129,7 @@ export function buildContractFormActions(params: {
         backendIdentity: String(row.backendIdentity || row.backend_identity || '').trim() || undefined,
         nativeIdentity,
         actionSemantics: row.actionSemantics,
+        actionSemanticsInvalid: row.actionSemanticsInvalid === true,
         label: String(row.label || key).trim() || key,
         kind: shape.kind,
         executionScope: String(row.executionScope || row.execution_scope || '').trim(),
@@ -353,7 +354,7 @@ export function buildContractFormActions(params: {
       ).trim() || undefined,
       target: String(payload.target || targetRaw.target || '').trim(),
       url: openUrl,
-      actionSemantics: normalizeActionSemantics({
+      actionSemantics: row.actionSemanticsInvalid === true ? undefined : normalizeActionSemantics({
         actionId: authorityActionId,
         backendIdentity,
         actionSemantics: row.actionSemantics,

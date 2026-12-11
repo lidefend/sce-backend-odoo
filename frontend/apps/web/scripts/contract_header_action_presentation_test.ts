@@ -1493,4 +1493,15 @@ assert.equal(platformSaveActions.length, 1);
 assert.equal(platformSaveActions[0].authorityActionId, 'form.save');
 assert.equal(platformSaveActions[0].label, '保存草稿');
 assert.equal(platformSaveActions[0].actionSemantics?.purpose, 'save_draft');
-console.log('[platform-form-save] PASS action=form.save purpose=save_draft');
+const explicitlyInvalidSave = decodeContractV2ActionRule({
+  ...platformSaveRule, targetIds: [], dispatchMode: 'serverBlocking', refreshMode: 'partial',
+  actionSemantics: { ...platformSaveRule.actionSemantics, executor: 'record.unlink' },
+});
+assert.equal(explicitlyInvalidSave.actionSemanticsInvalid, true);
+const invalidSaveActions = buildContractFormActions({
+  model: 'x.document', recordId: 7, renderProfile: 'edit',
+  v2ButtonStatus: explicitStatuses(platformSaveRule), v2ActionRuleList: [explicitlyInvalidSave],
+});
+assert.equal(invalidSaveActions[0].actionSemantics, undefined,
+  'an explicitly invalid save declaration cannot become a legacy save in the executable adapter');
+console.log('[platform-form-save] PASS action=form.save purpose=save_draft invalid_semantics_blocked=1');

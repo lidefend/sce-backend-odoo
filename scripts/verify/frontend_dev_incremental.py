@@ -1992,6 +1992,9 @@ RULES = (
         "verify.frontend.console.guard",
     )),
     Rule((
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+        "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
         "frontend/apps/web/src/pages/contractForm/CanonicalActionBar.vue",
         "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
         "frontend/apps/web/src/pages/contractForm/professionalWorkflowModel.ts",
@@ -2002,6 +2005,9 @@ RULES = (
         "frontend/apps/web/scripts/professional_workflow_model_test.ts",
         "frontend/apps/web/scripts/workflow_reason_trigger_test.ts",
         "frontend/apps/web/scripts/workflow_disabled_reason_browser_test.mjs",
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+        "frontend/apps/web/scripts/fixtures/contract_act_legacy_runtime_save.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
         "scripts/verify/frontend_professional_workflow_guard.py",
         "scripts/verify/test_frontend_professional_workflow_guard.py",
     ), (

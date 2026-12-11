@@ -1930,6 +1930,8 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "frontend/apps/web/scripts/professional_workflow_model_test.ts",
             "frontend/apps/web/scripts/workflow_reason_trigger_test.ts",
             "frontend/apps/web/scripts/workflow_disabled_reason_browser_test.mjs",
+            "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+            "docs/architecture/unified_page_contract_v2/examples/form_project.json",
             "scripts/verify/frontend_professional_workflow_guard.py",
             "scripts/verify/test_frontend_professional_workflow_guard.py",
         ):
@@ -1979,10 +1981,8 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         block = source.split("verify.frontend.professional_workflow.unit:", 1)[1].split(
             ".PHONY:", 1
         )[0]
-        self.assertIn(
-            "node frontend/apps/web/scripts/workflow_disabled_reason_browser_test.mjs",
-            block,
-        )
+        for script in ("workflow_disabled_reason_browser_test.mjs", "form_contract_authority_browser_test.mjs"):
+            self.assertIn(f"node frontend/apps/web/scripts/{script}", block)
 
     def test_primitive_port_inputs_select_port_contract(self) -> None:
         source_targets = set(select_targets([
