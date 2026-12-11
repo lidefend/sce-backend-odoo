@@ -620,6 +620,7 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/api_data_import.py",
         "frontend/apps/web/src/app/action_runtime/useActionViewContractActionButtonRuntime.ts",
         "frontend/apps/web/src/app/action_runtime/useHierarchyCommandRuntime.ts",
         "frontend/apps/web/src/app/contract/recordFieldActions.ts",

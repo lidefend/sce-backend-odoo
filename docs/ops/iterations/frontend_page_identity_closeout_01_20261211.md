@@ -1060,3 +1060,5 @@ Web 标准预览的 Scene 断言核对实际请求的 `scene_key`、`source_type
 独立复核确认候选 `e00beefcc` 的原两项整改，并发现两处下游验证问题。标签候选测试改从已展示的标签进入下拉框，保留首次打开、重开复用、搜索和草稿断言。动作冒烟测试加载实际的共享确认协议模块，继续执行原有动作断言。对应的测试和共享输入均纳入本地增量选测。两处远端失败分别见 [专业质量检查](https://github.com/lidefend/sce-backend-odoo/actions/runs/48896711321/job/150377200437) 和 [前端检查](https://github.com/lidefend/sce-backend-odoo/actions/runs/48896711215)。
 
 供应商耦合守卫、Web 表单 Chromium 13 场景和共享确认协议的动作冒烟复验通过。标准前端门禁还发现五处前端提示文案和一处主线既有导入提示。前端五处已修正，仍以发布的原因文本为优先。文案守卫剩余项为 `addons/smart_core/handlers/api_data_import.py` 的缺少导入提交标识提示，对应 PIT-089。
+
+所有者授权在 PR #1234 修正上述导入提示。该项已关闭。缺少有效提交标识时仍返回 HTTP 400 与 `REASON_MISSING_PARAMS`，执行阶段和标识校验保持原有规则。导入处理器已关联本地用户文案守卫选测。

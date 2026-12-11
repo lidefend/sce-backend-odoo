@@ -1433,6 +1433,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
 
     def test_product_language_scan_roots_select_the_language_guard(self):
         for path in (
+            "addons/smart_core/handlers/api_data_import.py",
             "addons/smart_core/handlers/ui_contract_v2.py",
             "docs/low_code_config_capability_iteration.md",
         ):
