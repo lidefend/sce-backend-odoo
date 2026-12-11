@@ -44,7 +44,7 @@ function loadTs(moduleName, importerDir = APP_DIR) {
     if (!request.startsWith('@')) return require(request);
     throw new Error(`unsupported lifecycle smoke import: ${request}`);
   };
-  vm.runInNewContext(`(function(require,module,exports){${output}\n})`, {}, { filename: sourcePath })(localRequire, module, module.exports);
+  vm.runInNewContext(`(function(require,module,exports){${output}\n})`, { URLSearchParams }, { filename: sourcePath })(localRequire, module, module.exports);
   return module.exports;
 }
 
@@ -185,7 +185,7 @@ async function verifyActivityTransition() {
   router.beforeEach((to) => !(blocked && to.name === 'next'));
   await router.push('/source');
   const existing = { key: 'source', route: '/source', record_context: { selected: 1 } };
-  const next = { key: 'next', route: '/next', record_context: { selected: 2 } };
+  const next = { key: 'next', route: '/next', record_context: { selected: 2 }, runtime_query: { search: 'saved' } };
   let context = existing.record_context;
   let contextEpoch = 0;
   const activeActivityPageKey = { value: existing.key };
@@ -212,7 +212,7 @@ ${js}
       activeActivityPageKey,
       currentContextEpoch: () => contextEpoch,
       isCurrentContextEpoch: (epoch) => epoch === contextEpoch,
-      resolveActivityPageRoute: (page) => page.route,
+      mergeActivityRuntimeRouteQuery: loadTs('activityRuntimeQuery').mergeActivityRuntimeRouteQuery,
     },
   );
   await activateActivityPage(next);
@@ -222,7 +222,7 @@ ${js}
   equal(session.activityPages.map((page) => page.key), ['source', 'next'], 'rejected successor preserves the closing tab');
   blocked = false;
   await closeActivityPage(existing);
-  equal(router.currentRoute.value.fullPath, '/next', 'accepted successor is visible before the old tab closes');
+  equal(router.currentRoute.value.fullPath, '/next?search=saved', 'successor restores its query before the old tab closes');
   equal(session.activityPages.map((page) => page.key), ['next'], 'successful successor retires the old tab');
 }
 

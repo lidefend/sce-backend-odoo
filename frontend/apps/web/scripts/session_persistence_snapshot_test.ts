@@ -70,7 +70,8 @@ const baseSource = {
       selected: { id: 2, display_name: 'Project 2', company_id: 3 },
       request_context: { project_id: 2 },
     },
-    runtime_query: { search: 'active', group_by: ['state'], unsafe: 'drop', group_page: 1 },
+    runtime_query: { search: 'active', order: 'name asc', field_filter: '{"value":"keep"}',
+      list_offset: 40, group_by: ['state'], unsafe: 'drop', group_page: 1 },
     dirty: true,
     settling: true,
     created_at: 10,
@@ -140,7 +141,8 @@ const page = snapshot.activityPages[0];
 check(!Object.prototype.hasOwnProperty.call(page, 'dirty'), 'activity dirty is runtime-only');
 check(!Object.prototype.hasOwnProperty.call(page, 'settling'), 'activity settling is runtime-only');
 cases += 1;
-assert.deepEqual(page.runtime_query, { search: 'active', group_by: ['state'], group_page: '1' });
+assert.deepEqual(page.runtime_query, { search: 'active', order: 'name asc', field_filter: '{"value":"keep"}',
+  list_offset: '40', group_by: ['state'], group_page: '1' });
 cases += 1;
 assert.deepEqual(page.record_context, {
   company_id: 3,

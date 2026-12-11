@@ -424,6 +424,7 @@ import { getSceneByKey, getSceneRegistryDiagnostics, resolveSceneLayout } from '
 import { isDeliveryModeEnabled, isHudEnabled } from '../config/debug';
 import { parseSceneKeyFromQuery } from '../app/routeQuery';
 import { buildRuntimeNavigationRegistry } from '../app/navigationRegistry';
+import { mergeActivityRuntimeRouteQuery } from '../app/activityRuntimeQuery';
 import { clearPageIdentity, usePageIdentityRuntime } from '../app/pageIdentityRuntime';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
 import {
@@ -1532,25 +1533,6 @@ async function openApiKeyManagement() {
   router.push('/account/api-keys').catch(() => {});
 }
 
-function resolveActivityPageRoute(page: ActivityPage): string {
-  const baseRoute = String(page.route || '').trim();
-  if (!baseRoute || !page.runtime_query || !Object.keys(page.runtime_query).length) return baseRoute;
-  const [beforeHash, hashText = ''] = baseRoute.split('#', 2);
-  const [path, queryText = ''] = beforeHash.split('?', 2);
-  const params = new URLSearchParams(queryText);
-  Object.entries(page.runtime_query).forEach(([key, raw]) => {
-    params.delete(key);
-    const values = Array.isArray(raw) ? raw : [raw];
-    values.forEach((value) => {
-      const text = String(value || '').trim();
-      if (text) params.append(key, text);
-    });
-  });
-  const nextQuery = params.toString();
-  const hash = hashText ? `#${hashText}` : '';
-  return `${path}${nextQuery ? `?${nextQuery}` : ''}${hash}`;
-}
-
 let activityNavigationPending = false;
 
 async function pushActivityRoute(target: string, authorizeDirtyPage: boolean): Promise<boolean> {
@@ -1579,7 +1561,7 @@ async function navigateToActivityPage(page: ActivityPage): Promise<boolean> {
   try {
     await scopeSwitch;
     if (router.currentRoute.value !== sourceRoute || !isCurrentContextEpoch(destinationEpoch)) return false;
-    arrived = await pushActivityRoute(resolveActivityPageRoute(page), switchingFromDirtyPage);
+    arrived = await pushActivityRoute(mergeActivityRuntimeRouteQuery(page.route, page.runtime_query), switchingFromDirtyPage);
     if (arrived && session.activityPages.some((item) => item.key === page.key)) {
       session.markActivityPageActive(page.key);
     }

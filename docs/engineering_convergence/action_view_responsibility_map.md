@@ -39,8 +39,8 @@ or industry-owned business rules.
 | Contract actions and navigation | Header actions, focus actions, create record flow, business category picker, internal route navigation, external URL navigation. | Keep navigation side effects at current boundary. |
 | List preferences | Visibility/order/width load, save, optimistic status, timer cleanup, and preference policy application. | Extract pure normalization and scope builders before moving API calls. |
 | Lifecycle and error state | Mounted load, menu-only redirect, generic record-context event listener, route watches, retained route full path, render error state. | Keep watch/reload chain in page until regression coverage exists. |
-| Activity runtime query normalization | `normalizeActivityRuntimeRouteQuery` whitelists route query keys and normalizes activity runtime query state. | Pure helper in `actionViewRouteRuntime.ts`; no router, API, session, or notification access. |
-| Activity runtime route state builder | `buildActivityRuntimeRouteState` merges current route query, local list state, and route-sync extras before normalization. | Pure helper in `actionViewRouteRuntime.ts`; page remains responsible for session writes. |
+| Activity runtime query normalization | The `normalizeActivityRuntimeRouteQuery` helper projects the committed route into restorable list state. | Pure helper in `activityRuntimeQuery.ts`, shared by tab state and durable session storage. |
+| Activity route restoration | The `mergeActivityRuntimeRouteQuery` helper overlays stored list-state keys when reopening an activity. | Shares normalization with persistence and preserves the activity's base route identity. |
 | Activity route key builder | `buildActionActivityRouteKey` builds the action/menu activity runtime key from route params and query values. | Pure helper in `actionViewRouteRuntime.ts`; page remains responsible for reading route state. |
 | Button status projection | `applyActionViewV2ButtonStatus` maps v2 button status contracts onto action presentation buttons. | Pure helper in `actionViewContractActionRuntime.ts`; page remains responsible for collecting the current contract status map. |
 | Business category create query | `buildBusinessCategoryCreateNavQuery` maps create-picker category metadata into navigation query defaults. | Pure helper in `navigationContext.ts`; page remains responsible for `resolveCarryQuery` and router navigation. |
@@ -96,7 +96,7 @@ Stage 1 is complete:
 
 Stage 2 is complete:
 
-- `actionViewRouteRuntime.ts` owns the pure
+- `activityRuntimeQuery.ts` owns the pure
   `normalizeActivityRuntimeRouteQuery` helper;
 - `ActionView.vue` imports the helper and keeps only session write
   orchestration in `updateActivityRuntimeQueryFromRoute` and
@@ -108,11 +108,10 @@ Stage 2 is complete:
 
 Stage 3 is complete:
 
-- `actionViewRouteRuntime.ts` also owns the pure
-  `buildActivityRuntimeRouteState` helper;
-- `ActionView.vue` keeps `syncRouteListState` as orchestration only:
-  route-preset sync first, activity runtime route state build second, session
-  write last;
+- `ActionView.vue` persists activity list state from the committed route once.
+  Route preset changes request navigation using the existing synchronization runtime;
+- `activityRuntimeQuery.ts` owns normalization and restoration for durable
+  activity query state;
 - `ActionView.vue` is locked at `<=3736` lines;
 - no router, API, session, lifecycle, window, or notification side effects were
   moved.

@@ -1,28 +1,11 @@
 import { activityPageCacheRouteKey } from '../app/activityPageRetention';
+import { normalizeActivityRuntimeRouteQuery } from '../app/activityRuntimeQuery';
 
 export const DURABLE_SESSION_SCHEMA_VERSION = 1;
 export const SESSION_SNAPSHOT_KEY_PREFIX = 'sc_frontend_session_v0_6';
 export const MAX_DURABLE_ACTIVITY_PAGES = 6;
 
 const ALLOWED_BOOTSTRAP_INTENTS = new Set(['system.init', 'session.bootstrap']);
-const ACTIVITY_RUNTIME_QUERY_KEYS = new Set([
-  'search',
-  'q',
-  'active_filter',
-  'saved_filter',
-  'group_by',
-  'group_value',
-  'group_sample_limit',
-  'group_sort',
-  'group_collapsed',
-  'group_page',
-  'group_offset',
-  'group_fp',
-  'group_wid',
-  'group_wdg',
-  'group_wik',
-]);
-
 type JsonRecord = Record<string, unknown>;
 
 export interface DurableMenuExpansionPreferences {
@@ -176,24 +159,6 @@ function jsonRecord(value: unknown): JsonRecord {
   }
 }
 
-export function normalizeDurableActivityRuntimeQuery(
-  raw: unknown,
-): Record<string, string | string[]> | undefined {
-  const source = asRecord(raw);
-  const normalized: Record<string, string | string[]> = {};
-  Object.entries(source).forEach(([key, value]) => {
-    if (!ACTIVITY_RUNTIME_QUERY_KEYS.has(key)) return;
-    if (Array.isArray(value)) {
-      const values = value.map((item) => asText(item)).filter(Boolean);
-      if (values.length) normalized[key] = values;
-      return;
-    }
-    const text = asText(value);
-    if (text) normalized[key] = text;
-  });
-  return Object.keys(normalized).length ? normalized : undefined;
-}
-
 function durableUserIdentity(raw: unknown): DurableUserIdentity | null {
   const row = asRecord(raw);
   const id = positiveInteger(row.id);
@@ -266,7 +231,7 @@ function durableActivityPages(raw: unknown): DurableActivityPage[] {
     if (!key || !route || !['menu_action', 'record_form', 'scene', 'workspace', 'custom'].includes(kind)) {
       continue;
     }
-    const runtimeQuery = normalizeDurableActivityRuntimeQuery(row.runtime_query);
+    const runtimeQuery = normalizeActivityRuntimeRouteQuery(row.runtime_query);
     pages.push({
       key,
       title: asText(row.title),

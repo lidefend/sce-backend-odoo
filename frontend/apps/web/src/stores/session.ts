@@ -34,6 +34,7 @@ import {
   retainIndependentActivityPages,
   trimRetainedActivityPages,
 } from '../app/activityPageRetention';
+import { normalizeActivityRuntimeRouteQuery } from '../app/activityRuntimeQuery';
 import type {
   WorkspaceAdviceRow,
   WorkspaceCapabilityGroupRow,
@@ -53,7 +54,6 @@ import {
   buildDurableSessionSnapshot,
   decodeDurableSessionSnapshot,
   durableSessionStorageKey,
-  normalizeDurableActivityRuntimeQuery,
 } from './sessionPersistence';
 
 export type {
@@ -1069,7 +1069,7 @@ export const useSessionStore = defineStore('session', {
       const index = this.activityPages.findIndex((page) => page.key === activityKey);
       const page = this.activityPages[index];
       if (!page) return;
-      const runtimeQuery = normalizeDurableActivityRuntimeQuery(rawQuery);
+      const runtimeQuery = normalizeActivityRuntimeRouteQuery(rawQuery);
       if (JSON.stringify(page.runtime_query || {}) === JSON.stringify(runtimeQuery || {})) return;
       this.activityPages[index] = { ...page, runtime_query: runtimeQuery };
       this.scheduleDurablePersist();

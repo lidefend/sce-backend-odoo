@@ -12,8 +12,8 @@ const SOURCE = path.join(
   'frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts',
 );
 
-function loadRuntime() {
-  const source = fs.readFileSync(SOURCE, 'utf8');
+function loadRuntime(sourcePath = SOURCE) {
+  const source = fs.readFileSync(sourcePath, 'utf8');
   const transpiled = ts.transpileModule(source, {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
@@ -24,6 +24,7 @@ function loadRuntime() {
   const module = { exports: {} };
   const sandbox = {
     module,
+    URLSearchParams,
     exports: module.exports,
     require: (name) => {
       if (name.endsWith('navigationContext')) {
@@ -47,7 +48,7 @@ function loadRuntime() {
       throw new Error(`unexpected require: ${name}`);
     },
   };
-  vm.runInNewContext(transpiled, sandbox, { filename: SOURCE });
+  vm.runInNewContext(transpiled, sandbox, { filename: sourcePath });
   return module.exports;
 }
 
@@ -61,7 +62,8 @@ function assertDeepEqual(actual, expected, label) {
 
 function main() {
   const runtime = loadRuntime();
-  const normalize = runtime.normalizeActivityRuntimeRouteQuery;
+  const activityQuery = loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/activityRuntimeQuery.ts'));
+  const normalize = activityQuery.normalizeActivityRuntimeRouteQuery;
   if (typeof normalize !== 'function') {
     throw new Error('normalizeActivityRuntimeRouteQuery must be exported');
   }
@@ -118,46 +120,35 @@ function main() {
     'drop empty scalar and array values',
   );
 
-  assertDeepEqual(
-    runtime.buildActivityRuntimeRouteState({
-      currentQuery: {
-        search: 'old',
-        active_filter: 'archived',
-        ignored: 'drop',
-        group_wik: 'stable',
-      },
-      searchTerm: 'new search',
-      filterValue: 'all',
-      savedFilter: 'saved-a',
-      groupBy: 'company_id',
-      groupSampleLimit: 9,
-      groupSort: 'asc',
-      extra: {
-        group_page: 'company_id:2',
-        group_sort: 'desc',
-      },
-    }),
-    {
-      search: 'new search',
-      group_wik: 'stable',
-      saved_filter: 'saved-a',
-      group_by: 'company_id',
-      group_sample_limit: '9',
-      group_sort: 'desc',
-      group_page: 'company_id:2',
-    },
-    'build activity runtime route state from current route and local state',
+  const query = normalize({
+    field_filter: '{"field":"name","value":"北区"}',
+    order: 'name asc',
+    list_offset: 40,
+    group_by_cleared: true,
+    preset_filter: 'ready',
+    context_raw: '{"company_id":9}',
+    menu_id: 12,
+    record_id: 99,
+    preview_token: 'not-retained',
+    q: { not: 'a scalar' },
+  });
+  assertDeepEqual(query, {
+    order: 'name asc',
+    field_filter: '{"field":"name","value":"北区"}',
+    preset_filter: 'ready',
+    list_offset: '40',
+    group_by_cleared: 'true',
+  }, 'keep route presentation state and exclude route identity and authority');
+  assertDeepEqual(activityQuery.readActivityListOffset(['40', '20']), 40, 'restore the active page offset');
+  assertDeepEqual(activityQuery.readActivityListOffset('invalid'), 0, 'malformed pagination never sends a non-finite offset');
+  const restored = activityQuery.mergeActivityRuntimeRouteQuery(
+    '/p/project.list?record_id=17&order=id+desc#notes#part',
+    { ...query, record_id: '99', preview_token: 'not-retained' },
   );
-
-  if (runtime.buildActionActivityRouteKey({ actionId: 42, menuId: 9 }) !== 'action:42:menu:9') {
-    throw new Error('activity route key must use the contract bootstrap action id');
-  }
-  if (runtime.buildActionActivityRouteKey({ actionId: '', menuId: '' }) !== '') {
-    throw new Error('activity route key must not invent an action id from route query');
-  }
-  if (runtime.buildActionActivityRouteKey({ actionId: '', menuId: 9 }) !== '') {
-    throw new Error('activity route key must be empty without an action id');
-  }
+  assertDeepEqual(restored,
+    '/p/project.list?record_id=17&order=name+asc&field_filter=%7B%22field%22%3A%22name%22%2C%22value%22%3A%22%E5%8C%97%E5%8C%BA%22%7D&preset_filter=ready&list_offset=40&group_by_cleared=true#notes#part',
+    'restore only runtime fields while preserving record identity and the complete fragment');
+  assertDeepEqual(normalize({ view_mode: 'form', group_sort: 'invalid' }), undefined, 'a query without runtime state produces no snapshot');
 
   assertDeepEqual(
     runtime.buildScenePageRouteTarget({

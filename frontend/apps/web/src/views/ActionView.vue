@@ -867,8 +867,6 @@ import {
   buildActionViewPatchedRouteQuery,
   buildActionActivityRouteKey,
   isActionPageIdentityOwner,
-  buildActivityRuntimeRouteState,
-  normalizeActivityRuntimeRouteQuery,
   normalizeActionViewRouteQuery,
   resolveActionViewRouteSnapshot,
   buildActionViewSyncedRouteQuery,
@@ -906,6 +904,7 @@ import {
   resolveActionViewType,
 } from '../app/runtime/actionViewMetaRuntime';
 import { usePageContract } from '../app/pageContract';
+import { readActivityListOffset } from '../app/activityRuntimeQuery';
 import { normalizeScenePageViewType, resolveScenePageKey, useOwnedPageContractActivityKey, usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { executePageContractAction } from '../app/pageContractActionRuntime';
@@ -1015,7 +1014,7 @@ const analysisSurfaceModel = computed(() => resolveAnalysisSurfaceModel(
   records.value,
 ));
 const listTotalCount = ref<number | null>(null);
-const listOffset = ref(Math.max(0, Math.trunc(Number(route.query.list_offset || 0))));
+const listOffset = ref(readActivityListOffset(route.query.list_offset));
 const listLimitOverride = ref(0);
 const listAggregates = ref<Record<string, Record<string, unknown>>>({});
 const searchTerm = ref('');
@@ -1956,11 +1955,12 @@ function applyRoutePatchAndReload(patch: Record<string, unknown>): void {
 function updateActivityRuntimeQueryFromRoute(): void {
   const activityKey = ownedActivityKey.value;
   if (!activityKey) return;
+  listOffset.value = readActivityListOffset(route.query.list_offset);
   const nextFieldFilter = parseActionViewFieldFilter(route.query.field_filter);
   if (!sameActionViewFieldFilter(activeCustomFilter.value, nextFieldFilter)) {
     activeCustomFilter.value = nextFieldFilter;
   }
-  session.updateActivityPageRuntimeQuery(activityKey, normalizeActivityRuntimeRouteQuery(route.query));
+  session.updateActivityPageRuntimeQuery(activityKey, route.query);
 }
 
 function syncRouteListState(extra?: Record<string, unknown>): void {
@@ -1970,16 +1970,6 @@ function syncRouteListState(extra?: Record<string, unknown>): void {
     field_filter: serializeActionViewFieldFilter(activeCustomFilter.value),
   };
   routePresetRuntime.syncRouteListState(routeExtra);
-  session.updateActivityPageRuntimeQuery(ownedActivityKey.value, buildActivityRuntimeRouteState({
-    currentQuery: route.query,
-    searchTerm: searchTerm.value,
-    filterValue: filterValue.value,
-    savedFilter: activeSavedFilterKey.value,
-    groupBy: activeGroupByField.value,
-    groupSampleLimit: groupSampleLimit.value,
-    groupSort: groupSort.value,
-    extra: routeExtra,
-  }));
 }
 
 function syncRouteStateAndReload(extra?: Record<string, unknown>): void {
@@ -3184,6 +3174,7 @@ const { redirectMenuOnlyRouteIfNeeded } = useActionViewMenuRedirectRuntime({
 onMounted(async () => {
   const requestedRouteFullPath = route.fullPath;
   captureInstanceRouteSnapshot();
+  updateActivityRuntimeQueryFromRoute();
   renderErrorMessage.value = '';
   applyRoutePreset();
   if (await redirectMenuOnlyRouteIfNeeded()) {
@@ -3201,6 +3192,7 @@ onMounted(async () => {
 onActivated(() => {
   isComponentActive.value = true;
   if (!captureInstanceRouteSnapshot()) return;
+  updateActivityRuntimeQueryFromRoute();
   restoreCollectionScroll();
   // A kept-alive action tab can be reopened with a different domain/context
   // (for example from a record-level object action).  Its route watcher runs
@@ -3211,7 +3203,6 @@ onActivated(() => {
     renderErrorMessage.value = '';
     clearSelection();
     applyRoutePreset();
-    updateActivityRuntimeQueryFromRoute();
     void Promise.resolve(requestLoadPage()).then(() => {
       settleCurrentActionActivityPage(requestedRouteFullPath);
       retainedRouteFullPath.value = requestedRouteFullPath;
@@ -3257,29 +3248,27 @@ watch(
   () => route.fullPath,
   async () => {
     const requestedRouteFullPath = route.fullPath;
-    if (route.name === 'page'
-      && normalizeScenePageViewType(route.query.view_mode) !== pageContractBootstrap?.value?.requestedViewType) return;
+    if (route.name === 'page' && (!ownedActivityKey.value
+      || normalizeScenePageViewType(route.query.view_mode) !== pageContractBootstrap?.value?.requestedViewType)) return;
     const currentKey = currentActionActivityRouteKey();
     if (instanceActivityRouteKey.value && currentKey !== instanceActivityRouteKey.value) return;
     if (!isComponentActive.value) return;
     captureInstanceRouteSnapshot();
+    updateActivityRuntimeQueryFromRoute();
     if (suppressNextRouteReload.value) {
       suppressNextRouteReload.value = false;
       applyRoutePreset();
-      updateActivityRuntimeQueryFromRoute();
       retainedRouteFullPath.value = requestedRouteFullPath;
       return;
     }
     if (retainedRouteFullPath.value === requestedRouteFullPath && status.value !== 'idle' && status.value !== 'loading') {
       applyRoutePreset();
-      updateActivityRuntimeQueryFromRoute();
       return;
     }
     renderErrorMessage.value = '';
-    listOffset.value = Math.max(0, Math.trunc(Number(route.query.list_offset || 0)));
+    if (route.name !== 'page') listOffset.value = readActivityListOffset(route.query.list_offset);
     clearSelection();
     applyRoutePreset();
-    updateActivityRuntimeQueryFromRoute();
     if (await redirectMenuOnlyRouteIfNeeded()) {
       return;
     }
@@ -3288,18 +3277,6 @@ watch(
       retainedRouteFullPath.value = requestedRouteFullPath;
     });
   },
-);
-
-watch(
-  () => route.query,
-  () => {
-    const currentKey = currentActionActivityRouteKey();
-    if (instanceActivityRouteKey.value && currentKey !== instanceActivityRouteKey.value) return;
-    if (!isComponentActive.value) return;
-    captureInstanceRouteSnapshot();
-    updateActivityRuntimeQueryFromRoute();
-  },
-  { deep: true, immediate: true },
 );
 
 watch(
