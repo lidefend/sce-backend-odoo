@@ -485,3 +485,5 @@ Scene 契约完成准入后，表单加载流程先核对有效记录能力，�
 快速门禁越过原工作流阻断后，协作守卫仍按旧的附件与消息确认调用形态检查执行。现以带归属令牌的确认、确认后再次核对表单和上传前复核附件权限为检查点。消息删除执行入口要求确认回调，避免新调用方省略确认。
 
 快速门禁复跑通过工作流和协作分组后，主题守卫仍要求已被合并的独立 HMR 注册。启动文件已把持久化、扩展和主题清理置于同一回调。守卫现跟踪该回调中的主题停止调用，主题运行逻辑沿用现行实现。
+
+全量快速门禁的当前阻断落在会计科目表的业务入口验收清单。`config/product_scenario_organization_v1.json` 声明 `smart_construction_core.menu_sc_account_chart_foundation`，`docs/product/frontend_business_entry_acceptance_v1.csv` 仍引用 `account.menu_action_account_form` 及对应的历史验收证据。`verify.frontend.business_entry.matrix.universe` 已检测到缺失的新入口与遗留旧入口。本专题记录产品事实和验收证据差异，入口替换后的证据需由产品验收线按已安装事实重新核准。
