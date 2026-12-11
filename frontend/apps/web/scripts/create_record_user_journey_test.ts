@@ -199,7 +199,6 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     can_read: true, can_create: true,
     inline_create: { enabled: true, create_on_no_match: true, name_field: 'name', match: 'single_contains_or_exact' },
   } };
-  const relationRuntime = useRelationRuntime();
   const formData = reactive<Record<string, unknown>>({ owner_id: false });
   const validationErrors = ref<string[]>([]);
   const selected: Array<{ id: number; label: string }> = [];

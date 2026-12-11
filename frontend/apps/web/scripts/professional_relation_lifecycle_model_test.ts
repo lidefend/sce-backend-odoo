@@ -256,17 +256,15 @@ function deferred<T>() {
       search_dialog: { columns: publishColumns.value ? lines : undefined, read_fields: readFields.value, order: 'name', limit: 9 },
     },
   });
-  function relationContextNode(widgetId: string, locator: string) {
-    return {
-      type: 'field', fieldCode: 'partner_id', widgetId, children: [],
-      nativeIdentity: { authoritative: true, kind: 'field', name: 'partner_id', model: 'x.parent',
-        viewType: 'form', viewId: 6, nativeLocator: locator },
-      fieldInfo: {
-        relationContext: { model: 'x.parent', record_id: recordId.value, view_id: 6, field: 'partner_id',
-          locator: badLocator.value ? '/form[1]/field[9]' : locator },
-      },
-    };
-  }
+  const relationContextNode = (widgetId: string, locator: string) => ({
+    type: 'field', fieldCode: 'partner_id', widgetId, children: [],
+    nativeIdentity: { authoritative: true, kind: 'field', name: 'partner_id', model: 'x.parent',
+      viewType: 'form', viewId: 6, nativeLocator: locator },
+    fieldInfo: {
+      relationContext: { model: 'x.parent', record_id: recordId.value, view_id: 6, field: 'partner_id',
+        locator: badLocator.value ? '/form[1]/field[9]' : locator },
+    },
+  });
   const store = computed(() => {
     const { relationEntry } = descriptor();
     const fieldDescriptor = { fieldCode: 'partner_id', fieldType: 'many2one', label: 'Supplier', relation: 'x.partner', relationEntry };
