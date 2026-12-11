@@ -120,10 +120,10 @@ def main() -> int:
     for token in ("from './relationRowPatch'", "line_patches: lineReceipts", "applyRelationRowReceipts(", "lineReceipts, relationBlocks.value"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must apply v2 relation line_patches token: {token}")
-    for token in ("removeRelationRow", "confirmRelationRowRemove", "relation-block__remove", "block.editPolicy.remove && row.addressable", "captureRelationDraft(block, 'remove', row)", "!await confirmRelationRowRemove(block) || !ownsDraft()", "replaceRelationDraftRows(block.dataKey, relationRowsAt", "relationDraftDirty.value = true"):
+    for token in ("removeRelationRow", "confirmRelationRowRemove", "relation-block__remove", 'v-if="row.canRemove"', "captureRelationDraft(block, 'remove', row)", "!await confirmRelationRowRemove(block) || !ownsDraft()", "replaceRelationDraftRows(block.dataKey, relationRowsAt", "rememberRelationRemoval(block.dataKey, row.raw)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must provide bounded v2 relation row removal token: {token}")
-    for token in ("RelationEditorState", "relationEditor", "relationEditorFields", "relation-block__add", "relation-block__edit", "openCreateRelationRow", "editRelationRow", "saveRelationEditor", "handleRelationEditorInput", "block.editPolicy.create", "block.editPolicy.edit && row.addressable", "captureRelationDraft(block, mode", "if (!block || !ownsDraft?.())", "projectedRelationValues(values, block.editFields)", "replaceRelationDraftRows(block.dataKey, row"):
+    for token in ("RelationEditorState", "relationEditor", "relationEditorFields", "relation-block__add", "relation-block__edit", "openCreateRelationRow", "editRelationRow", "saveRelationEditor", "handleRelationEditorInput", "block.editPolicy.create", 'v-if="row.canEdit"', "captureRelationDraft(block, mode", "if (!block || !ownsDraft?.())", "projectedRelationValues(values, block.editFields)", "replaceRelationDraftRows(block.dataKey, row"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must provide bounded v2 relation row add/edit token: {token}")
     # The mobile primary source's inline and pagination behavior is covered by
@@ -204,7 +204,10 @@ def main() -> int:
     if not 0 <= save_dispatch < api_data_refresh:
         _fail(errors, "mobile must route the formal record.save action before generic api.data refresh")
     for token in ("semantics: asDict(row.actionSemantics)", "recordPersistenceReadParams(plan.params, runtimePolicy)",
-                  "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationDraftDirty.value)",
+                  "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands)",
+                  "const relationCommands = buildRelationWriteCommands(",
+                  "retireWrittenRelationDrafts(bindings, relationFields)",
+                  "await refreshWrittenRelations(relationCommands",
                   "intent: 'api.data', params: { ...params, ...contractTraceParams(snapshot) }",
                   "inspectRecordWriteReceipt(receipt, id, baseline.token)"):
         if token not in mobile_source:

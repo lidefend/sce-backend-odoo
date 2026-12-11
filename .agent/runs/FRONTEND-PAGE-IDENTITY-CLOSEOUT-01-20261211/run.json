@@ -30,6 +30,7 @@
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
     "frontend/apps/mobile/scripts/primary_record_source_test.ts",
     "frontend/apps/mobile/scripts/record_persistence_test.ts",
+    "frontend/apps/mobile/scripts/relation_persistence_test.ts",
     "frontend/apps/mobile/scripts/relation_row_patch_test.ts",
     "frontend/apps/mobile/src/App.vue",
     "frontend/apps/mobile/src/pages/contract/commandAuthority.ts",
@@ -37,6 +38,7 @@
     "frontend/apps/mobile/src/pages/contract/index.vue",
     "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
     "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
+    "frontend/apps/mobile/src/pages/contract/relationPersistence.ts",
     "frontend/apps/mobile/src/pages/contract/relationRowPatch.ts",
     "frontend/apps/mobile/src/styles/design-system.css",
     "frontend/apps/mobile/src/styles/design-system.scss",
@@ -1113,10 +1115,24 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "mobile-relation-persistence": {
+      "target": "verify.frontend.mobile_relation_persistence.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/mobile/scripts/relation_persistence_test.ts",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/relationPersistence.ts",
+        "frontend/apps/mobile/src/pages/contract/relationRowPatch.ts",
+        "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
+        "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Close Mobile relation draft persistence with declared x2many commands, stable authoritative row baselines, partial collection pagination and explicit write readback. Keep missing onchange row identity, relation search, attachment version and accounting acceptance evidence on their owning tracks.",
+  "next_exact_step": "Close Mobile one2many native default command hydration and field-triggered parent command replay using the current declared protocol, retaining partial membership authority. Keep missing onchange row identity, relation search, attachment version and accounting acceptance evidence on their owning tracks.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

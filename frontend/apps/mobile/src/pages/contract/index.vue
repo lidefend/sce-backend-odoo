@@ -6,7 +6,7 @@
         <view class="title">{{ pageTitle }}</view>
         <view class="subtitle">{{ modelName }} · {{ viewTypeLabel }}</view>
       </view>
-      <button class="header__action" :disabled="loading || Boolean(runningActionId)" @click="loadContract">刷新</button>
+      <button class="header__action" :disabled="loading || Boolean(runningActionId)" @click="loadContract()">刷新</button>
     </view>
 
     <view class="summary">
@@ -198,14 +198,14 @@
           <view v-for="row in block.rows" :key="row.key" class="relation-block__row">
             <text class="relation-block__summary">{{ row.summary }}</text>
             <button
-              v-if="block.editPolicy.edit && row.addressable"
+              v-if="row.canEdit"
               class="relation-block__edit"
               @click="editRelationRow(block, row)"
             >
               编辑
             </button>
             <button
-              v-if="block.editPolicy.remove && row.addressable"
+              v-if="row.canRemove"
               class="relation-block__remove"
               @click="removeRelationRow(block, row)"
             >
@@ -302,7 +302,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
 import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor, type NativeCommand } from './commandAuthority';
@@ -316,6 +316,10 @@ import {
   buildMobilePersistence, captureRecordPersistence, inspectRecordWriteReceipt,
   persistenceOperation, recordPersistenceReadParams, type MobilePersistenceBaseline,
 } from './recordPersistence';
+import {
+  buildRelationWriteCommands, equalRecordValue, relationMembershipPage, relationRowIds, relationTextEditColumns,
+  relationWriteColumns, relationWriteReadbackIds, type RelationWriteBinding, type RelationWriteCommands,
+} from './relationPersistence';
 
 type Dict = Record<string, unknown>;
 
@@ -333,6 +337,8 @@ interface ContractWidget {
   blockType: string;
   valueType: string;
   fieldType: string;
+  relationModel: string;
+  relationEntry: Dict;
   optionDomain: unknown;
   optionDomainRaw: string;
   optionContextRaw: string;
@@ -369,7 +375,7 @@ interface RecordRow {
   value: string;
 }
 
-interface RelationBlock extends RelationRowProjection {
+interface RelationBlock extends RelationRowProjection, RelationWriteBinding {
   widgetId: string;
   label: string;
   rowCount: number;
@@ -378,12 +384,15 @@ interface RelationBlock extends RelationRowProjection {
   canLoadMore: boolean;
   editFields: string[];
   editPolicy: ReturnType<typeof resolveRelationEditPolicy>;
+  readModel: string;
+  pageSize: number;
   rows: RelationDisplayRow[];
 }
 
 interface RelationDisplayRow {
   key: string;
-  addressable: boolean;
+  canEdit: boolean;
+  canRemove: boolean;
   summary: string;
   raw: Dict;
 }
@@ -427,7 +436,8 @@ const activeRecordDataKey = ref('');
 const runningActionId = ref('');
 const persistenceBaseline = ref<(MobilePersistenceBaseline & { endpoint: string; credential: string }) | null>(null);
 const persistenceRecovery = ref('');
-const relationDraftDirty = ref(false);
+const originalRelationRows = shallowRef<Dict>({});
+const removedRelationIds = new Map<string, Set<number>>();
 const pendingFieldActions = new Map<string, { field: ContractWidget; triggerType: string }>();
 const relationLoadingKey = ref('');
 const relationErrorKey = ref('');
@@ -654,11 +664,12 @@ function delay(ms: number): Promise<void> {
   });
 }
 
-async function loadContract() {
+async function loadContract(loadRelationPages = true) {
   invalidateCommand();
   clearScheduledFieldAction();
   closeRelationEditor();
-  relationDraftDirty.value = false;
+  originalRelationRows.value = {};
+  removedRelationIds.clear();
   pendingFieldActions.clear();
   const baseUrl = normalizeBaseUrl(readStorage('sc_mobile_base_url'));
   const dbName = readStorage('sc_mobile_db');
@@ -704,7 +715,9 @@ async function loadContract() {
       return;
     }
     contract.value = nextContract;
+    originalRelationRows.value = asDict(asDict(nextContract.dataContract).relationRows);
     await loadRecords(endpoint, token, nextContract, false);
+    if (loadRelationPages && generation === contractGeneration) await loadInitialRelationRows();
   } catch (err) {
     if (generation !== contractGeneration) return;
     error.value = normalizeError(err);
@@ -789,36 +802,71 @@ async function loadMoreRecords() {
 
 async function loadMoreRelationRows(block: RelationBlock) {
   const runtime = resolveRuntimeEndpoint();
-  if (!runtime || !contract.value || relationLoadingKey.value || relationDraftDirty.value || runningActionId.value) return;
+  if (!runtime || !contract.value || relationLoadingKey.value || isRelationDraftDirty(block.dataKey) || runningActionId.value) return;
   const generation = contractGeneration;
-  const source = resolveRelationPage(asDict(contract.value.dataContract), [block.dataKey, block.fieldCode, block.widgetId]);
-  if (!source) return;
-  const requestParams: Dict = {
-    ...source.params,
-    ...contractTraceParams(contract.value),
-    dataKey: block.dataKey,
-    data_key: block.dataKey,
-    fieldCode: block.fieldCode,
-    field_code: block.fieldCode,
+  const recordId = currentRecordId();
+  const rowFrame = currentRelationRows()[block.dataKey];
+  const ownsPage = () => {
+    const current = resolveRuntimeEndpoint();
+    return pageActive && generation === contractGeneration && currentRecordId() === recordId
+      && current?.endpoint === runtime.endpoint && current.token === runtime.token;
   };
+  const source = resolveRelationPage(asDict(contract.value.dataContract), [block.dataKey, block.fieldCode, block.widgetId]);
+  const ids = relationIdsForNextPage(block);
+  const baseline = persistenceBaseline.value;
+  if (!source && (!ids.length || !baseline)) return;
   relationLoadingKey.value = block.dataKey;
   relationErrorKey.value = '';
   relationError.value = '';
   try {
-    const response = await requestIntent(runtime.endpoint, runtime.token, {
-      intent: source.intent,
-      params: requestParams,
-    });
-    if (generation === contractGeneration && !relationDraftDirty.value && !runningActionId.value) {
-      mergeRelationRowsResponse(block, asDict(response.data), source.params.offset);
+    const data = source ? asDict((await requestIntent(runtime.endpoint, runtime.token, {
+      intent: source.intent, params: { ...source.params, ...contractTraceParams(contract.value),
+        dataKey: block.dataKey, data_key: block.dataKey, fieldCode: block.fieldCode, field_code: block.fieldCode },
+    })).data) : { records: await readOwnedRelationRows(block, ids, baseline!.scope, runtime) };
+    if (ownsPage() && currentRelationRows()[block.dataKey] === rowFrame && !isRelationDraftDirty(block.dataKey) && !runningActionId.value) {
+      mergeRelationRowsResponse(block, data, source?.params.offset ?? 0);
     }
   } catch (err) {
-    if (generation !== contractGeneration) return;
+    if (!ownsPage()) return;
     relationErrorKey.value = block.dataKey;
     relationError.value = normalizeError(err, '子表加载失败');
   } finally {
     if (generation === contractGeneration) relationLoadingKey.value = '';
   }
+}
+
+function relationIdsForNextPage(block: Pick<RelationBlock, 'fieldType' | 'readModel' | 'fieldCode' | 'dataKey' | 'pageSize'>) {
+  if (block.fieldType !== 'one2many' || !block.readModel) return [];
+  return relationMembershipPage(persistenceBaseline.value?.row[block.fieldCode], currentRelationRows()[block.dataKey], block.pageSize);
+}
+
+async function loadInitialRelationRows() {
+  const runtime = resolveRuntimeEndpoint();
+  const baseline = persistenceBaseline.value;
+  if (!runtime || !baseline || baseline.operation !== 'write') return;
+  const generation = contractGeneration;
+  const ownsRead = () => {
+    const current = resolveRuntimeEndpoint();
+    return pageActive && generation === contractGeneration && persistenceBaseline.value === baseline
+      && current?.endpoint === runtime.endpoint && current.token === runtime.token;
+  };
+  const blocks = relationBlocks.value;
+  const plans = blocks.filter(block => !block.rowCount && relationIdsForNextPage(block).length
+    && blocks.findIndex(item => item.dataKey === block.dataKey) === blocks.indexOf(block)
+    && blocks.every(item => item.dataKey !== block.dataKey || item.fieldCode === block.fieldCode));
+  await Promise.all(plans.map(async (block) => {
+    try {
+      const rows = await readOwnedRelationRows(block, relationIdsForNextPage(block), baseline.scope, runtime);
+      if (ownsRead() && !isRelationDraftDirty(block.dataKey)) {
+        mergeRelationRowsResponse(block, { records: rows }, 0);
+      }
+    } catch (err) {
+      if (ownsRead()) {
+        relationErrorKey.value = block.dataKey;
+        relationError.value = normalizeError(err, '子表加载失败');
+      }
+    }
+  }));
 }
 
 function mergeRelationRowsResponse(block: RelationBlock, data: Dict, requestedOffset: number) {
@@ -828,6 +876,10 @@ function mergeRelationRowsResponse(block: RelationBlock, data: Dict, requestedOf
   const pagination = asDict(currentData.pagination);
   const currentRows = asList(relationRows[block.dataKey]).map((item) => asDict(item)).filter((item) => Object.keys(item).length);
   const nextRows = extractRelationResponseRows(data, block.dataKey);
+  const ownedIds = new Set(relationRowIds(persistenceBaseline.value?.row[block.fieldCode]) ?? []);
+  if (block.fieldType === 'one2many' && nextRows.some(row => !ownedIds.has(relationRowIdentity(row).id))) {
+    throw new Error('子表分页返回了当前记录成员范围外的行。');
+  }
   const mergedRows = mergeRowsById(currentRows, nextRows);
   const previousPage = asDict(pagination[block.dataKey] || pagination[block.fieldCode] || pagination[block.widgetId]);
   contract.value = {
@@ -844,6 +896,7 @@ function mergeRelationRowsResponse(block: RelationBlock, data: Dict, requestedOf
       },
     },
   };
+  originalRelationRows.value = { ...originalRelationRows.value, [block.dataKey]: mergedRows };
 }
 
 function extractRelationResponseRows(data: Dict, dataKey: string): Dict[] {
@@ -965,6 +1018,8 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           blockType: asText(config.blockType),
           valueType: asText(config.valueType || config.type || widget.valueType || widget.value_type),
           fieldType: asText(descriptor.fieldType || config.fieldType || descriptor.ttype || descriptor.type),
+          relationModel: asText(descriptor.relation || config.relation),
+          relationEntry: asDict(descriptor.relationEntry || config.relationEntry),
           optionDomain: widgetState.domain || widgetState.domain_raw || config.domain || config.domain_raw || widget.domain || widget.domain_raw,
           optionDomainRaw: asText(widgetState.domain_raw || widgetState.domainRaw || config.domain_raw || config.domainRaw || widget.domain_raw || widget.domainRaw),
           optionContextRaw: asText(widgetState.context_raw || widgetState.contextRaw || config.context_raw || config.contextRaw || widget.context_raw || widget.contextRaw),
@@ -1064,9 +1119,13 @@ function applyUnifiedPagePatchV2(patchRaw: unknown) {
   const currentStatus = asDict(current.statusContract);
   const nextLayout = hasLayoutPatch ? { ...currentLayout, ...layoutPatch } : currentLayout;
   const replaceRows = isReplaceDataPatch(patch, dataPatch);
-  const relationRows = mergeRowsByDataKey(asDict(currentData.relationRows), relationSnapshots, replaceRows);
-  const patchedRelationRows = applyRelationRowReceipts(relationRows, lineReceipts, relationBlocks.value);
-  if (patchedRelationRows !== relationRows) relationDraftDirty.value = true;
+  const cleanSnapshots = Object.fromEntries(Object.entries(relationSnapshots).filter(([key]) => !isRelationDraftDirty(key)));
+  const relationRows = mergeRowsByDataKey(asDict(currentData.relationRows), cleanSnapshots, replaceRows);
+  if (Object.keys(cleanSnapshots).length) {
+    originalRelationRows.value = { ...originalRelationRows.value,
+      ...Object.fromEntries(Object.keys(cleanSnapshots).map(key => [key, relationRows[key]])) };
+  }
+  const patchedRelationRows = applyRelationRowReceipts(relationRows, lineReceipts, relationBlocks.value, rememberRelationRemoval);
   const nextData = {
     ...currentData,
     mainData: { ...asDict(currentData.mainData), ...mainData },
@@ -1243,30 +1302,41 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
       const totalRaw = Number(page.total);
       const total = Number.isFinite(totalRaw) ? totalRaw : rows.length;
       const source = resolveRelationPage(currentDataContract, [dataKey, widget.fieldCode, widget.widgetId]);
-      const editFields = [...new Set([...widget.editFields, ...collectRelationEditFields(meta)])].slice(0, 8);
+      const writeColumns = relationWriteColumns(widget.subview);
+      const declared = [...new Set([...widget.editFields, ...collectRelationEditFields(meta)])];
+      const editFields = relationTextEditColumns(writeColumns, declared).map(column => column.name);
+      const entryModel = asText(widget.relationEntry.model);
+      const readModel = widget.relationEntry.can_read === true && widget.relationModel
+        && (!entryModel || entryModel === widget.relationModel) ? widget.relationModel : '';
+      const pageSize = typeof widget.relationEntry.page_size === 'number' ? widget.relationEntry.page_size : 0;
       const editPolicy = resolveRelationEditPolicy(
-        pageCanEdit && !widget.readonly && !widget.disabled ? widget.subview : null, editFields,
+        pageCanEdit && !widget.readonly && !widget.disabled && widget.fieldType === 'one2many' && readModel
+          ? widget.subview : null, editFields,
       );
       const patchFields = [...new Set([
         ...summaryFields, ...editFields, ...Object.keys(asDict(widget.subview.fields)),
       ])];
+      const readBinding = { fieldCode: widget.fieldCode, dataKey, fieldType: widget.fieldType, readModel, pageSize };
+      const memberIds = relationRowIds(persistenceBaseline.value?.row[widget.fieldCode]);
       return {
         widgetId: widget.widgetId,
-        fieldCode: widget.fieldCode,
-        dataKey,
+        ...readBinding,
+        writeColumns,
         label: widget.label,
         rowCount: rows.length,
         total,
-        moreCount: Math.max(0, total - rows.length),
-        canLoadMore: Boolean(source),
+        moreCount: Math.max(0, (memberIds?.length ?? total) - rows.length),
+        canLoadMore: (Boolean(source) || relationIdsForNextPage(readBinding).length > 0) && !isRelationDraftDirty(dataKey),
         editFields,
         editPolicy,
         patchFields,
         rows: rows.map((row, index) => {
           const identity = relationRowIdentity(row);
+          const virtual = !identity.id && Boolean(identity.key);
           return {
             key: identity.key || (identity.id ? String(identity.id) : `${widget.widgetId}.${index}`),
-            addressable: Boolean(identity.key || identity.id),
+            canEdit: virtual ? editPolicy.create : Boolean(identity.id) && editPolicy.edit,
+            canRemove: virtual ? editPolicy.create : Boolean(identity.id) && editPolicy.remove,
             summary: formatRelationRow(row, summaryFields),
             raw: row,
           };
@@ -1279,7 +1349,8 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
 function isRelationWidget(widget: ContractWidget): boolean {
   const type = widget.widgetType.toLowerCase();
   const component = widget.componentKey.toLowerCase();
-  return type === 'table' || type === 'relation' || component.includes('table') || component.includes('relation');
+  return widget.fieldType === 'one2many' || widget.fieldType === 'many2many'
+    || type === 'table' || type === 'relation' || component.includes('table') || component.includes('relation');
 }
 
 function collectSummaryFields(config: Dict): string[] {
@@ -1335,13 +1406,14 @@ function captureRelationDraft(block: RelationBlock, operation: keyof RelationBlo
   const recordId = currentRecordId();
   const runtime = resolveRuntimeEndpoint();
   const identity = row && relationRowIdentity(row.raw);
+  const requiredPolicy = identity?.key && !identity.id ? 'create' : operation;
   return () => {
     const current = resolveRuntimeEndpoint();
     if (!pageActive || loading.value || runningActionId.value || generation !== contractGeneration || recordId !== currentRecordId()
       || !runtime || current?.endpoint !== runtime.endpoint || current.token !== runtime.token) return false;
     const live = relationBlocks.value.find(item => item.widgetId === block.widgetId
       && item.fieldCode === block.fieldCode && item.dataKey === block.dataKey);
-    if (!live?.editPolicy[operation] || live.editFields.join('\0') !== block.editFields.join('\0')) return false;
+    if (!live?.editPolicy[requiredPolicy] || live.editFields.join('\0') !== block.editFields.join('\0')) return false;
     return !row || Boolean(identity && liveRelationDraftRow(block.dataKey, identity) === row.raw);
   };
 }
@@ -1354,13 +1426,29 @@ function replaceRelationDraftRows(dataKey: string, rows: Dict[]) {
   const current = contract.value;
   if (!current) return;
   const data = asDict(current.dataContract);
-  relationDraftDirty.value = true;
   contract.value = { ...current, dataContract: { ...data, relationRows: { ...currentRelationRows(), [dataKey]: rows } } };
+}
+
+function isRelationDraftDirty(dataKey: string) {
+  return !equalRecordValue(originalRelationRows.value[dataKey] ?? [], currentRelationRows()[dataKey] ?? []);
+}
+
+function hasRelationDraftChanges() {
+  return [...new Set([...Object.keys(originalRelationRows.value), ...Object.keys(currentRelationRows())])].some(isRelationDraftDirty);
+}
+
+function rememberRelationRemoval(dataKey: string, row: Dict) {
+  const { id } = relationRowIdentity(row);
+  if (!id) return;
+  const removed = removedRelationIds.get(dataKey) ?? new Set<number>();
+  removed.add(id);
+  removedRelationIds.set(dataKey, removed);
 }
 
 async function removeRelationRow(block: RelationBlock, row: RelationDisplayRow) {
   const ownsDraft = captureRelationDraft(block, 'remove', row);
   if (!ownsDraft() || !await confirmRelationRowRemove(block) || !ownsDraft()) return;
+  rememberRelationRemoval(block.dataKey, row.raw);
   replaceRelationDraftRows(block.dataKey, relationRowsAt(currentRelationRows()[block.dataKey]).filter(item => item !== row.raw));
   pushWarningMessages([`已从${block.label}草稿移除该行`]);
 }
@@ -1377,7 +1465,7 @@ function openRelationEditor(block: RelationBlock, row: RelationDisplayRow | null
   const mode = row ? 'edit' : 'create';
   const ownsDraft = captureRelationDraft(block, mode, row ?? undefined);
   if (!ownsDraft()) return;
-  const values = Object.fromEntries(block.editFields.map(name => [name, row?.raw[name] ?? '']));
+  const values = projectedRelationValues(row?.raw, block.editFields);
   relationEditor.value = { visible: true, mode, block, row, values, ownsDraft };
 }
 
@@ -1835,7 +1923,8 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
     if (pendingFieldActions.get(key) === task) pendingFieldActions.delete(key);
     showActionResponseFeedback(response);
     if (normalizeRefreshMode(action.refreshMode) === 'full' || needsFullContractRefresh(actionRefreshTargets(action))) {
-      await loadContract();
+      if (hasRelationDraftChanges()) pushWarningMessages(['请先保存当前明细草稿，再刷新表单。']);
+      else await loadContract();
     }
   } catch (err) {
     if (ownsDraft()) {
@@ -1952,6 +2041,10 @@ async function selectAction(action: ContractAction) {
     await saveMobileRecord(action, endpoint, token);
     return;
   }
+  if (hasRelationDraftChanges() || persistenceRecovery.value) {
+    pushWarningMessages([persistenceRecovery.value || '请先保存当前明细草稿，再执行其他动作。']);
+    return;
+  }
   if (action.intent === 'api.data') {
     await applyActionRefreshMode(action.refreshMode, endpoint, token, action);
     return;
@@ -2055,7 +2148,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     if (!snapshot || !baseline || !draft || baseline.endpoint !== endpoint || baseline.credential !== token) {
       throw new Error('请在当前登录和业务范围内重新加载记录后保存。');
     }
-    if (pendingFieldActions.size || fieldActionTimer || relationEditor.value.visible) {
+    if (pendingFieldActions.size || fieldActionTimer || relationEditor.value.visible || relationLoadingKey.value) {
       throw new Error('请先完成字段联动或明细编辑，再保存。');
     }
     if (action.requiredParams.length) throw new Error('当前保存动作包含移动端尚未接入的参数声明。');
@@ -2066,7 +2159,13 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     const writable = new Map(widgets.value.filter(field => field.fieldType === 'one2many' || field.fieldType === 'many2many'
       || (isBusinessDisplayField(field) && !field.readonly && !field.disabled && field.fieldType))
       .map(field => [field.fieldCode, field.fieldType]));
-    const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationDraftDirty.value);
+    const bindings = relationBlocks.value;
+    const previousRelationRows = originalRelationRows.value;
+    const relationCommands = buildRelationWriteCommands({
+      original: previousRelationRows, draft: currentRelationRows(), parent: baseline.row, creating: operation === 'create',
+      bindings, removals: removedRelationIds,
+    });
+    const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands);
     if (!params) {
       uni.showToast({ title: '当前记录没有需要保存的修改', icon: 'none' });
       return;
@@ -2078,19 +2177,39 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     acknowledged = true;
     if (!ownsSave()) return;
     const receipt = asDict(response.data);
+    const relationFields = Object.keys(relationCommands);
     if (operation === 'create') {
       const createdId = receipt.id;
       if (typeof createdId !== 'number' || !Number.isSafeInteger(createdId) || createdId <= 0) {
         throw new Error('创建回执缺少记录身份。');
       }
       routeQuery.value = { ...routeQuery.value, record_id: createdId, view_type: 'form' };
+      const createdGeneration = contractGeneration + 1;
+      await loadContract(!relationFields.length);
+      const ownsCreated = () => {
+        const runtime = resolveRuntimeEndpoint();
+        return pageActive && contractGeneration === createdGeneration && currentRecordId() === createdId
+          && runtime?.endpoint === endpoint && runtime.token === token;
+      };
+      if (!ownsCreated()) return;
+      if (relationFields.length) {
+        try {
+          const created = persistenceBaseline.value;
+          if (!created || created.id !== createdId) throw new Error('已创建记录的读回尚未完成。');
+          await refreshWrittenRelations(relationCommands, bindings, {}, previousRelationRows, created.row, created.scope, ownsCreated);
+        } catch {
+          if (ownsCreated()) pushWarningMessages(['记录已创建，明细尚未读回，请刷新后核对。']);
+          return;
+        }
+        if (!ownsCreated()) return;
+      }
       uni.showToast({ title: '记录已创建', icon: 'success' });
-      await loadContract();
       return;
     }
     if (baseline.policy && baseline.token) {
       const result = inspectRecordWriteReceipt(receipt, id, baseline.token);
       if (result.kind === 'invalid') throw new Error('记录保存回执无效。');
+      retireWrittenRelationDrafts(bindings, relationFields);
       if (result.kind === 'unavailable') {
         persistenceRecovery.value = '修改已写入，当前范围已无法读取该记录。';
         persistenceBaseline.value = null;
@@ -2108,7 +2227,14 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
       if (!Array.isArray(receipt.ids) || receipt.ids.length !== 1 || receipt.ids[0] !== id) {
         throw new Error('记录保存回执无效。');
       }
+      retireWrittenRelationDrafts(bindings, relationFields);
       await loadRecords(endpoint, token, contract.value ?? snapshot, false);
+      if (!ownsSave()) return;
+    }
+    if (relationFields.length) {
+      const saved = persistenceBaseline.value;
+      if (!saved || saved.id !== id) throw new Error('保存后的记录尚未读回。');
+      await refreshWrittenRelations(relationCommands, bindings, baseline.row, previousRelationRows, saved.row, saved.scope, ownsSave);
       if (!ownsSave()) return;
     }
     uni.showToast({ title: '记录已保存', icon: 'success' });
@@ -2120,12 +2246,87 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     } else if (dispatched && (acknowledged || !asDict(err).code || Number(asDict(err).code) >= 500)) {
       persistenceRecovery.value = operation === 'create'
         ? '创建结果待核对，请先从记录列表确认，避免重复创建。'
-        : '保存结果待核对，请重新加载记录后再试。';
+        : acknowledged ? '保存已收到回执，请刷新记录后核对写入结果。'
+          : '保存结果待核对，请重新加载记录后再试。';
     }
     pushWarningMessages([persistenceRecovery.value || normalizeError(err, '保存失败')]);
   } finally {
     if (generation === commandGeneration) runningActionId.value = '';
   }
+}
+
+function retireWrittenRelationDrafts(bindings: readonly RelationBlock[], fields: readonly string[]) {
+  const current = contract.value;
+  if (!fields.length || !current) return;
+  const data = asDict(current.dataContract);
+  const rows = { ...asDict(data.relationRows) };
+  const original = { ...originalRelationRows.value };
+  for (const binding of bindings) {
+    if (!fields.includes(binding.fieldCode)) continue;
+    delete rows[binding.dataKey];
+    delete original[binding.dataKey];
+    removedRelationIds.delete(binding.dataKey);
+  }
+  originalRelationRows.value = original;
+  contract.value = { ...current, dataContract: { ...data, relationRows: rows } };
+}
+
+async function refreshWrittenRelations(
+  commands: RelationWriteCommands, bindings: readonly RelationBlock[], before: Dict, beforeRows: Dict,
+  after: Dict, scope: Dict, ownsRefresh: () => boolean,
+) {
+  const runtime = resolveRuntimeEndpoint();
+  if (!runtime || !ownsRefresh()) return;
+  const entries = Object.entries(commands);
+  relationLoadingKey.value = bindings.find(binding => binding.fieldCode === entries[0]?.[0])?.dataKey ?? '';
+  try {
+    const refreshed = await Promise.all(entries.map(async ([field, operations]) => {
+      const binding = bindings.find(item => item.fieldCode === field);
+      if (!binding?.readModel) throw new Error('当前契约缺少明细读回权限。');
+      const previous = before[field] ?? [];
+      const ids = relationWriteReadbackIds(previous, after[field], beforeRows[binding.dataKey], operations);
+      const rows = await readOwnedRelationRows(binding, ids, scope, runtime);
+      return { binding, rows, membershipChanged: !equalRecordValue(previous, after[field]),
+        total: relationRowIds(after[field])!.length };
+    }));
+    if (!ownsRefresh()) return;
+    const current = asDict(contract.value);
+    const data = asDict(current.dataContract);
+    const rows = { ...asDict(data.relationRows) };
+    const originals = { ...originalRelationRows.value };
+    const pagination = { ...asDict(data.pagination) };
+    for (const { binding, rows: readback, membershipChanged, total } of refreshed) {
+      const { dataKey, fieldCode, widgetId } = binding;
+      rows[dataKey] = readback;
+      originals[dataKey] = readback;
+      if (membershipChanged) pagination[dataKey] = {
+        ...asDict(pagination[dataKey] || pagination[fieldCode] || pagination[widgetId]),
+        total, next_offset: null, nextOffset: null,
+      };
+    }
+    originalRelationRows.value = originals;
+    contract.value = { ...current, dataContract: { ...data, relationRows: rows, pagination } };
+  } finally {
+    if (ownsRefresh()) relationLoadingKey.value = '';
+  }
+}
+
+async function readOwnedRelationRows(
+  binding: Pick<RelationBlock, 'readModel' | 'patchFields'>, ids: number[], scope: Dict,
+  runtime: { endpoint: string; token: string },
+) {
+  if (!ids.length) return [];
+  if (!binding.readModel) throw new Error('当前契约缺少明细读取权限。');
+  const fields = [...new Set(['id', 'display_name', ...binding.patchFields])];
+  const response = await requestIntent(runtime.endpoint, runtime.token, {
+    intent: 'api.data', params: { ...scope, ...contractTraceParams(contract.value), op: 'read', model: binding.readModel, ids, fields },
+  });
+  const loaded = relationRowsAt(asDict(response.data).records);
+  const indexed = new Map(loaded.map(row => [relationRowIdentity(row).id, row]));
+  if (loaded.length !== ids.length || !ids.every(id => indexed.has(id))) {
+    throw new Error('读取结果缺少已确认的明细行。');
+  }
+  return ids.map(id => indexed.get(id)!);
 }
 
 function currentRelationRows(): Dict {

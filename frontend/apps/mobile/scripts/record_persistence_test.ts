@@ -38,7 +38,7 @@ test('write uses the read scope, sends dirty writable values, and keeps the toke
   const baseline = captureRecordPersistence(readParams, runtime, readRow);
   assert.equal(Object.prototype.hasOwnProperty.call(baseline.row, '_sc_record_version'), false);
   assert.deepEqual(buildMobilePersistence(baseline, 'write', 'x.record', 7,
-    { ...readRow, name: 'changed', partner_id: [9, 'New'], readonly_info: 'extra' }, fields, false), {
+    { ...readRow, name: 'changed', partner_id: [9, 'New'], readonly_info: 'extra' }, fields, {}), {
     context: { allowed_company_ids: [10] }, project_id: 42, current_project_id: 42,
     op: 'write', model: 'x.record', ids: [7], vals: { name: 'changed', partner_id: 9 },
     if_match: version, return_fields: ['id', 'name', 'partner_id', 'line_ids'],
@@ -48,32 +48,33 @@ test('write uses the read scope, sends dirty writable values, and keeps the toke
 test('a different record, operation or missing token cannot use the read baseline', () => {
   assert.throws(() => captureRecordPersistence(readParams, runtime, { ...readRow, id: 8 }), /读取契约不一致/);
   const baseline = captureRecordPersistence(readParams, runtime, readRow);
-  assert.throws(() => buildMobilePersistence(baseline, 'write', 'x.record', 8, readRow, fields, false), /动作与当前记录不一致/);
-  assert.throws(() => buildMobilePersistence(baseline, 'create', 'x.record', 7, readRow, fields, false), /动作与当前记录不一致/);
-  assert.throws(() => buildMobilePersistence({ ...baseline, token: null }, 'write', 'x.record', 7, readRow, fields, false), /缺少有效/);
+  assert.throws(() => buildMobilePersistence(baseline, 'write', 'x.record', 8, readRow, fields, {}), /动作与当前记录不一致/);
+  assert.throws(() => buildMobilePersistence(baseline, 'create', 'x.record', 7, readRow, fields, {}), /动作与当前记录不一致/);
+  assert.throws(() => buildMobilePersistence({ ...baseline, token: null }, 'write', 'x.record', 7, readRow, fields, {}), /缺少有效/);
 });
 
-test('an edited relation draft blocks the entire save and an unchanged form sends no write', () => {
+test('a parent relation value cannot bypass the declared row commands', () => {
   const baseline = captureRecordPersistence(readParams, runtime, readRow);
-  assert.equal(buildMobilePersistence(baseline, 'write', 'x.record', 7, readRow, fields, false), null);
+  assert.equal(buildMobilePersistence(baseline, 'write', 'x.record', 7, readRow, fields, {}), null);
   assert.throws(() => buildMobilePersistence(baseline, 'write', 'x.record', 7,
-    { ...readRow, name: 'changed' }, fields, true), /明细草稿/);
-  assert.throws(() => buildMobilePersistence(baseline, 'write', 'x.record', 7,
-    { ...readRow, line_ids: [31] }, fields, false), /明细草稿/);
+    { ...readRow, line_ids: [31] }, fields, {}), /明细值有独立变更/);
+  assert.deepEqual(buildMobilePersistence(baseline, 'write', 'x.record', 7,
+    { ...readRow, name: 'changed' }, fields, { line_ids: [[1, 12, { quantity: 2 }]] })?.vals,
+    { name: 'changed', line_ids: [[1, 12, { quantity: 2 }]] });
 });
 
 test('create uses the declared default source context and excludes version and id', () => {
   const baseline = captureRecordPersistence({ op: 'default_get', model: 'x.record', fields: readParams.fields,
     context: { default_project_id: 42 } }, runtime, { line_ids: [] });
   assert.deepEqual(buildMobilePersistence(baseline, 'create', 'x.record', 0,
-    { name: 'new', id: 7, line_ids: [] }, fields, false), {
+    { name: 'new', id: 7, line_ids: [] }, fields, {}), {
     op: 'create', model: 'x.record', vals: { name: 'new' }, context: { default_project_id: 42 },
   });
 });
 
 test('ordinary unversioned writes do not send conditional-write parameters', () => {
   const baseline = captureRecordPersistence({ ...readParams, context: {} }, {}, { ...readRow });
-  const request = buildMobilePersistence(baseline, 'write', 'x.record', 7, { ...readRow, name: 'new' }, fields, false);
+  const request = buildMobilePersistence(baseline, 'write', 'x.record', 7, { ...readRow, name: 'new' }, fields, {});
   assert.equal(request?.op, 'write');
   assert.equal(Object.prototype.hasOwnProperty.call(request, 'if_match'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(request, 'return_fields'), false);

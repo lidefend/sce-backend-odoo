@@ -1,5 +1,6 @@
 import { inspectRecordWritePolicy, isRecordRowVersion } from '../../../../../packages/schema/src/recordWriteWire';
 import { asDict } from './primaryRecordSource';
+import { equalRecordValue, type RelationWriteCommands } from './relationPersistence';
 
 type Dict = Record<string, unknown>;
 type Operation = 'create' | 'write';
@@ -59,33 +60,22 @@ export function captureRecordPersistence(params: Dict, runtime: Dict, row: Dict)
 
 export type MobilePersistenceBaseline = ReturnType<typeof captureRecordPersistence>;
 
-function sameValue(first: unknown, second: unknown): boolean {
-  if (first === second) return true;
-  if (!first || !second || typeof first !== 'object' || typeof second !== 'object'
-    || Array.isArray(first) !== Array.isArray(second)) return false;
-  const a = first as Dict;
-  const b = second as Dict;
-  return Object.keys(a).length === Object.keys(b).length
-    && Object.keys(a).every(key => Object.prototype.hasOwnProperty.call(b, key) && sameValue(a[key], b[key]));
-}
-
 export function buildMobilePersistence(
   baseline: MobilePersistenceBaseline, operation: Operation, model: string, id: number,
-  draft: Dict, fields: ReadonlyMap<string, string>, relationDirty: boolean,
+  draft: Dict, fields: ReadonlyMap<string, string>, relationCommands: RelationWriteCommands,
 ) {
   if (operation !== baseline.operation || model !== baseline.model || id !== baseline.id) {
     throw new Error('保存动作与当前记录不一致，请重新加载。');
   }
   if (baseline.policy && !baseline.token) throw new Error('缺少有效的记录版本，请重新加载后再保存。');
-  if (relationDirty) throw new Error('当前明细草稿尚不能随表单保存，请保留草稿并核对明细。');
   const vals: Dict = {};
   for (const name of baseline.fields) {
     const type = fields.get(name);
     if (!type || name === 'id' || name.startsWith('_') || draft[name] === undefined) continue;
     const value = draft[name];
-    if (operation === 'write' && sameValue(value, baseline.row[name])) continue;
+    if (operation === 'write' && equalRecordValue(value, baseline.row[name])) continue;
     if (type === 'one2many' || type === 'many2many') {
-      if (!sameValue(value, baseline.row[name])) throw new Error('当前明细草稿尚不能随表单保存，请核对明细。');
+      if (!equalRecordValue(value, baseline.row[name])) throw new Error('父记录的明细值有独立变更，请核对明细后再保存。');
       continue;
     }
     if (type === 'many2one') {
@@ -94,6 +84,12 @@ export function buildMobilePersistence(
       else if (typeof relatedId === 'number' && Number.isSafeInteger(relatedId) && relatedId > 0) vals[name] = relatedId;
       else throw new Error('关系字段缺少有效的记录身份，请重新选择。');
     } else vals[name] = value;
+  }
+  for (const [field, commands] of Object.entries(relationCommands)) {
+    if (!baseline.fields.includes(field) || fields.get(field) !== 'one2many') {
+      throw new Error('明细字段缺少正式的父记录写入投影。');
+    }
+    vals[field] = commands;
   }
   if (operation === 'write' && !Object.keys(vals).length) return null;
   const returnFields = ['id', ...baseline.fields.filter(field => field !== 'id'

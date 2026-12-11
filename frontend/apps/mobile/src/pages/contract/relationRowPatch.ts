@@ -72,6 +72,7 @@ export function projectedRelationValues(value: unknown, fields: readonly string[
 
 export function applyRelationRowReceipts(
   current: Row, input: unknown, projections: readonly RelationRowProjection[],
+  onRemove?: (dataKey: string, row: Row) => void,
 ): Row {
   if (!Array.isArray(input)) return current;
   let result = current;
@@ -99,7 +100,10 @@ export function applyRelationRowReceipts(
       continue;
     }
     if (!target) continue;
-    if (state === 'remove') result = { ...result, [dataKey]: rows.filter(row => row !== target) };
+    if (state === 'remove') {
+      result = { ...result, [dataKey]: rows.filter(row => row !== target) };
+      onRemove?.(dataKey, target);
+    }
     else if (Object.keys(values).length) {
       result = { ...result, [dataKey]: rows.map(row => row === target ? { ...row, ...values } : row) };
     }
