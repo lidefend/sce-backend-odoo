@@ -6,7 +6,7 @@ import unittest
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 class _BaseIntentHandler:
@@ -224,6 +224,59 @@ class TestFileUploadBoundaries(unittest.TestCase):
         self.assertEqual(attachment_model.create_vals["res_model"], "project.project")
         self.assertEqual(attachment_model.create_vals["res_id"], record.id)
 
+    def test_ordinary_attachment_does_not_write_parent(self):
+        self._set_policy(enabled=True)
+        record = _FakeRecord(11)
+        record._fields.clear()
+        attachment_model = _FakeAttachmentModel(SimpleNamespace(id=81, name="note.txt"))
+        env = _FakeEnv({"project.project": _FakeModel(record), "ir.attachment": attachment_model})
+        handler = self.module.FileUploadHandler(env=env, params={
+            "model": "project.project", "res_id": 11, "data": "SGVsbG8=",
+        })
+        result = handler.handle()
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["data"]["parent_record"], {"effect": "attachment_only"})
+        self.assertEqual(record.writes, [])
+
+    def test_parent_version_is_checked_before_creating_an_attachment(self):
+        self._set_policy(enabled=True)
+        record = _FakeRecord(11)
+        record._fields["write_date"] = object()
+        attachment_model = _FakeAttachmentModel(SimpleNamespace(id=81, name="note.txt"))
+        env = _FakeEnv({"project.project": _FakeModel(record), "ir.attachment": attachment_model})
+        record.env = env
+        env.flush_all = Mock()
+        api = Mock()
+        api._request_context.return_value = {}
+        api._record_version_conflict.return_value = {"ok": False, "error": {"code": 409}}
+        api._write_record_projection.return_value = {
+            "record_status": "available", "record": {"attachment_ids": [81]},
+            "field_results": [{"status": "available"}],
+        }
+        _install_module("odoo.addons.smart_core.handlers.api_data", ApiDataHandler=Mock(return_value=api))
+        handler = self.module.FileUploadHandler(env=env, params={
+            "model": "project.project", "res_id": 11, "data": "SGVsbG8=",
+            "return_fields": ["attachment_ids"],
+        })
+        version_policy = self.module.attachment_upload_parent_write_policy(env["project.project"])
+        self.assertEqual(version_policy["version_policy"], "recordVersionPolicy")
+        self.assertEqual(handler.handle()["error"]["code"], 400)
+        handler.params["if_match"] = "row:baseline"
+        with patch.object(self.module, "read_row_version", return_value="row:stale") as version:
+            self.assertEqual(handler.handle()["error"]["code"], 409)
+            version.assert_called_once_with(record, {"applied": False}, lock=True)
+        self.assertIsNone(attachment_model.create_vals)
+        self.assertEqual(record.writes, [])
+        with patch.object(self.module, "read_row_version", side_effect=["row:baseline", "row:after"]):
+            result = handler.handle()
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["data"]["parent_record"], {
+            "effect": "versioned_parent_link", "record_version": "row:after",
+            **api._write_record_projection.return_value,
+        })
+        self.assertEqual(record.writes, [{"attachment_ids": [(4, 81)]}])
+        env.flush_all.assert_called_once()
+
     def _set_policy(self, *, enabled, **overrides):
         policy = {
             "intent": "file.upload",
@@ -253,6 +306,11 @@ class _FakeCursor:
 class _FakeModel:
     def __init__(self, record):
         self.record = record
+        self._auto = self._log_access = True
+        self._fields = record._fields
+
+    def with_context(self, context):
+        return self
 
     def check_access_rights(self, operation):
         return None
@@ -265,6 +323,9 @@ class _FakeAttachmentModel:
     def __init__(self, attachment):
         self.attachment = attachment
         self.create_vals = None
+
+    def with_context(self, context):
+        return self
 
     def create(self, vals):
         self.create_vals = vals
@@ -284,6 +345,9 @@ class _FakeRecord:
 
     def exists(self):
         return self
+
+    def check_access_rights(self, operation):
+        return None
 
     def check_access_rule(self, operation):
         return None
