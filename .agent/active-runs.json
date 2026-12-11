@@ -323,6 +323,7 @@
     "fix/contract-page-runtime-closure": ".agent/runs/CONTRACT-PAGE-RUNTIME-CLOSURE/run.json",
     "audit/platform-admin-governance-01": ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json",
     "fix/account-chart-acceptance-identity-20261211": ".agent/runs/ACCOUNT-CHART-ACCEPTANCE-IDENTITY-20261211/run.json",
+    "fix/native-relation-search-controls-20261211": ".agent/runs/NATIVE-RELATION-SEARCH-CONTROLS-20261211/run.json",
     "fix/form-onchange-effective-authorization-20261211": ".agent/runs/FORM-ONCHANGE-EFFECTIVE-AUTHORIZATION-20261211/run.json",
     "fix/payment-funding-advisory-contract-20261211": ".agent/runs/PAYMENT-FUNDING-ADVISORY-CONTRACT-20261211/run.json",
     "fix/authorized-related-field-projection-20261211": ".agent/runs/AUTHORIZED-RELATED-FIELD-PROJECTION-20261211/run.json",

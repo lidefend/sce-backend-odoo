@@ -1,0 +1,108 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e7ee8de0d76cf32db37274037511e3019123651e",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/NATIVE-RELATION-SEARCH-CONTROLS-20261211/run.json",
+    ".agent/goals/NATIVE-RELATION-SEARCH-CONTROLS-20261211.yaml",
+    "docs/ops/iterations/native_relation_search_controls_20261211.md",
+    "addons/smart_core/core/native_relation_search.py",
+    "addons/smart_core/core/native_relation_context.py",
+    "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected API and contract checks and the sole governed product fact selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise backend PR HEAD against the current GitHub main base before considering integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/core/native_relation_search.py",
+        "addons/smart_core/core/native_relation_context.py",
+        "addons/smart_core/core/relation_quick_create.py",
+        "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "node_validation": {
+      "kind": "offline",
+      "target": "verify.node_component_validation.unit",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
+      ]
+    },
+    "relation_search_api": {
+      "kind": "offline",
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "inputs": [
+        "addons/smart_core/core/native_relation_search.py",
+        "addons/smart_core/core/native_relation_context.py",
+        "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish and execute native relation search controls within the authenticated form occurrence and effective candidate domain.",
+  "id": "NATIVE-RELATION-SEARCH-CONTROLS-20261211",
+  "branch": "fix/native-relation-search-controls-20261211",
+  "status": "active",
+  "goal": ".agent/goals/NATIVE-RELATION-SEARCH-CONTROLS-20261211.yaml",
+  "record": "docs/ops/iterations/native_relation_search_controls_20261211.md"
+}

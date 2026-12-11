@@ -567,6 +567,19 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
 class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
     """Runtime ETag equality is valid only after runtime facts have been sealed."""
 
+    def test_assembled_cache_skips_runtime_relation_search_controls(self):
+        path = Path(__file__).resolve().parents[1] / "handlers/ui_contract_v2.py"
+        tree = ast.parse(path.read_text())
+        gate = next(node.test for node in ast.walk(tree) if isinstance(node, ast.If)
+                    and any(isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                            and call.func.attr == "put_generated" for call in ast.walk(node)))
+        expression = compile(ast.Expression(gate), str(path), "eval")
+        for record_id, relation_search, expected in [(0, False, True), (0, True, False), (7, False, False)]:
+            with self.subTest(record_id=record_id, relation_search=relation_search):
+                result = eval(expression, {"runtime_record_id": record_id, "cache_key": "key",
+                                           "source_token": "source", "relation_search_projected": relation_search})
+                self.assertEqual(bool(result), expected)
+
     def test_only_create_keeps_the_early_hot_cache_etag_shortcut(self):
         path = Path(__file__).resolve().parents[1] / "handlers/ui_contract_v2.py"
         tree = ast.parse(path.read_text())

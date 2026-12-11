@@ -223,6 +223,285 @@
         "source"
       ]
     },
+    "relationSearchExecution": {
+      "description": "Native filters, groupings and facet dimensions executed within the current authenticated relation occurrence.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "available",
+            "intent",
+            "operation",
+            "parameter",
+            "filter_combination",
+            "scope",
+            "facets_result",
+            "facet_count_scope",
+            "group_result",
+            "stale",
+            "draft_dependency",
+            "source",
+            "view_id",
+            "view_token",
+            "filters",
+            "group_by",
+            "facets"
+          ],
+          "properties": {
+            "available": {
+              "const": true
+            },
+            "intent": {
+              "const": "api.data"
+            },
+            "operation": {
+              "const": "list"
+            },
+            "parameter": {
+              "const": "relation_search"
+            },
+            "filter_combination": {
+              "const": "or_within_group_and_across_groups"
+            },
+            "scope": {
+              "const": "effective_relation_candidates"
+            },
+            "facet_count_scope": {
+              "const": "current_filtered_candidates"
+            },
+            "facets_result": {
+              "const": "relation_facets"
+            },
+            "group_result": {
+              "const": [
+                "group_summary",
+                "grouped_rows",
+                "group_paging"
+              ]
+            },
+            "stale": {
+              "const": "RELATION_SEARCH_CHANGED"
+            },
+            "draft_dependency": {
+              "const": "RELATION_DRAFT_CONTEXT_REQUIRED"
+            },
+            "source": {
+              "description": "The native form field occurrence used to resolve candidate or child context under current record authority.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "model",
+                "record_id",
+                "view_id",
+                "field",
+                "locator",
+                "entry"
+              ],
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "record_id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "view_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "field": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "locator": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "entry": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/$defs/relationOrigin/properties/source"
+                    }
+                  ]
+                }
+              }
+            },
+            "view_id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "view_token": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "filters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "label",
+                  "available"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "combination_group": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reason_code": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "periods": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "label"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    }
+                  },
+                  "default_periods": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "group_by": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "label",
+                  "field"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "field": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "facets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "label",
+                  "available",
+                  "field",
+                  "count",
+                  "select",
+                  "limit"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "field": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "count": {
+                    "type": "boolean"
+                  },
+                  "select": {
+                    "enum": [
+                      "one",
+                      "multi"
+                    ]
+                  },
+                  "reason_code": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "available",
+            "reason_code"
+          ],
+          "properties": {
+            "available": {
+              "const": false
+            },
+            "reason_code": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source": {
+              "$ref": "#/$defs/relationSearchExecution/oneOf/0/properties/source"
+            }
+          }
+        }
+      ]
+    },
     "relationContext": {
       "description": "The native form field occurrence used to resolve candidate or child context under current record authority.",
       "type": "object",
@@ -3352,6 +3631,8 @@
           "properties": {
             "relationQuickCreate": {"$ref": "#/$defs/relationQuickCreate"},
             "relationContext": {"$ref": "#/$defs/relationContext"},
+            "relation_entry": {"type": "object", "properties": {"search_dialog": {"type": "object", "properties": {"execution": {"$ref": "#/$defs/relationSearchExecution"}}}}},
+            "relationEntry": {"type": "object", "properties": {"search_dialog": {"type": "object", "properties": {"execution": {"$ref": "#/$defs/relationSearchExecution"}}}}},
             "relation_origin": {
               "$ref": "#/$defs/relationOrigin"
             }
