@@ -318,8 +318,9 @@ import {
 } from './recordPersistence';
 import {
   buildRelationWriteCommands, equalRecordValue, relationMembershipPage, relationRowIds, relationTextEditColumns,
-  relationWriteColumns, relationWriteReadbackIds, type RelationWriteBinding, type RelationWriteCommands,
+  relationWriteColumns, relationWriteReadbackIds, type MembershipOperation, type RelationWriteBinding, type RelationWriteCommands,
 } from './relationPersistence';
+import { stageNativeRelation } from './relationNativeCommands';
 
 type Dict = Record<string, unknown>;
 
@@ -431,13 +432,14 @@ let recordReadGeneration = 0;
 let commandGeneration = 0;
 let onchangeGeneration = 0;
 let draftRowSequence = 0;
+let nativeRelationSequence = 0;
 let pageActive = false;
 const activeRecordDataKey = ref('');
 const runningActionId = ref('');
 const persistenceBaseline = ref<(MobilePersistenceBaseline & { endpoint: string; credential: string }) | null>(null);
 const persistenceRecovery = ref('');
 const originalRelationRows = shallowRef<Dict>({});
-const removedRelationIds = new Map<string, Set<number>>();
+const relationMembership = shallowRef(new Map<string, ReadonlyMap<number, MembershipOperation>>());
 const pendingFieldActions = new Map<string, { field: ContractWidget; triggerType: string }>();
 const relationLoadingKey = ref('');
 const relationErrorKey = ref('');
@@ -669,7 +671,7 @@ async function loadContract(loadRelationPages = true) {
   clearScheduledFieldAction();
   closeRelationEditor();
   originalRelationRows.value = {};
-  removedRelationIds.clear();
+  relationMembership.value = new Map();
   pendingFieldActions.clear();
   const baseUrl = normalizeBaseUrl(readStorage('sc_mobile_base_url'));
   const dbName = readStorage('sc_mobile_db');
@@ -772,8 +774,16 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
     const current = contract.value || nextContract;
     const currentData = asDict(current.dataContract);
     const result = readPrimaryRecordResult(plan, response.data, currentData.mainData, Number(offset ?? 0));
+    let defaultRelations: NativeRelationStage | null = null;
     if (plan.op !== 'list' && result.rows.length === 1) {
-      const baseline = captureRecordPersistence(plan.params, runtimePolicy, result.rows[0]);
+      let baseline = captureRecordPersistence(plan.params, runtimePolicy, result.rows[0]);
+      if (plan.op === 'default_get' && hasNativeRelationValues(baseline.row)) {
+        defaultRelations = await prepareNativeRelations(baseline.row, baseline, 'default', { endpoint, token }, isCurrent);
+        if (!defaultRelations || !isCurrent()) return;
+        baseline = { ...baseline, row: defaultRelations.values };
+        originalRelationRows.value = defaultRelations.original;
+        relationMembership.value = defaultRelations.membership;
+      }
       persistenceBaseline.value = { ...baseline, endpoint, credential: token };
       if (plan.op === 'read') persistenceRecovery.value = '';
       result.rows = [baseline.row];
@@ -785,7 +795,8 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
     if (plan.op === 'list') {
       syncRecordDataContractRows(current, plan.key, records.value, Number(plan.params.limit));
     } else {
-      contract.value = { ...current, dataContract: { ...currentData, mainData: result.rows[0] ?? {} } };
+      contract.value = { ...current, dataContract: { ...currentData, mainData: result.rows[0] ?? {},
+        ...(defaultRelations ? { relationRows: defaultRelations.rows } : {}) } };
     }
   } catch (err) {
     if (isCurrent()) dataError.value = normalizeError(err, '业务数据读取失败');
@@ -1078,12 +1089,12 @@ function collectGlobalStatus(status: Dict): Dict {
   return asDict(status.globalStatus);
 }
 
-function applyUnifiedPagePatchV2(patchRaw: unknown) {
+function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage) {
   const patch = asDict(patchRaw);
   const layoutPatch = asDict(patch.layoutPatch);
   const runtimePatch = asDict(patch.runtimePatch);
   const dataPatch = asDict(patch.dataPatch);
-  const mainData = asDict(dataPatch.mainData);
+  const mainData = native?.values ?? asDict(dataPatch.mainData);
   if (Object.keys(mainData).length && records.value.length) {
     records.value = records.value.map((record, index) => (index === 0 ? { ...record, ...mainData } : record));
   }
@@ -1101,7 +1112,7 @@ function applyUnifiedPagePatchV2(patchRaw: unknown) {
   const widgetPatchRows = asList(statusPatch.widgetStatus).map((item) => asDict(item));
   const buttonPatchRows = asList(statusPatch.buttonStatus).map((item) => asDict(item));
   const hasDataContractPatch = Boolean(
-    Object.keys(mainData).length
+    native?.fields.size || Object.keys(mainData).length
     || Object.keys(tableRowsPatch).length
     || Object.keys(relationRowsPatch).length
     || Object.keys(treeDataPatch).length
@@ -1119,13 +1130,24 @@ function applyUnifiedPagePatchV2(patchRaw: unknown) {
   const currentStatus = asDict(current.statusContract);
   const nextLayout = hasLayoutPatch ? { ...currentLayout, ...layoutPatch } : currentLayout;
   const replaceRows = isReplaceDataPatch(patch, dataPatch);
-  const cleanSnapshots = Object.fromEntries(Object.entries(relationSnapshots).filter(([key]) => !isRelationDraftDirty(key)));
-  const relationRows = mergeRowsByDataKey(asDict(currentData.relationRows), cleanSnapshots, replaceRows);
+  const cleanSnapshots = Object.fromEntries(Object.entries(relationSnapshots)
+    .filter(([key]) => !native?.keys.has(key) && !isRelationDraftDirty(key)));
+  const relationRows = mergeRowsByDataKey(native?.rows ?? asDict(currentData.relationRows), cleanSnapshots, replaceRows);
+  if (native) {
+    originalRelationRows.value = native.original;
+    relationMembership.value = native.membership;
+  }
   if (Object.keys(cleanSnapshots).length) {
     originalRelationRows.value = { ...originalRelationRows.value,
       ...Object.fromEntries(Object.keys(cleanSnapshots).map(key => [key, relationRows[key]])) };
   }
-  const patchedRelationRows = applyRelationRowReceipts(relationRows, lineReceipts, relationBlocks.value, rememberRelationRemoval);
+  const sidecar = Array.isArray(lineReceipts) && native ? lineReceipts.flatMap(item => {
+    const line = asDict(item);
+    if (typeof line.field !== 'string' || !native.fields.has(line.field)) return [line];
+    // Native commands own membership; the parallel carrier may only add values.
+    return line.row_state === 'remove' ? [] : [{ ...line, row_state: 'keep' }];
+  }) : lineReceipts;
+  const patchedRelationRows = applyRelationRowReceipts(relationRows, sidecar, relationBlocks.value, rememberRelationRemoval);
   const nextData = {
     ...currentData,
     mainData: { ...asDict(currentData.mainData), ...mainData },
@@ -1309,9 +1331,9 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
       const readModel = widget.relationEntry.can_read === true && widget.relationModel
         && (!entryModel || entryModel === widget.relationModel) ? widget.relationModel : '';
       const pageSize = typeof widget.relationEntry.page_size === 'number' ? widget.relationEntry.page_size : 0;
+      const canWrite = pageCanEdit && !widget.readonly && !widget.disabled && widget.fieldType === 'one2many' && Boolean(readModel);
       const editPolicy = resolveRelationEditPolicy(
-        pageCanEdit && !widget.readonly && !widget.disabled && widget.fieldType === 'one2many' && readModel
-          ? widget.subview : null, editFields,
+        canWrite ? widget.subview : null, editFields,
       );
       const patchFields = [...new Set([
         ...summaryFields, ...editFields, ...Object.keys(asDict(widget.subview.fields)),
@@ -1329,6 +1351,7 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
         canLoadMore: (Boolean(source) || relationIdsForNextPage(readBinding).length > 0) && !isRelationDraftDirty(dataKey),
         editFields,
         editPolicy,
+        canWrite,
         patchFields,
         rows: rows.map((row, index) => {
           const identity = relationRowIdentity(row);
@@ -1430,19 +1453,28 @@ function replaceRelationDraftRows(dataKey: string, rows: Dict[]) {
 }
 
 function isRelationDraftDirty(dataKey: string) {
-  return !equalRecordValue(originalRelationRows.value[dataKey] ?? [], currentRelationRows()[dataKey] ?? []);
+  return Boolean(relationMembership.value.get(dataKey)?.size)
+    || !equalRecordValue(originalRelationRows.value[dataKey] ?? [], currentRelationRows()[dataKey] ?? []);
 }
 
 function hasRelationDraftChanges() {
-  return [...new Set([...Object.keys(originalRelationRows.value), ...Object.keys(currentRelationRows())])].some(isRelationDraftDirty);
+  return [...new Set([...Object.keys(originalRelationRows.value), ...Object.keys(currentRelationRows()), ...relationMembership.value.keys()])]
+    .some(isRelationDraftDirty);
 }
 
 function rememberRelationRemoval(dataKey: string, row: Dict) {
   const { id } = relationRowIdentity(row);
   if (!id) return;
-  const removed = removedRelationIds.get(dataKey) ?? new Set<number>();
-  removed.add(id);
-  removedRelationIds.set(dataKey, removed);
+  const changes = new Map(relationMembership.value.get(dataKey));
+  if (changes.get(id) === 4) {
+    changes.delete(id);
+    originalRelationRows.value = { ...originalRelationRows.value,
+      [dataKey]: relationRowsAt(originalRelationRows.value[dataKey]).filter(item => relationRowIdentity(item).id !== id) };
+  } else {
+    // The native child view exposes can_unlink from its delete capability.
+    changes.set(id, 2);
+  }
+  relationMembership.value = new Map(relationMembership.value).set(dataKey, changes);
 }
 
 async function removeRelationRow(block: RelationBlock, row: RelationDisplayRow) {
@@ -1891,35 +1923,51 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
   const currentRecord = records.value[0];
   const relationDraft = dataContract.value.relationRows;
   const recordId = currentRecordId();
+  const baseline = persistenceBaseline.value;
   const generation = contractGeneration;
   const ticket = ++onchangeGeneration;
   const ownsDraft = () => {
     const current = resolveRuntimeEndpoint();
     return pageActive && generation === contractGeneration && ticket === onchangeGeneration
       && current?.endpoint === runtime.endpoint && current.token === runtime.token && recordId === currentRecordId()
-      && records.value[0] === currentRecord && dataContract.value.relationRows === relationDraft;
+      && records.value[0] === currentRecord && dataContract.value.relationRows === relationDraft
+      && persistenceBaseline.value === baseline;
   };
   const requestId = onchangeRequestId(action);
+  const viewId = asDict(asDict(dataContract.value.dataMeta).sourceContext).formViewId;
   try {
+    const values = { ...currentRecord };
+    if (baseline && hasRelationDraftChanges()) {
+      const changes = buildRelationWriteCommands({
+        original: originalRelationRows.value, draft: currentRelationRows(), parent: baseline.row,
+        creating: baseline.operation === 'create', bindings: relationBlocks.value,
+        membership: relationMembership.value, mode: 'onchange',
+      });
+      for (const [name, commands] of Object.entries(changes)) {
+        const ids = relationRowIds(baseline.row[name]) ?? [];
+        values[name] = [[6, 0, ids], ...commands];
+      }
+    }
     const response = await requestIntent(runtime.endpoint, runtime.token, {
       intent: 'api.onchange',
       params: {
+        ...baseline?.scope,
         action_id: action.actionId,
         source_widget_id: action.sourceWidgetId,
         trigger_type: action.triggerType,
         model: modelName.value,
         res_id: recordId || undefined,
-        values: { ...currentRecord },
+        ...(typeof viewId === 'number' && Number.isSafeInteger(viewId) && viewId > 0 ? { view_id: viewId } : {}),
+        values,
         changed_fields: [field.fieldCode],
         include_v2_patch: true,
         contract_version: contractVersion.value,
         request_id: requestId,
-        context: contractTraceContext(contract.value),
+        context: { ...asDict(baseline?.scope.context), ...contractTraceContext(contract.value) },
         ...contractTraceParams(contract.value),
       },
     });
-    if (!ownsDraft()) return;
-    applyOnchangeDataPatch(response);
+    if (!ownsDraft() || !await applyOnchangeDataPatch(response, baseline, runtime, ownsDraft)) return;
     if (pendingFieldActions.get(key) === task) pendingFieldActions.delete(key);
     showActionResponseFeedback(response);
     if (normalizeRefreshMode(action.refreshMode) === 'full' || needsFullContractRefresh(actionRefreshTargets(action))) {
@@ -1945,10 +1993,81 @@ function resolveFieldAction(field: ContractWidget, triggerType: string): Contrac
   return actions.value.find((action) => action.triggerType === triggerType && candidates.includes(action.sourceWidgetId)) || null;
 }
 
-function applyOnchangeDataPatch(response: Dict) {
+type NativeRelationStage = {
+  values: Dict; rows: Dict; original: Dict; keys: Set<string>; fields: Set<string>;
+  membership: Map<string, ReadonlyMap<number, MembershipOperation>>;
+};
+
+function hasNativeRelationValues(values: Dict) {
+  return widgets.value.some(widget => widget.fieldType === 'one2many'
+    && Object.prototype.hasOwnProperty.call(values, widget.fieldCode));
+}
+
+async function prepareNativeRelations(
+  values: Dict, baseline: MobilePersistenceBaseline, mode: 'default' | 'onchange',
+  runtime: { endpoint: string; token: string }, ownsRead: () => boolean,
+): Promise<NativeRelationStage | null> {
+  const byField = new Set(widgets.value.filter(widget => widget.fieldType === 'one2many').map(widget => widget.fieldCode));
+  const currentRows = currentRelationRows();
+  const originals = originalRelationRows.value;
+  const membership = relationMembership.value;
+  const bindings = relationBlocks.value;
+  const batch = ++nativeRelationSequence;
+  const plans = await Promise.all(Object.entries(values).filter(([name]) => byField.has(name)).map(async ([name, value]) => {
+    const matches = bindings.filter(binding => binding.fieldCode === name);
+    const binding = matches[0];
+    if (!binding && mode === 'default') return null;
+    if (matches.length !== 1 || !binding || bindings.filter(item => item.dataKey === binding.dataKey).length !== 1) {
+      throw new Error('生效表单缺少唯一的明细联动声明。');
+    }
+    const key = binding.dataKey;
+    const parentIds = mode === 'default' ? [] : relationRowIds(baseline.row[name]);
+    if (!parentIds) throw new Error('明细联动缺少父记录成员基线。');
+    const input = {
+      mode, value, parentIds, fields: binding.patchFields, virtualPrefix: `mobile-native-${batch}`,
+      draft: mode === 'default' ? [] : currentRows[key], original: mode === 'default' ? [] : originals[key],
+      membership: mode === 'default' ? undefined : membership.get(key),
+    };
+    let staged = stageNativeRelation(input);
+    if (staged.readIds.length) {
+      const hydrated = await readOwnedRelationRows(binding, staged.readIds, baseline.scope, runtime);
+      if (!ownsRead()) return null;
+      staged = stageNativeRelation({ ...input, hydrated });
+      if (staged.readIds.length) throw new Error('明细联动读回尚未完成。');
+    }
+    return { name, key, staged };
+  }));
+  if (!ownsRead()) return null;
+  const accepted = plans.filter(plan => plan !== null);
+  const fields = new Set(accepted.map(plan => plan.name));
+  return {
+    values: Object.fromEntries(Object.entries(values).flatMap(([name, value]) =>
+      !fields.has(name) ? [[name, value]] : mode === 'default' ? [[name, []]] : [])),
+    rows: { ...currentRows, ...Object.fromEntries(accepted.map(({ key, staged }) => [key, staged.rows])) },
+    original: { ...originals, ...Object.fromEntries(accepted.map(({ key, staged }) => [key, staged.original])) },
+    membership: new Map([...membership, ...accepted.map(({ key, staged }) => [key, staged.membership] as const)]),
+    keys: new Set(accepted.map(plan => plan.key)),
+    fields,
+  };
+}
+
+async function applyOnchangeDataPatch(
+  response: Dict, baseline: MobilePersistenceBaseline | null, runtime: { endpoint: string; token: string },
+  ownsDraft: () => boolean,
+) {
   const { patch, domainsOnly } = resolveOnchangePagePatch(response);
-  applyUnifiedPagePatchV2(patch);
+  const values = asDict(asDict(patch.dataPatch).mainData);
+  let native: NativeRelationStage | undefined;
+  if (hasNativeRelationValues(values)) {
+    if (!baseline) throw new Error('当前表单缺少联动明细的读取基线。');
+    const result = await prepareNativeRelations(values, baseline, 'onchange', runtime, ownsDraft);
+    if (!result) return false;
+    native = result;
+  }
+  if (!ownsDraft()) return false;
+  applyUnifiedPagePatchV2(patch, native);
   applyOnchangeModifiersPatch(asDict(response.data).modifiers_patch, domainsOnly);
+  return true;
 }
 
 function applyOnchangeModifiersPatch(raw: unknown, domainsOnly: boolean) {
@@ -2163,7 +2282,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     const previousRelationRows = originalRelationRows.value;
     const relationCommands = buildRelationWriteCommands({
       original: previousRelationRows, draft: currentRelationRows(), parent: baseline.row, creating: operation === 'create',
-      bindings, removals: removedRelationIds,
+      bindings, membership: relationMembership.value,
     });
     const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands);
     if (!params) {
@@ -2261,13 +2380,15 @@ function retireWrittenRelationDrafts(bindings: readonly RelationBlock[], fields:
   const data = asDict(current.dataContract);
   const rows = { ...asDict(data.relationRows) };
   const original = { ...originalRelationRows.value };
+  const membership = new Map(relationMembership.value);
   for (const binding of bindings) {
     if (!fields.includes(binding.fieldCode)) continue;
     delete rows[binding.dataKey];
     delete original[binding.dataKey];
-    removedRelationIds.delete(binding.dataKey);
+    membership.delete(binding.dataKey);
   }
   originalRelationRows.value = original;
+  relationMembership.value = membership;
   contract.value = { ...current, dataContract: { ...data, relationRows: rows } };
 }
 

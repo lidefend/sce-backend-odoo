@@ -2,11 +2,14 @@ import { asDict } from './primaryRecordSource';
 import { isRelationValueField, relationRowIdentity, relationRowsAt } from './relationRowPatch';
 
 type Dict = Record<string, unknown>;
-type Command = [0, 0, Dict] | [1, number, Dict] | [2, number];
+type Command = [0, number | string, Dict] | [1, number, Dict] | [2 | 3 | 4, number];
 export type RelationWriteCommands = Record<string, Command[]>;
+export type MembershipOperation = 2 | 3 | 4;
+export type RelationMembershipEdits = ReadonlyMap<string, ReadonlyMap<number, MembershipOperation>>;
 export type RelationWriteColumn = { name: string; type: string; label: string };
 export type RelationWriteBinding = {
   fieldCode: string; dataKey: string; fieldType: string;
+  canWrite: boolean;
   editPolicy: { create: boolean; edit: boolean; remove: boolean };
   writeColumns: RelationWriteColumn[];
 };
@@ -100,26 +103,42 @@ function indexRows(input: unknown, owned: ReadonlySet<number>, original: boolean
 
 export function buildRelationWriteCommands(params: {
   original: Dict; draft: Dict; parent: Dict; creating: boolean; bindings: readonly RelationWriteBinding[];
-  removals: ReadonlyMap<string, ReadonlySet<number>>;
+  membership: RelationMembershipEdits; mode?: 'onchange';
 }): RelationWriteCommands {
   const result: RelationWriteCommands = {};
-  const keys = new Set([...Object.keys(params.original), ...Object.keys(params.draft)]);
+  const keys = new Set([...Object.keys(params.original), ...Object.keys(params.draft), ...params.membership.keys()]);
   for (const key of keys) {
-    if (equalRecordValue(params.original[key] ?? [], params.draft[key] ?? [])) continue;
+    const membership = params.membership.get(key);
+    if (!membership?.size && equalRecordValue(params.original[key] ?? [], params.draft[key] ?? [])) continue;
     const matches = params.bindings.filter(item => item.dataKey === key);
     const binding = matches[0];
     if (matches.length !== 1 || !binding || !isRelationValueField(binding.fieldCode) || binding.fieldType !== 'one2many'
       || params.bindings.filter(item => item.fieldCode === binding.fieldCode).length !== 1) {
       throw new Error('当前明细缺少唯一的一对多写入声明。');
     }
+    if (!binding.canWrite) throw new Error('当前契约未授权写入该明细集合。');
     const ids = relationRowIds(params.parent[binding.fieldCode]);
     if (!ids && (!params.creating || params.parent[binding.fieldCode] !== undefined)) {
       throw new Error('父记录缺少明细成员基线，请重新加载后保存。');
     }
     const owned = new Set(params.creating ? [] : ids ?? []);
-    const original = indexRows(params.original[key], owned, true);
-    const draft = indexRows(params.draft[key], owned, false);
+    const allowed = new Set(owned);
+    for (const [id, change] of membership ?? []) {
+      if (change === 4) {
+        if (owned.has(id)) throw new Error('明细链接重复。');
+        allowed.add(id);
+      } else if (!owned.has(id) || !binding.editPolicy.remove) {
+        throw new Error('当前明细缺少明确移除操作或移除授权。');
+      }
+    }
+    const original = indexRows(params.original[key], allowed, true);
+    const draft = indexRows(params.draft[key], allowed, false);
     const commands: Command[] = [];
+    for (const [id, change] of membership ?? []) {
+      if (change === 4 && (!original.has(id) || !draft.has(id))) throw new Error('新增关联缺少可核对的行基线。');
+      if (change !== 4 && draft.has(id)) throw new Error('已移除的明细仍出现在当前草稿。');
+      commands.push([change, id]);
+    }
     for (const [identity, row] of draft) {
       const old = original.get(identity);
       if (typeof identity === 'number' && (!old || relationRowIdentity(old).key !== relationRowIdentity(row).key)) {
@@ -140,17 +159,15 @@ export function buildRelationWriteCommands(params: {
         if (!binding.editPolicy.edit) throw new Error('当前契约未授权编辑该明细。');
         commands.push([1, identity, values]);
       } else {
-        if (!binding.editPolicy.create || !Object.keys(values).length) throw new Error('当前明细缺少新增授权或可保存字段。');
-        commands.push([0, 0, values]);
+        if (!binding.editPolicy.create) throw new Error('当前契约未授权新增明细。');
+        commands.push([0, params.mode === 'onchange' ? identity : 0, values]);
       }
     }
     for (const identity of original.keys()) {
       if (draft.has(identity)) continue;
-      if (typeof identity !== 'number' || !params.removals.get(key)?.has(identity) || !binding.editPolicy.remove) {
+      if (typeof identity !== 'number' || !membership?.has(identity) || membership.get(identity) === 4 || !binding.editPolicy.remove) {
         throw new Error('当前明细缺少明确移除操作或移除授权。');
       }
-      // Native one2many view can_unlink comes from the tree delete capability.
-      commands.push([2, identity]);
     }
     if (commands.length) result[binding.fieldCode] = commands;
   }
@@ -166,9 +183,10 @@ export function relationWriteReadbackIds(
   const oldIds = new Set(previous);
   const nextIds = new Set(next);
   const loadedIds = new Set(relationRowsAt(previousRows).map(row => relationRowIdentity(row).id));
-  const created = next.filter(id => !oldIds.has(id));
+  const linked = new Set(commands.filter(command => command[0] === 4).map(command => command[1]));
+  const created = next.filter(id => !oldIds.has(id) && !linked.has(id));
   if (created.length < commands.filter(command => command[0] === 0).length
-    || commands.some(([op, id]) => (op === 1 && !nextIds.has(id)) || (op === 2 && nextIds.has(id)))) {
+    || commands.some(([op, id]) => ((op === 1 || op === 4) && !nextIds.has(id)) || ((op === 2 || op === 3) && nextIds.has(id)))) {
     throw new Error('保存回执的明细成员与已提交操作不一致。');
   }
   return next.filter(id => loadedIds.has(id) || !oldIds.has(id));

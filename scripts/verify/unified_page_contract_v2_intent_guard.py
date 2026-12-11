@@ -117,7 +117,7 @@ def main() -> int:
             _fail(errors, f"mobile terminal renderer must preserve v2 row patch merge semantics token: {token}")
     # Runtime row identity and patch precedence are exercised by
     # verify.frontend.mobile_relation_row_patch.unit. Check the page wiring here.
-    for token in ("from './relationRowPatch'", "line_patches: lineReceipts", "applyRelationRowReceipts(", "lineReceipts, relationBlocks.value"):
+    for token in ("from './relationRowPatch'", "line_patches: lineReceipts", "applyRelationRowReceipts(", "sidecar, relationBlocks.value"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must apply v2 relation line_patches token: {token}")
     for token in ("removeRelationRow", "confirmRelationRowRemove", "relation-block__remove", 'v-if="row.canRemove"', "captureRelationDraft(block, 'remove', row)", "!await confirmRelationRowRemove(block) || !ownsDraft()", "replaceRelationDraftRows(block.dataKey, relationRowsAt", "rememberRelationRemoval(block.dataKey, row.raw)"):
@@ -218,7 +218,9 @@ def main() -> int:
     for token in ("applyOnchangeModifiersPatch(asDict(response.data).modifiers_patch, domainsOnly)", "Object.entries(asDict(raw))", "widgetId: `field.${fieldCode}`", "status.readonly = Boolean(row.readonly)", "status.required = Boolean(row.required)", "status.visible = !row.invisible", "applyUnifiedPagePatchV2({ statusPatch: { widgetStatus: rows } })"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must fallback onchange modifiers_patch token: {token}")
-    for token in ("resolveOnchangePagePatch(response)", "if (!ownsDraft()) return;\n    applyOnchangeDataPatch(response);", "applyUnifiedPagePatchV2(patch)"):
+    for token in ("resolveOnchangePagePatch(response)", "!await applyOnchangeDataPatch(response, baseline, runtime, ownsDraft)",
+                  "if (!ownsDraft()) return false;\n  applyUnifiedPagePatchV2(patch, native)",
+                  "prepareNativeRelations(values, baseline, 'onchange', runtime, ownsDraft)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must fallback onchange line_patches token: {token}")
     for token in ("applyResponseUnifiedPagePatch(response)", "readUnifiedPagePatch(response)", "applyUnifiedPagePatchV2(patch)", "await applyActionEffect(asDict(asDict(response.data).effect)", "if (mode === 'none') return;"):
