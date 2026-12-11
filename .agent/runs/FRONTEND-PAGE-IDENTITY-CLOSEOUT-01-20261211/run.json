@@ -56,6 +56,8 @@
     "frontend/packages/schema/src/submissionReadinessWire.ts",
     "frontend/apps/mobile/src/pages/contract/rowNavigation.ts",
     "frontend/packages/schema/src/recordEntryWire.ts",
+    "frontend/apps/web/src/app/routeQuery.ts",
+    "frontend/apps/web/scripts/record_entry_contract_test.ts",
     "frontend/apps/web/src/app/runtime/recordEntryContract.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts",
     "frontend/apps/mobile/src/pages/contract/intentFailure.ts",
