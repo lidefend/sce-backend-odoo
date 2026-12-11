@@ -572,6 +572,35 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
                 self.assertEqual(result["error"]["code"], 400)
                 self.assertEqual(result["error"]["message"], f"{field} 无效")
 
+    def test_group_paging_reaches_its_partial_last_page(self):
+        model = types.SimpleNamespace(_name="x.model", _fields={})
+        group = {"domain": [("kind", "=", "active")], "field": "kind", "value": "active"}
+        key = self.handler._build_group_key("kind", "active")
+
+        for count, requested, applied, expected in (
+            (5, 0, 0, [1, 2, 3]),
+            (5, 3, 3, [4, 5]),
+            (5, 6, 3, [4, 5]),
+            (6, 3, 3, [4, 5, 6]),
+            (0, 3, 0, []),
+        ):
+            with self.subTest(count=count, requested=requested):
+                rows = [{"id": record_id} for record_id in range(1, count + 1)]
+
+                def read(_model, _domain, _fields, _order, limit, offset):
+                    return rows[offset:offset + limit], None, False
+
+                with patch.object(self.handler, "_search_read_with_order", side_effect=read):
+                    page, = self.handler._build_grouped_rows(
+                        model, [], "kind", ["id"], group_page_size=3,
+                        group_page_offsets={key: requested}, group_summary=[{**group, "count": count}],
+                    )
+                self.assertEqual([row["id"] for row in page["sample_rows"]], expected)
+                self.assertEqual(page["page_applied_offset"], applied)
+                self.assertEqual(page["page_max_offset"], 3 if count > 3 else 0)
+                self.assertEqual(page["page_clamped"], requested != applied)
+                self.assertEqual(page["page_has_next"], applied + 3 < count)
+
     def test_invalid_group_page_offsets_returns_bad_request(self):
         cases = [
             {"group:1": "bad"},
@@ -1784,6 +1813,33 @@ class TestRelationQuickCreate(unittest.TestCase):
         self.quick.project_quick_create(contract, **kwargs)
         self.assertEqual(info["relationQuickCreate"]["source"], self.source)
 
+        self.assertEqual(info["relationDraftPolicy"]["quick_create"]["dependency_status"], "saved_parent")
+
+        draft = MagicMock(_name="x.parent", _fields=parent._fields)
+        draft.__bool__.return_value = False
+        draft.env.context = {}
+        draft.env.__getitem__.return_value = target
+        draft.fields_get.return_value = {}
+        global_state = contract["statusContract"]["globalStatus"]["effectiveRecordCapabilities"]
+        global_state["create"] = True
+        self.quick.project_quick_create(contract, **{**kwargs, "parent": draft})
+        self.assertEqual(info["relationDraftPolicy"]["quick_create"]["dependency_status"], "independent")
+        info["relation_entry"]["default_from_fields"] = {"team": "team_id"}
+        self.quick.project_quick_create(contract, **{**kwargs, "parent": draft})
+        self.assertEqual(info["relationDraftPolicy"]["quick_create"], {
+            "parent_field_authority": "saved_record", "accepts_draft_values": False,
+            "dependency_status": "requires_saved_parent",
+            "dependency_required_code": "RELATION_DRAFT_CONTEXT_REQUIRED",
+        })
+        self.params.update(source=info["relationQuickCreate"]["source"], vals={"team_id": 12})
+        with patch.object(self.quick, "_load_occurrence", return_value=(draft, node, info, info["relationQuickCreate"])):
+            result = self.handler.handle(**self.params)
+        self.assertEqual(result["error"]["code"], 422)
+        self.assertEqual(result["error"]["reason_code"], "RELATION_DRAFT_CONTEXT_REQUIRED")
+        self.assertEqual(self.events, ["begin", "rollback"])
+        self.handler._op_create.assert_not_called()
+
+
 class TestNativeRelationSearch(unittest.TestCase):
     def setUp(self):
         self.module = _load_handler()
@@ -1932,6 +1988,28 @@ class TestNativeRelationSearch(unittest.TestCase):
             native.set("context", "{'search_mode': 'supplier'}")
             with self.assertRaisesRegex(self.search.RelationSearchError, "RELATION_SEARCH_CHANGED"):
                 self.search.prepare_relation_search(handler, "x.target", params, {}, {})
+
+    def test_search_declares_a_native_domain_that_needs_a_saved_parent(self):
+        target = self.target
+        parent = MagicMock(_name="x.parent", _fields={
+            "target_id": Mock(comodel_name="x.target"),
+            "company_id": Mock(type="many2one"),
+        })
+        parent.__bool__.return_value = False
+        parent.env.context = {}
+        parent.env.uid = 6
+        parent.env.__getitem__.return_value = target
+        parent.with_context.return_value = parent
+        source = {"model": "x.parent", "field": "target_id", "record_id": 0, "view_id": 4, "locator": "/form[1]/field[1]"}
+        info = {"relationContext": source, "relation_entry": {"can_read": True, "model": "x.target", "search_dialog": {}}}
+        node = {"type": "field", "fieldInfo": info, "attributes": {"domain": "[('company_id', '=', company_id)]"}}
+        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [node]},
+                    "statusContract": {"globalStatus": {"effectiveRecordCapabilities": {"create": True}}}}
+        self.assertTrue(self.search.project_relation_search(contract, parent, action_id=0, menu_id=0, published_entries=[]))
+        spec = info["relation_entry"]["search_dialog"]["execution"]
+        self.assertFalse(spec["available"])
+        self.assertEqual(spec["reason_code"], "RELATION_DRAFT_CONTEXT_REQUIRED")
+        target.get_view.assert_not_called()
 
     def test_native_date_period_and_year_intersect(self):
         from datetime import date

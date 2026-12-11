@@ -502,6 +502,27 @@
         }
       ]
     },
+    "relationDraftPolicy": {
+      "description": "Parent field dependencies for native relation operations are resolved from a saved parent. A new form may use an independent operation.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "candidate_query": {"$ref": "#/$defs/relationParentDependency"},
+        "quick_create": {"$ref": "#/$defs/relationParentDependency"}
+      }
+    },
+    "relationParentDependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parent_field_authority", "accepts_draft_values", "dependency_status", "dependency_required_code"],
+      "properties": {
+        "parent_field_authority": {"const": "saved_record"},
+        "accepts_draft_values": {"const": false},
+        "dependency_status": {"enum": ["saved_parent", "independent", "requires_saved_parent", "unresolved"]},
+        "dependency_required_code": {"const": "RELATION_DRAFT_CONTEXT_REQUIRED"}
+      }
+    },
     "relationContext": {
       "description": "The native form field occurrence used to resolve candidate or child context under current record authority.",
       "type": "object",
@@ -3631,6 +3652,7 @@
           "properties": {
             "relationQuickCreate": {"$ref": "#/$defs/relationQuickCreate"},
             "relationContext": {"$ref": "#/$defs/relationContext"},
+            "relationDraftPolicy": {"$ref": "#/$defs/relationDraftPolicy"},
             "relation_entry": {"type": "object", "properties": {"search_dialog": {"type": "object", "properties": {"execution": {"$ref": "#/$defs/relationSearchExecution"}}}}},
             "relationEntry": {"type": "object", "properties": {"search_dialog": {"type": "object", "properties": {"execution": {"$ref": "#/$defs/relationSearchExecution"}}}}},
             "relation_origin": {

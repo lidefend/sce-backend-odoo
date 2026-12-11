@@ -15,6 +15,7 @@ class NativeRelationDraftContextRequired(NativeRelationContextError):
 
 
 RELATION_TYPES = {"many2one", "one2many", "many2many"}
+RELATION_DRAFT_CONTEXT_REQUIRED = "RELATION_DRAFT_CONTEXT_REQUIRED"
 SCOPE_KEYS = {
     "allowed_company_ids", "company_id", "current_company_id", "force_company", "default_company_id",
     "current_project_id", "selected_project_id", "project_id", "project_context", "default_project_id",
@@ -117,6 +118,30 @@ def occurrence_context(root, name, locator=None):
     return matches.pop()
 
 
+def declare_parent_dependency(info, operation, status):
+    info.setdefault("relationDraftPolicy", {})[operation] = {
+        "parent_field_authority": "saved_record",
+        "accepts_draft_values": False,
+        "dependency_status": status,
+        "dependency_required_code": RELATION_DRAFT_CONTEXT_REQUIRED,
+    }
+
+
+def candidate_dependency_status(raw, model, record_id, context, uid, fields):
+    if record_id:
+        return "saved_parent"
+    if not raw:
+        return "independent"
+    namespace = context_namespace(model, 0, context, {}, uid, fields=fields)
+    expression = compile_native_context(raw, namespace)
+    if (expression.get("tree") or {}).get("kind") != "mapping":
+        return "unresolved"
+    missing = set(expression["dependencies"]) - namespace.keys()
+    if not missing <= fields:
+        return "unresolved"
+    return "requires_saved_parent" if missing else "independent"
+
+
 def record_context(parent, record_id, raw, values=None):
     if raw == "{}":
         return {}
@@ -184,8 +209,7 @@ def resolve_candidate_context(env, source, target_model, params, context, in_sco
     return record_context(parent, source["record_id"], node.get("context") or "{}")
 
 
-def resolve_candidate_domain(parent, field_name, node):
-    raw = node.get("domain")
+def resolve_candidate_domain(parent, field_name, raw):
     if not raw:
         raw = parent.fields_get([field_name], attributes=["domain"]).get(field_name, {}).get("domain")
     if isinstance(raw, str):

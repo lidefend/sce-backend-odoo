@@ -346,6 +346,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'form_onchange_authorization': 'matched',
             'account_chart_acceptance_identity': 'matched',
             'relation_search_controls': 'matched',
+            'relation_delivery_boundaries': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -992,6 +993,20 @@ class TestScenarioDirectInitialization(TransactionCase):
             'read': contract['statusContract']['globalStatus'].get('effectiveRecordCapabilities'),
             'scene_target': (contract.get('sceneEnvelope') or {}).get('nativeTarget'),
         })
+        from odoo.addons.smart_core.core.unified_page_contract_v2_client import trim_unified_page_contract_v2
+        compact = trim_unified_page_contract_v2(
+            contract, client_type='harmony_h5', delivery_profile='mobile_compact',
+        )
+        nodes = list(compact['layoutContract']['containerTree'])
+        delivered_ids = set()
+        widget_owners = set()
+        while nodes:
+            delivered = nodes.pop()
+            delivered_ids.add(delivered['containerId'])
+            widget_owners.update(widget['ownerContainerId'] for widget in delivered.get('widgetList', []))
+            nodes.extend(delivered.get('children') or [])
+        self.assertGreater(compact['meta']['deliveryTrim']['omitted']['containers'], 0)
+        self.assertLessEqual(widget_owners, delivered_ids)
         for node in occurrences:
             origin = node['fieldInfo']['relation_origin']
             self.assertEqual(origin['source'], {
@@ -1087,6 +1102,30 @@ class TestScenarioDirectInitialization(TransactionCase):
         }}})
         self.assertIsInstance(both, tuple, both)
         self.assertEqual({row['id'] for row in both[0]['records']}, {partner.id, other.id})
+        people_rows = partner | self.env['res.partner'].create([
+            {'name': f'Relation origin tail {index}', 'customer_rank': 1}
+            for index in range(4)
+        ])
+        grouped_query = {
+            **relation_query, 'domain': [('id', 'in', people_rows.ids)],
+            'relation_search': search, 'group_page_size': 3,
+        }
+        first = handler.run(payload={'params': grouped_query})
+        self.assertIsInstance(first, tuple, first)
+        first_group, = first[0]['grouped_rows']
+        self.assertEqual(first_group['total_count'], 5)
+        self.assertTrue(first_group['page_has_next'])
+        tail = handler.run(payload={'params': {
+            **grouped_query, 'group_page_offsets': {first_group['group_key']: 3},
+        }})
+        self.assertIsInstance(tail, tuple, tail)
+        tail_group, = tail[0]['grouped_rows']
+        self.assertEqual((tail_group['page_applied_offset'], tail_group['sample_count']), (3, 2))
+        self.assertFalse(tail_group['page_has_next'])
+        self.assertEqual(
+            {row['id'] for row in (*first_group['sample_rows'], *tail_group['sample_rows'])},
+            set(people_rows.ids),
+        )
         stale = handler.run(payload={'params': {**relation_query, 'relation_search': {
             **search, 'view_token': 'discarded',
         }}})
@@ -1120,6 +1159,17 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(occurrence_context(root, 'line_ids', line_source['locator']),
                          "{'default_contract_id': contract_id}")
         self.assertEqual(line_info['context'], {'default_contract_id': False})
+        self.assertEqual(line_info['relationDraftPolicy']['candidate_query'], {
+            'parent_field_authority': 'saved_record', 'accepts_draft_values': False,
+            'dependency_status': 'requires_saved_parent',
+            'dependency_required_code': 'RELATION_DRAFT_CONTEXT_REQUIRED',
+        })
+        line_result = ApiDataHandler(self.env).run(payload={'params': {
+            'op': 'list', 'model': income_model._fields['line_ids'].comodel_name,
+            'relation_context': line_source, 'fields': ['id'],
+        }})
+        self.assertEqual(line_result['error']['code'], 422)
+        self.assertEqual(line_result['error']['reason_code'], 'RELATION_DRAFT_CONTEXT_REQUIRED')
 
 
 

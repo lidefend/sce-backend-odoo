@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "RELATION-DRAFT-AND-TAIL-20261211",
+    "status": "active",
+    "title": "Correct relation delivery and declare the saved-parent boundary",
+    "formal_product_layer": "P0",
+    "layer_target": "P0 native relation query, paging and source projection",
+    "module": [
+      "smart_core",
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Return partial final group pages, preserve mobile native field ownership, and declare when relation queries and quick creation need a saved parent.",
+    "why_here": "The platform owns group paging semantics and native relation source authority.",
+    "why_not_elsewhere": [
+      "Odoo installed native views define relation dependencies and the frontend consumes their declaration."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/core/unified_page_contract_v2_client.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "addons/smart_core/core/native_relation_context.py",
+        "addons/smart_core/core/native_relation_search.py",
+        "addons/smart_core/core/relation_quick_create.py",
+        "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "product_behavior": "Return partial final group pages, preserve mobile native field ownership, and declare when relation queries and quick creation need a saved parent."
+    },
+    "exclusions": [
+      "Frontend edits",
+      "Additional ORM selectors",
+      "Deployment and persistent data writes"
+    ],
+    "run": ".agent/runs/RELATION-DRAFT-AND-TAIL-20261211/run.json"
+  }
+}

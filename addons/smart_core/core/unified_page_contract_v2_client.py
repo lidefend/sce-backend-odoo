@@ -173,20 +173,45 @@ def _trim_container(row: dict[str, Any], client_type: str, *, budget: dict[str, 
     # one deepcopy.  Copying every container and widget again here duplicated the
     # entire tree (measured at about 40 ms on a full-profile record form) while
     # adding no isolation: this function receives rows owned by that copy.
-    out = row
-    out["children"] = [_trim_container(child, client_type, budget=budget) for child in _list(out.get("children")) if isinstance(child, dict)]
-    out["children"] = [child for child in out["children"] if child]
-    widgets = []
-    for widget in _list(out.get("widgetList")):
-        if not isinstance(widget, dict):
-            continue
-        if budget is not None:
-            if int(budget.get("widgets") or 0) <= 0:
-                continue
-            budget["widgets"] = int(budget.get("widgets") or 0) - 1
-        widgets.append(_trim_widget(widget))
-    out["widgetList"] = widgets
-    return out
+    children = [child for child in _list(row.get("children")) if isinstance(child, dict)]
+    widgets = [widget for widget in _list(row.get("widgetList")) if isinstance(widget, dict)]
+    row["children"] = [
+        child for child in (_trim_container(child, client_type, budget=budget) for child in children) if child
+    ]
+    if budget is not None:
+        # A widget needs its declared owner. A native relation field also needs
+        # its widget, while a scalar node can still supply feedback content.
+        owners = {
+            _text(child.get("containerId")): _text(child.get("widgetId"))
+            for child in children
+            if _text(child.get("containerType") or child.get("type")).lower() == "field"
+        }
+        children_by_id = {_text(child.get("containerId")): child for child in row["children"]}
+        paired_relation_ids = set()
+        eligible_widgets = []
+        for widget in widgets:
+            owner_id = _text(widget.get("ownerContainerId"))
+            if owner_id and owners.get(owner_id) == _text(widget.get("widgetId")):
+                child = children_by_id.get(owner_id)
+                if child is None:
+                    continue
+                if _dict(child.get("fieldInfo")).get("relationContext"):
+                    paired_relation_ids.add(owner_id)
+            eligible_widgets.append(widget)
+        widgets = eligible_widgets[:budget["widgets"]]
+        budget["widgets"] -= len(widgets)
+        delivered_ids = {_text(widget.get("ownerContainerId")) for widget in widgets}
+        omitted_ids = paired_relation_ids - delivered_ids
+        for owner_id in omitted_ids:
+            if owner_id in children_by_id:
+                removed = children_by_id.pop(owner_id)
+                budget["containers"] += _count_containers([removed])
+                budget["widgets"] += _count_widgets([removed])
+        row["children"] = [
+            child for child in row["children"] if _text(child.get("containerId")) not in omitted_ids
+        ]
+    row["widgetList"] = [_trim_widget(widget) for widget in widgets]
+    return row
 
 
 def _trim_widget(row: dict[str, Any]) -> dict[str, Any]:

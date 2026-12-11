@@ -596,6 +596,49 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(contract, before)
         self.assertLessEqual(len(trimmed["layoutContract"]["containerTree"]), 4)
 
+    def test_compact_trims_native_relation_field_and_widget_together(self):
+        field = {
+            "containerId": "native-partner", "type": "field", "widgetId": "field.partner_id",
+            "fieldInfo": {
+                "relationContext": {
+                    "model": "project.project", "field": "partner_id", "record_id": 7,
+                    "view_id": 19, "locator": "/form[1]/field[1]",
+                },
+            },
+        }
+        widget = {"widgetId": "field.partner_id", "ownerContainerId": "native-partner"}
+        independent = {"widgetId": "display.summary", "ownerContainerId": "root"}
+        contract = {
+            "layoutContract": {"containerTree": [{
+                "containerId": "root",
+                "children": [
+                    *[{"containerId": f"group-{index}", "type": "group"} for index in range(5)],
+                    field,
+                ],
+                "widgetList": [independent, widget],
+            }]},
+            "statusContract": {"widgetStatus": [{"widgetId": widget["widgetId"], "visible": True}]},
+        }
+        for container_limit, widget_limit, expected in ((6, 2, False), (7, 1, False), (7, 2, True)):
+            with self.subTest(containers=container_limit, widgets=widget_limit):
+                trimmed = client.trim_unified_page_contract_v2(
+                    contract, client_type="harmony_h5", delivery_profile="mobile_compact",
+                    max_containers=container_limit, max_widgets=widget_limit,
+                )
+                root, = trimmed["layoutContract"]["containerTree"]
+                self.assertIn(independent, root["widgetList"])
+                self.assertEqual(widget in root["widgetList"], expected)
+                self.assertEqual(field["containerId"] in [child["containerId"] for child in root["children"]], expected)
+                self.assertEqual(len(trimmed["statusContract"]["widgetStatus"]), int(expected))
+                if expected:
+                    self.assertEqual(root["children"][-1]["fieldInfo"], field["fieldInfo"])
+        ordinary = client.trim_unified_page_contract_v2(
+            contract, client_type="web_pc", delivery_profile="full", max_containers=1, max_widgets=1,
+        )
+        root, = ordinary["layoutContract"]["containerTree"]
+        self.assertIn(widget, root["widgetList"])
+        self.assertEqual(root["children"][-1]["fieldInfo"], field["fieldInfo"])
+
     def test_complex_view_types_remain_explicit_in_v2_contract(self):
         for view_type in ("pivot", "graph", "calendar", "gantt", "hierarchy", "activity", "dashboard"):
             with self.subTest(view_type=view_type):

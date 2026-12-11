@@ -1072,9 +1072,9 @@ class ApiDataHandler(BaseIntentHandler):
             page_limit = max(1, requested_page_size)
             group_key = self._build_group_key(str(item.get("field") or ""), item.get("value"))
             req_offset = int(page_offsets.get(group_key) or 0)
-            max_offset = max(0, count - page_limit)
-            page_offset = max(0, min(req_offset, max_offset))
-            page_offset = (page_offset // page_limit) * page_limit
+            max_offset = (max(0, count - 1) // page_limit) * page_limit
+            requested_page_offset = (max(0, req_offset) // page_limit) * page_limit
+            page_offset = min(requested_page_offset, max_offset)
             page_total = max(1, ((count + page_limit - 1) // page_limit))
             page_current = (page_offset // page_limit) + 1
             page_range_start = page_offset + 1 if count > 0 else 0
@@ -2114,7 +2114,9 @@ class ApiDataHandler(BaseIntentHandler):
         facets = []
         if relation_search is not None:
             from odoo.osv.expression import AND
-            from ..core.native_relation_context import NativeRelationContextError, NativeRelationDraftContextRequired
+            from ..core.native_relation_context import (
+                RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
+            )
             from ..core.native_relation_search import RelationSearchError, prepare_relation_search
 
             if sudo or relation_context is not None or context_raw or domain_raw or group_by is not None:
@@ -2122,7 +2124,7 @@ class ApiDataHandler(BaseIntentHandler):
             try:
                 target, preset_domain, group, facets = prepare_relation_search(self, model, relation_search, p, ctx)
             except NativeRelationDraftContextRequired:
-                return self._err(422, "关系候选需要新建父记录的草稿字段", "RELATION_DRAFT_CONTEXT_REQUIRED")
+                return self._err(422, "关系候选需要新建父记录的草稿字段", RELATION_DRAFT_CONTEXT_REQUIRED)
             except (AccessError, NativeRelationContextError):
                 return self._err(403, "RELATION_SEARCH_SOURCE_DENIED", "RELATION_SEARCH_SOURCE_DENIED")
             except RelationSearchError as exc:
@@ -2134,7 +2136,8 @@ class ApiDataHandler(BaseIntentHandler):
             order = ""
         elif relation_context is not None:
             from ..core.native_relation_context import (
-                NativeRelationContextError, NativeRelationDraftContextRequired, resolve_candidate_context,
+                RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
+                resolve_candidate_context,
             )
             from ..core.project_context import record_in_business_scope
 
@@ -2145,7 +2148,7 @@ class ApiDataHandler(BaseIntentHandler):
                     self.env, relation_context, model, p, ctx, record_in_business_scope,
                 )
             except NativeRelationDraftContextRequired:
-                return self._err(422, "关系候选需要新建父记录的草稿字段", reason_code="RELATION_DRAFT_CONTEXT_REQUIRED")
+                return self._err(422, "关系候选需要新建父记录的草稿字段", reason_code=RELATION_DRAFT_CONTEXT_REQUIRED)
             except (AccessError, NativeRelationContextError):
                 return self._err(403, "RELATION_CONTEXT_DENIED")
             ctx = {**ctx, **field_context}

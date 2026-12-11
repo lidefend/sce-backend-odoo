@@ -7,7 +7,8 @@ from copy import deepcopy
 
 from .request_params import parse_positive_int
 from .native_relation_context import (
-    NativeRelationContextError, RELATION_TYPES, context_namespace, evaluate_field_context,
+    RELATION_TYPES, NativeRelationContextError, candidate_dependency_status,
+    context_namespace, declare_parent_dependency, evaluate_field_context,
 )
 
 
@@ -659,6 +660,10 @@ def hydrate_final_field_contexts(
                 "field": name, "locator": identity["nativeLocator"],
             }
             info["relationContext"] = reference
+            declare_parent_dependency(
+                info, "candidate_query",
+                candidate_dependency_status(raw, model, actual_id, route_context, uid, known_model_fields),
+            )
         if parsed is not None:
             info["contextRaw"] = raw
             info["context"] = deepcopy(parsed)
