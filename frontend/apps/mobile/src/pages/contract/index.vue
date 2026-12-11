@@ -42,13 +42,13 @@
     <view v-else-if="error" class="state state--error">
       <text>{{ error }}</text>
     </view>
+    <view v-else-if="dataError && !records.length" class="state state--error">{{ dataError }}</view>
     <view v-else-if="isListSurface" class="section">
       <view class="section__head">
         <view class="section__title">业务数据</view>
         <view class="section__count">{{ recordCountLabel }}</view>
       </view>
-      <view v-if="dataLoading" class="empty">正在读取业务数据...</view>
-      <view v-else-if="dataError" class="empty empty--error">{{ dataError }}</view>
+      <view v-if="dataLoading && !records.length" class="empty">正在读取业务数据...</view>
       <view v-else-if="records.length" class="record-list">
         <view v-for="record in records" :key="recordKey(record)" class="record-card" @click="openRecord(record)">
           <view v-for="field in displayFields" :key="field.fieldCode" class="record-row">
@@ -56,11 +56,12 @@
             <text class="record-row__value">{{ formatFieldValue(field, record[field.fieldCode]) }}</text>
           </view>
         </view>
-        <button v-if="canLoadMore" class="load-more" :disabled="dataLoading" @click="loadMoreRecords">
+        <button v-if="nextOffset !== null" class="load-more" :disabled="dataLoading" @click="loadMoreRecords">
           {{ dataLoading ? '加载中...' : '加载更多' }}
         </button>
       </view>
       <view v-else class="empty">当前没有可显示的数据</view>
+      <view v-if="dataError" class="empty empty--error">{{ dataError }}</view>
     </view>
 
     <view v-else-if="recordRows.length || relationBlocks.length" class="section">
@@ -279,7 +280,7 @@
       <view v-else class="empty">当前契约未返回可渲染字段</view>
     </view>
 
-    <view v-if="commandActions.length" class="section">
+    <view v-if="!loading && !error && (!dataError || records.length) && commandActions.length" class="section">
       <view class="section__head">
         <view class="section__title">可用动作</view>
         <view class="section__count">{{ commandActions.length }} 项</view>
@@ -290,7 +291,7 @@
           :key="action.actionId"
           class="action"
           :class="{ 'action--disabled': action.disabled }"
-          :disabled="action.disabled || Boolean(runningActionId)"
+          :disabled="action.disabled || dataLoading || Boolean(runningActionId)"
           @click="selectAction(action)"
         >
           {{ runningActionId === action.actionId ? '处理中...' : (action.label || action.actionId) }}
@@ -303,6 +304,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
+import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
 
 type Dict = Record<string, unknown>;
 
@@ -387,12 +389,6 @@ interface SelectOption {
   label: string;
 }
 
-interface InlineRecordSet {
-  key: string;
-  rows: Dict[];
-  section: 'tableRows' | 'treeData';
-}
-
 const TARGET_MODEL = 'construction.contract';
 const TARGET_VIEW_TYPE = 'tree';
 const CLIENT_TYPE = 'harmony_h5';
@@ -407,7 +403,9 @@ const dataLoading = ref(false);
 const dataError = ref('');
 const records = ref<Dict[]>([]);
 const recordTotal = ref<number | null>(null);
-const nextOffset = ref(0);
+const nextOffset = ref<number | null>(null);
+let contractGeneration = 0;
+let recordReadGeneration = 0;
 const activeRecordDataKey = ref('');
 const runningActionId = ref('');
 const relationLoadingKey = ref('');
@@ -483,22 +481,12 @@ const recordCountLabel = computed(() => {
   if (recordTotal.value !== null) return `${recordTotal.value} 条`;
   return `${records.value.length} 条`;
 });
-const canLoadMore = computed(() => {
-  if (!isListSurface.value || dataLoading.value) return false;
-  if (recordTotal.value === null) return records.value.length > 0 && nextOffset.value > records.value.length;
-  return records.value.length < recordTotal.value;
-});
-
 function readStorage(key: string): string {
   try {
     return String(uni.getStorageSync(key) || '').trim();
   } catch {
     return '';
   }
-}
-
-function asDict(value: unknown): Dict {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Dict : {};
 }
 
 function asList(value: unknown): unknown[] {
@@ -652,7 +640,14 @@ async function loadContract() {
     return;
   }
 
+  const generation = ++contractGeneration;
   loading.value = true;
+  dataLoading.value = false;
+  dataError.value = '';
+  records.value = [];
+  recordTotal.value = null;
+  nextOffset.value = null;
+  activeRecordDataKey.value = '';
   error.value = '';
   clearWarningMessages();
   try {
@@ -667,108 +662,84 @@ async function loadContract() {
         limit: 20,
       },
     });
+    if (generation !== contractGeneration) return;
     const nextContract = asDict(response.data);
     const nextGlobalStatus = collectGlobalStatus(asDict(nextContract.statusContract));
     if (nextGlobalStatus.pageVisible === false || asText(nextGlobalStatus.pageAuth).toLowerCase() === 'none') {
       contract.value = nextContract;
-      records.value = [];
-      recordTotal.value = null;
-      nextOffset.value = 0;
-      dataError.value = '';
       error.value = asText(nextGlobalStatus.reasonCode, '当前页面无访问权限');
       return;
     }
     contract.value = nextContract;
     await loadRecords(endpoint, token, nextContract, false);
   } catch (err) {
+    if (generation !== contractGeneration) return;
     error.value = normalizeError(err);
     contract.value = null;
     records.value = [];
     recordTotal.value = null;
   } finally {
-    loading.value = false;
+    if (generation === contractGeneration) loading.value = false;
   }
 }
 
 async function loadRecords(endpoint: string, token: string, nextContract: Dict, append: boolean) {
-  const info = asDict(nextContract.pageInfo);
-  const model = asText(info.model);
-  const viewType = asText(info.viewType);
-  const source = resolvePrimaryDataSource(nextContract);
-  const sourceParams = asDict(source.params);
-  const recordDataKey = asText(source.dataKey || source.data_key || firstInlineRecordSet(asDict(nextContract.dataContract)).key || 'primary');
-  const sourceIntent = asText(source.intent || source.query || source.provider);
-  const sourceOp = asText(sourceParams.op, ['list', 'tree', 'kanban', 'table'].includes(viewType) ? 'list' : 'read');
-  if (!model || !sourceIntent || (sourceOp === 'list' && !['list', 'tree', 'kanban', 'table'].includes(viewType))) {
-    hydrateInlineRecords(nextContract);
-    dataError.value = '';
+  if (append && (dataLoading.value || nextOffset.value === null)) return;
+  const generation = contractGeneration;
+  const readGeneration = ++recordReadGeneration;
+  const isCurrent = () => generation === contractGeneration && readGeneration === recordReadGeneration;
+  const plan = resolvePrimaryRecordPlan(nextContract);
+  dataError.value = '';
+  if (!append) {
+    dataLoading.value = false;
+    records.value = [];
+    recordTotal.value = null;
+    nextOffset.value = null;
+    activeRecordDataKey.value = '';
+  }
+  if (plan.kind === 'gap') {
+    dataError.value = plan.message;
     return;
   }
-  const fields = asList(sourceParams.fields)
-    .map((item) => asText(item))
-    .filter((field, index, all) => field && all.indexOf(field) === index);
-  if (!fields.length) fields.push('display_name');
-  if (!fields.includes('id')) fields.unshift('id');
+  if (plan.kind === 'inline') {
+    records.value = plan.rows;
+    recordTotal.value = plan.total;
+    activeRecordDataKey.value = plan.key;
+    nextOffset.value = null;
+    return;
+  }
+  if (append && !plan.pagination) return;
+
+  const offset = append ? nextOffset.value : plan.params.offset;
+  const params = { ...plan.params, ...contractTraceParams(nextContract) };
+  if (append && plan.pagination) params[plan.pagination.offsetParam] = offset;
   dataLoading.value = true;
-  dataError.value = '';
   try {
-    const requestParams: Dict = {
-      ...sourceParams,
-      op: sourceOp,
-      model,
-      fields,
-      ...contractTraceParams(nextContract),
-    };
-    if (sourceOp === 'read') {
-      requestParams.ids = normalizeIds(sourceParams.ids);
+    const response = await requestIntent(endpoint, token, { intent: plan.intent, params });
+    if (!isCurrent()) return;
+    const current = contract.value || nextContract;
+    const currentData = asDict(current.dataContract);
+    const result = readPrimaryRecordResult(plan, response.data, currentData.mainData, Number(offset ?? 0));
+    records.value = append ? records.value.concat(result.rows) : result.rows;
+    activeRecordDataKey.value = plan.key;
+    recordTotal.value = result.total;
+    nextOffset.value = result.nextOffset;
+    if (plan.op === 'list') {
+      syncRecordDataContractRows(current, plan.key, records.value, Number(plan.params.limit));
     } else {
-      requestParams.limit = Number(sourceParams.limit) || 20;
-      requestParams.offset = append ? nextOffset.value : 0;
-      requestParams.need_total = true;
-      requestParams.dataKey = recordDataKey;
-      requestParams.data_key = recordDataKey;
+      contract.value = { ...current, dataContract: { ...currentData, mainData: result.rows[0] ?? {} } };
     }
-    const response = await requestIntent(endpoint, token, {
-      intent: sourceIntent,
-      params: requestParams,
-    });
-    const data = asDict(response.data);
-    const nextRecords = asList(data.records).map((item) => asDict(item));
-    records.value = append ? records.value.concat(nextRecords) : nextRecords;
-    activeRecordDataKey.value = recordDataKey;
-    if (sourceOp === 'read') {
-      recordTotal.value = nextRecords.length;
-      nextOffset.value = nextRecords.length;
-    } else {
-      const total = Number(data.total);
-      recordTotal.value = Number.isFinite(total) ? total : null;
-      const offset = Number(data.next_offset);
-      nextOffset.value = Number.isFinite(offset) ? offset : records.value.length;
-    }
-    syncRecordDataContractRows(nextContract, recordDataKey, viewType, records.value, {
-      total: recordTotal.value,
-      nextOffset: nextOffset.value,
-      limit: Number(requestParams.limit) || records.value.length,
-    });
   } catch (err) {
-    if (!append) {
-      records.value = [];
-      recordTotal.value = null;
-      nextOffset.value = 0;
-    }
-    dataError.value = normalizeError(err, '业务数据读取失败');
+    if (isCurrent()) dataError.value = normalizeError(err, '业务数据读取失败');
   } finally {
-    dataLoading.value = false;
+    if (isCurrent()) dataLoading.value = false;
   }
 }
 
 async function loadMoreRecords() {
-  const baseUrl = normalizeBaseUrl(readStorage('sc_mobile_base_url'));
-  const dbName = readStorage('sc_mobile_db');
-  const token = readStorage('sc_mobile_token');
-  if (!baseUrl || !dbName || !token || !contract.value) return;
-  const endpoint = `${baseUrl}/api/v1/intent?db=${encodeURIComponent(dbName)}`;
-  await loadRecords(endpoint, token, contract.value, true);
+  const runtime = resolveRuntimeEndpoint();
+  if (!runtime || !contract.value || loading.value) return;
+  await loadRecords(runtime.endpoint, runtime.token, contract.value, true);
 }
 
 async function loadMoreRelationRows(block: RelationBlock) {
@@ -874,29 +845,23 @@ function mergeRowsById(baseRows: Dict[], patchRows: Dict[]): Dict[] {
   return out;
 }
 
-function syncRecordDataContractRows(nextContract: Dict, dataKey: string, viewType: string, nextRows: Dict[], page: { total: number | null; nextOffset: number; limit: number }) {
-  const current = asDict(contract.value || nextContract);
+function syncRecordDataContractRows(current: Dict, key: string, nextRows: Dict[], limit: number) {
   const currentData = asDict(current.dataContract);
-  const rowSection = viewType === 'tree' ? 'treeData' : 'tableRows';
-  const rowsByKey = asDict(currentData[rowSection]);
+  const rowSection = asDict(current.pageInfo).viewType === 'tree' ? 'treeData' : 'tableRows';
   const pagination = asDict(currentData.pagination);
-  const key = dataKey || firstInlineRecordSet(currentData).key || 'primary';
   contract.value = {
     ...current,
     dataContract: {
       ...currentData,
-      [rowSection]: {
-        ...rowsByKey,
-        [key]: nextRows,
-      },
+      [rowSection]: { ...asDict(currentData[rowSection]), [key]: nextRows },
       pagination: {
         ...pagination,
         [key]: {
           ...asDict(pagination[key]),
-          limit: page.limit,
-          pageSize: page.limit,
-          next_offset: page.nextOffset,
-          total: page.total === null ? nextRows.length : page.total,
+          limit,
+          pageSize: limit,
+          next_offset: nextOffset.value,
+          total: recordTotal.value,
         },
       },
     },
@@ -1475,87 +1440,6 @@ function confirmRelationRowRemove(block: RelationBlock): Promise<boolean> {
   });
 }
 
-function resolvePrimaryDataSource(nextContract: Dict): Dict {
-  const dataContract = asDict(nextContract.dataContract);
-  const dataSources = asDict(dataContract.dataSource);
-  const primary = asDict(dataSources.primary);
-  const inlineSet = firstInlineRecordSet(dataContract);
-  if (primary.intent || primary.query) return { ...primary, dataKey: asText(primary.dataKey || primary.data_key, inlineSet.key || 'primary') };
-  if (inlineSet.key) {
-    const keyedSource = asDict(dataSources[inlineSet.key]);
-    if (keyedSource.intent || keyedSource.query || keyedSource.provider) return { ...keyedSource, dataKey: inlineSet.key };
-  }
-  if (hasInlineData(dataContract)) return {};
-  return buildFallbackDataSource(nextContract);
-}
-
-function hasInlineData(dataContract: Dict): boolean {
-  return Boolean(Object.keys(asDict(dataContract.mainData)).length || firstInlineRows(dataContract).length);
-}
-
-function hasInlineRows(dataContract: Dict): boolean {
-  return Boolean(firstInlineRows(dataContract).length);
-}
-
-function firstInlineRows(dataContract: Dict): Dict[] {
-  return firstInlineRecordSet(dataContract).rows;
-}
-
-function firstInlineRecordSet(dataContract: Dict): InlineRecordSet {
-  const tableRows = firstRecordList(asDict(dataContract.tableRows), 'tableRows');
-  if (tableRows.rows.length) return tableRows;
-  const treeRows = firstRecordList(asDict(dataContract.treeData), 'treeData');
-  if (treeRows.rows.length) return treeRows;
-  return { key: '', rows: [], section: 'tableRows' };
-}
-
-function firstRecordList(rowsByKey: Dict, section: 'tableRows' | 'treeData'): InlineRecordSet {
-  for (const [key, value] of Object.entries(rowsByKey)) {
-    const rows = asList(value).map((item) => asDict(item)).filter((item) => Object.keys(item).length);
-    if (rows.length) return { key, rows, section };
-  }
-  return { key: '', rows: [], section };
-}
-
-function hydrateInlineRecords(nextContract: Dict) {
-  const dataContract = asDict(nextContract.dataContract);
-  const mainData = asDict(dataContract.mainData);
-  const inlineSet = firstInlineRecordSet(dataContract);
-  const inlineRecords = inlineSet.rows.length ? inlineSet.rows : (Object.keys(mainData).length ? [mainData] : []);
-  records.value = inlineRecords;
-  activeRecordDataKey.value = inlineSet.key;
-  const pagination = asDict(dataContract.pagination);
-  const matchedPagination = asDict(pagination[inlineSet.key]);
-  const fallbackPagination = Object.values(pagination).map((item) => asDict(item)).find((item) => Object.keys(item).length) || {};
-  const total = Number((Object.keys(matchedPagination).length ? matchedPagination : fallbackPagination).total);
-  recordTotal.value = Number.isFinite(total) ? total : inlineRecords.length;
-  nextOffset.value = inlineRecords.length;
-}
-
-function buildFallbackDataSource(nextContract: Dict): Dict {
-  const info = asDict(nextContract.pageInfo);
-  const model = asText(info.model);
-  const viewType = asText(info.viewType);
-  const recordId = asText(routeQuery.value.record_id || routeQuery.value.recordId || routeQuery.value.res_id || routeQuery.value.resId);
-  const fields = collectWidgets(asDict(nextContract.layoutContract), asDict(nextContract.statusContract))
-    .filter(isBusinessDisplayField)
-    .map((item) => item.fieldCode)
-    .filter((field, index, all) => field && all.indexOf(field) === index)
-    .slice(0, 12);
-  return {
-    intent: 'api.data',
-    params: {
-      op: recordId && viewType === 'form' ? 'read' : 'list',
-      model,
-      ...(recordId && viewType === 'form' ? { ids: [Number(recordId)] } : {}),
-      fields,
-      limit: 20,
-      offset: 0,
-      need_total: true,
-    },
-  };
-}
-
 function contractRouteParams(query: Dict): Dict {
   const params: Dict = {};
   const recordId = Number(asText(query.record_id || query.recordId || query.res_id || query.resId));
@@ -1565,12 +1449,6 @@ function contractRouteParams(query: Dict): Dict {
   const contextRaw = asText(query.context_raw || query.contextRaw);
   if (contextRaw) params.context_raw = contextRaw;
   return params;
-}
-
-function normalizeIds(value: unknown): number[] {
-  return asList(value)
-    .map((item) => Number(item))
-    .filter((item) => Number.isFinite(item) && item > 0);
 }
 
 function contractTraceParams(sourceContract: Dict | null): Dict {

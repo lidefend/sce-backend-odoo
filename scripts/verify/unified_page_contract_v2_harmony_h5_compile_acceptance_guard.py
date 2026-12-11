@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -21,7 +22,8 @@ MOBILE_CONTRACT_PAGE = MOBILE_ROOT / "src/pages/contract/index.vue"
 FRONTEND_LOCK = FRONTEND_ROOT / "pnpm-lock.yaml"
 MOBILE_NODE_MODULES = MOBILE_ROOT / "node_modules"
 H5_DIST = MOBILE_ROOT / "dist/build/h5"
-MAKEFILE_PATH = ROOT / "Makefile"
+CI_MAKEFILE_PATH = ROOT / "make/ci.mk"
+COMPILE_TARGET = "verify.unified_page_contract.v2.harmony_h5_compile_acceptance.host"
 
 
 def read_text(path: Path) -> str:
@@ -50,14 +52,14 @@ def main() -> int:
 
     observations: list[str] = []
     errors: list[str] = []
-    makefile = read_text(MAKEFILE_PATH) if MAKEFILE_PATH.exists() else ""
+    makefile = read_text(CI_MAKEFILE_PATH) if CI_MAKEFILE_PATH.exists() else ""
     package_text = read_text(MOBILE_PACKAGE) if MOBILE_PACKAGE.exists() else ""
     lock_text = read_text(FRONTEND_LOCK) if FRONTEND_LOCK.exists() else ""
     page_text = read_text(MOBILE_CONTRACT_PAGE) if MOBILE_CONTRACT_PAGE.exists() else ""
     pnpm_bin = shutil.which("pnpm")
 
-    if "verify.unified_page_contract.v2.harmony_h5_compile_acceptance.host" not in makefile:
-        errors.append("Makefile target missing: verify.unified_page_contract.v2.harmony_h5_compile_acceptance.host")
+    if not any(line.startswith(f"{COMPILE_TARGET}:") for line in makefile.splitlines()):
+        errors.append(f"make/ci.mk target missing: {COMPILE_TARGET}")
     if not MOBILE_PACKAGE.exists():
         errors.append("mobile package missing: frontend/apps/mobile/package.json")
     if not MOBILE_MANIFEST.exists():
@@ -96,6 +98,7 @@ def main() -> int:
         completed = subprocess.run(
             [pnpm_bin, "-C", str(MOBILE_ROOT), "build:h5"],
             cwd=ROOT,
+            env={**os.environ, "CI": "1"},
             check=False,
             text=True,
             stdout=subprocess.PIPE,

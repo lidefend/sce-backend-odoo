@@ -6,6 +6,6 @@
 export default {};
 </script>
 
-<style lang="scss">
-@import './styles/design-system.scss';
+<style>
+@import './styles/design-system.css';
 </style>

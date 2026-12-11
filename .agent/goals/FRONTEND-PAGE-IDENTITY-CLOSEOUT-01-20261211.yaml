@@ -2,16 +2,17 @@
   "schema_version": 1,
   "goal": {
     "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
-    "title": "Close Web page target and draft activity identity",
+    "title": "Consolidate custom frontend contract execution and page identity",
     "status": "verification_pending",
     "formal_product_layer": "P0",
-    "layer_target": "Web Contract V2 consumer and activity runtime",
+    "layer_target": "Web and mobile Contract V2 consumers and activity runtime",
     "module": [
-      "frontend/apps/web"
+      "frontend/apps/web",
+      "frontend/apps/mobile"
     ],
     "standard_vs_user_specific": "platform_generic_contract_consumption",
-    "objective": "Bind /p form operations to the issued Scene contract and preserve independent create drafts, history and cache ownership.",
-    "why_here": "The Web consumer resolves form targets and owns ephemeral navigation identity.",
+    "objective": "Bind /p form operations to the issued Scene contract and preserve independent create drafts, history and cache ownership. Consolidate custom frontend execution, query and renderer authority under issued contracts.",
+    "why_here": "The P0 frontend consumers own ephemeral UI and request lifetimes and execute the issued runtime declarations.",
     "why_not_elsewhere": [
       "Industry, customer and low-code declarations do not own client activity or request lifetimes.",
       "The existing backend wire carries the form model and action identity."
@@ -30,13 +31,16 @@
         "frontend/apps/web/scripts/activity_page_retention_test.ts",
         "frontend/apps/web/scripts/create_record_user_journey_test.ts",
         "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
-        "frontend/apps/web/scripts/record_form_return_navigation_test.ts"
+        "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
+        "frontend/apps/mobile/scripts/primary_record_source_test.ts"
       ],
-      "product_behavior": "Canonical Scene collection, create and record routes, including direct entry, draft reopen and return."
+      "product_behavior": "Canonical Scene collection, create and record routes, including direct entry, draft reopen and return. Mobile primary list, record and draft data source consumption."
     },
     "exclusions": [
       "Backend contract and product fact changes",
-      "Database writes, deployment, mobile and renderer coverage expansion"
+      "Database writes, deployment and renderer coverage expansion"
     ],
     "run": ".agent/runs/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211/run.json"
   }

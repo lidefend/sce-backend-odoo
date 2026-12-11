@@ -12,6 +12,12 @@
     "artifacts/backend/frontend_product_contract_consumption_report.json",
     "docs/audit/frontend_product_contract_consumption_report.md",
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
+    "frontend/apps/mobile/scripts/primary_record_source_test.ts",
+    "frontend/apps/mobile/src/App.vue",
+    "frontend/apps/mobile/src/pages/contract/index.vue",
+    "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
+    "frontend/apps/mobile/src/styles/design-system.css",
+    "frontend/apps/mobile/src/styles/design-system.scss",
     "frontend/apps/web/scripts/activity_page_retention_test.ts",
     "frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts",
     "frontend/apps/web/scripts/create_record_user_journey_test.ts",
@@ -42,6 +48,7 @@
     "scripts/verify/frontend_scene_contract_auto_render_guard.py",
     "scripts/verify/frontend_scene_contract_consumption_guard.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "scripts/verify/unified_page_contract_v2_harmony_h5_compile_acceptance_guard.py",
     "scripts/verify/web_contract_v2_frontend_architecture_guard.py"
   ],
   "environment": {
@@ -52,7 +59,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "Select affected execute-button Scene authority, payment advisory projection, and product fact closure; preserve existing Web evidence whose inputs match."
+      "reason": "Select affected frontend contract execution, mobile consumer, payment advisory and product fact checks; preserve receipts whose declared inputs match."
     },
     "remote_integration": {
       "status": "required",
@@ -147,13 +154,25 @@
         "frontend/apps/web/package.json",
         "frontend/apps/web/tsconfig.json"
       ]
+    },
+    "mobile-primary-record-source": {
+      "target": "verify.frontend.mobile_primary_record_source.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/scripts/primary_record_source_test.ts",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [
     "environment_defect: the Docker socket rejects access; verify.product.fact_closure.orm stopped at local.test startup, and the exact Practice submission and finance approval were not run.",
     "environment_defect: the managed GitHub git transport cannot resolve github.com; protected PR integration is pending."
   ],
-  "next_exact_step": "Continue the independent mobile contract consumer audit and use a governed runner for exact Web menu/browser and product-fact acceptance.",
+  "next_exact_step": "Continue mobile relation and option source consolidation, and run exact Web menu/browser and product-fact acceptance on a governed runner.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
