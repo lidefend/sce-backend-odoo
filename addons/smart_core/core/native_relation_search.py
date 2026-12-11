@@ -1,5 +1,6 @@
 """Search controls and execution identity for native relation candidate lists."""
 
+import json
 from datetime import datetime, time, timezone
 from hashlib import sha256
 from xml.etree import ElementTree
@@ -11,7 +12,9 @@ from odoo.osv.expression import AND, OR
 from odoo.tools.safe_eval import safe_eval
 
 from .contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
-from .native_relation_context import NativeRelationContextError, SCOPE_KEYS, record_context
+from .native_relation_context import (
+    NativeRelationContextError, NativeRelationDraftContextRequired, SCOPE_KEYS, record_context,
+)
 from .relation_action_authority import _entry_source, _relation_fields
 
 
@@ -103,7 +106,6 @@ def compile_relation_search(target, view_id=None):
         raise RelationSearchError("RELATION_SEARCH_VIEW_UNAVAILABLE") from exc
     if root.tag != "search":
         raise RelationSearchError("RELATION_SEARCH_VIEW_UNAVAILABLE")
-    identity = sha256((target._name + "\0" + str(view.get("id") or "") + "\0" + arch).encode()).hexdigest()
     metadata = target.fields_get(attributes=["type", "string"])
     scope = _search_scope(target)
     filters, grouping, facets = {}, {}, {}
@@ -117,7 +119,8 @@ def compile_relation_search(target, view_id=None):
             if node.tag == "group":
                 visit(node, occurrence)
             elif node.tag == "filter":
-                append_filter(node, occurrence, f"{path}/{group_start}")
+                if append_filter(node, occurrence, f"{path}/{group_start}"):
+                    group_start = index + 1
             elif node.tag == "searchpanel":
                 for field_index, facet in enumerate(node.findall("field")):
                     append_facet(facet, f"{occurrence}/{field_index}")
@@ -125,19 +128,19 @@ def compile_relation_search(target, view_id=None):
     def append_filter(node, identity, group):
         label = node.get("string") or node.get("name")
         try:
-            if _native_expression(node.get("invisible"), scope, False):
-                return
             options = _native_expression(node.get("context"), scope, {})
+            group_fields = options.get("group_by") if isinstance(options, dict) else None
+            if _native_expression(node.get("invisible"), scope, False):
+                return bool(group_fields)
             domain = _native_expression(node.get("domain"), scope, [])
         except (TypeError, NameError, ValueError, AttributeError):
             filters[identity] = ({"id": identity, "label": label, "available": False, "reason_code": "RELATION_SEARCH_FILTER_UNRESOLVED"}, None)
             return
         date_field = node.get("date")
-        group_fields = options.get("group_by") if isinstance(options, dict) else None
         if group_fields and set(options) == {"group_by"} and not domain and not date_field:
             declared = [group_fields] if isinstance(group_fields, str) else group_fields
             if not isinstance(declared, (list, tuple)):
-                return
+                return True
             for position, grouping_field in enumerate(declared):
                 if not isinstance(grouping_field, str):
                     continue
@@ -147,9 +150,11 @@ def compile_relation_search(target, view_id=None):
                 temporal = metadata[name].get("type") in {"date", "datetime"}
                 if separator and (not temporal or interval not in _INTERVALS):
                     continue
+                if temporal and not interval:
+                    grouping_field = f"{name}:month"
                 group_id = f"{identity}/{position}"
                 grouping[group_id] = {"id": group_id, "label": label, "field": grouping_field}
-            return
+            return True
         foreign_context = not isinstance(options, dict) or bool(options)
         readable_date = not date_field or metadata.get(date_field, {}).get("type") in {"date", "datetime"}
         if foreign_context or not isinstance(domain, (list, tuple)) or not readable_date:
@@ -168,21 +173,42 @@ def compile_relation_search(target, view_id=None):
 
     def append_facet(node, identity):
         name = node.get("name")
+        if name not in metadata:
+            return
+        try:
+            if _native_expression(node.get("invisible"), scope, False):
+                return
+            limit = int(node.get("limit", "200"))
+            expand = bool(_native_expression(node.get("expand"), scope, False))
+            counters = bool(_native_expression(node.get("enable_counters"), scope, False))
+            facet_domain = _native_expression(node.get("domain"), scope, [])
+            hierarchize = bool(_native_expression(node.get("hierarchize"), scope, True))
+        except (TypeError, NameError, ValueError, AttributeError):
+            return
         select = node.get("select") or "one"
-        field_type = metadata.get(name, {}).get("type")
+        field_type = metadata[name].get("type")
+        field = target._fields[name]
+        hierarchy = False
+        if select == "one" and field_type == "many2one" and hierarchize:
+            related = target.env[field.comodel_name]
+            hierarchy = related._parent_name in related._fields
         available = (field_type in {"many2one", "selection", "many2many"}
                      and (field_type != "many2many" or select == "multi")
-                     and select in {"one", "multi"} and target._fields[name].store
-                     and not (node.get("domain") or node.get("groupby"))
-                     and node.get("expand") not in {"1", "True", "true"})
-        row = {"id": identity, "field": name, "label": node.get("string") or metadata.get(name, {}).get("string"),
-               "select": select, "available": bool(available), "count": node.get("enable_counters") in {"1", "True", "true"}}
+                     and select in {"one", "multi"} and field.store
+                     and not (facet_domain or node.get("groupby") or expand or hierarchy) and limit > 0)
+        row = {"id": identity, "field": name, "label": node.get("string") or metadata[name]["string"],
+               "select": select, "available": available, "count": counters, "limit": max(0, limit)}
         if not available:
             row["reason_code"] = "RELATION_SEARCH_FACET_UNSUPPORTED"
         facets[identity] = row
 
     visit(root, "/search")
-    return view.get("id") or 0, identity, filters, grouping, facets
+    view_id = view.get("id") or 0
+    controls = [[item[0] for item in filters.values()], list(grouping.values()), list(facets.values())]
+    identity_data = json.dumps([target._name, view_id, arch, controls], sort_keys=True, ensure_ascii=False)
+    return view_id, sha256(identity_data.encode()).hexdigest(), filters, grouping, facets
+
+
 
 
 _PROTOCOL = {
@@ -197,6 +223,23 @@ _PROTOCOL = {
     "stale": "RELATION_SEARCH_CHANGED",
     "draft_dependency": "RELATION_DRAFT_CONTEXT_REQUIRED",
 }
+_REPLAY_SCOPE_KEYS = SCOPE_KEYS - {"context", "uid", "su", "force_company"}
+
+
+def _effective_candidate_target(contract, parent, target_model, raw_context):
+    source = ((contract.get("dataContract") or {}).get("dataMeta") or {}).get("sourceContext") or {}
+    parent_context = {
+        **parent.env.context, **(source.get("context") or {}),
+        **{key: val for key, val in parent.env.context.items() if key in _REPLAY_SCOPE_KEYS},
+    }
+    parent = parent.with_context(parent_context)
+    record_id = parent.id if parent else 0
+    field_context = record_context(parent, record_id, raw_context or "{}")
+    target_context = {
+        **parent_context, "active_model": parent._name, "active_id": record_id or False,
+        "active_ids": [record_id] if record_id else [], **field_context,
+    }
+    return parent, parent.env[target_model].with_context(target_context)
 
 
 def _target_search_view(target, entry):
@@ -209,11 +252,12 @@ def _target_search_view(target, entry):
 
 
 def project_relation_search(contract, parent, *, action_id, menu_id, published_entries):
+    projected = False
     page = contract.get("pageInfo") or {}
     capabilities = ((contract.get("statusContract") or {}).get("globalStatus") or {}).get(
         "effectiveRecordCapabilities") or {}
     if page.get("viewType") != "form" or not capabilities.get("read" if parent else "create"):
-        return
+        return projected
     try:
         route = _entry_source(contract, action_id, menu_id, parent, published_entries)
     except AccessError:
@@ -231,31 +275,37 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
         model = entry.get("relation_model") or entry.get("model")
         if not native or native.comodel_name != model:
             continue
-        spec = {"available": False, "reason_code": "RELATION_SEARCH_VIEW_UNAVAILABLE"}
+        projected = True
         if action_id and primary is None:
             entry_key = "relation_entry" if "relation_entry" in info else "relationEntry"
             info[entry_key] = {**entry, "search_dialog": {
-                **dialog, "execution": {**spec, "reason_code": "RELATION_SEARCH_SOURCE_UNAVAILABLE"},
+                **dialog, "execution": {"available": False, "reason_code": "RELATION_SEARCH_SOURCE_UNAVAILABLE"},
             }}
             continue
-        target = parent.env[model]
+        reference = {**source, "entry": primary}
+        spec = {"available": False, "reason_code": "RELATION_SEARCH_VIEW_UNAVAILABLE", "source": reference}
         try:
+            raw_context = (node.get("attributes") or {}).get("context") or info.get("contextRaw")
+            _, target = _effective_candidate_target(contract, parent, model, raw_context)
             search_view = _target_search_view(target, entry)
-            key = (model, search_view)
+            key = (model, search_view, json.dumps(dict(target.env.context), default=str, sort_keys=True))
             if key not in compiled:
                 compiled[key] = compile_relation_search(target, search_view)
             view_id, token, filters, groups, facets = compiled[key]
             spec = {
-                **_PROTOCOL, "available": True, "source": {**source, "entry": primary},
+                **_PROTOCOL, "available": True, "source": reference,
                 "view_id": view_id, "view_token": token,
                 "filters": [item[0] for item in filters.values()],
                 "group_by": list(groups.values()),
                 "facets": list(facets.values()),
             }
-        except (AccessError, RelationSearchError):
+        except NativeRelationDraftContextRequired:
+            spec["reason_code"] = "RELATION_DRAFT_CONTEXT_REQUIRED"
+        except (AccessError, NativeRelationContextError, RelationSearchError):
             pass
         entry_key = "relation_entry" if "relation_entry" in info else "relationEntry"
         info[entry_key] = {**entry, "search_dialog": {**dialog, "execution": spec}}
+    return projected
 
 
 def _request_spec(search):
@@ -310,7 +360,7 @@ def _load_source(handler, source, target_model, params, context):
     from .project_context import record_in_business_scope
 
     native_source = {key: val for key, val in source.items() if key != "entry"}
-    context = {**handler.env.context, **{key: val for key, val in context.items() if key in SCOPE_KEYS}}
+    context = {**handler.env.context, **{key: val for key, val in context.items() if key in _REPLAY_SCOPE_KEYS}}
     parent, native_node = candidate_source(
         handler.env, native_source, target_model, params, context, record_in_business_scope,
     )
@@ -337,12 +387,13 @@ def _load_source(handler, source, target_model, params, context):
     result = handler.execute_intent("ui.contract.v2", payload={"params": query}, context=context)
     envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
     if isinstance(envelope, dict) and envelope.get("ok") is True:
-        for node in _relation_fields(envelope.get("data") or {}):
+        contract = envelope.get("data") or {}
+        for node in _relation_fields(contract):
             info = node.get("fieldInfo") or {}
             entry = info.get("relation_entry") or info.get("relationEntry") or {}
             spec = ((entry.get("search_dialog") or {}).get("execution") or {})
             if spec.get("source") == source and entry.get("can_read") is True:
-                return parent, native_node, entry, spec
+                return contract, parent, native_node, entry, spec
     raise AccessError("RELATION_SEARCH_SOURCE_DENIED")
 
 
@@ -350,12 +401,12 @@ def prepare_relation_search(handler, model, search, params, context):
     from .native_relation_context import resolve_candidate_domain
 
     filters, group, facet_ids, facet_values = _request_spec(search)
-    parent, node, entry, spec = _load_source(handler, search["source"], model, params, context)
-    if search["view_token"] != spec["view_token"]:
+    contract, parent, node, entry, spec = _load_source(handler, search["source"], model, params, context)
+    if spec.get("reason_code") == "RELATION_DRAFT_CONTEXT_REQUIRED":
+        raise NativeRelationDraftContextRequired("missing parent draft field values")
+    if search["view_token"] != spec.get("view_token"):
         raise RelationSearchError("RELATION_SEARCH_CHANGED")
-    scope = dict(parent.env.context)
-    resolved = record_context(parent, parent.id if parent else 0, node.get("context") or "{}")
-    target = handler.env[model].with_context({**scope, **resolved})
+    parent, target = _effective_candidate_target(contract, parent, model, node.get("context"))
     _, token, definitions, groups, facets = compile_relation_search(target, _target_search_view(target, entry))
     if token != spec["view_token"]:
         raise RelationSearchError("RELATION_SEARCH_CHANGED")
@@ -402,7 +453,7 @@ def facet_results(target, facets, domain):
                 target.env[field.comodel_name].check_access_rights("read")
             values = method(
                 facet["field"], search_domain=domain, enable_counters=facet["count"],
-                expand=False, hierarchize=False, limit=200,
+                expand=False, hierarchize=False, limit=facet["limit"],
             )
             rows = values.get("values", [])
             if rows and field.type != "selection":

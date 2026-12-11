@@ -1813,7 +1813,8 @@ class TestNativeRelationSearch(unittest.TestCase):
             <filter name="Date" date="opened" default_period="last_month,this_year"/>
             <group><filter name="Grouping" context="{'group_by': 'opened:month'}"/></group>
             <searchpanel>
-                <field name="company_id" string="Company" enable_counters="1"/>
+                <field name="company_id" string="Company" enable_counters="1" limit="25" hierarchize="0"/>
+                <field name="company_id" string="Hidden" invisible="1"/>
                 <field name="kind" string="Kind" expand="1"/>
             </searchpanel>
         </search>"""}
@@ -1830,7 +1831,9 @@ class TestNativeRelationSearch(unittest.TestCase):
         self.assertEqual(filters["/search/4"][0]["default_periods"], ["last_month", "this_year"])
         self.assertEqual(groups["/search/5/0/0"]["field"], "opened:month")
         self.assertTrue(facets["/search/6/0"]["count"])
-        self.assertFalse(facets["/search/6/1"]["available"])
+        self.assertEqual(facets["/search/6/0"]["limit"], 25)
+        self.assertNotIn("/search/6/1", facets)
+        self.assertFalse(facets["/search/6/2"]["available"])
 
     def test_facet_values_and_counts_share_candidate_domain(self):
         _, _, _, _, facets = self.search.compile_relation_search(self.target)
@@ -1856,7 +1859,7 @@ class TestNativeRelationSearch(unittest.TestCase):
         )
         actual, = self.search.facet_results(self.target, [facet], scoped)
         self.target.search_panel_select_range.assert_called_once_with(
-            "company_id", search_domain=scoped, enable_counters=True, expand=False, hierarchize=False, limit=200,
+            "company_id", search_domain=scoped, enable_counters=True, expand=False, hierarchize=False, limit=25,
         )
         self.assertEqual(actual, {"id": facet["id"], "status": "available", "values": [
             {"id": 7, "label": "Company 7", "count": 2},
@@ -1869,6 +1872,66 @@ class TestNativeRelationSearch(unittest.TestCase):
             self.assertEqual(result["error"]["reason_code"], "RELATION_SEARCH_CONFLICT")
         with self.assertRaisesRegex(self.search.RelationSearchError, "FILTER_UNAVAILABLE"):
             self.search._select_filters(self.target, [{"id": "missing"}], {})
+
+    def test_group_control_splits_adjacent_preset_groups(self):
+        self.target.get_view.return_value = {"id": 8, "arch": """<search>
+            <filter name="A" domain="[('kind', '=', 'a')]"/>
+            <filter name="Grouping" context="{'group_by': 'opened'}"/>
+            <filter name="B" domain="[('kind', '=', 'b')]"/>
+        </search>"""}
+        _, _, filters, groups, _ = self.search.compile_relation_search(self.target)
+        result = self.search._select_filters(self.target, [{"id": "/search/0"}, {"id": "/search/2"}], filters)
+        self.assertEqual(result, ("and", [
+            ("or", [[("kind", "=", "a")]]), ("or", [[("kind", "=", "b")]]),
+        ]))
+        self.assertEqual(groups["/search/1/0"]["field"], "opened:month")
+
+    def test_hierarchical_category_reports_unsupported(self):
+        category = Mock(_parent_name="parent_id", _fields={"parent_id": Mock()})
+        self.target.env = MagicMock(__getitem__=Mock(return_value=category))
+        self.target._fields["company_id"].comodel_name = "res.company"
+        self.target.get_view.return_value = {"id": 8, "arch": """<search><searchpanel>
+            <field name="company_id" string="Hierarchical category"/>
+        </searchpanel></search>"""}
+        _, _, _, _, facets = self.search.compile_relation_search(self.target)
+        self.assertEqual(facets["/search/0/0"]["reason_code"], "RELATION_SEARCH_FACET_UNSUPPORTED")
+
+    def test_occurrence_context_agrees_for_projection_and_execution(self):
+        from xml.etree import ElementTree
+        self.target.get_view.return_value = {"id": 8, "arch": """<search>
+            <filter name="Customer" domain="[('kind', '=', 'a')]"
+                    invisible="context.get('search_mode') != 'customer'"/>
+        </search>"""}
+        target = self.target
+        parent = Mock(_name="x.parent", id=7, _fields={"target_id": Mock(comodel_name="x.target")})
+
+        def apply_context(context):
+            parent.env = MagicMock(context=context, uid=6, __getitem__=Mock(return_value=target))
+            return parent
+
+        parent.with_context.side_effect = apply_context
+        apply_context({})
+        target.with_context.side_effect = lambda context: setattr(target.env, "context", context) or target
+        self.search._search_scope.side_effect = lambda current: {"context": current.env.context}
+        source = {"model": "x.parent", "field": "target_id", "record_id": 7, "view_id": 4, "locator": "/form[1]/field[1]"}
+        info = {"relationContext": source, "relation_entry": {"can_read": True, "model": "x.target", "search_dialog": {}}}
+        raw = "{'search_mode': 'customer'}"
+        node = {"type": "field", "fieldInfo": info, "attributes": {"context": raw}}
+        contract = {"pageInfo": {"viewType": "form"}, "layoutContract": {"containerTree": [node]},
+                    "statusContract": {"globalStatus": {"effectiveRecordCapabilities": {"read": True}}}}
+        self.assertTrue(self.search.project_relation_search(contract, parent, action_id=0, menu_id=0, published_entries=[]))
+        entry = info["relation_entry"]
+        spec = entry["search_dialog"]["execution"]
+        self.assertTrue(spec["filters"][0]["available"])
+        native = ElementTree.Element("field", {"context": raw, "domain": "[]"})
+        params = {"source": spec["source"], "view_token": spec["view_token"], "filters": [{"id": "/search/0"}]}
+        handler = self.module.ApiDataHandler()
+        with patch.object(self.search, "_load_source", return_value=(contract, parent, native, entry, spec)):
+            returned, *_ = self.search.prepare_relation_search(handler, "x.target", params, {}, {})
+            self.assertEqual(returned.env.context["search_mode"], "customer")
+            native.set("context", "{'search_mode': 'supplier'}")
+            with self.assertRaisesRegex(self.search.RelationSearchError, "RELATION_SEARCH_CHANGED"):
+                self.search.prepare_relation_search(handler, "x.target", params, {}, {})
 
     def test_native_date_period_and_year_intersect(self):
         from datetime import date

@@ -32,7 +32,8 @@
         "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
         "docs/architecture/unified_page_contract_v2/examples/form_project.json",
         "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
-        "docs/architecture/unified_page_contract_v2/examples/list_project.json"
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
       ],
       "product_behavior": "Publish and execute native relation search controls within the authenticated form occurrence and effective candidate domain."
     },

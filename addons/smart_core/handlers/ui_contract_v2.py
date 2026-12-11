@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v241"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v242"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1744,6 +1744,7 @@ class UiContractV2Handler(BaseIntentHandler):
                                          published_entries=_runtime_route_authority.iter_published_entries(published_route_authority(self.env)))
                 except AccessError:
                     pass
+        relation_search_projected = False
         relation_page = contract_v2.get("pageInfo") or {}
         relation_capabilities = (
             (contract_v2.get("statusContract") or {}).get("globalStatus") or {}
@@ -1755,7 +1756,7 @@ class UiContractV2Handler(BaseIntentHandler):
             if parent is not None:
                 from ..core.native_relation_search import project_relation_search
 
-                project_relation_search(
+                relation_search_projected = project_relation_search(
                     contract_v2, parent, action_id=action_id or 0, menu_id=menu_id or 0,
                     published_entries=(_runtime_route_authority.iter_published_entries(
                         published_route_authority(self.env)) if action_id else ()),
@@ -1835,7 +1836,8 @@ class UiContractV2Handler(BaseIntentHandler):
         # without a second walk over the payload.
         assembled_digest_slot: dict[str, str] = {}
         runtime_etag_slot: dict[str, str] = {}
-        if not runtime_record_id and cache_key and source_token:
+        # Target Search Views can change independently of the parent source token.
+        if not runtime_record_id and cache_key and source_token and not relation_search_projected:
             # ``source_contract`` is the assembly-time shallow copy of ``ui_data``,
             # so the two object graphs still share every subtree the normalizers
             # did not replace. Deep-copying them under one shared memo stores each

@@ -267,7 +267,9 @@
             "scope": {
               "const": "effective_relation_candidates"
             },
-            "facet_count_scope": {"const": "current_filtered_candidates"},
+            "facet_count_scope": {
+              "const": "current_filtered_candidates"
+            },
             "facets_result": {
               "const": "relation_facets"
             },
@@ -437,7 +439,8 @@
                   "available",
                   "field",
                   "count",
-                  "select"
+                  "select",
+                  "limit"
                 ],
                 "properties": {
                   "id": {
@@ -467,6 +470,10 @@
                   "reason_code": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 0
                   }
                 }
               }
@@ -487,6 +494,9 @@
             "reason_code": {
               "type": "string",
               "minLength": 1
+            },
+            "source": {
+              "$ref": "#/$defs/relationSearchExecution/oneOf/0/properties/source"
             }
           }
         }
