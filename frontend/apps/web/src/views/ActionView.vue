@@ -312,70 +312,12 @@
     >
       <template v-if="showTopActionToolbar" #toolbar>
         <ActionSurfaceToolbar
-          :loading="isUiBusy"
-          :total-count="listTotalCount"
-          :show-view-switch="showViewSwitch"
-          :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="toolbarViewModes"
-          :view-mode-status="toolbarViewStatus"
-          :current-view-mode="vm.page.viewMode"
-          :view-mode-labels="toolbarViewModeLabels"
-          :search-value="toolbarSearchDraft"
-          :search-placeholder="toolbarUiLabel('search_placeholder', '搜索关键字')"
-          :clear-label="t('chip_action_clear', '清除')"
-          :show-filter="showToolbarFilter"
-          :filter-label="toolbarUiLabel('filters', '筛选')"
-          :filter-primary="vm.filters.quickFilters.primary"
-          :filter-overflow="vm.filters.quickFilters.overflow"
-          :active-filter-key="activeContractFilterKey"
-          :show-saved-filter="showToolbarSavedFilter"
-          :saved-filter-label="toolbarUiLabel('saved_filters', '收藏夹')"
-          :saved-filter-primary="vm.filters.savedFilters.primary"
-          :saved-filter-overflow="vm.filters.savedFilters.overflow"
-          :active-saved-filter-key="activeSavedFilterKey"
-          :sort-label="toolbarUiLabel('sort', '排序')"
-          :sort-options="displaySortOptions"
-          :sort-value="sortValue"
-          :show-group="showToolbarGroup"
-          :group-label="toolbarUiLabel('group_by', '分组方式')"
-          :group-primary="vm.filters.groupBy.primary"
-          :group-overflow="vm.filters.groupBy.overflow"
-          :custom-filter-enabled="customSearchCapabilities.filterEnabled"
-          :custom-filter-label="customSearchCapabilities.filterLabel"
-          :custom-filter-fields="customFilterFields"
-          :custom-group-enabled="customSearchCapabilities.groupEnabled"
-          :custom-group-label="customSearchCapabilities.groupLabel"
-          :custom-group-fields="customGroupByChips"
+          v-bind="collectionQueryToolbarProps"
+          v-on="collectionQueryToolbarEvents"
           :favorite-save-enabled="customSearchCapabilities.favoriteSaveEnabled"
           :favorite-save-visible="customSearchCapabilities.favoriteSaveVisible"
           :favorite-shared-enabled="customSearchCapabilities.favoriteSharedEnabled"
           :favorite-disabled-reason="customSearchCapabilities.favoriteDisabledReason"
-          :favorite-save-label="customSearchCapabilities.favoriteLabel"
-          :active-custom-filter-label="activeCustomFilterLabel"
-          :active-group-label="activeGroupByDisplayLabel || activeGroupByLabel"
-          :active-group-key="toolbarActiveGroupKey"
-          :can-create-record="false"
-          :create-label="toolbarUiLabel('create', '新建')"
-          :ui-labels="toolbarUiLabels"
-          @switch-view="switchViewMode"
-          @search-composition-start="onToolbarSearchCompositionStart"
-          @search-composition-end="onToolbarSearchCompositionEnd"
-          @search-input="onToolbarSearchInput"
-          @search-submit="submitToolbarSearch"
-          @clear-search="clearToolbarSearch"
-          @filter="applyContractFilter"
-          @clear-filter="clearContractFilter"
-          @saved-filter="applySavedFilter"
-          @clear-saved-filter="clearSavedFilter"
-          @sort="handleSort"
-          @group="applyGroupBy"
-          @custom-group="applyCustomGroupBy"
-          @clear-group="clearGroupBy"
-          @custom-filter="applyCustomFilter"
-          @clear-custom-filter="clearCustomFilter"
-          :submit-favorite="handleSaveFavorite"
-          :delete-favorite="handleDeleteFavorite"
-          :favorite-context-key="String(actionId)"
           @create="openCreateRecord"
         />
       </template>
@@ -492,72 +434,14 @@
       </template>
       <template v-if="showTopActionToolbar" #toolbar>
         <ActionSurfaceToolbar
-          :loading="isUiBusy"
-          :total-count="listTotalCount"
-          :show-view-switch="showViewSwitch"
-          :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="toolbarViewModes"
-          :view-mode-status="toolbarViewStatus"
-          :current-view-mode="vm.page.viewMode"
-          :view-mode-labels="toolbarViewModeLabels"
-          :search-value="toolbarSearchDraft"
-          :search-placeholder="toolbarUiLabel('search_placeholder', '搜索关键字')"
-          :clear-label="t('chip_action_clear', '清除')"
-          :show-filter="showToolbarFilter"
-          :filter-label="toolbarUiLabel('filters', '筛选')"
-          :filter-primary="vm.filters.quickFilters.primary"
-          :filter-overflow="vm.filters.quickFilters.overflow"
-          :active-filter-key="activeContractFilterKey"
-          :show-saved-filter="showToolbarSavedFilter"
-          :saved-filter-label="toolbarUiLabel('saved_filters', '收藏夹')"
-          :saved-filter-primary="vm.filters.savedFilters.primary"
-          :saved-filter-overflow="vm.filters.savedFilters.overflow"
-          :active-saved-filter-key="activeSavedFilterKey"
-          :sort-label="toolbarUiLabel('sort', '排序')"
-          :sort-options="displaySortOptions"
-          :sort-value="sortValue"
-          :show-group="showToolbarGroup"
-          :group-label="toolbarUiLabel('group_by', '分组方式')"
-          :group-primary="vm.filters.groupBy.primary"
-          :group-overflow="vm.filters.groupBy.overflow"
-          :custom-filter-enabled="customSearchCapabilities.filterEnabled"
-          :custom-filter-label="customSearchCapabilities.filterLabel"
-          :custom-filter-fields="customFilterFields"
-          :custom-group-enabled="customSearchCapabilities.groupEnabled"
-          :custom-group-label="customSearchCapabilities.groupLabel"
-          :custom-group-fields="customGroupByChips"
+          v-bind="collectionQueryToolbarProps"
+          v-on="collectionQueryToolbarEvents"
           :favorite-save-enabled="customSearchCapabilities.favoriteSaveEnabled"
           :favorite-save-visible="customSearchCapabilities.favoriteSaveVisible"
           :favorite-shared-enabled="customSearchCapabilities.favoriteSharedEnabled"
           :favorite-disabled-reason="customSearchCapabilities.favoriteDisabledReason"
-          :favorite-save-label="customSearchCapabilities.favoriteLabel"
-          :active-custom-filter-label="activeCustomFilterLabel"
-          :active-group-label="activeGroupByDisplayLabel || activeGroupByLabel"
-          :active-group-key="toolbarActiveGroupKey"
-          :can-create-record="false"
-          :create-label="toolbarUiLabel('create', '新建')"
           :active-condition-count="toolbarActiveConditionCount"
-          :ui-labels="toolbarUiLabels"
-          @switch-view="switchViewMode"
-          @search-composition-start="onToolbarSearchCompositionStart"
-          @search-composition-end="onToolbarSearchCompositionEnd"
-          @search-input="onToolbarSearchInput"
-          @search-submit="submitToolbarSearch"
-          @clear-search="clearToolbarSearch"
-          @filter="applyContractFilter"
-          @clear-filter="clearContractFilter"
-          @saved-filter="applySavedFilter"
-          @clear-saved-filter="clearSavedFilter"
-          @sort="handleSort"
-          @group="applyGroupBy"
-          @custom-group="applyCustomGroupBy"
-          @clear-group="clearGroupBy"
-          @custom-filter="applyCustomFilter"
-          @clear-custom-filter="clearCustomFilter"
           @clear-all="clearAllListConditions"
-          :submit-favorite="handleSaveFavorite"
-          :delete-favorite="handleDeleteFavorite"
-          :favorite-context-key="String(actionId)"
           @create="openCreateRecord"
         />
       </template>
@@ -582,68 +466,10 @@
     >
       <template v-if="showTopActionToolbar" #toolbar>
         <ActionSurfaceToolbar
-          :loading="isUiBusy"
-          :total-count="listTotalCount"
-          :show-view-switch="showViewSwitch"
-          :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="toolbarViewModes"
-          :view-mode-status="toolbarViewStatus"
-          :current-view-mode="vm.page.viewMode"
-          :view-mode-labels="toolbarViewModeLabels"
-          :search-value="toolbarSearchDraft"
-          :search-placeholder="toolbarUiLabel('search_placeholder', '搜索关键字')"
-          :clear-label="t('chip_action_clear', '清除')"
-          :show-filter="showToolbarFilter"
-          :filter-label="toolbarUiLabel('filters', '筛选')"
-          :filter-primary="vm.filters.quickFilters.primary"
-          :filter-overflow="vm.filters.quickFilters.overflow"
-          :active-filter-key="activeContractFilterKey"
-          :show-saved-filter="showToolbarSavedFilter"
-          :saved-filter-label="toolbarUiLabel('saved_filters', '收藏夹')"
-          :saved-filter-primary="vm.filters.savedFilters.primary"
-          :saved-filter-overflow="vm.filters.savedFilters.overflow"
-          :active-saved-filter-key="activeSavedFilterKey"
-          :sort-label="toolbarUiLabel('sort', '排序')"
-          :sort-options="displaySortOptions"
-          :sort-value="sortValue"
-          :show-group="showToolbarGroup"
-          :group-label="toolbarUiLabel('group_by', '分组方式')"
-          :group-primary="vm.filters.groupBy.primary"
-          :group-overflow="vm.filters.groupBy.overflow"
-          :custom-filter-enabled="customSearchCapabilities.filterEnabled"
-          :custom-filter-label="customSearchCapabilities.filterLabel"
-          :custom-filter-fields="customFilterFields"
-          :custom-group-enabled="customSearchCapabilities.groupEnabled"
-          :custom-group-label="customSearchCapabilities.groupLabel"
-          :custom-group-fields="customGroupByChips"
+          v-bind="collectionQueryToolbarProps"
+          v-on="collectionQueryToolbarEvents"
           :favorite-save-enabled="false"
-          :submit-favorite="handleSaveFavorite"
-          :delete-favorite="handleDeleteFavorite"
-          :favorite-context-key="String(actionId)"
-          :favorite-save-label="customSearchCapabilities.favoriteLabel"
-          :active-custom-filter-label="activeCustomFilterLabel"
-          :active-group-label="activeGroupByDisplayLabel || activeGroupByLabel"
-          :active-group-key="toolbarActiveGroupKey"
-          :can-create-record="false"
-          :create-label="toolbarUiLabel('create', '新建')"
           :active-condition-count="toolbarActiveConditionCount"
-          :ui-labels="toolbarUiLabels"
-          @switch-view="switchViewMode"
-          @search-composition-start="onToolbarSearchCompositionStart"
-          @search-composition-end="onToolbarSearchCompositionEnd"
-          @search-input="onToolbarSearchInput"
-          @search-submit="submitToolbarSearch"
-          @clear-search="clearToolbarSearch"
-          @filter="applyContractFilter"
-          @clear-filter="clearContractFilter"
-          @saved-filter="applySavedFilter"
-          @clear-saved-filter="clearSavedFilter"
-          @sort="handleSort"
-          @group="applyGroupBy"
-          @custom-group="applyCustomGroupBy"
-          @clear-group="clearGroupBy"
-          @custom-filter="applyCustomFilter"
-          @clear-custom-filter="clearCustomFilter"
           @clear-all="clearAllListConditions"
         />
       </template>
@@ -666,68 +492,10 @@
     >
       <template v-if="showTopActionToolbar" #toolbar>
         <ActionSurfaceToolbar
-          :loading="isUiBusy"
-          :total-count="listTotalCount"
-          :show-view-switch="showViewSwitch"
-          :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="toolbarViewModes"
-          :view-mode-status="toolbarViewStatus"
-          :current-view-mode="vm.page.viewMode"
-          :view-mode-labels="toolbarViewModeLabels"
-          :search-value="toolbarSearchDraft"
-          :search-placeholder="toolbarUiLabel('search_placeholder', '搜索关键字')"
-          :clear-label="t('chip_action_clear', '清除')"
-          :show-filter="showToolbarFilter"
-          :filter-label="toolbarUiLabel('filters', '筛选')"
-          :filter-primary="vm.filters.quickFilters.primary"
-          :filter-overflow="vm.filters.quickFilters.overflow"
-          :active-filter-key="activeContractFilterKey"
-          :show-saved-filter="showToolbarSavedFilter"
-          :saved-filter-label="toolbarUiLabel('saved_filters', '收藏夹')"
-          :saved-filter-primary="vm.filters.savedFilters.primary"
-          :saved-filter-overflow="vm.filters.savedFilters.overflow"
-          :active-saved-filter-key="activeSavedFilterKey"
-          :sort-label="toolbarUiLabel('sort', '排序')"
-          :sort-options="displaySortOptions"
-          :sort-value="sortValue"
-          :show-group="showToolbarGroup"
-          :group-label="toolbarUiLabel('group_by', '分组方式')"
-          :group-primary="vm.filters.groupBy.primary"
-          :group-overflow="vm.filters.groupBy.overflow"
-          :custom-filter-enabled="customSearchCapabilities.filterEnabled"
-          :custom-filter-label="customSearchCapabilities.filterLabel"
-          :custom-filter-fields="customFilterFields"
-          :custom-group-enabled="customSearchCapabilities.groupEnabled"
-          :custom-group-label="customSearchCapabilities.groupLabel"
-          :custom-group-fields="customGroupByChips"
+          v-bind="collectionQueryToolbarProps"
+          v-on="collectionQueryToolbarEvents"
           :favorite-save-enabled="false"
-          :submit-favorite="handleSaveFavorite"
-          :delete-favorite="handleDeleteFavorite"
-          :favorite-context-key="String(actionId)"
-          :favorite-save-label="customSearchCapabilities.favoriteLabel"
-          :active-custom-filter-label="activeCustomFilterLabel"
-          :active-group-label="activeGroupByDisplayLabel || activeGroupByLabel"
-          :active-group-key="toolbarActiveGroupKey"
-          :can-create-record="false"
-          :create-label="toolbarUiLabel('create', '新建')"
           :active-condition-count="toolbarActiveConditionCount"
-          :ui-labels="toolbarUiLabels"
-          @switch-view="switchViewMode"
-          @search-composition-start="onToolbarSearchCompositionStart"
-          @search-composition-end="onToolbarSearchCompositionEnd"
-          @search-input="onToolbarSearchInput"
-          @search-submit="submitToolbarSearch"
-          @clear-search="clearToolbarSearch"
-          @filter="applyContractFilter"
-          @clear-filter="clearContractFilter"
-          @saved-filter="applySavedFilter"
-          @clear-saved-filter="clearSavedFilter"
-          @sort="handleSort"
-          @group="applyGroupBy"
-          @custom-group="applyCustomGroupBy"
-          @clear-group="clearGroupBy"
-          @custom-filter="applyCustomFilter"
-          @clear-custom-filter="clearCustomFilter"
           @clear-all="clearAllListConditions"
         />
       </template>
@@ -747,29 +515,16 @@
     >
       <template v-if="showTopActionToolbar" #toolbar>
         <ActionSurfaceToolbar
-          :loading="isUiBusy"
-          :total-count="listTotalCount"
-          :show-view-switch="showViewSwitch"
-          :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="toolbarViewModes"
-          :view-mode-status="toolbarViewStatus"
-          :current-view-mode="vm.page.viewMode"
-          :view-mode-labels="toolbarViewModeLabels"
-          :search-value="toolbarSearchDraft"
-          :search-placeholder="toolbarUiLabel('search_placeholder', '搜索关键字')"
-          :clear-label="t('chip_action_clear', '清除')"
+          v-bind="collectionToolbarProps"
+          v-on="collectionToolbarEvents"
           :show-filter="false"
-          :filter-label="toolbarUiLabel('filters', '筛选')"
           :filter-primary="[]"
           :filter-overflow="[]"
           :show-saved-filter="false"
-          :saved-filter-label="toolbarUiLabel('saved_filters', '收藏夹')"
           :saved-filter-primary="[]"
           :saved-filter-overflow="[]"
-          :sort-label="toolbarUiLabel('sort', '排序')"
           :sort-options="[]"
           :show-group="false"
-          :group-label="toolbarUiLabel('group_by', '分组方式')"
           :group-primary="[]"
           :group-overflow="[]"
           :custom-filter-enabled="false"
@@ -783,22 +538,10 @@
           :active-custom-filter-label="''"
           :active-group-label="''"
           :active-group-key="''"
-          :can-create-record="false"
-          :create-label="toolbarUiLabel('create', '新建')"
           :custom-group-enabled="false"
           :custom-group-fields="[]"
           :favorite-save-enabled="false"
-          :submit-favorite="handleSaveFavorite"
-          :delete-favorite="handleDeleteFavorite"
-          :favorite-context-key="String(actionId)"
           :active-condition-count="0"
-          :ui-labels="toolbarUiLabels"
-          @switch-view="switchViewMode"
-          @search-composition-start="onToolbarSearchCompositionStart"
-          @search-composition-end="onToolbarSearchCompositionEnd"
-          @search-input="onToolbarSearchInput"
-          @search-submit="submitToolbarSearch"
-          @clear-search="clearToolbarSearch"
         />
       </template>
     </AnalysisPage>
@@ -3060,6 +2803,77 @@ function clearToolbarSearch(): void {
   toolbarSearchDraft.value = '';
   handleSearch('');
 }
+
+const collectionToolbarProps = computed(() => ({
+  loading: isUiBusy.value,
+  totalCount: listTotalCount.value,
+  showViewSwitch: showViewSwitch.value,
+  viewLabel: toolbarUiLabel('view_switch', '视图'),
+  viewModes: toolbarViewModes.value,
+  viewModeStatus: toolbarViewStatus.value,
+  currentViewMode: vm.value.page.viewMode,
+  viewModeLabels: toolbarViewModeLabels.value,
+  searchValue: toolbarSearchDraft.value,
+  searchPlaceholder: toolbarUiLabel('search_placeholder', '搜索关键字'),
+  clearLabel: t('chip_action_clear', '清除'),
+  filterLabel: toolbarUiLabel('filters', '筛选'),
+  savedFilterLabel: toolbarUiLabel('saved_filters', '收藏夹'),
+  sortLabel: toolbarUiLabel('sort', '排序'),
+  groupLabel: toolbarUiLabel('group_by', '分组方式'),
+  canCreateRecord: false,
+  createLabel: toolbarUiLabel('create', '新建'),
+  uiLabels: toolbarUiLabels.value,
+  submitFavorite: handleSaveFavorite,
+  deleteFavorite: handleDeleteFavorite,
+  favoriteContextKey: String(actionId.value),
+}));
+const collectionToolbarEvents = {
+  switchView: switchViewMode,
+  searchCompositionStart: onToolbarSearchCompositionStart,
+  searchCompositionEnd: onToolbarSearchCompositionEnd,
+  searchInput: onToolbarSearchInput,
+  searchSubmit: submitToolbarSearch,
+  clearSearch: clearToolbarSearch,
+};
+const collectionQueryToolbarProps = computed(() => ({
+  ...collectionToolbarProps.value,
+  showFilter: showToolbarFilter.value,
+  filterPrimary: vm.value.filters.quickFilters.primary,
+  filterOverflow: vm.value.filters.quickFilters.overflow,
+  activeFilterKey: activeContractFilterKey.value,
+  showSavedFilter: showToolbarSavedFilter.value,
+  savedFilterPrimary: vm.value.filters.savedFilters.primary,
+  savedFilterOverflow: vm.value.filters.savedFilters.overflow,
+  activeSavedFilterKey: activeSavedFilterKey.value,
+  sortOptions: displaySortOptions.value,
+  sortValue: sortValue.value,
+  showGroup: showToolbarGroup.value,
+  groupPrimary: vm.value.filters.groupBy.primary,
+  groupOverflow: vm.value.filters.groupBy.overflow,
+  customFilterEnabled: customSearchCapabilities.value.filterEnabled,
+  customFilterLabel: customSearchCapabilities.value.filterLabel,
+  customFilterFields: customFilterFields.value,
+  customGroupEnabled: customSearchCapabilities.value.groupEnabled,
+  customGroupLabel: customSearchCapabilities.value.groupLabel,
+  customGroupFields: customGroupByChips.value,
+  favoriteSaveLabel: customSearchCapabilities.value.favoriteLabel,
+  activeCustomFilterLabel: activeCustomFilterLabel.value,
+  activeGroupLabel: activeGroupByDisplayLabel.value || activeGroupByLabel.value,
+  activeGroupKey: toolbarActiveGroupKey.value,
+}));
+const collectionQueryToolbarEvents = {
+  ...collectionToolbarEvents,
+  filter: applyContractFilter,
+  clearFilter: clearContractFilter,
+  savedFilter: applySavedFilter,
+  clearSavedFilter: clearSavedFilter,
+  sort: handleSort,
+  group: applyGroupBy,
+  customGroup: applyCustomGroupBy,
+  clearGroup: clearGroupBy,
+  customFilter: applyCustomFilter,
+  clearCustomFilter: clearCustomFilter,
+};
 
 watch(
   searchTerm,

@@ -132,12 +132,20 @@
       "target": "verify.frontend.contract_v2_collection_revalidation.unit",
       "kind": "offline",
       "inputs": [
-        "frontend/apps/web/src",
         "frontend/pnpm-lock.yaml",
         "frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts",
         "frontend/apps/web/scripts/browser_globals_shim.ts",
         "docs/architecture/unified_page_contract_v2/examples/list_project.json",
-        "docs/architecture/unified_page_contract_v2/examples/form_project.json"
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "frontend/apps/web/src/api",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/config.ts",
+        "frontend/apps/web/src/services",
+        "frontend/apps/web/src/stores",
+        "frontend/apps/web/src/utils",
+        "frontend/packages/schema",
+        "frontend/apps/web/package.json",
+        "frontend/apps/web/tsconfig.json"
       ]
     }
   },
@@ -145,10 +153,10 @@
     "environment_defect: the Docker socket rejects access; verify.product.fact_closure.orm stopped at local.test startup, and the exact Practice submission and finance approval were not run.",
     "environment_defect: the managed GitHub git transport cannot resolve github.com; protected PR integration is pending."
   ],
-  "next_exact_step": "Validate the common collection ETag path and confirm Scene, action, preview, and session identity isolation.",
+  "next_exact_step": "Continue the independent mobile contract consumer audit and use a governed runner for exact Web menu/browser and product-fact acceptance.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
   "record": "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md"
 }
