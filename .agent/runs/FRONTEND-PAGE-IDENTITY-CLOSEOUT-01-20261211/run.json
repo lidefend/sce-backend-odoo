@@ -425,6 +425,8 @@
     "frontend/packages/schema/src/onchangeWidgetStatus.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordFormProgress.ts",
     "scripts/verify/frontend_v2_policy_projection_guard.py",
+    "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue",
+    "frontend/apps/web/src/pages/contractForm/relationSearchControls.ts",
     ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {
@@ -1474,7 +1476,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Re-verify attachment surface policy projection ownership, draft relation context and scoped relation search filters, groups and facets after a mainline producer update.",
+  "next_exact_step": "Re-verify relation search final group pages, attachment surface policy projection ownership and draft relation context after a mainline producer update.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

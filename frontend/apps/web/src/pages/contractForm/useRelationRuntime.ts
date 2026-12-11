@@ -1,6 +1,7 @@
 import type { FieldDescriptor } from '@sc/schema';
 import { computed, getCurrentScope, onScopeDispose, reactive, ref, watch, type WatchStopHandle } from 'vue';
 import { isContractGapError } from '../../app/contract/contractGap';
+import { emptyRelationSearchSelection, type RelationSearchResult, type RelationSearchSelection } from './relationSearchControls';
 import type { RelationSearchDialogState } from './RelationSearchDialog.vue';
 import {
   closedRelationSearchDialogState,
@@ -20,7 +21,11 @@ export function useRelationRuntime() {
   const relationKeywords = reactive<Record<string, string>>({});
   const invalidatedRelationKeywords = reactive<Record<string, string>>({});
   const clearedDynamicRelationFields = reactive<Record<string, boolean>>({});
-  const relationSearchDialog = reactive<RelationSearchDialogState>(closedRelationSearchDialogState());
+  const closedSearchState = () => ({
+    ...closedRelationSearchDialogState(), controls: undefined, selection: emptyRelationSearchSelection(),
+    result: undefined, activeGroup: '',
+  });
+  const relationSearchDialog = reactive<RelationSearchDialogState>(closedSearchState());
   const deniedRelationModels = new Set<string>();
   const relationQueryTimers: Record<string, ReturnType<typeof setTimeout>> = {};
 
@@ -149,7 +154,7 @@ export function useRelationRuntime() {
     relationOptions.value = {};
     candidateScopes.clear();
     relationFieldDescriptors.value = {};
-    Object.assign(relationSearchDialog, closedRelationSearchDialogState());
+    Object.assign(relationSearchDialog, closedSearchState());
     deniedRelationModels.clear();
   }
 
@@ -182,7 +187,7 @@ export function useRelationRuntime() {
     readSearchCreateMode = undefined;
     searchColumnsLoaded = false;
     appliedSearchScope = null;
-    Object.assign(relationSearchDialog, closedRelationSearchDialogState());
+    Object.assign(relationSearchDialog, closedSearchState());
   }
 
   function restoreRelationSearchDialog() {
@@ -202,16 +207,45 @@ export function useRelationRuntime() {
     relationSearchDialog.scopeChanged = true;
     relationSearchDialog.error = relationSearchDialog.labels.scope_changed || '关联条件已变化，请重新搜索。';
     relationSearchDialog.columns = [];
+    relationSearchDialog.controls = undefined;
+    relationSearchDialog.selection = emptyRelationSearchSelection();
+    relationSearchDialog.result = undefined;
+    relationSearchDialog.activeGroup = '';
     clearSearchResults();
+  }
+
+  function clearSearchGroups() {
+    const result = relationSearchDialog.result;
+    if (result) relationSearchDialog.result = { rows: [], groups: [], facets: result.facets };
   }
 
   function setRelationSearchKeyword(keyword: string) {
     if (relationSearchDialog.keyword === keyword) return;
     searchGeneration += 1;
     relationSearchDialog.keyword = keyword;
+    relationSearchDialog.selection = { ...relationSearchDialog.selection, groupOffset: 0, rowOffsets: {} };
+    clearSearchGroups();
     relationSearchDialog.loading = false;
     if (!relationSearchDialog.scopeChanged) relationSearchDialog.error = '';
     clearSearchResults();
+  }
+
+  function setRelationSearchSelection(selection: RelationSearchSelection) {
+    searchGeneration += 1;
+    relationSearchDialog.selection = selection;
+    clearSearchGroups();
+    relationSearchDialog.loading = false;
+    if (!relationSearchDialog.scopeChanged) relationSearchDialog.error = '';
+    clearSearchResults();
+  }
+
+  function selectRelationSearchGroup(key: string) {
+    if (!canSelectSearchResults()) return;
+    const group = relationSearchDialog.result?.groups.find(row => row.key === key);
+    if (!group) return;
+    relationSearchDialog.activeGroup = group.key;
+    relationSearchDialog.selectedId = null;
+    relationSearchDialog.rows = group.rows;
   }
 
   function canSelectSearchResults() {
@@ -263,7 +297,7 @@ export function useRelationRuntime() {
   }
 
   async function runRelationSearch(params: {
-    fetchRows: (fieldName: string, keyword: string) => Promise<RelationSearchRow[]>;
+    fetchRows: (fieldName: string, keyword: string) => Promise<RelationSearchRow[] | RelationSearchResult>;
     sanitizeError: (error: unknown, fallback: string) => string;
   }) {
     const { fieldName, keyword } = relationSearchDialog;
@@ -286,11 +320,15 @@ export function useRelationRuntime() {
         relationSearchDialog.columns = columns;
         searchColumnsLoaded = true;
       }
-      const rows = await params.fetchRows(fieldName, keyword);
+      const result = await params.fetchRows(fieldName, keyword);
       if (!isCurrent()) return;
       relationSearchDialog.scopeChanged = false;
       if (readSearchCreateMode) relationSearchDialog.createMode = readSearchCreateMode();
-      relationSearchDialog.rows = rows;
+      relationSearchDialog.result = Array.isArray(result) ? undefined : result;
+      const group = relationSearchDialog.result?.groups.find(row => row.key === relationSearchDialog.activeGroup)
+        ?? relationSearchDialog.result?.groups[0];
+      relationSearchDialog.activeGroup = group?.key ?? '';
+      relationSearchDialog.rows = Array.isArray(result) ? result : group?.rows ?? result.rows;
     } catch (err) {
       if (!isCurrent()) return;
       relationSearchDialog.error = params.sanitizeError(err, relationSearchDialog.labels.search_failed || '');
@@ -452,6 +490,8 @@ export function useRelationRuntime() {
     closeRelationSearchDialog,
     restoreRelationSearchDialog,
     setRelationSearchKeyword,
+    setRelationSearchSelection,
+    selectRelationSearchGroup,
     selectRelationSearchRow,
     openRelationSearch,
     runRelationSearch,

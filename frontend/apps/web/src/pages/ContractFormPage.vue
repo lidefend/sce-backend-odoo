@@ -294,6 +294,9 @@
       @confirm="confirmRelationSearchSelection"
       @create="createRelationFromSearchDialog"
       @keyword-change="setRelationSearchKeyword"
+      @selection-change="setRelationSearchSelection"
+      @active-group="selectRelationSearchGroup"
+      @group-page="setRelationSearchSelection($event); runRelationSearch()"
       @search="runRelationSearch"
       @select-row="selectRelationSearchRow"
     />
@@ -594,7 +597,6 @@ import {
   relationSearchLimit,
   relationSearchOrder,
   relationSearchReadFields,
-  relationSearchRowsFromRecords,
   relationUiLabel,
   relationUiLabels,
   runtimeRelationDomainFromModifiers,
@@ -947,6 +949,8 @@ const {
   closeRelationSearchDialog,
   restoreRelationSearchDialog,
   setRelationSearchKeyword,
+  setRelationSearchSelection,
+  selectRelationSearchGroup,
   selectRelationSearchRow,
   openRelationSearch: openRelationSearchFromRuntime,
   runRelationSearch: runRelationSearchFromRuntime,
@@ -2014,7 +2018,7 @@ const {
   relationSearchColumnsFromContract, relationSearchDialog, relationSearchDialogContract,
   relationOptionsLimit, relationOptionsSearchLimit,
   relationSearchLimit, relationSearchOrder, relationSearchReadFields,
-  relationSearchRowsFromRecords, relationUiLabel, relationUiLabels,
+  relationUiLabel, relationUiLabels,
   route, router,
   runRelationSearchFromRuntime, runtimeRelationDomainFromModifiers, sanitizeUiErrorMessage,
   selectOne2manySubview, selectRelationSearchOptionFromRuntime, selectedRelationOptionsFromRuntime,

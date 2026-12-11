@@ -29,7 +29,8 @@ function formContract(mode) {
   const global = snapshot.statusContract.globalStatus;
   const referenceCase = mode === 'reference' || mode === 'reference-denied';
   const tagsCase = mode === 'relation-tags';
-  const relationCase = mode === 'relation-search' || tagsCase;
+  const controlsCase = mode === 'relation-controls';
+  const relationCase = mode === 'relation-search' || tagsCase || controlsCase;
   const onchangeCase = mode === 'onchange-authority';
   const readonly = mode === 'detail' || referenceCase;
   global.effectiveRenderProfile = readonly ? 'readonly' : 'edit';
@@ -74,7 +75,24 @@ function formContract(mode) {
           view_id: 9, field: 'stage_id', locator } },
         widgetList: [{ ...stage, ownerContainerId: stage.widgetId, nativeIdentity }],
       });
-      if (!tagsCase) {
+      if (controlsCase) {
+        const node = group.children[0];
+        const searchDialog = { columns: [{ name: 'display_name', label: '阶段名称' }],
+          read_fields: ['id', 'display_name'], limit: 12, order: '' };
+        stage.fieldDescriptor.relationEntry.search_dialog = searchDialog;
+        node.fieldInfo.relation_entry = { ...stage.fieldDescriptor.relationEntry, search_dialog: {
+          ...searchDialog, execution: {
+            available: true, intent: 'api.data', operation: 'list', parameter: 'relation_search',
+            filter_combination: 'or_within_group_and_across_groups',
+            scope: 'effective_relation_candidates', facets_result: 'relation_facets',
+            source: { ...node.fieldInfo.relationContext, entry: null }, view_token: 'fixture-search-view',
+            filters: [{ id: 'open', label: '进行中', available: true }],
+            group_by: [{ id: 'priority', label: '按优先级' }],
+            facets: [{ id: 'kind', label: '类别', select: 'one', available: true }],
+          },
+        } };
+      }
+      if (!tagsCase && !controlsCase) {
         const siblingId = 'field.stage_id.secondary';
         const siblingLocator = '/form[1]/field[3]';
         const siblingIdentity = {
@@ -128,7 +146,7 @@ function formContract(mode) {
   if (mode !== 'capabilities') {
     global.effectiveRecordCapabilities = { read: true, write: !readonly, create: false, unlink: false, duplicate: false };
   }
-  if (['semantics', 'operation', 'valid', 'relation-search', 'relation-tags', 'onchange-authority'].includes(mode)) {
+  if (['semantics', 'operation', 'valid', 'relation-search', 'relation-tags', 'relation-controls', 'onchange-authority'].includes(mode)) {
     const operation = mode === 'operation' ? 'create' : 'write';
     snapshot.actionContract.actionRuleList.push({
       ...legacySave,
@@ -201,7 +219,7 @@ try {
     ['missing', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
     ['semantics', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
     ['operation', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
-    ['detail'], ['preview'], ['valid'], ['reference'], ['reference-denied'], ['relation-search'], ['relation-tags'], ['onchange-authority'],
+    ['detail'], ['preview'], ['valid'], ['reference'], ['reference-denied'], ['relation-search'], ['relation-tags'], ['relation-controls'], ['onchange-authority'],
   ];
   for (const [mode, gap, reason] of cases) {
     const page = await browser.newPage();
@@ -217,7 +235,7 @@ try {
       const { intent, params } = route.request().postDataJSON();
       calls.push({ intent, op: params?.op || params?.operation, fields: params?.fields,
         model: params?.model, search: params?.search_term, limit: params?.limit, relationContext: params?.relation_context,
-        includeV2: params?.include_v2_patch, viewId: params?.view_id, context: params?.context });
+        relationSearch: params?.relation_search, rowOffsets: params?.group_page_offsets, includeV2: params?.include_v2_patch, viewId: params?.view_id, context: params?.context });
       if (mode === 'onchange-authority' && intent === 'api.onchange') {
         const editable = params.values.name === 'Unlock';
         const main = params.values.name === 'Partial' ? { widgetId: 'field.note', readonly: false } : {
@@ -234,7 +252,7 @@ try {
         row.stage_id = [1, 'Stage'];
       }
       if (mode === 'reference') row.source_model = 'project.project';
-      if (mode === 'relation-search') row.stage_id = false;
+      if (mode === 'relation-search' || mode === 'relation-controls') row.stage_id = false;
       if (mode === 'relation-tags') row.stage_id = [20];
       if (mode === 'onchange-authority') { row.note = 'Originally readonly'; row.stage_id = [1, 'Stage']; }
       let records = [row];
@@ -247,6 +265,19 @@ try {
         records = params.op === 'read' ? [{ id: 20, display_name: '已有标签' }]
           : params.search_term === 'remote' ? [{ id: 32, display_name: '搜索结果标签' }]
           : [{ id: 21, display_name: '默认候选标签' }];
+      }
+      if (mode === 'relation-controls' && params?.op === 'list' && params?.relation_search) {
+        const paged = Boolean(params.group_page_offsets?.high);
+        const data = {
+          records: [{ id: 50, display_name: '默认范围记录' }],
+          relation_facets: [{ id: 'kind', status: 'available', values: [{ id: 7, label: '常规', count: 3 }] }],
+          group_paging: { has_more: false, prev_group_offset: null },
+          grouped_rows: [{ group_key: 'high', label: '高优先级', page_offset: paged ? 12 : 0, page_size: 12,
+            page_has_next: !paged, page_has_prev: paged,
+            sample_rows: [{ id: paged ? 52 : 51, display_name: paged ? '第二页阶段' : '第一页阶段' }] }],
+        };
+        await route.fulfill({ json: { ok: true, data } });
+        return;
       }
       const data = intent === 'ui.contract.v2' ? formContract(mode) : { records };
       await route.fulfill({ json: { ok: true, data } });
@@ -266,7 +297,7 @@ try {
         await page.locator('[data-form-record="17"][data-state="ok"]').waitFor({ timeout: 20000 });
         assert.equal(await form.locator('[data-contract-gap]').count(), 0);
         await form.locator('[data-workspace-primary-content]').waitFor();
-        if (!['valid', 'relation-search', 'relation-tags', 'onchange-authority'].includes(mode)) {
+        if (!['valid', 'relation-search', 'relation-tags', 'relation-controls', 'onchange-authority'].includes(mode)) {
           assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
         }
         assert.ok(calls.some(({ intent, op }) => intent === 'api.data' && op === 'read'), JSON.stringify(calls));
@@ -343,6 +374,29 @@ try {
         await page.waitForTimeout(400);
         assert.deepEqual(candidateCalls().map(call => call.search), [undefined, 'remote']);
         assert.ok(!calls.some(({ op }) => op === 'write' || op === 'create'));
+      }
+      if (mode === 'relation-controls') {
+        await form.locator('[data-semantic-component="ScRelationField"]').click();
+        await page.getByRole('button', { name: 'search_more', exact: true }).click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByText('默认范围记录', { exact: true }).first().waitFor({ timeout: 8000 });
+        await dialog.getByText('进行中', { exact: true }).click();
+        await dialog.getByText('常规（3）', { exact: true }).click();
+        await dialog.getByLabel('分组方式', { exact: true }).click();
+        await page.getByText('按优先级', { exact: true }).click();
+        await dialog.getByRole('button', { name: '搜索', exact: true }).click();
+        await dialog.getByText('第一页阶段', { exact: true }).first().waitFor({ timeout: 8000 });
+        await dialog.getByRole('button', { name: '分组下一页', exact: true }).click();
+        await dialog.getByText('第二页阶段', { exact: true }).first().waitFor({ timeout: 8000 });
+        const searches = calls.filter(call => call.relationSearch);
+        assert.equal(searches.length, 3);
+        assert.deepEqual(searches[1].relationSearch, {
+          source: { model: 'project.project', record_id: recordId, view_id: 9, field: 'stage_id', locator: '/form[1]/field[2]', entry: null },
+          view_token: 'fixture-search-view', filters: [{ id: 'open' }], group_by: 'priority',
+          facets: ['kind'], facet_values: { kind: [7] },
+        });
+        assert.deepEqual(searches[2].rowOffsets, { high: 12 });
+        assert.ok(searches.every(call => !call.relationContext));
       }
       if (mode === 'onchange-authority') {
         const name = form.getByRole('textbox', { name: /^Name/ });

@@ -32,6 +32,8 @@ export async function listRecords(params: {
   columnLabels?: Record<string, string>;
   context_raw?: string;
   relation_context?: ApiDataListRequest['relation_context'];
+  relation_search?: ApiDataListRequest['relation_search'];
+  group_page_offsets?: ApiDataListRequest['group_page_offsets'];
   silentErrors?: boolean;
 }) {
   const payload: ApiDataListRequest = {
@@ -49,6 +51,7 @@ export async function listRecords(params: {
     group_sample_limit: params.group_sample_limit,
     group_limit: params.group_limit,
     group_page_size: params.group_page_size,
+    group_page_offsets: params.group_page_offsets,
     limit: params.limit,
     offset: params.offset ?? 0,
     order: params.order ?? '',
@@ -56,6 +59,7 @@ export async function listRecords(params: {
     context: params.context ?? {},
     context_raw: params.context_raw ?? '',
     ...(params.relation_context ? { relation_context: params.relation_context } : {}),
+    ...(params.relation_search ? { relation_search: params.relation_search } : {}),
   };
   return intentRequest<ApiDataListResult>({
     intent: 'api.data',

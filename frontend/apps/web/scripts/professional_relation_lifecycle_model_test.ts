@@ -6,6 +6,9 @@ import * as relationDescriptor from '../src/pages/contractForm/relationDescripto
 import { pickContractNavQuery } from '../src/app/navigationContext';
 import { relationCandidateKey } from '../src/pages/contractForm/relationDescriptor';
 import { useRelationRuntime } from '../src/pages/contractForm/useRelationRuntime';
+import {
+  buildRelationSearchRequest, emptyRelationSearchSelection, readRelationSearchControls, readRelationSearchResult,
+} from '../src/pages/contractForm/relationSearchControls';
 import { useRecordRelationshipFields } from '../src/pages/contractForm/useRecordRelationshipFields';
 import { useRecordPageLifecycle } from '../src/pages/contractForm/useRecordPageLifecycle';
 import { useActionViewLoadSuccessRuntime } from '../src/app/action_runtime/useActionViewLoadSuccessRuntime';
@@ -17,6 +20,39 @@ import {
   resolveProfessionalRelationLifecycleEvent,
   settleProfessionalRelationLifecycle,
 } from '../src/pages/contractForm/professionalRelationLifecycleModel';
+
+{
+  const source = { model: 'x.parent', record_id: 3, field: 'partner_id', view_id: 6, locator: '/form[1]/field[1]' };
+  const execution = {
+    available: true, intent: 'api.data', operation: 'list', parameter: 'relation_search',
+    scope: 'effective_relation_candidates', facets_result: 'relation_facets',
+    filter_combination: 'or_within_group_and_across_groups',
+    source: { ...source, entry: null }, view_token: 'view-proof',
+    filters: [{ id: 'date', label: 'Created', available: true,
+      periods: [{ id: 'this_month', label: 'This month' }], default_periods: ['this_month'] }],
+    facets: [{ id: 'unsupported', label: 'Unsupported', select: 'one', available: false }],
+    group_by: [{ id: 'state', label: 'By state' }],
+  };
+  const info = { relation_entry: { search_dialog: { execution } } };
+  assert.throws(() => readRelationSearchControls(info, { ...source, locator: '/form[1]/field[2]' }), /当前字段位置不一致/);
+  const controls = readRelationSearchControls(info, source)!;
+  assert.deepEqual(buildRelationSearchRequest(controls, {
+    ...emptyRelationSearchSelection(), group: 'state', filters: { date: ['this_month'], foreign: [] },
+    facets: { unsupported: [1] },
+  }), {
+    source: { ...source, entry: null }, view_token: 'view-proof', group_by: 'state',
+    filters: [{ id: 'date', periods: ['this_month'] }], facets: [], facet_values: {},
+  });
+  const group = readRelationSearchResult({
+    records: [], relation_facets: [], group_paging: {}, grouped_rows: [{
+      group_key: 'state:open', label: 'Open', sample_rows: [], page_offset: 0, page_size: 3,
+      page_clamped: true, page_has_next: true,
+    }],
+  }, [], true, controls).groups[0];
+  assert.equal(group.next, undefined);
+  assert.match(group.pageNotice || '', /服务端调整/);
+  console.log('[professional_relation_lifecycle_model_test] PASS scene-relation-search-controls=4');
+}
 
 const query = {
   relation_create_mode: 'dialog',

@@ -6,6 +6,7 @@ import {
   resolveContractV2FormFieldMap,
   toContractV2FormFieldDescriptor,
 } from '../../app/contracts/v2/store';
+import { buildRelationSearchRequest, readRelationSearchControls, readRelationSearchResult } from './relationSearchControls';
 import type { RelationOption, RelationSearchRow } from './types';
 import { createOne2manyColumnOptionsRuntime, type One2manyColumnOptionsDependencies } from './one2manyColumnOptionsRuntime';
 import { useRecordRelationshipFields } from './useRecordRelationshipFields';
@@ -96,7 +97,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     relationSearchLimit,
     relationSearchOrder,
     relationSearchReadFields,
-    relationSearchRowsFromRecords,
     relationUiLabel,
     relationUiLabels,
     route,
@@ -369,9 +369,11 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     const entry = relationEntry(descriptor);
     if (!model || entry?.canRead !== true) return null;
     const nativeContext = relationContextForOccurrence(name, widgetId, descriptor);
+    const fieldInfo = resolveNativeRelationField(v2ContractStore.value, name, widgetId)?.fieldInfo;
     return {
       owner: relationOccurrenceOwner(name, widgetId),
       model,
+      fieldInfo,
       dialog: relationSearchDialogContract(descriptor),
       nativeContext,
       domain: mergedRelationDomain(name, descriptor),
@@ -393,10 +395,10 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     }
   }
 
-  async function fetchRelationSearchRows(name: string, keyword: string): Promise<RelationSearchRow[]> {
+  async function fetchRelationSearchRows(name: string, keyword: string) {
     const source = relationSearchSource(name, relationSearchDialog.occurrenceKey);
     if (!source) return [];
-    const { dialog, model, domain, context, nativeContext } = source;
+    const { dialog, model, domain, context, nativeContext, fieldInfo } = source;
     if (nativeContext === null) {
       throw contractGapError({
         kind: 'contract_defect',
@@ -405,20 +407,27 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
         requiredDeclarationLayer: 'P0:smart_core:hydrate_final_field_contexts',
       }, '关系候选上下文与当前字段位置不一致，请重新加载。');
     }
-    const { columns } = relationSearchDialog;
+    const { columns, selection } = relationSearchDialog;
+    const controls = readRelationSearchControls(fieldInfo, nativeContext);
+    relationSearchDialog.controls = controls;
+    const request = controls && buildRelationSearchRequest(controls, selection);
+    const limit = relationSearchLimit(dialog);
     const listed = await listContractFormRecords({
       model,
       fields: relationSearchReadFields(columns, dialog),
-      limit: relationSearchLimit(dialog),
-      order: relationSearchOrder(dialog),
-      domain,
+      limit,
       context,
-      relation_context: nativeContext,
+      ...(request ? {
+        relation_search: request,
+        ...(request.group_by ? {
+          group_offset: selection.groupOffset,
+          group_page_offsets: selection.rowOffsets,
+        } : {}),
+      } : { relation_context: nativeContext, domain, order: relationSearchOrder(dialog) }),
       search_term: keyword.trim() || undefined,
       silentErrors: true,
     });
-    if (!Array.isArray(listed?.records)) throw new Error('关系搜索回执缺少记录列表');
-    return relationSearchRowsFromRecords(listed.records, columns);
+    return readRelationSearchResult(listed, columns, Boolean(request?.group_by), controls);
   }
 
   function onRelationDialogDocumentKeydown(event: KeyboardEvent) {
@@ -455,8 +464,12 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
   async function runRelationSearch() {
     await runRelationSearchFromRuntime({
       fetchRows: (fieldName, keyword) => fetchRelationSearchRows(fieldName, keyword),
-      sanitizeError: (error, fallback) =>
-        sanitizeUiErrorMessage(error instanceof Error ? error.message : error, fallback),
+      sanitizeError: (error, fallback) => {
+        if (error instanceof ApiError && error.reasonCode === 'RELATION_SEARCH_CHANGED') {
+          return '关系搜索条件已更新，请重新加载当前表单后再搜索。';
+        }
+        return sanitizeUiErrorMessage(error instanceof Error ? error.message : error, fallback);
+      },
     });
   }
 
