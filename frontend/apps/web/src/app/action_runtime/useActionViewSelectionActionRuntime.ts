@@ -1,4 +1,5 @@
 import { computed, type Ref } from 'vue';
+import { beginBooleanActivity } from '../contextEpoch';
 import type { SceneListProfile } from '../resolvers/sceneRegistry';
 import { executeActionViewSelectionExport } from '../runtime/actionViewSelectionExportRuntime';
 import {
@@ -57,6 +58,7 @@ type UseActionViewSelectionActionRuntimeOptions<Action extends DeclaredAction> =
   buildIfMatchMap: (ids: number[]) => Record<number, string>;
   buildIdempotencyKey: (action: string, ids: number[], extra: Record<string, unknown>) => string;
   clearSelection: () => void;
+  captureOperation: () => () => boolean;
   reload: () => Promise<unknown>;
   runDeclaredAction: (action: Action) => void;
   executeExport?: typeof executeActionViewSelectionExport;
@@ -86,6 +88,8 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
       const action = key.slice('batch:'.length);
       if (action === 'export') {
         if (options.batchBusy.value) return;
+        const ownsOperation = options.captureOperation();
+        if (!ownsOperation()) return;
         void (options.executeExport || executeActionViewSelectionExport)({
           model: options.resolveTargetModel(),
           ids: [...options.selectedIds.value],
@@ -96,10 +100,12 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
           context: options.resolveEffectiveRequestContext(),
           setBusy: (busy) => { options.batchBusy.value = busy; },
           onSuccess: (count) => {
+            if (!ownsOperation()) return;
             options.clearSelection();
             options.batchMessage.value = options.text('batch_msg_export_done', `已导出 ${count} 条记录`);
           },
           onFailure: (error) => {
+            if (!ownsOperation()) return;
             options.batchMessage.value = resolveBatchOperationFailureMessage({
               error,
               fallback: options.text('batch_msg_export_failed', '导出失败，请稍后重试'),
@@ -120,6 +126,9 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
   }
 
   async function runBatchPolicyAction(action: 'archive' | 'activate' | 'delete') {
+    if (options.batchBusy.value) return;
+    const ownsOperation = options.captureOperation();
+    if (!ownsOperation()) return;
     const targetModel = options.resolveTargetModel();
     const selected = [...options.selectedIds.value];
     if (!options.allowedBatchActions.value.includes(action)) {
@@ -140,92 +149,81 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
       });
       return;
     }
-    if (action === 'delete') {
-      if (!await options.batchConfirmationRef.value?.confirm({ actionLabel: '批量删除', message: options.text('batch_confirm_delete', `确认删除选中的 ${selected.length} 条记录？`) })) {
-        return;
-      }
-      const seed = resolveBatchDeleteExecutionSeed({
-        selectedIds: selected,
-        buildIfMatchMap: options.buildIfMatchMap,
-        buildIdempotencyKey: options.buildIdempotencyKey,
+    const request = {
+      model: targetModel,
+      ids: selected,
+      context: options.resolveEffectiveRequestContext(),
+    };
+    const releaseBusy = beginBooleanActivity(options.batchBusy);
+    async function publishResult(idempotentReplay: boolean, succeeded: number, failed: number) {
+      if (!ownsOperation()) return;
+      options.clearSelection();
+      await options.reload();
+      if (!ownsOperation()) return;
+      options.batchMessage.value = resolveBatchActionResultMessage({
+        action, idempotentReplay, succeeded, failed, text: options.text,
       });
-      options.batchBusy.value = true;
-      try {
+    }
+
+    try {
+      if (action === 'delete') {
+        const seed = resolveBatchDeleteExecutionSeed({
+          selectedIds: selected,
+          buildIfMatchMap: options.buildIfMatchMap,
+          buildIdempotencyKey: options.buildIdempotencyKey,
+        });
+        const confirmed = await options.batchConfirmationRef.value?.confirm({
+          actionLabel: '批量删除',
+          message: options.text('batch_confirm_delete', `确认删除选中的 ${selected.length} 条记录？`),
+        });
+        if (!confirmed || !ownsOperation()) return;
         await unlinkActionViewRecord({
-          model: targetModel,
-          ids: selected,
-          context: options.resolveEffectiveRequestContext(),
+          ...request,
           idempotencyKey: seed.dryRunIdempotencyKey,
           dryRun: true,
         });
+        if (!ownsOperation()) return;
         const result = await unlinkActionViewRecord({
-          model: targetModel,
-          ids: selected,
-          context: options.resolveEffectiveRequestContext(),
+          ...request,
           idempotencyKey: seed.idempotencyKey,
         });
-        const resultMessage = resolveBatchActionResultMessage({
-          action,
-          idempotentReplay: result.idempotent_replay === true,
-          succeeded: Array.isArray(result.ids) ? result.ids.length : selected.length,
-          failed: 0,
-          text: options.text,
-        });
-        options.clearSelection();
-        await options.reload();
-        options.batchMessage.value = resultMessage;
-      } catch (err) {
-        options.batchMessage.value = resolveBatchOperationFailureMessage({
-          error: err,
-          fallback: action === 'delete'
-            ? resolveBatchDeleteFailureMessage(err, options.text)
-            : resolveBatchActionFailureMessage({ action, text: options.text }),
-          text: options.text,
-        });
-      } finally {
-        options.batchBusy.value = false;
+        await publishResult(
+          result.idempotent_replay === true,
+          Array.isArray(result.ids) ? result.ids.length : selected.length,
+          0,
+        );
+        return;
       }
-      return;
-    }
-    const activeValue = action === 'activate'
-      ? options.batchPolicy.value.activate_value === true
-      : options.batchPolicy.value.archive_value === true;
-    const seed = resolveBatchStandardExecutionSeed({
-      action,
-      selectedIds: selected,
-      activeField: options.activeField.value,
-      activeValue,
-      buildIfMatchMap: options.buildIfMatchMap,
-      buildIdempotencyKey: options.buildIdempotencyKey,
-    });
-    options.batchBusy.value = true;
-    try {
+
+      const activeValue = action === 'activate'
+        ? options.batchPolicy.value.activate_value === true
+        : options.batchPolicy.value.archive_value === true;
+      const seed = resolveBatchStandardExecutionSeed({
+        action,
+        selectedIds: selected,
+        activeField: options.activeField.value,
+        activeValue,
+        buildIfMatchMap: options.buildIfMatchMap,
+        buildIdempotencyKey: options.buildIdempotencyKey,
+      });
       const result = await batchUpdateActionViewRecords(buildBatchUpdateRequest({
-        model: targetModel,
-        ids: selected,
+        ...request,
         action,
         ifMatchMap: seed.ifMatchMap,
         idempotencyKey: seed.idempotencyKey,
-        context: options.resolveEffectiveRequestContext(),
       }) as Parameters<typeof batchUpdateActionViewRecords>[0]);
-      const resultMessage = resolveBatchActionResultMessage({
-        action,
-        idempotentReplay: result.idempotent_replay === true,
-        succeeded: Number(result.succeeded || 0),
-        failed: Number(result.failed || 0),
-        text: options.text,
-      });
-      options.clearSelection();
-      await options.reload();
-      options.batchMessage.value = resultMessage;
+      await publishResult(result.idempotent_replay === true, Number(result.succeeded || 0), Number(result.failed || 0));
     } catch (error) {
+      if (!ownsOperation()) return;
       options.batchMessage.value = resolveBatchOperationFailureMessage({
         error,
-        fallback: resolveBatchActionFailureMessage({ action, text: options.text }),
+        fallback: action === 'delete'
+          ? resolveBatchDeleteFailureMessage(error, options.text)
+          : resolveBatchActionFailureMessage({ action, text: options.text }),
         text: options.text,
       });
     } finally {
-      options.batchBusy.value = false;
+      releaseBusy();
     }
   }
 

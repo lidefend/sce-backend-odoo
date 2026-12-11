@@ -86,6 +86,7 @@ def validate(
         ':actions="selectionActions"',
         '@action="runSelectionAction"',
         '@clear="clearSelection"',
+        '<ScInlineState v-if="batchMessage" :label="batchMessage" />',
     )
     for marker in required_list:
         if marker not in list_text:
@@ -98,7 +99,6 @@ def validate(
         'aria-controls="collection-batch-overflow"',
         'useCollectionBatchOverflow()',
         '<ScButton',
-        'aria-live="polite"',
     )
     for marker in required_batch:
         if marker not in batch_text:

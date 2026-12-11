@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import { nextTick, onBeforeUnmount, ref } from 'vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScDialog from '../design-system/ScDialog.vue';
 
@@ -37,17 +37,28 @@ function confirm(input: { actionLabel: string; message: string }) {
   return new Promise<boolean>((resolve) => { pendingResolve = resolve; });
 }
 
-async function settle(confirmed: boolean) {
+function complete(confirmed: boolean) {
   const resolve = pendingResolve;
+  const focusTarget = trigger;
   pendingResolve = null;
+  trigger = null;
   open.value = false;
   resolve?.(confirmed);
-  await nextTick();
-  trigger?.focus();
-  trigger = null;
+  return focusTarget;
 }
 
-defineExpose({ confirm });
+async function settle(confirmed: boolean) {
+  const focusTarget = complete(confirmed);
+  await nextTick();
+  focusTarget?.focus();
+}
+
+function cancel() {
+  complete(false);
+}
+
+onBeforeUnmount(cancel);
+defineExpose({ confirm, cancel });
 </script>
 
 <style scoped>

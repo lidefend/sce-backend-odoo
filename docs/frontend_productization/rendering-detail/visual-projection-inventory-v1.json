@@ -383,7 +383,7 @@
     },
     {
       "category": "overlay",
-      "digest": "52c24a1858d3b6ed743b52d7a8ac804066c1022569f4e5771f6b4904fe4ec508",
+      "digest": "a60d358513153f42eaed4b342ba1d6e19f1772293ee7b68906b9d714304e0032",
       "nativeStyleSelectors": [],
       "path": "components/business/IntentConfirmationDialog.vue",
       "referenceNativeStyleSelectors": [],
@@ -1408,7 +1408,7 @@
     },
     {
       "category": "collection",
-      "digest": "9260e17f380f681343e3f0f9f09ea5a78e4e22af72c3c3b9a9ee242236b79dab",
+      "digest": "e3749d696691dec06c80ef18d6482c26302abe7d3b00a7341d950ae2f4c2cd19",
       "nativeStyleSelectors": [],
       "path": "components/product-list/CollectionBatchActionBar.vue",
       "referenceNativeStyleSelectors": [],
@@ -2377,7 +2377,7 @@
     },
     {
       "category": "collection",
-      "digest": "86e1e45a0e0f789cd318432734b1a60e1a24c3191b58c7e6748572a9bd999dcb",
+      "digest": "f5cf5e0a89b49d385d7d9a37c2e62b3f3972bb270d348d815dbb0f274755c287",
       "nativeStyleSelectors": [],
       "path": "pages/ListPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2813,7 +2813,7 @@
     },
     {
       "category": "collection",
-      "digest": "d72c34a204c04740e02e39c236b52932f6564c214429d505d4fed34862e1ace4",
+      "digest": "876a816e359f26da0ddfefba7b9e9b8670a1a3bea80ec01a96e276675956f5f7",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3371,7 +3371,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "f14a685204337030313eb6de74a487cdedf0de032a54c239608ad8111ff38590",
+  "currentInputDigest": "f3948ba13a25b12ba688765bef92d5e5fea1851ef4399dcbc643e9d90990f4a9",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

@@ -238,7 +238,8 @@ def _probe_frontend_delete_flow(errors: list[str], read=_read) -> None:
     )
     _assert(
         "const hasRawBatchPolicy = Object.keys(rawBatchPolicy).length > 0;" in shape_runtime
-        and "...(hasRawBatchPolicy ? { batch_policy: batchPolicy } : {})" in shape_runtime,
+        and "const batchPolicy = hasRawBatchPolicy ? {" in shape_runtime
+        and "...(batchPolicy ? { batch_policy: batchPolicy } : {})" in shape_runtime,
         "list_profile extraction must not synthesize an empty batch_policy that shadows surface policy",
         errors,
     )

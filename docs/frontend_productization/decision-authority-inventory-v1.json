@@ -1146,7 +1146,7 @@
       "literal": "empty",
       "path": "frontend/apps/web/src/pages/ListPage.vue",
       "lines": [
-        30
+        31
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1160,7 +1160,7 @@
       "literal": "error",
       "path": "frontend/apps/web/src/pages/ListPage.vue",
       "lines": [
-        15
+        16
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1382,7 +1382,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2884
+        2902
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

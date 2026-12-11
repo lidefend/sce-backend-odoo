@@ -6,6 +6,7 @@
     :data-list-composition-reason="listComposition.reason"
     :aria-busy="loading || undefined"
   >
+    <ScInlineState v-if="batchMessage" :label="batchMessage" />
     <ProductLoadingSkeleton
       v-if="loading && !hasRetainedContent"
       :title="title"
@@ -130,7 +131,6 @@
             :more-actions-label="uiLabel('more_batch_actions', '更多批量操作')"
             :clear-label="uiLabel('clear', '取消选择')"
             :loading="loading"
-            :message="batchMessage"
             @action="runSelectionAction"
             @clear="clearSelection"
           />
@@ -1112,7 +1112,7 @@ const selectionActions = computed(() =>
 );
 const selectableRows = computed(() => pageVisibleRows.value.map((row) => rowId(row)).filter((id): id is number => typeof id === 'number'));
 const showSelectionColumn = computed(() => props.selectionEnabled !== false && !!props.onToggleSelection && !!props.onToggleSelectionAll);
-const showBatchBar = computed(() => showSelectionColumn.value && (selectedCount.value > 0 || Boolean(props.batchMessage)));
+const showBatchBar = computed(() => showSelectionColumn.value && selectedCount.value > 0);
 const allSelected = computed(() => {
   const rows = selectableRows.value;
   if (!rows.length) return false;

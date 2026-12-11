@@ -2057,25 +2057,43 @@ const {
   contractGroupByChips: routeGroupByChips,
   activeGroupByField,
 });
-const favoriteRefreshOwner = computed(() => {
+const collectionOperationOwner = computed(() => {
   if (!isComponentActive.value || routeContextNavigationPending.value || !ownedActivityKey.value) return '';
   return JSON.stringify([
     ownedActivityKey.value,
     route.path,
     route.query.view_mode,
+    route.query.render_profile,
     route.query.context_raw,
     route.query.preview_token,
     route.query.preview_role_key,
   ]);
 });
 const favoriteContextKey = ref(0);
-watch(favoriteRefreshOwner, () => { favoriteContextKey.value += 1; }, { flush: 'sync' });
+watch(collectionOperationOwner, () => { favoriteContextKey.value += 1; }, { flush: 'sync' });
 
-function captureFavoriteRefresh() {
+function captureCollectionOperation() {
   const owner = favoriteContextKey.value;
   const epoch = currentContextEpoch();
-  const ownsRefresh = () => Boolean(favoriteRefreshOwner.value)
+  return () => Boolean(collectionOperationOwner.value)
     && owner === favoriteContextKey.value && isCurrentContextEpoch(epoch);
+}
+
+let selectionRouteGeneration = 0;
+watch([() => route.fullPath, collectionOperationOwner], () => {
+  selectionRouteGeneration += 1;
+  batchMessage.value = '';
+  batchConfirmationRef.value?.cancel();
+}, { flush: 'sync' });
+
+function captureSelectionOperation() {
+  const ownsCollection = captureCollectionOperation();
+  const routeGeneration = selectionRouteGeneration;
+  return () => ownsCollection() && routeGeneration === selectionRouteGeneration;
+}
+
+function captureFavoriteRefresh() {
+  const ownsRefresh = captureCollectionOperation();
 
   return async (deletedKey?: string) => {
     if (!ownsRefresh()) return;
@@ -3110,7 +3128,8 @@ const {
   buildIfMatchMap,
   buildIdempotencyKey,
   clearSelection,
-  reload: () => requestLoadPage(),
+  captureOperation: captureSelectionOperation,
+  reload: requestLoadPage,
   runDeclaredAction: (action) => { void runContractAction(action); },
 });
 

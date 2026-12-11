@@ -25,6 +25,7 @@
     "frontend/apps/mobile/src/styles/design-system.css",
     "frontend/apps/mobile/src/styles/design-system.scss",
     "frontend/apps/web/scripts/action_view_list_page_size_runtime_test.ts",
+    "frontend/apps/web/scripts/action_view_selection_feedback_test.ts",
     "frontend/apps/web/scripts/activity_page_retention_test.ts",
     "frontend/apps/web/scripts/adopted_form_validation_identity_test.ts",
     "frontend/apps/web/scripts/collection_aggregate_presentation_test.ts",
@@ -57,6 +58,7 @@
     "frontend/apps/web/src/app/action_runtime/useActionViewLoadSuccessRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewModeRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewRoutePresetRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewSelectionActionRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewTriggerRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useCollectionViewContextRuntime.ts",
     "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
@@ -101,7 +103,10 @@
     "frontend/apps/web/src/app/sessionExpiredRecovery.ts",
     "frontend/apps/web/src/app/usePublishedPageIdentity.ts",
     "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue",
+    "frontend/apps/web/src/components/business/IntentConfirmationDialog.vue",
     "frontend/apps/web/src/components/design-system/ScPagination.vue",
+    "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.css",
+    "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.vue",
     "frontend/apps/web/src/components/product-list/CollectionPaginationFooter.vue",
     "frontend/apps/web/src/extensions/industryRenderers.ts",
     "frontend/apps/web/src/layouts/AppShell.vue",
@@ -124,6 +129,7 @@
     "scripts/verify/action_view_responsibility_map_guard.py",
     "scripts/verify/action_view_route_runtime_smoke.js",
     "scripts/verify/frontend_action_view_route_lease_race.test.mjs",
+    "scripts/verify/frontend_collection_action_toolbar_guard.py",
     "scripts/verify/frontend_collection_navigation_controls_guard.py",
     "scripts/verify/frontend_navigation_initialization_race.test.mjs",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
@@ -143,6 +149,7 @@
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
     "scripts/verify/unified_page_contract_v2_harmony_h5_compile_acceptance_guard.py",
     "scripts/verify/unified_page_contract_v2_intent_guard.py",
+    "scripts/verify/user_delete_data_closure_guard.py",
     "scripts/verify/web_contract_v2_frontend_architecture_guard.py"
   ],
   "environment": {
@@ -365,10 +372,25 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "collection-selection-settlement": {
+      "target": "verify.frontend.action_view_selection_feedback.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/action_view_selection_feedback_test.ts",
+        "frontend/apps/web/scripts/browser_globals_shim.ts",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/components/business/IntentConfirmationDialog.vue",
+        "frontend/apps/web/src/stores",
+        "frontend/apps/web/src/api",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit collection row and batch mutation settlement and refresh ownership across activity navigation.",
+  "next_exact_step": "Audit collection import and contract action settlement, including declared navigation and projection refresh after leaving an activity.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
