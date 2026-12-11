@@ -1,12 +1,13 @@
 import { asDict } from './primaryRecordSource';
 import { isRelationValueField, relationRowIdentity, relationRowsAt } from './relationRowPatch';
+import { childModifierAllows } from './relationChildInteraction';
 
 type Dict = Record<string, unknown>;
 type Command = [0, number | string, Dict] | [1, number, Dict] | [2 | 3 | 4, number];
 export type RelationWriteCommands = Record<string, Command[]>;
 export type MembershipOperation = 2 | 3 | 4;
 export type RelationMembershipEdits = ReadonlyMap<string, ReadonlyMap<number, MembershipOperation>>;
-export type RelationWriteColumn = { name: string; type: string; label: string };
+export type RelationWriteColumn = { name: string; type: string; label: string; forceSave?: boolean; editLocked?: boolean };
 export type RelationWriteBinding = {
   fieldCode: string; dataKey: string; fieldType: string;
   canWrite: boolean;
@@ -39,25 +40,30 @@ export function relationWriteColumns(subview: unknown): RelationWriteColumn[] {
   // The published business column list controls ordering and participation.
   // The occurrence declaration can further narrow static write authority.
   if (!Array.isArray(tree.columns)) return [];
-  const occurrences = Array.isArray(tree.columns_schema) ? tree.columns_schema.map(asDict) : [];
+  const occurrences = [tree.columns_schema, tree.column_occurrences]
+    .flatMap(rows => Array.isArray(rows) ? rows.map(asDict) : []);
   return tree.columns.flatMap((item) => {
     const column = asDict(item);
     const name = typeof item === 'string' ? item : column.name;
     if (typeof name !== 'string' || !isRelationValueField(name)) return [];
     const field = asDict(fields[name]);
     const type = column.ttype || field.ttype || field.type;
-    if (typeof type !== 'string' || !writableTypes.has(type)
-      || (column.surface_role !== undefined && column.surface_role !== 'business_edit')) return [];
+    if (typeof type !== 'string' || !writableTypes.has(type)) return [];
     const declarations = [field, column, ...occurrences.filter(row => row.name === name)];
-    if (declarations.some(row => row.optional === 'hide'
-      || modifierKeys.some(key => !staticallyClear(row[key]) || !staticallyClear(asDict(row.modifiers)[key])))) return [];
+    const forceSave = declarations.some(row => [true, 1, '1', 'true', 'True'].includes(
+      (asDict(row.attributes).force_save ?? row.force_save) as boolean | number | string));
+    const editable = (column.surface_role === undefined || column.surface_role === 'business_edit')
+      && !declarations.some(row => row.optional === 'hide' || modifierKeys.some(key =>
+        !staticallyClear(row[key]) || !staticallyClear(asDict(row.modifiers)[key]) || !staticallyClear(asDict(row.attributes)[key])));
+    if (!editable && !forceSave) return [];
     const label = column.label || field.string;
-    return [{ name, type, label: typeof label === 'string' && label ? label : name }];
+    return [{ name, type, label: typeof label === 'string' && label ? label : name,
+      ...(forceSave ? { forceSave: true } : {}), ...(!editable ? { editLocked: true } : {}) }];
   }).filter((column, index, all) => all.filter(item => item.name === column.name).length === 1);
 }
 
 export function relationTextEditColumns(columns: readonly RelationWriteColumn[], declared: readonly string[]) {
-  return columns.filter(column => textEditorTypes.has(column.type) && (!declared.length || declared.includes(column.name)));
+  return columns.filter(column => !column.editLocked && textEditorTypes.has(column.type) && (!declared.length || declared.includes(column.name)));
 }
 
 export function relationRowIds(value: unknown): number[] | null {
@@ -74,7 +80,7 @@ export function relationMembershipPage(membership: unknown, rows: unknown, pageS
   return ids.filter(id => !loaded.has(id)).slice(0, pageSize);
 }
 
-function normalizeLineValue(value: unknown, column: RelationWriteColumn): unknown {
+export function normalizeLineValue(value: unknown, column: RelationWriteColumn): unknown {
   const { type, label } = column;
   if (type === 'many2one') {
     if (value === false || value === null || value === '') return false;
@@ -145,6 +151,7 @@ export function buildRelationWriteCommands(params: {
         throw new Error('明细行已替换，请重新加载后核对草稿。');
       }
       const values = Object.fromEntries(binding.writeColumns.flatMap((column) => {
+        if (!column.forceSave && !childModifierAllows(asDict(row.__child_modifiers), column.name, 'readonly')) return [];
         const value = row[column.name];
         if (value === undefined || equalRecordValue(value, old?.[column.name])) return [];
         if (old && !Object.prototype.hasOwnProperty.call(old, column.name)) {

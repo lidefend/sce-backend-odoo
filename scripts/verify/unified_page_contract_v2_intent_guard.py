@@ -123,9 +123,17 @@ def main() -> int:
     for token in ("removeRelationRow", "confirmRelationRowRemove", "relation-block__remove", 'v-if="row.canRemove"', "captureRelationDraft(block, 'remove', row)", "!await confirmRelationRowRemove(block) || !ownsDraft()", "replaceRelationDraftRows(block.dataKey, relationRowsAt", "rememberRelationRemoval(block.dataKey, row.raw)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must provide bounded v2 relation row removal token: {token}")
-    for token in ("RelationEditorState", "relationEditor", "relationEditorFields", "relation-block__add", "relation-block__edit", "openCreateRelationRow", "editRelationRow", "saveRelationEditor", "handleRelationEditorInput", "block.editPolicy.create", 'v-if="row.canEdit"', "captureRelationDraft(block, mode", "if (!block || !ownsDraft?.())", "projectedRelationValues(values, block.editFields)", "replaceRelationDraftRows(block.dataKey, row"):
+    for token in ("RelationEditorState", "relationEditor", "relationEditorFields", "relation-block__add", "relation-block__edit", "openCreateRelationRow", "editRelationRow", "saveRelationEditor", "handleRelationEditorInput", "block.editPolicy.create", 'v-if="row.canEdit"', "captureRelationDraft(block, mode", "if (!block || !ownsDraft?.())", "projectedRelationValues(values, block.childProjection.fields)", "replaceRelationDraftRows(block.dataKey, row"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must provide bounded v2 relation row add/edit token: {token}")
+    # Transport ordering and acceptance are covered by the mobile child interaction tests.
+    for token in ("from './relationChildInteraction'", "buildChildOnchangeParent(baseline, current)",
+                  "childRequestOwner.invalidate()", "initializeRelationChild(send, projection, parent, scope, ownsRequest)",
+                  "changeRelationChild(send, projection, parent, scope, { id, values, changed: editor.changed }, ownsRequest)",
+                  "if (!result || !ownsRequest())", "if (phase !== 'ready') return;",
+                  "if (relationEditor.value.visible) return;"):
+        if token not in mobile_source:
+            _fail(errors, f"mobile terminal renderer must bind child initialization and onchange to its draft token: {token}")
     # The mobile primary source's inline and pagination behavior is covered by
     # verify.frontend.mobile_primary_record_source.unit. Guard its page wiring here.
     for token in (

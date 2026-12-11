@@ -30,6 +30,7 @@
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
     "frontend/apps/mobile/scripts/primary_record_source_test.ts",
     "frontend/apps/mobile/scripts/record_persistence_test.ts",
+    "frontend/apps/mobile/scripts/relation_child_interaction_test.ts",
     "frontend/apps/mobile/scripts/relation_persistence_test.ts",
     "frontend/apps/mobile/scripts/relation_row_patch_test.ts",
     "frontend/apps/mobile/src/App.vue",
@@ -40,6 +41,7 @@
     "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
     "frontend/apps/mobile/src/pages/contract/relationPersistence.ts",
     "frontend/apps/mobile/src/pages/contract/relationNativeCommands.ts",
+    "frontend/apps/mobile/src/pages/contract/relationChildInteraction.ts",
     "frontend/apps/mobile/src/pages/contract/relationRowPatch.ts",
     "frontend/apps/mobile/src/styles/design-system.css",
     "frontend/apps/mobile/src/styles/design-system.scss",
@@ -1144,10 +1146,24 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "mobile-child-interaction": {
+      "target": "verify.frontend.mobile_relation_child_interaction.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/mobile/scripts/relation_child_interaction_test.ts",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/relationChildInteraction.ts",
+        "frontend/apps/mobile/src/pages/contract/relationPersistence.ts",
+        "frontend/apps/mobile/src/pages/contract/relationRowPatch.ts",
+        "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit and close Mobile explicit child creation and editing against the child_initialization and child_onchange contracts, including return ownership, and assess the remaining many-to-many editor boundary. Keep missing onchange row identity, relation search, attachment version and accounting acceptance evidence on their owning tracks.",
+  "next_exact_step": "Close Mobile many-to-many member selection against the declared candidate and update command contracts. Keep native one-to-many field context expressions, missing onchange row identity, relation search, attachment version and accounting acceptance evidence on their owning tracks.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

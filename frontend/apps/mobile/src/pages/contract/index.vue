@@ -230,11 +230,17 @@
           <button class="relation-editor__close" @click="closeRelationEditor">关闭</button>
         </view>
         <view class="relation-editor__body">
+          <view v-if="relationEditor.phase === 'initializing' || relationEditor.phase === 'changing'" aria-live="polite">
+            {{ relationEditor.phase === 'initializing' ? '正在读取明细默认值' : '正在计算明细' }}
+          </view>
+          <view v-if="relationEditor.error" class="relation-block__error" role="alert">{{ relationEditor.error }}</view>
+          <view v-for="warning in relationEditor.warnings" :key="warning" class="warning-stack__item">{{ warning }}</view>
           <view v-for="field in relationEditorFields" :key="field" class="relation-editor__field">
             <text class="relation-editor__label">{{ field }}</text>
             <input
               class="relation-editor__input"
               type="text"
+              :disabled="!relationEditor.initialized || !childModifierAllows(relationEditor.modifiers, field, 'readonly')"
               :value="formatEditableValue(relationEditor.values[field])"
               @input="handleRelationEditorInput(field, $event)"
             />
@@ -242,7 +248,8 @@
         </view>
         <view class="relation-editor__actions">
           <button class="relation-editor__cancel" @click="closeRelationEditor">取消</button>
-          <button class="relation-editor__save" @click="saveRelationEditor">保存明细</button>
+          <button v-if="relationEditor.phase === 'error'" @click="retryRelationEditor">重试明细联动</button>
+          <button class="relation-editor__save" :disabled="relationEditor.phase !== 'ready'" @click="saveRelationEditor">保存明细</button>
         </view>
       </view>
     </view>
@@ -317,10 +324,14 @@ import {
   persistenceOperation, recordPersistenceReadParams, type MobilePersistenceBaseline,
 } from './recordPersistence';
 import {
-  buildRelationWriteCommands, equalRecordValue, relationMembershipPage, relationRowIds, relationTextEditColumns,
+  buildRelationWriteCommands, equalRecordValue, normalizeLineValue, relationMembershipPage, relationRowIds, relationTextEditColumns,
   relationWriteColumns, relationWriteReadbackIds, type MembershipOperation, type RelationWriteBinding, type RelationWriteCommands,
 } from './relationPersistence';
 import { stageNativeRelation } from './relationNativeCommands';
+import {
+  changeRelationChild, childModifierAllows, createRelationChildRequestOwner, initializeRelationChild,
+  mergeChildModifiers, relationChildFieldNames, type RelationChildParent, type RelationChildProjection,
+} from './relationChildInteraction';
 
 type Dict = Record<string, unknown>;
 
@@ -340,6 +351,8 @@ interface ContractWidget {
   fieldType: string;
   relationModel: string;
   relationEntry: Dict;
+  relationInverse: string;
+  relationContext: unknown;
   optionDomain: unknown;
   optionDomainRaw: string;
   optionContextRaw: string;
@@ -386,6 +399,7 @@ interface RelationBlock extends RelationRowProjection, RelationWriteBinding {
   editFields: string[];
   editPolicy: ReturnType<typeof resolveRelationEditPolicy>;
   readModel: string;
+  childProjection: RelationChildProjection;
   pageSize: number;
   rows: RelationDisplayRow[];
 }
@@ -399,12 +413,19 @@ interface RelationDisplayRow {
 }
 
 interface RelationEditorState {
+  session: number;
   visible: boolean;
   mode: 'create' | 'edit';
   block: RelationBlock | null;
   row: RelationDisplayRow | null;
   ownsDraft: (() => boolean) | null;
   values: Dict;
+  initialized: boolean;
+  phase: 'initializing' | 'changing' | 'ready' | 'error';
+  changed: string[];
+  modifiers: Dict;
+  warnings: string[];
+  error: string;
 }
 
 interface SelectOption {
@@ -447,14 +468,10 @@ const relationError = ref('');
 const many2OneLoadingKey = ref('');
 const optionSearchText = ref<Record<string, string>>({});
 const warningMessages = ref<string[]>([]);
-const relationEditor = ref<RelationEditorState>({
-  visible: false,
-  mode: 'create',
-  block: null,
-  row: null,
-  ownsDraft: null,
-  values: {},
-});
+const relationEditor = ref<RelationEditorState>(emptyRelationEditor());
+const childRequestOwner = createRelationChildRequestOwner();
+let relationEditorSequence = 0;
+let childActionTimer: ReturnType<typeof setTimeout> | null = null;
 let fieldActionTimer: ReturnType<typeof setTimeout> | null = null;
 let warningTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -505,7 +522,9 @@ const recordRows = computed<RecordRow[]>(() => {
   }));
 });
 const relationBlocks = computed<RelationBlock[]>(() => collectRelationBlocks(widgets.value, dataContract.value));
-const relationEditorFields = computed(() => relationEditor.value.block?.editFields ?? []);
+const relationEditorFields = computed(() => relationEditor.value.initialized
+  ? (relationEditor.value.block?.editFields ?? []).filter(field => childModifierAllows(relationEditor.value.modifiers, field, 'invisible'))
+  : []);
 const recordCountLabel = computed(() => {
   if (recordTotal.value !== null) return `${recordTotal.value} 条`;
   return `${records.value.length} 条`;
@@ -669,7 +688,7 @@ function delay(ms: number): Promise<void> {
 async function loadContract(loadRelationPages = true) {
   invalidateCommand();
   clearScheduledFieldAction();
-  closeRelationEditor();
+  clearRelationEditor();
   originalRelationRows.value = {};
   relationMembership.value = new Map();
   pendingFieldActions.clear();
@@ -813,7 +832,8 @@ async function loadMoreRecords() {
 
 async function loadMoreRelationRows(block: RelationBlock) {
   const runtime = resolveRuntimeEndpoint();
-  if (!runtime || !contract.value || relationLoadingKey.value || isRelationDraftDirty(block.dataKey) || runningActionId.value) return;
+  if (!runtime || !contract.value || relationLoadingKey.value || relationEditor.value.visible
+    || isRelationDraftDirty(block.dataKey) || runningActionId.value) return;
   const generation = contractGeneration;
   const recordId = currentRecordId();
   const rowFrame = currentRelationRows()[block.dataKey];
@@ -1031,6 +1051,8 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           fieldType: asText(descriptor.fieldType || config.fieldType || descriptor.ttype || descriptor.type),
           relationModel: asText(descriptor.relation || config.relation),
           relationEntry: asDict(descriptor.relationEntry || config.relationEntry),
+          relationInverse: asText(descriptor.relationField || descriptor.relation_field || config.relationField),
+          relationContext: descriptor.context ?? asDict(row.fieldInfo).context ?? config.context,
           optionDomain: widgetState.domain || widgetState.domain_raw || config.domain || config.domain_raw || widget.domain || widget.domain_raw,
           optionDomainRaw: asText(widgetState.domain_raw || widgetState.domainRaw || config.domain_raw || config.domainRaw || widget.domain_raw || widget.domainRaw),
           optionContextRaw: asText(widgetState.context_raw || widgetState.contextRaw || config.context_raw || config.contextRaw || widget.context_raw || widget.contextRaw),
@@ -1326,7 +1348,9 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
       const source = resolveRelationPage(currentDataContract, [dataKey, widget.fieldCode, widget.widgetId]);
       const writeColumns = relationWriteColumns(widget.subview);
       const declared = [...new Set([...widget.editFields, ...collectRelationEditFields(meta)])];
-      const editFields = relationTextEditColumns(writeColumns, declared).map(column => column.name);
+      const childFields = relationChildFieldNames(widget.subview, widget.relationInverse);
+      const editFields = relationTextEditColumns(writeColumns, declared)
+        .map(column => column.name).filter(name => childFields.includes(name));
       const entryModel = asText(widget.relationEntry.model);
       const readModel = widget.relationEntry.can_read === true && widget.relationModel
         && (!entryModel || entryModel === widget.relationModel) ? widget.relationModel : '';
@@ -1338,11 +1362,14 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
       const patchFields = [...new Set([
         ...summaryFields, ...editFields, ...Object.keys(asDict(widget.subview.fields)),
       ])];
+      const childProjection = { field: widget.fieldCode, model: readModel,
+        fields: childFields, fieldContext: widget.relationContext };
       const readBinding = { fieldCode: widget.fieldCode, dataKey, fieldType: widget.fieldType, readModel, pageSize };
       const memberIds = relationRowIds(persistenceBaseline.value?.row[widget.fieldCode]);
       return {
         widgetId: widget.widgetId,
         ...readBinding,
+        childProjection,
         writeColumns,
         label: widget.label,
         rowCount: rows.length,
@@ -1428,15 +1455,22 @@ function captureRelationDraft(block: RelationBlock, operation: keyof RelationBlo
   const generation = contractGeneration;
   const recordId = currentRecordId();
   const runtime = resolveRuntimeEndpoint();
+  const parent = records.value[0];
+  const baseline = persistenceBaseline.value;
+  const relationFrame = dataContract.value.relationRows;
+  const projectionIdentity = JSON.stringify(block.childProjection);
   const identity = row && relationRowIdentity(row.raw);
   const requiredPolicy = identity?.key && !identity.id ? 'create' : operation;
   return () => {
     const current = resolveRuntimeEndpoint();
     if (!pageActive || loading.value || runningActionId.value || generation !== contractGeneration || recordId !== currentRecordId()
-      || !runtime || current?.endpoint !== runtime.endpoint || current.token !== runtime.token) return false;
+      || !runtime || current?.endpoint !== runtime.endpoint || current.token !== runtime.token
+      || records.value[0] !== parent || persistenceBaseline.value !== baseline
+      || dataContract.value.relationRows !== relationFrame) return false;
     const live = relationBlocks.value.find(item => item.widgetId === block.widgetId
       && item.fieldCode === block.fieldCode && item.dataKey === block.dataKey);
-    if (!live?.editPolicy[requiredPolicy] || live.editFields.join('\0') !== block.editFields.join('\0')) return false;
+    if (!live?.editPolicy[requiredPolicy] || live.editFields.join('\0') !== block.editFields.join('\0')
+      || JSON.stringify(live.childProjection) !== projectionIdentity) return false;
     return !row || Boolean(identity && liveRelationDraftRow(block.dataKey, identity) === row.raw);
   };
 }
@@ -1490,6 +1524,11 @@ function openCreateRelationRow(block: RelationBlock) {
 }
 
 function editRelationRow(block: RelationBlock, row: RelationDisplayRow) {
+  const id = relationRowIdentity(row.raw).id;
+  if (id && !relationRowIds(persistenceBaseline.value?.row[block.fieldCode])?.includes(id)) {
+    pushWarningMessages(['请先保存新增关联，再编辑该明细。']);
+    return;
+  }
   openRelationEditor(block, row);
 }
 
@@ -1497,45 +1536,131 @@ function openRelationEditor(block: RelationBlock, row: RelationDisplayRow | null
   const mode = row ? 'edit' : 'create';
   const ownsDraft = captureRelationDraft(block, mode, row ?? undefined);
   if (!ownsDraft()) return;
-  const values = projectedRelationValues(row?.raw, block.editFields);
-  relationEditor.value = { visible: true, mode, block, row, values, ownsDraft };
+  clearRelationEditor();
+  const values = projectedRelationValues(row?.raw, block.childProjection.fields);
+  relationEditor.value = {
+    ...emptyRelationEditor(), session: ++relationEditorSequence, visible: true, mode, block, row, values, ownsDraft,
+    initialized: Boolean(row), phase: row ? 'ready' : 'initializing', modifiers: asDict(row?.raw.__child_modifiers),
+  };
+  if (!row) void runRelationChildInteraction();
 }
 
-function closeRelationEditor() {
-  relationEditor.value = {
+function emptyRelationEditor(): RelationEditorState {
+  return {
+    session: 0,
     visible: false,
     mode: 'create',
     block: null,
     row: null,
     ownsDraft: null,
     values: {},
+    initialized: false,
+    phase: 'ready',
+    changed: [],
+    modifiers: {},
+    warnings: [],
+    error: '',
   };
+}
+
+function clearChildActionTimer() {
+  if (childActionTimer) clearTimeout(childActionTimer);
+  childActionTimer = null;
+}
+
+function clearRelationEditor() {
+  clearChildActionTimer();
+  childRequestOwner.invalidate();
+  relationEditor.value = emptyRelationEditor();
+}
+
+function closeRelationEditor() {
+  clearRelationEditor();
+  queuePendingFieldActions(0);
 }
 
 function handleRelationEditorInput(field: string, event: unknown) {
+  const editor = relationEditor.value;
+  if (!editor.initialized || !editor.ownsDraft?.() || !relationEditorFields.value.includes(field)
+    || !childModifierAllows(editor.modifiers, field, 'readonly')) return;
   const detail = asDict(asDict(event).detail);
+  if (detail.value === undefined || equalRecordValue(editor.values[field], detail.value)) return;
+  // Supersede the in-flight receipt immediately, before the debounce expires.
+  childRequestOwner.invalidate();
+  clearChildActionTimer();
   relationEditor.value = {
-    ...relationEditor.value,
-    values: {
-      ...relationEditor.value.values,
-      [field]: detail.value,
-    },
+    ...editor, values: { ...editor.values, [field]: detail.value },
+    changed: [...new Set([...editor.changed, field])], phase: 'changing', error: '',
   };
+  childActionTimer = setTimeout(() => {
+    childActionTimer = null;
+    void runRelationChildInteraction();
+  }, DEFAULT_ONCHANGE_DEBOUNCE_MS);
+}
+
+function retryRelationEditor() {
+  if (relationEditor.value.phase === 'error') void runRelationChildInteraction();
+}
+
+async function runRelationChildInteraction() {
+  const editor = relationEditor.value;
+  const { block, session, row } = editor;
+  if (!editor.visible || !block) return;
+  const latest = childRequestOwner.begin(() => relationEditor.value.session === session);
+  const ownsRequest = () => latest() && Boolean(editor.ownsDraft?.());
+  relationEditor.value = { ...editor, phase: editor.initialized ? 'changing' : 'initializing', error: '' };
+  try {
+    const runtime = resolveRuntimeEndpoint();
+    const baseline = persistenceBaseline.value;
+    const current = records.value[0];
+    if (!runtime || !baseline || !current || !ownsRequest()) {
+      throw new Error('当前表单已变化，请重新打开明细。');
+    }
+    const parent = buildChildOnchangeParent(baseline, current);
+    const scope = { ...baseline.scope, ...contractTraceParams(contract.value) };
+    const send = (payload: Dict) => requestIntent(runtime.endpoint, runtime.token, payload);
+    const projection = block.childProjection;
+    const id = row ? relationRowIdentity(row.raw).id : 0;
+    if (id && !relationRowIds(baseline.row[block.fieldCode])?.includes(id)) {
+      throw new Error('请先保存新增关联，再编辑该明细。');
+    }
+    const values = { ...editor.values };
+    for (const field of editor.changed) {
+      const column = block.writeColumns.find(item => item.name === field);
+      if (!column) throw new Error('明细字段缺少类型声明。');
+      values[field] = normalizeLineValue(values[field], column);
+    }
+    const result = editor.initialized
+      ? await changeRelationChild(send, projection, parent, scope, { id, values, changed: editor.changed }, ownsRequest)
+      : await initializeRelationChild(send, projection, parent, scope, ownsRequest);
+    if (!latest()) return;
+    if (!result || !ownsRequest()) throw new Error('当前表单已变化，请重新打开明细。');
+    relationEditor.value = {
+      ...editor, initialized: true, phase: 'ready', changed: [], error: '',
+      values: { ...values, ...result.patch }, modifiers: mergeChildModifiers(editor.modifiers, result.modifiers),
+      warnings: result.warnings,
+    };
+  } catch (err) {
+    if (latest()) relationEditor.value = { ...editor, phase: 'error', error: normalizeError(err, '明细联动失败') };
+  }
 }
 
 function saveRelationEditor() {
-  const { block, row, values, ownsDraft } = relationEditor.value;
+  const { block, row, values, ownsDraft, phase, modifiers } = relationEditor.value;
+  if (phase !== 'ready') return;
   if (!block || !ownsDraft?.()) {
-    closeRelationEditor();
     pushWarningMessages(['明细已变化，请重新打开后编辑']);
     return;
   }
   const rows = relationRowsAt(currentRelationRows()[block.dataKey]);
-  const fields = projectedRelationValues(values, block.editFields);
+  const fields = projectedRelationValues(values, block.childProjection.fields);
+  if (Object.keys(modifiers).length) fields.__child_modifiers = modifiers;
   replaceRelationDraftRows(block.dataKey, row
     ? rows.map(item => item === row.raw ? { ...item, ...fields } : item)
     : [...rows, { row_key: `mobile-new-${Date.now()}-${++draftRowSequence}`, ...fields }]);
   closeRelationEditor();
+  const parentField = widgets.value.find(item => item.widgetId === block.widgetId && item.fieldCode === block.fieldCode);
+  if (parentField) scheduleFieldAction(parentField, 'change');
 }
 
 function confirmRelationRowRemove(block: RelationBlock): Promise<boolean> {
@@ -1894,8 +2019,12 @@ function scheduleFieldAction(field: ContractWidget, triggerType: string) {
   const action = resolveFieldAction(field, triggerType);
   if (!action) return;
   pendingFieldActions.set(fieldActionKey(field, triggerType), { field, triggerType });
+  queuePendingFieldActions(resolveActionDebounceMs(action));
+}
+
+function queuePendingFieldActions(delay: number) {
   clearScheduledFieldAction();
-  const delay = resolveActionDebounceMs(action);
+  if (!pageActive || relationEditor.value.visible || !pendingFieldActions.size) return;
   const pageGeneration = contractGeneration;
   fieldActionTimer = setTimeout(async () => {
     fieldActionTimer = null;
@@ -1920,6 +2049,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
   const key = fieldActionKey(field, triggerType);
   const task = { field, triggerType };
   pendingFieldActions.set(key, task);
+  if (relationEditor.value.visible) return;
   const currentRecord = records.value[0];
   const relationDraft = dataContract.value.relationRows;
   const recordId = currentRecordId();
@@ -1928,26 +2058,15 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
   const ticket = ++onchangeGeneration;
   const ownsDraft = () => {
     const current = resolveRuntimeEndpoint();
-    return pageActive && generation === contractGeneration && ticket === onchangeGeneration
+    return pageActive && !relationEditor.value.visible && generation === contractGeneration && ticket === onchangeGeneration
       && current?.endpoint === runtime.endpoint && current.token === runtime.token && recordId === currentRecordId()
       && records.value[0] === currentRecord && dataContract.value.relationRows === relationDraft
       && persistenceBaseline.value === baseline;
   };
   const requestId = onchangeRequestId(action);
-  const viewId = asDict(asDict(dataContract.value.dataMeta).sourceContext).formViewId;
+  const viewId = formOnchangeViewId();
   try {
-    const values = { ...currentRecord };
-    if (baseline && hasRelationDraftChanges()) {
-      const changes = buildRelationWriteCommands({
-        original: originalRelationRows.value, draft: currentRelationRows(), parent: baseline.row,
-        creating: baseline.operation === 'create', bindings: relationBlocks.value,
-        membership: relationMembership.value, mode: 'onchange',
-      });
-      for (const [name, commands] of Object.entries(changes)) {
-        const ids = relationRowIds(baseline.row[name]) ?? [];
-        values[name] = [[6, 0, ids], ...commands];
-      }
-    }
+    const values = formOnchangeValues(baseline, currentRecord);
     const response = await requestIntent(runtime.endpoint, runtime.token, {
       intent: 'api.onchange',
       params: {
@@ -1957,7 +2076,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
         trigger_type: action.triggerType,
         model: modelName.value,
         res_id: recordId || undefined,
-        ...(typeof viewId === 'number' && Number.isSafeInteger(viewId) && viewId > 0 ? { view_id: viewId } : {}),
+        ...(viewId ? { view_id: viewId } : {}),
         values,
         changed_fields: [field.fieldCode],
         include_v2_patch: true,
@@ -1979,6 +2098,35 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
       uni.showToast({ title: normalizeError(err, '字段联动失败').slice(0, 48), icon: 'none' });
     }
   }
+}
+
+function formOnchangeViewId() {
+  const id = asDict(asDict(dataContract.value.dataMeta).sourceContext).formViewId;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
+
+function formOnchangeValues(baseline: MobilePersistenceBaseline | null, record: Dict) {
+  const values = { ...record };
+  if (baseline && hasRelationDraftChanges()) {
+    const changes = buildRelationWriteCommands({
+      original: originalRelationRows.value, draft: currentRelationRows(), parent: baseline.row,
+      creating: baseline.operation === 'create', bindings: relationBlocks.value,
+      membership: relationMembership.value, mode: 'onchange',
+    });
+    for (const [name, commands] of Object.entries(changes)) {
+      const ids = relationRowIds(baseline.row[name]) ?? [];
+      values[name] = [[6, 0, ids], ...commands];
+    }
+  }
+  return values;
+}
+
+function buildChildOnchangeParent(baseline: MobilePersistenceBaseline, record: Dict): RelationChildParent {
+  const viewId = formOnchangeViewId();
+  const fields = [...new Set(widgets.value.filter(field => field.fieldType).map(field => field.fieldCode))];
+  const values = projectedRelationValues(formOnchangeValues(baseline, record), fields);
+  const id = currentRecordId();
+  return { model: modelName.value, ...(id ? { res_id: id } : {}), ...(viewId ? { view_id: viewId } : {}), values };
 }
 
 function onchangeRequestId(action: ContractAction): string {
@@ -2767,7 +2915,7 @@ onShow(() => {
 function leavePage() {
   pageActive = false;
   invalidateCommand();
-  closeRelationEditor();
+  clearRelationEditor();
   clearScheduledFieldAction();
   pendingFieldActions.clear();
   contractGeneration += 1;
