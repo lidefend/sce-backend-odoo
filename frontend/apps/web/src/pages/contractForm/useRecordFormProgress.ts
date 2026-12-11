@@ -17,11 +17,7 @@ export function useRecordFormProgress(params: {
   formData: Record<string, unknown>;
   originalValues: Ref<Record<string, unknown>>;
   pendingInlineCreateFields?: Ref<string[]>;
-  relationKeywords: Record<string, string>;
   fieldType: (descriptor?: FieldDescriptor) => string;
-  relationInlineCreate: (descriptor?: FieldDescriptor) => { enabled: boolean; createOnNoMatch: boolean };
-  relationKeyword: (name: string) => string;
-  relationModel: (name: string) => string;
   one2manyFieldRows: (name: string) => DraftRow[];
   isFieldWritable: (name: string) => boolean;
   isFieldVisible: (name: string) => boolean;
@@ -35,16 +31,6 @@ export function useRecordFormProgress(params: {
     return (params.pendingInlineCreateFields?.value || []).some((name) => params.isFieldWritable(name));
   }
 
-  function hasPendingMany2manyTagCreate() {
-    return Object.entries(params.relationKeywords).some(([name, keyword]) => {
-      if (!String(keyword || '').trim() || !params.isFieldWritable(name)) return false;
-      const descriptor = params.canonicalFormFields.value[name];
-      const inline = params.relationInlineCreate(descriptor);
-      return Array.isArray(params.formData[name])
-        && inline.enabled && inline.createOnNoMatch && Boolean(params.relationModel(name));
-    });
-  }
-
   function hasOne2manyDraftChanges() {
     return Object.entries(params.canonicalFormFields.value).some(([name, descriptor]) => (
       params.fieldType(descriptor) === 'one2many'
@@ -54,7 +40,7 @@ export function useRecordFormProgress(params: {
   }
 
   const hasChanges = computed(() => {
-    if (hasPendingInlineRelationChange() || hasPendingMany2manyTagCreate() || hasOne2manyDraftChanges()) return true;
+    if (hasPendingInlineRelationChange() || hasOne2manyDraftChanges()) return true;
     const statusbar = params.nativeStatusbar();
     if (statusbar.field && !statusbar.readonly
       && params.comparableFieldValue(statusbar.field, params.formData[statusbar.field])

@@ -423,6 +423,7 @@
     "frontend/apps/web/src/api/onchange.ts",
     "frontend/apps/web/src/pages/contractForm/onchangeNormalization.ts",
     "frontend/packages/schema/src/onchangeWidgetStatus.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormProgress.ts",
     ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {

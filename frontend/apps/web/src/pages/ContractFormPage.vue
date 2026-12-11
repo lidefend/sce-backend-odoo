@@ -1621,9 +1621,7 @@ const {
 } = useRecordFormProgress({
   pendingInlineCreateFields,
   layoutNodes: () => layoutNodes.value,
-  canonicalFormFields, formData, originalValues, relationKeywords, fieldType,
-  relationInlineCreate, relationKeyword,
-  relationModel: (name) => relationModel(name),
+  canonicalFormFields, formData, originalValues, fieldType,
   one2manyFieldRows,
   isFieldWritable: (name) => isFieldWritable(name),
   isFieldVisible: (name) => isFieldVisible(name),

@@ -232,27 +232,31 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
 }
 
 {
-  const draft = reactive<Record<string, unknown>>({ owner_id: false });
-  const keywords = reactive({ owner_id: '' });
+  const draft = reactive<Record<string, unknown>>({ owner_id: false, tags: [1] });
+  const relations = useRelationRuntime();
   const pending = ref<string[]>([]);
   const progress = useRecordFormProgress({
-    formData: draft, originalValues: ref({ owner_id: false }), relationKeywords: keywords,
-    pendingInlineCreateFields: pending, canonicalFormFields: ref({ owner_id: { type: 'many2one' } }),
-    layoutNodes: () => [], relationInlineCreate: () => ({ enabled: true, createOnNoMatch: true }),
-    relationModel: () => 'x.related', isFieldWritable: () => true,
-    fieldType: () => 'many2one', nativeStatusbar: () => ({}),
-    comparableFieldValue: (_name: string, value: unknown) => value,
-  } as never);
+    formData: draft, originalValues: ref({ owner_id: false, tags: [1] }),
+    pendingInlineCreateFields: pending, canonicalFormFields: ref({ owner_id: { type: 'many2one' }, tags: { type: 'many2many' } }),
+    layoutNodes: () => [], one2manyFieldRows: () => [], isFieldWritable: () => true, isFieldVisible: () => true,
+    isIntakeCreateMode: ref(false), fieldType: descriptor => descriptor?.type || '', nativeStatusbar: () => ({}),
+    comparableFieldValue: (_name, value) => JSON.stringify(value),
+  });
   assert.equal(progress.hasChanges.value, false);
-  keywords.owner_id = 'Query only';
+  relations.relationKeywords.owner_id = 'Query only';
+  relations.relationKeywords.tags = 'Search tags';
   assert.equal(progress.hasChanges.value, false, 'search text is not an unsaved relation change');
   pending.value = ['owner_id'];
   assert.equal(progress.hasChanges.value, true, 'an explicit pending creation participates in leave protection');
   pending.value = [];
   assert.equal(progress.hasChanges.value, false);
+  draft.tags = [1, 2];
+  assert.equal(progress.hasChanges.value, true, 'only a changed tag membership changes the draft');
+  draft.tags = [1];
+  assert.equal(progress.hasChanges.value, false);
   draft.owner_id = 20;
   assert.equal(progress.hasChanges.value, true);
-  console.log('[create-record-user-journey] PASS relation-dirty-state=5');
+  console.log('[create-record-user-journey] PASS relation-dirty-state=7');
 }
 
 {
