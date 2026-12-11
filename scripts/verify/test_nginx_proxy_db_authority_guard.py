@@ -80,8 +80,12 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
         template = self.template.replace(self.guard.ROUTE_MAP_INCLUDE, f"# {self.guard.ROUTE_MAP_INCLUDE}", 1)
         self.assertTrue(any("must be included" in item for item in self.probe(template=template)))
         stack = self.guard.DUTY_STACK.read_text(encoding="utf-8")
-        stack = stack.replace(self.guard.ROUTE_MAP_MOUNT, "", 1)
-        self.assertTrue(any(self.guard.ROUTE_MAP_MOUNT in item for item in self.probe(duty_stack=stack)))
+        mount = f"      - {self.guard.ROUTE_MAP_MOUNT}"
+        for replacement in ("", f"      # - {self.guard.ROUTE_MAP_MOUNT}"):
+            with self.subTest(replacement=replacement):
+                mutated = stack.replace(mount, replacement, 1)
+                self.assertNotEqual(stack, mutated)
+                self.assertTrue(any(self.guard.ROUTE_MAP_MOUNT in item for item in self.probe(duty_stack=mutated)))
 
     def test_generated_upstream_must_match_route_declaration(self):
         rendered, expected = self.guard._read_route_maps()
@@ -181,6 +185,25 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
         mutated = self.template.replace('  "1"      /;', '  "1"      $sc_entry_cookie_path;', 1)
         errors = self.probe(template=mutated)
         self.assertTrue(any("declared serving/private cookie scope" in item for item in errors), errors)
+
+    def test_each_database_hint_requires_its_own_conflict_refusal(self):
+        for hint in ("header", "query"):
+            with self.subTest(hint=hint):
+                block = f"  if ($sc_client_db_{hint}_present) {{\n    {self.guard.HINT_REFUSAL}\n  }}"
+                mutated = self.template.replace(block, "", 1)
+                self.assertNotEqual(self.template, mutated)
+                errors = self.probe(template=mutated)
+                self.assertTrue(any(hint in item and "NS_DATABASE_HINT_CONFLICT" in item for item in errors), errors)
+
+    def test_each_database_hint_map_reports_present_for_nonempty_input(self):
+        for hint, empty in (("header", '":::"'), ("query", '""')):
+            with self.subTest(hint=hint):
+                name = f"$sc_client_db_{hint}_present"
+                current = f" {name} {{\n  default 1;\n  {empty}"
+                mutated = self.template.replace(current, current.replace("default 1;", "default 0;"), 1)
+                self.assertNotEqual(self.template, mutated)
+                errors = self.probe(template=mutated)
+                self.assertTrue(any(hint in item and "detection map" in item for item in errors), errors)
 
     def test_silently_ignoring_the_x_odoo_database_hint_is_refused(self):
         mutated = self.template.replace("$http_x_odoo_database:", "$http_odoo_database:", 1)

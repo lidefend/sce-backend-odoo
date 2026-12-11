@@ -10,3 +10,5 @@ Base `932aa3552f9daaebb51196a9374e6450b1b8b987`. P4 updates the gateway validati
 | Product ORM, terminal matrix and runtime deployment | Validation-tool change only | Excluded |
 
 Frontend `a4d8c21a3` reproduced five stale diagnostics. The verifier follows the generated include and its read-only mount, checks the namespace maps against the declared routes, and verifies both cookie-scope values.
+
+Independent review verified the generated-map comparison and found that a commented mount and either missing database-hint refusal could still pass. The verifier now checks the active read-only mount and the header and query detection and refusal blocks separately. Mutation tests exercise both cases.

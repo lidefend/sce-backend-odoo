@@ -60,9 +60,11 @@ VARIABLE_PROXY_PASSES = (
 # These variables may only appear as the *key* of a detection map.  Using them
 # as a header value or an upstream would make a client hint a routing input.
 HINT_VARIABLES = ("$http_x_odoo_database", "$http_x_odoo_db", "$http_x_db", "$arg_db", "$sc_proxy_db")
+HEADER_HINT_MAP = 'map "$http_x_odoo_database:$http_x_odoo_db:$http_x_db:$http_x_odoo_db_locked" $sc_client_db_header_present {'
+QUERY_HINT_MAP = "map $arg_db $sc_client_db_query_present {"
 HINT_DETECTION_MAPS = {
-    'map "$http_x_odoo_database:$http_x_odoo_db:$http_x_db:$http_x_odoo_db_locked" $sc_client_db_header_present {',
-    "map $arg_db $sc_client_db_query_present {",
+    HEADER_HINT_MAP: ("header", '":::" 0'),
+    QUERY_HINT_MAP: ("query", '"" 0'),
 }
 COOKIE_PATH_MAP = "map $sc_entry_cookie_scope $sc_proxy_cookie_path {"
 PUBLIC_COOKIE_PATH_MAP = "map $request_uri $sc_entry_cookie_path {"
@@ -90,7 +92,7 @@ STACK_REQUIRED = (
     "SC_ENTRY_ROUTE_VERSION:",
     "SC_ENTRY_PLATFORM_STRIP:",
     "SC_ENTRY_COOKIE_SCOPE: ${SC_ENTRY_COOKIE_SCOPE}",
-    ROUTE_MAP_MOUNT,
+    "ROUTE_MAP_FILE: ${ROUTE_MAP_FILE}",
 )
 STACK_RETIRED = (
     "SC_PROXY_DEFAULT_DB",
@@ -254,11 +256,18 @@ def probe(
                 errors.append(
                     "config/nginx/templates/default.conf.template: proxied locations must use the namespace upstream"
                 )
-        if HINT_REFUSAL not in template:
-            errors.append(
-                "config/nginx/templates/default.conf.template: a client database hint must be refused with "
-                "HTTP 409 `NS_DATABASE_HINT_CONFLICT`"
+        for header, (hint, empty_rule) in HINT_DETECTION_MAPS.items():
+            if _map_rules(template, header) != ["default 1", empty_rule]:
+                errors.append(f"config/nginx/templates/default.conf.template: invalid database {hint} hint detection map")
+            server_refusal = (
+                rf"(?m)^  if\s*\(\$sc_client_db_{hint}_present\)\s*\{{\s*"
+                + re.escape(HINT_REFUSAL) + r"\n  }"
             )
+            if not re.search(server_refusal, template):
+                errors.append(
+                    f"config/nginx/templates/default.conf.template: a database {hint} hint must be refused with "
+                    "HTTP 409 `NS_DATABASE_HINT_CONFLICT`"
+                )
         if "$http_x_odoo_database" not in template:
             errors.append(
                 "config/nginx/templates/default.conf.template: the declared `X-Odoo-Database` hint must "
@@ -351,8 +360,11 @@ def probe(
         if '"entryContract":"v2"' not in renderer:
             errors.append("scripts/render_nginx_conf.sh: runtime-config must publish the v2 entry contract")
     if duty_stack:
+        active_stack = [line.strip() for line in duty_stack.splitlines() if not line.lstrip().startswith("#")]
+        if f"- {ROUTE_MAP_MOUNT}" not in active_stack:
+            errors.append(f"config/ops/daily_runtime_duty_stack.yml: missing active read-only mount `{ROUTE_MAP_MOUNT}`")
         for needle in STACK_REQUIRED:
-            if needle not in duty_stack:
+            if not any(line.startswith(needle) for line in active_stack):
                 errors.append(
                     "config/ops/daily_runtime_duty_stack.yml: the duty stack must inject "
                     f"`{needle}`"
