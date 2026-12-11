@@ -7,6 +7,8 @@
     ".agent/runs/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211/run.json",
     "addons/smart_construction_core/models/core/payment_request.py",
     "addons/smart_construction_core/models/support/state_guard.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/views/support/work_breakdown_views.xml",
     "addons/smart_core/handlers/execute_button.py",
     "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
     "artifacts/backend/frontend_product_contract_consumption_report.json",
@@ -503,7 +505,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit the installed hierarchy command declarations against the generated collection action rules, starting with the six WBS command placements.",
+  "next_exact_step": "Audit the payment settlement introduce dialog, the remaining Web caller of executeModelAction, for action admission, prompts and settlement.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
