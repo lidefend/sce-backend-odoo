@@ -485,6 +485,7 @@ test('authorization, transport and decode failures never resolve through an old 
 });
 
 test('late 200 and late 304 completions are rejected after a context transition', async () => {
+  const cancelledReceipt = { reasonCode: 'REQUEST_CONTEXT_CHANGED', kind: 'cancelled', retryable: false };
   const successActionId = 9601;
   const successEtag = 'upc-v2-sha256-late-success';
   let resolveSuccess!: (value: Response) => void;
@@ -492,7 +493,7 @@ test('late 200 and late 304 completions are rejected after a context transition'
   const lateSuccess = loadActionContractV2(successActionId, { viewType: 'list' });
   beginContextTransition();
   resolveSuccess(response(collectionSnapshot(successActionId, successEtag), 200, successEtag));
-  await assert.rejects(lateSuccess, /load completed outside its context/);
+  await assert.rejects(lateSuccess, cancelledReceipt);
 
   const notModifiedActionId = 9602;
   const notModifiedEtag = 'upc-v2-sha256-late-304';
@@ -504,7 +505,7 @@ test('late 200 and late 304 completions are rejected after a context transition'
   const lateNotModified = loadActionContractV2(notModifiedActionId, { viewType: 'list' });
   beginContextTransition();
   resolveNotModified(response(undefined, 304, notModifiedEtag));
-  await assert.rejects(lateNotModified, /revalidation completed outside its context/);
+  await assert.rejects(lateNotModified, cancelledReceipt);
 
   const formSnapshot = JSON.parse(fs.readFileSync(
     'docs/architecture/unified_page_contract_v2/examples/form_project.json',
@@ -521,7 +522,7 @@ test('late 200 and late 304 completions are rejected after a context transition'
   });
   beginContextTransition();
   resolveCreate(response(formSnapshot, 200, createEtag));
-  await assert.rejects(lateCreate, /load completed outside its context/);
+  await assert.rejects(lateCreate, cancelledReceipt);
 
   let resolveCreateNotModified!: (value: Response) => void;
   setFetch((_request, index) => index === 0
@@ -539,7 +540,7 @@ test('late 200 and late 304 completions are rejected after a context transition'
   });
   beginContextTransition();
   resolveCreateNotModified(response(undefined, 304, createEtag));
-  await assert.rejects(lateCreateNotModified, /revalidation completed outside its context/);
+  await assert.rejects(lateCreateNotModified, cancelledReceipt);
 });
 
 console.log('[contract_v2_collection_revalidation_test] PASS');
