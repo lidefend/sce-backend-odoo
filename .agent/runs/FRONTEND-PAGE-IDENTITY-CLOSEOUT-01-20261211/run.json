@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "932aa3552f9daaebb51196a9374e6450b1b8b987",
+  "baseline_sha": "18941b83632e4f325034ccdf757b683fb1c22c50",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
@@ -332,6 +332,7 @@
     "scripts/verify/baselines/frontend_no_new_any.json",
     "scripts/verify/contract_form_action_plan_builder_guard.py",
     "scripts/verify/contract_form_runtime_state_protocol_guard.py",
+    "scripts/verify/test_frontend_standard_preview.py",
     "scripts/verify/contract_form_side_effect_regression_guard.py",
     "scripts/verify/frontend_action_view_route_lease_race.test.mjs",
     "scripts/verify/frontend_auth_surface_guard.py",

@@ -1448,7 +1448,8 @@ assert.equal(sceneRequestOwner({intent:'api.data'},'http://example/s/workspace.h
         scope = source.split("if (process.env.TPL07_SCOPE === 'scene-entry') {", 1)[1].split("process.env.TPL07_SCOPE === 'expense-policy'", 1)[0]
         self.assertIn("process.env.TPL07_SCENE_SELECTION || 'all'", scope)
         self.assertIn("sceneSelection === 'home' ? sceneTargets.slice(0, 1)", scope)
-        self.assertIn("Contract V2 request carries the canonical Scene identity", scope)
+        self.assertIn("requestParams.scene_key === scene && requestParams.source_type === 'scene_contract'", scope)
+        self.assertIn("snapshot?.sceneEnvelope?.identity?.key === scene", scope)
         self.assertIn('data-role-home', scope)
         self.assertIn('data-workspace-composition="official-dashboard-workspace"', scope)
 
@@ -1510,6 +1511,27 @@ class SaveFinallyGuardTest(unittest.TestCase):
             with self.subTest(name=name), patch.dict(namespace, {'_read': lambda path: source if path == namespace['SAVE_RUNTIME'] else original_read(path)}), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(main(), 0 if name == 'valid' else 1)
 
+    def test_save_validates_and_uploads_only_for_the_owning_draft(self):
+        import contextlib
+        import io
+        import runpy
+        main = runpy.run_path('scripts/verify/contract_form_side_effect_regression_guard.py')['main']
+        namespace = main.__globals__
+        original_read = namespace['_read']
+        original = original_read(namespace['SAVE_RUNTIME'])
+        for token in (
+            'return validateBeforeSaveRecord({',
+            'let validation = await validateDraft(true);',
+            'Number(created.id), () => saveOperationOwnsSurface(operation),',
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, original)
+                mutated = original.replace(token, '', 1)
+                with patch.dict(namespace, {
+                    '_read': lambda path: mutated if path == namespace['SAVE_RUNTIME'] else original_read(path),
+                }), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(main(), 1)
+
     def test_record_action_save_gate_is_limited_to_saved_records(self):
         import contextlib
         import io
@@ -1521,7 +1543,7 @@ class SaveFinallyGuardTest(unittest.TestCase):
         original = original_read(namespace['ACTION_RUNTIME'])
         save_gate = (
             "if (plan.recordId !== null\n"
-            "        && (!await params.ensureSavedBeforeRecordAction() || (owner && !owner.owns()))) return;"
+            "        && (!await params.ensureSavedBeforeRecordAction() || !ownsOperation())) return;"
         )
         self.assertIn(save_gate, original)
         with patch.dict(
@@ -1542,9 +1564,13 @@ class OnchangeFailureGuardTest(unittest.TestCase):
         namespace = main.__globals__
         original_read = namespace['_read']
         original = original_read(namespace['FORM_STATE_RUNTIME'])
-        for token in ('context.validationErrors.value = [isContractGapError(error) ? error.message',
-                      'ticket.sequence !== onchangeSequence',
-                      'Object.entries(ticket.snapshot).some('):
+        for token in (
+            'context.validationErrors.value = [isContractGapError(error) ? error.message',
+            'onchangeRequests.isCurrent(ticket)',
+            'matchesOnchangeDraft(draft, onchangeDraftFields(), comparableDraftValue)',
+            'if (!ownsOnchangeDraft(ticket, draft)) return false;',
+            'if (ownsOnchangeDraft(ticket, draft)) {',
+        ):
             self.assertIn(token, original)
             with self.subTest(token=token), patch.dict(namespace, {'_read': lambda path: original.replace(token, '') if path == namespace['FORM_STATE_RUNTIME'] else original_read(path)}), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(main(), 1)
