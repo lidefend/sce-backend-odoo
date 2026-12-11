@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import listFixture from '../../../../docs/architecture/unified_page_contract_v2/examples/list_project.json';
+import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from '../src/pages/contract/followupDataSource';
 import { readPrimaryRecordResult, resolvePrimaryRecordPlan } from '../src/pages/contract/primaryRecordSource';
 
 const model = 'project.project';
@@ -99,4 +100,48 @@ test('pagination only follows a declared, advancing cursor', () => {
   const withoutPagination = remote('list', { query: 'api.data', params: listParams });
   assert.equal(readPrimaryRecordResult(withoutPagination, { records: rows, total: 50, next_offset: 10 }, {}, 8).nextOffset, null);
   assert.throws(() => readPrimaryRecordResult(plan, { records: null }, {}, 8), /缺少记录/);
+});
+
+const relatedKeys: [string, string, string] = ['widgetData', 'related_ids', 'field.related_ids'];
+const relationParams = { model: 'project.task', op: 'list', fields: ['name'], limit: 2 };
+
+test('remote options use the projected binding and preserve all declared query parameters', () => {
+  const params = { ...relationParams, offset: 6, domain: [['state', '=', 'open']] };
+  const source = resolveOptionDataSource({
+    widgetData: { intent: 'api.data', params },
+    related_ids: { intent: 'api.data', params: { ...params, offset: 0 } },
+  }, relatedKeys);
+  assert.equal(source?.params, params);
+});
+
+test('incomplete api.data options have no fallback intent, operation or fields', () => {
+  for (const source of [
+    { params: relationParams },
+    { query: 'api.data', params: { ...relationParams, op: 'write' } },
+    { query: 'api.data', params: { ...relationParams, op: undefined } },
+    { query: 'api.data', params: { ...relationParams, fields: [] } },
+  ]) {
+    assert.equal(resolveOptionDataSource({ widgetData: source }, relatedKeys), null);
+  }
+});
+
+test('relation page loads from the declared cursor and its declared limit', () => {
+  assert.deepEqual(resolveRelationPage({
+    dataSource: { widgetData: { query: 'api.data', params: relationParams } },
+    pagination: { widgetData: { next_offset: 6, total: 10, limit: 9 } },
+  }, relatedKeys), { intent: 'api.data', params: { ...relationParams, offset: 6 } });
+});
+
+test('relation page does not substitute the base offset, row count or a default limit', () => {
+  const source = { widgetData: { query: 'api.data', params: { ...relationParams, offset: 0, limit: undefined } } };
+  for (const page of [{ pageSize: 2 }, { next_offset: 4 }, { next_offset: 4, total: 4, pageSize: 2 }]) {
+    assert.equal(resolveRelationPage({ dataSource: source, pagination: { widgetData: page } }, relatedKeys), null);
+  }
+});
+
+test('relation response uses keyed pagination and stops when the cursor stalls or rows are empty', () => {
+  const response = { pagination: { widgetData: { nextOffset: 7 } }, next_offset: 9, total: 12 };
+  assert.equal(readRelationPage(response, 'widgetData', { limit: 2 }, 5, 2).next_offset, 7);
+  assert.equal(readRelationPage(response, 'widgetData', { limit: 2 }, 7, 2).next_offset, null);
+  assert.equal(readRelationPage(response, 'widgetData', { limit: 2 }, 5, 0).next_offset, null);
 });

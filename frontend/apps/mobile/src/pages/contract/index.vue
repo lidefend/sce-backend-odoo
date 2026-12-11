@@ -215,12 +215,12 @@
           <button
             v-if="block.canLoadMore"
             class="relation-block__more relation-block__more--button"
-            :disabled="relationLoadingKey === block.dataKey"
+            :disabled="Boolean(relationLoadingKey)"
             @click="loadMoreRelationRows(block)"
           >
-            {{ relationLoadingKey === block.dataKey ? '加载中...' : `加载更多（还有 ${block.moreCount} 行）` }}
+            {{ relationLoadingKey === block.dataKey ? '加载中...' : (block.moreCount ? `加载更多（还有 ${block.moreCount} 行）` : '加载更多') }}
           </button>
-          <view v-else-if="block.moreCount > 0" class="relation-block__more">还有 {{ block.moreCount }} 行</view>
+          <view v-else-if="block.moreCount > 0" class="relation-block__more">还有 {{ block.moreCount }} 行，当前契约未提供后续页</view>
           <view v-if="relationErrorKey === block.dataKey && relationError" class="relation-block__error">{{ relationError }}</view>
         </view>
       </view>
@@ -305,6 +305,7 @@
 import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
+import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from './followupDataSource';
 
 type Dict = Record<string, unknown>;
 
@@ -648,6 +649,11 @@ async function loadContract() {
   recordTotal.value = null;
   nextOffset.value = null;
   activeRecordDataKey.value = '';
+  relationLoadingKey.value = '';
+  relationErrorKey.value = '';
+  relationError.value = '';
+  many2OneLoadingKey.value = '';
+  optionSearchText.value = {};
   error.value = '';
   clearWarningMessages();
   try {
@@ -745,45 +751,36 @@ async function loadMoreRecords() {
 async function loadMoreRelationRows(block: RelationBlock) {
   const runtime = resolveRuntimeEndpoint();
   if (!runtime || !contract.value || relationLoadingKey.value) return;
-  const currentDataContract = asDict(contract.value.dataContract);
-  const dataSources = asDict(currentDataContract.dataSource);
-  const widget = widgets.value.find((item) => item.widgetId === block.widgetId || item.fieldCode === block.fieldCode);
-  const dataSource = widget ? resolveRelationDataSource(dataSources, widget, block.dataKey) : null;
-  const sourceIntent = asText(dataSource?.intent || dataSource?.query || dataSource?.provider);
-  if (!dataSource || !sourceIntent) return;
-  const pagination = asDict(currentDataContract.pagination);
-  const page = asDict(pagination[block.dataKey] || pagination[block.fieldCode] || pagination[block.widgetId]);
-  const sourceParams = asDict(dataSource.params);
-  const limit = Number(sourceParams.limit || page.pageSize || page.limit) || 20;
-  const offset = Number(page.next_offset || page.nextOffset || sourceParams.offset || block.rowCount);
+  const generation = contractGeneration;
+  const source = resolveRelationPage(asDict(contract.value.dataContract), [block.dataKey, block.fieldCode, block.widgetId]);
+  if (!source) return;
   const requestParams: Dict = {
-    ...sourceParams,
+    ...source.params,
     ...contractTraceParams(contract.value),
     dataKey: block.dataKey,
     data_key: block.dataKey,
     fieldCode: block.fieldCode,
     field_code: block.fieldCode,
-    limit,
-    offset: Number.isFinite(offset) ? offset : block.rowCount,
   };
   relationLoadingKey.value = block.dataKey;
   relationErrorKey.value = '';
   relationError.value = '';
   try {
     const response = await requestIntent(runtime.endpoint, runtime.token, {
-      intent: sourceIntent,
+      intent: source.intent,
       params: requestParams,
     });
-    mergeRelationRowsResponse(block, asDict(response.data), limit);
+    if (generation === contractGeneration) mergeRelationRowsResponse(block, asDict(response.data), source.params.offset);
   } catch (err) {
+    if (generation !== contractGeneration) return;
     relationErrorKey.value = block.dataKey;
     relationError.value = normalizeError(err, '子表加载失败');
   } finally {
-    relationLoadingKey.value = '';
+    if (generation === contractGeneration) relationLoadingKey.value = '';
   }
 }
 
-function mergeRelationRowsResponse(block: RelationBlock, data: Dict, requestedLimit: number) {
+function mergeRelationRowsResponse(block: RelationBlock, data: Dict, requestedOffset: number) {
   const current = asDict(contract.value);
   const currentData = asDict(current.dataContract);
   const relationRows = asDict(currentData.relationRows);
@@ -791,9 +788,7 @@ function mergeRelationRowsResponse(block: RelationBlock, data: Dict, requestedLi
   const currentRows = asList(relationRows[block.dataKey]).map((item) => asDict(item)).filter((item) => Object.keys(item).length);
   const nextRows = extractRelationResponseRows(data, block.dataKey);
   const mergedRows = mergeRowsById(currentRows, nextRows);
-  const nextOffsetRaw = Number(data.next_offset || data.nextOffset);
-  const totalRaw = Number(data.total);
-  const pagePatch = asDict(asDict(data.pagination)[block.dataKey] || data.pagination);
+  const previousPage = asDict(pagination[block.dataKey] || pagination[block.fieldCode] || pagination[block.widgetId]);
   contract.value = {
     ...current,
     dataContract: {
@@ -804,14 +799,7 @@ function mergeRelationRowsResponse(block: RelationBlock, data: Dict, requestedLi
       },
       pagination: {
         ...pagination,
-        [block.dataKey]: {
-          ...asDict(pagination[block.dataKey]),
-          ...pagePatch,
-          limit: requestedLimit,
-          pageSize: Number(pagePatch.pageSize || pagePatch.limit) || requestedLimit,
-          next_offset: Number.isFinite(nextOffsetRaw) ? nextOffsetRaw : mergedRows.length,
-          total: Number.isFinite(totalRaw) ? totalRaw : Number(asDict(pagination[block.dataKey]).total) || mergedRows.length,
-        },
+        [block.dataKey]: readRelationPage(data, block.dataKey, previousPage, requestedOffset, nextRows.length),
       },
     },
   };
@@ -820,8 +808,7 @@ function mergeRelationRowsResponse(block: RelationBlock, data: Dict, requestedLi
 function extractRelationResponseRows(data: Dict, dataKey: string): Dict[] {
   const relationRows = asDict(data.relationRows);
   const tableRows = asDict(data.tableRows);
-  const keyedRows = asList(relationRows[dataKey]).length ? relationRows[dataKey] : tableRows[dataKey];
-  const rows = asList(keyedRows).length ? keyedRows : (data.records || data.rows || data.items);
+  const rows = relationRows[dataKey] ?? tableRows[dataKey] ?? data.records ?? data.rows ?? data.items;
   return asList(rows).map((item) => asDict(item)).filter((item) => Object.keys(item).length);
 }
 
@@ -1209,7 +1196,6 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
   const relationRows = asDict(currentDataContract.relationRows);
   const pagination = asDict(currentDataContract.pagination);
   const dataMeta = asDict(currentDataContract.dataMeta);
-  const dataSources = asDict(currentDataContract.dataSource);
   return sourceWidgets
     .filter((widget) => widget.visible && isRelationWidget(widget))
     .map((widget) => {
@@ -1219,8 +1205,7 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
       const page = asDict(pagination[dataKey] || pagination[widget.fieldCode] || pagination[widget.widgetId]);
       const totalRaw = Number(page.total);
       const total = Number.isFinite(totalRaw) ? totalRaw : rows.length;
-      const visibleRows = rows.slice(0, rows.length);
-      const dataSource = resolveRelationDataSource(dataSources, widget, dataKey);
+      const source = resolveRelationPage(currentDataContract, [dataKey, widget.fieldCode, widget.widgetId]);
       const editFields = resolveRelationEditFields(widget, dataKey, dataMeta, rows);
       return {
         widgetId: widget.widgetId,
@@ -1229,10 +1214,10 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
         label: widget.label,
         rowCount: rows.length,
         total,
-        moreCount: Math.max(0, total - visibleRows.length),
-        canLoadMore: Boolean(dataSource && total > rows.length),
+        moreCount: Math.max(0, total - rows.length),
+        canLoadMore: Boolean(source),
         editFields,
-        rows: visibleRows.map((row, index) => ({
+        rows: rows.map((row, index) => ({
           key: relationRowKey(row, widget.widgetId, index),
           rowId: asText(row.id),
           rowKey: asText(row.row_key || row.key || row.virtual_id || row.__row_key),
@@ -1242,11 +1227,6 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
       };
     })
     .filter((block) => block.rowCount > 0 || block.editFields.length > 0 || !isPageReadonly.value);
-}
-
-function resolveRelationDataSource(dataSources: Dict, widget: ContractWidget, dataKey: string): Dict | null {
-  const source = asDict(dataSources[dataKey] || dataSources[widget.fieldCode] || dataSources[widget.widgetId]);
-  return Object.keys(source).length ? source : null;
 }
 
 function isRelationWidget(widget: ContractWidget): boolean {
@@ -1653,62 +1633,55 @@ function fieldOptionKey(field: ContractWidget): string {
   return asText(field.dictKey, field.fieldCode || field.widgetId);
 }
 
-function resolveFieldOptionDataSource(field: ContractWidget): Dict | null {
-  const dataSources = asDict(asDict(contract.value?.dataContract).dataSource);
-  const key = fieldOptionKey(field);
-  const source = asDict(dataSources[key] || dataSources[field.fieldCode] || dataSources[field.widgetId]);
-  return Object.keys(source).length ? source : null;
-}
-
-async function loadMany2OneOptions(field: ContractWidget) {
-  await loadFieldOptions(field);
+function resolveFieldOptionDataSource(field: ContractWidget) {
+  const dataSources = asDict(contract.value?.dataContract).dataSource;
+  return resolveOptionDataSource(dataSources, [fieldOptionKey(field), field.fieldCode, field.widgetId]);
 }
 
 async function loadFieldOptions(field: ContractWidget) {
   const runtime = resolveRuntimeEndpoint();
-  const dataSource = resolveFieldOptionDataSource(field);
-  const sourceIntent = asText(dataSource?.intent || dataSource?.query || dataSource?.provider, 'api.data');
-  const sourceParams = asDict(dataSource?.params);
-  const model = asText(sourceParams.model);
-  if (!runtime || !contract.value || !model) {
-    uni.showToast({ title: '当前字段缺少选项数据源', icon: 'none' });
+  if (!runtime || !contract.value || many2OneLoadingKey.value) return;
+  const source = resolveFieldOptionDataSource(field);
+  if (!source) {
+    uni.showToast({ title: '当前字段缺少有效的选项数据源', icon: 'none' });
     return;
   }
+  const generation = contractGeneration;
   const key = fieldOptionKey(field);
+  const search = optionSearchValue(field);
+  const domain = fieldOptionDomainParams(field, source.params);
+  const domainSnapshot = JSON.stringify(domain);
   many2OneLoadingKey.value = key;
   try {
     const response = await requestIntent(runtime.endpoint, runtime.token, {
-      intent: sourceIntent,
+      intent: source.intent,
       params: {
-        ...sourceParams,
-        op: asText(sourceParams.op, 'list'),
-        model,
-        fields: asList(sourceParams.fields).length ? sourceParams.fields : ['id', 'display_name', 'name'],
-        limit: Number(sourceParams.limit) || 20,
-        offset: 0,
+        ...source.params,
         dataKey: key,
         data_key: key,
         ...fieldOptionSearchParams(field),
-        ...fieldOptionDomainParams(field, sourceParams),
+        ...domain,
         ...contractTraceParams(contract.value),
       },
     });
-    mergeFieldOptions(field, asDict(response.data));
+    if (generation !== contractGeneration || search !== optionSearchValue(field)) return;
+    const currentField = widgets.value.find((widget) => widget.widgetId === field.widgetId);
+    if (currentField && domainSnapshot === JSON.stringify(fieldOptionDomainParams(currentField, source.params))) {
+      mergeFieldOptions(field, asDict(response.data));
+    }
   } catch (err) {
-    uni.showToast({ title: normalizeError(err, '选项加载失败').slice(0, 48), icon: 'none' });
+    if (generation === contractGeneration) {
+      uni.showToast({ title: normalizeError(err, '选项加载失败').slice(0, 48), icon: 'none' });
+    }
   } finally {
-    many2OneLoadingKey.value = '';
+    if (generation === contractGeneration) many2OneLoadingKey.value = '';
   }
-}
-
-function mergeMany2OneOptions(field: ContractWidget, data: Dict) {
-  mergeFieldOptions(field, data);
 }
 
 function mergeFieldOptions(field: ContractWidget, data: Dict) {
   const key = fieldOptionKey(field);
-  const dictRows = asList(asDict(data.dictData)[key]);
-  const sourceRows = dictRows.length ? dictRows : asList(data.records || data.rows || data.items);
+  const sourceRows = asDict(data.dictData)[key] ?? data.records ?? data.rows ?? data.items;
+  if (!Array.isArray(sourceRows)) throw new Error('选项数据响应缺少选项列表');
   const rows = sourceRows
     .map((item) => asDict(item))
     .map((row) => ({
@@ -1716,7 +1689,7 @@ function mergeFieldOptions(field: ContractWidget, data: Dict) {
       label: asText(row.label || row.display_name || row.name || row.value || row.key || row.id),
     }))
     .filter((row) => row.value !== undefined && row.label);
-  if (!rows.length || !contract.value) return;
+  if (!contract.value) return;
   const current = asDict(contract.value);
   const currentData = asDict(current.dataContract);
   const dictData = asDict(currentData.dictData);
@@ -1754,10 +1727,6 @@ function fieldOptionSearchParams(field: ContractWidget): Dict {
     query: keyword,
     name_search: keyword,
   };
-}
-
-function clearMany2OneOptionsByFieldCodes(fieldCodes: string[]) {
-  clearFieldOptionsByFieldCodes(fieldCodes);
 }
 
 function clearFieldOptionsByFieldCodes(fieldCodes: string[]) {

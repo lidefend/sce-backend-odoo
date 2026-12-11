@@ -142,10 +142,10 @@ def main() -> int:
     for token in ("summaryFields", "collectSummaryFields", "resolveRelationSummaryFields", "fieldNamesFromList", "currentDataContract.dataMeta", "meta.summaryFields || meta.summary_fields"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must use v2 relation summary metadata token: {token}")
-    for token in ("currentDataContract.pagination", "moreCount", "Math.max(0, total - visibleRows.length)", "relation-block__more"):
+    for token in ("currentDataContract.pagination", "moreCount", "resolveRelationPage(currentDataContract", "relation-block__more"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must expose v2 relation pagination token: {token}")
-    for token in ("resolveRelationDataSource", "block.canLoadMore", "loadMoreRelationRows", "mergeRelationRowsResponse", "extractRelationResponseRows", "mergeRowsById", "dataSources[dataKey] || dataSources[widget.fieldCode] || dataSources[widget.widgetId]", "relationRows: {"):
+    for token in ("resolveRelationPage", "readRelationPage", "block.canLoadMore", "loadMoreRelationRows", "mergeRelationRowsResponse", "extractRelationResponseRows", "mergeRowsById", "relationRows: {"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must load v2 relationRows from dataSource token: {token}")
     for token in ("globalPatch", "containerPatchRows", "mergeStatusRows(asList(currentStatus.containerStatus), containerPatchRows, 'containerId')", "...asDict(currentStatus.globalStatus), ...globalPatch"):
@@ -184,7 +184,7 @@ def main() -> int:
     for token in ("isRemoteSearchableMany2OneField", "optionSearchText", "handleOptionSearchInput", "optionSearchValue", "fieldOptionSearchParams", "name_search: keyword", "search: keyword", "query: keyword", "confirm-type=\"search\"", "@confirm=\"loadFieldOptions(field)\"", "field-row__remote", "field-row__search"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must provide v2 many2one remote search token: {token}")
-    for token in ("isRemoteMany2OneField", "fieldOptionKey", "resolveFieldOptionDataSource", "loadMany2OneOptions", "mergeMany2OneOptions", "many2OneLoadingKey", "dataSources[key] || dataSources[field.fieldCode] || dataSources[field.widgetId]", "intent: sourceIntent", "dataKey: key", "asDict(data.dictData)[key]", "[key]: rows", "normalizeError(err, '选项加载失败').slice(0, 48)"):
+    for token in ("isRemoteMany2OneField", "fieldOptionKey", "resolveFieldOptionDataSource", "loadFieldOptions", "mergeFieldOptions", "many2OneLoadingKey", "resolveOptionDataSource(dataSources", "intent: source.intent", "dataKey: key", "asDict(data.dictData)[key]", "[key]: rows", "normalizeError(err, '选项加载失败').slice(0, 48)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must load v2 remote many2one options token: {token}")
     for token in ("optionDomain", "optionDomainRaw", "optionContextRaw", "fieldOptionDomainParams", "params.domain_raw = domainRaw", "params.context_raw = contextRaw", "params.domain = field.optionDomain", "clearFieldOptionsByFieldCodes", "delete dictData[key]", "domainChangedFields", "status.domain = row.domain", "status.domain_raw = row.domain_raw || row.domainRaw"):

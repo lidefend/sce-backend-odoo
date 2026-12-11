@@ -14,6 +14,7 @@
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
     "frontend/apps/mobile/scripts/primary_record_source_test.ts",
     "frontend/apps/mobile/src/App.vue",
+    "frontend/apps/mobile/src/pages/contract/followupDataSource.ts",
     "frontend/apps/mobile/src/pages/contract/index.vue",
     "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
     "frontend/apps/mobile/src/styles/design-system.css",
@@ -165,7 +166,8 @@
         "frontend/apps/mobile/scripts/primary_record_source_test.ts",
         "docs/architecture/unified_page_contract_v2/examples/list_project.json",
         "frontend/pnpm-lock.yaml",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "frontend/apps/mobile/src/pages/contract/followupDataSource.ts"
       ]
     }
   },
