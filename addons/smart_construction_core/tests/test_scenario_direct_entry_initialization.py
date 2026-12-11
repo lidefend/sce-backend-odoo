@@ -453,6 +453,10 @@ class TestScenarioDirectInitialization(TransactionCase):
                 [advisory] = [row for row in rule['advisory_warnings'] if row['reason_code'] == reason_code]
                 self.assertEqual(check['status'], 'blocked' if force_block else 'warning')
                 self.assertEqual(check['next_step'], hint)
+                payment.invalidate_recordset(['submission_readiness_display'])
+                display = payment.submission_readiness_display
+                self.assertEqual(display.count(reason), 1, display)
+                self.assertEqual(display.count(hint), 1, display)
                 self.assertEqual(advisory['reasons'], [reason])
                 self.assertEqual(advisory['hints'], [hint])
                 self.assertEqual(advisory['force_block_enabled'], force_block)

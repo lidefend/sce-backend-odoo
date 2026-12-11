@@ -104,9 +104,10 @@ def readiness_display(record):
     for check in result["checks"]:
         if check["status"] != "ready":
             detail = check["message"]
-            if check["next_step"] and check["next_step"] != detail:
-                detail += " " + check["next_step"]
             if detail not in lines:
                 lines.append(detail)
+            for step in check["next_step"].split("；"):
+                if step and not any(step in line for line in lines):
+                    lines.append(step)
     lines.append("下一步：" + result["next_step"]["label"])
     return "\n".join(lines)

@@ -11,7 +11,8 @@
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_construction_core/services/baseline_readiness.py"
   ],
   "environment": {
     "kind": "offline",
@@ -52,7 +53,8 @@
         "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
         "docs/engineering_convergence/complexity_budget_report.md",
         "docs/engineering_convergence/split_plan_queue.md",
-        "scripts/dev/local_test_runner.py"
+        "scripts/dev/local_test_runner.py",
+        "addons/smart_construction_core/services/baseline_readiness.py"
       ],
       "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
       "evidence_obligations": [
@@ -66,7 +68,8 @@
       "inputs": [
         "addons/smart_construction_core/models/core/payment_request.py",
         "addons/smart_construction_core/models/support/state_guard.py",
-        "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+        "addons/smart_construction_core/services/baseline_readiness.py"
       ]
     }
   },

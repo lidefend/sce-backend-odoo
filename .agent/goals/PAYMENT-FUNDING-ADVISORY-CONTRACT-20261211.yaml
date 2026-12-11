@@ -22,7 +22,8 @@
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
         "docs/engineering_convergence/complexity_budget_report.md",
-        "docs/engineering_convergence/split_plan_queue.md"
+        "docs/engineering_convergence/split_plan_queue.md",
+        "addons/smart_construction_core/services/baseline_readiness.py"
       ],
       "product_behavior": "Publish the same native funding details in payment preparation, confirmation and submission."
     },
