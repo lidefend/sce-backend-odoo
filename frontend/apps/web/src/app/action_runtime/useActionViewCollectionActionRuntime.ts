@@ -1,4 +1,6 @@
 import { computed, type Ref } from 'vue';
+import { canonicalIntentRequestValue } from '../../api/intentRequestIdentity';
+import type { NativeImportCompletion, NativeImportOpenRequest } from './nativeImportLifecycle';
 import { beginBooleanActivity } from '../contextEpoch';
 import {
   COLLECTION_SCOPE,
@@ -7,8 +9,7 @@ import {
 } from '../runtime/actionViewCollectionCapabilityRuntime';
 
 type CollectionImportWizard = {
-  open: (options: { model: string; context: Record<string, unknown>; buildIdempotencyKey: (file: File) => string })
-    => Promise<import('../../api/data').ApiDataImportContract | null>;
+  open: (options: NativeImportOpenRequest) => Promise<NativeImportCompletion | null>;
 };
 
 type UseActionViewCollectionActionRuntimeOptions = {
@@ -22,7 +23,7 @@ type UseActionViewCollectionActionRuntimeOptions = {
   resolveEffectiveRequestContext: () => Record<string, unknown>;
   buildIdempotencyKey: (action: string, ids: number[], extra: Record<string, unknown>) => string;
   captureOperation: () => () => boolean;
-  reload: () => Promise<unknown>;
+  reload: () => Promise<boolean>;
 };
 
 /**
@@ -41,39 +42,61 @@ export function useActionViewCollectionActionRuntime(
     resolveSurfaceCapabilities(options.capabilities.value, COLLECTION_SCOPE, options.text),
   );
 
-  function handleCollectionAction(key: string) {
-    const action = key.startsWith('collection:') ? key.slice('collection:'.length) : '';
-    if (!action || options.busy.value) return;
-    const ownsOperation = options.captureOperation();
-    if (!ownsOperation()) return;
-    const declaration = collectionActions.value.find((row) => row.action === action);
-    if (!declaration || !declaration.enabled) {
+  async function handleCollectionAction(key: string) {
+    if (!key.startsWith('collection:') || options.busy.value) return;
+    const ownsSurface = options.captureOperation();
+    if (!ownsSurface()) return;
+    const declaration = collectionActions.value.find((row) => row.key === key);
+    if (!declaration?.enabled || declaration.executor !== 'import_records') {
       options.message.value = declaration?.hint
         || options.text('capability_hint_execution_unresolved', '该操作未声明执行方式，暂不可用');
       return;
     }
-    if (declaration.executor === 'import_records') {
-      void runImport(ownsOperation);
-    }
-  }
-
-  async function runImport(ownsOperation: () => boolean) {
     const model = options.resolveTargetModel();
     if (!model) {
       options.message.value = options.text('collection_msg_missing_model', '当前场景无法确定业务对象，暂不能导入');
       return;
     }
+    const ownsOperation = () => ownsSurface() && options.resolveTargetModel() === model;
+    const canRequest = () => ownsOperation() && collectionActions.value.some(
+      (row) => row.key === key && row.intent === declaration.intent && row.executor === declaration.executor && row.enabled,
+    );
     const releaseBusy = beginBooleanActivity(options.busy);
     try {
       const wizard = options.importWizardRef.value;
       if (!wizard) throw new Error('原生导入向导尚未就绪');
-      const result = await wizard.open({ model, context: options.resolveEffectiveRequestContext(),
-        buildIdempotencyKey: file => options.buildIdempotencyKey('import', [], {
+      const result = await wizard.open({
+        model,
+        context: canonicalIntentRequestValue(options.resolveEffectiveRequestContext()) as Record<string, unknown>,
+        ownsOperation,
+        canRequest,
+        buildIdempotencyKey: (file) => options.buildIdempotencyKey('import', [], {
           file_name: file.name, file_size: file.size, file_last_modified: file.lastModified,
-        }) });
-      if (result && ownsOperation()) {
-        options.message.value = options.text('collection_msg_import_done', `已导入 ${result.imported_count} 条记录`);
-        await options.reload();
+        }),
+      });
+      if (!ownsOperation()) return;
+      if (!result) {
+        if (!canRequest()) options.message.value = options.text('collection_msg_import_authority_changed', '导入授权已变化，本次操作已结束。');
+        return;
+      }
+      if (result.kind === 'unverified') {
+        options.message.value = options.text('collection_msg_import_unverified', '服务端已返回，但导入结果无法核对，请刷新列表后检查。');
+        return;
+      }
+      const message = result.deduplicated
+        ? options.text('collection_msg_import_deduplicated', `相同导入请求已处理，共 ${result.importedCount} 条记录`)
+        : options.text('collection_msg_import_done', `已导入 ${result.importedCount} 条记录`);
+      options.message.value = message;
+      if (!result.importedCount) return;
+      let refreshed = false;
+      try {
+        refreshed = await options.reload();
+      } catch {
+        // The import has already committed.
+      }
+      if (ownsOperation() && !refreshed) {
+        const warning = options.text('batch_msg_refresh_failed', '列表刷新失败，请重新加载列表');
+        options.message.value = `${message} · ${warning}`;
       }
     } catch (error) {
       if (ownsOperation()) options.message.value = error instanceof Error ? error.message : String(error);

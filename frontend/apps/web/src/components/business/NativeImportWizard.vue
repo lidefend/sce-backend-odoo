@@ -9,8 +9,12 @@
     panel-class="native-import-wizard" data-dialog-purpose="native-import" @close="cancel">
     <template v-if="completed">
       <h3>{{ labels.result_label }}</h3>
-      <p>{{ labels.imported_label }}：{{ completed.imported_count }}</p>
-      <p>{{ labels.record_ids_label }}：{{ completed.ids.join(', ') }}</p>
+      <template v-if="completed.kind === 'committed'">
+        <p v-if="completed.deduplicated">相同导入请求已处理。</p>
+        <p>{{ labels.imported_label }}：{{ completed.importedCount }}</p>
+        <p>{{ labels.record_ids_label }}：{{ completed.ids.join(', ') }}</p>
+      </template>
+      <p v-else role="status">服务端已返回，但导入结果无法核对，请刷新列表后检查。</p>
     </template>
     <template v-else>
     <div v-if="templates.length"><p>{{ labels.templates_label }}</p>
@@ -64,13 +68,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { exportRecordsCsv, importRecords, type ApiDataImportContract, type NativeImportField } from '../../api/data';
 import { fileToBase64 } from '../../api/files';
 import { contractGapError } from '../../app/contract/contractGap';
 import { onContextEpochChange } from '../../app/contextEpoch';
 import {
   createNativeImportRequestOwner,
+  matchesNativeImportResponse,
+  resolveNativeImportExecution,
+  type NativeImportCompletion,
+  type NativeImportOpenRequest,
   type NativeImportRequestTicket,
 } from '../../app/action_runtime/nativeImportLifecycle';
 import ScDialog from '../design-system/ScDialog.vue';
@@ -81,17 +89,16 @@ import ScInput from '../design-system/ScInput.vue';
 import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScDisclosure from '../design-system/ScDisclosure.vue';
 
-type Input = { model: string; context: Record<string, unknown>; buildIdempotencyKey: (file: File) => string };
 const visible = ref(false);
 const session = ref(0);
 const selectedFile = ref<File | null>(null);
 const inspected = ref(false);
-const completed = ref<ApiDataImportContract | null>(null);
+const completed = shallowRef<NativeImportCompletion | null>(null);
 const updateExport = ref<ApiDataImportContract['update_export']>();
 const templates = ref<NonNullable<ApiDataImportContract['native_templates']>>([]);
 const optionFields = ref<NonNullable<ApiDataImportContract['option_fields']>>([]);
 const options = ref<Record<string, unknown>>({});
-let inputContext: Input | null = null;
+const inputContext = shallowRef<NativeImportOpenRequest | null>(null);
 const busy = ref(false);
 const executing = ref(false);
 const validated = ref(false);
@@ -101,7 +108,7 @@ const message = ref('');
 const messages = ref<ApiDataImportContract['messages']>([]);
 const labels = computed(() => contract.value?.wizard);
 let request: Parameters<typeof importRecords>[0] | null = null;
-let resolveResult: ((result: ApiDataImportContract | null) => void) | null = null;
+let resolveResult: ((result: NativeImportCompletion | null) => void) | null = null;
 const lifecycle = createNativeImportRequestOwner();
 let activeToken: NativeImportRequestTicket | null = null;
 const fieldOptions = computed(() => {
@@ -129,15 +136,29 @@ function requireNativeContract(value: ApiDataImportContract) {
       requiredDeclarationLayer: 'P0:smart_core:base_import' }, '原生导入向导契约不完整');
   }
 }
-async function open(input: Input): Promise<ApiDataImportContract | null> {
-  if (busy.value || resolveResult) return null;
-  const token = lifecycle.begin(`${input.model}:${JSON.stringify(input.context)}`);
+function canSend(token: NativeImportRequestTicket) {
+  return lifecycle.isCurrent(token) && inputContext.value?.canRequest() === true;
+}
+function requirePhase(
+  result: ApiDataImportContract, model: string, phase: 'describe' | 'inspect' | 'validate', fileDigest?: string,
+) {
+  if (!matchesNativeImportResponse(result, model, phase, fileDigest)) {
+    throw contractGapError({ kind: 'contract_defect', missing: `api.data.import.${phase}.response_identity`,
+      requiredDeclarationLayer: 'P0:smart_core:api.data.import' }, '导入响应与当前请求不一致。');
+  }
+}
+async function open(input: NativeImportOpenRequest): Promise<NativeImportCompletion | null> {
+  if (activeToken || !input.canRequest()) return null;
+  const token = lifecycle.begin(input.ownsOperation);
   activeToken = token;
+  completed.value = null;
+  inputContext.value = input;
   busy.value = true;
   try {
     const described = await importRecords({ model: input.model, fileName: '', fileBase64: '',
       context: input.context, phase: 'describe', dryRun: true, signal: token.signal });
-    if (!lifecycle.isCurrent(token)) return null;
+    if (!canSend(token)) return null;
+    requirePhase(described, input.model, 'describe');
     requireNativeContract(described);
     if (!described.option_fields?.length || !described.native_options) {
       throw contractGapError({ kind: 'contract_defect', missing: 'native_import.option_fields',
@@ -150,40 +171,43 @@ async function open(input: Input): Promise<ApiDataImportContract | null> {
         requiredDeclarationLayer: 'P0:smart_core:base_import' }, '原生导入更新标识契约缺失');
     }
     updateExport.value = described.update_export;
-    inputContext = input; request = null; selectedFile.value = null; session.value += 1;
-    inspected.value = false; completed.value = null;
+    request = null; selectedFile.value = null; session.value += 1;
+    inspected.value = false;
     contract.value = described; mapping.value = [];
     templates.value = described.native_templates || [];
     optionFields.value = described.option_fields; options.value = { ...described.native_options };
     messages.value = []; message.value = ''; validated.value = false; visible.value = true;
     return new Promise(resolve => { resolveResult = resolve; });
   } catch (error) {
-    if (!lifecycle.isCurrent(token)) return null;
-    busy.value = false;
-    activeToken = null;
-    lifecycle.invalidate('closed');
+    if (!canSend(token)) return null;
+    settle(null);
     throw error;
   } finally {
-    if (lifecycle.isCurrent(token)) busy.value = false;
+    if (activeToken === token) {
+      if (!canSend(token)) settle(null);
+      else busy.value = false;
+    }
   }
 }
 async function exportUpdateFile() {
   const token = activeToken;
-  if (!token || !lifecycle.isCurrent(token) || busy.value || !inputContext || !updateExport.value?.enabled) return;
+  const input = inputContext.value;
+  const exportSpec = updateExport.value;
+  if (!token || !canSend(token) || busy.value || !input || !exportSpec?.enabled) return;
   busy.value = true; message.value = '';
   try {
-    const result = await exportRecordsCsv({ model: inputContext.model, context: inputContext.context,
-      fields: updateExport.value.fields, importCompatible: updateExport.value.import_compatible,
+    const result = await exportRecordsCsv({ model: input.model, context: input.context,
+      fields: exportSpec.fields, importCompatible: exportSpec.import_compatible,
       signal: token.signal });
-    if (!lifecycle.isCurrent(token)) return;
-    if (!result.count) { message.value = updateExport.value.empty_label; return; }
+    if (!canSend(token)) return;
+    if (!result.count) { message.value = exportSpec.empty_label; return; }
     const link = document.createElement('a');
     link.href = `data:${result.mime_type};base64,${result.content_b64}`;
     link.download = result.file_name; link.click();
   } catch (error) {
-    if (lifecycle.isCurrent(token)) message.value = error instanceof Error ? error.message : String(error);
+    if (canSend(token)) message.value = error instanceof Error ? error.message : String(error);
   } finally {
-    if (lifecycle.isCurrent(token)) busy.value = false;
+    if (activeToken === token) busy.value = false;
   }
 }
 function invalidatePreview() {
@@ -202,25 +226,30 @@ function changeOption(name: string, value: unknown) {
 async function inspect() {
   const token = activeToken;
   const file = selectedFile.value;
-  const input = inputContext;
-  if (!token || !lifecycle.isCurrent(token) || busy.value || !file || !input) return;
+  const input = inputContext.value;
+  if (!token || !canSend(token) || busy.value || !file || !input) return;
   busy.value = true; invalidatePreview();
   try {
     const { data, mimetype } = await fileToBase64(file);
-    if (!lifecycle.isCurrent(token)) return;
+    if (!canSend(token)) return;
     request = { model: input.model, fileName: file.name, fileBase64: data, fileType: mimetype,
       context: input.context, idempotencyKey: input.buildIdempotencyKey(file) };
     const result = await importRecords({
       ...request, phase: 'inspect', dryRun: true, options: options.value, signal: token.signal,
     });
-    if (!lifecycle.isCurrent(token)) return;
+    if (!canSend(token)) return;
+    requirePhase(result, input.model, 'inspect');
     requireNativeContract(result);
+    if (!result.file_digest) {
+      throw contractGapError({ kind: 'contract_defect', missing: 'api.data.import.inspect.file_digest',
+        requiredDeclarationLayer: 'P0:smart_core:api.data.import' }, '导入预览缺少文件摘要。');
+    }
     contract.value = result; mapping.value = [...result.mapping];
     options.value = { ...result.native_options }; inspected.value = true;
   } catch (error) {
-    if (lifecycle.isCurrent(token)) message.value = error instanceof Error ? error.message : String(error);
+    if (canSend(token)) message.value = error instanceof Error ? error.message : String(error);
   } finally {
-    if (lifecycle.isCurrent(token)) busy.value = false;
+    if (activeToken === token) busy.value = false;
   }
 }
 function changeMapping(index: number, value: string | number) {
@@ -230,24 +259,38 @@ function changeMapping(index: number, value: string | number) {
 }
 async function run(phase: 'validate' | 'execute') {
   const token = activeToken;
-  if (!token || !lifecycle.isCurrent(token) || !request || !contract.value || !inspected.value
-    || busy.value || (phase === 'execute' && (!validated.value || executing.value))) return;
-  busy.value = true; message.value = '';
+  const fileDigest = contract.value?.file_digest;
+  if (!token || !canSend(token) || !request || !contract.value || !fileDigest || !inspected.value
+    || busy.value || completed.value || (phase === 'execute' && !validated.value)) return;
+  const model = request.model;
+  const fields = [...mapping.value];
+  busy.value = true; message.value = ''; messages.value = []; validated.value = false;
   if (phase === 'execute') executing.value = true;
   try {
-    const result = await importRecords({ ...request, fields: [...mapping.value], columns: contract.value.headers,
+    const result = await importRecords({ ...request, fields, columns: contract.value.headers,
       phase, dryRun: phase !== 'execute', options: options.value, signal: token.signal });
     if (!lifecycle.isCurrent(token)) return;
+    if (phase === 'execute') {
+      const outcome = resolveNativeImportExecution(result, model, fileDigest);
+      if (outcome.kind !== 'unverified') messages.value = result.messages || [];
+      if (outcome.kind !== 'rejected') completed.value = outcome;
+      else if (!messages.value.length) message.value = '导入执行被拒绝，请检查文件和字段映射。';
+      return;
+    }
+    if (!canSend(token)) return;
+    requirePhase(result, model, 'validate', fileDigest);
+    if (JSON.stringify(result.mapping) !== JSON.stringify(fields)) {
+      throw contractGapError({ kind: 'contract_defect', missing: 'api.data.import.validate.mapping',
+        requiredDeclarationLayer: 'P0:smart_core:api.data.import' }, '导入校验结果与当前字段映射不一致。');
+    }
     messages.value = result.messages || [];
     validated.value = result.valid === true && result.error_count === 0;
-    if (phase === 'execute' && validated.value) completed.value = result;
-    else if (validated.value) message.value = labels.value?.valid_label || '';
+    if (validated.value) message.value = labels.value?.valid_label || '';
+    else if (!messages.value.length) message.value = '导入校验未通过。';
   } catch (error) {
-    if (!lifecycle.isCurrent(token)) return;
-    validated.value = false;
-    message.value = error instanceof Error ? error.message : String(error);
+    if (lifecycle.isCurrent(token)) message.value = error instanceof Error ? error.message : String(error);
   } finally {
-    if (lifecycle.isCurrent(token)) {
+    if (activeToken === token) {
       busy.value = false;
       executing.value = false;
     }
@@ -255,11 +298,16 @@ async function run(phase: 'validate' | 'execute') {
 }
 function validate() { return run('validate'); }
 function execute() { return run('execute'); }
-function settle(result: ApiDataImportContract | null) {
+function settle(result: NativeImportCompletion | null) {
   const hadActiveSession = Boolean(activeToken || resolveResult);
   activeToken = null;
   if (hadActiveSession) lifecycle.invalidate(result ? 'settled' : 'closed');
-  visible.value = false; request = null; inputContext = null; busy.value = false; executing.value = false;
+  visible.value = false;
+  selectedFile.value = null;
+  request = null;
+  inputContext.value = null;
+  busy.value = false;
+  executing.value = false;
   const resolve = resolveResult; resolveResult = null; resolve?.(result);
 }
 function cancel() {
@@ -269,13 +317,17 @@ function cancel() {
 function dismiss() {
   if (activeToken) settle(null);
 }
+watch(() => {
+  const input = inputContext.value;
+  return Boolean(input && (!input.ownsOperation() || (!executing.value && !completed.value && !input.canRequest())));
+}, (lostAuthority) => {
+  if (lostAuthority) dismiss();
+}, { flush: 'sync' });
 const stopContextWatch = onContextEpochChange(dismiss);
 onBeforeUnmount(() => {
   stopContextWatch();
-  activeToken = null;
   lifecycle.dispose();
-  visible.value = false; busy.value = false; executing.value = false;
-  const resolve = resolveResult; resolveResult = null; resolve?.(null);
+  settle(null);
 });
 defineExpose({ open, dismiss });
 </script>

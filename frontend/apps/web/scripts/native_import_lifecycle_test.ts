@@ -1,7 +1,16 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createNativeImportRequestOwner } from '../src/app/action_runtime/nativeImportLifecycle';
+import { ref } from 'vue';
+import type { ApiDataImportContract } from '../src/api/data';
+import { useActionViewCollectionActionRuntime } from '../src/app/action_runtime/useActionViewCollectionActionRuntime';
+import {
+  createNativeImportRequestOwner,
+  matchesNativeImportResponse,
+  resolveNativeImportExecution,
+  type NativeImportCompletion,
+  type NativeImportOpenRequest,
+} from '../src/app/action_runtime/nativeImportLifecycle';
 
 let epoch = 3;
 const controllers: AbortController[] = [];
@@ -15,11 +24,11 @@ const owner = createNativeImportRequestOwner({
   },
 });
 
-const first = owner.begin('project.project:company:1');
+const first = owner.begin(() => true);
 assert.equal(owner.isCurrent(first), true);
 assert.equal(first.epoch, 3);
 
-const second = owner.begin('project.project:company:1');
+const second = owner.begin(() => true);
 assert.equal(owner.isCurrent(first), false, 'a superseded request ticket must be stale');
 assert.equal(controllers[0]?.signal.aborted, true, 'a superseded request must abort');
 assert.equal(controllers[0]?.signal.reason, 'superseded');
@@ -31,7 +40,7 @@ assert.equal(controllers[1]?.signal.aborted, true);
 assert.equal(controllers[1]?.signal.reason, 'closed');
 
 let lateMutation = '';
-const lateTicket = owner.begin('project.project:company:1');
+const lateTicket = owner.begin(() => true);
 const lateResult = Promise.resolve('stale inspect result').then((value) => {
   if (owner.isCurrent(lateTicket)) lateMutation = value;
 });
@@ -39,7 +48,7 @@ owner.invalidate('closed');
 await lateResult;
 assert.equal(lateMutation, '', 'a late result from an invalidated import chain must not mutate UI state');
 
-const third = owner.begin('project.project:company:1');
+const third = owner.begin(() => true);
 epoch += 1;
 assert.equal(
   owner.isCurrent(third),
@@ -47,12 +56,12 @@ assert.equal(
   'a company/context epoch change must make an old callback stale even before its late promise settles',
 );
 
-const fourth = owner.begin('project.project:company:2');
+const fourth = owner.begin(() => true);
 owner.dispose();
 assert.equal(owner.isCurrent(fourth), false, 'unmount must invalidate the active ticket');
 assert.equal(controllers.at(-1)?.signal.aborted, true);
 assert.equal(controllers.at(-1)?.signal.reason, 'unmounted');
-assert.throws(() => owner.begin('project.project:company:2'), /disposed/);
+assert.throws(() => owner.begin(() => true), /disposed/);
 
 const wizard = readFileSync(
   resolve(process.cwd(), 'frontend/apps/web/src/components/business/NativeImportWizard.vue'),
@@ -86,4 +95,142 @@ for (const removedFlow of ['pickImportFile', 'executeActionViewCollectionImport'
   );
 }
 
-console.info('[native-import-lifecycle-test] PASS lifecycle owner, wizard wiring and old-flow removal');
+{
+  let current = true;
+  const routeOwner = createNativeImportRequestOwner();
+  const ticket = routeOwner.begin(() => current);
+  current = false;
+  assert.equal(routeOwner.isCurrent(ticket), false, 'a route change within the same business epoch also revokes the ticket');
+  routeOwner.invalidate('closed');
+  assert.equal(ticket.signal.aborted, true);
+}
+
+const receipt: ApiDataImportContract = {
+  model: 'x.document', phase: 'execute', file_name: 'documents.csv', file_digest: 'candidate-digest',
+  headers: ['Name'], mapping: ['name'], preview: [], file_length: 1, advanced_mode: false,
+  dry_run: false, ids: [7], imported_count: 1, messages: [], error_count: 0, valid: true,
+};
+assert.deepEqual(resolveNativeImportExecution(receipt, receipt.model, receipt.file_digest), {
+  kind: 'committed', importedCount: 1, ids: [7], deduplicated: false,
+});
+for (const mismatch of [
+  { phase: 'validate' as const, dry_run: true },
+  { model: 'x.other' },
+  { file_digest: 'other-file' },
+  { imported_count: 2 },
+  { valid: false, error_count: 1 },
+]) {
+  assert.deepEqual(resolveNativeImportExecution({ ...receipt, ...mismatch }, receipt.model, receipt.file_digest), { kind: 'unverified' });
+}
+assert.deepEqual(resolveNativeImportExecution({
+  ...receipt, valid: false, error_count: 1, ids: [], imported_count: 0,
+}, receipt.model, receipt.file_digest), { kind: 'rejected' });
+assert.equal(matchesNativeImportResponse({ ...receipt, phase: 'validate', dry_run: false }, receipt.model, 'validate'), false);
+
+function collectionFixture(options: {
+  open: (input: NativeImportOpenRequest) => Promise<NativeImportCompletion | null>;
+  reload: () => Promise<boolean>;
+}) {
+  const current = ref(true);
+  const model = ref('x.document');
+  const context = ref({ active: [41] });
+  const capabilities = ref({
+    enabled: true,
+    actions: [{ action: 'import', intent: 'api.data.import', scope: 'collection', available: true }],
+  });
+  const busy = ref(false);
+  const message = ref('');
+  const wizard = ref({ open: options.open });
+  const runtime = useActionViewCollectionActionRuntime({
+    capabilities, busy, message, importWizardRef: wizard,
+    text: (_key, fallback) => fallback,
+    resolveTargetModel: () => model.value,
+    resolveEffectiveRequestContext: () => context.value,
+    buildIdempotencyKey: () => 'synthetic',
+    captureOperation: () => () => current.value,
+    reload: options.reload,
+  });
+  return {
+    ...runtime, capabilities, current, model, context, busy, message,
+    revoke: () => {
+      capabilities.value.actions[0].available = false;
+    },
+  };
+}
+
+{
+  const completion = Promise.withResolvers<NativeImportCompletion>();
+  let captured: NativeImportOpenRequest | undefined;
+  let reloads = 0;
+  const fixture = collectionFixture({
+    open: async (input) => { captured = input; return completion.promise; },
+    reload: async () => { reloads += 1; throw new Error('list source offline'); },
+  });
+  const pending = fixture.handleCollectionAction('collection:import');
+  await fixture.handleCollectionAction('collection:import');
+  assert.ok(captured);
+  assert.equal(captured.canRequest(), true);
+  fixture.context.value.active.push(42);
+  assert.deepEqual(captured.context, { active: [41] });
+  fixture.revoke();
+  assert.equal(captured.canRequest(), false);
+  assert.equal(captured.ownsOperation(), true, 'a dispatched import may still publish its result to the same surface');
+  completion.resolve({ kind: 'committed', importedCount: 1, ids: [7], deduplicated: false });
+  await pending;
+  assert.equal(reloads, 1);
+  assert.match(fixture.message.value, /已导入 1 条记录.*列表刷新失败/);
+  assert.equal(fixture.busy.value, false);
+}
+
+for (const outcome of [
+  { kind: 'unverified' },
+  { kind: 'committed', importedCount: 0, ids: [], deduplicated: false },
+] satisfies NativeImportCompletion[]) {
+  const fixture = collectionFixture({
+    open: async () => outcome,
+    reload: async () => { assert.fail('an unverified result or an empty import does not refresh the collection'); },
+  });
+  await fixture.handleCollectionAction('collection:import');
+  assert.match(fixture.message.value, outcome.kind === 'unverified' ? /无法核对/ : /已导入 0/);
+}
+
+{
+  const completion = Promise.withResolvers<NativeImportCompletion>();
+  const fixture = collectionFixture({
+    open: async () => completion.promise,
+    reload: async () => { assert.fail('a late completion must not reload the current list'); },
+  });
+  const pending = fixture.handleCollectionAction('collection:import');
+  fixture.model.value = 'x.other';
+  completion.resolve({ kind: 'committed', importedCount: 1, ids: [7], deduplicated: false });
+  await pending;
+  assert.equal(fixture.message.value, '');
+  assert.equal(fixture.busy.value, false);
+}
+
+{
+  const deduplicated = resolveNativeImportExecution({ ...receipt, idempotency_deduplicated: true }, receipt.model, receipt.file_digest);
+  assert.equal(deduplicated.kind === 'committed' && deduplicated.deduplicated, true);
+  const fixture = collectionFixture({
+    open: async () => ({ kind: 'committed', importedCount: 1, ids: [7], deduplicated: true }),
+    reload: async () => true,
+  });
+  await fixture.handleCollectionAction('collection:import');
+  assert.match(fixture.message.value, /相同导入请求已处理/);
+}
+
+{
+  const completion = Promise.withResolvers<NativeImportCompletion | null>();
+  const fixture = collectionFixture({
+    open: async () => completion.promise,
+    reload: async () => { assert.fail('a revoked action must not refresh the list'); },
+  });
+  const pending = fixture.handleCollectionAction('collection:import');
+  fixture.revoke();
+  completion.resolve(null);
+  await pending;
+  assert.match(fixture.message.value, /导入授权已变化/);
+  assert.equal(fixture.busy.value, false);
+}
+
+console.info('[native-import-lifecycle-test] PASS cases=20 lifecycle, receipts and collection settlement');

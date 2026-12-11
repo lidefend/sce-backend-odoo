@@ -57,7 +57,7 @@ These functions own side effects today and should not be moved as a batch:
 | `handleSceneBlockAction` | Runs scene block action routing and external navigation. |
 | `runBatchPolicyAction` | Validates the current selection capability and intent, binds delete preflight to the selected records and scope, and settles only the confirmed response within the owning query. |
 | `handleSaveFavorite` and `handleDeleteFavorite` | Execute the declared favorite mutation and distinguish its result from refresh. `captureFavoriteRefresh` owns the committed collection route and list load. |
-| `useActionViewCollectionActionRuntime` and `NativeImportWizard` | The collection owns dialog dismissal and completion feedback. The wizard owns file processing and the request chain for the current import. |
+| `useActionViewCollectionActionRuntime` and `NativeImportWizard` | The collection supplies the current query and capability authority. The wizard gates the native request chain and confirms matching execution receipts. The collection reports committed results and refresh failures separately. |
 | `applyRoutePatchAndReload` | Applies route patches and triggers reload. |
 | `syncRouteStateAndReload` | Synchronizes route state and triggers reload. |
 | `restartLoadWithRouteSync` | Restarts load after route-sync decisions. |

@@ -60,6 +60,7 @@
     "frontend/apps/web/scripts/native_action_contract_consumption_test.ts",
     "frontend/apps/web/scripts/native_action_execution_test.mjs",
     "frontend/apps/web/scripts/native_action_notification_test.ts",
+    "frontend/apps/web/scripts/native_import_lifecycle_test.ts",
     "frontend/apps/web/scripts/native_modifier_test.ts",
     "frontend/apps/web/scripts/onchange_roundtrip_race_test.mjs",
     "frontend/apps/web/scripts/overview_rich_text_model_test.ts",
@@ -94,6 +95,7 @@
     "frontend/apps/web/src/app/actionViewRouteLeaseCore.js",
     "frontend/apps/web/src/app/action_runtime/hierarchicalWorksheetDataSource.ts",
     "frontend/apps/web/src/app/action_runtime/hierarchyCollectionDataSource.ts",
+    "frontend/apps/web/src/app/action_runtime/nativeImportLifecycle.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewActionPresentationRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewActionRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewAssigneeRuntime.ts",
@@ -279,6 +281,7 @@
     "scripts/verify/frontend_contract_projection_authority_guard.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/frontend_my_work_approval_guard.py",
+    "scripts/verify/frontend_native_import_browser.mjs",
     "scripts/verify/frontend_navigation_initialization_race.test.mjs",
     "scripts/verify/frontend_overlay_lifecycle_browser.mjs",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
@@ -837,10 +840,25 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "native-import-surface-ownership": {
+      "target": "verify.frontend.native_import.browser",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/frontend_native_import_browser.mjs",
+        "scripts/verify/playwright_runtime.mjs",
+        "frontend/apps/web/scripts/native_import_lifecycle_test.ts",
+        "frontend/apps/web/src/api",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/components",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "While the backend candidate is under acceptance, audit collection import wizard request ownership and committed import feedback. After the finalized backend write protocol enters main, verify schema and release pairing and run same-candidate frontend/backend regression.",
+  "next_exact_step": "Continue independent collection convergence by auditing relation-origin collection actions and stale responses across scope changes. Validate the finalized backend write schema and run same-candidate regression after backend acceptance and main integration.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

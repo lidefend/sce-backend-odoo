@@ -774,6 +774,10 @@ verify.frontend.collection_action_capability.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/native_import_lifecycle_test.ts --bundle --platform=node --format=esm --outfile=/tmp/native-import-lifecycle-test.mjs >/dev/null
 	@node /tmp/native-import-lifecycle-test.mjs
 
+.PHONY: verify.frontend.native_import.browser
+verify.frontend.native_import.browser: guard.prod.forbid
+	@node scripts/verify/frontend_native_import_browser.mjs
+
 # A declared node's authoritative verdict (field widgetStatus / declared action
 # buttonStatus / container containerStatus) must be consumed for that node; a
 # declared-visible action must not fall through a widgetId-only lookup.

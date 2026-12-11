@@ -266,7 +266,7 @@ export type ApiDataImportContract = {
   messages: ApiDataImportMessage[];
   error_count: number;
   valid: boolean;
-};
+} & ApiIdempotencyContract;
 
 export async function importRecords(params: {
   model: string;

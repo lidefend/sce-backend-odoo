@@ -2481,6 +2481,16 @@ RULES = (
         "verify.frontend.collection_action_capability.unit",
         "verify.frontend.action_view_selection_feedback.unit",
     )),
+    Rule((
+        "/components/business/NativeImportWizard.vue",
+        "/app/action_runtime/nativeImportLifecycle.ts",
+        "/app/action_runtime/useActionViewCollectionActionRuntime.ts",
+        "frontend/apps/web/scripts/native_import_lifecycle_test.ts",
+        "scripts/verify/frontend_native_import_browser.mjs",
+    ), (
+        "verify.frontend.collection_action_capability.unit",
+        "verify.frontend.native_import.browser",
+    )),
     # 契约基础台账与它的守卫是 contract_basis 行为锁的直接输入。改台账/守卫
     # 却落到「未映射」会让这份完整性缺口只能靠人工挑目标，甚至漏跑到交付冻结。
     Rule((
