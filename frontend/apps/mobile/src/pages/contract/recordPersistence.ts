@@ -6,6 +6,7 @@ import { writeNativeSelection, type NativeSelectionPolicy } from './fieldSelecti
 import { isNumericFieldType, numericWriteValue, type NumericFieldPolicy } from './numericField';
 import { isTemporalFieldType, temporalWriteValue, type TemporalPolicy } from './temporalField';
 import { isPlainScalarType, plainScalarWriteValue, type PlainScalarPolicy } from './plainScalarField';
+import { isAttachmentField } from './attachmentField';
 import { isReadonlyStructuredType } from './structuredField';
 import { equalRecordValue, type RelationWriteCommands } from './relationPersistence';
 
@@ -68,6 +69,7 @@ export function captureRecordPersistence(params: Dict, runtime: Dict, row: Dict)
 export type MobilePersistenceBaseline = ReturnType<typeof captureRecordPersistence>;
 
 interface RecordFieldPolicies {
+  attachmentFields?: ReadonlySet<string>;
   memberFields?: ReadonlySet<string>;
   selections?: ReadonlyMap<string, NativeSelectionPolicy>;
   numerics?: ReadonlyMap<string, NumericFieldPolicy>;
@@ -87,7 +89,8 @@ export function buildMobilePersistence(
   const vals: Dict = {};
   for (const name of baseline.fields) {
     const type = fields.get(name);
-    if (!type || name === 'id' || name.startsWith('_') || isReadonlyStructuredType(type)) continue;
+    if (!type || name === 'id' || name.startsWith('_') || isReadonlyStructuredType(type)
+      || isAttachmentField(type) || policies.attachmentFields?.has(name)) continue;
     const value = draft[name];
     if (type === 'selection') {
       const selected = writeNativeSelection(policies.selections?.get(name), value, baseline.row[name], operation);
@@ -129,7 +132,7 @@ export function buildMobilePersistence(
     } else vals[name] = value;
   }
   for (const [field, commands] of Object.entries(relationCommands)) {
-    if (!baseline.fields.includes(field) || fields.get(field) !== 'one2many') {
+    if (!baseline.fields.includes(field) || fields.get(field) !== 'one2many' || policies.attachmentFields?.has(field)) {
       throw new Error('明细字段缺少正式的父记录写入投影。');
     }
     vals[field] = commands;

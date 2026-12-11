@@ -3,6 +3,7 @@ import { isRelationValueField, relationRowIdentity, relationRowsAt } from './rel
 import { childModifierAllows } from './relationChildInteraction';
 import { isNumericFieldType, matchesNumericBaseline, normalizeNumericValue } from './numericField';
 import { isPlainScalarType, matchesPlainScalarBaseline, normalizePlainScalarValue } from './plainScalarField';
+import { isAttachmentField } from './attachmentField';
 import { isReadonlyStructuredType } from './structuredField';
 
 type Dict = Record<string, unknown>;
@@ -52,7 +53,7 @@ export function relationWriteColumns(subview: unknown): RelationWriteColumn[] {
     const field = asDict(fields[name]);
     const nativeType = field.fieldType || field.ttype || field.type;
     const type = column.ttype || nativeType;
-    if (typeof type !== 'string' || !writableTypes.has(type)
+    if (typeof type !== 'string' || !writableTypes.has(type) || isAttachmentField(nativeType, field.relation)
       || (typeof nativeType === 'string' && isReadonlyStructuredType(nativeType))) return [];
     const declarations = [field, column, ...occurrences.filter(row => row.name === name)];
     const forceSave = declarations.some(row => [true, 1, '1', 'true', 'True'].includes(

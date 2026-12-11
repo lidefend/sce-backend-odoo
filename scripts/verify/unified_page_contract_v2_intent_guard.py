@@ -163,6 +163,13 @@ def main() -> int:
                   "widgets.value.filter(field => !isReadonlyStructuredType(field.fieldType)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must bind read-only structured values to their projection: {token}")
+    for token in ("descriptor.filename", "isAttachmentField(",
+                  "attachmentFieldText(field.fieldType, field.fieldCode, field.filename, record",
+                  'v-else-if="field.attachment"', "if (widget.attachment || isReadonlyStructuredType",
+                  "!isReadonlyStructuredType(field.fieldType) && !field.attachment",
+                  "attachmentFields, memberFields"):
+        if token not in mobile_source:
+            _fail(errors, f"mobile terminal renderer must preserve the dedicated attachment boundary: {token}")
     for token in ("RelationBlock", "relationBlocks", "collectRelationBlocks", "isRelationWidget", "formatRelationRow", "currentDataContract.relationRows", "widget.dataKey"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must render v2 relationRows token: {token}")

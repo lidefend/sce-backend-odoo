@@ -156,6 +156,7 @@
               @click="openStructuredInspector(field, records[0])">{{ structuredFieldLabel(field, records[0], true) }}</button>
             <text v-else class="field-row__value">{{ structuredFieldLabel(field, records[0]) }}</text>
           </template>
+          <text v-else-if="field.attachment" class="field-row__value">{{ formatFieldValue(field, records[0][field.fieldCode]) }}</text>
           <button v-else-if="canUseRelationPicker(field)" class="field-row__load" :disabled="openingRelationPicker"
             @click="openRelationPicker(field)">
             {{ isMemberWidget(field) ? `选择成员（${memberCount(records[0][field.fieldCode])}）`
@@ -390,6 +391,7 @@ import {
   canInspectStructuredValue, isReadableStructuredField, isReadonlyStructuredType, structuredFieldText,
   structuredValuePages,
 } from './structuredField';
+import { attachmentFieldText, isAttachmentField } from './attachmentField';
 import {
   isPlainScalarType, matchesPlainScalarBaseline, normalizePlainScalarValue, plainScalarControl, plainScalarOnchangeValue,
   plainTextInput, type PlainScalarPolicy,
@@ -433,6 +435,8 @@ interface ContractWidget {
   fieldType: string;
   nativeFieldType: string;
   referenceModelField: string;
+  attachment: boolean;
+  filename: unknown;
   fieldSize: unknown;
   fieldTrim: unknown;
   technical: boolean;
@@ -640,7 +644,7 @@ const widgets = computed(() => collectWidgets(layoutContract.value, statusContra
 const businessFields = computed(() => widgets.value.filter(isBusinessDisplayField));
 const listDisplayFields = computed(() => businessFields.value.slice(0, 8));
 const displayFields = computed(() => (isListSurface.value ? listDisplayFields.value : businessFields.value));
-const sceneBlocks = computed(() => isPageReadable.value ? widgets.value.filter((item) => item.visible && !item.technical && !isReadonlyStructuredType(item.fieldType) && item.widgetType === 'display' && item.fieldCode) : []);
+const sceneBlocks = computed(() => isPageReadable.value ? widgets.value.filter((item) => item.visible && !item.technical && !item.attachment && !isReadonlyStructuredType(item.fieldType) && item.widgetType === 'display' && item.fieldCode) : []);
 const actions = computed(() => collectActions(actionContract.value, statusContract.value));
 const commandActions = computed(() => actions.value.filter(isExecutableCommandAction));
 const isListSurface = computed(() => ['list', 'tree', 'kanban', 'table'].includes(viewTypeLabel.value));
@@ -1236,6 +1240,10 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
         const widgetState = { ...widgetSelectorState, ...asDict(widgetStatus[widgetId]) };
         const config = asDict(widget.componentConfig);
         const descriptor = asDict(widget.fieldDescriptor);
+        const nativeType = descriptor.fieldType || descriptor.ttype || descriptor.type;
+        const relation = descriptor.relation || config.relation;
+        const attachment = isAttachmentField(nativeType || config.fieldType, relation);
+        const fieldType = asText(attachment && nativeType ? nativeType : descriptor.fieldType || config.fieldType || nativeType);
         rows.push({
           widgetId,
           widgetType: asText(widget.widgetType),
@@ -1249,14 +1257,16 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           subview: asDict(descriptor.subview || asDict(row.fieldInfo).subview),
           blockType: asText(config.blockType),
           valueType: asText(config.valueType || config.type || widget.valueType || widget.value_type),
-          fieldType: asText(descriptor.fieldType || config.fieldType || descriptor.ttype || descriptor.type),
+          fieldType,
+          attachment,
+          filename: descriptor.filename,
           nativeFieldType: asText(descriptor.fieldType),
           referenceModelField: typeof descriptor.referenceModelField === 'string' ? descriptor.referenceModelField : '',
           fieldSize: descriptor.size,
           fieldTrim: descriptor.trim,
           technical: descriptor.technical === true,
           widgetAuth: asText(widgetState.auth),
-          relationModel: asText(descriptor.relation || config.relation),
+          relationModel: asText(relation),
           relationEntry: asDict(descriptor.relationEntry || config.relationEntry),
           relationInverse: asText(descriptor.relationField || descriptor.relation_field || config.relationField),
           relationContext: descriptor.context ?? asDict(row.fieldInfo).context ?? config.context,
@@ -1619,7 +1629,7 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
 }
 
 function isRelationWidget(widget: ContractWidget): boolean {
-  if (isReadonlyStructuredType(widget.fieldType)) return false;
+  if (widget.attachment || isReadonlyStructuredType(widget.fieldType)) return false;
   const type = widget.widgetType.toLowerCase();
   const component = widget.componentKey.toLowerCase();
   return widget.fieldType === 'one2many' || widget.fieldType === 'many2many'
@@ -1673,6 +1683,9 @@ function formatRelationRow(row: Dict, summaryFields: string[], subviewFields: Di
     const type = asText(field.fieldType || field.ttype || field.type);
     if (field.technical === true || type === 'properties_definition'
       || (!summaryFields.length && isReadonlyStructuredType(type))) return [];
+    if (isAttachmentField(type, field.relation)) {
+      return summaryFields.length ? [`${key}: ${attachmentFieldText(type, key, field.filename, row)}`] : [];
+    }
     const text = isReadonlyStructuredType(type)
       ? structuredFieldText(type, key, asText(field.referenceModelField || field.model_field), row)
       : formatValue(value);
@@ -1956,7 +1969,7 @@ function contractTraceContext(sourceContract: Dict | null): Dict {
 }
 
 function isMemberWidget(field: ContractWidget) {
-  return field.fieldType === 'many2many' && field.nativeWidget === 'many2many_tags';
+  return !field.attachment && field.fieldType === 'many2many' && field.nativeWidget === 'many2many_tags';
 }
 
 function memberCount(value: unknown) {
@@ -1964,7 +1977,7 @@ function memberCount(value: unknown) {
 }
 
 function isRelationPickerField(field: ContractWidget) {
-  return field.fieldType === 'many2one' || isMemberWidget(field);
+  return !field.attachment && (field.fieldType === 'many2one' || isMemberWidget(field));
 }
 
 function relationSelectionIds(field: ContractWidget, value: unknown) {
@@ -2259,7 +2272,7 @@ function collectNativePlainPolicies() {
 
 function isDictionarySelectionField(field: ContractWidget) {
   const type = `${field.widgetType} ${field.componentKey} ${field.valueType}`.toLowerCase();
-  return !isReadonlyStructuredType(field.fieldType) && !isRelationPickerField(field) && !['selection', 'boolean'].includes(field.fieldType)
+  return !field.attachment && !isReadonlyStructuredType(field.fieldType) && !isRelationPickerField(field) && !['selection', 'boolean'].includes(field.fieldType)
     && (type.includes('select') || type.includes('selection') || type.includes('radio'));
 }
 
@@ -3113,7 +3126,8 @@ function isBusinessDisplayField(widget: ContractWidget): boolean {
   if (!isPageReadable.value || !widget.visible || widget.technical || widget.widgetAuth === 'none') return false;
   const field = widget.fieldCode;
   const structured = isReadonlyStructuredType(widget.fieldType);
-  if (structured ? !isReadableStructuredField(widget) : widget.widgetType === 'display') return false;
+  if (structured && !isReadableStructuredField(widget)) return false;
+  if (!structured && !widget.attachment && widget.widgetType === 'display') return false;
   if (!field || field === 'id' || field.startsWith('__')) return false;
   const technicalPrefixes = [
     'access_',
@@ -3266,7 +3280,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     if (!confirmation || !ownsSave() || persistenceBaseline.value !== baseline || records.value[0] !== draft) return;
     const liveAction = actions.value.find(item => item.actionId === action.actionId);
     if (!liveAction || liveAction.disabled || JSON.stringify(liveAction) !== JSON.stringify(action)) return;
-    const writable = new Map(widgets.value.filter(field => !isReadonlyStructuredType(field.fieldType)
+    const writable = new Map(widgets.value.filter(field => !isReadonlyStructuredType(field.fieldType) && !field.attachment
       && (field.fieldType === 'one2many' || field.fieldType === 'many2many'
         || (isTemporalFieldType(field.fieldType) ? canEditTemporalField(field)
           : isNumericFieldType(field.fieldType) ? canEditNumericField(field)
@@ -3288,8 +3302,9 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     if ([...editedTemporalFields].some(name => !equalRecordValue(baseline.row[name], draft[name]) && !temporalFields.has(name))) {
       throw new Error('已修改的日期字段当前不可写，请重新加载后核对。');
     }
+    const attachmentFields = new Set(widgets.value.filter(field => field.attachment).map(field => field.fieldCode));
     const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, {
-      memberFields, selections: selectionFields, numerics: nativeNumericPolicies.value, temporals: temporalFields,
+      attachmentFields, memberFields, selections: selectionFields, numerics: nativeNumericPolicies.value, temporals: temporalFields,
       plainScalars: nativePlainPolicies.value,
     });
     if (!params) {
@@ -3781,6 +3796,7 @@ function changeStructuredPage(delta: number) {
 }
 
 function formatFieldValue(field: ContractWidget, value: unknown, record = records.value[0]): string {
+  if (field.attachment) return attachmentFieldText(field.fieldType, field.fieldCode, field.filename, record ?? {});
   if (record && isReadonlyStructuredType(field.fieldType)) return structuredFieldLabel(field, record);
   if (field.fieldType === 'boolean' && typeof value === 'boolean') return value ? '是' : '否';
   if (field.fieldType === 'datetime' && !temporalEmpty(value)) {

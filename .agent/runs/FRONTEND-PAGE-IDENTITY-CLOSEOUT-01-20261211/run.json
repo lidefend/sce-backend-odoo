@@ -380,7 +380,9 @@
     "frontend/packages/schema/src/nativeRelationDomain.ts",
     "frontend/packages/schema/src/recordWriteWire.ts",
     "frontend/apps/mobile/src/pages/home/index.vue",
-    "frontend/apps/mobile/src/pages/login/index.vue"
+    "frontend/apps/mobile/src/pages/login/index.vue",
+    "frontend/apps/mobile/scripts/attachment_field_test.ts",
+    "frontend/apps/mobile/src/pages/contract/attachmentField.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -1288,10 +1290,26 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "mobile-attachment-field": {
+      "target": "verify.frontend.mobile_attachment_field.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/mobile/scripts/attachment_field_test.ts",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/attachmentField.ts",
+        "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
+        "frontend/apps/mobile/src/pages/contract/relationPersistence.ts",
+        "frontend/packages/schema/src/recordWriteWire.ts",
+        "scripts/verify/unified_page_contract_v2_intent_guard.py",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk",
+        "frontend/apps/mobile/src/pages/contract/structuredField.ts"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit Mobile native binary and attachment presentation against the declared attachment roles and governed record actions. Close independent read-only and lifecycle consumer issues and preserve existing attachment version protocol gaps on the producer track.",
+  "next_exact_step": "Converge Mobile record-scoped attachment timeline reads under collaborationContract. Audit page, actor, record and pagination ownership, keeping record-scoped attachments distinct from field roles and file mutation receipts.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
