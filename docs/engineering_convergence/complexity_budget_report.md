@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5480`
+- Scanned files: `5481`
 - Files requiring split plan: `95`
 - Files above warning threshold: `178`
 
@@ -12,7 +12,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Category | File |
 | ---: | --- | --- |
-| 8155 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 8157 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7582 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7350 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
@@ -182,7 +182,7 @@ Generated from repository source files. This report is informational during the 
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1113 | Python source | `addons/smart_core/handlers/load_contract.py` |
-| 1111 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
+| 1112 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1096 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
 | 1096 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
 | 1096 | JavaScript source | `scripts/verify/local_dev_project_create_contract_driver_probe.mjs` |
@@ -195,7 +195,7 @@ Generated from repository source files. This report is informational during the 
 | 1065 | Python source | `addons/smart_core/tests/test_platform_capability_explorer.py` |
 | 1062 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
 | 1050 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
-| 1030 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 1039 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
 | 1013 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |
@@ -222,7 +222,7 @@ Generated from repository source files. This report is informational during the 
 | 932 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
-| 911 | Python source | `addons/smart_core/utils/idempotency.py` |
+| 916 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
 | 905 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
@@ -295,7 +295,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
-| 8155 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 8157 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7582 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7350 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |

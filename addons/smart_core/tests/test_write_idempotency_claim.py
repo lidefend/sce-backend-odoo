@@ -239,6 +239,20 @@ class TestWriteIdempotencyClaim(unittest.TestCase):
         self.assertNotEqual(other["record_id"], first["record_id"])
         self.assertEqual({row.values["company_id"] for row in self.model.rows}, {7, 8})
 
+    def test_private_receipt_is_read_by_the_claim_without_populating_public_result(self):
+        identity = {
+            "event_code": "API_DATA_IMPORT", "idempotency_key": "protected-import",
+            "fingerprint": "bound", "company_id": 7,
+        }
+        claim = self.module.claim_write_idempotency(self.env, **identity)
+        receipt = {"ids": [9], "imported_count": 1}
+        completed = self.module.complete_write_idempotency(self.env, **identity, result=receipt, private_result=True)
+        self.assertEqual(completed["record_id"], claim["record_id"])
+        self.assertEqual(self.model.rows[-1].values["private_result_json"], receipt)
+        self.assertFalse(self.model.rows[-1].values["result_json"])
+        replay = self.module.claim_write_idempotency(self.env, **identity)
+        self.assertEqual(replay["replay_payload"], receipt)
+
     def test_first_claim_creates_inflight(self):
         decision = self._claim()
         self.assertEqual(decision["mode"], "claimed")

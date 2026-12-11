@@ -457,7 +457,7 @@ def _write_record_domain(
 
 
 def _write_record_to_entry(record):
-    result = record.result_json
+    result = getattr(record, "private_result_json", None) or record.result_json
     return {
         "record_id": int(record.id or 0),
         "status": str(record.status or ""),
@@ -777,6 +777,7 @@ def complete_write_idempotency(
     enforce_company=True,
     enforce_actor=True,
     company_id=None,
+    private_result=False,
 ):
     """写动作幂等收尾（执行后调用）：落/更新结果，使后续同键请求可重放。"""
     Record = env.get(WRITE_IDEMPOTENCY_MODEL)
@@ -785,6 +786,10 @@ def complete_write_idempotency(
         return {"recorded": False, "authority": "none"}
     now = fields.Datetime.now()
     safe_result = _json_safe_result(result)
+    result_values = (
+        {"private_result_json": safe_result, "result_json": False}
+        if private_result else {"result_json": safe_result, "private_result_json": False}
+    )
     try:
         records = Record.sudo().search(
             _write_record_domain(
@@ -805,7 +810,7 @@ def complete_write_idempotency(
                 record.write(
                     {
                         "status": str(status or "done"),
-                        "result_json": safe_result,
+                        **result_values,
                         "trace_id": str(trace_id or ""),
                         "finished_at": now,
                     }
@@ -829,7 +834,7 @@ def complete_write_idempotency(
         vals.update(
             {
                 "status": str(status or "done"),
-                "result_json": safe_result,
+                **result_values,
                 "finished_at": now,
             }
         )
