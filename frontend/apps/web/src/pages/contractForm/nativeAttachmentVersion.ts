@@ -28,8 +28,6 @@ export function captureAttachmentMutationScope(options: ScopeOptions & { declara
 
 type ParentScope = ReturnType<typeof attachmentParentScope>;
 
-export const attachmentParentReturnFields = ['id'] as const;
-
 export function createNativeAttachmentVersions() {
   const active = new Set<string>();
   let baseline: { key: string; token: string; field: string } | null = null;

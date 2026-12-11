@@ -3,9 +3,14 @@ import {
   type AttachmentTimelinePaging,
 } from '../../../../../packages/schema/src/attachmentTimelineWire';
 import { asDict } from './primaryRecordSource';
+import {
+  attachmentDeleteIntent, attachmentParentReturnFields, canDeleteNativeAttachment, readAttachmentDeleteReceipt,
+  type AttachmentDeletePolicy,
+} from '../../../../../packages/schema/src/attachmentDeleteWire';
+import { isRecordRowVersion } from '../../../../../packages/schema/src/recordWriteWire';
 
 type Dict = Record<string, unknown>;
-type AttachmentEntry = { id: number; name: string };
+export type AttachmentEntry = { id: number; name: string; deleteAuthorized?: true; downloadAuthorized?: true };
 
 const timelineIntent = 'chatter.timeline';
 const attachmentScope = 'attachments';
@@ -84,9 +89,88 @@ export function readAttachmentTimelinePage(
     }
     if (seen.has(id)) throw new Error('附件列表已变化，请重新加载。');
     seen.add(id);
-    entries.push({ id, name: attachment.name.trim() || '未命名附件' });
+    entries.push({ id, name: attachment.name.trim() || '未命名附件',
+      ...(canDeleteNativeAttachment(attachment) ? { deleteAuthorized: true } : {}),
+      ...(attachment.can_download === true && attachment.download_intent === 'file.download' ? { downloadAuthorized: true } : {}) });
   }
   return { entries, total, next, ...(continuation ? { anchor: continuation.anchor } : {}) };
+}
+
+export async function deleteTimelineAttachment(input: {
+  target: NonNullable<ReturnType<typeof attachmentTimelineTarget>>;
+  attachment: AttachmentEntry;
+  policy: AttachmentDeletePolicy;
+  owns: () => boolean;
+  canDispatch: () => boolean;
+  request: (request: { intent: string; params: Dict; context?: Dict }) => Promise<unknown>;
+}) {
+  const { target, attachment, policy, owns, canDispatch, request } = input;
+  const version = policy.version;
+  const scope = target.scope;
+  const context = asDict(scope.context);
+  async function readVersion(field: string) {
+    const result = asDict(await request({
+      intent: 'api.data',
+      params: { ...scope, op: 'read', model: target.model, ids: [target.id], fields: ['id', field] },
+    }));
+    if (!owns()) return null;
+    const rows = result.records;
+    const record = Array.isArray(rows) && rows.length === 1 ? asDict(rows[0]) : {};
+    const token = record[field];
+    if (record.id !== target.id || !isRecordRowVersion(token)) {
+      throw new Error('无法读取当前父记录版本，请重新加载后再删除。');
+    }
+    return token;
+  }
+  if (attachment.deleteAuthorized !== true || !owns() || !canDispatch()) return null;
+  const previous = version ? await readVersion(version.tokenField) : null;
+  if (!owns() || !canDispatch() || (version && !previous)) return null;
+  let reply: unknown;
+  try {
+    reply = await request({
+      intent: attachmentDeleteIntent, context,
+      params: { ...scope, model: target.model, res_id: target.id, attachment_id: attachment.id,
+        ...(previous ? { if_match: previous, return_fields: [...attachmentParentReturnFields] } : {}) },
+    });
+  } catch (error) {
+    if (version && asDict(error).reason_code === version.conflictReasonCode && owns()) {
+      try {
+        if (!await readVersion(version.tokenField)) return null;
+      } catch {
+        throw new Error('父记录已更新，但暂无法重新读取。请重新加载后再删除。');
+      }
+      throw new Error('父记录已更新，已重新读取。请核对附件后重新确认删除。');
+    }
+    throw error;
+  }
+  return owns() ? readAttachmentDeleteReceipt(reply, policy, target.id, attachment.id, previous) : null;
+}
+
+export function timelineAttachmentDownloadEnabled(runtime: Dict) {
+  const download = asDict(asDict(asDict(runtime.collaboration).attachments).download);
+  return download.enabled === true && download.intent === 'file.download';
+}
+
+export async function downloadTimelineAttachment(input: {
+  target: NonNullable<ReturnType<typeof attachmentTimelineTarget>>;
+  attachment: AttachmentEntry;
+  owns: () => boolean;
+  request: (request: { intent: string; params: Dict }) => Promise<unknown>;
+}) {
+  const { target, attachment, request, owns } = input;
+  if (attachment.downloadAuthorized !== true || !owns()) return null;
+  const result = asDict(await request({
+    intent: 'file.download',
+    params: { ...target.scope, model: target.model, res_id: target.id, id: attachment.id },
+  }));
+  if (!owns()) return null;
+  if (result.id !== attachment.id || typeof result.name !== 'string' || typeof result.datas !== 'string'
+    || (result.datas ? result.datas.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(result.datas) : result.type !== 'binary')
+    || typeof result.mimetype !== 'string' || !result.mimetype.trim()) {
+    throw new Error('附件回执缺少匹配的文件内容，无法下载。');
+  }
+  return { name: (result.name.trim() || attachment.name).replace(/[\\/\u0000-\u001f\u007f]/g, '_'),
+    mimetype: result.mimetype, datas: result.datas };
 }
 
 

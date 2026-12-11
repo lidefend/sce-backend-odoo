@@ -1,3 +1,4 @@
+import { attachmentParentReturnFields } from '../../../../../packages/schema/src/attachmentDeleteWire';
 import type { InjectionKey } from 'vue';
 import type { FileUploadRequest, FileUploadResponse } from '@sc/schema';
 import { inspectRecordWriteReceipt } from '../../../../../packages/schema/src/recordWriteWire';
@@ -6,7 +7,7 @@ import { readRecord } from '../../api/data';
 import { uploadFile } from '../../api/files';
 import type { RecordWritePolicy } from './recordWriteProtocol';
 import {
-  attachmentParentReturnFields, captureAttachmentMutationScope, createNativeAttachmentVersions, type NativeAttachmentVersions,
+  captureAttachmentMutationScope, createNativeAttachmentVersions, type NativeAttachmentVersions,
 } from './nativeAttachmentVersion';
 
 type UploadEffect = 'attachment_only' | 'parent_link' | 'versioned_parent_link';

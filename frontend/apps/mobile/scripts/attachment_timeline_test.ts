@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
-  attachmentTimelineRequest, attachmentTimelineTarget, loadAttachmentTimelinePage, readAttachmentTimelinePage, resolveAttachmentTimeline,
+  attachmentTimelineRequest, attachmentTimelineTarget, deleteTimelineAttachment, downloadTimelineAttachment,
+  loadAttachmentTimelinePage, readAttachmentTimelinePage, resolveAttachmentTimeline, timelineAttachmentDownloadEnabled,
 } from '../src/pages/contract/attachmentTimeline';
+import { readAttachmentDeletePolicy } from '../../../packages/schema/src/attachmentDeleteWire';
 
 const timeline = { enabled: true, intent: 'chatter.timeline', scopes: ['activity', 'attachments', 'audit'], page_size: 2 };
 const attachments = { enabled: true, label: '附件清单', download: { enabled: false } };
@@ -97,6 +99,114 @@ const contract = { collaboration: { timeline, attachments } };
 const anchor = 'a'.repeat(64);
 const policy = { limit: 2, paging: 'anchored' as const };
 const target = attachmentTimelineTarget(page, read, 7, 7)!;
+const deletion = {
+  intent: 'chatter.attachment.delete', effect: 'versioned_parent_link', receipt_field: 'parent_record',
+  reference_conflict_reason_code: 'ATTACHMENT_IN_USE', relation_scope: 'native_parent_attachment_relations',
+  version_check: {
+    token_field: '_sc_record_version', request_param: 'if_match', scope: 'same_as_record_read',
+    conflict_reason_code: 'RECORD_VERSION_CONFLICT',
+    receipt: {
+      version_field: 'record_version', version_required: true, fields_param: 'return_fields', fields_required: true,
+      record_field: 'record', status_field: 'record_status', available_status: 'available', unavailable_status: 'unavailable',
+      field_results: {
+        response_field: 'field_results', mapping: 'return_fields_order', included_when_record_status: 'available',
+        status_field: 'status', available_status: 'available', omitted_status: 'omitted', reason_field: 'reason',
+        reasons: { unavailable: 'field_identity_or_read_access_unavailable', not_projected: 'readable_field_missing_from_projection' },
+      },
+    },
+  },
+};
+const attached = { id: 5, name: '附件 5', deleteAuthorized: true as const };
+const deleted = { result: { attachment_id: 5, deleted: true }, parent_record: { effect: 'attachment_only' } };
+
+test('only retains delete authority from the exact attachment entry and intent', () => {
+  const data = receipt([5, 4]);
+  Object.assign(data.items[0].attachment, { can_delete: true, delete_intent: deletion.intent });
+  Object.assign(data.items[1].attachment, { can_delete: true, delete_intent: 'unlink' });
+  assert.deepEqual(readAttachmentTimelinePage(data, 0, 2, null).entries,
+    [attached, { id: 4, name: '附件 4' }]);
+});
+
+test('only retains download authority with the published intent and enabled transfer', () => {
+  const data = receipt([5, 4]);
+  Object.assign(data.items[0].attachment, { download_intent: 'file.download' });
+  Object.assign(data.items[1].attachment, { download_intent: 'web.content' });
+  assert.equal(readAttachmentTimelinePage(data, 0, 2, null).entries[0].downloadAuthorized, true);
+  assert.equal(readAttachmentTimelinePage(data, 0, 2, null).entries[1].downloadAuthorized, undefined);
+  assert.equal(timelineAttachmentDownloadEnabled({ collaboration: { attachments: { download: { enabled: true, intent: 'file.download' } } } }), true);
+  assert.equal(timelineAttachmentDownloadEnabled({ collaboration: { attachments } }), false);
+});
+
+test('downloads the approved attachment by ID in the current scope and ignores returned URLs', async () => {
+  const result = await downloadTimelineAttachment({
+    target, attachment: { ...attached, downloadAuthorized: true }, owns: () => true,
+    request: async input => {
+      assert.deepEqual(input, { intent: 'file.download', params: { ...target.scope, id: 5, model: page.model, res_id: 7 } });
+      return { id: 5, name: '../证明.pdf', datas: 'QQ==', mimetype: 'application/pdf', url: '/legacy' };
+    },
+  });
+  assert.deepEqual(result, { name: '.._证明.pdf', datas: 'QQ==', mimetype: 'application/pdf' });
+});
+
+test('ignores expired download receipts and rejects wrong identity or missing file bytes', async () => {
+  const file = { id: 5, name: '证明.pdf', datas: 'QQ==', mimetype: 'application/pdf' };
+  let active = true;
+  const input = { target, attachment: { ...attached, downloadAuthorized: true as const }, owns: () => active };
+  assert.equal(await downloadTimelineAttachment({
+    ...input, request: async () => { active = false; return file; },
+  }), null);
+  active = true;
+  for (const patch of [{ id: 4 }, { datas: '', url: '/legacy' }, { datas: 'invalid!' }]) {
+    await assert.rejects(downloadTimelineAttachment({ ...input, request: async () => ({ ...file, ...patch }) }), /文件内容/);
+  }
+  assert.equal((await downloadTimelineAttachment({
+    ...input, request: async () => ({ ...file, datas: '', type: 'binary' }),
+  }))?.datas, '');
+});
+
+test('deletes on the original business scope with the current parent version and declared return fields', async () => {
+  const calls: Parameters<Parameters<typeof deleteTimelineAttachment>[0]['request']>[0][] = [];
+  const result = await deleteTimelineAttachment({
+    target, attachment: attached, policy: readAttachmentDeletePolicy(deletion), owns: () => true, canDispatch: () => true,
+    request: async input => {
+      calls.push(input);
+      return input.intent === 'api.data' ? { records: [{ id: 7, _sc_record_version: 'row:current' }] } : deleted;
+    },
+  });
+  assert.deepEqual(result, { effect: 'attachment_only' });
+  assert.deepEqual(calls, [
+    { intent: 'api.data', params: { ...target.scope, op: 'read', model: page.model, ids: [7], fields: ['id', '_sc_record_version'] } },
+    { intent: deletion.intent, context: target.scope.context, params: {
+      ...target.scope, model: page.model, res_id: 7, attachment_id: 5, if_match: 'row:current', return_fields: ['id'],
+    } },
+  ]);
+});
+
+test('a revoked timeline row cannot delete after a pending version read', async () => {
+  let writable = true;
+  const result = await deleteTimelineAttachment({
+    target, attachment: attached, policy: readAttachmentDeletePolicy(deletion), owns: () => true, canDispatch: () => writable,
+    request: async input => {
+      assert.equal(input.intent, 'api.data');
+      writable = false;
+      return { records: [{ id: 7, _sc_record_version: 'row:current' }] };
+    },
+  });
+  assert.equal(result, null);
+});
+
+test('refreshes the version on conflict and never repeats the deletion', async () => {
+  const intents: string[] = [];
+  await assert.rejects(deleteTimelineAttachment({
+    target, attachment: attached, policy: readAttachmentDeletePolicy(deletion), owns: () => true, canDispatch: () => true,
+    request: async ({ intent }) => {
+      intents.push(intent);
+      if (intent === deletion.intent) throw Object.assign(new Error('changed'), { reason_code: 'RECORD_VERSION_CONFLICT' });
+      return { records: [{ id: 7, _sc_record_version: `row:${intents.length}` }] };
+    },
+  }), /重新确认/);
+  assert.deepEqual(intents, ['api.data', deletion.intent, 'api.data']);
+});
 
 function guardedReceipt(ids: number[], offset: number, total: number) {
   const response = receipt(ids, offset, total);

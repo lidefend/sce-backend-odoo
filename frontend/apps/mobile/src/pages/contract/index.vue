@@ -372,7 +372,8 @@
     <view v-if="attachmentTimelineAccess && !relationPicker && !selectionEditor && !structuredInspector && !relationEditor.visible" class="section">
       <view class="section__head">
         <view class="section__title">{{ attachmentTimelineAccess.policy.label }}</view>
-        <button v-if="visibleAttachmentTimeline" class="relation-editor__close" @click="closeAttachmentTimeline">关闭</button>
+        <button v-if="visibleAttachmentTimeline" class="relation-editor__close" :disabled="Boolean(runningActionId)"
+          @click="closeAttachmentTimeline">关闭</button>
       </view>
       <button v-if="!visibleAttachmentTimeline" class="load-more" :disabled="Boolean(runningActionId)"
         @click="openAttachmentTimeline">查看记录附件</button>
@@ -380,13 +381,22 @@
         <view v-if="visibleAttachmentTimeline.result" class="field-list">
           <view v-for="entry in visibleAttachmentTimeline.result.entries" :key="entry.id" class="field-row">
             <text class="field-row__label">{{ entry.name }}</text>
+            <button v-if="attachmentDownloadEnabled && entry.downloadAuthorized" class="relation-block__edit"
+              :disabled="visibleAttachmentTimeline.loading || Boolean(runningActionId)"
+              @click="openTimelineAttachmentFile(entry)">{{ attachmentFileActionLabel() }}</button>
+            <button v-if="entry.deleteAuthorized && attachmentDeletion.policy" class="relation-block__remove"
+              :disabled="visibleAttachmentTimeline.loading || Boolean(runningActionId)"
+              @click="confirmTimelineAttachmentDeletion(entry)">删除</button>
           </view>
           <view v-if="visibleAttachmentTimeline.result.total === 0" class="empty">当前记录没有可查看的附件</view>
         </view>
         <view v-if="visibleAttachmentTimeline.error" class="relation-block__error" role="alert">{{ visibleAttachmentTimeline.error }}</view>
+        <view v-if="attachmentActionError" class="relation-block__error" role="alert">{{ attachmentActionError }}</view>
+        <view v-else-if="!attachmentDeletion.policy && visibleAttachmentTimeline.result?.entries.some(entry => entry.deleteAuthorized)"
+          class="relation-block__error" role="status">{{ attachmentDeletion.message }}</view>
         <view v-if="visibleAttachmentTimeline.loading" class="empty" aria-live="polite">正在读取附件...</view>
         <button v-else-if="visibleAttachmentTimeline.error || (visibleAttachmentTimeline.result && visibleAttachmentTimeline.result.next !== null)"
-          class="load-more" :disabled="Boolean(runningActionId)" @click="loadAttachmentTimeline">
+          class="load-more" :disabled="Boolean(runningActionId)" @click="loadAttachmentTimeline()">
           {{ visibleAttachmentTimeline.error ? '重新加载' : '加载更多' }}
         </button>
       </template>
@@ -444,9 +454,14 @@ import {
 } from './structuredField';
 import { attachmentFieldText, isAttachmentField } from './attachmentField';
 import {
-  attachmentTimelineTarget, loadAttachmentTimelinePage, resolveAttachmentTimeline,
+  attachmentTimelineTarget, deleteTimelineAttachment, downloadTimelineAttachment, loadAttachmentTimelinePage,
+  resolveAttachmentTimeline, timelineAttachmentDownloadEnabled, type AttachmentEntry,
   type AttachmentTimelinePage,
 } from './attachmentTimeline';
+import { readAttachmentDeletePolicy, type AttachmentDeletePolicy } from '../../../../../packages/schema/src/attachmentDeleteWire';
+import {
+  attachmentFileActionLabel, attachmentFileOpensNativeViewer, clearAttachmentFilePreview, deliverAttachmentFile,
+} from './mobileAttachmentFile';
 import {
   isPlainScalarType, matchesPlainScalarBaseline, normalizePlainScalarValue, plainScalarControl, plainScalarOnchangeValue,
   plainTextInput, type PlainScalarPolicy,
@@ -663,6 +678,8 @@ const attachmentTimeline = shallowRef<{
   error: string;
 } | null>(null);
 const visibleAttachmentTimeline = computed(() => attachmentTimeline.value?.ownsRead() ? attachmentTimeline.value : null);
+const attachmentActionError = ref('');
+const attachmentDownloadEnabled = computed(() => timelineAttachmentDownloadEnabled(runtimeContract.value));
 const structuredInspector = shallowRef<StructuredInspector | null>(null);
 const structuredInspectorCurrent = computed(() => Boolean(structuredInspector.value?.ownsRead()));
 const editedNativeSelections = new Set<string>();
@@ -732,6 +749,13 @@ const attachmentTimelineAccess = computed(() => {
   return policy && target && session && baseline
     && baseline.endpoint === session.endpoint && baseline.credential === session.token
     ? { policy, target, baseline, session } : null;
+});
+const attachmentDeletion = computed<{ policy: AttachmentDeletePolicy | null; message?: string }>(() => {
+  try {
+    return { policy: readAttachmentDeletePolicy(asDict(actionContract.value.surfacePolicies).attachment_delete_parent_write) };
+  } catch (err) {
+    return { policy: null, message: normalizeError(err, '当前表单的附件删除协议不可用。') };
+  }
 });
 watch(persistenceBaseline, closeAttachmentTimeline, { flush: 'sync' });
 const recordFieldCount = computed(() => !isListSurface.value && records.value.length ? displayFields.value.length : 0);
@@ -1121,6 +1145,7 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
 
 function closeAttachmentTimeline() {
   attachmentTimeline.value = null;
+  attachmentActionError.value = '';
 }
 
 function openAttachmentTimeline() {
@@ -1140,11 +1165,12 @@ function openAttachmentTimeline() {
   void loadAttachmentTimeline();
 }
 
-async function loadAttachmentTimeline() {
+async function loadAttachmentTimeline(restart = false) {
   const access = attachmentTimelineAccess.value;
   const panel = attachmentTimeline.value;
-  if (!access || !panel?.ownsRead() || panel.loading || runningActionId.value || panel.result?.next === null) return;
-  let request = { ...panel, loading: true, error: '' };
+  if (!access || !panel?.ownsRead() || panel.loading || runningActionId.value || (!restart && panel.result?.next === null)) return;
+  const previous = restart ? null : panel.result;
+  let request = { ...panel, result: previous, loading: true, error: '' };
   attachmentTimeline.value = request;
   const ownsResponse = () => {
     if (attachmentTimeline.value !== request) return false;
@@ -1156,7 +1182,7 @@ async function loadAttachmentTimeline() {
     const result = await loadAttachmentTimelinePage({
       target: access.target,
       policy: access.policy,
-      previous: panel.result,
+      previous,
       owns: ownsResponse,
       onRestart: () => {
         request = { ...request, result: null };
@@ -1173,6 +1199,101 @@ async function loadAttachmentTimeline() {
   } catch (err) {
     if (!ownsResponse()) return;
     attachmentTimeline.value = { ...request, result: null, loading: false, error: normalizeError(err, '读取记录附件失败') };
+  }
+}
+
+function hasAttachmentAffectedDraft(baseline: MobilePersistenceBaseline) {
+  return hasRelationDraftChanges() || hasRelationPickerDraftChanges() || hasTypedScalarDraftChanges(baseline, records.value[0]);
+}
+
+async function openTimelineAttachmentFile(entry: AttachmentEntry) {
+  const access = attachmentTimelineAccess.value;
+  const panel = visibleAttachmentTimeline.value;
+  if (!access || !panel || panel.loading || runningActionId.value || !attachmentDownloadEnabled.value || !entry.downloadAuthorized) return;
+  if (attachmentFileOpensNativeViewer() && (hasAttachmentAffectedDraft(access.baseline) || pendingFieldActions.size || activeFieldFlush)) {
+    attachmentActionError.value = '请先保存当前修改，再打开微信文件预览。';
+    return;
+  }
+  const generation = ++commandGeneration;
+  const owns = () => generation === commandGeneration && panel.ownsRead()
+    && visibleAttachmentTimeline.value?.ownsRead === panel.ownsRead && attachmentDownloadEnabled.value
+    && Boolean(visibleAttachmentTimeline.value.result?.entries.some(row => row.id === entry.id && row.downloadAuthorized));
+  attachmentActionError.value = '';
+  runningActionId.value = 'file.download';
+  try {
+    const { endpoint, token } = access.session;
+    const file = await downloadTimelineAttachment({
+      target: access.target, attachment: entry, owns,
+      request: async ({ intent, params }) => {
+        const response = await requestIntentOnce(endpoint, token, {
+          intent, params: { ...contractTraceParams(contract.value), ...params },
+        }, intentTimeoutMs(currentRuntimeRetryPolicy()));
+        return response.data;
+      },
+    });
+    if (file && owns()) await deliverAttachmentFile(file, owns);
+  } catch (err) {
+    if (owns()) attachmentActionError.value = normalizeError(err, '读取附件失败。');
+  } finally {
+    if (generation === commandGeneration) runningActionId.value = '';
+  }
+}
+
+async function confirmTimelineAttachmentDeletion(entry: AttachmentEntry) {
+  const access = attachmentTimelineAccess.value;
+  const panel = visibleAttachmentTimeline.value;
+  const policy = attachmentDeletion.value.policy;
+  if (!access || !panel || panel.loading || !policy || !entry.deleteAuthorized || runningActionId.value
+    || pendingFieldActions.size || activeFieldFlush || relationLoadingKey.value) return;
+  const hasDraft = () => hasAttachmentAffectedDraft(access.baseline);
+  if (policy.effect !== 'attachment_only' && hasDraft()) {
+    attachmentActionError.value = '请先保存当前修改，再删除可能影响父记录的附件。';
+    return;
+  }
+  const generation = ++commandGeneration;
+  const owns = () => generation === commandGeneration && panel.ownsRead()
+    && visibleAttachmentTimeline.value?.ownsRead === panel.ownsRead;
+  const declaration = JSON.stringify(policy);
+  const canDispatch = () => declaration === JSON.stringify(attachmentDeletion.value.policy)
+    && Boolean(visibleAttachmentTimeline.value?.result?.entries.some(row => row.id === entry.id && row.deleteAuthorized))
+    && (policy.effect === 'attachment_only' || !hasDraft());
+  attachmentActionError.value = '';
+  runningActionId.value = 'chatter.attachment.delete';
+  try {
+    const choice = await requestCommandDialog({ title: '删除附件', content: `附件“${entry.name}”删除后无法恢复，是否继续？`,
+      confirmText: '确认删除', cancelText: '取消' });
+    if (!choice.confirmed || !owns()) return;
+    const { endpoint, token } = access.session;
+    const result = await deleteTimelineAttachment({
+      target: access.target, attachment: entry, policy, owns, canDispatch,
+      request: async ({ intent, params, context }) => {
+        const response = await requestIntentOnce(endpoint, token, {
+          intent, params: { ...contractTraceParams(contract.value), ...params }, ...(context ? { context } : {}),
+        }, intentTimeoutMs(currentRuntimeRetryPolicy()));
+        return response.data;
+      },
+    });
+    if (!result || !owns()) return;
+    if (result.effect !== 'attachment_only' || result.warning) {
+      if (!hasDraft()) {
+        const next = contractGeneration + 1;
+        await loadContract();
+        const current = attachmentTimelineAccess.value;
+        if (contractGeneration === next && current?.target.id === access.target.id && current.target.model === access.target.model
+          && current.session.endpoint === endpoint && current.session.token === token) {
+          openAttachmentTimeline();
+          if (result.warning) attachmentActionError.value = result.warning;
+        }
+        return;
+      }
+      persistenceRecovery.value = result.warning || '附件已删除，父记录已更新。当前草稿已保留，请核对后重新加载。';
+    }
+    runningActionId.value = '';
+    await loadAttachmentTimeline(true);
+  } catch (err) {
+    if (owns()) attachmentActionError.value = normalizeError(err, '删除附件失败。');
+  } finally {
+    if (generation === commandGeneration) runningActionId.value = '';
   }
 }
 
@@ -4133,7 +4254,10 @@ function leavePage() {
   contractGeneration += 1;
 }
 onHide(leavePage);
-onUnload(leavePage);
+onUnload(() => {
+  clearAttachmentFilePreview();
+  leavePage();
+});
 </script>
 
 <style scoped>
