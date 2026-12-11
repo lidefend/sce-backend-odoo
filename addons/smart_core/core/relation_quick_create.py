@@ -5,7 +5,8 @@ from odoo.osv.expression import AND
 
 from .contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from .native_relation_context import (
-    SCOPE_KEYS, NativeRelationContextError, NativeRelationDraftContextRequired, record_context,
+    RELATION_DRAFT_CONTEXT_REQUIRED, SCOPE_KEYS, NativeRelationContextError, NativeRelationDraftContextRequired,
+    declare_parent_dependency, record_context,
 )
 from .project_context import record_in_business_scope
 from .relation_action_authority import (
@@ -60,6 +61,16 @@ def project_quick_create(contract, *, parent, action_id, menu_id, published_entr
             continue
         adapter = getattr(target_model, "_sc_relation_quick_create_match", None)
         match_policy = adapter(entry.get("default_vals") or {}) if adapter else None
+        dependency_status = "saved_parent"
+        if not parent:
+            try:
+                _conditions(parent, node, info, dict(parent.env.context))
+                dependency_status = "independent"
+            except NativeRelationDraftContextRequired:
+                dependency_status = "requires_saved_parent"
+            except (AccessError, NativeRelationContextError):
+                dependency_status = "unresolved"
+        declare_parent_dependency(info, "quick_create", dependency_status)
         info["relationQuickCreate"] = {
             **POLICY, "match_field": inline["name_field"], **(match_policy or {}), "model": target,
             "source": {"model": parent._name, "record_id": parent.id if parent else 0,
@@ -229,7 +240,7 @@ def execute_quick_create(handler, model, params, context):
     except _Abort as exc:
         return exc.response
     except NativeRelationDraftContextRequired:
-        return handler._err(422, "关系快速创建需要新建父记录的草稿字段", "RELATION_DRAFT_CONTEXT_REQUIRED")
+        return handler._err(422, "关系快速创建需要新建父记录的草稿字段", RELATION_DRAFT_CONTEXT_REQUIRED)
     except ValidationError as exc:
         return handler._err(422, str(exc), "RELATION_QUICK_CREATE_KEYWORD_INVALID")
     except (AccessError, MissingError, NativeRelationContextError):

@@ -502,6 +502,49 @@
         }
       ]
     },
+    "relationDraftPolicy": {
+      "description": "Native relation operations read saved parent fields, run independently, or accept a declared draft candidate filter bound to an authorized existing record.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "candidate_query": {"$ref": "#/$defs/relationParentDependency"},
+        "quick_create": {"$ref": "#/$defs/relationParentDependency"}
+      }
+    },
+    "relationParentDependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["parent_field_authority", "accepts_draft_values", "dependency_status", "dependency_required_code"],
+      "properties": {
+        "parent_field_authority": {"const": "saved_record"},
+        "accepts_draft_values": {"type": "boolean"},
+        "dependency_status": {"enum": ["saved_parent", "independent", "requires_saved_parent", "requires_draft_values", "unresolved"]},
+        "dependency_required_code": {"const": "RELATION_DRAFT_CONTEXT_REQUIRED"},
+        "draft_input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["carrier", "parent_field", "target_field", "operator"],
+          "properties": {
+            "carrier": {"const": "domain"},
+            "parent_field": {"type": "string", "minLength": 1},
+            "target_field": {"type": "string", "minLength": 1},
+            "operator": {"const": "="}
+          }
+        }
+      },
+      "if": {"properties": {"accepts_draft_values": {"const": true}}},
+      "then": {
+        "required": ["draft_input"],
+        "properties": {"dependency_status": {"const": "requires_draft_values"}}
+      },
+      "else": {
+        "properties": {
+          "draft_input": false,
+          "dependency_status": {"enum": ["saved_parent", "independent", "requires_saved_parent", "unresolved"]}
+        }
+      }
+    },
     "relationContext": {
       "description": "The native form field occurrence used to resolve candidate or child context under current record authority.",
       "type": "object",
@@ -3631,6 +3674,7 @@
           "properties": {
             "relationQuickCreate": {"$ref": "#/$defs/relationQuickCreate"},
             "relationContext": {"$ref": "#/$defs/relationContext"},
+            "relationDraftPolicy": {"$ref": "#/$defs/relationDraftPolicy"},
             "relation_entry": {"type": "object", "properties": {"search_dialog": {"type": "object", "properties": {"execution": {"$ref": "#/$defs/relationSearchExecution"}}}}},
             "relationEntry": {"type": "object", "properties": {"search_dialog": {"type": "object", "properties": {"execution": {"$ref": "#/$defs/relationSearchExecution"}}}}},
             "relation_origin": {

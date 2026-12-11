@@ -1072,9 +1072,9 @@ class ApiDataHandler(BaseIntentHandler):
             page_limit = max(1, requested_page_size)
             group_key = self._build_group_key(str(item.get("field") or ""), item.get("value"))
             req_offset = int(page_offsets.get(group_key) or 0)
-            max_offset = max(0, count - page_limit)
-            page_offset = max(0, min(req_offset, max_offset))
-            page_offset = (page_offset // page_limit) * page_limit
+            max_offset = (max(0, count - 1) // page_limit) * page_limit
+            requested_page_offset = (max(0, req_offset) // page_limit) * page_limit
+            page_offset = min(requested_page_offset, max_offset)
             page_total = max(1, ((count + page_limit - 1) // page_limit))
             page_current = (page_offset // page_limit) + 1
             page_range_start = page_offset + 1 if count > 0 else 0
@@ -2112,9 +2112,12 @@ class ApiDataHandler(BaseIntentHandler):
         relation_search = self._dig(p, "relation_search")
         relation_context = self._dig(p, "relation_context")
         facets = []
+        draft_candidate_domain = []
         if relation_search is not None:
             from odoo.osv.expression import AND
-            from ..core.native_relation_context import NativeRelationContextError, NativeRelationDraftContextRequired
+            from ..core.native_relation_context import (
+                RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
+            )
             from ..core.native_relation_search import RelationSearchError, prepare_relation_search
 
             if sudo or relation_context is not None or context_raw or domain_raw or group_by is not None:
@@ -2122,7 +2125,7 @@ class ApiDataHandler(BaseIntentHandler):
             try:
                 target, preset_domain, group, facets = prepare_relation_search(self, model, relation_search, p, ctx)
             except NativeRelationDraftContextRequired:
-                return self._err(422, "关系候选需要新建父记录的草稿字段", "RELATION_DRAFT_CONTEXT_REQUIRED")
+                return self._err(422, "关系候选需要新建父记录的草稿字段", RELATION_DRAFT_CONTEXT_REQUIRED)
             except (AccessError, NativeRelationContextError):
                 return self._err(403, "RELATION_SEARCH_SOURCE_DENIED", "RELATION_SEARCH_SOURCE_DENIED")
             except RelationSearchError as exc:
@@ -2134,18 +2137,19 @@ class ApiDataHandler(BaseIntentHandler):
             order = ""
         elif relation_context is not None:
             from ..core.native_relation_context import (
-                NativeRelationContextError, NativeRelationDraftContextRequired, resolve_candidate_context,
+                RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
+                resolve_candidate_query,
             )
             from ..core.project_context import record_in_business_scope
 
             if context_raw or sudo:
                 return self._err(400, "RELATION_CONTEXT_CONFLICT")
             try:
-                field_context = resolve_candidate_context(
-                    self.env, relation_context, model, p, ctx, record_in_business_scope,
+                field_context, draft_candidate_domain = resolve_candidate_query(
+                    self.env, relation_context, model, p, ctx, record_in_business_scope, domain,
                 )
             except NativeRelationDraftContextRequired:
-                return self._err(422, "关系候选需要新建父记录的草稿字段", reason_code="RELATION_DRAFT_CONTEXT_REQUIRED")
+                return self._err(422, "关系候选需要新建父记录的草稿字段", reason_code=RELATION_DRAFT_CONTEXT_REQUIRED)
             except (AccessError, NativeRelationContextError):
                 return self._err(403, "RELATION_CONTEXT_DENIED")
             ctx = {**ctx, **field_context}
@@ -2173,6 +2177,11 @@ class ApiDataHandler(BaseIntentHandler):
             elif parsed_domain:
                 # 同时存在 domain 与 domain_raw 时，按 AND 语义合并，确保快捷筛选生效。
                 domain = parsed_domain + domain
+
+        if draft_candidate_domain:
+            from odoo.osv.expression import AND
+
+            domain = AND([draft_candidate_domain, domain])
 
         env_model = self.env[model].with_context(ctx)
         if sudo:

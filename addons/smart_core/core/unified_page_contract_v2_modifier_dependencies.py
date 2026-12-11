@@ -7,7 +7,8 @@ from copy import deepcopy
 
 from .request_params import parse_positive_int
 from .native_relation_context import (
-    NativeRelationContextError, RELATION_TYPES, context_namespace, evaluate_field_context,
+    RELATION_TYPES, NativeRelationContextError, candidate_dependency_status,
+    context_namespace, declare_parent_dependency, evaluate_field_context,
 )
 
 
@@ -558,6 +559,7 @@ def hydrate_final_field_contexts(
     record_id: Any = None,
     record: Any = None,
     model_fields: dict[str, Any] | None = None,
+    relation_parent: Any = None,
 ) -> None:
     """Resolve native field context expressions into executable dictionaries.
 
@@ -596,6 +598,8 @@ def hydrate_final_field_contexts(
     uid = getattr(getattr(record, "env", None), "uid", None)
     known_model_fields = set(model_fields or {})
     namespace = context_namespace(model, actual_id, route_context, scope, uid, fields=known_model_fields)
+    if relation_parent is not None:
+        relation_parent = relation_parent.with_context({**relation_parent.env.context, **route_context})
 
     def load_fields(names):
         if not names <= known_model_fields:
@@ -659,6 +663,8 @@ def hydrate_final_field_contexts(
                 "field": name, "locator": identity["nativeLocator"],
             }
             info["relationContext"] = reference
+            status, binding = candidate_dependency_status(relation_parent, actual_id, name, raw, attributes.get("domain"))
+            declare_parent_dependency(info, "candidate_query", status, binding)
         if parsed is not None:
             info["contextRaw"] = raw
             info["context"] = deepcopy(parsed)

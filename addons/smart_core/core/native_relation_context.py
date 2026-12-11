@@ -15,6 +15,7 @@ class NativeRelationDraftContextRequired(NativeRelationContextError):
 
 
 RELATION_TYPES = {"many2one", "one2many", "many2many"}
+RELATION_DRAFT_CONTEXT_REQUIRED = "RELATION_DRAFT_CONTEXT_REQUIRED"
 SCOPE_KEYS = {
     "allowed_company_ids", "company_id", "current_company_id", "force_company", "default_company_id",
     "current_project_id", "selected_project_id", "project_id", "project_context", "default_project_id",
@@ -117,6 +118,41 @@ def occurrence_context(root, name, locator=None):
     return matches.pop()
 
 
+def declare_parent_dependency(info, operation, status, binding=None):
+    policy = {
+        "parent_field_authority": "saved_record",
+        "accepts_draft_values": binding is not None,
+        "dependency_status": status,
+        "dependency_required_code": RELATION_DRAFT_CONTEXT_REQUIRED,
+    }
+    if binding is not None:
+        policy["draft_input"] = {"carrier": "domain", **binding}
+    info.setdefault("relationDraftPolicy", {})[operation] = policy
+
+
+def candidate_dependency_status(parent, record_id, field_name, raw_context, raw_domain):
+    if record_id:
+        return "saved_parent", None
+    if parent is None:
+        return "unresolved", None
+    from odoo.exceptions import AccessError
+    try:
+        record_context(parent, 0, raw_context or "{}")
+        raw_domain = _domain_source(parent, field_name, raw_domain)
+        try:
+            _evaluate_domain(parent, raw_domain)
+        except NativeRelationDraftContextRequired:
+            binding = _draft_domain_binding(parent, field_name, raw_domain)
+            if binding:
+                return "requires_draft_values", binding
+            return "requires_saved_parent", None
+    except NativeRelationDraftContextRequired:
+        return "requires_saved_parent", None
+    except (AccessError, NativeRelationContextError):
+        return "unresolved", None
+    return "independent", None
+
+
 def record_context(parent, record_id, raw, values=None):
     if raw == "{}":
         return {}
@@ -179,19 +215,92 @@ def candidate_source(env, source, target_model, params, context, in_scope):
     return parent, nodes[0]
 
 
-def resolve_candidate_context(env, source, target_model, params, context, in_scope):
+def resolve_candidate_query(env, source, target_model, params, context, in_scope, domain):
     parent, node = candidate_source(env, source, target_model, params, context, in_scope)
-    return record_context(parent, source["record_id"], node.get("context") or "{}")
+    record_id, field_name = source["record_id"], source["field"]
+    resolved_context = record_context(parent, record_id, node.get("context") or "{}")
+    if not record_id:
+        raw_domain = _domain_source(parent, field_name, node.get("domain"))
+        try:
+            _evaluate_domain(parent, raw_domain)
+        except NativeRelationDraftContextRequired:
+            binding = _draft_domain_binding(parent, field_name, raw_domain)
+            if not binding:
+                raise
+            values = _draft_domain_values(parent, binding, domain, params, context, in_scope)
+            return resolved_context, _evaluate_domain(parent, raw_domain, values)
+    return resolved_context, []
 
 
-def resolve_candidate_domain(parent, field_name, node):
-    raw = node.get("domain")
-    if not raw:
-        raw = parent.fields_get([field_name], attributes=["domain"]).get(field_name, {}).get("domain")
+def _domain_source(parent, field_name, raw):
+    return raw or parent.fields_get([field_name], attributes=["domain"]).get(field_name, {}).get("domain")
+
+
+def _evaluate_domain(parent, raw, values=None):
     if isinstance(raw, str):
-        raw = record_context(parent, parent.id if parent else 0, "{'domain': " + raw + "}")["domain"]
+        raw = record_context(parent, parent.id if parent else 0, "{'domain': " + raw + "}", values)["domain"]
     if raw is None or raw is False:
         return []
     if not isinstance(raw, list):
         raise NativeRelationContextError("invalid native relation domain")
     return raw
+
+
+def resolve_candidate_domain(parent, field_name, raw):
+    return _evaluate_domain(parent, _domain_source(parent, field_name, raw))
+
+
+def _draft_domain_binding(parent, field_name, raw):
+    # The already structured candidate request can carry one native Many2one
+    # equality operand. Arbitrary expressions and other values need a saved row.
+    namespace = context_namespace(parent._name, 0, dict(parent.env.context), {}, parent.env.uid, fields=parent._fields)
+    expression = compile_native_context(raw, namespace)
+    tree = expression.get("tree") or {}
+    if tree.get("kind") != "sequence" or len(expression["dependencies"]) != 1:
+        return None
+    parent_name, = expression["dependencies"]
+    source_field = parent._fields.get(parent_name)
+    if not source_field or source_field.type != "many2one":
+        return None
+    matches = []
+    for clause in tree["items"]:
+        operands = clause.get("items") or []
+        if (clause.get("kind") not in {"tuple", "sequence"} or len(operands) != 3
+                or operands[0].get("kind") != "literal" or not isinstance(operands[0].get("value"), str)
+                or operands[1] != {"kind": "literal", "value": "="}):
+            return None
+        if operands[2] == {"kind": "field", "name": parent_name}:
+            matches.append(operands[0]["value"])
+        elif operands[2].get("kind") != "literal":
+            return None
+    if len(matches) != 1:
+        return None
+    target_name, = matches
+    target = parent.env[parent._fields[field_name].comodel_name]
+    target_field = target._fields.get(target_name)
+    if (not target_field or target_field.type != "many2one"
+            or source_field.comodel_name != target_field.comodel_name):
+        return None
+    parent.check_field_access_rights("write", [parent_name])
+    return {"parent_field": parent_name, "target_field": target_name, "operator": "="}
+
+
+def _draft_domain_values(parent, binding, domain, params, context, in_scope):
+    target_name = binding["target_field"]
+    proposed = [
+        clause[2] for clause in domain
+        if isinstance(clause, (list, tuple)) and len(clause) == 3
+        and clause[0] == target_name and clause[1] == binding["operator"]
+    ]
+    if (not proposed or any(type(value) is not int or not 0 < value <= 9007199254740991 for value in proposed)
+            or len(set(proposed)) != 1):
+        raise NativeRelationDraftContextRequired("missing or ambiguous parent draft relation")
+    value = proposed[0]
+    parent_name = binding["parent_field"]
+    model = parent.env[parent._fields[parent_name].comodel_name]
+    model.check_access_rights("read")
+    record = model.browse(value).exists()
+    if not record or not in_scope(model, value, params, context)[0]:
+        raise NativeRelationContextError("draft relation source unavailable")
+    record.check_access_rule("read")
+    return {parent_name: value}
