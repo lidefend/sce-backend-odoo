@@ -98,6 +98,9 @@ const legacyCreateForm = normalizeRetainedActivityPageIdentity(createPage({
   menu_id: undefined,
   record_id: undefined,
 }));
+assert.ok(legacyEntryAction);
+assert.ok(legacyCreateForm);
+assert.equal(normalizeRetainedActivityPageIdentity(createPage({ route: '/f/project.project/%E0%A4' })), null);
 assert.deepEqual(
   {
     kind: legacyEntryAction.kind,
@@ -141,7 +144,7 @@ assert.deepEqual(
   'published create-form titles update every instance in the same business scope only',
 );
 
-console.log('[activity_page_restore_reconciliation_test] PASS cases=8');
+console.log('[activity_page_restore_reconciliation_test] PASS cases=11');
 
 const capacityPages = Array.from({ length: 7 }, (_, index) => createPage({
   key: `page:${index + 1}`,

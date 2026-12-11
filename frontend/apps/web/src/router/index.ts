@@ -168,7 +168,10 @@ function resolveActivityTitle(to: RouteLocationNormalized, session: ReturnType<t
   return routeTitle(to.name, session.pageContracts);
 }
 
-function registerRouteActivity(to: RouteLocationNormalized, options: { settling?: boolean } = {}): string {
+function registerRouteActivity(
+  to: RouteLocationNormalized,
+  options: { actionMeta: NavMeta | null; settling: boolean },
+): string {
   const session = useSessionStore();
   if (!session.token || !session.isReady) return '';
   if (to.meta.publicAuth === true) return '';
@@ -180,9 +183,6 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
   if (!fullPath) return '';
   let key = '';
   let kind: 'scene' | 'workspace' | 'custom' = 'custom';
-  let actionId = 0;
-  let menuId = 0;
-  let model = '';
   let recordId = '';
   let sceneKey = '';
   let activityRoute = '';
@@ -201,9 +201,6 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
     if (to.name === 'page' && !recordId && routeQueryText(to.query.render_profile) === 'create') {
       recordId = 'new';
     }
-    actionId = positiveInteger(session.currentAction?.action_id);
-    menuId = positiveInteger(session.currentAction?.menu_id);
-    model = String(session.currentAction?.model || '');
   } else if (to.name === 'my-work') {
     key = `workspace:${String(to.name)}`;
     kind = 'workspace';
@@ -216,9 +213,9 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
     title: resolveActivityTitle(to, session),
     route: activityRoute || fullPath,
     kind,
-    model: model || undefined,
-    action_id: actionId || undefined,
-    menu_id: menuId || undefined,
+    model: options.actionMeta?.model || undefined,
+    action_id: positiveInteger(options.actionMeta?.action_id) || undefined,
+    menu_id: positiveInteger(options.actionMeta?.menu_id) || undefined,
     record_id: recordId || undefined,
     scene_key: sceneKey || undefined,
     record_context: session.currentActivityRecordContextSnapshot(),
@@ -400,7 +397,7 @@ router.afterEach((to, _from, failure) => {
     routeName: to.name,
     recordId: to.params.id,
   });
-  registerRouteActivity(to, { settling: deferUntilPageIdentity });
+  registerRouteActivity(to, { actionMeta, settling: deferUntilPageIdentity });
   // Register the route-owned activity instance before publishing identity.
   // Identity consumers update the active activity title immediately; reversing
   // this order can rename the page the user was previously working in.

@@ -85,7 +85,7 @@ async function verifyNavigationPublication() {
     resolvePageRouteActionMeta: (route) => ({ path: route.path }),
     resolveRoutePageIdentity: () => ({}),
     shouldDeferActivityPageTitle: () => false,
-    registerRouteActivity: (route) => published.push(`activity:${route.path}`),
+    registerRouteActivity: (route, { actionMeta }) => published.push(`activity:${route.path}:${actionMeta.path}`),
     beginPageIdentity: (route) => published.push(`identity:${route}`),
   });
 
@@ -110,8 +110,59 @@ async function verifyNavigationPublication() {
   equal(isNavigationFailure(await router.push('/blocked'), NavigationFailureType.aborted), true, 'a rejected route is aborted');
   equal(isNavigationFailure(await router.push('/fast'), NavigationFailureType.duplicated), true, 'the active route is a duplicate');
   equal(router.currentRoute.value.fullPath, '/fast', 'the successful destination remains the current route');
-  equal(published, ['action:/initial', 'activity:/initial', 'identity:/initial', 'action:/fast', 'activity:/fast', 'identity:/fast'],
+  equal(published, ['action:/initial', 'activity:/initial:/initial', 'identity:/initial', 'action:/fast', 'activity:/fast:/fast', 'identity:/fast'],
     'only successful navigation publishes action metadata, activity and page identity in order');
+}
+
+function verifyActivityTargetScope() {
+  const { routeAuthorityEntries } = loadTs('routeAuthority');
+  const routerFile = path.join(APP_DIR, '../router/index.ts');
+  const source = ts.createSourceFile(routerFile, fs.readFileSync(routerFile, 'utf8'), ts.ScriptTarget.ESNext, true);
+  const names = new Set(['resolvePageRouteActionMeta', 'registerRouteActivity']);
+  const declarations = source.statements.filter((statement) =>
+    ts.isFunctionDeclaration(statement) && names.has(statement.name?.text),
+  );
+  if (declarations.length !== names.size) throw new Error('activity target projection is missing');
+  const js = ts.transpileModule(declarations.map((declaration) => declaration.getText(source)).join('\n'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const registered = [];
+  const session = {
+    token: 'test', isReady: true,
+    currentAction: { action_id: 777, menu_id: 888, model: 'previous.model' },
+    routeAuthority: {
+      primary_actions: [{ scene_key: 'declared', route_kind: 'PRIMARY_NAV', action_id: 41, menu_id: 31, model: 'declared.model' }],
+      role_home_actions: [],
+      contextual_actions: [],
+      admin_actions: [],
+      menu_containers: [],
+      denied_actions: [{ scene_key: 'denied', route_kind: 'DENIED', action_id: 42, menu_id: 32, model: 'denied.model' }],
+    },
+    currentActivityRecordContextSnapshot: () => null,
+    registerActivityPage: (page) => registered.push(page),
+  };
+  const { resolvePageRouteActionMeta, registerRouteActivity } = vm.runInNewContext(
+    `${js}
+({ resolvePageRouteActionMeta, registerRouteActivity })`,
+    {
+      useSessionStore: () => session,
+      routeAuthorityEntries,
+      routeQueryText: (value) => String(value ?? ''),
+      positiveInteger: (value) => Number(value) || 0,
+      resolveActivityRouteKey: ({ params }) => `scene:${params.sceneKey}`,
+      resolveActivityRoute: (route) => route.fullPath,
+      resolveActivityTitle: (route) => route.params.sceneKey,
+    },
+  );
+  for (const sceneKey of ['declared', 'unbound', 'denied']) {
+    const route = { name: 'page', path: `/p/${sceneKey}`, fullPath: `/p/${sceneKey}`, params: { sceneKey }, query: {}, meta: {} };
+    registerRouteActivity(route, { actionMeta: resolvePageRouteActionMeta(route, session), settling: false });
+  }
+  equal(registered.map((page) => [page.scene_key, page.action_id, page.menu_id, page.model]), [
+    ['declared', 41, 31, 'declared.model'],
+    ['unbound', null, null, null],
+    ['denied', null, null, null],
+  ], 'activity targets come only from the current Scene projection');
 }
 
 async function main() {
@@ -279,6 +330,7 @@ async function main() {
   clearPageIdentity();
 
   await verifyNavigationPublication();
+  verifyActivityTargetScope();
 
   console.log(`[frontend_page_identity_lifecycle_smoke] PASS assertions=${assertionCount}`);
 }

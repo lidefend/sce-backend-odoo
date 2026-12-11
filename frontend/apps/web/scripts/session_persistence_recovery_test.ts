@@ -229,11 +229,22 @@ const mixedPagesSnapshot = buildDurableSessionSnapshot({
   scenarioExpandedScenarios: [],
   bootstrapNextIntent: 'system.init',
 });
-originalSetItem(snapshotKey, JSON.stringify(mixedPagesSnapshot));
+const malformedActivity = {
+  key: 'record:malformed', title: 'Invalid saved route', route: '/f/project.project/%E0%A4',
+  kind: 'record_form', record_context: { company_id: 4 },
+};
+originalSetItem(snapshotKey, JSON.stringify({
+  ...mixedPagesSnapshot,
+  activityPages: [malformedActivity, ...mixedPagesSnapshot.activityPages],
+  activeTab: malformedActivity.key,
+  cacheEpochs: { ...mixedPagesSnapshot.cacheEpochs, [malformedActivity.key]: 3 },
+}));
 setActivePinia(createPinia());
 session = useSessionStore();
 session.restore();
-check(session.activityPages.length === 1, 'restore must filter activity by company scope');
+check(session.activityPages.length === 1, 'restore keeps valid current-company pages when a saved route is malformed');
+check(session.activeActivityPageKey === '', 'malformed route cannot restore the active tab');
+check(!(malformedActivity.key in session.activityPageCacheEpochs), 'malformed route does not restore its cache epoch');
 check(session.activityPages[0].record_id === '2', 'only current-company activity survives restore');
 
 session.initStatus = 'ready';

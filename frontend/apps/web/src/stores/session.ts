@@ -426,6 +426,7 @@ function restoreActivityPages(raw: unknown, recordContext: RecordContextContract
       created_at: Number(page.created_at || 0),
       last_active_at: Number(page.last_active_at || 0),
     }))
+    .filter((page) => page !== null)
     .sort((left, right) => left.created_at - right.created_at);
   return reconcileRestoredActivityPages(restored).slice(0, MAX_DURABLE_ACTIVITY_PAGES);
 }

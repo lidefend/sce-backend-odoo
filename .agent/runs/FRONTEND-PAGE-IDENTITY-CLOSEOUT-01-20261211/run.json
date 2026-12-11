@@ -29,10 +29,12 @@
     "frontend/apps/web/scripts/relation_heading_component_test.mjs",
     "frontend/apps/web/scripts/route_authority_guard_test.ts",
     "frontend/apps/web/scripts/session_expired_recovery_test.ts",
+    "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
     "frontend/apps/web/scripts/standard_shell_composition_test.ts",
     "frontend/apps/web/src/App.vue",
     "frontend/apps/web/src/app/action_runtime/useActionViewModeRuntime.ts",
     "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
+    "frontend/apps/web/src/app/activityPageRetention.ts",
     "frontend/apps/web/src/app/contracts/actionViewSurfaceContract.ts",
     "frontend/apps/web/src/app/contracts/v2/client.ts",
     "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
@@ -50,6 +52,7 @@
     "frontend/apps/web/src/pages/contractForm/formRouteInstanceIdentity.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
     "frontend/apps/web/src/router/index.ts",
+    "frontend/apps/web/src/stores/session.ts",
     "frontend/apps/web/src/views/ActionView.vue",
     "make/frontend.mk",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
@@ -235,10 +238,31 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "activity-session-restore": {
+      "target": "verify.frontend.session_persistence.recovery.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
+        "frontend/apps/web/scripts/session_persistence_snapshot_test.ts",
+        "frontend/apps/web/scripts/session_persistence_scheduler_test.ts",
+        "frontend/apps/web/scripts/session_persistence_failure_test.ts",
+        "frontend/apps/web/scripts/session_persistence_performance_test.ts",
+        "frontend/apps/web/scripts/browser_globals_shim.ts",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/stores",
+        "frontend/apps/web/src/api",
+        "frontend/apps/web/src/services",
+        "frontend/apps/web/src/config.ts",
+        "frontend/apps/web/src/utils",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Continue custom frontend convergence with the committed-navigation publication and activity cache lifecycle verified.",
+  "next_exact_step": "Continue custom frontend convergence with route-owned activity metadata and durable activity restoration verified.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
