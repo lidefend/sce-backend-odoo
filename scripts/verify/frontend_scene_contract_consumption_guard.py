@@ -13,7 +13,7 @@ REQUIRED = {
     "frontend/apps/web/src/pages/ContractPageRoute.vue": (
         "loadSceneContractV2(",
         "providePageContractBootstrap(",
-        "resolvePageContractRenderKind(",
+        "resolveScenePageView(",
     ),
     "frontend/apps/web/src/views/ActionView.vue": (
         "resolveContractV2ActionRules",

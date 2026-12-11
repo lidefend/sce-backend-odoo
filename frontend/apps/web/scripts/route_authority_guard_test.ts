@@ -467,9 +467,9 @@ import importlib.util,json,sys
 spec=importlib.util.spec_from_file_location('authority',sys.argv[1])
 module=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
-print(json.dumps(module.coalesce_effective_route_authority(json.load(sys.stdin))))
-`, resolve('addons/smart_core/delivery/runtime_route_authority.py')], {
-  input: JSON.stringify(sharedRaw), encoding: 'utf8',
+print(json.dumps(module.coalesce_effective_route_authority(json.loads(sys.argv[2]))))
+`, resolve('addons/smart_core/delivery/runtime_route_authority.py'), JSON.stringify(sharedRaw)], {
+  encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'],
 }));
 const sharedContract = normalizeRouteAuthorityContract(projected);
 assert.ok(sharedContract);

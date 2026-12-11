@@ -1157,7 +1157,7 @@ import {
   resolveActionViewType,
 } from '../app/runtime/actionViewMetaRuntime';
 import { usePageContract } from '../app/pageContract';
-import { usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
+import { normalizeScenePageViewType, usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { executePageContractAction } from '../app/pageContractActionRuntime';
 import { resolvePageMode } from '../app/pageMode';
@@ -1717,7 +1717,7 @@ async function openCreateRecord() {
   await openCreateRecordForTarget();
 }
 const availableViewModes = computed(() => resolveActionViewAvailableModes({ contractViewTypeRaw: contractViewType.value,
-  metaViewModesRaw: (actionMeta.value as { view_modes?: unknown } | null)?.view_modes,
+  metaViewModesRaw: route.name === 'page' ? undefined : (actionMeta.value as { view_modes?: unknown } | null)?.view_modes,
   contract: actionContract.value }));
 const viewMode = computed(() => {
   // A contract that is already loaded owns the currently renderable surface.
@@ -1726,6 +1726,7 @@ const viewMode = computed(() => {
   // contract and trigger a new surface request.
   const loadedContractMode = normalizeActionViewMode(actionContract.value?.snapshot.pageInfo.viewType)
     || resolveActionViewDefaultMode(actionContract.value);
+  if (route.name === 'page') return loadedContractMode || pageContractBootstrap?.value?.viewType || '';
   const fallbackMode = loadedContractMode
     || (resolvedModelRef.value || Number(route.query.action_id || 0) > 0 ? 'tree' : '');
   return resolveRenderableActionViewMode(
@@ -3419,6 +3420,8 @@ watch(
   () => route.fullPath,
   async () => {
     const requestedRouteFullPath = route.fullPath;
+    if (route.name === 'page'
+      && normalizeScenePageViewType(route.query.view_mode) !== pageContractBootstrap?.value?.requestedViewType) return;
     const currentKey = currentActionActivityRouteKey();
     if (instanceActivityRouteKey.value && currentKey !== instanceActivityRouteKey.value) return;
     if (!isComponentActive.value) return;

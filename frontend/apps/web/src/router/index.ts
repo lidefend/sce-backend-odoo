@@ -92,6 +92,7 @@ function resolveActivityRoute(to: RouteLocationNormalized): string {
     const query = buildActivityQuery(to, [
       'record_id',
       'render_profile',
+      'view_mode',
       'activity_page_id',
       'entry_intent',
       'project_id',

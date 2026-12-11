@@ -32,12 +32,12 @@ import ScErrorState from '../components/design-system/ScErrorState.vue';
 import { loadSceneContractV2 } from '../app/contracts/v2/client';
 import {
   providePageContractBootstrap,
-  resolvePageContractRenderKind,
+  normalizeScenePageViewType,
+  resolveScenePageView,
   resolveScenePageKey,
   sceneContractActionIdentity,
   type PageContractBootstrap,
 } from '../app/contracts/v2/pageEntry';
-import { contractGapError } from '../app/contract/contractGap';
 
 const route = useRoute();
 const session = useSessionStore();
@@ -71,6 +71,7 @@ const pageIdentity = computed(() => {
   }
   const recordId = queryText('record_id');
   const renderProfile = queryText('render_profile');
+  const viewType = normalizeScenePageViewType(route.query.view_mode);
   const contextRaw = queryText('context_raw');
   const previewToken = queryText('preview_token');
   const previewRoleKey = queryText('preview_role_key');
@@ -78,6 +79,7 @@ const pageIdentity = computed(() => {
     sceneKey: ownSceneKey,
     recordId: recordId ? Number(recordId) || undefined : undefined,
     renderProfile: renderProfile || undefined,
+    viewType,
     contextRaw: contextRaw || undefined,
     previewToken: previewToken || undefined,
     previewRoleKey: previewRoleKey || undefined,
@@ -85,6 +87,7 @@ const pageIdentity = computed(() => {
       ownSceneKey,
       recordId,
       renderProfile,
+      viewType,
       contextRaw,
       previewToken,
       previewRoleKey,
@@ -113,21 +116,14 @@ async function loadPageContract(
   try {
     const result = await loadSceneContractV2(identity.sceneKey, {
       recordId: identity.recordId,
+      viewType: identity.viewType || undefined,
       renderProfile: identity.renderProfile as 'create' | 'edit' | 'readonly' | undefined,
       contextRaw: identity.contextRaw,
       previewToken: identity.previewToken,
       previewRoleKey: identity.previewRoleKey,
     });
     if (!requestOwnsPage()) return;
-    const viewType = String(result.snapshot.pageInfo.viewType || '').trim().toLowerCase();
-    const renderKind = resolvePageContractRenderKind(viewType);
-    if (!renderKind) {
-      throw contractGapError({
-        kind: 'contract_defect',
-        missing: `pageInfo.viewType:${viewType || '<empty>'}`,
-        requiredDeclarationLayer: 'P0:smart_core:unified_page_contract_v2_assembler',
-      }, `页面契约声明了未支持的渲染类型：${viewType || '<empty>'}`);
-    }
+    const { viewType, renderKind } = resolveScenePageView(result.snapshot, identity.viewType);
     const actionIdentity = sceneContractActionIdentity(result.snapshot);
     bootstrap.value = {
       sceneKey: identity.sceneKey,
@@ -136,6 +132,7 @@ async function loadPageContract(
       model: actionIdentity.model,
       recordId: identity.recordId || null,
       viewType,
+      requestedViewType: identity.viewType,
       renderKind,
       store: result.store,
       snapshot: result.snapshot,

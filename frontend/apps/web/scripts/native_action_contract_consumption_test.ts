@@ -13,6 +13,7 @@ import {
 } from '../src/app/contracts/actionViewSurfaceContract';
 import { decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 import { createContractV2Store } from '../src/app/contracts/v2/store';
+import { buildPageRouteTarget, pageContractQueryHasLegacyIdentity, resolveScenePageView } from '../src/app/contracts/v2/pageEntry';
 import { isContractGapError } from '../src/app/contract/contractGap';
 
 let cases = 0;
@@ -183,6 +184,39 @@ check(() => {
     contract: store,
   }), ['tree']);
   assert.equal(resolveActionViewDefaultMode(store), 'tree');
+});
+
+check(() => {
+  const payload = actionContractPayload();
+  const tree = decodeContractV2Snapshot(payload);
+  assert.deepEqual(resolveScenePageView(tree, 'list'), { viewType: 'tree', renderKind: 'collection' });
+  assert.throws(() => resolveScenePageView(tree, 'kanban'), /视图与当前入口请求不一致/);
+  payload.nativeActionContract.viewSet.orderedViews[0] = nativeActionView('tree', {
+    rendererStatus: 'unsupported', reasonCode: 'TERMINAL_VIEW_MISSING',
+  });
+  const unsupported = decodeContractV2Snapshot(payload);
+  assert.throws(() => resolveScenePageView(unsupported), {
+    name: 'FrontendCapabilityGapError',
+    message: /TERMINAL_VIEW_MISSING/,
+  });
+  payload.nativeActionContract.viewSet.orderedViews[0] = nativeActionView('tree', {
+    rendererStatus: 'fallback', reasonCode: 'TERMINAL_REDUCED_RENDERER',
+  });
+  assert.deepEqual(resolveScenePageView(decodeContractV2Snapshot(payload)), {
+    viewType: 'tree', renderKind: 'collection',
+  });
+});
+
+check(() => {
+  assert.deepEqual(buildPageRouteTarget('projects.list', { view_mode: 'kanban' }).query, { view_mode: 'kanban' });
+  const recordQuery = { view_mode: 'kanban', record_id: '12', render_profile: 'edit' };
+  assert.equal(pageContractQueryHasLegacyIdentity(recordQuery), true);
+  assert.deepEqual(buildPageRouteTarget('projects.list', recordQuery).query, {
+    record_id: '12', render_profile: 'edit',
+  });
+  assert.deepEqual(buildPageRouteTarget('projects.list', { view_mode: 'kanban', render_profile: 'create' }).query, {
+    render_profile: 'create',
+  });
 });
 
 for (const [label, mutate] of [

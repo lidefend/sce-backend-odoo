@@ -201,7 +201,8 @@ export function resolveActionViewAvailableModes(options: {
   const nativeActionViews = declaredNativeActionViews(options.contract);
   if (nativeActionViews) {
     nativeActionViews.forEach((view) => {
-      if (!view.selectable || view.projectionStatus !== 'ready' || view.rendererStatus === 'unsupported') return;
+      if (!view.selectable || view.projectionStatus !== 'ready'
+        || !['ready', 'fallback'].includes(view.rendererStatus)) return;
       if (view.surfaceRole !== 'collection') return;
       addMode(view.viewType);
     });

@@ -9,21 +9,36 @@
     "addons/smart_construction_core/models/support/state_guard.py",
     "addons/smart_core/handlers/execute_button.py",
     "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "artifacts/backend/frontend_product_contract_consumption_report.json",
+    "docs/audit/frontend_product_contract_consumption_report.md",
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
     "frontend/apps/web/scripts/activity_page_retention_test.ts",
     "frontend/apps/web/scripts/create_record_user_journey_test.ts",
     "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
+    "frontend/apps/web/scripts/native_action_contract_consumption_test.ts",
+    "frontend/apps/web/scripts/native_modifier_test.ts",
     "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
+    "frontend/apps/web/scripts/route_authority_guard_test.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewModeRuntime.ts",
     "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
+    "frontend/apps/web/src/app/contracts/actionViewSurfaceContract.ts",
     "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
     "frontend/apps/web/src/app/recordFormActivityRoute.ts",
+    "frontend/apps/web/src/app/resolvers/actionResolver.ts",
     "frontend/apps/web/src/pages/ContractFormPage.vue",
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "frontend/apps/web/src/pages/contractForm/contractFormRouteIdentity.ts",
     "frontend/apps/web/src/pages/contractForm/formRouteInstanceIdentity.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
     "frontend/apps/web/src/router/index.ts",
-    "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
+    "frontend/apps/web/src/views/ActionView.vue",
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "scripts/verify/frontend_page_contract_orchestration_consumption_guard.py",
+    "scripts/verify/frontend_product_contract_consumption_guard.py",
+    "scripts/verify/frontend_scene_contract_auto_render_guard.py",
+    "scripts/verify/frontend_scene_contract_consumption_guard.py",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "scripts/verify/web_contract_v2_frontend_architecture_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -87,14 +102,34 @@
         "scripts/verify/test_workflow_contract_profile_loader.py",
         "scripts/verify/test_native_form_declarations.py"
       ]
+    },
+    "scene-view-consumption": {
+      "target": "verify.frontend.native_action_contract_consumption.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts",
+        "frontend/apps/web/src/app/contract",
+        "frontend/apps/web/scripts/native_action_contract_consumption_test.ts",
+        "frontend/pnpm-lock.yaml"
+      ]
+    },
+    "route-authority-runner": {
+      "target": "verify.nav.pro01r.route_authority.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/route_authority_guard_test.ts",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/services",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "frontend/pnpm-lock.yaml"
+      ]
     }
   },
   "blockers": [
     "environment_defect: the Docker socket rejects access; verify.product.fact_closure.orm stopped at local.test startup, and the exact Practice submission and finance approval were not run.",
-    "environment_defect: the Node-to-Python stdin subprocess stalls in the route-authority unit; the incremental lane was interrupted and produced no passing receipt.",
     "environment_defect: the managed GitHub git transport cannot resolve github.com; protected PR integration is pending."
   ],
-  "next_exact_step": "Run make verify.product.fact_closure.orm on a governed Docker runner, then integrate and expose the exact candidate before replaying the Practice finance menu journey.",
+  "next_exact_step": "Run verify.product.fact_closure.orm on an accessible governed runtime, then exercise view switching and the Practice payment journey on the exact deployed candidate. Continue the native View Set coverage ledger using installed facts.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

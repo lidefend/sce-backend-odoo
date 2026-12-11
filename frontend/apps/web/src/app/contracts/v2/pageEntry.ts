@@ -1,6 +1,6 @@
 import { inject, provide, type Ref } from 'vue';
 import type { ContractV2NormalizedStore } from './types';
-import { contractGapError } from '../../contract/contractGap';
+import { contractGapError, frontendCapabilityGap } from '../../contract/contractGap';
 
 export type PageContractRenderKind = 'collection' | 'form';
 
@@ -11,6 +11,7 @@ export type PageContractBootstrap = {
   model: string;
   recordId: number | null;
   viewType: string;
+  requestedViewType?: string;
   renderKind: PageContractRenderKind;
   store: ContractV2NormalizedStore;
   snapshot: ContractV2NormalizedStore['snapshot'];
@@ -52,12 +53,53 @@ export function resolvePageContractRenderKind(viewType: unknown): PageContractRe
     'graph',
     'calendar',
     'gantt',
+    'hierarchy',
     'activity',
     'dashboard',
   ].includes(normalized)) {
     return 'collection';
   }
   return null;
+}
+
+export function normalizeScenePageViewType(value: unknown): string {
+  const type = text(value).toLowerCase();
+  return type === 'list' ? 'tree' : type;
+}
+
+export function resolveScenePageView(
+  snapshot: PageContractBootstrap['snapshot'],
+  requestedViewType = '',
+): { viewType: string; renderKind: PageContractRenderKind } {
+  const viewType = normalizeScenePageViewType(snapshot.pageInfo.viewType);
+  const requested = normalizeScenePageViewType(requestedViewType);
+  if (!viewType || (requested && viewType !== requested)) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      failureClass: 'contract_mismatch',
+      missing: 'pageInfo.viewType',
+      requiredDeclarationLayer: 'P0:smart_core:unified_page_contract_v2_assembler',
+    }, `页面契约视图与当前入口请求不一致：${requested || '<default>'} → ${viewType || '<empty>'}`);
+  }
+  const renderKind = resolvePageContractRenderKind(viewType);
+  const viewSet = snapshot.nativeActionContract?.viewSet;
+  const active = viewSet?.orderedViews.find((row) => normalizeScenePageViewType(row.viewType) === viewType);
+  if (viewSet && (!active || active.projectionStatus !== 'ready')) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      failureClass: 'contract_mismatch',
+      missing: 'nativeActionContract.viewSet.orderedViews',
+      requiredDeclarationLayer: 'P0:smart_core:native_action_view_set',
+    }, `视图 ${viewType} 暂无可用契约投影${active?.reasonCode ? `（${active.reasonCode}）` : ''}`);
+  }
+  if (!renderKind || active?.rendererStatus === 'unsupported' || active?.rendererStatus === 'unknown') {
+    throw frontendCapabilityGap({
+      semanticType: viewType,
+      missing: `renderer:${viewType}`,
+      requiredImplementationLayer: 'P0:frontend:implementation_registry',
+    }, `当前 Web 端暂不能呈现视图 ${viewType}${active?.reasonCode ? `（${active.reasonCode}）` : ''}`);
+  }
+  return { viewType, renderKind };
 }
 
 export function resolveScenePageKey(value: unknown): string {
@@ -68,7 +110,13 @@ export function resolveScenePageKey(value: unknown): string {
 }
 
 export function pageContractQueryHasLegacyIdentity(query: Record<string, unknown>): boolean {
-  return PAGE_ROUTE_IDENTITY_QUERY_KEYS.some((key) => Object.prototype.hasOwnProperty.call(query, key));
+  return PAGE_ROUTE_IDENTITY_QUERY_KEYS.some((key) => Object.prototype.hasOwnProperty.call(query, key))
+    || (normalizeScenePageViewType(query.view_mode) !== '' && hasRecordPageRequest(query));
+}
+
+function hasRecordPageRequest(query: Record<string, unknown>): boolean {
+  return Boolean(text(query.record_id))
+    || ['create', 'edit', 'readonly'].includes(text(query.render_profile));
 }
 
 export function sanitizePageContractQuery(query: Record<string, unknown>): Record<string, unknown> {
@@ -76,6 +124,8 @@ export function sanitizePageContractQuery(query: Record<string, unknown>): Recor
   PAGE_ROUTE_IDENTITY_QUERY_KEYS.forEach((key) => {
     delete pageQuery[key];
   });
+  // A carried collection preference cannot select the view of a record page.
+  if (hasRecordPageRequest(pageQuery)) delete pageQuery.view_mode;
   return pageQuery;
 }
 

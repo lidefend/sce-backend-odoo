@@ -215,7 +215,7 @@ def main() -> int:
             [
                 "loadSceneContractV2",
                 "providePageContractBootstrap",
-                "resolvePageContractRenderKind",
+                "resolveScenePageView",
                 "<ActionView ",
                 "<ContractFormPage",
             ],
