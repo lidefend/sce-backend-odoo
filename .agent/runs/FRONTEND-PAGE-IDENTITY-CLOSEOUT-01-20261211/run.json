@@ -54,6 +54,7 @@
     "make/frontend.mk",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
     "scripts/verify/frontend_page_contract_orchestration_consumption_guard.py",
+    "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
     "scripts/verify/frontend_page_pattern_reference_parity_guard.py",
     "scripts/verify/frontend_product_contract_consumption_guard.py",
     "scripts/verify/frontend_scene_contract_auto_render_guard.py",
@@ -215,10 +216,29 @@
         "make/frontend.mk",
         "frontend/apps/web/src/app/publicAuthPaths.ts"
       ]
+    },
+    "activity-navigation-publication": {
+      "target": "verify.frontend.page_identity",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/frontend_page_identity_smoke.js",
+        "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
+        "scripts/verify/frontend_page_identity_guard.py",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/App.vue",
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/views/AccessDeniedView.vue",
+        "frontend/apps/web/src/views/NotFoundView.vue",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Continue consolidating custom frontend startup dependencies and runtime branches.",
+  "next_exact_step": "Continue custom frontend convergence with the committed-navigation publication and activity cache lifecycle verified.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

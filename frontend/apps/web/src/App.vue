@@ -16,13 +16,13 @@
         <KeepAlive :max="6">
           <component
             :is="Component"
-            v-if="activityCacheKey(slotRoute)"
-            :key="activityCacheKey(slotRoute)"
+            v-if="activityCacheKey"
+            :key="activityCacheKey"
           />
         </KeepAlive>
         <component
           :is="Component"
-          v-if="!activityCacheKey(slotRoute)"
+          v-if="!activityCacheKey"
           :key="slotRoute.fullPath"
         />
       </AppShell>
@@ -33,7 +33,7 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, h, ref, watch } from 'vue';
-import { useRoute, type RouteLocationNormalizedLoaded } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { isEmbeddedRelationDialog, resolveStandardShellComposition } from './app/presentation/standardShellComposition';
 import { PRODUCT_APP_TITLE } from './app/pageIdentity';
 import { usePageIdentityRuntime } from './app/pageIdentityRuntime';
@@ -100,7 +100,8 @@ function positiveInteger(value: unknown): number {
   return Math.trunc(parsed);
 }
 
-function activityCacheKey(route: RouteLocationNormalizedLoaded): string {
+const activityCacheKey = computed(() => {
+  if (!shellComposition.value.adopted) return '';
   return resolveActivityCacheKey({
     routeName: route.name,
     params: route.params,
@@ -108,5 +109,5 @@ function activityCacheKey(route: RouteLocationNormalizedLoaded): string {
     meta: route.meta,
     selectedRecordId: session.recordContext?.selected?.id,
   }, session.activityPageCacheEpochs, retainedActivityActorId.value);
-}
+});
 </script>

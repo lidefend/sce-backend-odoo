@@ -54,6 +54,66 @@ function equal(actual, expected, label) {
   }
 }
 
+async function verifyNavigationPublication() {
+  const { createMemoryHistory, createRouter, isNavigationFailure, NavigationFailureType } =
+    require(path.join(ROOT, 'frontend/apps/web/node_modules/vue-router'));
+  const routerSource = fs.readFileSync(path.join(APP_DIR, '../router/index.ts'), 'utf8');
+  const shellSource = fs.readFileSync(path.join(APP_DIR, '../App.vue'), 'utf8');
+  equal(shellSource.includes('activityCacheKey(slotRoute)'), false, 'the shell shares a computed cache key between branches');
+  equal(shellSource.includes('const activityCacheKey = computed('), true, 'the cache key is reactive to route and session state');
+
+  const source = ts.createSourceFile('router.ts', routerSource, ts.ScriptTarget.ESNext, true);
+  const registration = source.statements.find((statement) =>
+    ts.isExpressionStatement(statement)
+    && ts.isCallExpression(statement.expression)
+    && statement.expression.expression.getText(source) === 'router.afterEach',
+  );
+  if (!registration) throw new Error('router publication hook is missing');
+  const callback = registration.expression.arguments[0].getText(source);
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['initial', 'slow', 'fast', 'blocked'].map((name) => ({ path: `/${name}`, name, component: {} })),
+  });
+  const published = [];
+  vm.runInNewContext(`router.afterEach(${callback})`, {
+    router,
+    useSessionStore: () => ({
+      menuTree: [],
+      pageContracts: {},
+      setActionMeta: (meta) => published.push(`action:${meta.path}`),
+    }),
+    resolvePageRouteActionMeta: (route) => ({ path: route.path }),
+    resolveRoutePageIdentity: () => ({}),
+    shouldDeferActivityPageTitle: () => false,
+    registerRouteActivity: (route) => published.push(`activity:${route.path}`),
+    beginPageIdentity: (route) => published.push(`identity:${route}`),
+  });
+
+  let releaseSlow;
+  let enterSlow;
+  const slowGate = new Promise((resolve) => { releaseSlow = resolve; });
+  const slowStarted = new Promise((resolve) => { enterSlow = resolve; });
+  router.beforeEach((to) => {
+    if (to.name === 'blocked') return false;
+    if (to.name === 'slow') {
+      enterSlow();
+      return slowGate;
+    }
+  });
+
+  await router.push('/initial');
+  const slow = router.push('/slow');
+  await slowStarted;
+  await router.push('/fast');
+  releaseSlow();
+  equal(isNavigationFailure(await slow, NavigationFailureType.cancelled), true, 'earlier navigation is cancelled');
+  equal(isNavigationFailure(await router.push('/blocked'), NavigationFailureType.aborted), true, 'a rejected route is aborted');
+  equal(isNavigationFailure(await router.push('/fast'), NavigationFailureType.duplicated), true, 'the active route is a duplicate');
+  equal(router.currentRoute.value.fullPath, '/fast', 'the successful destination remains the current route');
+  equal(published, ['action:/initial', 'activity:/initial', 'identity:/initial', 'action:/fast', 'activity:/fast', 'identity:/fast'],
+    'only successful navigation publishes action metadata, activity and page identity in order');
+}
+
 async function main() {
   const { buildActionPageIdentity, buildContractFormPageIdentity } = loadTs('pageIdentityAdapters');
   const { resolveProductPageIdentity } = loadTs('pageIdentity');
@@ -217,6 +277,8 @@ async function main() {
   );
   equal(runtimeIdentity.identity.value, currentIdentity, 'rejected old route publication leaves global identity unchanged');
   clearPageIdentity();
+
+  await verifyNavigationPublication();
 
   console.log(`[frontend_page_identity_lifecycle_smoke] PASS assertions=${assertionCount}`);
 }

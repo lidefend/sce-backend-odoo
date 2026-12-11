@@ -121,6 +121,32 @@ function resolveRouteAuthorityEntry(
   });
 }
 
+function resolvePageRouteActionMeta(
+  to: RouteLocationNormalized,
+  session: ReturnType<typeof useSessionStore>,
+): NavMeta | null {
+  if (to.name !== 'page') return null;
+  const sceneKey = routeQueryText(to.params.sceneKey);
+  const entry = routeAuthorityEntries(session.routeAuthority).find((row) => (
+    row.scene_key === sceneKey
+    || String(row.entry_target?.scene_key || '').trim() === sceneKey
+  ));
+  if (!entry) return null;
+  return {
+    action_id: entry.action_id,
+    menu_id: entry.menu_id || undefined,
+    menu_xmlid: entry.menu_xmlid,
+    name: entry.name,
+    model: entry.model,
+    view_modes: entry.view_modes,
+    view_id: entry.view_id,
+    domain: entry.domain,
+    context: entry.context,
+    scene_key: sceneKey,
+    entry_target: entry.entry_target,
+  } as NavMeta;
+}
+
 function resolveActivityTitle(to: RouteLocationNormalized, session: ReturnType<typeof useSessionStore>): string {
   if (to.name === 'home' || to.name === 'scene-home') return '角色首页';
   if (to.name === 'my-work' || to.name === 'scene-my-work') return '我的工作';
@@ -145,7 +171,7 @@ function resolveActivityTitle(to: RouteLocationNormalized, session: ReturnType<t
 function registerRouteActivity(to: RouteLocationNormalized, options: { settling?: boolean } = {}): string {
   const session = useSessionStore();
   if (!session.token || !session.isReady) return '';
-  if (to.name === 'login' || to.name === 'platform-admin-login') return '';
+  if (to.meta.publicAuth === true) return '';
   if (to.name === 'menu') return '';
   if (to.name === 'home' || to.name === 'scene-home') return '';
   if (String(to.path || '').startsWith('/admin/')) return '';
@@ -178,7 +204,7 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
     actionId = positiveInteger(session.currentAction?.action_id);
     menuId = positiveInteger(session.currentAction?.menu_id);
     model = String(session.currentAction?.model || '');
-  } else if (to.name === 'home' || to.name === 'my-work') {
+  } else if (to.name === 'my-work') {
     key = `workspace:${String(to.name)}`;
     kind = 'workspace';
   } else {
@@ -276,33 +302,10 @@ router.beforeEach(async (to) => {
     createActivityInstanceId,
   });
   if (createFormActivityRedirect) return createFormActivityRedirect as never;
+  // Scene page admission belongs to its Contract V2 request. Navigation
+  // projection supplies optional metadata for the committed route.
+  if (to.name === 'page') return true;
   if (!isLoginRoute && to.name !== 'access-denied' && session.isReady) {
-    if (to.name === 'page') {
-      const sceneKey = routeQueryText(to.params.sceneKey);
-      // Product page admission belongs to the backend Contract V2 request.
-      // A nested native Action Scene intentionally has no menu identity, so
-      // system.init navigation must not become a second page whitelist.
-      const entry = routeAuthorityEntries(session.routeAuthority).find((row) => (
-        row.scene_key === sceneKey
-        || String(row.entry_target?.scene_key || '').trim() === sceneKey
-      ));
-      if (entry) {
-        session.setActionMeta({
-          action_id: entry.action_id,
-          menu_id: entry.menu_id || undefined,
-          menu_xmlid: entry.menu_xmlid,
-          name: entry.name,
-          model: entry.model,
-          view_modes: entry.view_modes,
-          view_id: entry.view_id,
-          domain: entry.domain,
-          context: entry.context,
-          scene_key: sceneKey,
-          entry_target: entry.entry_target,
-        } as NavMeta);
-      }
-      return true;
-    }
     if (to.name === 'menu') {
       const actionId = positiveInteger(to.query.action_id);
       const menuId = positiveInteger(to.params.menuId || to.query.menu_id);
@@ -369,7 +372,6 @@ router.beforeEach(async (to) => {
   if (normalizedWorkbenchPath !== to.fullPath && normalizedWorkbenchPath !== to.path) {
     return splitRoutePath(normalizedWorkbenchPath);
   }
-  if (to.name === 'page') return true;
   if (isAdminRouteAccessDenied(to.meta, session.user)) {
     return { path: session.resolveLandingPath('/') };
   }
@@ -386,8 +388,11 @@ router.beforeEach((to) => {
   if (composition.adopted) void loadAppShell().catch(() => undefined);
 });
 
-router.afterEach((to) => {
+router.afterEach((to, _from, failure) => {
+  if (failure) return;
   const session = useSessionStore();
+  const actionMeta = resolvePageRouteActionMeta(to, session);
+  if (actionMeta) session.setActionMeta(actionMeta);
   const routeIdentity = resolveRoutePageIdentity(to, session.menuTree, session.pageContracts);
   const isCreateForm = to.name === 'page' && routeQueryText(to.query.render_profile) === 'create';
   const authority = isCreateForm ? resolveRouteAuthorityEntry(to, session) : null;
