@@ -13,7 +13,8 @@ from odoo.tools.safe_eval import safe_eval
 
 from .contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from .native_relation_context import (
-    NativeRelationContextError, NativeRelationDraftContextRequired, SCOPE_KEYS, record_context,
+    RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
+    SCOPE_KEYS, record_context, resolve_candidate_domain,
 )
 from .relation_action_authority import _entry_source, _relation_fields
 
@@ -221,7 +222,7 @@ _PROTOCOL = {
     "facet_count_scope": "current_filtered_candidates",
     "group_result": ["group_summary", "grouped_rows", "group_paging"],
     "stale": "RELATION_SEARCH_CHANGED",
-    "draft_dependency": "RELATION_DRAFT_CONTEXT_REQUIRED",
+    "draft_dependency": RELATION_DRAFT_CONTEXT_REQUIRED,
 }
 _REPLAY_SCOPE_KEYS = SCOPE_KEYS - {"context", "uid", "su", "force_company"}
 
@@ -286,7 +287,9 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
         spec = {"available": False, "reason_code": "RELATION_SEARCH_VIEW_UNAVAILABLE", "source": reference}
         try:
             raw_context = (node.get("attributes") or {}).get("context") or info.get("contextRaw")
-            _, target = _effective_candidate_target(contract, parent, model, raw_context)
+            candidate_parent, target = _effective_candidate_target(contract, parent, model, raw_context)
+            if not candidate_parent:
+                resolve_candidate_domain(candidate_parent, source["field"], (node.get("attributes") or {}).get("domain"))
             search_view = _target_search_view(target, entry)
             key = (model, search_view, json.dumps(dict(target.env.context), default=str, sort_keys=True))
             if key not in compiled:
@@ -300,7 +303,7 @@ def project_relation_search(contract, parent, *, action_id, menu_id, published_e
                 "facets": list(facets.values()),
             }
         except NativeRelationDraftContextRequired:
-            spec["reason_code"] = "RELATION_DRAFT_CONTEXT_REQUIRED"
+            spec["reason_code"] = RELATION_DRAFT_CONTEXT_REQUIRED
         except (AccessError, NativeRelationContextError, RelationSearchError):
             pass
         entry_key = "relation_entry" if "relation_entry" in info else "relationEntry"
@@ -398,11 +401,9 @@ def _load_source(handler, source, target_model, params, context):
 
 
 def prepare_relation_search(handler, model, search, params, context):
-    from .native_relation_context import resolve_candidate_domain
-
     filters, group, facet_ids, facet_values = _request_spec(search)
     contract, parent, node, entry, spec = _load_source(handler, search["source"], model, params, context)
-    if spec.get("reason_code") == "RELATION_DRAFT_CONTEXT_REQUIRED":
+    if spec.get("reason_code") == RELATION_DRAFT_CONTEXT_REQUIRED:
         raise NativeRelationDraftContextRequired("missing parent draft field values")
     if search["view_token"] != spec.get("view_token"):
         raise RelationSearchError("RELATION_SEARCH_CHANGED")
@@ -414,7 +415,7 @@ def prepare_relation_search(handler, model, search, params, context):
         raise RelationSearchError("RELATION_SEARCH_GROUP_UNAVAILABLE")
     if any(key not in facets or not facets[key]["available"] for key in facet_ids):
         raise RelationSearchError("RELATION_SEARCH_FACET_UNAVAILABLE")
-    domain = AND([resolve_candidate_domain(parent, search["source"]["field"], node),
+    domain = AND([resolve_candidate_domain(parent, search["source"]["field"], node.get("domain")),
                   entry.get("domain") or [], _select_filters(target, filters, definitions),
                   _select_facets(target, facets, facet_values)])
     return target, domain, groups[group]["field"] if group else None, [facets[key] for key in facet_ids]
