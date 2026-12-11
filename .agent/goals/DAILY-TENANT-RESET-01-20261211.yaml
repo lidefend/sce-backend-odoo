@@ -37,6 +37,7 @@
       "A verified recovery point is required by default.",
       "A no-backup reset requires the reset token, the reset-without-recovery token and an explicit recorded reason.",
       "The exact reviewed declaration and entry digests are derived from a read-only plan before reset.",
+      "A fresh signed apply establishes an empty tenant key exactly once and never overwrites a conflicting binding.",
       "After reset, signed bootstrap apply recreates the first business company, administrator, registration and product-default roles.",
       "Focused nonzero tests pass, then exact-head PR CI and protected merge."
     ],

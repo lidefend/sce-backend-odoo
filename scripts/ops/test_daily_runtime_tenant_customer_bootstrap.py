@@ -176,6 +176,9 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         self.assertIn("env.cr.commit()\n    env.registry.signal_changes()", source)
         self.assertIn("import_product_default_roles(company_ids=[company.id])", source)
         self.assertIn("TCB_DEFAULT_ROLE_CATALOG_MISMATCH", source)
+        self.assertIn("params.set_param(\"sc.tenant.bound_tenant_key\"", source)
+        self.assertIn('if operation != "apply":\n        raise RuntimeError("TCB_TENANT_KEY_MISMATCH")', source)
+        self.assertIn("if bound_tenant_key:\n        raise RuntimeError(\"TCB_TENANT_KEY_MISMATCH\")", source)
 
     def test_receipt_requires_company_registration_password_and_clean_counts(self):
         duty = bootstrap.resolve_duty(declaration(), "customer_tenant_practice")
@@ -191,6 +194,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             "operation": "apply",
             "database": "sc_tenant_practice_dev",
             "tenant_key": "practice",
+            "bound_tenant_key": "practice",
             "company": {"id": 7, "name": "Practice 企业", "is_platform_bootstrap_company": False},
             "registration": {
                 "tenant_key": "practice",
@@ -216,6 +220,10 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             "after_counts": {"project.project": 0},
         }
         bootstrap.validate_receipt(receipt, contract, "apply", duty)
+        receipt["bound_tenant_key"] = "another-tenant"
+        with self.assertRaisesRegex(bootstrap.BootstrapError, "bind the signed tenant"):
+            bootstrap.validate_receipt(receipt, contract, "apply", duty)
+        receipt["bound_tenant_key"] = "practice"
         receipt["admin"]["effective_group_xmlids"].append("base.group_system")
         with self.assertRaisesRegex(bootstrap.BootstrapError, "administrator"):
             bootstrap.validate_receipt(receipt, contract, "apply", duty)
