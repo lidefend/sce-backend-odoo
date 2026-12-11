@@ -69,17 +69,17 @@
   "local_validation": {
     "status": "PASS",
     "entrypoint": "make ci.local.iteration",
-    "receipt": ".runtime/frontend-dev-validation/executions/20261211T024315Z-2872601-828558810/receipt.json",
+    "receipt": ".runtime/frontend-dev-validation/executions/20261211T025207Z-2957904-918107253/receipt.json",
     "executed_targets": 2,
     "reused_targets": 16,
     "customer_bootstrap_tests": 20,
     "verification_lane_coverage": "PASS"
   },
   "blockers": [
-    "The all-customer-dev read-only preflight discovered customer_tenant_dev (baosheng) and customer_tenant_practice (practice), then stopped before any write because the secure carrier root has Practice's signed carrier but no Baosheng manifest, signature, public key or runtime entry.",
+    "The all-customer-dev read-only preflight discovered two declared customer duties and stopped before any write because the secure carrier root has only Practice's signed carrier; the other tenant has no manifest, signature, public key or runtime entry.",
     "This candidate is not deployed yet, so the merged namespace-projection ordering has not been replayed against the rebuilt Practice tenant."
   ],
-  "next_exact_step": "Publish the exact all-customer P4 candidate, merge after required CI, deploy it to the daily runtime, then rerun the Practice reset and continue first-login enterprise enablement; provision Baosheng's separate reviewed signed carrier before any all-tenant reset.",
+  "next_exact_step": "Publish the exact all-customer P4 candidate, merge after required CI, deploy it to the daily runtime, then rerun the Practice reset and continue first-login enterprise enablement; provision each remaining tenant's separate reviewed signed carrier before any all-tenant reset.",
   "id": "DAILY-TENANT-RESET-01-20261211",
   "branch": "fix/daily-tenant-reset-all-customer-20261211",
   "status": "verification_pending",

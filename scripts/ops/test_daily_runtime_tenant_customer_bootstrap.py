@@ -67,11 +67,11 @@ def multi_declaration() -> dict:
     document = declaration()
     document["duties"].append({
         "duty": "customer_tenant_dev",
-        "database": "sc_tenant_baosheng_dev",
-        "environment_id": "daily-dev-baosheng",
-        "tenant_key": "baosheng",
+        "database": "sc_tenant_secondary_dev",
+        "environment_id": "daily-dev-secondary",
+        "tenant_key": "tenant_b",
         "data_purpose": "customer",
-        "cluster": {"compose_project": "sc-tenant-baosheng-dev"},
+        "cluster": {"compose_project": "sc-tenant-secondary-dev"},
         "stack": {"services": ["db", "redis", "odoo", "nginx"]},
     })
     return document
@@ -144,7 +144,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         )
         self.assertEqual(
             [duty["tenant_key"] for duty in duties],
-            ["baosheng", "practice"],
+            ["tenant_b", "practice"],
         )
         with self.assertRaisesRegex(bootstrap.BootstrapError, "duplicate"):
             bootstrap.select_customer_dev_duties(
@@ -475,7 +475,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             carriers = root / "carriers"
             evidence = root / "all-tenants.json"
             carriers.mkdir()
-            for tenant_key in ("baosheng", "practice"):
+            for tenant_key in ("tenant_b", "practice"):
                 carrier = carriers / tenant_key
                 carrier.mkdir()
                 manifest_path, signature, public_key = self.write_manifest(
@@ -489,7 +489,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             def fake_execute(**options):
                 calls.append(options["duty_name"])
                 tenant_key = (
-                    "baosheng"
+                    "tenant_b"
                     if options["duty_name"] == "customer_tenant_dev"
                     else "practice"
                 )
@@ -520,7 +520,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             self.assertEqual(report["status"], "PASS")
             self.assertEqual(report["completed_count"], 2)
             self.assertEqual(len(report["completed"]), 2)
-            self.assertTrue((root / "all-tenants.duties" / "baosheng.json").is_file())
+            self.assertTrue((root / "all-tenants.duties" / "tenant_b.json").is_file())
             self.assertTrue((root / "all-tenants.duties" / "practice.json").is_file())
 
     def test_batch_stops_on_first_failure_and_preserves_completed_evidence(self):
@@ -528,7 +528,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             root = Path(directory)
             carriers = root / "carriers"
             carriers.mkdir()
-            for tenant_key in ("baosheng", "practice"):
+            for tenant_key in ("tenant_b", "practice"):
                 carrier = carriers / tenant_key
                 carrier.mkdir()
                 self.write_manifest(
@@ -545,7 +545,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                     "status": "PASS",
                     "operation": "apply",
                     "duty": options["duty_name"],
-                    "database": "sc_tenant_baosheng_dev",
+                    "database": "sc_tenant_secondary_dev",
                     "manifest_sha256": "a" * 64,
                     "signature_sha256": "b" * 64,
                 }
@@ -569,7 +569,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             self.assertEqual(raised.exception.report["completed_count"], 1)
             self.assertEqual(len(raised.exception.report["completed"]), 1)
             self.assertEqual(raised.exception.report["failed"]["tenant_key"], "practice")
-            self.assertTrue((root / "all-tenants.duties" / "baosheng.json").is_file())
+            self.assertTrue((root / "all-tenants.duties" / "tenant_b.json").is_file())
             self.assertFalse((root / "all-tenants.duties" / "practice.json").exists())
 
     def test_batch_signature_failure_blocks_every_tenant_before_execution(self):
@@ -577,7 +577,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             root = Path(directory)
             carriers = root / "carriers"
             carriers.mkdir()
-            for tenant_key in ("baosheng", "practice"):
+            for tenant_key in ("tenant_b", "practice"):
                 carrier = carriers / tenant_key
                 carrier.mkdir()
                 self.write_manifest(

@@ -88,8 +88,8 @@ DAILY_RUNTIME_TENANT_RESET_REASON='<owner-authorized reason>'
 
 - PR 合并前不重置任何真实 tenant。
 - PR 合并后才执行 Practice reset 和从管理员首次登录开始的完整用户启用验收。
-- 全部租户批量入口已实现，但本轮只执行练习数据重建；宝盛 `_dev` 属于真实业务数据，
-  在缺少其独立签名 carrier 和明确重建授权时不得由批量工具顺带删除。
+- 全部租户批量入口已实现，但本轮只执行练习数据重建；其他租户 `_dev` 可能属于真实业务数据，
+  在缺少各自独立签名 carrier 和明确重建授权时不得由批量工具顺带删除。
 
 ## 首次真实重置发现与修复
 
@@ -115,9 +115,9 @@ PR #1207 合并后的首次 Practice reset 已完成数据库删除/重建、基
 
 - `verify.daily.runtime.tenant.customer_bootstrap.unit`: 20 tests passed；
 - `ci.local.iteration`: PASS，2 个最终受影响目标实际执行、16 个未变目标复用既有通过证据，
-  receipt `.runtime/frontend-dev-validation/executions/20261211T024315Z-2872601-828558810/receipt.json`；
-- 现网只读 discovery/preflight: 识别 `customer_tenant_dev` 与
-  `customer_tenant_practice`，在缺失宝盛签名载体时于任何数据库写入前阻断，evidence
+  receipt `.runtime/frontend-dev-validation/executions/20261211T025207Z-2957904-918107253/receipt.json`；
+- 现网只读 discovery/preflight: 发现全部两个已声明 customer duty，在另一个租户缺少
+  签名载体时于任何数据库写入前阻断，evidence
   `.runtime/daily-tenant-reset/all-customer-preflight.json`。
 
 ## 回滚
