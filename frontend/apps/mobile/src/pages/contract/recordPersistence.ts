@@ -2,6 +2,7 @@ import { inspectRecordWritePolicy, isRecordRowVersion } from '../../../../../pac
 import { memberWriteCommands } from './many2manyMembers';
 import { asDict } from './primaryRecordSource';
 import { readMany2oneIdentity } from './relationCandidates';
+import { writeNativeSelection, type NativeSelectionPolicy } from './fieldSelection';
 import { equalRecordValue, type RelationWriteCommands } from './relationPersistence';
 
 type Dict = Record<string, unknown>;
@@ -66,6 +67,7 @@ export function buildMobilePersistence(
   baseline: MobilePersistenceBaseline, operation: Operation, model: string, id: number,
   draft: Dict, fields: ReadonlyMap<string, string>, relationCommands: RelationWriteCommands,
   memberFields: ReadonlySet<string> = new Set(),
+  selectionFields: ReadonlyMap<string, NativeSelectionPolicy> = new Map(),
 ) {
   if (operation !== baseline.operation || model !== baseline.model || id !== baseline.id) {
     throw new Error('保存动作与当前记录不一致，请重新加载。');
@@ -74,8 +76,14 @@ export function buildMobilePersistence(
   const vals: Dict = {};
   for (const name of baseline.fields) {
     const type = fields.get(name);
-    if (!type || name === 'id' || name.startsWith('_') || draft[name] === undefined) continue;
+    if (!type || name === 'id' || name.startsWith('_')) continue;
     const value = draft[name];
+    if (type === 'selection') {
+      const selected = writeNativeSelection(selectionFields.get(name), value, baseline.row[name], operation);
+      if (selected !== undefined) vals[name] = selected;
+      continue;
+    }
+    if (value === undefined) continue;
     if (operation === 'write' && equalRecordValue(value, baseline.row[name])) continue;
     if (type === 'many2many' && memberFields.has(name)) {
       const commands = memberWriteCommands(baseline.row[name], value, operation === 'create');

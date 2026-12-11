@@ -104,6 +104,23 @@
       </view>
     </view>
 
+    <view v-else-if="selectionEditor" class="relation-editor">
+      <view class="relation-editor__head">
+        <text class="relation-editor__title">{{ selectionEditor.field.label }}</text>
+        <button class="relation-editor__close" @click="closeSelectionEditor">关闭</button>
+      </view>
+      <view v-if="selectionEditorCurrent" class="relation-editor__body">
+        <view v-for="option in selectionEditor.options" :key="`${typeof option.value}:${option.value}`" class="relation-block__row">
+          <text class="relation-block__summary">{{ option.label }}</text>
+          <button class="relation-block__edit" :disabled="option.value === selectionEditor.current"
+            @click="applySelection(selectionEditor, option.value)">{{ option.value === selectionEditor.current ? '已选' : '选择' }}</button>
+        </view>
+        <button v-if="canClearNativeSelection(selectionEditor)" class="relation-editor__cancel"
+          @click="clearNativeSelection(selectionEditor)">清空</button>
+      </view>
+      <text v-else class="relation-block__error">选项或表单状态已更新，请关闭后重新选择。</text>
+    </view>
+
     <view v-else-if="recordRows.length || relationBlocks.length" class="section">
       <view class="section__head">
         <view class="section__title">业务记录</view>
@@ -128,17 +145,13 @@
             :disabled="field.disabled"
             @change="handleBooleanChange(field, $event)"
           />
-          <picker
-            v-else-if="isSelectionField(field)"
-            mode="selector"
-            :range="selectionOptions(field)"
-            range-key="label"
-            :value="selectionIndex(field, records[0][field.fieldCode])"
-            :disabled="field.disabled"
-            @change="handleSelectionChange(field, $event)"
-          >
-            <view class="field-row__picker">{{ formatFieldValue(field, records[0][field.fieldCode]) || '请选择' }}</view>
-          </picker>
+          <button v-else-if="isSelectionField(field)" class="field-row__load" @click="openSelectionEditor(field)">
+            {{ selectionButtonLabel(field, records[0][field.fieldCode]) }}
+          </button>
+          <view v-else-if="field.fieldType === 'selection'" class="field-row__value">
+            {{ formatFieldValue(field, records[0][field.fieldCode]) }}
+            <text v-if="canEditSelectionField(field) && !selectionOptions(field).length" class="relation-block__error">选项声明不可用</text>
+          </view>
           <button
             v-else-if="isRemoteSelectionField(field)"
             class="field-row__load"
@@ -304,7 +317,7 @@
           :key="action.actionId"
           class="action"
           :class="{ 'action--disabled': action.disabled }"
-          :disabled="action.disabled || dataLoading || Boolean(runningActionId) || Boolean(relationPicker)"
+          :disabled="action.disabled || dataLoading || Boolean(runningActionId) || Boolean(relationPicker) || Boolean(selectionEditor)"
           @click="selectAction(action)"
         >
           {{ runningActionId === action.actionId ? '处理中...' : (action.label || action.actionId) }}
@@ -334,6 +347,10 @@ import {
   relationWriteColumns, relationWriteReadbackIds, type MembershipOperation, type RelationWriteBinding, type RelationWriteCommands,
 } from './relationPersistence';
 import { stageNativeRelation } from './relationNativeCommands';
+import {
+  dictionarySelectionOptions, isEmptyNativeSelection, nativeSelectionOnchangeValue, nativeSelectionOptions,
+  sameSelectionOptions, selectionOptionLabel, type NativeSelectionPolicy, type SelectionOption,
+} from './fieldSelection';
 import { applyMemberValue, memberWriteCommands, toggleMemberSelection } from './many2manyMembers';
 import {
   commitMany2oneSelection, hasRelationCandidateAuthority, relationCandidateParams, readMany2oneIdentity, readRelationOption,
@@ -365,6 +382,7 @@ interface ContractWidget {
   relationInverse: string;
   relationContext: unknown;
   nativeWidget: string;
+  nativeSelection: SelectionOption[] | null;
   descriptorDomain: unknown;
   domainExpression: unknown;
   runtimeDomain: unknown;
@@ -459,9 +477,11 @@ interface RelationPickerState {
   ownsDraft: () => boolean;
 }
 
-interface SelectOption {
-  value: unknown;
-  label: string;
+interface SelectionEditorState {
+  field: ContractWidget;
+  options: readonly SelectionOption[];
+  current: unknown;
+  ownsDraft: () => boolean;
 }
 
 const TARGET_MODEL = 'construction.contract';
@@ -500,6 +520,10 @@ const remoteSelectionLoadingKey = ref('');
 const warningMessages = ref<string[]>([]);
 const relationEditor = ref<RelationEditorState>(emptyRelationEditor());
 const relationPicker = shallowRef<RelationPickerState | null>(null);
+const selectionEditor = shallowRef<SelectionEditorState | null>(null);
+const editedNativeSelections = new Set<string>();
+const selectionRequestOwner = createRelationRequestOwner();
+const selectionEditorCurrent = computed(() => Boolean(selectionEditor.value && currentSelectionOptions(selectionEditor.value)));
 const openingRelationPicker = ref(false);
 const pickerRequestOwner = createRelationRequestOwner();
 const childRequestOwner = createRelationRequestOwner();
@@ -570,6 +594,7 @@ const editableRelationPickerFields = computed(() => {
   return new Map(fields.filter(field => fields.filter(item => item.fieldCode === field.fieldCode).length === 1)
     .map(field => [field.fieldCode, field]));
 });
+const nativeSelectionPolicies = computed(collectNativeSelectionPolicies);
 const recordCountLabel = computed(() => {
   if (recordTotal.value !== null) return `${recordTotal.value} 条`;
   return `${records.value.length} 条`;
@@ -736,6 +761,9 @@ async function loadContract(loadRelationPages = true) {
   clearRelationEditor();
   pickerRequestOwner.invalidate();
   relationPicker.value = null;
+  closeSelectionEditor();
+  editedNativeSelections.clear();
+  selectionRequestOwner.invalidate();
   openingRelationPicker.value = false;
   activeFieldFlush = null;
   originalRelationRows.value = {};
@@ -845,7 +873,7 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
     if (plan.op !== 'list' && result.rows.length === 1) {
       let baseline = captureRecordPersistence(plan.params, runtimePolicy, result.rows[0]);
       if (plan.op === 'default_get') {
-        baseline = { ...baseline, row: normalizeRelationDefaults(baseline.row, baseline.fields, asTextList(asDict(response.meta).fields)) };
+        baseline = { ...baseline, row: normalizeFormDefaults(baseline.row, baseline.fields, asTextList(asDict(response.meta).fields)) };
       }
       if (plan.op === 'default_get' && hasNativeRelationValues(baseline.row)) {
         defaultRelations = await prepareNativeRelations(baseline.row, baseline, 'default', { endpoint, token }, isCurrent);
@@ -854,6 +882,7 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
         originalRelationRows.value = defaultRelations.original;
         relationMembership.value = defaultRelations.membership;
       }
+      editedNativeSelections.clear();
       persistenceBaseline.value = { ...baseline, endpoint, credential: token };
       if (plan.op === 'read') persistenceRecovery.value = '';
       result.rows = [baseline.row];
@@ -1105,6 +1134,7 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           relationInverse: asText(descriptor.relationField || descriptor.relation_field || config.relationField),
           relationContext: descriptor.context ?? asDict(row.fieldInfo).context ?? config.context,
           nativeWidget: asText(config.nativeWidget || descriptor.widgetType),
+          nativeSelection: nativeSelectionOptions(descriptor.selection),
           descriptorDomain: descriptor.domain,
           domainExpression: descriptor.domainExpression,
           runtimeDomain: widgetState.domain ?? widgetState.domain_raw ?? widgetState.domainRaw,
@@ -1187,7 +1217,7 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
   const containerPatchRows = asList(statusPatch.containerStatus).map((item) => asDict(item));
   const selectorPatchRows = asList(statusPatch.selectorStatus).map((item) => asDict(item));
   const widgetPatchRows = asList(statusPatch.widgetStatus).map((item) => asDict(item));
-  const relationStatusRows = widgets.value.filter(isRelationPickerField).flatMap(field => {
+  const fieldStatusRows = widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection').flatMap(field => {
     if (field.widgetId === `field.${field.fieldCode}`) return [];
     const patch = widgetPatchRows.find(row => row.widgetId === `field.${field.fieldCode}`);
     return patch ? [{ ...patch, widgetId: field.widgetId }] : [];
@@ -1247,7 +1277,7 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
       : asDict(currentStatus.globalStatus),
     containerStatus: mergeStatusRows(asList(currentStatus.containerStatus), containerPatchRows, 'containerId'),
     selectorStatus: mergeStatusRows(asList(currentStatus.selectorStatus), selectorPatchRows, 'selector'),
-    widgetStatus: mergeStatusRows(asList(currentStatus.widgetStatus), [...relationStatusRows, ...widgetPatchRows], 'widgetId'),
+    widgetStatus: mergeStatusRows(asList(currentStatus.widgetStatus), [...fieldStatusRows, ...widgetPatchRows], 'widgetId'),
     buttonStatus: mergeStatusRows(asList(currentStatus.buttonStatus), buttonPatchRows, 'btnId'),
   };
   const nextRuntime = hasRuntimePatch ? { ...currentRuntime, ...runtimePatch } : currentRuntime;
@@ -1790,16 +1820,16 @@ function canUseRelationPicker(field: ContractWidget) {
     && relationSelectionIds(field, records.value[0]?.[field.fieldCode]) !== null;
 }
 
-function normalizeRelationDefaults(row: Dict, fields: readonly string[], readableFields: readonly string[]) {
+function normalizeFormDefaults(row: Dict, fields: readonly string[], readableFields: readonly string[]) {
   const result = { ...row };
-  for (const field of widgets.value.filter(isRelationPickerField)) {
+  for (const field of widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection')) {
     const name = field.fieldCode;
     if (!fields.includes(name)) continue;
     if (!Object.prototype.hasOwnProperty.call(row, name)) {
       if (readableFields.includes(name)) result[name] = isMemberWidget(field) ? [] : false;
       continue;
     }
-    if (field.fieldType === 'many2one') continue;
+    if (!isMemberWidget(field)) continue;
     try {
       result[name] = applyMemberValue(row[name], []);
     } catch {
@@ -2033,16 +2063,30 @@ function isBooleanField(field: ContractWidget): boolean {
   return type.includes('boolean') || type.includes('switch') || type.includes('checkbox');
 }
 
-function isSelectionField(field: ContractWidget): boolean {
-  if (isListSurface.value || isPageReadonly.value || field.readonly || field.disabled || !field.fieldCode || isRelationPickerField(field)) return false;
+function isDictionarySelectionField(field: ContractWidget) {
   const type = `${field.widgetType} ${field.componentKey} ${field.valueType}`.toLowerCase();
-  return Boolean(selectionOptions(field).length) && (type.includes('select') || type.includes('selection') || type.includes('radio'));
+  return !isRelationPickerField(field) && field.fieldType !== 'selection'
+    && (type.includes('select') || type.includes('selection') || type.includes('radio'));
+}
+
+function canEditSelectionField(field: ContractWidget) {
+  if (isListSurface.value || !isPageReadable.value || isPageReadonly.value || !isBusinessDisplayField(field)
+    || field.readonly || field.disabled) return false;
+  if (field.fieldType !== 'selection') return isDictionarySelectionField(field);
+  const baseline = persistenceBaseline.value;
+  return Boolean(baseline && ['edit', 'admin'].includes(asText(globalStatus.value.pageAuth))
+    && baseline.fields.includes(field.fieldCode) && Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode)
+    && commandActions.value.some(action => action.visible && !action.disabled
+      && persistenceOperation(action, modelName.value) === baseline.operation));
+}
+
+function isSelectionField(field: ContractWidget): boolean {
+  return canEditSelectionField(field) && selectionOptions(field).length > 0;
 }
 
 function isRemoteSelectionField(field: ContractWidget): boolean {
-  if (isListSurface.value || isPageReadonly.value || field.readonly || field.disabled || !field.fieldCode || isRelationPickerField(field)) return false;
-  const type = `${field.widgetType} ${field.componentKey} ${field.valueType}`.toLowerCase();
-  return !selectionOptions(field).length && Boolean(resolveFieldOptionDataSource(field)) && (type.includes('select') || type.includes('selection') || type.includes('radio'));
+  return isDictionarySelectionField(field) && canEditSelectionField(field)
+    && !selectionOptions(field).length && Boolean(resolveFieldOptionDataSource(field));
 }
 
 function isDateField(field: ContractWidget): boolean {
@@ -2080,11 +2124,56 @@ function handleBooleanChange(field: ContractWidget, event: unknown) {
   setEditableFieldValue(field, Boolean(asDict(asDict(event).detail).value));
 }
 
-function handleSelectionChange(field: ContractWidget, event: unknown) {
-  const index = Number(asDict(asDict(event).detail).value);
-  const option = selectionOptions(field)[Number.isFinite(index) ? index : -1];
-  if (!option) return;
-  setEditableFieldValue(field, option.value);
+function openSelectionEditor(field: ContractWidget) {
+  const runtime = resolveRuntimeEndpoint();
+  const draft = records.value[0];
+  const baseline = persistenceBaseline.value;
+  if (!runtime || !draft || !pageActive || runningActionId.value || relationPicker.value || relationEditor.value.visible
+    || !isSelectionField(field)) return;
+  if (field.fieldType === 'selection' && (baseline?.endpoint !== runtime.endpoint || baseline.credential !== runtime.token)) return;
+  const generation = contractGeneration;
+  const ownsDraft = () => {
+    const current = resolveRuntimeEndpoint();
+    return pageActive && generation === contractGeneration && records.value[0] === draft && persistenceBaseline.value === baseline
+      && current?.endpoint === runtime.endpoint && current.token === runtime.token && !runningActionId.value;
+  };
+  selectionEditor.value = { field, options: selectionOptions(field), current: draft[field.fieldCode], ownsDraft };
+}
+
+function closeSelectionEditor() {
+  selectionEditor.value = null;
+}
+
+function currentSelectionOptions(editor: SelectionEditorState) {
+  if (selectionEditor.value !== editor || !editor.ownsDraft()) return null;
+  const live = widgets.value.find(field => field.widgetId === editor.field.widgetId);
+  if (!live || live.fieldCode !== editor.field.fieldCode || live.fieldType !== editor.field.fieldType
+    || live.required !== editor.field.required || !isSelectionField(live)) return null;
+  const options = selectionOptions(live);
+  return sameSelectionOptions(editor.options, options) ? options : null;
+}
+
+function applySelection(editor: SelectionEditorState, value: SelectionOption['value']) {
+  const current = currentSelectionOptions(editor);
+  const option = current?.find(option => option.value === value);
+  if (!option || option.value === editor.current) return;
+  closeSelectionEditor();
+  updateSelectionDraft(editor.field, option.value);
+}
+
+function canClearNativeSelection(editor: SelectionEditorState) {
+  return editor.field.fieldType === 'selection' && !editor.field.required && !isEmptyNativeSelection(editor.current);
+}
+
+function clearNativeSelection(editor: SelectionEditorState) {
+  if (!currentSelectionOptions(editor) || !canClearNativeSelection(editor)) return;
+  closeSelectionEditor();
+  updateSelectionDraft(editor.field, false);
+}
+
+function updateSelectionDraft(field: ContractWidget, value: SelectionOption['value']) {
+  if (field.fieldType === 'selection') editedNativeSelections.add(field.fieldCode);
+  setEditableFieldValue(field, value);
 }
 
 function handleDateChange(field: ContractWidget, event: unknown) {
@@ -2143,22 +2232,16 @@ function combineDateTimeValue(dateValue: string, timeValue: string): string {
   return `${datePart} ${timePart}:00`;
 }
 
-function selectionOptions(field: ContractWidget): SelectOption[] {
-  const dictData = asDict(asDict(contract.value?.dataContract).dictData);
-  const dictKey = asText(field.dictKey, field.fieldCode);
-  return asList(dictData[dictKey]).map((item) => {
-    const row = asDict(item);
-    return {
-      value: row.value ?? row.key ?? row.id,
-      label: asText(row.label || row.name || row.display_name || row.value || row.key || row.id),
-    };
-  }).filter((item) => item.label);
+function selectionOptions(field: ContractWidget): readonly SelectionOption[] {
+  if (field.fieldType === 'selection') return nativeSelectionPolicies.value.get(field.fieldCode)?.options ?? [];
+  const dictData = asDict(dataContract.value.dictData);
+  const dictKey = fieldOptionKey(field);
+  return dictionarySelectionOptions(dictData[dictKey]);
 }
 
-function selectionIndex(field: ContractWidget, value: unknown): number {
-  const rawText = asText(Array.isArray(value) ? value[0] : value);
-  const index = selectionOptions(field).findIndex((item) => asText(item.value) === rawText);
-  return index >= 0 ? index : 0;
+function selectionButtonLabel(field: ContractWidget, value: unknown) {
+  return value === undefined || value === null || value === '' || (value === false && field.fieldType === 'selection')
+    ? '请选择' : formatFieldValue(field, value);
 }
 
 function fieldOptionKey(field: ContractWidget): string {
@@ -2181,7 +2264,16 @@ async function loadFieldOptions(field: ContractWidget) {
   const generation = contractGeneration;
   const key = fieldOptionKey(field);
   const domain = fieldOptionDomainParams(field, source.params);
-  const domainSnapshot = JSON.stringify(domain);
+  const readFingerprint = JSON.stringify([source.intent, source.params, domain]);
+  const readDraft = records.value[0];
+  const readBaseline = persistenceBaseline.value;
+  const optionSnapshot = asDict(dataContract.value.dictData)[key];
+  const ownsRead = selectionRequestOwner.begin(() => {
+    const liveRuntime = resolveRuntimeEndpoint();
+    return pageActive && generation === contractGeneration && records.value[0] === readDraft && persistenceBaseline.value === readBaseline
+      && liveRuntime?.endpoint === runtime.endpoint && liveRuntime.token === runtime.token
+      && asDict(dataContract.value.dictData)[key] === optionSnapshot && !runningActionId.value;
+  });
   remoteSelectionLoadingKey.value = key;
   try {
     const response = await requestIntent(runtime.endpoint, runtime.token, {
@@ -2194,13 +2286,15 @@ async function loadFieldOptions(field: ContractWidget) {
         ...contractTraceParams(contract.value),
       },
     });
-    if (generation !== contractGeneration) return;
+    if (!ownsRead()) return;
     const currentField = widgets.value.find((widget) => widget.widgetId === field.widgetId);
-    if (currentField && domainSnapshot === JSON.stringify(fieldOptionDomainParams(currentField, source.params))) {
-      mergeFieldOptions(field, asDict(response.data));
+    const liveSource = currentField && resolveFieldOptionDataSource(currentField);
+    if (currentField?.fieldCode === field.fieldCode && isRemoteSelectionField(currentField) && liveSource
+      && readFingerprint === JSON.stringify([liveSource.intent, liveSource.params, fieldOptionDomainParams(currentField, liveSource.params)])) {
+      mergeFieldOptions(currentField, asDict(response.data));
     }
   } catch (err) {
-    if (generation === contractGeneration) {
+    if (ownsRead()) {
       uni.showToast({ title: normalizeError(err, '选项加载失败').slice(0, 48), icon: 'none' });
     }
   } finally {
@@ -2212,13 +2306,11 @@ function mergeFieldOptions(field: ContractWidget, data: Dict) {
   const key = fieldOptionKey(field);
   const sourceRows = asDict(data.dictData)[key] ?? data.records ?? data.rows ?? data.items;
   if (!Array.isArray(sourceRows)) throw new Error('选项数据响应缺少选项列表');
-  const rows = sourceRows
-    .map((item) => asDict(item))
-    .map((row) => ({
-      value: row.value ?? row.key ?? row.id,
-      label: asText(row.label || row.display_name || row.name || row.value || row.key || row.id),
-    }))
-    .filter((row) => row.value !== undefined && row.label);
+  const rows = dictionarySelectionOptions(sourceRows);
+  if (!rows.length) {
+    uni.showToast({ title: '当前没有可选项', icon: 'none' });
+    return;
+  }
   if (!contract.value) return;
   const current = asDict(contract.value);
   const currentData = asDict(current.dataContract);
@@ -2248,10 +2340,11 @@ function fieldOptionDomainParams(field: ContractWidget, sourceParams: Dict): Dic
 function clearFieldOptionsByFieldCodes(fieldCodes: string[]) {
   if (!contract.value || !fieldCodes.length) return;
   const keys = widgets.value
-    .filter((field) => fieldCodes.includes(field.fieldCode) && !isRelationPickerField(field))
+    .filter((field) => fieldCodes.includes(field.fieldCode) && isDictionarySelectionField(field))
     .map((field) => fieldOptionKey(field))
     .filter((key, index, all) => key && all.indexOf(key) === index);
   if (!keys.length) return;
+  if (keys.includes(remoteSelectionLoadingKey.value)) selectionRequestOwner.invalidate();
   const current = asDict(contract.value);
   const currentData = asDict(current.dataContract);
   const dictData = { ...asDict(currentData.dictData) };
@@ -2361,7 +2454,8 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
     if (pendingFieldActions.get(key) === task) pendingFieldActions.delete(key);
     showActionResponseFeedback(response);
     if (normalizeRefreshMode(action.refreshMode) === 'full' || needsFullContractRefresh(actionRefreshTargets(action))) {
-      if (hasRelationDraftChanges() || hasRelationPickerDraftChanges()) pushWarningMessages(['请先保存当前关系字段和明细的修改，再刷新表单。']);
+      if (hasRelationDraftChanges() || hasRelationPickerDraftChanges()
+        || changedNativeSelectionFields(baseline, records.value[0]).length) pushWarningMessages(['请先保存当前字段和明细的修改，再刷新表单。']);
       else await loadContract();
     }
   } catch (err) {
@@ -2376,8 +2470,36 @@ function formOnchangeViewId() {
   return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined;
 }
 
+function collectNativeSelectionPolicies() {
+  const policies = new Map<string, NativeSelectionPolicy>();
+  for (const field of widgets.value.filter(item => item.fieldType === 'selection' && canEditSelectionField(item))) {
+    const previous = policies.get(field.fieldCode);
+    const options = field.nativeSelection;
+    const agrees = !previous || (previous.options && options && sameSelectionOptions(previous.options, options));
+    policies.set(field.fieldCode, { label: field.label, required: field.required || Boolean(previous?.required),
+      options: agrees ? options : null });
+  }
+  return policies;
+}
+
+function changedNativeSelectionFields(baseline: MobilePersistenceBaseline | null, draft: Dict | undefined) {
+  if (!baseline || !draft) return [];
+  return [...editedNativeSelections].filter(name => !equalRecordValue(baseline.row[name], draft[name]));
+}
+
 function formOnchangeValues(baseline: MobilePersistenceBaseline | null, record: Dict) {
   const values = { ...record };
+  const adapted = new Set<string>();
+  for (const field of widgets.value.filter(item => item.fieldType === 'selection')) {
+    const name = field.fieldCode;
+    if (adapted.has(name)) continue;
+    adapted.add(name);
+    const policy = nativeSelectionPolicies.value.get(name)
+      ?? { label: field.label, required: field.required, options: field.nativeSelection };
+    const value = nativeSelectionOnchangeValue(policy, record[name], baseline?.row[name]);
+    if (value === undefined) delete values[name];
+    else values[name] = value;
+  }
   for (const field of widgets.value.filter(isRelationPickerField)) {
     if (field.fieldType === 'many2one') {
       const id = readMany2oneIdentity(record[field.fieldCode]);
@@ -2586,7 +2708,7 @@ function invalidateCommand() {
 }
 
 async function selectAction(action: ContractAction) {
-  if (!pageActive || loading.value || dataLoading.value || runningActionId.value || relationPicker.value || action.disabled || !contract.value) return;
+  if (!pageActive || loading.value || dataLoading.value || runningActionId.value || relationPicker.value || selectionEditor.value || action.disabled || !contract.value) return;
   const runtime = resolveRuntimeEndpoint();
   if (!runtime) return;
   const { endpoint, token } = runtime;
@@ -2594,8 +2716,9 @@ async function selectAction(action: ContractAction) {
     await saveMobileRecord(action, endpoint, token);
     return;
   }
-  if (hasRelationDraftChanges() || hasRelationPickerDraftChanges() || persistenceRecovery.value) {
-    pushWarningMessages([persistenceRecovery.value || '请先保存当前关系字段和明细的修改，再执行其他动作。']);
+  if (hasRelationDraftChanges() || hasRelationPickerDraftChanges()
+    || changedNativeSelectionFields(persistenceBaseline.value, records.value[0]).length || persistenceRecovery.value) {
+    pushWarningMessages([persistenceRecovery.value || '请先保存当前字段和明细的修改，再执行其他动作。']);
     return;
   }
   if (action.intent === 'api.data') {
@@ -2701,7 +2824,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     if (!snapshot || !baseline || !draft || baseline.endpoint !== endpoint || baseline.credential !== token) {
       throw new Error('请在当前登录和业务范围内重新加载记录后保存。');
     }
-    if (pendingFieldActions.size || fieldActionTimer || relationEditor.value.visible || relationPicker.value || relationLoadingKey.value) {
+    if (pendingFieldActions.size || fieldActionTimer || relationEditor.value.visible || relationPicker.value || selectionEditor.value || relationLoadingKey.value) {
       throw new Error('请先完成字段联动或明细编辑，再保存。');
     }
     if (action.requiredParams.length) throw new Error('当前保存动作包含移动端尚未接入的参数声明。');
@@ -2719,7 +2842,11 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
       bindings, membership: relationMembership.value,
     });
     const memberFields = new Set([...editableRelationPickerFields.value.values()].filter(isMemberWidget).map(field => field.fieldCode));
-    const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields);
+    const selectionFields = nativeSelectionPolicies.value;
+    if (changedNativeSelectionFields(baseline, draft).some(name => !selectionFields.has(name))) {
+      throw new Error('已修改的选择字段当前不可写，请重新加载后核对。');
+    }
+    const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields, selectionFields);
     if (!params) {
       uni.showToast({ title: '当前记录没有需要保存的修改', icon: 'none' });
       return;
@@ -2778,6 +2905,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
         return;
       }
       const current = contract.value ?? snapshot;
+      editedNativeSelections.clear();
       records.value = [result.row];
       persistenceBaseline.value = { ...baseline, row: result.row, token: result.token,
         fields: baseline.fields.filter(name => Object.prototype.hasOwnProperty.call(result.row, name)) };
@@ -3183,6 +3311,8 @@ function formatFieldValue(field: ContractWidget, value: unknown): string {
     if (!id) return '-';
     return (Array.isArray(value) ? asText(value[1]) : '') || `#${id}`;
   }
+  if (field.fieldType === 'selection') return selectionOptionLabel(field.nativeSelection ?? [], value) ?? formatValue(value);
+  if (isDictionarySelectionField(field)) return selectionOptionLabel(selectionOptions(field), value) ?? formatValue(value);
   const dictLabel = resolveDictLabel(field, value);
   return dictLabel || formatValue(value);
 }
@@ -3229,6 +3359,9 @@ function leavePage() {
   clearRelationEditor();
   pickerRequestOwner.invalidate();
   relationPicker.value = null;
+  closeSelectionEditor();
+  editedNativeSelections.clear();
+  selectionRequestOwner.invalidate();
   openingRelationPicker.value = false;
   activeFieldFlush = null;
   clearScheduledFieldAction();

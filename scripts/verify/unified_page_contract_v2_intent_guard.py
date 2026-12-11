@@ -192,10 +192,15 @@ def main() -> int:
     for token in ("isDateField", "isDateTimeField", "mode=\"date\"", "mode=\"time\"", "handleDateChange", "handleDateTimeDateChange", "handleDateTimeTimeChange", "datePickerValue", "timePickerValue", "combineDateTimeValue", "field-row__datetime", "`${datePart} ${timePart}:00`"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must map v2 date/datetime controls token: {token}")
-    for token in ("isBooleanField", "isSelectionField", "handleBooleanChange", "handleSelectionChange", "setEditableFieldValue", "selectionOptions", "selectionIndex", "<switch", "<picker", "range-key=\"label\"", "dictData[dictKey]", "row.value ?? row.key ?? row.id"):
+    for token in ("isBooleanField", "isSelectionField", "setEditableFieldValue", "<switch", "<picker",
+                  "nativeSelection: nativeSelectionOptions(descriptor.selection)", "openSelectionEditor(field)",
+                  "sameSelectionOptions(editor.options, options)", "current?.find(option => option.value === value)",
+                  "selectionOptionLabel(field.nativeSelection ?? [], value)", "clearNativeSelection(selectionEditor)",
+                  "nativeSelectionOnchangeValue(policy, record[name], baseline?.row[name])",
+                  "changedNativeSelectionFields(baseline, draft).some(name => !selectionFields.has(name))"):
         if token not in mobile_source:
-            _fail(errors, f"mobile terminal renderer must map v2 compact field controls token: {token}")
-    for token in ("isRemoteSelectionField", "loadFieldOptions", "mergeFieldOptions", "clearFieldOptionsByFieldCodes", "type.includes('select') || type.includes('selection') || type.includes('radio')", "v-else-if=\"isRemoteSelectionField(field)\"", "@click=\"loadFieldOptions(field)\"", "mergeFieldOptions(field, asDict(response.data))"):
+            _fail(errors, f"mobile terminal renderer must wire native selection and compact controls to the contract: {token}")
+    for token in ("isRemoteSelectionField", "loadFieldOptions", "mergeFieldOptions", "clearFieldOptionsByFieldCodes", "type.includes('select') || type.includes('selection') || type.includes('radio')", "v-else-if=\"isRemoteSelectionField(field)\"", "@click=\"loadFieldOptions(field)\"", "mergeFieldOptions(currentField, asDict(response.data))"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must load v2 remote selection options token: {token}")
     for token in ("fieldOptionKey", "resolveFieldOptionDataSource", "loadFieldOptions", "mergeFieldOptions",
@@ -218,7 +223,7 @@ def main() -> int:
     if not 0 <= save_dispatch < api_data_refresh:
         _fail(errors, "mobile must route the formal record.save action before generic api.data refresh")
     for token in ("semantics: asDict(row.actionSemantics)", "recordPersistenceReadParams(plan.params, runtimePolicy)",
-                  "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields)",
+                  "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields, selectionFields)",
                   "const relationCommands = buildRelationWriteCommands(",
                   "retireWrittenRelationDrafts(bindings, relationFields)",
                   "await refreshWrittenRelations(relationCommands",
