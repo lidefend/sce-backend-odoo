@@ -42,7 +42,7 @@ or industry-owned business rules.
 | Activity runtime query normalization | The `normalizeActivityRuntimeRouteQuery` helper projects the committed route into restorable list state. | Pure helper in `activityRuntimeQuery.ts`, shared by tab state and durable session storage. |
 | Activity route restoration | The `mergeActivityRuntimeRouteQuery` helper overlays stored list-state keys when reopening an activity. | Shares normalization with persistence and preserves the activity's base route identity. |
 | Activity route key builder | `buildActionActivityRouteKey` builds the action/menu activity runtime key from route params and query values. | Pure helper in `actionViewRouteRuntime.ts`; page remains responsible for reading route state. |
-| Button status projection | `applyActionViewV2ButtonStatus` maps v2 button status contracts onto action presentation buttons. | Pure helper in `actionViewContractActionRuntime.ts`; page remains responsible for collecting the current contract status map. |
+| Button status projection | `applyActionViewV2ButtonStatus` maps V2 button status onto action presentation buttons and requires a unique executable status for a native command. | Pure helper in `actionViewContractActionRuntime.ts`; page remains responsible for collecting the current contract status map. |
 | Business category create query | `buildBusinessCategoryCreateNavQuery` maps create-picker category metadata into navigation query defaults. | Pure helper in `navigationContext.ts`; page remains responsible for `resolveCarryQuery` and router navigation. |
 
 ## Current Side-Effect Boundaries

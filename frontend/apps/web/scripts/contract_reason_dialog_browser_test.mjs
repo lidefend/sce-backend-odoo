@@ -5,7 +5,7 @@ import { build } from 'esbuild';
 import { compileScript, parse } from 'vue/compiler-sfc';
 
 const root = process.cwd();
-const dialogFile = `${root}/frontend/apps/web/src/pages/contractForm/ContractReasonDialog.vue`;
+const dialogFile = `${root}/frontend/apps/web/src/components/business/ContractReasonDialog.vue`;
 const planFile = `${root}/frontend/apps/web/src/pages/contractForm/actionExecutionPlan.ts`;
 
 const output = await build({

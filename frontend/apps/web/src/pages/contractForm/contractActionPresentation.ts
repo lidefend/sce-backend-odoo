@@ -3,12 +3,11 @@ import type { ContractV2ButtonStatus } from '../../app/contracts/v2/types';
 import { routeAuthorityContextAllowed, type RouteAuthorityEntry } from '../../app/routeAuthority';
 import { detectObjectMethodFromActionKey, normalizeActionKind, parseMaybeJsonRecord, toPositiveInt } from '../../app/contractRuntime';
 import { projectionRefreshPolicyForMode } from '../../app/projectionRefreshRuntime';
+import { readActionPromptDeclaration } from '../../app/contract/actionPrompt';
 import { normalizeSceneActionProtocol } from '../../app/sceneActionProtocol';
 import { declaredActionAuthorityDenial } from '../../app/contracts/v2/actionRuleAuthority';
 import {
   normalizeActionLabel,
-  normalizeActionSafety,
-  normalizeRequiredParams,
   resolveV2ButtonStatus,
 } from './actionContract';
 import type { ContractAction } from './types';
@@ -168,8 +167,8 @@ export function buildContractFormActions(params: {
           : Array.isArray(row.visible_profiles)
             ? row.visible_profiles
           : ['create', 'edit', 'readonly'],
-        required_params: row.required_params,
-        requires_reason: row.requires_reason,
+        required_params: row.required_params ?? row.requiredParams,
+        requires_reason: row.requires_reason ?? row.requiresReason,
         presentation: row.presentation,
         warning_message: parseMaybeJsonRecord(row.presentation).warning_message,
         action_safety: row.actionSafety ?? row.action_safety,
@@ -251,9 +250,7 @@ export function buildContractFormActions(params: {
     const visibleProfiles = (Array.isArray(row.visible_profiles) ? row.visible_profiles : ['create', 'edit'])
       .map((item) => String(item || '').trim().toLowerCase())
       .filter((item): item is 'create' | 'edit' | 'readonly' => ['create', 'edit', 'readonly'].includes(item));
-    const requiredParams = normalizeRequiredParams(row.required_params);
-    const reasonInput = parseMaybeJsonRecord(presentation.reason_input || presentation.reasonInput);
-    const presentationRequiresReason = presentation.requires_reason === true || presentation.requiresReason === true;
+    const prompts = readActionPromptDeclaration(row);
     const presentationTier = String(presentation.tier || '').trim().toLowerCase();
     const presentationSemantic = String(presentation.semantic || '').trim();
     if (row.visible === false || row.invisible === true) continue;
@@ -382,19 +379,11 @@ export function buildContractFormActions(params: {
       sourceWidgetId,
       clientMode: String(targetRaw.mode || targetRaw.client_mode || row.clientMode || row.client_mode || '').trim(),
       visibleProfiles,
-      requiredParams,
-      requiresReason: row.requires_reason === true || requiredParams.includes('reason') || presentationRequiresReason,
-      reasonPresentation: {
-        title: String(reasonInput.title || '').trim(),
-        label: String(reasonInput.label || '').trim(),
-        help: String(reasonInput.help || '').trim(),
-        submitLabel: String(reasonInput.submit_label || reasonInput.submitLabel || '').trim(),
-        cancelLabel: String(reasonInput.cancel_label || reasonInput.cancelLabel || '').trim(),
-      },
+      ...prompts,
+      requiredParams: prompts.requiredParams ?? [],
+      requiresReason: prompts.requiresReason === true || prompts.requiredParams?.includes('reason') === true,
       presentationTier,
       destructive: presentation.semantic === 'destructive',
-      requiresConfirmation: presentation.requires_confirmation === true,
-      actionSafety: normalizeActionSafety(row.action_safety),
       mutation: protocol?.mutation,
       refreshPolicy: protocol?.refresh_policy,
     });

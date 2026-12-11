@@ -1,4 +1,3 @@
-import { contractGapError } from '../../app/contract/contractGap';
 import type { ContractV2ButtonStatus } from '../../app/contracts/v2';
 import { parseMaybeJsonRecord } from '../../app/contractRuntime';
 import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
@@ -9,52 +8,7 @@ import {
 } from '../../app/navigationContext';
 import type { ContractAction, ContractFieldGovernanceAction, ContractPromptField } from './types';
 
-export function normalizeActionSafety(value: unknown): ContractAction['actionSafety'] | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const row = value as Record<string, unknown>;
-  const classificationRaw = String(row.classification || '').trim().toLowerCase();
-  const classification = classificationRaw === 'danger' ? 'danger' : classificationRaw === 'safe' ? 'safe' : '';
-  if (!classification) return undefined;
-  return {
-    classification,
-    requiresConfirm: row.requiresConfirm === true || row.requires_confirm === true,
-    confirmMessage: String(row.confirmMessage || row.confirm_message || '').trim(),
-    reasonCode: String(row.reasonCode || row.reason_code || '').trim(),
-  };
-}
-
-export function contractActionConfirmationPrompt(action: ContractAction): {
-  actionLabel: string;
-  message: string;
-} | null {
-  const advisory = String(action.hint || '').trim();
-  if (action.requiresConfirmation && !advisory) throw contractGapError({
-    kind: 'contract_defect', missing: 'action.presentation.warning_message',
-    requiredDeclarationLayer: 'P0/P1: action confirmation declaration',
-  }, 'Action confirmation requires a declared non-empty message');
-  const safety = action.actionSafety;
-  if (safety?.classification === 'danger' && safety.requiresConfirm) {
-    return {
-      actionLabel: String(action.label || '操作'),
-      message: [...new Set([
-        safety.confirmMessage || action.hint || '该操作执行后将立即生效，请确认是否继续。',
-        ...(action.requiresConfirmation ? [advisory] : []),
-      ])].join('\n'),
-    };
-  }
-  if (!action.requiresConfirmation) return null;
-  return {
-    actionLabel: String(action.label || '操作'),
-    message: advisory,
-  };
-}
-
-export function normalizeRequiredParams(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => String(item || '').trim())
-    .filter(Boolean);
-}
+export { contractActionConfirmationPrompt, normalizeActionSafety, normalizeRequiredParams } from '../../app/contract/actionPrompt';
 
 export function normalizeActionLabel(raw: unknown, fallback = ''): string {
   const text = String(raw ?? '').trim();

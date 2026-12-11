@@ -2807,6 +2807,12 @@ function decodeActionRule(
   const modifiers = optionalRecord(raw, 'modifiers', path, issues);
   const presentation = optionalRecord(raw, 'presentation', path, issues);
   const actionSafety = optionalRecord(raw, 'actionSafety', path, issues);
+  const requiredParamKeys = ['required_params', 'requiredParams'].filter(key => Object.prototype.hasOwnProperty.call(raw, key));
+  const requiredParams = [...new Set(requiredParamKeys.flatMap(key =>
+    decodeUniqueStringArray(raw[key], `${path}.${key}`, issues),
+  ))];
+  const requiresReason = optionalBooleanField(raw, 'requires_reason', path, issues);
+  const requiresReasonAlias = optionalBooleanField(raw, 'requiresReason', path, issues);
   const submitPolicy = optionalRecord(raw, 'submitPolicy', path, issues);
   const tracePolicy = optionalRecord(raw, 'tracePolicy', path, issues);
   const sourceTrace = optionalRecordArray(raw, 'sourceTrace', path, issues);
@@ -2873,6 +2879,9 @@ function decodeActionRule(
     ...(visibleProfiles !== undefined ? { visibleProfiles } : {}),
     ...(presentation && Object.keys(presentation).length ? { presentation } : {}),
     ...(actionSafety && Object.keys(actionSafety).length ? { actionSafety } : {}),
+    ...(requiredParamKeys.length ? { required_params: requiredParams } : {}),
+    ...(requiresReason !== undefined || requiresReasonAlias !== undefined
+      ? { requires_reason: requiresReason === true || requiresReasonAlias === true } : {}),
     ...(submitPolicy && Object.keys(submitPolicy).length ? { submitPolicy } : {}),
     ...(tracePolicy && Object.keys(tracePolicy).length ? { tracePolicy } : {}),
     ...(sourceTrace?.length ? { sourceTrace } : {}),

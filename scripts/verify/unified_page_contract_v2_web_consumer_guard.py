@@ -110,7 +110,8 @@ def main() -> int:
         "export function resolveActionViewV2ButtonStatus",
         "export function applyActionViewV2ButtonStatus",
         "status?.visible === false",
-        "disabled_by_status_contract",
+        "resolveNativeButtonStatus(action, statusById)",
+        "status?.reasonMessage",
     ))
     require_tokens(errors, load_request_source, "web v2 load request", (
         "resolveContractV2PrimaryDataSource(options.contract",

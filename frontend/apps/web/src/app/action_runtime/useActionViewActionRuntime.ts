@@ -1,6 +1,8 @@
 import type { Ref } from 'vue';
-import type { PageBlockActionFeedback } from '@sc/schema';
+import type { ExecuteButtonRequest, PageBlockActionFeedback } from '@sc/schema';
 import { contractGapError } from '../contract/contractGap';
+import { collectActionParams, contractActionConfirmationPrompt, type ActionPromptDeclaration, type ReasonPresentation } from '../contract/actionPrompt';
+import type { buildContractActionButtonRequest } from '../runtime/actionViewContractActionRuntime';
 import { actionFeedbackFor } from '../contract/actionFeedback';
 import { beginBooleanActivity } from '../contextEpoch';
 import type { ProjectionRefreshContext } from '../projectionRefreshRuntime';
@@ -23,7 +25,7 @@ type MutationPayload = {
   [key: string]: unknown;
 };
 
-type ContractActionButtonLike = {
+type ContractActionButtonLike = ActionPromptDeclaration & {
   key: string;
   label?: string;
   enabled?: boolean;
@@ -34,6 +36,9 @@ type ContractActionButtonLike = {
   sourceWidgetId?: string;
   sourceChannel?: string;
   executionScope?: string;
+  nativeButton?: boolean;
+  serverActionId?: number;
+  serverActionXmlId?: string;
   url?: string;
   target?: string;
   entryTarget?: Dict;
@@ -52,20 +57,7 @@ type SceneMutationInput = {
   recordId?: number | null;
   model?: string;
   context?: Dict;
-};
-
-type ExecuteButtonInput = {
-  model: string;
-  res_id: number | number[];
-  button: {
-    name: string;
-    type: string;
-    action_id?: string;
-    backend_identity?: string;
-    source_widget_id?: string;
-    execution_scope?: string;
-  };
-  context?: Dict;
+  params?: Dict;
 };
 
 type ContractActionResponseNavigation = {
@@ -104,20 +96,11 @@ type UseActionViewActionRuntimeOptions = {
   resolveMissingModelMessage: (text: (key: string, fallback: string) => string) => string;
   executeProjectionRefresh: (options: ProjectionRefreshContext) => Promise<unknown>;
   executeSceneMutation: (options: SceneMutationInput) => Promise<unknown>;
-  executeButton: (payload: ExecuteButtonInput) => Promise<unknown>;
-  buildButtonRequest: (input: {
-    model: string;
-    recordId: number | number[];
-    executionScope?: string;
-    methodName?: string;
-    actionKey: string;
-    contractActionId?: string;
-    backendIdentity?: string;
-    sourceWidgetId?: string;
-    sourceChannel?: string;
-    kind: string;
-    context?: Dict;
-  }) => ExecuteButtonInput;
+  executeButton: (payload: ExecuteButtonRequest) => Promise<unknown>;
+  buildButtonRequest: typeof buildContractActionButtonRequest;
+  isActionCurrent?: (action: ContractActionButtonLike) => boolean;
+  requestConfirmation?: (prompt: { actionLabel: string; message: string }) => Promise<boolean>;
+  requestReason?: (prompt: ReasonPresentation) => Promise<string | null>;
   resolveResponseNavigation: (response: unknown) => ContractActionResponseNavigation;
   shouldNavigate: (input: ContractActionResponseNavigation) => boolean;
 };
@@ -166,11 +149,44 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
 
   async function runContractAction(action: ContractActionButtonLike) {
     if (action.enabled === false || options.batchBusy.value) return;
-    const ownsOperation = options.captureOperation();
+    const ownsView = options.captureOperation();
+    const ownsOperation = () => ownsView() && options.isActionCurrent?.(action) !== false;
     if (!ownsOperation()) return;
+    const releaseBusy = beginBooleanActivity(options.batchBusy);
+    try {
+      let actionParams: Dict = {};
+      if (action.requiresConfirmation || action.actionSafety?.requiresConfirm || action.requiresReason || action.requiredParams?.length) {
+        try {
+          const confirmation = contractActionConfirmationPrompt(action);
+          if (confirmation && !await options.requestConfirmation?.(confirmation)) return;
+          if (!ownsOperation()) return;
+          const supplied = await collectActionParams(action, (failure) => {
+            if (!ownsOperation()) return;
+            options.batchMessage.value = failure === 'unsupported_params'
+              ? '当前动作包含未支持的必填参数'
+              : failure === 'missing_contract' ? '当前动作缺少原因输入声明' : '请填写操作原因';
+          }, options.requestReason);
+          if (supplied === null || !ownsOperation()) return;
+          actionParams = supplied;
+        } catch (error) {
+          if (ownsOperation()) options.batchMessage.value = error instanceof Error ? error.message : '当前动作缺少确认声明';
+          return;
+        }
+      }
+      await executeCurrentAction(action, actionParams, ownsOperation);
+    } finally {
+      releaseBusy();
+    }
+  }
+
+  async function executeCurrentAction(action: ContractActionButtonLike, actionParams: Dict, ownsOperation: () => boolean) {
     const kind = String(action.kind || '').trim();
     const selection = action.selection || 'none';
     if (kind === 'open') {
+      if (Object.keys(actionParams).length) {
+        options.batchMessage.value = '页面导航无法接收动作参数';
+        return;
+      }
       const openNavigation = options.resolveOpenNavigation({
         actionId: action.actionId,
         url: action.url,
@@ -202,41 +218,37 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
         return;
       }
 
-      const releaseBusy = beginBooleanActivity(options.batchBusy);
-      try {
-        let successCount = 0;
-        let failureCount = 0;
-        const runIds = options.resolveRunIds(execIds);
-        for (const id of runIds) {
-          try {
-            await options.executeSceneMutation({
-              mutation: action.mutation,
-              actionKey: action.key,
-              recordId: id > 0 ? id : null,
-              model: action.model,
-              context: buildMutationContext(action, id),
-            });
-            if (!ownsOperation()) return;
-            ({ successCount, failureCount } = options.resolveCounters({
-              successCount,
-              failureCount,
-              ok: true,
-            }));
-          } catch {
-            if (!ownsOperation()) return;
-            ({ successCount, failureCount } = options.resolveCounters({
-              successCount,
-              failureCount,
-              ok: false,
-            }));
-          }
+      let successCount = 0;
+      let failureCount = 0;
+      const runIds = options.resolveRunIds(execIds);
+      for (const id of runIds) {
+        try {
+          await options.executeSceneMutation({
+            mutation: action.mutation,
+            actionKey: action.key,
+            recordId: id > 0 ? id : null,
+            model: action.model,
+            context: buildMutationContext(action, id),
+            params: actionParams,
+          });
+          if (!ownsOperation()) return;
+          ({ successCount, failureCount } = options.resolveCounters({
+            successCount,
+            failureCount,
+            ok: true,
+          }));
+        } catch {
+          if (!ownsOperation()) return;
+          ({ successCount, failureCount } = options.resolveCounters({
+            successCount,
+            failureCount,
+            ok: false,
+          }));
         }
-        options.batchMessage.value = options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
-        if (successCount > 0) {
-          await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy);
-        }
-      } finally {
-        releaseBusy();
+      }
+      options.batchMessage.value = options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
+      if (successCount > 0) {
+        await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy);
       }
       return;
     }
@@ -257,68 +269,68 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     }
     const contextRecordId = options.resolveActionContextRecordId();
     const execIds = options.resolveExecIds({ selectedIds: ids, contextRecordId });
-    if (!execIds.length) {
+    const allowsEmptyContext = action.executionScope === 'context' && (kind === 'server' || kind === 'server_action');
+    if (!execIds.length && !allowsEmptyContext) {
       options.batchMessage.value = options.resolveRequiresRecordContextMessage(options.pageText);
       return;
     }
 
-    const releaseBusy = beginBooleanActivity(options.batchBusy);
-    try {
-      let successCount = 0;
-      let failureCount = 0;
-      let terminalFeedback: PageBlockActionFeedback | undefined;
-      if (
-        selection === 'multi'
-        && action.executionScope !== 'record'
-        && action.executionScope !== 'recordset'
-      ) {
-        throw contractGapError({ kind: 'contract_defect', missing: 'action.executionScope', requiredDeclarationLayer: 'P0: native collection action execution' }, 'Collection action execution scope is not declared');
-      }
-      const requests = action.executionScope === 'recordset' ? [execIds] : execIds;
-      for (const id of requests) {
-        try {
-          const response = await options.executeButton(options.buildButtonRequest({
-            model: action.model,
-            recordId: id,
-            executionScope: action.executionScope,
-            methodName: action.methodName,
-            actionKey: action.key,
-            contractActionId: action.contractActionId,
-            backendIdentity: action.backendIdentity,
-            sourceWidgetId: action.sourceWidgetId,
-            sourceChannel: action.sourceChannel,
-            kind,
-            context: action.context,
-          }));
-          if (!ownsOperation()) return;
-          const feedback = actionFeedbackFor(response, action.contractActionId);
-          terminalFeedback = feedback || terminalFeedback;
-          const ok = !feedback || feedback.status === 'success';
-          if (ok) {
-            const navigation = options.resolveResponseNavigation(response);
-            if (options.shouldNavigate(navigation)) {
-              await options.routerPush(options.buildRouteTarget(navigation));
-              return;
-            }
+    let successCount = 0;
+    let failureCount = 0;
+    let terminalFeedback: PageBlockActionFeedback | undefined;
+    if (
+      selection === 'multi'
+      && action.executionScope !== 'record'
+      && action.executionScope !== 'recordset'
+    ) {
+      throw contractGapError({ kind: 'contract_defect', missing: 'action.executionScope', requiredDeclarationLayer: 'P0: native collection action execution' }, 'Collection action execution scope is not declared');
+    }
+    const requests = action.executionScope === 'recordset' || !execIds.length ? [execIds] : execIds;
+    for (const id of requests) {
+      try {
+        const response = await options.executeButton(options.buildButtonRequest({
+          model: action.model,
+          recordId: id,
+          executionScope: action.executionScope,
+          methodName: action.methodName,
+          actionKey: action.key,
+          nativeButton: action.nativeButton,
+          contractActionId: action.contractActionId,
+          backendIdentity: action.backendIdentity,
+          sourceWidgetId: action.sourceWidgetId,
+          sourceChannel: action.sourceChannel,
+          kind,
+          context: action.context,
+          actionParams,
+          serverActionId: action.serverActionId,
+          serverActionXmlId: action.serverActionXmlId,
+        }));
+        if (!ownsOperation()) return;
+        const feedback = actionFeedbackFor(response, action.contractActionId);
+        terminalFeedback = feedback || terminalFeedback;
+        const ok = !feedback || feedback.status === 'success';
+        if (ok) {
+          const navigation = options.resolveResponseNavigation(response);
+          if (options.shouldNavigate(navigation)) {
+            await options.routerPush(options.buildRouteTarget(navigation));
+            return;
           }
-          ({ successCount, failureCount } = options.resolveCounters({ successCount, failureCount, ok }));
-        } catch (error) {
-          if (!ownsOperation()) return;
-          terminalFeedback = actionFeedbackFor(error, action.contractActionId) || terminalFeedback;
-          ({ successCount, failureCount } = options.resolveCounters({
-            successCount,
-            failureCount,
-            ok: false,
-          }));
         }
+        ({ successCount, failureCount } = options.resolveCounters({ successCount, failureCount, ok }));
+      } catch (error) {
+        if (!ownsOperation()) return;
+        terminalFeedback = actionFeedbackFor(error, action.contractActionId) || terminalFeedback;
+        ({ successCount, failureCount } = options.resolveCounters({
+          successCount,
+          failureCount,
+          ok: false,
+        }));
       }
-      options.batchMessage.value = terminalFeedback?.message
-        || options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
-      if (successCount > 0) {
-        await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy);
-      }
-    } finally {
-      releaseBusy();
+    }
+    options.batchMessage.value = terminalFeedback?.message
+      || options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
+    if (successCount > 0) {
+      await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy);
     }
   }
 

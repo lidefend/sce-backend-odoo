@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "fb3de88e5c3e9a93db5df5b460392fb6e2fd0534b31cbbc2b63c7b41079b5340",
-  "generatorDigest": "6f2552830ccc8bd9da180f1c5772bfa47ff984cd6de1c0342c46b77773a4f94b",
-  "ownershipDigest": "d4755a5ca6184a2df28bd98d19c144c114151a945b7e9ea5fd0a153fa1ba97af",
-  "inputDigest": "23cd5d75fff071a2d614712228bce0791b42b1fed351abac95a020d0ea009e3f",
+  "sourceIdentity": "f67c53dc31478cd1de40d667ae850f70fd36843cc5288047b3a9de40354698cf",
+  "generatorDigest": "23fd4115ff0e302b508dbdd5d3a3374511ea5e5818345fdd0e0d751799f8ceb1",
+  "ownershipDigest": "d3bd0f2dac5c200374e131f9a5913f7c376257d3ff78ada4f3b62c8468ad080f",
+  "inputDigest": "aca5ecc4a3b7261d14f4dd11ab365f06e95067dff89872e25d63ed83b9bc1c74",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -256,6 +256,19 @@
       "rawControls": {},
       "governedStatePrimitives": [],
       "targetBatch": "p0-dataset-editor-analysis-ownership-v1"
+    },
+    {
+      "source": "frontend/apps/web/src/components/business/ContractReasonDialog.vue",
+      "formalProductLayer": "P0",
+      "status": "governed_composite",
+      "reason": "formal ownership and parsed SFC component bindings are present",
+      "stateTypes": [
+        "disabled",
+        "focus"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [],
+      "targetBatch": "p0-residual-shared-scene-form-state-completion-v1"
     },
     {
       "source": "frontend/apps/web/src/components/business/IntentConfirmationDialog.vue",
@@ -2115,19 +2128,6 @@
       "rawControls": {},
       "governedStatePrimitives": [],
       "targetBatch": "p0-form-relation-workflow-completion-v1"
-    },
-    {
-      "source": "frontend/apps/web/src/pages/contractForm/ContractReasonDialog.vue",
-      "formalProductLayer": "P0",
-      "status": "governed_composite",
-      "reason": "formal ownership and parsed SFC component bindings are present",
-      "stateTypes": [
-        "disabled",
-        "focus"
-      ],
-      "rawControls": {},
-      "governedStatePrimitives": [],
-      "targetBatch": "p0-residual-shared-scene-form-state-completion-v1"
     },
     {
       "source": "frontend/apps/web/src/pages/contractForm/CurrentFormFieldSettingsPanel.vue",

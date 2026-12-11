@@ -242,7 +242,7 @@
           variant="secondary" size="small" type="button"
           :disabled="isContractActionDisabled({ enabled: btn.enabled })"
           :title="btn.hint"
-          @click="runContractAction(btn)"
+          @click="runPresentedContractAction(btn.key)"
         >
           {{ btn.label }}
         </ScButton>
@@ -272,7 +272,7 @@
               variant="secondary" size="small" type="button"
               :disabled="isContractActionDisabled({ enabled: btn.enabled })"
               :title="btn.hint"
-              @click="runContractAction(btn)"
+              @click="runPresentedContractAction(btn.key)"
             >
               {{ btn.label }}
             </ScButton>
@@ -415,7 +415,7 @@
           type="button"
           :disabled="isUiBusy || !action.enabled"
           :title="action.hint || undefined"
-          @click="runContractAction(action)"
+          @click="runPresentedContractAction(action.key)"
         >{{ action.label }}</ScButton>
         <ScButton
           v-for="action in collectionActions"
@@ -591,6 +591,7 @@
     </ActionSurfaceRendererHost>
     </component>
     <IntentConfirmationDialog ref="batchConfirmationRef" />
+    <ContractReasonDialog ref="contractReasonDialogRef" />
     <NativeImportWizard ref="importWizardRef" />
   </ScPage>
 </template>
@@ -616,6 +617,7 @@ import ScCard from '../components/design-system/ScCard.vue';
 import ScIcon from '../components/design-system/ScIcon.vue';
 import ScPage from '../components/design-system/ScPage.vue';
 import IntentConfirmationDialog from '../components/business/IntentConfirmationDialog.vue';
+import ContractReasonDialog from '../components/business/ContractReasonDialog.vue';
 import NativeImportWizard from '../components/business/NativeImportWizard.vue';
 import ProductPageHeader from '../components/product-page-header/ProductPageHeader.vue';
 import CollectionPattern from '../components/product-page-patterns/CollectionPattern.vue';
@@ -668,7 +670,7 @@ import { detectObjectMethodFromActionKey, normalizeActionKind, toPositiveInt } f
 import { grantButtonNavigationAuthority } from '../app/buttonNavigationAuthority';
 import { findActionMeta, findMenuNode } from '../app/menu';
 import { getSceneByKey, type Scene, type SceneListProfile } from '../app/resolvers/sceneRegistry';
-import { normalizeSceneActionProtocol, type MutationContract, type ProjectionRefreshPolicy } from '../app/sceneActionProtocol';
+import { normalizeSceneActionProtocol } from '../app/sceneActionProtocol';
 import { executeProjectionRefresh } from '../app/projectionRefreshRuntime';
 import { executeSceneMutation } from '../app/sceneMutationRuntime';
 import { useActionViewActionRuntime } from '../app/action_runtime/useActionViewActionRuntime';
@@ -1084,6 +1086,7 @@ const headerActions = computed(() => pageGlobalActions.value);
 const advancedFields = ref<string[]>([]);
 const batchBusy = ref(false);
 const batchConfirmationRef = ref<InstanceType<typeof IntentConfirmationDialog> | null>(null);
+const contractReasonDialogRef = ref<InstanceType<typeof ContractReasonDialog> | null>(null);
 const importWizardRef = ref<InstanceType<typeof NativeImportWizard> | null>(null);
 const {
   isUiBusy,
@@ -1124,30 +1127,6 @@ type ContractViewBlock = {
   order?: string;
 };
 type ActionViewRuntimeContract = ContractV2NormalizedStore;
-type ContractActionSelection = 'none' | 'single' | 'multi';
-type ContractActionButton = {
-  key: string;
-  label: string;
-  kind: string;
-  level: string;
-  actionId: number | null;
-  contractActionId?: string;
-  backendIdentity?: string;
-  sourceWidgetId?: string;
-  sourceChannel?: string;
-  methodName: string;
-  model: string;
-  target: string;
-  url: string;
-  selection: ContractActionSelection;
-  visibleProfiles: string[];
-  context: Record<string, unknown>;
-  domainRaw: string;
-  enabled: boolean;
-  hint: string;
-  mutation?: MutationContract;
-  refreshPolicy?: ProjectionRefreshPolicy;
-};
 type ContractActionGroupRaw = {
   key?: string;
   label?: string;
@@ -1758,6 +1737,7 @@ const {
 const {
   resolveContractActionPresentation,
 } = useActionViewActionGroupingRuntime();
+const contractButtonStatusById = computed(() => collectContractV2ButtonStatusById(actionContract.value));
 const {
   contractActionButtons,
   collectionToolbarActions,
@@ -1766,8 +1746,8 @@ const {
 } = useActionViewActionPresentationRuntime({
   actionContract,
   toContractActionButton: (row, dedup) => applyActionViewV2ButtonStatus(
-    toContractActionButton(row, dedup) as ContractActionButton | null,
-    collectContractV2ButtonStatusById(actionContract.value),
+    toContractActionButton(row, dedup),
+    contractButtonStatusById.value,
   ),
   resolveContractActionPresentation,
   pageText,
@@ -2084,6 +2064,7 @@ watch([() => route.fullPath, collectionOperationOwner], () => {
   collectionQueryGeneration += 1;
   batchMessage.value = '';
   batchConfirmationRef.value?.cancel();
+  contractReasonDialogRef.value?.dismiss();
   importWizardRef.value?.dismiss();
 }, { flush: 'sync' });
 
@@ -2227,7 +2208,15 @@ const {
   },
 });
 
+function runPresentedContractAction(key: string) {
+  const currentAction = contractActionButtons.value.find(action => action.key === key);
+  if (currentAction) void runContractAction(currentAction);
+}
+
 const { runContractAction } = useActionViewActionRuntime({
+  isActionCurrent: (action) => contractActionButtons.value.some(current => current === action),
+  requestConfirmation: (prompt) => batchConfirmationRef.value?.confirm(prompt) ?? Promise.resolve(false),
+  requestReason: (prompt) => contractReasonDialogRef.value?.request(prompt) ?? Promise.resolve(null),
   selectedIds,
   batchBusy,
   batchMessage,
@@ -3131,7 +3120,7 @@ const {
   clearSelection,
   captureOperation: captureCollectionQueryOperation,
   reload: requestLoadPage,
-  runDeclaredAction: (action) => { void runContractAction(action); },
+  runDeclaredAction: (action) => runPresentedContractAction(action.key),
 });
 
 const {

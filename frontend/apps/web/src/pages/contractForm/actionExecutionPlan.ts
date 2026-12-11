@@ -43,26 +43,7 @@ export type FormActionExecutionPlan =
   }
   | { kind: 'unsupported' };
 
-export async function collectActionParams(
-  action: ContractAction,
-  onFailure: (reason: 'missing_reason' | 'missing_contract') => void,
-  requestReason?: (presentation: NonNullable<ContractAction['reasonPresentation']>) => Promise<string | null>,
-): Promise<Record<string, unknown> | null> {
-  const required = new Set((action.requiredParams || []).map((item) => item.toLowerCase()));
-  if (!action.requiresReason && !required.has('reason')) return {};
-  const presentation = action.reasonPresentation;
-  if (!requestReason || !presentation || !presentation.title || !presentation.label || !presentation.help
-    || !presentation.submitLabel || !presentation.cancelLabel) {
-    onFailure('missing_contract');
-    return null;
-  }
-  const requestedReason = await requestReason(presentation);
-  if (requestedReason === null) return null;
-  const reason = String(requestedReason).trim();
-  if (reason) return { reason };
-  onFailure('missing_reason');
-  return null;
-}
+export { collectActionParams } from '../../app/contract/actionPrompt';
 
 export function buildFormActionExecutionPlan(params: {
   action: ContractAction;

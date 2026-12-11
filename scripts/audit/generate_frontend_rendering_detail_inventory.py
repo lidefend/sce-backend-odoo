@@ -289,7 +289,7 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/pages/contractForm/ActionReasonTrigger.vue": {
             "span": {"attrs": {"data-semantic-component": "ActionReasonTrigger", ":data-state": "reason ? 'disabled' : 'ready'"}},
         },
-        "frontend/apps/web/src/pages/contractForm/ContractReasonDialog.vue": {
+        "frontend/apps/web/src/components/business/ContractReasonDialog.vue": {
             "scdialog": {"attrs": {"data-contract-reason-dialog": "true", "data-dialog-purpose": "action-reason"}},
             "scformfield": {"minimum": 1},
             "sctextarea": {"minimum": 1},

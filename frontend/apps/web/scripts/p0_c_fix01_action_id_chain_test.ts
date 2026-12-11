@@ -8,6 +8,7 @@ import { normalizeV2ActionRows } from '../src/app/action_runtime/useActionViewAc
 import { useActionViewContractActionButtonRuntime } from '../src/app/action_runtime/useActionViewContractActionButtonRuntime';
 import { useActionViewActionRuntime } from '../src/app/action_runtime/useActionViewActionRuntime';
 import { buildContractActionButtonRequest } from '../src/app/runtime/actionViewContractActionRuntime';
+import { decodeContractV2ActionRule } from '../src/app/contracts/v2/schema';
 import type { ContractV2NormalizedStore } from '../src/app/contracts/v2/types';
 
 const fixturePath = path.resolve(
@@ -93,6 +94,18 @@ const toolbarRow = rows.find((row) => row.key === 'button_immediate_install');
 assert.ok(toolbarRow);
 assert.equal(toolbarRow.selection, 'multi');
 assert.equal(toolbarRow.unified_page_contract_v2_source_channel, 'native_tree_toolbar_action');
+const decodedPromptRule = decodeContractV2ActionRule({
+  ...treeToolbarRule,
+  requiredParams: ['reason'],
+  required_params: ['record_note'],
+  requiresReason: true,
+});
+assert.deepEqual(decodedPromptRule.required_params, ['record_note', 'reason']);
+assert.equal(decodedPromptRule.requires_reason, true);
+assert.throws(() => decodeContractV2ActionRule({ ...treeToolbarRule, requiredParams: 'reason' }));
+const decodedStore = structuredClone(store);
+decodedStore.snapshot.actionContract.actionRuleList = [decodedPromptRule];
+assert.deepEqual(normalizeV2ActionRows(decodedStore)[0].required_params, ['record_note', 'reason']);
 const selectedIds = ref([7]);
 const buttonRuntime = useActionViewContractActionButtonRuntime({
   selectedIds,

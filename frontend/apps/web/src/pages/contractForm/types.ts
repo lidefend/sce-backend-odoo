@@ -1,3 +1,4 @@
+import type { ActionSafetyDeclaration, ReasonPresentation } from '../../app/contract/actionPrompt';
 import type { ActionSemantics, FieldDescriptor } from '@sc/schema';
 
 export type {
@@ -49,22 +50,12 @@ export type ContractAction = {
   visibleProfiles: Array<'create' | 'edit' | 'readonly'>;
   requiredParams: string[];
   requiresReason: boolean;
-  reasonPresentation?: {
-    title: string;
-    label: string;
-    help: string;
-    submitLabel: string;
-    cancelLabel: string;
-  };
+  reasonPresentation?: ReasonPresentation;
   presentationTier?: 'primary' | 'secondary' | 'overflow' | string;
   destructive?: boolean;
+  confirmationMessage?: string;
   requiresConfirmation?: boolean;
-  actionSafety?: {
-    classification: 'safe' | 'danger';
-    requiresConfirm: boolean;
-    confirmMessage: string;
-    reasonCode: string;
-  };
+  actionSafety?: ActionSafetyDeclaration;
   mutation?: {
     type: string;
     model: string;

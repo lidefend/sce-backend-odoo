@@ -383,6 +383,21 @@
     },
     {
       "category": "overlay",
+      "digest": "d03fada2c1b1e2c41881f6f1c51c7debf9fe3ab57182da60ed9c535fc22370cc",
+      "nativeStyleSelectors": [],
+      "path": "components/business/ContractReasonDialog.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton",
+        "ScDialog",
+        "ScFormField",
+        "ScTextarea"
+      ]
+    },
+    {
+      "category": "overlay",
       "digest": "a60d358513153f42eaed4b342ba1d6e19f1772293ee7b68906b9d714304e0032",
       "nativeStyleSelectors": [],
       "path": "components/business/IntentConfirmationDialog.vue",
@@ -2327,7 +2342,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "9beca5a50fca3c9a0a9444eec3672b019d9ef674ee8a93d49e11e0de1984a03a",
+      "digest": "40e5ec7a59427a9d8db32607da5557f221b3ad7b4878d557265789c44b98f213",
       "nativeStyleSelectors": [],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2560,21 +2575,6 @@
         "ScFormField",
         "ScInput",
         "ScSelect"
-      ]
-    },
-    {
-      "category": "overlay",
-      "digest": "766ae0e9702aed19ccc8c0caafd35f4a02368a785181b8bb6bfed54cb7baef15",
-      "nativeStyleSelectors": [],
-      "path": "pages/contractForm/ContractReasonDialog.vue",
-      "referenceNativeStyleSelectors": [],
-      "referencePresent": false,
-      "referenceScComponents": [],
-      "scComponents": [
-        "ScButton",
-        "ScDialog",
-        "ScFormField",
-        "ScTextarea"
       ]
     },
     {
@@ -2813,7 +2813,7 @@
     },
     {
       "category": "collection",
-      "digest": "f074a81c966458055fa776244537fb8d116e8de6b992c29b909b23fc58b8059d",
+      "digest": "8560d28355098f2409a95a6b09911d54172bfa78ac9c5c58c5d6bcfba32d6e39",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3371,7 +3371,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "e19fef2f223b46670c9b08be0fd5189808bde5bc15cd5210589cefa52883cd8b",
+  "currentInputDigest": "44e77710479bbe16f9cd97bb3f54748d1a9c42af66a202068dac04eea11c85ba",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

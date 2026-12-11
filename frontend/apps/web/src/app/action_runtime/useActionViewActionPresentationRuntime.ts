@@ -8,37 +8,10 @@ import {
 import { resolveDeclaredSurfaceBudget } from '../runtime/actionViewSurfacePolicyBudget';
 import type { ContractV2NormalizedStore } from '../contracts/v2/types';
 import { projectionRefreshPolicyForMode } from '../projectionRefreshRuntime';
-import type { ProjectionRefreshPolicy } from '../sceneActionProtocol';
+import type { ContractActionButton } from './useActionViewContractActionButtonRuntime';
 import type { ActionPresentation } from './useActionViewActionGroupingRuntime';
 
 type Dict = Record<string, unknown>;
-
-type ContractActionButton = {
-  key: string;
-  label: string;
-  presentationTier?: string;
-  presentationPriority?: number;
-  enabled?: boolean;
-  hint?: string;
-  selection?: 'none' | 'single' | 'multi';
-  level?: string;
-  visibleProfiles?: string[];
-  kind?: string;
-  actionId?: number | null;
-  contractActionId?: string;
-  backendIdentity?: string;
-  sourceWidgetId?: string;
-  sourceChannel?: string;
-  executionScope?: string;
-  methodName?: string;
-  model?: string;
-  target?: string;
-  url?: string;
-  context?: Dict;
-  domainRaw?: string;
-  mutation?: Dict;
-  refreshPolicy?: ProjectionRefreshPolicy;
-};
 
 type ContractActionGroupRaw = {
   key?: string;
@@ -88,6 +61,7 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
     const isOpen = intent === 'ui.contract';
     const sourceChannel = String(action.sourceChannel || '').trim();
     const declaredSelection = action.selection;
+    const nativeButton = !isOpen && (intent === 'execute_button' || sourceChannel === 'native_tree_toolbar_action');
     if (sourceChannel === 'native_tree_toolbar_action' && !declaredSelection) {
       throw contractGapError(
         {
@@ -102,14 +76,25 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
       key,
       label: String(action.label || key).trim() || key,
       intent,
-      kind: isOpen ? 'open' : String(button.type || 'object'),
+      native_button: nativeButton,
+      native_authorized: action.allowed === true && action.enabled === true && action.disabled === false
+        && action.entitlementEvaluated === true && action.businessAvailable !== false,
+      enabled: action.enabled !== false && action.disabled !== true && action.businessAvailable !== false,
+      reason_message: action.reasonMessage || action.reasonCode,
+      kind: isOpen ? 'open' : String(button.type || ''),
+      action_safety: action.actionSafety,
+      required_params: action.required_params,
+      requires_reason: action.requires_reason,
       level: 'toolbar',
       target,
       payload: isOpen
         ? target
         : {
-            method: button.name || key,
-            type: button.type || 'object',
+            method: button.name,
+            type: button.type,
+            server_action_id: button.server_action_id ?? button.serverActionId,
+            xml_id: button.xml_id ?? button.xmlId,
+            context: button.context ?? button.context_raw ?? button.contextRaw,
           },
       refresh_policy: projectionRefreshPolicyForMode(action.refreshMode),
       target_model: String(target.model || '').trim(),

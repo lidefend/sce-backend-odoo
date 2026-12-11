@@ -461,7 +461,7 @@
       "literal": "success",
       "path": "frontend/apps/web/src/app/action_runtime/useActionViewActionRuntime.ts",
       "lines": [
-        296
+        311
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1070,7 +1070,7 @@
       "literal": "empty",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1431
+        1432
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1086,7 +1086,7 @@
       "lines": [
         84,
         90,
-        1431
+        1432
       ],
       "occurrences": 3,
       "classification": "excluded-render-interaction",
@@ -1103,7 +1103,7 @@
         42,
         92,
         94,
-        1431
+        1432
       ],
       "occurrences": 4,
       "classification": "excluded-render-interaction",
@@ -1117,7 +1117,7 @@
       "literal": "success",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1431
+        1432
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1369,7 +1369,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1315
+        1294
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1396,7 +1396,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2903
+        2892
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

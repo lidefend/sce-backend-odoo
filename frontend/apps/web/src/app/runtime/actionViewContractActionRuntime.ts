@@ -1,6 +1,7 @@
 import { buildEntryTargetRouteTarget } from '../routeQuery';
 import { contractActionCarryQuery, entryTargetMenuId, entryTargetModel } from '../navigationContext';
-import type { UnifiedPageContractV2ButtonStatus } from '../contracts/unifiedPageContractV2';
+import type { ExecuteButtonRequest } from '@sc/schema';
+import type { ContractV2ButtonStatus } from '../contracts/v2/types';
 import { contractGapError } from '../contract/contractGap';
 import { buildPageRouteTarget, resolveScenePageKey } from '../contracts/v2/pageEntry';
 
@@ -10,6 +11,9 @@ export type ActionViewContractStatusButton = {
   key: string;
   enabled: boolean;
   hint: string;
+  nativeButton?: boolean;
+  contractActionId?: string;
+  backendIdentity?: string;
 };
 
 export type ContractActionResponseNavigation = {
@@ -98,8 +102,8 @@ export function stableActionContractId(value: unknown, fallback: string): string
 
 export function resolveActionViewV2ButtonStatus(
   key: string,
-  statusById: Record<string, UnifiedPageContractV2ButtonStatus>,
-): UnifiedPageContractV2ButtonStatus | null {
+  statusById: Record<string, ContractV2ButtonStatus>,
+): ContractV2ButtonStatus | null {
   const stableKey = stableActionContractId(key, 'action');
   const candidates = [`btn.${stableKey}`, key, stableKey].filter(Boolean);
   for (const candidate of candidates) {
@@ -108,16 +112,26 @@ export function resolveActionViewV2ButtonStatus(
   return null;
 }
 
+function resolveNativeButtonStatus(action: ActionViewContractStatusButton, statusById: Record<string, ContractV2ButtonStatus>) {
+  const ids = new Set([action.key, `btn.${action.key}`, action.contractActionId, `btn.${action.contractActionId}`]);
+  const matches = Object.entries(statusById).filter(([id, row]) =>
+    ids.has(id) || Boolean(action.backendIdentity && row.backendIdentity === action.backendIdentity),
+  );
+  return matches.length === 1 ? matches[0][1] : null;
+}
+
 export function applyActionViewV2ButtonStatus<T extends ActionViewContractStatusButton>(
   action: T | null,
-  statusById: Record<string, UnifiedPageContractV2ButtonStatus>,
+  statusById: Record<string, ContractV2ButtonStatus>,
 ): T | null {
   if (!action) return null;
-  const status = resolveActionViewV2ButtonStatus(action.key, statusById);
+  const status = action.nativeButton
+    ? resolveNativeButtonStatus(action, statusById)
+    : resolveActionViewV2ButtonStatus(action.key, statusById);
   if (status?.visible === false) return null;
-  if (status?.disabled === true) {
+  if (status?.disabled === true || (action.nativeButton && (status?.visible !== true || status.disabled !== false))) {
     action.enabled = false;
-    action.hint = status.reasonCode || action.hint || 'disabled_by_status_contract';
+    action.hint = status?.reasonMessage || status?.reasonCode || action.hint || '当前契约未授予此操作';
   }
   return action;
 }
@@ -128,26 +142,17 @@ export function buildContractActionButtonRequest(options: {
   executionScope?: string;
   methodName?: string | null;
   actionKey: string;
+  nativeButton?: boolean;
   contractActionId?: string | null;
   backendIdentity?: string | null;
   sourceWidgetId?: string | null;
   sourceChannel?: string | null;
   kind?: string | null;
   context?: Record<string, unknown>;
-}): {
-  model: string;
-  res_id: number | number[];
-  button: {
-    name: string;
-    type: string;
-    action_id: string;
-    backend_identity: string;
-    source_widget_id: string;
-    source_channel?: string;
-    execution_scope?: string;
-  };
-  context?: Record<string, unknown>;
-} {
+  actionParams?: Record<string, unknown>;
+  serverActionId?: number;
+  serverActionXmlId?: string;
+}): ExecuteButtonRequest {
   const declared = (value: unknown, missing: string): string => {
     const text = typeof value === 'string' ? value.trim() : '';
     if (!text) {
@@ -159,8 +164,12 @@ export function buildContractActionButtonRequest(options: {
     }
     return text;
   };
-  const name = declared(options.methodName || options.actionKey, 'action.button.name');
-  const type = declared(options.kind || 'object', 'action.button.type');
+  const name = declared(options.nativeButton ? options.methodName : options.methodName || options.actionKey, 'action.button.name');
+  const type = declared(options.nativeButton ? options.kind : options.kind || 'object', 'action.button.type');
+  if (options.nativeButton && !['object', 'action', 'server', 'server_action'].includes(type)) {
+    throw contractGapError({ kind: 'contract_defect', missing: 'action.button.type',
+      requiredDeclarationLayer: 'P0: ContractV2ActionRule execute-button identity' }, '契约按钮类型无法执行');
+  }
   return {
     model: options.model,
     res_id: options.recordId,
@@ -172,8 +181,11 @@ export function buildContractActionButtonRequest(options: {
       backend_identity: declared(options.backendIdentity, 'action.backendIdentity'),
       source_widget_id: declared(options.sourceWidgetId, 'action.sourceWidgetId'),
       ...(options.sourceChannel ? { source_channel: options.sourceChannel } : {}),
+      ...(options.serverActionId ? { server_action_id: options.serverActionId } : {}),
+      ...(options.serverActionXmlId ? { xml_id: options.serverActionXmlId } : {}),
     },
     context: options.context,
+    ...(options.actionParams && Object.keys(options.actionParams).length ? { action_params: options.actionParams } : {}),
   };
 }
 

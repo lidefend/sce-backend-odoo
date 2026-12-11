@@ -34,12 +34,12 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
-import ScButton from '../../components/design-system/ScButton.vue';
-import ScDialog from '../../components/design-system/ScDialog.vue';
-import ScFormField from '../../components/design-system/ScFormField.vue';
-import ScTextarea from '../../components/design-system/ScTextarea.vue';
-import type { ContractAction } from './types';
+import { nextTick, onBeforeUnmount, ref } from 'vue';
+import ScButton from '../design-system/ScButton.vue';
+import ScDialog from '../design-system/ScDialog.vue';
+import ScFormField from '../design-system/ScFormField.vue';
+import ScTextarea from '../design-system/ScTextarea.vue';
+import type { ReasonPresentation } from '../../app/contract/actionPrompt';
 
 const open = ref(false);
 const title = ref('');
@@ -52,7 +52,7 @@ const reasonRef = ref<InstanceType<typeof ScTextarea> | null>(null);
 let pendingResolve: ((value: string | null) => void) | null = null;
 let trigger: HTMLElement | null = null;
 
-function request(input: NonNullable<ContractAction['reasonPresentation']>) {
+function request(input: ReasonPresentation) {
   if (pendingResolve) return Promise.resolve(null);
   trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   title.value = input.title;
@@ -74,15 +74,26 @@ function submit() {
   settle(value);
 }
 
-async function settle(value: string | null) {
+function complete(value: string | null) {
   const resolve = pendingResolve;
+  const focusTarget = trigger;
   pendingResolve = null;
+  trigger = null;
   open.value = false;
   resolve?.(value);
-  await nextTick();
-  trigger?.focus();
-  trigger = null;
+  return focusTarget;
 }
 
-defineExpose({ request });
+async function settle(value: string | null) {
+  const focusTarget = complete(value);
+  await nextTick();
+  focusTarget?.focus();
+}
+
+function dismiss() {
+  complete(null);
+}
+
+onBeforeUnmount(dismiss);
+defineExpose({ request, dismiss });
 </script>

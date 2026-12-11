@@ -100,6 +100,18 @@ async function main() {
     throw new Error('applyActionViewV2ButtonStatus must preserve buttons without status');
   }
 
+  const promptModule = { exports: {} };
+  const promptPath = path.join(ROOT, 'frontend/apps/web/src/app/contract/actionPrompt.ts');
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(promptPath, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText, {
+    module: promptModule, exports: promptModule.exports,
+    require: (name) => {
+      if (name.endsWith('contractRuntime')) return { parseMaybeJsonRecord: value => value || {} };
+      if (name.endsWith('contractGap')) return { contractGapError: (_facts, message) => new Error(message) };
+      throw new Error(`unexpected prompt dependency ${name}`);
+    },
+  }, { filename: promptPath });
   const hookPath = path.join(ROOT, 'frontend/apps/web/src/app/action_runtime/useActionViewActionRuntime.ts');
   const hookModule = { exports: {} };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(hookPath, 'utf8'), {
@@ -107,6 +119,7 @@ async function main() {
   }).outputText, {
     module: hookModule, exports: hookModule.exports,
     require: (name) => {
+      if (name.endsWith('actionPrompt')) return promptModule.exports;
       if (name.endsWith('contextEpoch')) return { beginBooleanActivity: (busy) => { busy.value = true; return () => { busy.value = false; }; } };
       if (name.endsWith('actionFeedback')) return { actionFeedbackFor: (response) => response?.runtimePatch?.actionFeedback?.[0] };
       if (name.endsWith('contractGap')) return { contractGapError: (_facts, message) => new Error(message) };
@@ -125,11 +138,16 @@ async function main() {
   let pendingButton = async () => ({});
   let pendingMutation = async () => ({});
   let pendingScene = async () => {};
+  let confirm = async () => true;
+  let reason = async () => 'synthetic reason';
+
   const batchBusy = { value: false };
   const batchMessage = { value: '' };
   const hook = hookModule.exports.useActionViewActionRuntime({
     selectedIds: { value: [3, 4, 5] }, batchBusy, batchMessage,
     captureOperation: () => { const owner = generation; return () => owner === generation; },
+    requestConfirmation: async () => { events.push('confirm'); return confirm(); },
+    requestReason: async () => { events.push('reason'); return reason(); },
     pageText: (_key, fallback) => fallback,
     resolveSelectionBlockMessage: () => '', resolveActionContextRecordId: () => null,
     resolveExecIds: ({ selectedIds }) => selectedIds, resolveRunIds: (ids) => ids,
@@ -211,6 +229,56 @@ async function main() {
   await hook.runContractAction(collectionAction);
   assertState(events.length === 0 && batchMessage.value === 'action denied',
     'declared rejection cannot trigger navigation or refresh even from a successful transport envelope');
+  events.length = 0;
+  const beforePrompts = requests.length;
+  const protectedAction = {
+    ...collectionAction, nativeButton: true, requiresConfirmation: true,
+    confirmationMessage: 'Published confirmation', requiredParams: ['reason'],
+    reasonPresentation: { title: 'Reason', label: 'Reason', help: 'Explain', submitLabel: 'Submit', cancelLabel: 'Cancel' },
+    refreshPolicy: { on_success: [] },
+  };
+  confirm = async () => false;
+  await hook.runContractAction(protectedAction);
+  assertState(events.join(',') === 'confirm' && requests.length === beforePrompts, 'confirmation cancellation sends no write');
+  confirm = async () => true;
+  reason = async () => null;
+  events.length = 0;
+  await hook.runContractAction(protectedAction);
+  assertState(events.join(',') === 'confirm,reason' && requests.length === beforePrompts, 'reason cancellation sends no write');
+
+  let enteredReason;
+  const waitingForReason = new Promise(resolve => { enteredReason = resolve; });
+  reason = () => new Promise(resolve => { release = resolve; enteredReason(); });
+  events.length = 0;
+  const staleReason = hook.runContractAction(protectedAction);
+  await waitingForReason;
+  await hook.runContractAction(protectedAction);
+  generation += 1;
+  release('late input');
+  await staleReason;
+  assertState(events.join(',') === 'confirm,reason' && requests.length === beforePrompts,
+    'between confirmation and input, duplicate clicks stay single flight and stale input cannot dispatch');
+
+  reason = async () => '  declared reason  ';
+  events.length = 0;
+  navigate = false;
+  pendingButton = async () => ({});
+  await hook.runContractAction(protectedAction);
+  assertState(events.join(',') === 'confirm,reason' && requests.length === beforePrompts + 1
+    && requests.at(-1).action_params.reason === 'declared reason'
+    && JSON.stringify(requests.at(-1).res_id) === '[3,4,5]',
+    'confirmed parameters are sent once on the same declared record set');
+
+  events.length = 0;
+  await hook.runContractAction({ ...protectedAction, requiresConfirmation: false, requiredParams: ['unsupported'] });
+  assertState(events.length === 0 && requests.length === beforePrompts + 1
+    && batchMessage.value.includes('未支持'), 'unsupported required parameters have an explicit outcome and no write');
+
+  const nativeWithoutStatus = runtime.applyActionViewV2ButtonStatus(
+    { key: 'confirm', contractActionId: 'action.confirm', backendIdentity: 'native.confirm', nativeButton: true, enabled: true, hint: '' }, {},
+  );
+  assertState(nativeWithoutStatus.enabled === false, 'native actions must have an explicit status verdict');
+
   console.log('[action_view_contract_action_runtime_smoke] PASS');
 }
 

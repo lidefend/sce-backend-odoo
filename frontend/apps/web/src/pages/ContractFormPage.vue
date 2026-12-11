@@ -317,7 +317,7 @@ import StatusPanel from '../components/StatusPanel.vue';
 import DevContextPanel from '../components/DevContextPanel.vue';
 import ProductFormErrorSummary from '../components/product-record/ProductFormErrorSummary.vue';
 import IntentConfirmationDialog from '../components/business/IntentConfirmationDialog.vue';
-import ContractReasonDialog from './contractForm/ContractReasonDialog.vue';
+import ContractReasonDialog from '../components/business/ContractReasonDialog.vue';
 import AttachmentViewer from '../components/attachment/AttachmentViewer.vue';
 import LayoutShell from '../components/template/LayoutShell.vue';
 import ProductFormLoadingSkeleton from '../components/product-record/ProductFormLoadingSkeleton.vue';
@@ -1273,7 +1273,8 @@ const collectContractActionParams = (action: ContractAction) => collectActionPar
       kind: 'status',
       transaction: 'runAction',
       status: 'error',
-      errorMessage: failure === 'missing_contract' ? 'OPERATION_REASON_CONTRACT_MISSING' : '请填写操作原因',
+      errorMessage: failure === 'unsupported_params' ? '当前动作包含未支持的必填参数'
+        : failure === 'missing_contract' ? 'OPERATION_REASON_CONTRACT_MISSING' : '请填写操作原因',
     }),
     (presentation) => actionReasonDialogRef.value?.request(presentation) ?? Promise.resolve(null),
   );

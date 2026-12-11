@@ -142,7 +142,7 @@
       "frontend/apps/web/src/components/template/NativeWeightedRelationDisplay.vue",
       "frontend/apps/web/src/pages/ContractFormRoute.vue",
       "frontend/apps/web/src/pages/contractForm/ActionReasonTrigger.vue",
-      "frontend/apps/web/src/pages/contractForm/ContractReasonDialog.vue",
+      "frontend/apps/web/src/components/business/ContractReasonDialog.vue",
       "frontend/apps/web/src/views/MyCapabilitiesView.vue",
       "frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue",
       "frontend/apps/web/src/views/systemParameter/SystemParameterCatalogView.vue"

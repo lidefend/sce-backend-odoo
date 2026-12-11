@@ -179,8 +179,9 @@ def main() -> int:
             "export function stableActionContractId(",
             "export function resolveActionViewV2ButtonStatus(",
             "export function applyActionViewV2ButtonStatus",
-            "UnifiedPageContractV2ButtonStatus",
-            "disabled_by_status_contract",
+            "ContractV2ButtonStatus",
+            "resolveNativeButtonStatus",
+            "matches.length === 1",
         ]:
             if token not in contract_action_runtime:
                 errors.append(f"actionViewContractActionRuntime.ts missing token: {token}")
