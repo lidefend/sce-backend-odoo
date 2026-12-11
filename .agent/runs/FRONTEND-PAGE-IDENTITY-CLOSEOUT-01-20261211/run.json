@@ -28,6 +28,7 @@
     "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
     "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
+    "frontend/apps/mobile/scripts/numeric_field_test.ts",
     "frontend/apps/mobile/scripts/native_selection_test.ts",
     "frontend/apps/mobile/scripts/many2one_candidates_test.ts",
     "frontend/apps/mobile/scripts/many2many_members_test.ts",
@@ -42,6 +43,7 @@
     "frontend/apps/mobile/src/pages/contract/followupDataSource.ts",
     "frontend/apps/mobile/src/pages/contract/many2manyMembers.ts",
     "frontend/apps/mobile/src/pages/contract/index.vue",
+    "frontend/apps/mobile/src/pages/contract/numericField.ts",
     "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
     "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
     "frontend/apps/mobile/src/pages/contract/relationCandidates.ts",
@@ -1216,10 +1218,26 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "mobile-numeric-field": {
+      "target": "verify.frontend.mobile_numeric_field.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/mobile/scripts/numeric_field_test.ts",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/numericField.ts",
+        "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
+        "frontend/apps/mobile/src/pages/contract/relationPersistence.ts",
+        "frontend/apps/mobile/src/pages/contract/relationRowPatch.ts",
+        "frontend/packages/schema/src/recordWriteWire.ts",
+        "scripts/verify/unified_page_contract_v2_intent_guard.py",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Close Mobile typed scalar inputs and persistence against native field descriptors. Start with numeric missingness, integer versus decimal validation, and declared monetary precision. Keep raw relation context and other producer gaps on their owning tracks.",
+  "next_exact_step": "Close Mobile native date and datetime parsing, draft preservation and transport against fieldDescriptor.temporal. Remove UTC date guesses and report unsupported timezone authority on the producer track.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

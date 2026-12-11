@@ -1,13 +1,14 @@
 import { asDict } from './primaryRecordSource';
 import { isRelationValueField, relationRowIdentity, relationRowsAt } from './relationRowPatch';
 import { childModifierAllows } from './relationChildInteraction';
+import { isNumericFieldType, matchesNumericBaseline, normalizeNumericValue } from './numericField';
 
 type Dict = Record<string, unknown>;
 type Command = [0, number | string, Dict] | [1, number, Dict] | [2 | 3 | 4, number];
 export type RelationWriteCommands = Record<string, Command[]>;
 export type MembershipOperation = 2 | 3 | 4;
 export type RelationMembershipEdits = ReadonlyMap<string, ReadonlyMap<number, MembershipOperation>>;
-export type RelationWriteColumn = { name: string; type: string; label: string; forceSave?: boolean; editLocked?: boolean };
+export type RelationWriteColumn = { name: string; type: string; label: string; digits?: unknown; forceSave?: boolean; editLocked?: boolean };
 export type RelationWriteBinding = {
   fieldCode: string; dataKey: string; fieldType: string;
   canWrite: boolean;
@@ -57,7 +58,9 @@ export function relationWriteColumns(subview: unknown): RelationWriteColumn[] {
         !staticallyClear(row[key]) || !staticallyClear(asDict(row.modifiers)[key]) || !staticallyClear(asDict(row.attributes)[key])));
     if (!editable && !forceSave) return [];
     const label = column.label || field.string;
+    const digits = column.digits ?? field.digits;
     return [{ name, type, label: typeof label === 'string' && label ? label : name,
+      ...(digits !== undefined ? { digits } : {}),
       ...(forceSave ? { forceSave: true } : {}), ...(!editable ? { editLocked: true } : {}) }];
   }).filter((column, index, all) => all.filter(item => item.name === column.name).length === 1);
 }
@@ -86,9 +89,8 @@ export function normalizeLineValue(value: unknown, column: RelationWriteColumn):
     if (value === false || value === null || value === '') return false;
     const id = Array.isArray(value) && value.length === 2 && typeof value[1] === 'string' ? value[0] : value;
     if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) return id;
-  } else if (type === 'integer' || type === 'float' || type === 'monetary') {
-    const number = typeof value === 'string' && value.trim() ? Number(value) : value;
-    if (typeof number === 'number' && Number.isFinite(number) && (type !== 'integer' || Number.isSafeInteger(number))) return number;
+  } else if (isNumericFieldType(type)) {
+    return normalizeNumericValue(value, { ...column, type });
   } else if (type === 'boolean') {
     if (typeof value === 'boolean') return value;
   } else if (typeof value === 'string' || value === false || value === null) return value;
@@ -157,8 +159,20 @@ export function buildRelationWriteCommands(params: {
         if (old && !Object.prototype.hasOwnProperty.call(old, column.name)) {
           throw new Error(`明细字段「${column.label}」缺少读取基线。`);
         }
+        const type = column.type;
+        const numeric = isNumericFieldType(type);
+        // Only the editor can turn a raw blank into a confirmed clear.
+        if (numeric && typeof value === 'string' && !value.trim()) {
+          throw new Error(`明细字段「${column.label}」的清空值缺少类型声明。`);
+        }
         const wire = normalizeLineValue(value, column);
-        if (old && equalRecordValue(wire, normalizeLineValue(old[column.name], column))) return [];
+        if (wire === undefined) return [];
+        if (old) {
+          const unchanged = numeric && (typeof wire === 'number' || wire === false)
+            ? matchesNumericBaseline(wire, old[column.name], { ...column, type })
+            : equalRecordValue(wire, normalizeLineValue(old[column.name], column));
+          if (unchanged) return [];
+        }
         return [[column.name, wire]];
       }));
       if (typeof identity === 'number') {

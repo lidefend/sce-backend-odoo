@@ -186,9 +186,13 @@ def main() -> int:
     for token in ("commandActions", "isEditableField", "handleFieldInput", "scheduleFieldAction", "runFieldAction", "resolveFieldAction", "intent: 'api.onchange'", "include_v2_patch: true", "contract_version: contractVersion.value", "changed_fields: [field.fieldCode]", "applyOnchangeDataPatch", "fieldActionTimer", "submitPolicy", "resolveActionDebounceMs", "action.dispatchMode !== 'serverDebounced'", "action.submitPolicy.debounceMs || action.submitPolicy.debounce_ms"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must trigger v2 field onchange token: {token}")
-    for token in ("valueType", "editableInputType", ":type=\"editableInputType(field)\"", "['input', 'number', 'date', 'datetime'].includes(type)", "type.includes('number') || type.includes('integer') || type.includes('float') || type.includes('monetary')", "normalizeEditableValue", "setEditableFieldValue(field, normalizeEditableValue(field, detail.value))", "Number.isFinite(numberValue) ? numberValue : value"):
+    for token in ('numericDigits: descriptor.digits', 'currencyField: asText(descriptor.currencyField)',
+                  ':inputmode="numericInputMode(field.fieldType)"', "canEditNumericField(field)",
+                  "setEditableFieldValue(active, detail.value)", "if (numericDraftError(currentRecord)) return;",
+                  "numericOnchangeValue(record[name], baseline?.row[name], policy)",
+                  "const numericError = numericDraftError(draft)", "nativeNumericPolicies.value"):
         if token not in mobile_source:
-            _fail(errors, f"mobile terminal renderer must preserve v2 editable value types token: {token}")
+            _fail(errors, f"mobile terminal renderer must honor typed scalar input contracts: {token}")
     for token in ("isDateField", "isDateTimeField", "mode=\"date\"", "mode=\"time\"", "handleDateChange", "handleDateTimeDateChange", "handleDateTimeTimeChange", "datePickerValue", "timePickerValue", "combineDateTimeValue", "field-row__datetime", "`${datePart} ${timePart}:00`"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must map v2 date/datetime controls token: {token}")
@@ -223,7 +227,7 @@ def main() -> int:
     if not 0 <= save_dispatch < api_data_refresh:
         _fail(errors, "mobile must route the formal record.save action before generic api.data refresh")
     for token in ("semantics: asDict(row.actionSemantics)", "recordPersistenceReadParams(plan.params, runtimePolicy)",
-                  "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields, selectionFields)",
+                  "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields, selectionFields, nativeNumericPolicies.value)",
                   "const relationCommands = buildRelationWriteCommands(",
                   "retireWrittenRelationDrafts(bindings, relationFields)",
                   "await refreshWrittenRelations(relationCommands",
