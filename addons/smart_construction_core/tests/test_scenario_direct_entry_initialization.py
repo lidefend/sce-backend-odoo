@@ -360,7 +360,17 @@ class TestScenarioDirectInitialization(TransactionCase):
         if hasattr(result, 'to_legacy_dict'):
             result = result.to_legacy_dict()
         self.assertTrue(result.get('ok', True), result.get('error'))
-        actions = result['data']['actionContract']['surfacePolicies']['collection_field_actions']
+        policies = result['data']['actionContract']['surfacePolicies']
+        action_results = policies['batch_failure_results']
+        self.assertEqual(action_results['execution_intent'], 'api.data.batch')
+        self.assertEqual(action_results['query']['intent'], 'batch.result.query')
+        self.assertEqual(action_results['query']['ordering'], 'snapshot_request_order')
+        from odoo.addons.smart_core.core.extension_loader import handlers_for_env
+        handler = handlers_for_env(self.env)[action_results['query']['intent']]
+        self.assertEqual(handler.EXECUTION_POLICIES, ('read',))
+        self.assertEqual(action_results['retention_seconds'], 86400)
+        self.assertIn('sc.api.data.batch.result', self.env)
+        actions = policies['collection_field_actions']
         self.assertEqual(set(actions), {field})
         declared = actions[field]
         self.assertEqual(declared['value_type'], native_field['type'])

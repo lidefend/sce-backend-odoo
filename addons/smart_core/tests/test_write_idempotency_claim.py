@@ -224,6 +224,21 @@ class TestWriteIdempotencyClaim(unittest.TestCase):
             status=status,
         )
 
+    def test_explicit_company_claims_and_replays_use_the_effective_company(self):
+        claim = {
+            "event_code": "API_DATA_BATCH", "idempotency_key": "same-scope-key",
+            "fingerprint": "fp", "model": "x.model",
+        }
+        first = self.module.claim_write_idempotency(self.env, **claim, company_id=7)
+        result = {"batch_id": "first"}
+        self.module.complete_write_idempotency(self.env, **claim, company_id=7, result=result)
+        replay = self.module.claim_write_idempotency(self.env, **claim, company_id=7)
+        other = self.module.claim_write_idempotency(self.env, **claim, company_id=8)
+        self.assertEqual(replay["mode"], "replay")
+        self.assertEqual(replay["replay_payload"], result)
+        self.assertNotEqual(other["record_id"], first["record_id"])
+        self.assertEqual({row.values["company_id"] for row in self.model.rows}, {7, 8})
+
     def test_first_claim_creates_inflight(self):
         decision = self._claim()
         self.assertEqual(decision["mode"], "claimed")

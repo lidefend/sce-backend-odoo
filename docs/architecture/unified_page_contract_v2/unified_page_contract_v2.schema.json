@@ -4125,6 +4125,7 @@
         "surfacePolicies": {
           "type": "object",
           "properties": {
+            "batch_failure_results": { "$ref": "#/$defs/batchFailureResultPolicy" },
             "collection_field_actions": {
               "type": "object",
               "minProperties": 1,
@@ -5829,6 +5830,66 @@
         "conflict_reason_code": { "const": "RECORD_VERSION_CONFLICT" },
         "conflict_message": { "type": "string", "minLength": 1 },
         "reload_action": { "const": "reload_record" }
+      }
+    },
+    "batchFailureResultPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["execution_intent", "batch_id_field", "summary_fields", "expires_at_field",
+                   "retention_seconds", "authorization", "unavailable_reason", "query", "export"],
+      "properties": {
+        "execution_intent": { "const": "api.data.batch" },
+        "batch_id_field": { "const": "batch_id" },
+        "summary_fields": { "const": ["succeeded", "failed"] },
+        "expires_at_field": { "const": "expires_at" },
+        "retention_seconds": { "type": "integer", "minimum": 1 },
+        "authorization": { "const": "owner_company_business_scope_and_current_record_read" },
+        "unavailable_reason": { "const": "BATCH_RESULT_UNAVAILABLE" },
+        "query": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["intent", "operation", "model_param", "batch_id_param", "cursor_param", "limit_param",
+                       "page_size_default", "page_size_max", "ordering", "rows_field", "total_field",
+                       "next_cursor_field", "row"],
+          "properties": {
+            "intent": { "const": "batch.result.query" },
+            "operation": { "const": "read" },
+            "model_param": { "const": "model" },
+            "batch_id_param": { "const": "batch_id" },
+            "cursor_param": { "const": "cursor" },
+            "limit_param": { "const": "limit" },
+            "page_size_default": { "type": "integer", "minimum": 1 },
+            "page_size_max": { "type": "integer", "minimum": 1 },
+            "ordering": { "const": "snapshot_request_order" },
+            "rows_field": { "const": "failures" },
+            "total_field": { "const": "total" },
+            "next_cursor_field": { "const": "next_cursor" },
+            "row": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id_field", "reason_field", "retryable_field", "message_field", "reason_codes",
+                           "unavailable_reason", "unavailable_id"],
+              "properties": {
+                "id_field": { "const": "id" },
+                "reason_field": { "const": "reason_code" },
+                "retryable_field": { "const": "retryable" },
+                "message_field": { "const": "message" },
+                "reason_codes": { "const": ["CONFLICT", "NOT_FOUND", "PERMISSION_DENIED", "WRITE_FAILED", "BATCH_ROW_UNAVAILABLE"] },
+                "unavailable_reason": { "const": "BATCH_ROW_UNAVAILABLE" },
+                "unavailable_id": { "const": null }
+              }
+            }
+          }
+        },
+        "export": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["operation", "file_field"],
+          "properties": {
+            "operation": { "const": "export_csv" },
+            "file_field": { "const": "file" }
+          }
+        }
       }
     },
     "collectionFieldAction": {
