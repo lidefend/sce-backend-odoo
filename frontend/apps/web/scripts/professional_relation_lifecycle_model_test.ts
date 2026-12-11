@@ -131,6 +131,47 @@ function deferred<T>() {
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 }
+{
+  const dialog = useRelationRuntime();
+  const open = (fieldName: string, keyword: string) => dialog.openRelationSearch({
+    fieldName, keyword, descriptor: undefined, labels: {}, columns: [], createMode: 'quick',
+    loadColumns: async () => [], runSearch: async () => {},
+  });
+  await open('owner_id', 'Old');
+  const rows = deferred<Array<{ id: number; label: string; values: Record<string, unknown> }>>();
+  const oldSearch = dialog.runRelationSearch({ fetchRows: () => rows.promise, sanitizeError });
+  dialog.setRelationSearchKeyword('New');
+  rows.resolve([{ id: 4, label: 'Old', values: {} }]);
+  await oldSearch;
+  assert.deepEqual([dialog.relationSearchDialog.rows, dialog.relationSearchDialog.loading], [[], false]);
+  assert.equal(dialog.relationOptions.value.owner_id, undefined, 'superseded rows are not cached');
+
+  const checked = deferred<void>();
+  let errors = ['previous'];
+  let lookupCount = 0;
+  const create = () => dialog.createRelationFromSearchDialog({
+    resolveDescriptor: () => undefined, resolveMode: () => 'quick',
+    selectOption: () => assert.fail('no current exact match'),
+    quickCreate: async (_field, _descriptor, _label, ownsDialog) => {
+      lookupCount += 1;
+      await checked.promise;
+      assert.equal(ownsDialog(), false, 'replaced dialog relinquishes pending creation');
+    },
+    readValidationErrors: () => errors,
+    clearValidationErrors: () => { errors = []; },
+    openCreateForm: async () => {},
+  });
+  const creation = create();
+  await create();
+  assert.equal(lookupCount, 1, 'repeated confirmation shares the in-flight dialog operation');
+  await open('reviewer_id', 'Current');
+  errors = ['current form feedback'];
+  checked.resolve();
+  await creation;
+  assert.deepEqual([dialog.relationSearchDialog.open, dialog.relationSearchDialog.fieldName, errors],
+    [true, 'reviewer_id', ['current form feedback']], 'old creation cannot dismiss a new dialog or clear its feedback');
+  console.log('[professional_relation_lifecycle_model_test] PASS current-dialog-query-and-create=4');
+}
 type Option = { id: number; label: string };
 const scope = effectScope();
 const guarded = scope.run(() => useRelationRuntime())!;

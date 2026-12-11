@@ -12,6 +12,9 @@ import { sanitizeUiErrorMessage } from '../src/pages/contractForm/fieldUtils.ts'
 import { useRecordFormState } from '../src/pages/contractForm/useRecordFormState.ts';
 import { useRecordFormProgress } from '../src/pages/contractForm/useRecordFormProgress.ts';
 import { useRecordRelationshipNavigation } from '../src/pages/contractForm/useRecordRelationshipNavigation.ts';
+import { pickContractNavQuery } from '../src/app/navigationContext';
+import { relationActionOrigin } from '../src/pages/contractForm/relationActionOrigin';
+import { useRecordRelationships } from '../src/pages/contractForm/useRecordRelationships';
 import { useRelationRuntime } from '../src/pages/contractForm/useRelationRuntime.ts';
 import {
   resolveContractFormRouteModel,
@@ -626,6 +629,48 @@ const editPayload = buildSaveRecordPayload({
   recordId: 501,
 });
 assert.deepEqual(editPayload, { title: 'Draft A revised' });
+
+{
+  const oldWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true, value: { location: { pathname: '/p/entry.parent', search: '?record_id=42' } },
+  });
+  try {
+    const scope = useRelationRuntime();
+    const recordId = ref(42);
+    const errors = ref<string[]>([]);
+    const sceneTarget = { canRead: true, canOpen: true, sceneKey: 'entry.child', actionId: 31, menuId: 41 };
+    const childField = { name: 'lines', relation: 'x.document' };
+    let target: { params: { sceneKey: string }; query: Record<string, unknown> } | undefined;
+    let rejectPush!: (error: Error) => void;
+    const navigation = useRecordRelationships({
+      ...scope, actionId: ref(21), menuId: ref(11), model: ref('x.parent'), recordId,
+      route: { query: {} }, relationEntry: () => sceneTarget, nativeFormLayoutNodes: ref([]),
+      findNativeFieldNodeInTree: () => childField, nativeNodeFieldDescriptorFromNode: () => childField,
+      layoutNodes: ref([{ kind: 'field', name: 'lines', descriptor: childField }]),
+      v2ContractStore: ref(null), pickContractNavQuery, relationModelFromDescriptor: (field) => field?.relation,
+      sanitizeUiErrorMessage: (error: string) => error, validationErrors: errors,
+      router: { push: (next: typeof target) => {
+        target = next;
+        return new Promise<never>((_resolve, reject) => { rejectPush = reject; });
+      } },
+    } as never);
+    const opening = navigation.openRelationRecord('lines', 501, childField as never);
+    assert.equal(target?.params.sceneKey, 'entry.child');
+    assert.equal(target?.query.record_id, '501');
+    assert.deepEqual(relationActionOrigin(target?.query ?? {}),
+      { model: 'x.parent', record_id: 42, field: 'lines', action_id: 21, menu_id: 11 });
+    recordId.value = 43;
+    scope.invalidateRelationRequests();
+    rejectPush(new Error('previous navigation failed'));
+    await opening;
+    assert.deepEqual(errors.value, [], 'late navigation failure must not show on another parent');
+  } finally {
+    if (oldWindow) Object.defineProperty(globalThis, 'window', oldWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
+  console.log('[create-record-user-journey] PASS related-row-parent-provenance=4');
+}
 
 const runtime = usePrimaryFormActionRuntime({
   actionId: () => 31,

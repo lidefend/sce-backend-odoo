@@ -529,6 +529,8 @@ RULES = (
     ), ("verify.frontend.contract_v2_occurrence_authority.unit",)),
     Rule((
         "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
         "frontend/apps/web/src/pages/contractForm/useRelationRuntime.ts",
         "frontend/apps/web/src/pages/contractForm/professionalRelationLifecycleModel.ts",
@@ -875,6 +877,10 @@ RULES = (
     )),
     Rule((
         "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue",
+        "frontend/apps/web/src/components/template/relationField.types.ts",
+        "scripts/verify/frontend_professional_relation_field_guard.py",
+        "scripts/verify/test_frontend_professional_relation_field_guard.py",
         "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
         "frontend/apps/web/scripts/readonly_block_component_test.mjs",
@@ -2305,6 +2311,7 @@ RULES = (
         "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
         "frontend/apps/web/scripts/intake_autosave_runtime_test.ts",
         "frontend/apps/web/scripts/create_default_hydration_test.ts",
         "frontend/apps/web/scripts/create_record_user_journey_test.ts",

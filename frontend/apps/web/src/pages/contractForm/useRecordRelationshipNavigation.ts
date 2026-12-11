@@ -8,7 +8,7 @@ import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
 type NavigationDependencies = Record<string, any>;
 
 export function useRecordRelationshipNavigation(dependencies: NavigationDependencies) {
-  const { actionId, captureRelationRequest, createContractFormRecord, effectiveFieldDescriptor, fetchRelationOptions, formData, nativeFieldSubview, selectOne2manySubview, model, normalizeFieldValue, one2manyRelationModel, openRelationCreateDialog, pickContractNavQuery, queryRelationOptions, relationCreateMode, relationEntry, relationIds, relationInlineCreate, relationKeyword, relationModel, relationUiLabel, route, router, sanitizeUiErrorMessage, setMany2oneOption, validationErrors } = dependencies;
+  const { actionId, captureRelationRequest, createContractFormRecord, effectiveFieldDescriptor, fetchRelationOptions, formData, menuId: parentMenuId, nativeFieldSubview, selectOne2manySubview, model, normalizeFieldValue, one2manyRelationModel, openRelationCreateDialog, pickContractNavQuery, queryRelationOptions, recordId: parentRecordId, relationCreateMode, relationEntry, relationIds, relationInlineCreate, relationKeyword, relationModel, relationUiLabel, route, router, sanitizeUiErrorMessage, setMany2oneOption, validationErrors } = dependencies;
   async function ensureRelationFieldDescriptors(name: string) {
     const relation = one2manyRelationModel(name);
     if (!relation) return;
@@ -87,6 +87,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
       return;
     }
     const returnUrl = `${window.location.pathname}${window.location.search}`;
+    const ownsNavigation = captureRelationRequest('relation-navigation');
     try {
       await router.push(buildPageRouteTarget(relationSceneKey, {
           ...nextQuery,
@@ -94,9 +95,10 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
           return_field: fieldName,
           return_model: model.value,
           return_action_id: actionId.value || undefined,
-          return_menu_id: Number(route.query.menu_id || 0) || undefined,
+          return_menu_id: parentMenuId.value || undefined,
       }) as never);
     } catch (err) {
+      if (!ownsNavigation()) return;
       validationErrors.value = [sanitizeUiErrorMessage(err instanceof Error ? err.message : err, relationUiLabel(descriptor, 'create_page_failed'))];
     }
   }
@@ -138,6 +140,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
       view_mode: 'form',
     });
     const returnUrl = `${window.location.pathname}${window.location.search}`;
+    const ownsNavigation = captureRelationRequest('relation-navigation');
     try {
       const target = resolveRecordOpenTarget({
         model: relation,
@@ -152,13 +155,14 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
           return_url: encodeURIComponent(returnUrl),
           return_field: fieldName,
           return_model: model.value,
-          return_record_id: Number(dependencies.recordId?.() || 0) || undefined,
+          return_record_id: parentRecordId.value || undefined,
           return_action_id: actionId.value || undefined,
-          return_menu_id: Number(route.query.menu_id || 0) || undefined,
+          return_menu_id: parentMenuId.value || undefined,
         },
       });
       if (target) await router.push(target as never);
     } catch (err) {
+      if (!ownsNavigation()) return;
       validationErrors.value = [sanitizeUiErrorMessage(err instanceof Error ? err.message : err, relationUiLabel(descriptor, 'open_record_failed'))];
     }
   }
@@ -171,7 +175,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
     fieldName: string,
     descriptor: FieldDescriptor | undefined,
     label: string,
-    options: { stayInDialog?: boolean } = {},
+    options: { stayInDialog?: boolean; ownsDialog?: () => boolean } = {},
   ) {
     const relation = String((descriptor as Record<string, unknown> | undefined)?.relation || '').trim();
     if (!relation) return;
@@ -182,18 +186,22 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
     const contextEpoch = currentContextEpoch();
     const isCurrent = () => ownsRequest()
       && currentContextEpoch() === contextEpoch
-      && relationModel(fieldName) === relation;
+      && relationModel(fieldName) === relation
+      && (options.ownsDialog?.() ?? true);
     if (!isCurrent()) return;
     try {
       const existing = await fetchRelationOptions(fieldName, label);
       if (!isCurrent()) return;
+      const currentDescriptor = effectiveFieldDescriptor(fieldName);
+      const currentEntry = relationEntry(currentDescriptor);
+      const currentInline = relationInlineCreate(currentDescriptor);
+      if (currentEntry?.canCreate !== true || !currentInline.enabled || !currentInline.createOnNoMatch) return;
       const exact = existing.find((item) => item.label.trim().toLowerCase() === label.trim().toLowerCase());
       if (exact) {
         setMany2oneOption(fieldName, exact);
         return;
       }
-      const nameField = inline.nameField;
-      const vals: Record<string, unknown> = { ...(entry?.defaultVals || {}), [nameField]: label };
+      const vals: Record<string, unknown> = { ...currentEntry.defaultVals, [currentInline.nameField]: label };
       const created = await createContractFormRecord({ model: relation, vals });
       if (!isCurrent()) return;
       const id = Number(created?.id || 0);

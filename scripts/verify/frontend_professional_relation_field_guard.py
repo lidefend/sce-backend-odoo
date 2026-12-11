@@ -165,12 +165,10 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("relation inline-create authority does not fail closed")
     if "if (ttype === 'many2many')" in relation_descriptor:
         failures.append("many2many inline-create retains a frontend default-allow fallback")
-    if "entry?.canCreate!==true||!relation" not in form_state:
+    if "entry?.canCreate !== true || !relation || !label || !inline.enabled || !inline.createOnNoMatch" not in form_state:
         failures.append("many2many quick-create handler does not independently fail closed")
     if "fallbackMap: Record<string, string>" in action_presentation or "res.partner.category" in action_presentation:
         failures.append("many2many quick-create retains frontend field/model inference")
-    if "entry?.canCreate !== true || !inline.enabled || !inline.createOnNoMatch || !relation" not in action_presentation:
-        failures.append("professional many2many quick-create handler does not fail closed")
     if "entry?.canCreate !== true || !inline.enabled || !inline.createOnNoMatch" not in relationship_navigation:
         failures.append("many2one quick-create handler does not fail closed")
     for marker in (
@@ -218,10 +216,15 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("relation search selection does not fail closed on canonical write authority")
     if "canonicalFieldWritable: (...args: [string]) => canonicalFieldWritable(...args)" not in page:
         failures.append("relation runtime does not receive canonical field write authority")
-    if "quickCreateRelationMany: async (fieldName: string) => {\n      if (!isFieldWritable(fieldName)) return;" not in action_presentation:
+    if "if (!isFieldWritable(name) || pendingMany2manyCreates.get(name)?.()) return;" not in form_state:
         failures.append("professional many2many create handler does not require field write authority")
-    if "isFieldWritable: (...args: Parameters<typeof isFieldWritable>) => isFieldWritable(...args)" not in page:
-        failures.append("professional relation adapter does not receive resolved field write authority")
+    if (
+        "dependencies.quickCreateMany2manyTag(fieldName, keyword)" not in action_presentation
+        or "quickCreateMany2manyTag(name, { keyword })" not in page
+        or "props.adapter.quickCreateRelationMany?.(props.field.name, keyword)" not in many2many
+        or "createContractFormRecord" in action_presentation
+    ):
+        failures.append("professional many2many create must delegate to the shared record form handler")
     for forbidden in ("payment.request", "project.project", "action_id", "menu_id", "付款", "项目"):
         if forbidden in component or forbidden in many2one or forbidden in model or forbidden in relation_field:
             failures.append(f"relation family contains forbidden product special case {forbidden}")

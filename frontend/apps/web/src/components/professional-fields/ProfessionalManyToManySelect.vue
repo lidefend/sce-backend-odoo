@@ -187,8 +187,7 @@ function onChange(value: (string | number)[], context?: { trigger?: string }) {
     const normalIds = value.filter((v) => !String(v).startsWith('__create__'));
     selectedIds.value = normalIds;
     if (keyword && canInlineCreate.value) {
-      props.adapter.setRelationKeyword(props.field.name, keyword);
-      props.adapter.quickCreateRelationMany?.(props.field.name);
+      props.adapter.quickCreateRelationMany?.(props.field.name, keyword);
     }
     return;
   }

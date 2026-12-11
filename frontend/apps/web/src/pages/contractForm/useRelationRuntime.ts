@@ -106,14 +106,24 @@ export function useRelationRuntime() {
   }
 
   let searchGeneration = 0;
+  let pendingSearchCreate: object | undefined;
 
   function closeRelationSearchDialog() {
     searchGeneration += 1;
+    pendingSearchCreate = undefined;
+    captureRelationRequest('search-dialog');
     Object.assign(relationSearchDialog, closedRelationSearchDialogState());
   }
 
   function setRelationSearchKeyword(keyword: string) {
+    if (relationSearchDialog.keyword === keyword) return;
+    searchGeneration += 1;
     relationSearchDialog.keyword = keyword;
+    relationSearchDialog.loading = false;
+    relationSearchDialog.error = '';
+    relationSearchDialog.rows = [];
+    relationSearchDialog.options = [];
+    relationSearchDialog.selectedId = null;
   }
 
   function selectRelationSearchRow(row: { id: number }) {
@@ -130,7 +140,8 @@ export function useRelationRuntime() {
     loadColumns: () => Promise<RelationSearchColumn[]>;
     runSearch: () => Promise<void>;
   }) {
-    const generation = ++searchGeneration;
+    closeRelationSearchDialog();
+    const ownsDialog = captureRelationRequest('search-dialog');
     Object.assign(relationSearchDialog, openRelationSearchDialogState({
       fieldName: params.fieldName,
       descriptor: params.descriptor,
@@ -140,7 +151,7 @@ export function useRelationRuntime() {
       createMode: params.createMode,
     }));
     const columns = await params.loadColumns();
-    if (generation !== searchGeneration || !relationSearchDialog.open || relationSearchDialog.fieldName !== params.fieldName) return;
+    if (!ownsDialog() || !relationSearchDialog.open || relationSearchDialog.fieldName !== params.fieldName) return;
     relationSearchDialog.columns = columns;
     await params.runSearch();
   }
@@ -150,7 +161,7 @@ export function useRelationRuntime() {
     sanitizeError: (error: unknown, fallback: string) => string;
   }) {
     const fieldName = relationSearchDialog.fieldName;
-    if (!fieldName) return;
+    if (!relationSearchDialog.open || !fieldName) return;
     const generation = ++searchGeneration;
     relationSearchDialog.loading = true;
     relationSearchDialog.error = '';
@@ -193,13 +204,13 @@ export function useRelationRuntime() {
     resolveDescriptor: (fieldName: string) => FieldDescriptor | undefined;
     resolveMode: (descriptor?: FieldDescriptor) => 'none' | 'quick' | 'page' | 'dialog';
     selectOption: (option: RelationOption) => void;
-    quickCreate: (fieldName: string, descriptor: FieldDescriptor | undefined, label: string) => Promise<void>;
+    quickCreate: (fieldName: string, descriptor: FieldDescriptor | undefined, label: string, ownsDialog: () => boolean) => Promise<void>;
     readValidationErrors: () => string[];
     clearValidationErrors: () => void;
     openCreateForm: (fieldName: string, descriptor?: FieldDescriptor) => Promise<void>;
   }) {
     const { fieldName } = relationSearchDialog;
-    if (!fieldName) return;
+    if (!relationSearchDialog.open || !fieldName || pendingSearchCreate) return;
     const descriptor = params.resolveDescriptor(fieldName);
     const label = relationSearchDialog.keyword.trim();
     const mode = params.resolveMode(descriptor);
@@ -212,12 +223,21 @@ export function useRelationRuntime() {
         relationSearchDialog.error = relationSearchDialog.labels.missing_name || '';
         return;
       }
-      params.clearValidationErrors();
-      await params.quickCreate(fieldName, descriptor, label);
-      const errors = params.readValidationErrors();
-      if (!errors.length) closeRelationSearchDialog();
-      else relationSearchDialog.error = errors.join('；');
-      params.clearValidationErrors();
+      const owner = {};
+      const generation = searchGeneration;
+      pendingSearchCreate = owner;
+      const ownsDialog = () => pendingSearchCreate === owner && generation === searchGeneration;
+      try {
+        params.clearValidationErrors();
+        await params.quickCreate(fieldName, descriptor, label, ownsDialog);
+        if (!ownsDialog()) return;
+        const errors = params.readValidationErrors();
+        if (!errors.length) closeRelationSearchDialog();
+        else relationSearchDialog.error = errors.join('；');
+        params.clearValidationErrors();
+      } finally {
+        if (pendingSearchCreate === owner) pendingSearchCreate = undefined;
+      }
       return;
     }
     relationSearchDialog.open = false;
@@ -269,8 +289,9 @@ export function useRelationRuntime() {
       }
       return mapped;
     } catch (err) {
+      if (!isCurrent()) return [];
       if (isContractGapError(err)) throw err;
-      if (isCurrent() && params.isDeniedError(err)) deniedRelationModels.add(relation);
+      if (params.isDeniedError(err)) deniedRelationModels.add(relation);
       return [];
     }
   }

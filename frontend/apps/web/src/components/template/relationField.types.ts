@@ -70,7 +70,7 @@ export type RelationFieldAdapter = {
   canInlineCreateRelation: (name: string) => boolean;
   openRelationCreate: (name: string) => void;
   /** 级联维护：按当前关键词创建目标字典记录并勾选关联（many2many）。 */
-  quickCreateRelationMany: (name: string) => Promise<void>;
+  quickCreateRelationMany: (name: string, keyword: string) => Promise<void>;
   one2manyCanCreate: (name: string) => boolean;
   one2manyCanInlineEdit: (name: string) => boolean;
   one2manyCanUnlink: (name: string) => boolean;

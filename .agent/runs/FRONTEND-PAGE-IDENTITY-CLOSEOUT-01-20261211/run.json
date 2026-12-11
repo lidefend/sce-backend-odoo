@@ -210,6 +210,7 @@
     "frontend/apps/web/src/components/product-list/CollectionRowCell.vue",
     "frontend/apps/web/src/components/professional-fields/PaymentSettlementDetailCollectionControl.vue",
     "frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue",
+    "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue",
     "frontend/apps/web/src/components/template/FormSection.vue",
     "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue",
     "frontend/apps/web/src/components/template/fieldChange.dispatcher.ts",
@@ -245,6 +246,9 @@
     "frontend/apps/web/src/pages/contractForm/useRecordFormLayout.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+    "frontend/apps/web/src/pages/contractForm/useRelationRuntime.ts",
     "frontend/apps/web/src/pages/listPage/listGroupPagination.ts",
     "frontend/apps/web/src/router/index.ts",
     "frontend/apps/web/src/stores/session.ts",
@@ -291,6 +295,7 @@
     "scripts/verify/frontend_page_pattern_reference_parity_guard.py",
     "scripts/verify/frontend_page_renderer_default_guard.py",
     "scripts/verify/frontend_product_contract_consumption_guard.py",
+    "scripts/verify/frontend_professional_relation_field_guard.py",
     "scripts/verify/frontend_rendering_detail_state_browser.mjs",
     "scripts/verify/frontend_scene_contract_auto_render_guard.py",
     "scripts/verify/frontend_scene_contract_consumption_guard.py",
@@ -305,6 +310,7 @@
     "scripts/verify/test_frontend_collection_row_cell_guard.py",
     "scripts/verify/test_frontend_contract_projection_authority_guard.py",
     "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_professional_relation_field_guard.py",
     "scripts/verify/test_frontend_state_presentation_guard.py",
     "scripts/verify/test_frontend_system_state_recovery_guard.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
@@ -855,10 +861,35 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "relation-origin-navigation": {
+      "target": "verify.frontend.create_record_user_journey.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/create_record_user_journey_test.ts",
+        "frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs",
+        "frontend/apps/web/src",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
+    },
+    "relation-search-and-create-ownership": {
+      "target": "verify.frontend.professional_relation_lifecycle.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+        "frontend/apps/web/src",
+        "scripts/verify/frontend_professional_relation_lifecycle_guard.py",
+        "scripts/verify/test_frontend_professional_relation_lifecycle_guard.py",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Continue independent collection convergence by auditing relation-origin collection actions and stale responses across scope changes. Validate the finalized backend write schema and run same-candidate regression after backend acceptance and main integration.",
+  "next_exact_step": "Audit the relation-driven context switch for route confirmation, stale rollback and reload ownership. Follow the finalized backend write schema with same-candidate regression after backend acceptance and main integration.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

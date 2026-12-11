@@ -46,6 +46,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     isWritableFieldVisible,
     layoutNodes,
     listContractFormRecords,
+    menuId,
     loadModelContractV2,
     markFieldChanged,
     mergeHydratedOne2manyRecords,
@@ -524,8 +525,8 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       resolveDescriptor: (fieldName: string) => formFields()[fieldName],
       resolveMode: relationCreateMode,
       selectOption: selectRelationSearchOption,
-      quickCreate: (fieldName: string, descriptor: FieldDescriptor | undefined, label: string) =>
-        quickCreateRelation(fieldName, descriptor, label, { stayInDialog: true }),
+      quickCreate: (fieldName: string, descriptor: FieldDescriptor | undefined, label: string, ownsDialog: () => boolean) =>
+        quickCreateRelation(fieldName, descriptor, label, { stayInDialog: true, ownsDialog }),
       readValidationErrors: () => validationErrors.value,
       clearValidationErrors: () => { validationErrors.value = []; },
       openCreateForm: (fieldName: string, descriptor?: FieldDescriptor) =>
@@ -549,6 +550,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     effectiveFieldDescriptor,
     fetchRelationOptions,
     formData,
+    menuId,
     nativeFieldSubview,
     selectOne2manySubview,
     model,
@@ -557,6 +559,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     openRelationCreateDialog,
     pickContractNavQuery,
     queryRelationOptions,
+    recordId,
     relationCreateMode,
     relationEntry,
     relationIds,

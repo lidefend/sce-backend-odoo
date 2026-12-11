@@ -11,6 +11,7 @@ import type { ContractAction } from './types';
 import { resolveNativeContractActionState, isUnifiedSubmitAction, isUnifiedSubmitMethod, resolveAuthorizedWindowActionTarget, resolveContractActionForNativeOccurrence } from './contractActionPresentation';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
 import { fieldType } from './fieldUtils';
+import { hasAmbiguousRelationMatches, resolveRelationQuickFillOption } from './relationDescriptor';
 
 type PresentationDependencies = Record<string, any> & {
   contractSaveAction: ComputedRef<ContractAction | null>;
@@ -18,7 +19,7 @@ type PresentationDependencies = Record<string, any> & {
 
 /** Owns authoritative action presentation and field interaction adapters. */
 export function useRecordActionPresentation(dependencies: PresentationDependencies) {
-  const { ErrorCodes, activeChatterLabel, activeChatterMode, activityAssigneeId, activityDeadline, activityNote, activitySummary, activityUpdatingIds, addOne2manyRow, advancedExpanded, attachmentError, attachmentUploading, buildContractFormActions, busy, busyActionIdentity, canOpenRelationRecordForm, changedFieldGroupDraft, chatterDraft, chatterError, chatterPosting, chatterTimeline, closeNativeChatterComposer, collaborationUserChoices, collaborationUserOptions, collaborationUserQuery, collaborationUsersLoading, collectContractV2ButtonStatusById, collectSceneValidationPrecheckErrorsFromRules, commitMany2oneInline, contract, dispatchTemplateFieldChange, effectiveFieldSize, effectiveGroupVisible, fieldGroupBase, fieldGroupDraft, fieldInputType, fieldMoveTargetDraft, fieldOrderDraft, fieldOrderPreviewActive, fieldVisibilityDraft, filteredRelationOptions, focusProductFormValidationError, formConflict, formData, formLayoutColumnsDraft, inputFieldValue, intentConfirmationRef, isContractFieldOrderEditable, isMissingRequiredValue, isIntakeCreateMode, isQuickIntakeMode, isOne2manyHydrating, layoutContainsType, loadCollaborationUsers, lowCodeFormLayoutBase, many2oneValue, markFieldChanged, messageAttachmentFiles, model, nativeFormDesignFieldKeys, nativeFormDesignFieldLabels, nativeLayoutVisibilityRevision, onNativeAttachmentSelected, onchangeModifiersPatch, one2manyCanCreate, one2manyCanInlineEdit, one2manyCanUnlink, one2manyColumnDisplayValue, one2manyColumnInputValue, one2manyColumnInputType, one2manyColumnQueryScope, one2manyColumns, one2manyCreateLabel, one2manyRemovalLabels, one2manyRowErrors, one2manyRowHints, one2manyRowLabel, one2manyRowStateLabel, one2manySummary, openNativeAttachment, openNativeChatterAction, openRelationCreateForm, pendingNativeAttachments, policyContext, queryMany2oneInline, recordId, relationCreateMode, relationIds, relationInlineCreate, relationKeyword, relationOptionsForField, relationUiLabel, reload, rememberFormConfigFieldLabel, removeMentionUser, removeMessageAttachment, removeOne2manyRow, removePendingNativeAttachment, removedOne2manyRows, renderProfile, replyNativeChatter, replyTarget, resolveContractFormFieldLabels, resolveContractV2ActionRules, resolveContractV2RuntimeContract, resolveInputPlaceholder, resolvePrimaryCreateFooterAction, resolveSelectPlaceholder, restoreOne2manyRow, rights, route, runAction, selectMentionUser, selectMessageAttachment, selectedMentionUsers, selectedRelationOptions, sendNativeChatter, session, setBooleanField, setMany2oneField, setOne2manyRowField, createContractFormRecord, setRelationIds, setRelationKeyword, setRelationMultiField, setSelectionField, setTextField, showHud, showOne2manyErrors, toDateInputValue, toDatetimeInputValue, updateNativeActivity, useRecordCollaborationPresentation, useRecordContractSemantics, useRecordFormFieldSchemas, useRecordFormLayout, v2ContractStore, validationErrors, validationFieldErrors, visibleOne2manyRows } = dependencies;
+  const { ErrorCodes, activeChatterLabel, activeChatterMode, activityAssigneeId, activityDeadline, activityNote, activitySummary, activityUpdatingIds, addOne2manyRow, advancedExpanded, attachmentError, attachmentUploading, buildContractFormActions, busy, busyActionIdentity, canOpenRelationRecordForm, changedFieldGroupDraft, chatterDraft, chatterError, chatterPosting, chatterTimeline, closeNativeChatterComposer, collaborationUserChoices, collaborationUserOptions, collaborationUserQuery, collaborationUsersLoading, collectContractV2ButtonStatusById, collectSceneValidationPrecheckErrorsFromRules, commitMany2oneInline, contract, dispatchTemplateFieldChange, effectiveFieldSize, effectiveGroupVisible, fieldGroupBase, fieldGroupDraft, fieldInputType, fieldMoveTargetDraft, fieldOrderDraft, fieldOrderPreviewActive, fieldVisibilityDraft, filteredRelationOptions, focusProductFormValidationError, formConflict, formData, formLayoutColumnsDraft, inputFieldValue, intentConfirmationRef, isContractFieldOrderEditable, isMissingRequiredValue, isIntakeCreateMode, isQuickIntakeMode, isOne2manyHydrating, layoutContainsType, loadCollaborationUsers, lowCodeFormLayoutBase, many2oneValue, markFieldChanged, messageAttachmentFiles, model, nativeFormDesignFieldKeys, nativeFormDesignFieldLabels, nativeLayoutVisibilityRevision, onNativeAttachmentSelected, onchangeModifiersPatch, one2manyCanCreate, one2manyCanInlineEdit, one2manyCanUnlink, one2manyColumnDisplayValue, one2manyColumnInputValue, one2manyColumnInputType, one2manyColumnQueryScope, one2manyColumns, one2manyCreateLabel, one2manyRemovalLabels, one2manyRowErrors, one2manyRowHints, one2manyRowLabel, one2manyRowStateLabel, one2manySummary, openNativeAttachment, openNativeChatterAction, openRelationCreateForm, pendingNativeAttachments, policyContext, queryMany2oneInline, recordId, relationCreateMode, relationIds, relationInlineCreate, relationKeyword, relationOptionsForField, relationUiLabel, reload, rememberFormConfigFieldLabel, removeMentionUser, removeMessageAttachment, removeOne2manyRow, removePendingNativeAttachment, removedOne2manyRows, renderProfile, replyNativeChatter, replyTarget, resolveContractFormFieldLabels, resolveContractV2ActionRules, resolveContractV2RuntimeContract, resolveInputPlaceholder, resolvePrimaryCreateFooterAction, resolveSelectPlaceholder, restoreOne2manyRow, rights, route, runAction, selectMentionUser, selectMessageAttachment, selectedMentionUsers, selectedRelationOptions, sendNativeChatter, session, setBooleanField, setMany2oneField, setOne2manyRowField, setRelationIds, setRelationKeyword, setRelationMultiField, setSelectionField, setTextField, showHud, showOne2manyErrors, toDateInputValue, toDatetimeInputValue, updateNativeActivity, useRecordCollaborationPresentation, useRecordContractSemantics, useRecordFormFieldSchemas, useRecordFormLayout, v2ContractStore, validationErrors, validationFieldErrors, visibleOne2manyRows } = dependencies;
   const chatterTimelineHasMore = dependencies.chatterTimelineHasMore;
   const chatterTimelineLoading = dependencies.chatterTimelineLoading;
   const loadMoreNativeChatterTimeline = dependencies.loadMoreNativeChatterTimeline;
@@ -37,7 +38,6 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
   const deleteNativeAttachment = dependencies.deleteNativeAttachment;
   const messageDeletingIds = dependencies.messageDeletingIds;
   const deleteNativeMessage = dependencies.deleteNativeMessage;
-  const isFieldWritable = dependencies.isFieldWritable;
   const setTechnicalCompanionTextField = dependencies.setTechnicalCompanionTextField;
   const resolvedModifierValues = dependencies.resolvedModifierValues;
   const formFields = computed(() => resolveContractV2FormFieldMap(v2ContractStore.value));
@@ -278,47 +278,16 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
       const inline = relationInlineCreate(descriptor);
       const keyword = relationKeyword(fieldName).trim();
       if (!keyword || !inline.enabled || !inline.createOnNoMatch) return false;
-      return !relationOptionsForField(fieldName).some((option) => option.label.trim().toLowerCase() === keyword.toLowerCase());
+      const options = relationOptionsForField(fieldName);
+      return !resolveRelationQuickFillOption(options, keyword, inline.match)
+        && !hasAmbiguousRelationMatches(options, keyword, inline.match);
     },
     openRelationCreate: (fieldName: string) => {
       const descriptor = formFields.value[fieldName];
       if (!descriptor) return;
       void openRelationCreateForm(fieldName, descriptor);
     },
-    // 级联维护：many2many 按当前关键词快速创建字典记录并勾选关联。
-    quickCreateRelationMany: async (fieldName: string) => {
-      if (!isFieldWritable(fieldName)) return;
-      const descriptor = formFields.value[fieldName];
-      if (!descriptor) return;
-      const keyword = relationKeyword(fieldName).trim();
-      if (!keyword) return;
-      const entry = dependencies.relationEntry(descriptor);
-      const inline = relationInlineCreate(descriptor);
-      const relation = String((descriptor as Record<string, unknown> | undefined)?.relation || '').trim();
-      if (entry?.canCreate !== true || !inline.enabled || !inline.createOnNoMatch || !relation) return;
-      try {
-        const existing = relationOptionsForField(fieldName);
-        if (existing.some((item) => String(item.label).trim().toLowerCase() === keyword.toLowerCase())) {
-          setRelationKeyword(fieldName, '');
-          return;
-        }
-        const nameField = inline.nameField;
-        const created = await createContractFormRecord({
-          model: relation,
-          vals: { ...(entry.defaultVals || {}), [nameField]: keyword },
-        });
-        const id = Number(created?.id || 0);
-        if (Number.isFinite(id) && id > 0) {
-          const current = relationIds(fieldName) || [];
-          setRelationIds(fieldName, Array.from(new Set([...current, Math.trunc(id)])));
-          setRelationKeyword(fieldName, '');
-        }
-      } catch (err) {
-        validationErrors.value = [
-          err instanceof Error ? err.message : relationUiLabel(descriptor, 'quick_create_failed'),
-        ];
-      }
-    },
+    quickCreateRelationMany: (fieldName: string, keyword: string) => dependencies.quickCreateMany2manyTag(fieldName, keyword),
     one2manyCanCreate,
     one2manyCanInlineEdit,
     one2manyCanUnlink,

@@ -24,6 +24,7 @@ import type { FieldOccurrenceDecision } from './fieldOccurrenceWritability';
 
 export function useRecordFormState(context: {
   requestOnchange?: typeof triggerOnchange;
+  createRelationRecord?: typeof createContractFormRecord;
   resolveOnchangeViewId?: () => unknown;
   formFields:ComputedRef<Record<string,FieldDescriptor>>; model:ComputedRef<string>; recordId:ComputedRef<number|null>;
   formData:Record<string,unknown>; originalValues:Ref<Record<string,unknown>>;
@@ -170,30 +171,55 @@ export function useRecordFormState(context: {
   };
   const setRelationIds=(name:string,ids:number[])=>{if(!isFieldWritable(name))return;context.formData[name]=Array.from(new Set(ids.map(Number).filter(id=>Number.isFinite(id)&&id>0).map(Math.trunc)));syncFieldDirty(name);};
   const addRelationId=(name:string,option:RelationOption)=>{context.upsertRelationOption(name,option);setRelationIds(name,[...context.relationIds(name),option.id]);context.relationKeywords[name]='';};
-  const quickCreateMany2manyTag=async(name:string,parentOwnsCurrent?:()=>boolean)=>{
-    const descriptor=context.formFields.value[name];
-    const entry=relationEntry(descriptor);
-    const relation=context.relationModel(name);
-    const label=context.relationKeyword(name).trim();
-    const inline=relationInlineCreate(descriptor);
-    if(entry?.canCreate!==true||!relation||!label||!inline.enabled||!inline.createOnNoMatch)return;
-    const ownsRequest=context.captureRelationRequest?.(`quick-create-m2m:${name}`) ?? (()=>true);
-    const contextEpoch=currentContextEpoch();
-    const recordKey=relationRecordKey();
-    const isCurrent=parentOwnsCurrent || (()=>ownsRequest() && currentContextEpoch()===contextEpoch
-      && relationRecordKey()===recordKey && context.relationModel(name)===relation
-      && context.relationKeyword(name).trim()===label && Array.isArray(context.formData[name]));
-    if(!isCurrent())return;
-    const existing=resolveRelationQuickFillOption(context.relationOptionsForField(name),label,inline.match);
-    if(existing){addRelationId(name,existing);return;}
-    try{
-      const created=await createContractFormRecord({model:relation,vals:{...(entry.defaultVals||{}),[inline.nameField]:label}});
-      if(!isCurrent())return;
-      const id=Number(created?.id||0);
-      if(id>0){addRelationId(name,{id:Math.trunc(id),label});await context.queryRelationOptions(name,'');}
-    }catch(error){
-      if(!isCurrent())return;
-      context.validationErrors.value=[sanitizeUiErrorMessage(error instanceof Error?error.message:error,context.relationUiLabel(descriptor,'quick_create_failed'))];
+  const pendingMany2manyCreates = new Map<string, () => boolean>();
+  const quickCreateMany2manyTag = async (name: string, options: { keyword?: string; ownsSave?: () => boolean } = {}) => {
+    if (!isFieldWritable(name) || pendingMany2manyCreates.get(name)?.()) return;
+    const descriptor = context.formFields.value[name];
+    const entry = relationEntry(descriptor);
+    const relation = context.relationModel(name);
+    const label = (options.keyword ?? context.relationKeyword(name)).trim();
+    const inline = relationInlineCreate(descriptor);
+    if (entry?.canCreate !== true || !relation || !label || !inline.enabled || !inline.createOnNoMatch) return;
+    const ownsRequest = context.captureRelationRequest?.(`quick-create-m2m:${name}`) ?? (() => true);
+    const contextEpoch = currentContextEpoch();
+    const recordKey = relationRecordKey();
+    const ownsOperation = () => ownsRequest() && currentContextEpoch() === contextEpoch
+      && relationRecordKey() === recordKey && context.relationModel(name) === relation;
+    const isCurrent = () => {
+      const currentKeyword = context.relationKeyword(name).trim();
+      return ownsOperation() && (options.ownsSave?.() ?? true) && isFieldWritable(name)
+        && (currentKeyword === label || (options.keyword !== undefined && !currentKeyword))
+        && Array.isArray(context.formData[name]);
+    };
+    if (!isCurrent()) return;
+    const candidates = context.relationOptionsForField(name);
+    if (hasAmbiguousRelationMatches(candidates, label, inline.match)) {
+      context.validationErrors.value = [context.relationUiLabel(descriptor, 'quick_create_failed')];
+      return;
+    }
+    const existing = resolveRelationQuickFillOption(candidates, label, inline.match);
+    if (existing) {
+      addRelationId(name, existing);
+      return;
+    }
+    pendingMany2manyCreates.set(name, ownsOperation);
+    try {
+      const created = await (context.createRelationRecord ?? createContractFormRecord)({
+        model: relation, vals: { ...entry.defaultVals, [inline.nameField]: label },
+      });
+      if (!isCurrent()) return;
+      const id = Number(created?.id || 0);
+      if (Number.isSafeInteger(id) && id > 0) {
+        addRelationId(name, { id, label });
+        await context.queryRelationOptions(name, '');
+      }
+    } catch (error) {
+      if (!isCurrent()) return;
+      context.validationErrors.value = [sanitizeUiErrorMessage(
+        error instanceof Error ? error.message : error, context.relationUiLabel(descriptor, 'quick_create_failed'),
+      )];
+    } finally {
+      if (pendingMany2manyCreates.get(name) === ownsOperation) pendingMany2manyCreates.delete(name);
     }
   };
   const resolvePendingMany2manyTagCreates=async()=>{
@@ -222,7 +248,7 @@ export function useRecordFormState(context: {
       if(match){addRelationId(name,match);continue;}
       if(hasAmbiguousRelationMatches(rows,keyword,inline.match)){issues.push(`${label}存在多个匹配记录，请选择具体记录`);continue;}
       const before=context.validationErrors.value.slice();
-      await quickCreateMany2manyTag(name,isCurrent);
+      await quickCreateMany2manyTag(name, { ownsSave: isCurrent });
       if(!isCurrent())continue;
       if(context.relationKeyword(name).trim()){
         issues.push(...(context.validationErrors.value.length?context.validationErrors.value:[context.relationUiLabel(descriptor,'inline_create_failed','保存时创建失败')]));

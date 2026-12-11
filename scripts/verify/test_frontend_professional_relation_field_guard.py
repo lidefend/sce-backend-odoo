@@ -225,7 +225,7 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
-                return value.replace("entry?.canCreate!==true||!relation", "!relation")
+                return value.replace("entry?.canCreate !== true || !relation || !label || !inline.enabled || !inline.createOnNoMatch", "!relation")
             return value
 
         self.assertTrue(any("handler does not independently" in item for item in validate(read_text)))
@@ -238,18 +238,6 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
             return value
 
         self.assertTrue(any("field/model inference" in item for item in validate(read_text)))
-
-    def test_unguarded_professional_many2many_create_fails(self):
-        def read_text(path):
-            value = (ROOT / path).read_text(encoding="utf-8")
-            if path.endswith("useRecordActionPresentation.ts"):
-                return value.replace(
-                    "entry?.canCreate !== true || !inline.enabled || !inline.createOnNoMatch || !relation",
-                    "!relation",
-                )
-            return value
-
-        self.assertTrue(any("professional many2many" in item for item in validate(read_text)))
 
     def test_unguarded_many2one_quick_create_fails(self):
         def read_text(path):
@@ -314,14 +302,20 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
     def test_many2many_create_without_field_write_authority_fails(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
-            if path.endswith("useRecordActionPresentation.ts"):
-                return value.replace(
-                    "quickCreateRelationMany: async (fieldName: string) => {\n      if (!isFieldWritable(fieldName)) return;",
-                    "quickCreateRelationMany: async (fieldName: string) => {",
-                )
+            if path.endswith("useRecordFormState.ts"):
+                return value.replace("!isFieldWritable(name) || pendingMany2manyCreates", "pendingMany2manyCreates")
             return value
 
         self.assertTrue(any("create handler" in item for item in validate(read_text)))
+
+    def test_many2many_create_cannot_bypass_shared_handler(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useRecordActionPresentation.ts"):
+                return value.replace("dependencies.quickCreateMany2manyTag(fieldName, keyword)", "createContractFormRecord(fieldName)")
+            return value
+
+        self.assertTrue(any("shared record form handler" in item for item in validate(read_text)))
 
     def test_many2many_cannot_reintroduce_a_blur_timer(self):
         def read_text(path):

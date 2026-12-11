@@ -430,3 +430,50 @@ console.log('formstate native LINK data and cross-field staged rejection: passed
   assert.equal(favoriteFieldChange(readonlyTitle.favoriteToggle), null);
 }
 console.log('[contract-form-dirty-semantics] favorite draft and occurrence PASS cases=4');
+
+{
+  const field = {
+    ttype: 'many2many', name: 'tag_ids', relation: 'res.partner',
+    relationEntry: { can_create: true, inline_create: {
+      enabled: true, create_on_no_match: true, match: 'single_contains_or_exact', name_field: 'name',
+    } },
+  };
+  const { api, context } = harness({
+    fields: { tag_ids: field }, formData: { tag_ids: [1] }, originalValues: { tag_ids: [1] },
+  });
+  const name = 'tag_ids';
+  context.relationKeyword = () => context.relationKeywords[name] || '';
+  let creates = 0;
+  let finishCreate!: (value: { id: number }) => void;
+  let refreshes = 0;
+  context.createRelationRecord = ((request) => {
+    assert.deepEqual(request, { model: 'res.partner', vals: { name: 'New tag' } });
+    creates += 1;
+    return new Promise((resolve) => { finishCreate = resolve; });
+  }) as NonNullable<typeof context.createRelationRecord>;
+  context.queryRelationOptions = async () => { refreshes += 1; return []; };
+  context.relationKeywords[name] = 'New tag';
+  const old = api.quickCreateMany2manyTag(name);
+  await api.quickCreateMany2manyTag(name);
+  assert.equal(creates, 1, 'only one live creation from the same record and field');
+  context.recordId.value = 582;
+  context.formData[name] = [2];
+  context.relationKeywords[name] = 'Current input';
+  finishCreate({ id: 27 });
+  await old;
+  assert.deepEqual([context.formData[name], context.relationKeywords[name], refreshes], [[2], 'Current input', 0]);
+
+  context.relationKeywords[name] = 'North';
+  context.relationOptionsForField = () => [{ id: 3, label: 'North site' }];
+  await api.quickCreateMany2manyTag(name);
+  assert.deepEqual([context.formData[name], context.relationKeywords[name], creates], [[2, 3], '', 1]);
+
+  context.relationOptionsForField = () => [];
+  context.relationKeywords[name] = 'New tag';
+  const current = api.quickCreateMany2manyTag(name, { keyword: 'New tag' });
+  context.relationKeywords[name] = '';
+  finishCreate({ id: 28 });
+  await current;
+  assert.deepEqual([context.formData[name], context.relationKeywords[name], refreshes], [[2, 3, 28], '', 1]);
+  console.log('[contract-form-dirty-semantics] PASS shared-tag-creation-ownership=4');
+}
