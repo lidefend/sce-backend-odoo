@@ -369,7 +369,7 @@ import { config } from '../config';
 import { intentRequest } from '../api/intents';
 import { ApiError } from '../api/client';
 import { contractGapError } from '../app/contract/contractGap';
-import { onContextEpochChange } from '../app/contextEpoch';
+import { currentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
 import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import type { ChatterTimelineEntry } from '../api/chatter';
 import { executeButton } from '../api/executeButton';
@@ -674,7 +674,7 @@ import {
   type FormRecordHydrationTarget,
   type projectFormReferenceDisplays,
 } from './contractForm/recordHydration';
-import { resolveRecordWritePolicy, type RecordWriteBaseline } from './contractForm/recordWriteProtocol';
+import { matchesRecordWriteScope, resolveRecordWritePolicy, type RecordWriteBaseline } from './contractForm/recordWriteProtocol';
 import {
   useNativeAttachmentRuntime,
   refreshNativeAttachmentRecord,
@@ -683,6 +683,7 @@ import {
 import { useNativeChatterRuntime } from './contractForm/useNativeChatterRuntime';
 import { createNativeAttachmentUpload, nativeFormAttachmentUpload } from './contractForm/nativeAttachmentUpload';
 import { createNativeAttachmentDelete } from './contractForm/nativeAttachmentDelete';
+import { attachmentParentScope, createNativeAttachmentVersions } from './contractForm/nativeAttachmentVersion';
 import { canDeleteCollaborationAttachment } from './contractForm/professionalCollaborationModel';
 import { useFieldOrderDragRuntime } from './contractForm/useFieldOrderDragRuntime';
 import { useLowCodeFieldCreateRuntime } from './contractForm/useLowCodeFieldCreateRuntime';
@@ -1030,11 +1031,29 @@ const dirtyFieldSet = new Set<string>();
 const pendingInlineCreateFields = ref<string[]>([]);
 let onchangeTimer: ReturnType<typeof setTimeout> | null = null;
 const applyingOnchangePatch = ref(false);
-const uploadParentAttachment = createNativeAttachmentUpload({
-  declaration: () => resolveContractV2SurfacePolicies(v2ContractStore.value).attachment_upload_parent_write,
-  recordPolicy: recordVersionPolicy,
+const attachmentScopeOptions = {
   readContext: () => resolveContractFormReadContext(v2ContractStore.value),
   surface: formActionSurfaceIdentity,
+};
+const attachmentVersions = createNativeAttachmentVersions();
+watch(recordWriteBaseline, (baseline) => {
+  const id = recordId.value;
+  const scope = attachmentParentScope(attachmentScopeOptions);
+  if (!id || !matchesRecordWriteScope(baseline, {
+    model: model.value, recordId: id, contextEpoch: currentContextEpoch(), actorId: session.user?.id ?? null,
+    context: scope.context,
+  })) {
+    attachmentVersions.invalidate();
+    return;
+  }
+  const field = recordVersionPolicy()?.tokenField;
+  if (field) attachmentVersions.observeRecord(scope, { model: baseline.model, res_id: id }, { token: baseline.token, field });
+});
+const uploadParentAttachment = createNativeAttachmentUpload({
+  ...attachmentScopeOptions,
+  versions: attachmentVersions,
+  declaration: () => resolveContractV2SurfacePolicies(v2ContractStore.value).attachment_upload_parent_write,
+  recordPolicy: recordVersionPolicy,
 });
 provide(nativeFormAttachmentUpload, {
   canUpload: () => nativeAttachmentUploadEnabled.value,
@@ -1125,9 +1144,9 @@ const {
 } = useNativeAttachmentRuntime({
   uploadAttachment: uploadParentAttachment,
   prepareDelete: createNativeAttachmentDelete({
+    ...attachmentScopeOptions,
+    versions: attachmentVersions,
     declaration: () => resolveContractV2SurfacePolicies(v2ContractStore.value).attachment_delete_parent_write,
-    readContext: () => resolveContractFormReadContext(v2ContractStore.value),
-    surface: formActionSurfaceIdentity,
   }),
   canDelete: (id) => chatterTimeline.value.some(entry => entry.attachment?.id === id && canDeleteCollaborationAttachment(entry)),
   refreshTimeline: (id, targetModel) => loadNativeChatterTimeline(id, targetModel),

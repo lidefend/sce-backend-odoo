@@ -125,8 +125,8 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("nativeAttachmentDelete.ts"):
-                return value.replace("if (!ownsWrite() || !canDispatch() || (version && !previous)) return null;",
-                                     "if (!ownsWrite() || (version && !previous)) return null;")
+                return value.replace("if (!ownsWrite() || !operation.current() || !canDispatch() || (version && !previous)) return null;",
+                                     "if (!ownsWrite() || !operation.current() || (version && !previous)) return null;")
             return value
         self.assertTrue(any("delete handler" in item for item in validate(read_text)))
     def test_deletion_cannot_bypass_owned_professional_confirmation(self):

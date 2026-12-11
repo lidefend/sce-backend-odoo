@@ -102,7 +102,7 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         or "!params.canDelete(attachmentId)" not in attachment_runtime
         or "await execute(ownsDelete, () => params.canDelete(attachmentId))" not in attachment_runtime
         or "const write = options.write ?? deleteChatterAttachment" not in attachment_delete
-        or "if (!ownsWrite() || !canDispatch() || (version && !previous)) return null;" not in attachment_delete
+        or "if (!ownsWrite() || !operation.current() || !canDispatch() || (version && !previous)) return null;" not in attachment_delete
     ):
         failures.append("attachment delete handler must independently reject missing or denied authority")
     attachment_confirmation = re.search(

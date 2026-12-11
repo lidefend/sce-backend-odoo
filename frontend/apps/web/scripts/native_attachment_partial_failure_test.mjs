@@ -11,6 +11,7 @@ const output = await build({
       export { useNativeAttachmentRuntime } from './src/pages/contractForm/useNativeAttachmentRuntime';
       export { createNativeAttachmentUpload } from './src/pages/contractForm/nativeAttachmentUpload';
       export { createNativeAttachmentDelete } from './src/pages/contractForm/nativeAttachmentDelete';
+      export { attachmentParentScope, createNativeAttachmentVersions } from './src/pages/contractForm/nativeAttachmentVersion';
       export { ApiError } from './src/api/client';
       export { beginContextTransition } from './src/app/contextEpoch';`,
     resolveDir: 'frontend/apps/web',
@@ -31,7 +32,8 @@ const output = await build({
     },
   }],
 });
-const { createRenderer, ref, useNativeAttachmentRuntime, createNativeAttachmentUpload, createNativeAttachmentDelete, ApiError, beginContextTransition } = await import(
+const { createRenderer, ref, useNativeAttachmentRuntime, createNativeAttachmentUpload, createNativeAttachmentDelete,
+  attachmentParentScope, createNativeAttachmentVersions, ApiError, beginContextTransition } = await import(
   'data:text/javascript;base64,' + Buffer.from(output.outputFiles[0].text).toString('base64')
 );
 const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {} });
@@ -314,7 +316,7 @@ test('versioned delete uses a fresh parent token in the read scope, checks the r
   assert.deepEqual(writes[0], { ...deleteTarget, context, if_match: 'row:one', return_fields: ['id'] });
   conflict = true;
   await assert.rejects(execute(), /已重新读取/);
-  assert.equal(reads.length, 3);
+  assert.equal(reads.length, 2);
   assert.equal(writes.length, 2);
   assert.equal(writes[1].if_match, 'row:two');
 });
@@ -501,4 +503,97 @@ test('attachment-only selection refreshes the timeline and needs no parent versi
   });
   const result = await upload({ model: 'x.document', res_id: 11, name: 'ordinary', mimetype: 'text/plain', data: 'QQ==' }, () => true);
   assert.equal(result.effect, 'attachment_only');
+});
+
+test('upload and delete chain the same parent revision without rereading or bumping a direct deletion', async () => {
+  const reads = [];
+  const writes = [];
+  const versions = createNativeAttachmentVersions();
+  const scope = { current_project_id: 17, allowed_company_ids: [10] };
+  const options = { versions, readContext: () => scope, surface: () => 'form' };
+  let version = 1;
+  const read = async request => {
+    reads.push(request);
+    return { records: [{ id: 7, _sc_record_version: `row:${version}` }] };
+  };
+  const linked = () => ({ effect: 'versioned_parent_link', record_version: `row:${++version}`,
+    record_status: 'available', record: { id: 7 }, field_results: [{ status: 'available' }] });
+  const upload = createNativeAttachmentUpload({
+    ...options, read,
+    declaration: () => ({ intent: 'file.upload', effect: 'versioned_parent_link', field: 'attachment_ids',
+      receipt_field: 'parent_record', version_policy: 'recordVersionPolicy' }),
+    recordPolicy: () => ({ tokenField: '_sc_record_version', conflictReasonCode: 'RECORD_VERSION_CONFLICT' }),
+    write: async request => {
+      writes.push(request.if_match);
+      return { ...completedUpload(request), parent_record: linked() };
+    },
+  });
+  let direct = false;
+  const prepare = createNativeAttachmentDelete({
+    ...options, read, declaration: () => versionedDelete,
+    write: async request => {
+      writes.push(request.if_match);
+      return { ...confirmedDeletion(direct ? 'attachment_only' : 'versioned_parent_link'),
+        parent_record: direct ? { effect: 'attachment_only' } : linked() };
+    },
+  });
+  const file = { model: deleteTarget.model, res_id: deleteTarget.res_id, name: 'document.txt', mimetype: 'text/plain', data: 'QQ==' };
+  const send = () => upload(file, () => true);
+  const remove = () => prepare(deleteTarget)(() => true);
+  await send();
+  await remove();
+  direct = true;
+  assert.deepEqual(await remove(), { effect: 'attachment_only' });
+  await send();
+  assert.deepEqual(writes, ['row:1', 'row:2', 'row:3', 'row:3']);
+  assert.equal(reads.length, 1);
+
+  version = 8;
+  versions.observeRecord(attachmentParentScope(options), deleteTarget, { token: 'row:8', field: '_sc_record_version' });
+  await send();
+  assert.equal(writes.at(-1), 'row:8', 'a newly confirmed form save replaces the former attachment baseline');
+  assert.equal(reads.length, 1);
+
+  scope.current_project_id = 18;
+  await send();
+  assert.equal(reads.length, 2, 'a project change requires a separate authoritative read');
+  assert.equal(reads[1].context.current_project_id, 18);
+});
+
+test('a concurrent delete cannot dispatch while the same parent upload owns the write', async () => {
+  const versions = createNativeAttachmentVersions();
+  const options = { versions, readContext: () => ({}), surface: () => 'form' };
+  const submitted = Promise.withResolvers();
+  const receipt = Promise.withResolvers();
+  const upload = createNativeAttachmentUpload({
+    ...options, declaration: () => ({ intent: 'file.upload', effect: 'attachment_only', receipt_field: 'parent_record' }),
+    recordPolicy: () => null,
+    write: request => { submitted.resolve(request); return receipt.promise; },
+  });
+  let deletes = 0;
+  const prepare = createNativeAttachmentDelete({
+    ...options, declaration: () => basicDelete, write: async () => { deletes += 1; return confirmedDeletion('parent_link'); },
+  });
+  const uploading = upload({ ...deleteTarget, name: 'document.txt', mimetype: 'text/plain', data: 'QQ==' }, () => true);
+  const request = await submitted.promise;
+  await assert.rejects(prepare(deleteTarget)(() => true), /正在更新附件/);
+  assert.equal(deletes, 0);
+  receipt.resolve({ ...completedUpload(request), parent_record: { effect: 'attachment_only' } });
+  await uploading;
+  await prepare(deleteTarget)(() => true);
+  assert.equal(deletes, 1);
+});
+
+test('a form baseline invalidation cannot publish a late attachment revision', async () => {
+  const versions = createNativeAttachmentVersions();
+  const options = { readContext: () => ({}), surface: () => 'form' };
+  const scope = attachmentParentScope(options);
+  const operation = versions.begin(scope, deleteTarget);
+  versions.observeRecord(scope, deleteTarget, { field: '_sc_record_version', token: 'row:form' });
+  operation.remember('_sc_record_version', 'row:stale');
+  operation.release();
+  const next = versions.begin(scope, deleteTarget);
+  const read = async () => ({ records: [{ id: 7, _sc_record_version: 'row:latest' }] });
+  assert.equal(await next.readVersion(read, '_sc_record_version', () => true, 'invalid'), 'row:latest');
+  next.release();
 });

@@ -4,9 +4,10 @@ import { inspectRecordWriteReceipt } from '../../../../../packages/schema/src/re
 import { ApiError } from '../../api/client';
 import { readRecord } from '../../api/data';
 import { uploadFile } from '../../api/files';
-import { canonicalIntentRequestValue } from '../../api/intentRequestIdentity';
-import { currentContextEpoch } from '../../app/contextEpoch';
-import { isRecordRowVersion, type RecordWritePolicy } from './recordWriteProtocol';
+import type { RecordWritePolicy } from './recordWriteProtocol';
+import {
+  attachmentParentReturnFields, captureAttachmentMutationScope, createNativeAttachmentVersions, type NativeAttachmentVersions,
+} from './nativeAttachmentVersion';
 
 type UploadEffect = 'attachment_only' | 'parent_link' | 'versioned_parent_link';
 type AttachmentUploadResult = { id: number; name: string; effect?: UploadEffect; warning?: string };
@@ -40,86 +41,64 @@ export function createNativeAttachmentUpload(options: {
   recordPolicy: () => RecordWritePolicy | null;
   readContext: () => Record<string, unknown>;
   surface: () => string;
+  versions?: NativeAttachmentVersions;
   read?: typeof readRecord;
   write?: typeof uploadFile;
 }): UploadParentAttachment {
   const read = options.read ?? readRecord;
   const write = options.write ?? uploadFile;
-  const returnFields = ['id'];
-  let baseline: { identity: string; token: string } | null = null;
-  let writing = false;
-
-  function resolveScope() {
-    const context = canonicalIntentRequestValue(options.readContext()) as Record<string, unknown>;
-    const declaration = options.declaration();
-    const identity = JSON.stringify({ surface: options.surface(), epoch: currentContextEpoch(),
-      context, declaration: canonicalIntentRequestValue(declaration) });
-    return { context, declaration, identity };
-  }
+  const versions = options.versions ?? createNativeAttachmentVersions();
+  const invalidVersion = '无法读取当前父记录版本，请重新加载后再上传。';
 
   return async (file, ownsOperation) => {
     if (!ownsOperation()) return null;
-    if (writing) throw new Error('正在上传另一份附件，请稍后再试。');
-    const { identity: scope, context, declaration } = resolveScope();
-    const effect = resolveUploadEffect(declaration);
+    const scope = captureAttachmentMutationScope(options);
+    const effect = resolveUploadEffect(scope.declaration);
     const policy = effect === 'versioned_parent_link' ? options.recordPolicy() : null;
     if (effect === 'versioned_parent_link' && !policy) throw new Error('当前表单缺少父记录版本协议。');
-    const identity = JSON.stringify([scope, file.model, file.res_id, policy?.tokenField]);
-    const stillOwned = () => ownsOperation() && scope === resolveScope().identity;
-    async function readParentVersion(tokenField: string) {
-      const { records } = await read({ model: file.model, ids: [file.res_id], fields: ['id', tokenField], context });
-      if (!stillOwned()) return null;
-      const row = records?.[0];
-      const token = row?.[tokenField];
-      if (records?.length !== 1 || row.id !== file.res_id || !isRecordRowVersion(token)) {
-        throw new Error('无法读取当前父记录版本，请重新加载后再上传。');
-      }
-      baseline = { identity, token };
-      return token;
-    }
-
-    writing = true;
-    let receipt: FileUploadResponse;
-    let previousVersion: string | null = null;
+    const operation = versions.begin(scope, file);
+    const stillOwned = () => ownsOperation() && scope.isCurrent();
     try {
-      if (policy) {
-        previousVersion = baseline?.identity === identity ? baseline.token : await readParentVersion(policy.tokenField);
-        if (!previousVersion || !stillOwned()) return null;
-      }
-      receipt = await write({ ...file, context,
-        ...(previousVersion ? { if_match: previousVersion, return_fields: returnFields } : {}),
-      });
-    } catch (error) {
-      if (policy && previousVersion && error instanceof ApiError && error.reasonCode === policy.conflictReasonCode) {
-        baseline = null;
-        if (stillOwned()) {
+      const previous = policy ? await operation.readVersion(read, policy.tokenField, stillOwned, invalidVersion) : null;
+      if (!stillOwned() || !operation.current() || (policy && !previous)) return null;
+      let receipt: FileUploadResponse;
+      try {
+        receipt = await write({ ...file, context: scope.context,
+          ...(previous ? { if_match: previous, return_fields: [...attachmentParentReturnFields] } : {}),
+        });
+      } catch (error) {
+        operation.forget();
+        if (policy && previous && error instanceof ApiError && error.reasonCode === policy.conflictReasonCode && stillOwned()) {
           try {
-            if (!await readParentVersion(policy.tokenField)) return null;
+            if (!await operation.readVersion(read, policy.tokenField, stillOwned, invalidVersion)) return null;
           } catch {
             throw new Error('父记录已更新，但暂无法重新读取。请重新加载后再上传。');
           }
           throw new Error('父记录已更新，已重新读取版本。请重新选择附件上传。');
         }
+        throw error;
       }
-      throw error;
+      if (!Number.isSafeInteger(receipt?.id) || receipt.id <= 0 || receipt.model !== file.model || receipt.res_id !== file.res_id) {
+        operation.forget();
+        throw new Error('附件上传回执与目标记录不一致，请核对附件列表。');
+      }
+      const result = { id: receipt.id, name: receipt.name, effect };
+      const parent = receipt.parent_record;
+      if (effect === 'attachment_only' && parent?.effect === effect && parent.record_version === undefined) return result;
+      operation.forget();
+      if (!stillOwned()) return result;
+      if (policy && previous) {
+        const projection = parent?.effect === effect
+          ? inspectRecordWriteReceipt({ ...parent, ids: [file.res_id] }, file.res_id, previous, attachmentParentReturnFields)
+          : null;
+        if (projection?.kind === 'available') operation.remember(policy.tokenField, projection.token);
+        else return { ...result, warning: '附件已上传，无法核对父记录的新版本，请重新加载。' };
+      } else if (effect && (parent?.effect !== effect || parent.record_version !== undefined)) {
+        return { ...result, warning: '附件已上传，父记录回执与上传协议不一致。' };
+      }
+      return result;
     } finally {
-      writing = false;
+      operation.release();
     }
-    if (!Number.isSafeInteger(receipt?.id) || receipt.id <= 0 || receipt.model !== file.model || receipt.res_id !== file.res_id) {
-      throw new Error('附件上传回执与目标记录不一致，请核对附件列表。');
-    }
-    if (previousVersion) baseline = null;
-    if (!stillOwned()) return { id: receipt.id, name: receipt.name, effect };
-    const parent = receipt.parent_record;
-    if (previousVersion) {
-      const projection = parent?.effect === effect
-        ? inspectRecordWriteReceipt({ ...parent, ids: [file.res_id] }, file.res_id, previousVersion, returnFields)
-        : null;
-      if (projection?.kind === 'available') baseline = { identity, token: projection.token };
-      else return { id: receipt.id, name: receipt.name, effect, warning: '附件已上传，无法核对父记录的新版本，请重新加载。' };
-    } else if (effect && (parent?.effect !== effect || parent.record_version !== undefined)) {
-      return { id: receipt.id, name: receipt.name, effect, warning: '附件已上传，父记录回执与上传协议不一致。' };
-    }
-    return { id: receipt.id, name: receipt.name, effect };
   };
 }

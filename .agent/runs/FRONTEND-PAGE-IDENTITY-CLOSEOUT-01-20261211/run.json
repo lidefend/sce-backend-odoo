@@ -401,6 +401,7 @@
     "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
     "frontend/apps/web/src/pages/contractForm/nativeAttachmentDelete.ts",
     "frontend/apps/web/src/pages/contractForm/nativeAttachmentUpload.ts",
+    "frontend/apps/web/src/pages/contractForm/nativeAttachmentVersion.ts",
     "frontend/packages/schema/src/index.ts",
     "frontend/packages/schema/src/nativeRelationSearch.ts",
     "frontend/apps/web/scripts/relation_quick_create_test.ts",
