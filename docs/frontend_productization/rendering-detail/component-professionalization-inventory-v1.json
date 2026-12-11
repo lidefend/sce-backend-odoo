@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "92d161e67004f0fd05aa2da63964ac6215bd404567ddc7abd49a5f19ba809b32",
+  "sourceIdentity": "19cd2dd135a08795fcfd69d4aee6cc36feaaede4a9d9325dc0b9f2ab523cccf4",
   "generatorDigest": "925b8b44796f05984f8a61c01195e8c182378417bff7984bde9f19f674b386fd",
   "ownershipDigest": "d3bd0f2dac5c200374e131f9a5913f7c376257d3ff78ada4f3b62c8468ad080f",
-  "inputDigest": "c10aac235ca574ee1f561b74d10572e9c6db5418828112362731c0be597fffa1",
+  "inputDigest": "ef66398ad3e732a34308b07c8512a4c824303fc011f58b2432b1df84d34faa79",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",

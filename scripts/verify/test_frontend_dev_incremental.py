@@ -429,6 +429,11 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertNotIn("verify.frontend.release.unit", sampled)
         self.assertNotIn("verify.frontend.release_tools.unit", select_iteration_targets(["docs/unrelated.md"]))
 
+    def test_native_import_synthetic_browser_is_available_in_development(self):
+        targets = select_targets(["frontend/apps/web/src/app/action_runtime/nativeImportLifecycle.ts"])
+        self.assertIn("verify.frontend.native_import.browser", targets)
+        self.assertIn("verify.frontend.collection_action_capability.unit", targets)
+
     def test_shared_ownership_guards_and_test_script_lint_are_selected(self):
         cases = {
             "addons/smart_construction_core/core_extension.py":

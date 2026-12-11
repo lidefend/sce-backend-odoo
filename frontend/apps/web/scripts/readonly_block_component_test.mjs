@@ -33,7 +33,7 @@ const temporary = fs.mkdtempSync(path.join(os.tmpdir(), `readonly-block-${kind}-
 const output = path.join(temporary, 'mounted.mjs');
 const compiledSfcPaths = new Set();
 
-async function runMounted({ useRecordFormLayout, createContractV2Store, Component, kind, createRenderer, h, ref, nextTick, calls, route, assert }) {
+async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFormAttachmentUpload, createNativeAttachmentUpload, Component, kind, createRenderer, h, ref, nextTick, calls, route, assert }) {
   let checks = 0;
   const equal = (actual, expected, label) => { assert.deepEqual(actual, expected, label); checks += 1; };
   const node = type => ({ type, children: [], parent: null, props: {}, text: '' });
@@ -267,6 +267,17 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
   } };
   const props = ref(kind === 'attachment' ? attachmentProps : kind === 'scene-entry' ? {} : { block: { key: 'test', title: 'Test' }, zoneKey: 'main', dataset: {} });
   const app = renderer.createApp({ setup: () => () => h(Component, props.value) });
+  if (kind === 'attachment') {
+    app.provide(nativeFormAttachmentUpload, {
+      canUpload: () => true,
+      upload: createNativeAttachmentUpload({
+        declaration: () => ({ intent: 'file.upload', receipt_field: 'parent_record', effect: 'parent_link', field: 'attachment_ids' }),
+        recordPolicy: () => null,
+        readContext: () => ({}),
+        surface: () => 'fixture.item:91',
+      }),
+    });
+  }
   app.mount(rootNode); await tick();
   if (kind === 'attachment') {
     equal(preparedFields, [], 'mounted many2many attachment does not request one2many metadata');
@@ -324,7 +335,7 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
     await waitCalls(uploadStart + 1);
     equal(calls[uploadStart].request.intent, 'file.upload', 'attachment upload uses the governed file intent');
     runtimeGeneration.value += 1; await tick();
-    calls[uploadStart].resolve({ id: 102, name: 'late.txt' }); await tick();
+    calls[uploadStart].resolve({ id: 102, name: 'late.txt', model: 'fixture.item', res_id: 91, parent_record: { effect: 'parent_link' } }); await tick();
     equal(relationWrites, [], 'old record/generation upload cannot mutate the new relation value');
 
     props.value = attachmentProps;
@@ -540,13 +551,14 @@ const harness = `import assert from 'node:assert/strict';
 import {createRenderer,h,ref,nextTick} from 'vue';
 import Component from ${JSON.stringify(entry)};
 ${kind === 'form-header' ? `import {useRecordFormLayout} from './src/pages/contractForm/useRecordFormLayout.ts'; import {createContractV2Store} from './src/app/contracts/v2/store.ts';` : 'const useRecordFormLayout = null, createContractV2Store = null;'}
+${kind === 'attachment' ? `import {nativeFormAttachmentUpload,createNativeAttachmentUpload} from './src/pages/contractForm/nativeAttachmentUpload.ts';` : 'const nativeFormAttachmentUpload = null, createNativeAttachmentUpload = null;'}
 import {calls,route} from 'test-boundary';
 ${runMounted.toString()}
-export default () => runMounted({useRecordFormLayout,createContractV2Store,Component,kind:${JSON.stringify(kind)},createRenderer,h,ref,nextTick,calls,route,assert});`;
+export default () => runMounted({useRecordFormLayout,createContractV2Store,nativeFormAttachmentUpload,createNativeAttachmentUpload,Component,kind:${JSON.stringify(kind)},createRenderer,h,ref,nextTick,calls,route,assert});`;
 try {
   await build({ stdin: { contents: harness, resolveDir: `${root}/frontend/apps/web`, loader: 'js' }, bundle: true,
     platform: 'node', format: 'esm', outfile: output, logLevel: 'error',
-    define: { __VUE_OPTIONS_API__: 'true', __VUE_PROD_DEVTOOLS__: 'false' },
+    define: { 'import.meta.env': '{}', __VUE_OPTIONS_API__: 'true', __VUE_PROD_DEVTOOLS__: 'false' },
     alias: { vue: `${root}/frontend/apps/web/node_modules/vue/dist/vue.runtime.esm-bundler.js` },
     plugins: [{ name: 'actual-sfc-with-boundaries', setup(builder) {
       builder.onResolve({ filter: /(^|\/)intents$|^test-boundary$/ }, () => ({ path: 'transport', namespace: 'boundary' }));

@@ -2358,7 +2358,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "9796d471eee6423b6a8615a75eed263ea70d8423d240e41702d71753749a1b67",
+      "digest": "68e3cc4b1a4bed465ff3dfeb351a08a1384185fc56e1b908dca9c77ca4878389",
       "nativeStyleSelectors": [],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2770,7 +2770,7 @@
     },
     {
       "category": "relations-x2many",
-      "digest": "4a3a27b2ca53a8a0f58fb17194e5cc22a1bd931b6633da0790f90650a60089ff",
+      "digest": "e74f76e03d410bcbe8297a5e284edd5f60ab69841b8d026147cc4f6579826794",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/RelationSearchDialog.vue",
       "referenceNativeStyleSelectors": [],
@@ -3387,7 +3387,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "5c0da6cbb0f97d6f145bfbcb3e5f9d8e9839e75531da6bc6bbfd6434903bb9f3",
+  "currentInputDigest": "75e7e295767d4dbf6c30cb0c1d7c2319dc2dd265a4f9c20cf68256c0da90cac2",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

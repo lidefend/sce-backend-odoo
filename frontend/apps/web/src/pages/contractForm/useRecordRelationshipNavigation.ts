@@ -81,6 +81,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
         src: new URL(dialogRoute.href, window.location.origin).toString(),
         nonce,
         fieldName,
+        occurrenceKey: options.occurrenceKey,
         parentModel: model.value,
         relationModel: relation,
         restoreSearchOnCancel: Boolean(options.restoreSearchOnCancel),

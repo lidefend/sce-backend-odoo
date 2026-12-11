@@ -4671,6 +4671,8 @@ DEVELOPMENT_ALLOWED_CANDIDATE_LIGHT_TARGETS = frozenset({
     "verify.release.business_completion.unit",
     "verify.quick.input_scope.unit",
     "verify.local.dev.frontend.quick.unit",
+    # Synthetic local import receipts in a loopback browser.
+    "verify.frontend.native_import.browser",
 })
 # Run bookkeeping and narrative documentation carry no frontend source input:
 # reconciling `.agent/` state or writing an iteration record must never be reported

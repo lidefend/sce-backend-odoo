@@ -475,15 +475,8 @@ export function relationSearchDialogContract(descriptor?: FieldDescriptor): Reco
   return dialog as Record<string, unknown>;
 }
 
-export function fallbackRelationSearchColumns(descriptor?: FieldDescriptor): RelationSearchColumn[] {
-  return [{
-    name: 'display_name',
-    label: String(descriptor?.string || '名称'),
-  }];
-}
-
 export function relationSearchColumnsFromContract(dialog: Record<string, unknown>): RelationSearchColumn[] {
-  if (!Array.isArray(dialog.columns)) {
+  if (!Array.isArray(dialog.columns) || !dialog.columns.length) {
     throw contractGapError({
       kind: 'contract_defect',
       missing: 'relation_entry.search_dialog.columns',

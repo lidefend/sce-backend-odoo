@@ -123,6 +123,7 @@ import type { RelationSearchColumn, RelationSearchRow, RelationUiLabels } from '
 export type RelationSearchDialogState = {
   open: boolean;
   fieldName: string;
+  occurrenceKey?: string;
   title: string;
   keyword: string;
   loading: boolean;

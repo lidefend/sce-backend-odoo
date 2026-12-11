@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "c3d7de59ffebe7535efd7f21995af6a4c3bd54ad",
+  "baseline_sha": "547ca51d93625a6242f007a4693fd5a5f8201b07",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
@@ -407,7 +407,8 @@
     "frontend/apps/web/src/pages/contractForm/saveRecordHelpers.ts",
     "frontend/apps/web/scripts/contract_error_business_ownership_test.ts",
     "frontend/packages/schema/src/attachmentTimelineWire.ts",
-    "frontend/apps/web/src/api/chatter.ts"
+    "frontend/apps/web/src/api/chatter.ts",
+    ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {
     "kind": "offline",
@@ -1456,7 +1457,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Reconcile the relation search dialog against the published field-occurrence search contract. Verify which field/search filters have an executable source, remove any unsupported fallback, and record producer gaps.",
+  "next_exact_step": "Wire the native field occurrence relationContext into Web candidate and dialog reads using the published api.data list protocol. Recheck context and draft dependency behavior and re-verify the remaining registered producer gaps on current main.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

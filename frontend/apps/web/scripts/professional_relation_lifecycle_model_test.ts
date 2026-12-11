@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { effectScope, reactive, ref, watch, nextTick } from 'vue';
+import { computed, effectScope, reactive, ref, watch, nextTick } from 'vue';
 import { useRecordRelationships } from '../src/pages/contractForm/useRecordRelationships';
 import * as relationDescriptor from '../src/pages/contractForm/relationDescriptor';
 import { pickContractNavQuery } from '../src/app/navigationContext';
@@ -240,26 +240,43 @@ function deferred<T>() {
   const runtime = useRelationRuntime();
   const company = ref(11);
   const canRead = ref(true);
+  const writable = ref(true);
+  const recordId = ref(1);
   const lines = [{ name: 'name', label: 'Supplier name' }, { name: 'vat', label: 'VAT' }];
-  let publishColumns = true;
-  let readFields = ['id', 'display_name', 'name', 'vat'];
-  let createMode: 'quick' | 'dialog' = 'quick';
+  const publishColumns = ref(true);
+  const readFields = ref(['id', 'display_name', 'name', 'vat']);
+  const createMode = ref<'quick' | 'dialog'>('quick');
   const descriptor = () => ({
     name: 'partner_id', type: 'many2one', relation: 'x.partner',
     relationEntry: {
-      model: 'x.partner', can_read: canRead.value, can_create: true, create_mode: createMode,
+      model: 'x.partner', can_read: canRead.value, can_create: true, create_mode: createMode.value,
       action_id: 21, menu_id: 11, scene_key: 'entry.partner',
-      search_dialog: { columns: publishColumns ? lines : undefined, read_fields: readFields, order: 'name', limit: 9 },
+      search_dialog: { columns: publishColumns.value ? lines : undefined, read_fields: readFields.value, order: 'name', limit: 9 },
     },
   });
-  const requests: Array<{ params: { domain: unknown[]; fields: string[]; search_term?: string };
+  const store = computed(() => {
+    const { relationEntry } = descriptor();
+    const fieldDescriptor = { fieldCode: 'partner_id', fieldType: 'many2one', label: 'Supplier', relation: 'x.partner', relationEntry };
+    return {
+      snapshot: { pageInfo: { pageId: 'parent-form' }, dataContract: { dataMeta: {} } },
+      widgetsById: new Map([
+        ['first-partner', { fieldCode: 'partner_id', fieldDescriptor: { ...fieldDescriptor, relationEntry: {
+          ...relationEntry, can_read: true, domain: [['supplier_rank', '=', 0]],
+          search_dialog: { columns: [{ name: 'name', label: 'Customer' }], read_fields: ['id', 'name'], order: 'id', limit: 2 },
+        } } }],
+        ['second-partner', { fieldCode: 'partner_id', fieldDescriptor }],
+      ]),
+    };
+  });
+  const requests: Array<{ params: { model: string; domain: unknown[]; fields: string[]; search_term?: string };
     complete: ReturnType<typeof deferred<{ records: Record<string, unknown>[] }>> }> = [];
-  const selected: number[] = [];
-  const dialogs: Array<{ ownsSelection: () => boolean }> = [];
+  const selected: Array<[number, string | undefined]> = [];
+  const dialogs: Array<{ ownsSelection: () => boolean; occurrenceKey?: string }> = [];
   const relationships = useRecordRelationships({
     ...runtime, ...relationDescriptor, formData: {}, route: { query: {} },
-    recordId: ref(1), v2ContractStore: ref(null), nativeFormLayoutNodes: ref([]),
-    findNativeFieldNodeInTree: () => descriptor(), nativeNodeFieldDescriptorFromNode: (field: unknown) => field,
+    recordId, v2ContractStore: store, nativeFormLayoutNodes: ref([]),
+    fieldOccurrenceDecision: (_field: string, key: string) => key === 'first-partner' || writable.value ? 'writable' : 'blocked',
+    findNativeFieldNodeInTree: () => { throw new Error('Relation search cannot resolve a field by name'); },
     relationModelFromDescriptor: relationDescriptor.relationModel,
     pickContractNavQuery, ApiError: Error, fieldModifierMap: ref({}), onchangeModifiersPatch: ref({}),
     dynamicRelationDomainFromDescriptor: () => [['company_id', '=', company.value]],
@@ -270,7 +287,7 @@ function deferred<T>() {
     selectRelationSearchOptionFromRuntime: runtime.selectRelationSearchOption,
     confirmRelationSearchSelectionFromRuntime: runtime.confirmRelationSearchSelection,
     createRelationFromSearchDialogFromRuntime: runtime.createRelationFromSearchDialog,
-    setMany2oneOption: (_field: string, option: { id: number }) => selected.push(option.id),
+    setMany2oneOption: (_field: string, option: { id: number }, key?: string) => selected.push([option.id, key]),
     validationErrors: ref([]),
     sanitizeUiErrorMessage: (message: string) => message,
     model: ref('x.parent'),
@@ -285,10 +302,10 @@ function deferred<T>() {
   } as never);
 
   runtime.relationKeywords.partner_id = 'Alpha';
-  const stale = relationships.openRelationSearchDialog('partner_id');
+  const stale = relationships.openRelationSearchDialog('partner_id', 'second-partner');
   await Promise.resolve();
   assert.deepEqual(requests[0].params.domain, [['company_id', '=', 11]]);
-  assert.deepEqual(requests[0].params.fields, readFields);
+  assert.deepEqual(requests[0].params.fields, readFields.value);
   assert.deepEqual(runtime.relationSearchDialog.columns, lines, 'preserve the published labels regardless of language');
   company.value = 12;
   requests[0].complete.resolve({ records: [{ id: 7, name: 'Alpha', vat: 'old' }] });
@@ -316,9 +333,9 @@ function deferred<T>() {
   requests[2].complete.resolve({ records: [{ id: 9, name: 'Alpha' }] });
   await latest;
   relationships.confirmRelationSearchSelection(runtime.relationSearchDialog.rows[0]);
-  assert.deepEqual(selected, [9]);
+  assert.deepEqual(selected, [[9, 'second-partner']]);
 
-  const revoked = relationships.openRelationSearchDialog('partner_id');
+  const revoked = relationships.openRelationSearchDialog('partner_id', 'second-partner');
   await Promise.resolve();
   canRead.value = false;
   requests[3].complete.resolve({ records: [{ id: 10, name: 'Alpha' }] });
@@ -326,23 +343,24 @@ function deferred<T>() {
   runtime.restoreRelationSearchDialog();
   assert.equal(runtime.relationSearchDialog.open, false);
   assert.deepEqual(runtime.relationSearchDialog.rows, []);
-  assert.deepEqual(selected, [9]);
+  assert.deepEqual(selected, [[9, 'second-partner']]);
 
   canRead.value = true;
-  createMode = 'dialog';
+  createMode.value = 'dialog';
   const beforeWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
     value: { location: { origin: 'https://app.test' }, crypto: { randomUUID: () => 'relation-nonce' } },
   });
   try {
-    const parent = relationships.openRelationSearchDialog('partner_id');
+    const parent = relationships.openRelationSearchDialog('partner_id', 'second-partner');
     await Promise.resolve();
     requests[4].complete.resolve({ records: [] });
     await parent;
     await relationships.createRelationFromSearchDialog();
     assert.equal(dialogs.length, 1);
     assert.equal(dialogs[0].ownsSelection(), true);
+    assert.equal(dialogs[0].occurrenceKey, 'second-partner');
     assert.equal(runtime.relationSearchDialog.open, false);
     company.value = 14;
     assert.equal(dialogs[0].ownsSelection(), false);
@@ -354,17 +372,42 @@ function deferred<T>() {
     else Reflect.deleteProperty(globalThis, 'window');
     runtime.closeRelationSearchDialog();
   }
-  publishColumns = false;
-  await relationships.openRelationSearchDialog('partner_id');
+  publishColumns.value = false;
+  await relationships.openRelationSearchDialog('partner_id', 'second-partner');
   assert.match(runtime.relationSearchDialog.error, /缺少已声明的列/);
   assert.equal(requests.length, 5, 'a broken column declaration never starts a list request');
-  publishColumns = true;
-  readFields = ['id', 'display_name', 'name'];
-  await relationships.openRelationSearchDialog('partner_id');
+  publishColumns.value = true;
+  readFields.value = ['id', 'display_name', 'name'];
+  await relationships.openRelationSearchDialog('partner_id', 'second-partner');
   assert.match(runtime.relationSearchDialog.error, /读取字段未覆盖/);
   assert.equal(requests.length, 5, 'no request may synthesize an undeclared read field');
   runtime.closeRelationSearchDialog();
-  console.log('[professional_relation_lifecycle_model_test] PASS modal-candidate-scope=7');
+
+  await relationships.openRelationSearchDialog('partner_id');
+  await relationships.openRelationSearchDialog('parent_id', 'first-partner');
+  await relationships.openRelationSearchDialog('partner_id', 'missing');
+  assert.equal(requests.length, 5, 'an absent, mismatched or stale occurrence cannot dispatch');
+
+  const firstOccurrence = relationships.openRelationSearchDialog('partner_id', 'first-partner');
+  await Promise.resolve();
+  assert.deepEqual(requests[5].params.fields, ['id', 'name']);
+  assert.deepEqual(requests[5].params.domain, [['supplier_rank', '=', 0], ['company_id', '=', 14]]);
+  recordId.value = 2;
+  requests[5].complete.resolve({ records: [{ id: 11, name: 'Old parent' }] });
+  await firstOccurrence;
+  assert.deepEqual(runtime.relationSearchDialog.rows, []);
+  runtime.closeRelationSearchDialog();
+
+  readFields.value = ['id', 'display_name', 'name', 'vat'];
+  const lostOccurrence = relationships.openRelationSearchDialog('partner_id', 'second-partner');
+  await Promise.resolve();
+  writable.value = false;
+  requests[6].complete.resolve({ records: [{ id: 12, name: 'Revoked' }] });
+  await lostOccurrence;
+  assert.equal(runtime.relationSearchDialog.open, false);
+  assert.deepEqual(runtime.relationSearchDialog.rows, []);
+  assert.deepEqual(selected, [[9, 'second-partner']]);
+  console.log('[professional_relation_lifecycle_model_test] PASS modal-candidate-scope=10');
 }
 
 type Option = { id: number; label: string };

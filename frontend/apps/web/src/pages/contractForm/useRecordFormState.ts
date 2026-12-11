@@ -40,7 +40,7 @@ export function useRecordFormState(context: {
   contractV2ActionRules:ComputedRef<any[]>; layoutNodes:ComputedRef<LayoutNode[]>; nativeStatusbar:ComputedRef<any>;
   route:any;
   clearDynamicRelationDependents:(name:string)=>void;
-  openRelationCreateForm:(name:string,descriptor?:FieldDescriptor,options?:{occurrenceKey?:string})=>Promise<unknown>; openRelationSearchDialog:(name:string,descriptor?:FieldDescriptor,occurrenceKey?:string)=>Promise<unknown>;
+  openRelationCreateForm:(name:string,descriptor?:FieldDescriptor,options?:{occurrenceKey?:string})=>Promise<unknown>; openRelationSearchDialog:(name:string,occurrenceKey?:string)=>Promise<unknown>;
   openRelationRecordForm:(name:string,descriptor?:FieldDescriptor)=>Promise<unknown>; relationOptionsForField:(name:string)=>RelationOption[];
   queryRelationOptions:(name:string,keyword:string)=>Promise<RelationOption[]>;
   setRelationKeyword:(name:string,keyword:string)=>void;
@@ -199,7 +199,7 @@ export function useRecordFormState(context: {
       return;
     }
     if (normalized === MANY2ONE_SEARCH_MORE_OPTION) {
-      void context.openRelationSearchDialog(name, descriptor, occurrenceKey);
+      void context.openRelationSearchDialog(name, occurrenceKey);
       return;
     }
     const id = Math.trunc(Number(normalized));
@@ -297,8 +297,7 @@ export function useRecordFormState(context: {
     }
     return Array.from(new Set(issues)).slice(0, 5);
   };
-  const setRelationIds=(name:string,ids:number[])=>{if(!isFieldWritable(name))return;context.formData[name]=Array.from(new Set(ids.map(Number).filter(id=>Number.isFinite(id)&&id>0).map(Math.trunc)));syncFieldDirty(name);};
-  const addRelationId=(name:string,option:RelationOption)=>{context.upsertRelationOption(name,option);setRelationIds(name,[...context.relationIds(name),option.id]);context.relationKeywords[name]='';};
+  const setRelationIds=(name:string,ids:number[],occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;context.formData[name]=Array.from(new Set(ids.map(Number).filter(id=>Number.isFinite(id)&&id>0).map(Math.trunc)));syncFieldDirty(name);};
   const quickCreateMany2manyTag = async (name: string, options: { keyword: string; occurrenceKey?: string }) => {
     const label = options.keyword.trim();
     const key = options.occurrenceKey;
@@ -312,7 +311,10 @@ export function useRecordFormState(context: {
     };
     try {
       const option = await context.executeRelationQuickCreate?.(name, key, label, owns);
-      if (option && owns()) addRelationId(name, option);
+      if (!option || !owns()) return;
+      context.upsertRelationOption(name, option);
+      setRelationIds(name, [...context.relationIds(name), option.id], key);
+      context.relationKeywords[name] = '';
     } catch (error) {
       if (owns()) context.validationErrors.value = [sanitizeUiErrorMessage(error instanceof Error ? error.message : error,
         context.relationUiLabel(descriptor, 'quick_create_failed', '快速创建失败'))];
@@ -423,5 +425,5 @@ export function useRecordFormState(context: {
     // visible layout node; the native model/ACL remains the write authority.
     for(const name of context.dirtyFieldSet){if(name in values)continue;const descriptor=context.formFields.value[name];if(!descriptor||descriptor.readonly===true)continue;const value=normalizeFieldValue(name,context.formData[name]);if(!shouldWriteFieldValue({recordId:context.recordId.value,dirty:true,value,descriptor}))continue;values[name]=value;}
     const status=context.nativeStatusbar.value.field;if(context.recordId.value&&status&&context.dirtyFieldSet.has(status)&&!context.nativeStatusbar.value.readonly&&status in context.formFields.value&&!(status in values))values[status]=normalizeFieldValue(status,context.formData[status]);return values;};
-  return {runOnchangeRoundtrip, hasPendingOnchange, queueOnchange, resetOnchange, adoptOnchangeSurface, captureOnchangeSurface, addRelationId,collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,setBooleanField,setMany2oneField,setMany2oneOption,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
+  return {runOnchangeRoundtrip, hasPendingOnchange, queueOnchange, resetOnchange, adoptOnchangeSurface, captureOnchangeSurface, collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,setBooleanField,setMany2oneField,setMany2oneOption,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
 }

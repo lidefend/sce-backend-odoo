@@ -225,7 +225,7 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
-                return value.replace("entry?.canCreate !== true || !relation || !label || !inline.enabled || !inline.createOnNoMatch", "!relation")
+                return value.replace("!label || !key || !isFieldWritable(name, key) || !Array.isArray(context.formData[name])", "!label")
             return value
 
         self.assertTrue(any("handler does not independently" in item for item in validate(read_text)))
@@ -244,8 +244,8 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordRelationshipNavigation.ts"):
                 return value.replace(
-                    "entry?.canCreate !== true || !inline.enabled || !inline.createOnNoMatch",
-                    "false",
+                    "if (!option || !owns()) return false;",
+                    "if (!option) return false;",
                 )
             return value
 
@@ -256,7 +256,7 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordRelationships.ts"):
                 return value.replace(
-                    "if (relationEntry(resolvedDescriptor)?.canRead !== true) return;",
+                    "if (relationEntry(descriptor)?.canRead !== true) return;",
                     "",
                 )
             return value
@@ -280,8 +280,8 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
                 return value.replace(
-                    "const setRelationIds=(name:string,ids:number[])=>{if(!isFieldWritable(name))return;",
-                    "const setRelationIds=(name:string,ids:number[])=>{",
+                    "const setRelationIds=(name:string,ids:number[],occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;",
+                    "const setRelationIds=(name:string,ids:number[],occurrenceKey?:string)=>{",
                 )
             return value
 
@@ -292,8 +292,8 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
                 return value.replace(
-                    "function setMany2oneOption(name: string, option: RelationOption) {\n    if (!isFieldWritable(name)) return;",
-                    "function setMany2oneOption(name: string, option: RelationOption) {",
+                    "function setMany2oneOption(name: string, option: RelationOption, occurrenceKey?: string) {\n    if (!isFieldWritable(name, occurrenceKey)) return;",
+                    "function setMany2oneOption(name: string, option: RelationOption, occurrenceKey?: string) {",
                 )
             return value
 
@@ -303,7 +303,7 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
-                return value.replace("!isFieldWritable(name) || pendingMany2manyCreates", "pendingMany2manyCreates")
+                return value.replace("return isFieldWritable(name, key) &&", "return")
             return value
 
         self.assertTrue(any("create handler" in item for item in validate(read_text)))
@@ -312,7 +312,16 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordActionPresentation.ts"):
-                return value.replace("dependencies.quickCreateMany2manyTag(fieldName, keyword)", "createContractFormRecord(fieldName)")
+                return value.replace("dependencies.quickCreateMany2manyTag(fieldName, { keyword, occurrenceKey })", "createContractFormRecord(fieldName)")
+            return value
+
+        self.assertTrue(any("shared record form handler" in item for item in validate(read_text)))
+
+    def test_many2many_create_page_adapter_preserves_occurrence_options(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("ContractFormPage.vue"):
+                return value.replace("=> quickCreateMany2manyTag(...args)", "=> quickCreateMany2manyTag(args[0], { keyword: args[1].keyword })")
             return value
 
         self.assertTrue(any("shared record form handler" in item for item in validate(read_text)))

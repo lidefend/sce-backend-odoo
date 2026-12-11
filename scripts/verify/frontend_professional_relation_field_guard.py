@@ -165,16 +165,21 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("relation inline-create authority does not fail closed")
     if "if (ttype === 'many2many')" in relation_descriptor:
         failures.append("many2many inline-create retains a frontend default-allow fallback")
-    if "entry?.canCreate !== true || !relation || !label || !inline.enabled || !inline.createOnNoMatch" not in form_state:
+    if "!label || !key || !isFieldWritable(name, key) || !Array.isArray(context.formData[name])" not in form_state:
         failures.append("many2many quick-create handler does not independently fail closed")
     if "fallbackMap: Record<string, string>" in action_presentation or "res.partner.category" in action_presentation:
         failures.append("many2many quick-create retains frontend field/model inference")
-    if "entry?.canCreate !== true || !inline.enabled || !inline.createOnNoMatch" not in relationship_navigation:
+    if (
+        "await execute(fieldName, options.occurrenceKey, label, owns)" not in relationship_navigation
+        or "if (!option || !owns()) return false;" not in relationship_navigation
+    ):
         failures.append("many2one quick-create handler does not fail closed")
     for marker in (
-        "const source = relationSearchSource(name);",
+        "const source = relationSearchSource(name, relationSearchDialog.occurrenceKey);",
         "if (!source) return [];",
-        "if (relationEntry(resolvedDescriptor)?.canRead !== true) return;",
+        "fieldOccurrenceDecision(name, widgetId) !== 'writable'",
+        "const descriptor = relationOccurrenceDescriptor(name, widgetId);",
+        "if (relationEntry(descriptor)?.canRead !== true) return;",
     ):
         if marker not in relationships:
             failures.append(f"relation search read authority is incomplete: {marker}")
@@ -182,7 +187,7 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     if "if (!model || entry?.canRead !== true) return null;" not in modal_source:
         failures.append("relation search rows retain fail-open read authority")
     for marker in (
-        "const setRelationIds=(name:string,ids:number[])=>{if(!isFieldWritable(name))return;",
+        "const setRelationIds=(name:string,ids:number[],occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;",
     ):
         if marker not in form_state:
             failures.append(f"relation selection write authority is incomplete: {marker}")
@@ -214,19 +219,23 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
             "if(!isFieldWritable(name,occurrenceKey))return;const keyword="
         )
     if (
-        "functionsetMany2oneOption(name:string,option:RelationOption){if(!isFieldWritable(name))return;" not in compact_form_state
-        or "selectRelationSearchOptionFromRuntime(option, setMany2oneOption)" not in relationships
+        "functionsetMany2oneOption(name:string,option:RelationOption,occurrenceKey?:string){if(!isFieldWritable(name,occurrenceKey))return;" not in compact_form_state
+        or "setMany2oneOption(field, item, relationSearchDialog.occurrenceKey)" not in relationships
         or "recordFormStateRuntime.setMany2oneOption(...args)" not in page
         or "constcanonical=context.canonicalFieldWritable?.(name);" not in compact_form_state
         or "canonicalFieldWritable," not in page
     ):
         failures.append("relation search selection does not delegate to canonical write authority")
-    if "if (!isFieldWritable(name) || pendingMany2manyCreates.get(name)?.()) return;" not in form_state:
+    if (
+        "return isFieldWritable(name, key) &&" not in form_state
+        or "context.executeRelationQuickCreate?.(name, key, label, owns)" not in form_state
+        or "setRelationIds(name, [...context.relationIds(name), option.id], key);" not in form_state
+    ):
         failures.append("professional many2many create handler does not require field write authority")
     if (
-        "dependencies.quickCreateMany2manyTag(fieldName, keyword)" not in action_presentation
-        or "quickCreateMany2manyTag(name, { keyword })" not in page
-        or "props.adapter.quickCreateRelationMany?.(props.field.name, keyword)" not in many2many
+        "dependencies.quickCreateMany2manyTag(fieldName, { keyword, occurrenceKey })" not in action_presentation
+        or "=> quickCreateMany2manyTag(...args)" not in page
+        or "props.adapter.quickCreateRelationMany?.(props.field.name, keyword, props.field.key)" not in many2many
         or "createContractFormRecord" in action_presentation
     ):
         failures.append("professional many2many create must delegate to the shared record form handler")

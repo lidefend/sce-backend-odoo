@@ -576,7 +576,6 @@ import {
   dynamicRelationDomainFromDescriptor,
   relationEntry,
   dynamicDomainDependencyFields,
-  fallbackRelationSearchColumns,
   hasAmbiguousRelationMatches,
   isBlockAllDomain,
   mergeRelationDomains,
@@ -1945,14 +1944,15 @@ const actionPlaceholderGate = computed(() => resolveFormActionPlaceholderGate({
   bodyActionKeys: bodyActions.value.map((action) => action.key),
 }));
 function bindRelationQuickCreate(field: string, widgetId: string) {
-  if (onchangeSurfaceIdentity() === null || fieldOccurrenceDecision(field, widgetId) !== 'writable') return null;
-  const descriptor = effectiveFieldDescriptor(field);
+  if (onchangeSurfaceIdentity() === null) return null;
+  const descriptor = relationOccurrenceDescriptor(field, widgetId);
+  if (!descriptor) return null;
   const entry = relationEntry(descriptor);
   const dependencies = [...dynamicDomainDependencyFields(descriptor), ...Object.values(entry?.defaultFromFields ?? {})];
   if (dependencies.some(name => typeof name === 'string'
     && comparableFieldValue(name, formData[name]) !== comparableFieldValue(name, originalValues.value[name]))) return null;
   return resolveRelationQuickCreate(v2ContractStore.value, {
-    model: model.value, recordId: recordId.value, field, widgetId, target: relationModel(field),
+    model: model.value, recordId: recordId.value, field, widgetId, target: relationModelFromDescriptor(descriptor),
   });
 }
 const executeRelationQuickCreate = createRelationQuickCreateRuntime({
@@ -1968,7 +1968,7 @@ const {
   prepareVisibleOne2manyHydration, hydrateVisibleOne2manyRows, isOne2manyHydrating, one2manyRowErrors, one2manyCellError, one2manyColumnQueryScope, queryOne2manyColumnOptions, setRelationKeyword, filteredRelationOptions, relationModel,
   formUiLabels, formUiLabel, dynamicDomainFromDescriptor, resolveDynamicDomainDependencyValue, clearDynamicRelationDependents,
   relationDomain, runtimeRelationDomain, mergedRelationDomain, queryRelationOptions,
-  onRelationDialogDocumentKeydown, openRelationSearchDialog, runRelationSearch,
+  onRelationDialogDocumentKeydown, openRelationSearchDialog, relationOccurrenceDescriptor, runRelationSearch,
   confirmRelationSearchSelection, selectRelationSearchOption, createRelationFromSearchDialog,
   ensureRelationFieldDescriptors, openRelationCreateForm, currentRelationRecordId, canOpenRelationRecord, canOpenRelationRecordForm, openRelationRecord, openRelationRecordForm,
   quickCreateRelation,
@@ -1978,7 +1978,8 @@ const {
   closeRelationSearchDialog, confirmRelationSearchSelectionFromRuntime, contract,
   contractFieldLabel: (...args: [string]) => contractFieldLabel(...args), deniedRelationModels,
   dynamicDomainDependencyFields, dynamicRelationDomainFromDescriptor, ensureOne2manyRows,
-  fallbackRelationSearchColumns, fetchRelationOptionsFromRuntime, fieldModifierMap: computed(() => fieldModifierMap.value),
+  fetchRelationOptionsFromRuntime, fieldOccurrenceDecision: (field, widgetId) => fieldOccurrenceDecision(field, widgetId),
+  fieldModifierMap: computed(() => fieldModifierMap.value),
   fieldType, filteredRelationOptionsFromRuntime, findNativeFieldNodeInTree,
   formData, formUiLabelFromLabels, formUiLabelsFromFormView,
   invalidatedRelationKeywords,
@@ -2012,9 +2013,11 @@ const {
 async function completeRelationCreateDialog(result: RelationCreatedDialogResult) {
   const owner = relationCreateFeedbackOwner;
   relationCreateFeedbackOwner = undefined;
-  const canBackfill = relationCreateDialog.ownsSelection?.() ?? true;
+  const { occurrenceKey, ownsSelection } = relationCreateDialog;
+  const canBackfill = (ownsSelection?.() ?? true)
+    && (!occurrenceKey || fieldOccurrenceDecision(result.fieldName, occurrenceKey) === 'writable');
   const completed = settleActiveRelationCreateDialog('created', () => {
-    if (canBackfill) setMany2oneOption(result.fieldName, { id: result.id, label: result.label });
+    if (canBackfill) setMany2oneOption(result.fieldName, { id: result.id, label: result.label }, occurrenceKey);
     else if (owner?.owns()) validationErrors.value = ['关联条件已变化，已创建的记录未自动填入。'];
   });
   if (completed && result.notification) await owner?.publishNotification(result.notification);
@@ -2089,7 +2092,7 @@ const {
   runAction, runtimeRoleCode, removeMessageAttachment, selectMentionUser, selectMessageAttachment,
   selectedMentionUsers, selectedRelationOptions, sendNativeChatter,
   session, setBooleanField: (...args: Parameters<typeof setBooleanField>) => setBooleanField(...args), setMany2oneField: (...args: Parameters<typeof setMany2oneField>) => setMany2oneField(...args),
-  setOne2manyRowField, quickCreateMany2manyTag: (name: string, keyword: string) => quickCreateMany2manyTag(name, { keyword }), setRelationIds: (...args: Parameters<typeof setRelationIds>) => setRelationIds(...args), setRelationKeyword,
+  setOne2manyRowField, quickCreateMany2manyTag: (...args: Parameters<typeof quickCreateMany2manyTag>) => quickCreateMany2manyTag(...args), setRelationIds: (...args: Parameters<typeof setRelationIds>) => setRelationIds(...args), setRelationKeyword,
   setRelationMultiField: (...args: Parameters<typeof setRelationMultiField>) => setRelationMultiField(...args), setSelectionField: (...args: Parameters<typeof setSelectionField>) => setSelectionField(...args), setTechnicalCompanionTextField: (...args: Parameters<typeof setTechnicalCompanionTextField>) => setTechnicalCompanionTextField(...args), setTextField: (...args: Parameters<typeof setTextField>) => setTextField(...args),
   showHud, showOne2manyErrors,
   toDateInputValue, toDatetimeInputValue, toPositiveInt,
@@ -2209,7 +2212,7 @@ recordFormStateRuntime = useRecordFormState({
   onFeedbackDraftChanged: (name) => feedbackEvaluationRuntime?.onDraftChanged(name),
 });
 const {
-  addRelationId, collectWritableValues, commitMany2oneInline, comparableFieldValue, isFieldWritable,
+  collectWritableValues, commitMany2oneInline, comparableFieldValue, isFieldWritable,
   normalizeFieldValue, queryMany2oneInline, quickCreateMany2manyTag, resetPendingInlineRelationCreates, resolvePendingInlineRelationCreates,
   setBooleanField, setMany2oneField, setRelationIds,
   setRelationMultiField, setSelectionField, setTechnicalCompanionTextField, setTextField,
