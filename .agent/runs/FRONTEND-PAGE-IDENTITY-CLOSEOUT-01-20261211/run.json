@@ -382,7 +382,9 @@
     "frontend/apps/mobile/src/pages/home/index.vue",
     "frontend/apps/mobile/src/pages/login/index.vue",
     "frontend/apps/mobile/scripts/attachment_field_test.ts",
-    "frontend/apps/mobile/src/pages/contract/attachmentField.ts"
+    "frontend/apps/mobile/src/pages/contract/attachmentField.ts",
+    "frontend/apps/mobile/scripts/attachment_timeline_test.ts",
+    "frontend/apps/mobile/src/pages/contract/attachmentTimeline.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -1306,10 +1308,24 @@
         "make/frontend.mk",
         "frontend/apps/mobile/src/pages/contract/structuredField.ts"
       ]
+    },
+    "mobile-attachment-timeline": {
+      "target": "verify.frontend.mobile_attachment_timeline.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/mobile/scripts/attachment_timeline_test.ts",
+        "frontend/apps/mobile/src/pages/contract/attachmentTimeline.ts",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
+        "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
+        "scripts/verify/unified_page_contract_v2_intent_guard.py",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Converge Mobile record-scoped attachment timeline reads under collaborationContract. Audit page, actor, record and pagination ownership, keeping record-scoped attachments distinct from field roles and file mutation receipts.",
+  "next_exact_step": "Audit record-scoped Mobile attachment downloads against the published download intent, per-entry grant, and authorized business subject. Verify compatible H5 and Weixin file delivery, and record any gaps in producer authority separately.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

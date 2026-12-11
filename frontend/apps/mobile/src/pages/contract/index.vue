@@ -346,6 +346,29 @@
       <view v-else class="empty">当前契约未返回可渲染字段</view>
     </view>
 
+    <view v-if="attachmentTimelineAccess && !relationPicker && !selectionEditor && !structuredInspector && !relationEditor.visible" class="section">
+      <view class="section__head">
+        <view class="section__title">{{ attachmentTimelineAccess.policy.label }}</view>
+        <button v-if="visibleAttachmentTimeline" class="relation-editor__close" @click="closeAttachmentTimeline">关闭</button>
+      </view>
+      <button v-if="!visibleAttachmentTimeline" class="load-more" :disabled="Boolean(runningActionId)"
+        @click="openAttachmentTimeline">查看记录附件</button>
+      <template v-else>
+        <view v-if="visibleAttachmentTimeline.result" class="field-list">
+          <view v-for="entry in visibleAttachmentTimeline.result.entries" :key="entry.id" class="field-row">
+            <text class="field-row__label">{{ entry.name }}</text>
+          </view>
+          <view v-if="visibleAttachmentTimeline.result.total === 0" class="empty">当前记录没有可查看的附件</view>
+        </view>
+        <view v-if="visibleAttachmentTimeline.error" class="relation-block__error" role="alert">{{ visibleAttachmentTimeline.error }}</view>
+        <view v-if="visibleAttachmentTimeline.loading" class="empty" aria-live="polite">正在读取附件...</view>
+        <button v-else-if="visibleAttachmentTimeline.error || (visibleAttachmentTimeline.result && visibleAttachmentTimeline.result.next !== null)"
+          class="load-more" :disabled="Boolean(runningActionId)" @click="loadAttachmentTimeline">
+          {{ visibleAttachmentTimeline.error ? '重新加载' : '加载更多' }}
+        </button>
+      </template>
+    </view>
+
     <view v-if="!loading && !error && (!dataError || records.length) && commandActions.length" class="section">
       <view class="section__head">
         <view class="section__title">可用动作</view>
@@ -368,7 +391,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
 import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor, type NativeCommand } from './commandAuthority';
@@ -392,6 +415,10 @@ import {
   structuredValuePages,
 } from './structuredField';
 import { attachmentFieldText, isAttachmentField } from './attachmentField';
+import {
+  attachmentTimelineRequest, attachmentTimelineTarget, readAttachmentTimelinePage, resolveAttachmentTimeline,
+  type AttachmentTimelinePage,
+} from './attachmentTimeline';
 import {
   isPlainScalarType, matchesPlainScalarBaseline, normalizePlainScalarValue, plainScalarControl, plainScalarOnchangeValue,
   plainTextInput, type PlainScalarPolicy,
@@ -589,6 +616,13 @@ const warningMessages = ref<string[]>([]);
 const relationEditor = ref<RelationEditorState>(emptyRelationEditor());
 const relationPicker = shallowRef<RelationPickerState | null>(null);
 const selectionEditor = shallowRef<SelectionEditorState | null>(null);
+const attachmentTimeline = shallowRef<{
+  ownsRead: () => boolean;
+  loading: boolean;
+  result: AttachmentTimelinePage | null;
+  error: string;
+} | null>(null);
+const visibleAttachmentTimeline = computed(() => attachmentTimeline.value?.ownsRead() ? attachmentTimeline.value : null);
 const structuredInspector = shallowRef<StructuredInspector | null>(null);
 const structuredInspectorCurrent = computed(() => Boolean(structuredInspector.value?.ownsRead()));
 const editedNativeSelections = new Set<string>();
@@ -648,6 +682,17 @@ const sceneBlocks = computed(() => isPageReadable.value ? widgets.value.filter((
 const actions = computed(() => collectActions(actionContract.value, statusContract.value));
 const commandActions = computed(() => actions.value.filter(isExecutableCommandAction));
 const isListSurface = computed(() => ['list', 'tree', 'kanban', 'table'].includes(viewTypeLabel.value));
+const attachmentTimelineAccess = computed(() => {
+  if (!isPageReadable.value || loading.value || dataLoading.value || error.value || dataError.value) return null;
+  const baseline = persistenceBaseline.value;
+  const policy = resolveAttachmentTimeline(runtimeContract.value);
+  const target = attachmentTimelineTarget(pageInfo.value, baseline, currentRecordId(), records.value[0]?.id);
+  const session = resolveRuntimeEndpoint();
+  return policy && target && session && baseline
+    && baseline.endpoint === session.endpoint && baseline.credential === session.token
+    ? { policy, target, baseline, session } : null;
+});
+watch(persistenceBaseline, closeAttachmentTimeline, { flush: 'sync' });
 const recordFieldCount = computed(() => !isListSurface.value && records.value.length ? displayFields.value.length : 0);
 const relationBlocks = computed<RelationBlock[]>(() => collectRelationBlocks(widgets.value, dataContract.value));
 const relationEditorFields = computed(() => relationEditor.value.initialized
@@ -844,6 +889,7 @@ async function loadContract(loadRelationPages = true) {
   relationPicker.value = null;
   closeSelectionEditor();
   closeStructuredInspector();
+  closeAttachmentTimeline();
   editedNativeSelections.clear();
   editedNumericFields.clear();
   editedPlainFields.clear();
@@ -1026,6 +1072,53 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
     if (isCurrent()) dataError.value = normalizeError(err, '业务数据读取失败');
   } finally {
     if (isCurrent()) dataLoading.value = false;
+  }
+}
+
+function closeAttachmentTimeline() {
+  attachmentTimeline.value = null;
+}
+
+function openAttachmentTimeline() {
+  const access = attachmentTimelineAccess.value;
+  if (!access || !pageActive || runningActionId.value || visibleAttachmentTimeline.value) return;
+  const generation = contractGeneration;
+  const ownsRead = () => {
+    const current = attachmentTimelineAccess.value;
+    const session = resolveRuntimeEndpoint();
+    return pageActive && generation === contractGeneration && current?.baseline === access.baseline
+      && current.target.id === access.target.id && current.target.model === access.target.model
+      && current.policy.limit === access.policy.limit && current.policy.label === access.policy.label
+      && session?.endpoint === access.session.endpoint && session.token === access.session.token;
+  };
+  attachmentTimeline.value = { ownsRead, loading: false, result: null, error: '' };
+  void loadAttachmentTimeline();
+}
+
+async function loadAttachmentTimeline() {
+  const access = attachmentTimelineAccess.value;
+  const panel = attachmentTimeline.value;
+  if (!access || !panel?.ownsRead() || panel.loading || runningActionId.value || panel.result?.next === null) return;
+  const request = { ...panel, loading: true, error: '' };
+  attachmentTimeline.value = request;
+  const ownsResponse = () => {
+    if (attachmentTimeline.value !== request) return false;
+    if (panel.ownsRead()) return true;
+    closeAttachmentTimeline();
+    return false;
+  };
+  const offset = panel.result?.next ?? 0;
+  const { intent, params } = attachmentTimelineRequest(access.target, access.policy.limit, offset);
+  try {
+    const response = await requestIntentOnce(access.session.endpoint, access.session.token, {
+      intent, params: { ...contractTraceParams(contract.value), ...params },
+    }, intentTimeoutMs(currentRuntimeRetryPolicy()));
+    if (!ownsResponse()) return;
+    const result = readAttachmentTimelinePage(response.data, offset, access.policy.limit, panel.result);
+    attachmentTimeline.value = { ...request, result, loading: false };
+  } catch (err) {
+    if (!ownsResponse()) return;
+    attachmentTimeline.value = { ...request, result: null, loading: false, error: normalizeError(err, '读取记录附件失败') };
   }
 }
 
@@ -3874,6 +3967,7 @@ function leavePage() {
   relationPicker.value = null;
   closeSelectionEditor();
   closeStructuredInspector();
+  closeAttachmentTimeline();
   editedNativeSelections.clear();
   editedNumericFields.clear();
   editedPlainFields.clear();

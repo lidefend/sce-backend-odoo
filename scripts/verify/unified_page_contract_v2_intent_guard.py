@@ -170,6 +170,14 @@ def main() -> int:
                   "attachmentFields, memberFields"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must preserve the dedicated attachment boundary: {token}")
+    for token in ("resolveAttachmentTimeline(runtimeContract.value)",
+                  "attachmentTimelineTarget(pageInfo.value, baseline, currentRecordId(), records.value[0]?.id)",
+                  "watch(persistenceBaseline, closeAttachmentTimeline", "current?.baseline === access.baseline",
+                  "attachmentTimeline.value !== request", "session.token === access.session.token",
+                  "attachmentTimelineRequest(access.target, access.policy.limit, offset)",
+                  "readAttachmentTimelinePage(response.data, offset, access.policy.limit, panel.result)"):
+        if token not in mobile_source:
+            _fail(errors, f"mobile terminal renderer must bind record attachments to their live read owner: {token}")
     for token in ("RelationBlock", "relationBlocks", "collectRelationBlocks", "isRelationWidget", "formatRelationRow", "currentDataContract.relationRows", "widget.dataKey"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must render v2 relationRows token: {token}")
