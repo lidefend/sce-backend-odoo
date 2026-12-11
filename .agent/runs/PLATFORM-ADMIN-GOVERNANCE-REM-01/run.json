@@ -1,0 +1,101 @@
+{
+  "schema_version": 2,
+  "id": "PLATFORM-ADMIN-GOVERNANCE-REM-01",
+  "branch": "audit/platform-admin-governance-rem01",
+  "status": "verification_pending",
+  "baseline_sha": "73daf270fe7aeb225de2f02a2d924833bc5c3809",
+  "goal": ".agent/goals/PLATFORM-ADMIN-GOVERNANCE-REM-01.yaml",
+  "record": "docs/ops/iterations/platform_admin_governance_rem_01_20261211.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PLATFORM-ADMIN-GOVERNANCE-REM-01.yaml",
+    ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-REM-01/run.json",
+    "docs/ops/iterations/platform_admin_governance_rem_01_20261211.md",
+    ".agent/goals/PLATFORM-ADMIN-GOVERNANCE-01.yaml",
+    ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json",
+    "docs/adr/ADR-007-path-namespace-tenant-identity.md",
+    "docs/audit/platform-admin-governance-01/platform_admin_remediation_plan.md",
+    "docs/ops/iterations/platform_admin_governance_01_20261210.md",
+    "addons/smart_core/security/platform_admin.py",
+    "addons/smart_core/tests/test_platform_admin_boundary.py",
+    "make/ci.mk"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Owner-approved architecture decision and offline P0 identity policy verification."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.backend.iteration and verify.platform.admin.boundary.unit",
+      "reason": "Validate independent P0 duty classification, existing platform identity behavior, documentation and the ledger."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Open PR #1209 must validate the synchronized candidate against current main. The previous head's results apply only to its original base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "Scheduled release eligibility is outside the current local implementation and PR integration batch."
+    }
+  },
+  "checks": {
+    "platform_admin_boundary": {
+      "target": "verify.platform.admin.boundary.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/security/platform_admin.py",
+        "addons/smart_core/tests/test_platform_admin_boundary.py",
+        "addons/smart_core/security/smart_core_security.xml",
+        "addons/smart_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv"
+      ]
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "kind": "offline",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals",
+        ".agent/runs",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ]
+    },
+    "docs_links": {
+      "target": "verify.docs.links",
+      "kind": "offline",
+      "inputs": [
+        "docs",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py"
+      ]
+    },
+    "docs_inventory": {
+      "target": "verify.docs.inventory",
+      "kind": "offline",
+      "inputs": [
+        "docs",
+        "scripts/verify/docs_inventory.py"
+      ]
+    },
+    "docs_product_boundary": {
+      "target": "verify.docs.product_boundary",
+      "kind": "offline",
+      "inputs": [
+        "docs/product",
+        "docs/adr/ADR-007-path-namespace-tenant-identity.md",
+        "docs/ops/iterations/platform_admin_governance_rem_01_20261211.md",
+        "scripts/verify/product_boundary_catalog_guard.py",
+        "scripts/verify/test_product_boundary_catalog_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Revalidate synchronized PR #1209 against the live main base and keep the PR open. Apply the documented server-side entitlement and recovery approval requirements in the separate REM-02 batch before connecting a live authorization caller.",
+  "write_replay_authorized": false
+}

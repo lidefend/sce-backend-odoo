@@ -48,6 +48,7 @@ class _FakeEnv(dict):
 
 class _FakeUser:
     def __init__(self, groups, env=None):
+        self.id = 19
         self._groups = set(groups)
         self.env = env if env is not None else _FakeEnv("sc_platform_control")
 
@@ -56,6 +57,116 @@ class _FakeUser:
 
 
 class TestPlatformAdminBoundary(unittest.TestCase):
+    def test_platform_system_and_operations_require_independent_assignments(self):
+        module = self.module
+        duty = module.AdminDuty
+        user = _FakeUser({module.PLATFORM_ADMIN_GROUP, module.SYSTEM_ADMIN_GROUP})
+        namespace = types.SimpleNamespace(
+            namespace_id="ns_platform", database_name="sc_platform_control", audience="platform-admin"
+        )
+        for expected in (
+            (),
+            (duty.PLATFORM_SYSTEM,),
+            (duty.PLATFORM_OPERATIONS,),
+            (duty.PLATFORM_SYSTEM, duty.PLATFORM_OPERATIONS),
+        ):
+            with self.subTest(expected=expected):
+                assignments = module.PlatformAdminAssignments(
+                    namespace.namespace_id, user.id, frozenset(expected)
+                )
+                self.assertEqual(
+                    module.resolve_admin_duties(user, namespace, platform_assignments=assignments),
+                    frozenset(expected),
+                )
+        self.assertEqual(module.resolve_admin_duties(user, namespace), frozenset())
+
+    def test_platform_assignments_are_bound_to_principal_and_authoritative_instance(self):
+        module = self.module
+        user = _FakeUser({module.PLATFORM_ADMIN_GROUP})
+        duty = frozenset({module.AdminDuty.PLATFORM_SYSTEM})
+        namespace = types.SimpleNamespace(
+            namespace_id="ns_platform", database_name="sc_platform_control", audience="platform-admin"
+        )
+        for principal in (("ns_other", user.id), (namespace.namespace_id, user.id + 1)):
+            assignments = module.PlatformAdminAssignments(*principal, duty)
+            with self.subTest(principal=principal):
+                self.assertFalse(
+                    module.resolve_admin_duties(user, namespace, platform_assignments=assignments)
+                )
+
+        assignments = module.PlatformAdminAssignments(namespace.namespace_id, user.id, duty)
+        for dbname, audience in (
+            ("sc_other", "platform-admin"),
+            ("sc_platform_control", "tenant"),
+            ("sc_platform_control", "unknown"),
+        ):
+            foreign_namespace = types.SimpleNamespace(
+                namespace_id=namespace.namespace_id, database_name=dbname, audience=audience
+            )
+            with self.subTest(dbname=dbname, audience=audience):
+                self.assertFalse(
+                    module.resolve_admin_duties(
+                        user, foreign_namespace, platform_assignments=assignments
+                    )
+                )
+        foreign_namespace.database_name = "sc_other"
+        foreign_namespace.audience = "platform-admin"
+        tenant_user = _FakeUser({module.PLATFORM_ADMIN_GROUP}, env=_FakeEnv("sc_other"))
+        self.assertFalse(
+            module.resolve_admin_duties(
+                tenant_user, foreign_namespace, platform_assignments=assignments
+            )
+        )
+
+    def test_tenant_configuration_duty_stays_in_the_users_tenant(self):
+        module = self.module
+        user = _FakeUser({module.PLATFORM_ADMIN_GROUP}, env=_FakeEnv("sc_demo"))
+        namespace = types.SimpleNamespace(
+            namespace_id="ns_demo", database_name="sc_demo", audience="tenant"
+        )
+        self.assertEqual(
+            module.resolve_admin_duties(user, namespace),
+            {module.AdminDuty.TENANT_CONFIGURATION},
+        )
+        ordinary_user = _FakeUser((), env=user.env)
+        self.assertFalse(module.resolve_admin_duties(ordinary_user, namespace))
+        namespace.database_name = "sc_other"
+        self.assertFalse(module.resolve_admin_duties(user, namespace))
+
+    def test_recovery_is_bound_to_an_independently_approved_operation(self):
+        module = self.module
+        namespace = types.SimpleNamespace(
+            namespace_id="ns_demo", database_name="sc_demo", audience="tenant"
+        )
+        user = _FakeUser({module.SYSTEM_ADMIN_GROUP}, env=_FakeEnv("sc_demo"))
+        self.assertTrue(module.user_is_odoo_system_admin(user))
+        self.assertFalse(module.resolve_admin_duties(user, namespace, operation="inspect"))
+        approval = module.ApprovedTechnicalRecovery(namespace.namespace_id, user.id, "inspect")
+        self.assertEqual(
+            module.resolve_admin_duties(user, namespace, recovery=approval, operation="inspect"),
+            {module.AdminDuty.TECHNICAL_RECOVERY},
+        )
+        tenant_admin = _FakeUser({module.PLATFORM_ADMIN_GROUP}, env=user.env)
+        self.assertEqual(
+            module.resolve_admin_duties(
+                tenant_admin, namespace, recovery=approval, operation="inspect"
+            ),
+            {module.AdminDuty.TENANT_CONFIGURATION, module.AdminDuty.TECHNICAL_RECOVERY},
+        )
+        self.assertFalse(module.has_customer_business_data_scope(user))
+        for wrong_approval in (
+            module.ApprovedTechnicalRecovery("ns_other", user.id, "inspect"),
+            module.ApprovedTechnicalRecovery(namespace.namespace_id, user.id + 1, "inspect"),
+            module.ApprovedTechnicalRecovery(namespace.namespace_id, user.id, "recover"),
+        ):
+            with self.subTest(approval=wrong_approval):
+                self.assertFalse(
+                    module.resolve_admin_duties(
+                        user, namespace, recovery=wrong_approval, operation="inspect"
+                    )
+                )
+        self.assertFalse(module.resolve_admin_duties(user, namespace, recovery=approval))
+
     def test_internal_identity_resolution_uses_the_users_environment(self):
         module = _load_module()
         env = _FakeEnv("sc_platform_control")
