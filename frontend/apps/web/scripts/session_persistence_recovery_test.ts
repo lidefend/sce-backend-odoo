@@ -165,7 +165,6 @@ session.registerActivityPage({
   scene_key: '',
   record_context: session.currentActivityRecordContextSnapshot(),
 });
-const activityKey = session.activeActivityPageKey;
 const pagesBeforeStaleUpdate = session.activityPages;
 session.updateActivityPageTitle('unregistered-scene', 'Wrong page title');
 session.updateActivityPageDirty('unregistered-scene', true);

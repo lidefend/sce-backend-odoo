@@ -155,4 +155,4 @@ for (const records of [[{ id: 8, name: 'Wrong row' }], [{ id: 7 }, { id: 8 }], [
   assert.deepEqual([...form.feedbackDependencyPresence.value], []);
 }
 
-console.log('[record-form-hydration] PASS profile-and-capability=8 hydration=9');
+console.log('[record-form-hydration] PASS cases=17 profile-and-capability=8 hydration=9');

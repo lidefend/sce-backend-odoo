@@ -93,7 +93,7 @@ await check('page wires scoped save and policy/context invalidation', () => {
   const authority = page.slice(page.indexOf('function listColumnPreferenceAuthorityIdentity()'), page.indexOf('function clearListColumnPreference()'));
   for (const source of ['currentContextEpoch()', 'session.user?.id', 'role_code', 'company_id', 'operation_strategy', 'selected?.id', 'request_context']) assert.ok(authority.includes(source), source);
   assert.doesNotMatch(authority, /context\?\.options|session\.recordContext[,\]]|session\.roleSurface[,\]]/);
-  assert.match(page, /function handleListColumnWidthsChange[^\n]+\n  if \(listProfile.value\?\.preference_policy\?\.allow_width !== true\) return;/);
+  assert.match(page, /function handleListColumnWidthsChange[^\n]+\n {2}if \(listProfile.value\?\.preference_policy\?\.allow_width !== true\) return;/);
   const watch = page.slice(page.indexOf('identity: isComponentActive.value'), page.indexOf('identity: isComponentActive.value') + 900);
   for (const source of ['listColumnPreferenceAuthorityIdentity()', 'listProfile.value.preference_policy', 'listColumnPreferenceRuntime.sync']) assert.ok(watch.includes(source), source);
 });
