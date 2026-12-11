@@ -434,6 +434,23 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn("verify.frontend.native_import.browser", targets)
         self.assertIn("verify.frontend.collection_action_capability.unit", targets)
 
+    def test_mobile_relation_context_selects_its_two_existing_test_targets(self):
+        selected = select_targets(["frontend/apps/mobile/src/pages/contract/nativeRelationContext.ts"])
+        self.assertEqual(set(selected), {
+            "verify.frontend.mobile_many2one_candidates.unit",
+            "verify.frontend.mobile_relation_child_interaction.unit",
+        })
+
+    def test_guard_sources_select_their_executable_make_targets(self):
+        cases = {
+            "scripts/verify/contract_form_action_plan_builder_guard.py": "verify.contract_form.action_plan.guard",
+            "scripts/verify/hierarchy_browser_architecture_guard.py": "verify.frontend.hierarchy_browser.architecture.guard",
+            "scripts/verify/test_frontend_system_state_recovery_guard.py": "verify.frontend.system_state_recovery.unit",
+        }
+        for path, target in cases.items():
+            with self.subTest(path=path):
+                self.assertIn(target, select_targets([path]))
+
     def test_shared_ownership_guards_and_test_script_lint_are_selected(self):
         cases = {
             "addons/smart_construction_core/core_extension.py":

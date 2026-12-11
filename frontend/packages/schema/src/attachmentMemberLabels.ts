@@ -5,7 +5,7 @@ function dictionary(value: unknown): Record<string, unknown> {
 export function readAttachmentMemberLabels(field: string, membership: unknown, displayValues: unknown) {
   if (!Array.isArray(membership)) return [];
   const byField = dictionary(displayValues);
-  const rows = Object.hasOwn(byField, field) ? byField[field] : undefined;
+  const rows = Object.prototype.hasOwnProperty.call(byField, field) ? byField[field] : undefined;
   if (!Array.isArray(rows)) return [];
   const labels = new Map<number, string>();
   for (const item of rows) {

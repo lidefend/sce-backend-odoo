@@ -390,6 +390,10 @@ refresh.frontend.component_driver_takeover.inventory: guard.prod.forbid
 verify.frontend.theme_profile.unit: guard.prod.forbid
 	@python3 scripts/verify/frontend_theme_profile_guard.py
 
+.PHONY: verify.contract_form.action_plan.guard
+verify.contract_form.action_plan.guard: guard.prod.forbid
+	@python3 scripts/verify/contract_form_action_plan_builder_guard.py
+
 .PHONY: verify.frontend.mobile_viewport.unit
 verify.frontend.mobile_viewport.unit: guard.prod.forbid
 	@python3 -m unittest scripts/verify/test_frontend_mobile_viewport_guard.py

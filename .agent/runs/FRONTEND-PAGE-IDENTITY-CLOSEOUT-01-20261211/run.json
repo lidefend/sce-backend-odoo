@@ -413,6 +413,7 @@
     "frontend/packages/schema/src/nativeRelationContext.ts",
     "frontend/apps/web/src/pages/contractForm/recordHydration.ts",
     "frontend/packages/schema/src/attachmentMemberLabels.ts",
+    "scripts/audit/verification_lane_dispositions.json",
     ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {
@@ -1462,7 +1463,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Re-verify registered field unlock and reference model gaps on current main. Pin the remaining mobile and control-plane paths to registered iteration checks and address any confirmed consumer differences.",
+  "next_exact_step": "Reconcile whole-branch iteration results and re-verify the remaining field unlock, draft relation context and relation dialog search contract gaps after a mainline producer update.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

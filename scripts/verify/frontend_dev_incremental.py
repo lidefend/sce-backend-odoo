@@ -395,7 +395,87 @@ RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS = (
     "scripts/verify/user_menu_preference_runtime_audit.py",
 )
 
+MOBILE_CONTRACT_RULES = {
+    "primary_record_source": ("primaryRecordSource.ts", "commandAuthority.ts", "followupDataSource.ts"),
+    "relation_row_patch": ("relationRowPatch.ts",),
+    "record_persistence": ("recordPersistence.ts",),
+    "relation_persistence": ("relationPersistence.ts", "relationNativeCommands.ts"),
+    "relation_child_interaction": ("relationChildInteraction.ts", "nativeRelationContext.ts"),
+    "many2many_members": ("many2manyMembers.ts",),
+    "many2one_candidates": ("relationCandidates.ts", "nativeRelationContext.ts"),
+    "native_selection": ("fieldSelection.ts",),
+    "numeric_field": ("numericField.ts",),
+    "temporal_field": ("temporalField.ts",),
+    "plain_scalar_field": ("plainScalarField.ts",),
+    "structured_field": ("structuredField.ts",),
+    "attachment_field": ("attachmentField.ts",),
+    "attachment_timeline": ("attachmentTimeline.ts",),
+}
+
+FRONTEND_GUARD_TARGETS = {
+    "contract_form_action_plan_builder_guard.py": "verify.contract_form.action_plan.guard",
+    "frontend_auth_surface_guard.py": "verify.frontend.auth_surface.guard",
+    "frontend_collection_action_toolbar_guard.py": "verify.frontend.collection_action_toolbar.unit",
+    "frontend_collection_navigation_controls_guard.py": "verify.frontend.collection_navigation_controls.unit",
+    "frontend_contract_consumer_intrusion_guard.py": "verify.frontend.contract_consumer_intrusion.guard",
+    "frontend_page_contract_runtime_universal_guard.py": "verify.frontend.page_contract.runtime_universal.guard",
+    "frontend_page_renderer_default_guard.py": "verify.frontend.page_renderer_default_guard",
+    "frontend_system_state_recovery_guard.py": "verify.frontend.system_state_recovery.unit",
+    "test_frontend_system_state_recovery_guard.py": "verify.frontend.system_state_recovery.unit",
+    "frontend_theme_profile_guard.py": "verify.frontend.theme_profile.unit",
+    "frontend_workbench_block_migration_guard.py": "verify.frontend.workbench_block_migration",
+    "group_summary_runtime_guard.py": "verify.frontend.group_summary_runtime.guard",
+    "hierarchy_browser_architecture_guard.py": "verify.frontend.hierarchy_browser.architecture.guard",
+    "page_orchestration_target_completion_guard.py": "verify.page_orchestration.target_completion.guard",
+    "scene_orchestration_provider_shape_guard.py": "verify.scene_orchestration.provider_shape.guard",
+    "search_groupby_savedfilters_guard.py": "verify.frontend.search_groupby_savedfilters.guard",
+    "unified_page_contract_v2_harmony_h5_compile_acceptance_guard.py":
+        "verify.unified_page_contract.v2.harmony_h5_compile_acceptance.host",
+    "user_delete_data_closure_guard.py": "verify.user_delete_data.closure_guard.self_test",
+    "workspace_home_provider_split_guard.py": "verify.workspace_home.provider_split.guard",
+}
+
 RULES = (
+    *(
+        Rule((
+            "frontend/apps/mobile/src/pages/contract/index.vue",
+            f"frontend/apps/mobile/scripts/{name}_test.ts",
+            *(f"frontend/apps/mobile/src/pages/contract/{path}" for path in modules),
+        ), (f"verify.frontend.mobile_{name}.unit",), exact_paths=True)
+        for name, modules in MOBILE_CONTRACT_RULES.items()
+    ),
+    Rule(("frontend/apps/mobile/scripts/record_field_results_fixture.ts",), (
+        "verify.frontend.mobile_record_persistence.unit",
+        "verify.frontend.mobile_many2many_members.unit",
+        "verify.frontend.mobile_native_selection.unit",
+        "verify.frontend.mobile_structured_field.unit",
+    ), exact_paths=True),
+    Rule((
+        "frontend/apps/mobile/src/App.vue",
+        "frontend/apps/mobile/src/pages/home/index.vue",
+        "frontend/apps/mobile/src/pages/login/index.vue",
+        "frontend/apps/mobile/src/styles/design-system.css",
+        "frontend/apps/mobile/src/styles/design-system.scss",
+    ), (
+        "verify.frontend.mobile_viewport.unit",
+        "verify.frontend.auth_surface.guard",
+        "verify.frontend.theme_profile.unit",
+    ), exact_paths=True),
+    *(
+        Rule((f"scripts/verify/{script}",), (target,), exact_paths=True)
+        for script, target in FRONTEND_GUARD_TARGETS.items()
+    ),
+    Rule(("frontend/packages/schema/src/attachmentMemberLabels.ts",), (
+        "verify.frontend.mobile_attachment_field.unit", "verify.frontend.record_form_hydration.unit",
+    ), exact_paths=True),
+    Rule(("frontend/apps/web/src/pages/contractForm/recordHydration.ts",), (
+        "verify.frontend.record_form_hydration.unit",
+    ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/nativeRelationContext.ts",), (
+        "verify.frontend.mobile_many2one_candidates.unit",
+        "verify.frontend.mobile_relation_child_interaction.unit",
+        "verify.frontend.professional_relation_lifecycle.unit",
+    ), exact_paths=True),
     Rule(("scripts/verify/ci_artifact_host_write_guard.py", "scripts/verify/test_ci_artifact_host_write_guard.py"), ("verify.ci.scheduled_gates",)),
     Rule(("scripts/ci/contract_mechanism_impact.py", "scripts/ci/test_contract_mechanism_impact.py", "config/ci/contract_mechanism_impact_v1.json"), ("verify.contract.mechanism_impact.unit",)),
     Rule((
@@ -4673,6 +4753,7 @@ DEVELOPMENT_ALLOWED_CANDIDATE_LIGHT_TARGETS = frozenset({
     "verify.local.dev.frontend.quick.unit",
     # Synthetic local import receipts in a loopback browser.
     "verify.frontend.native_import.browser",
+    "verify.frontend.hierarchy_browser.architecture.guard",
 })
 # Run bookkeeping and narrative documentation carry no frontend source input:
 # reconciling `.agent/` state or writing an iteration record must never be reported
