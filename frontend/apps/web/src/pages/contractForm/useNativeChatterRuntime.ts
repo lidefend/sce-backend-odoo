@@ -785,7 +785,7 @@ export function useNativeChatterRuntime(params: {
     }
   }
 
-  async function deleteMessage(entry: ChatterTimelineEntry, requestConfirmation?: ConfirmChatterMutation) {
+  async function deleteMessage(entry: ChatterTimelineEntry, requestConfirmation: ConfirmChatterMutation) {
     const messageId = Number(entry.message?.id || entry.id || 0);
     const intent = entry.message?.delete_intent;
     const recordId = params.recordId();
@@ -797,10 +797,8 @@ export function useNativeChatterRuntime(params: {
     messageDeletingIds.value = [...messageDeletingIds.value, messageId];
     error.value = '';
     try {
-      if (requestConfirmation) {
-        const confirmed = await confirmMutation(requestConfirmation, request);
-        if (!confirmed || !requests.isCurrent(request)) return;
-      }
+      const confirmed = await confirmMutation(requestConfirmation, request);
+      if (!confirmed || !requests.isCurrent(request)) return;
       await deleteChatterMessage({ intent, model, res_id: recordId, message_id: messageId });
       if (requests.isCurrent(request)) await loadTimeline(recordId, model);
     } catch (err) {

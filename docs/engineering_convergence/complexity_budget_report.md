@@ -222,8 +222,8 @@ Generated from repository source files. This report is informational during the 
 | 932 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
-| 912 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
+| 910 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
 | 906 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 905 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |

@@ -284,16 +284,20 @@ test('opening the normal message action clears the reply target', async (t) => {
   assert.equal(requests('postChatterMessage')[0].parent_id, undefined);
 });
 
-test('a dismissed message delete cannot release the same row lock on a new surface', async (t) => {
+test('a dismissed message delete cannot release the same row lock on a new surface', { timeout: 3000 }, async (t) => {
   const { chatter, surface, handlers, requests } = fixture(t);
   const first = Promise.withResolvers();
+  const firstStarted = Promise.withResolvers();
   const second = Promise.withResolvers();
+  const secondStarted = Promise.withResolvers();
   const entry = { type: 'message', id: 19, message: { id: 19, can_delete: true, delete_intent: 'chatter.message.delete' } };
-  handlers.deleteChatterMessage = () => first.promise;
-  const oldDelete = chatter.deleteMessage(entry);
+  handlers.deleteChatterMessage = () => { firstStarted.resolve(); return first.promise; };
+  const oldDelete = chatter.deleteMessage(entry, async () => true);
+  await firstStarted.promise;
   surface.value = 'other scene';
-  handlers.deleteChatterMessage = () => second.promise;
-  const newDelete = chatter.deleteMessage(entry);
+  handlers.deleteChatterMessage = () => { secondStarted.resolve(); return second.promise; };
+  const newDelete = chatter.deleteMessage(entry, async () => true);
+  await secondStarted.promise;
   first.reject(new Error('old delete failure'));
   await oldDelete;
   assert.deepEqual(chatter.messageDeletingIds.value, [19]);

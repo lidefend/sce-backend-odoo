@@ -340,7 +340,9 @@
     "scripts/verify/workspace_home_provider_split_guard.py",
     "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
     "scripts/verify/frontend_professional_workflow_guard.py",
-    "scripts/verify/test_frontend_professional_workflow_guard.py"
+    "scripts/verify/test_frontend_professional_workflow_guard.py",
+    "scripts/verify/frontend_professional_collaboration_guard.py",
+    "scripts/verify/test_frontend_professional_collaboration_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -1017,6 +1019,21 @@
         "frontend/pnpm-lock.yaml",
         "scripts/verify/frontend_professional_workflow_guard.py",
         "scripts/verify/test_frontend_professional_workflow_guard.py",
+        "make/frontend.mk"
+      ]
+    },
+    "collaboration-authority-guard": {
+      "target": "verify.frontend.professional_collaboration.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+        "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
+        "frontend/apps/web/src",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "scripts/verify/frontend_professional_collaboration_guard.py",
+        "scripts/verify/test_frontend_professional_collaboration_guard.py",
+        "addons/smart_core",
         "make/frontend.mk"
       ]
     }
