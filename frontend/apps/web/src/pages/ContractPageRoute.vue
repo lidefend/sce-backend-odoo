@@ -38,8 +38,8 @@ import {
   type PageContractBootstrap,
 } from '../app/contracts/v2/pageEntry';
 
-const loadCollectionRenderer = () => import('../views/ActionView.vue');
-const loadFormRenderer = () => import('./ContractFormPage.vue');
+const loadCollectionRenderer = () => import('../views/ActionView.vue').then(module => module.default);
+const loadFormRenderer = () => import('./ContractFormPage.vue').then(module => module.default);
 const ActionView = defineAsyncComponent(loadCollectionRenderer);
 const ContractFormPage = defineAsyncComponent(loadFormRenderer);
 

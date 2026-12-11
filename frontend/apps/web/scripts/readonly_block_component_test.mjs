@@ -466,6 +466,15 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFo
         sceneEnvelope: { nativeTarget: { actionId: 11, menuId: 12, model: 'fixture.item' } },
       },
     });
+    const waitRenderer = async (type) => {
+      for (let i = 0; !find(type) && i < 20; i += 1) {
+        await new Promise(resolve => setImmediate(resolve));
+        await tick();
+      }
+      const renderer = find(type);
+      assert.ok(renderer, `admitted ${type} must finish loading`);
+      return renderer;
+    };
     await waitCalls(1);
     equal(calls[0].request.sceneKey, 'scene.a', 'canonical route params own the scene identity');
     equal(calls[0].request.options.recordId, 77, 'record context uses the explicit record selector');
@@ -473,8 +482,8 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFo
 
     route.query.view_mode = 'form'; await tick(); await waitCalls(2);
     equal(calls[1].request.options.viewType, 'form');
-    calls[1].resolve(response('form', 'current')); await tick();
-    const activeForm = find('test-form');
+    calls[1].resolve(response('form', 'current'));
+    const activeForm = await waitRenderer('test-form');
     equal(activeForm?.props.sceneKey, 'scene.a');
     equal(activeForm?.props.traceId, 'current');
     equal(activeForm?.props.recordId, 77);
@@ -507,8 +516,8 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFo
     route.query.view_mode = 'tree'; await tick(); await waitCalls(6);
     calls[4].resolve(response('form', 'detached'));
     equal(await staleRefresh, null, 'a superseded child refresh cannot publish on the new view');
-    calls[5].resolve(response('tree', 'collection')); await tick();
-    const collection = find('test-collection');
+    calls[5].resolve(response('tree', 'collection'));
+    const collection = await waitRenderer('test-collection');
     equal(collection?.props.traceId, 'collection', 'the declared tree selects the collection renderer');
     equal(Boolean(find('test-form')), false);
     equal((await collection.props.read()).traceId, 'collection');
