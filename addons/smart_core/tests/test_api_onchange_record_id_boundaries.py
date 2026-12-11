@@ -4,7 +4,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 class _BaseIntentHandler:
@@ -180,6 +180,51 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
 
         self.assertTrue(result["ok"])
         self.assertNotIn("unified_page_patch_v2", result)
+
+    def test_authorized_onchange_preserves_native_relation_origins_and_defaults(self):
+        from unittest.mock import call
+
+        projection = types.ModuleType("odoo.addons.smart_core.handlers.ui_contract_v2_projection")
+        projection.project_onchange_widget_status = lambda *args: ({}, {"name"})
+
+        for persisted in (False, True):
+            with self.subTest(persisted=persisted):
+                model = _Model()
+                model._fields = {"name": _Field("char"), "line_ids": _Field("one2many", "x.line")}
+                model.get_view = lambda **kwargs: {"arch": """
+                    <form><field name="name"/>
+                        <field name="line_ids" readonly="name != 'Unlocked'">
+                            <tree><field name="name"/></tree>
+                        </field>
+                    </form>
+                """}
+                model.browse = lambda *args: model
+                model.exists = lambda: model
+                model.check_access_rule = lambda *args: None
+                model.env = _Env({"x.line": _LineModel()})
+                model.default_get = Mock(return_value={"line_ids": [[6, 0, [37]]]})
+
+                def onchange(values, names, spec):
+                    self.assertEqual(names, ["name"])
+                    self.assertEqual(values, {"name": "updated"} if persisted else {
+                        "name": "updated", "line_ids": [[6, 0, [37]]],
+                    })
+                    return {}
+
+                model.onchange = onchange
+                handler = self.module.ApiOnchangeHandler(env=_Env({"x.model": model}), params={
+                    "model": "x.model", "view_id": 17, "res_id": 42 if persisted else 0,
+                    "values": {"name": "updated", "line_ids": [[6, 0, [91]]]},
+                    "changed_fields": ["name"], "include_v2_patch": True,
+                })
+                with patch.dict(sys.modules, {projection.__name__: projection}), patch.object(
+                    handler, "_read_onchange_authorization", return_value=(
+                        {"dataContract": {"mainData": {"line_ids": [37]}}}, {}, {"name"},
+                    ),
+                ), patch.object(self.module, "record_in_business_scope", return_value=(True, {})):
+                    result = handler.handle()
+                self.assertTrue(result["ok"], result)
+                self.assertEqual(model.default_get.mock_calls, [] if persisted else [call(["line_ids"])])
 
     def test_invalid_native_line_identity_rejects_the_whole_response(self):
         model = _OnchangeModel()
