@@ -175,9 +175,9 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
-                marker = 'void context.openRelationRecordForm(name,descriptor);return;'
+                marker = 'void context.openRelationRecordForm(name, descriptor);\n      return;'
                 self.assertIn(marker, value)
-                return value.replace(marker, 'void context.openRelationRecordForm(name,descriptor);', 1)
+                return value.replace(marker, 'void context.openRelationRecordForm(name, descriptor);', 1)
             return value
         self.assertTrue(any("selection write authority" in item for item in validate(read_text)))
 
@@ -185,7 +185,7 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
-                marker = 'void context.openRelationRecordForm(name,descriptor);return;'
+                marker = 'void context.openRelationRecordForm(name, descriptor);\n      return;'
                 self.assertIn(marker, value)
                 return value.replace(marker, 'context.formData[name]=false;' + marker, 1)
             return value
@@ -195,9 +195,9 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
-                marker = 'void context.openRelationRecordForm(name,descriptor);return;}if(!isFieldWritable(name,occurrenceKey))return;'
+                marker = 'if (!isFieldWritable(name, occurrenceKey)) return;\n    if (normalized === MANY2ONE_CREATE_OPTION) {'
                 self.assertIn(marker, value)
-                return value.replace(marker, 'void context.openRelationRecordForm(name,descriptor);return;}', 1)
+                return value.replace(marker, 'if (normalized === MANY2ONE_CREATE_OPTION) {', 1)
             return value
         self.assertTrue(any("selection write authority" in item for item in validate(read_text)))
 
@@ -290,10 +290,10 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
     def test_relation_search_selection_without_canonical_write_authority_fails(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
-            if path.endswith("useRecordRelationships.ts"):
+            if path.endswith("useRecordFormState.ts"):
                 return value.replace(
-                    "canonicalWritable === false || (canonicalWritable !== true && (!layoutField || layoutField.readonly))",
-                    "false",
+                    "function setMany2oneOption(name: string, option: RelationOption) {\n    if (!isFieldWritable(name)) return;",
+                    "function setMany2oneOption(name: string, option: RelationOption) {",
                 )
             return value
 

@@ -579,7 +579,6 @@ import {
   hasAmbiguousRelationMatches,
   isBlockAllDomain,
   mergeRelationDomains,
-  normalizeRouteQueryValues,
   relationDomainFromDescriptor,
   relationCreateMode,
   relationInlineCreate,
@@ -1920,7 +1919,7 @@ const {
   formUiLabels, formUiLabel, dynamicDomainFromDescriptor, resolveDynamicDomainDependencyValue, clearDynamicRelationDependents,
   relationDomain, runtimeRelationDomain, mergedRelationDomain, queryRelationOptions, fetchRelationOptions,
   loadRelationSearchColumns, fetchRelationSearchRows, onRelationDialogDocumentKeydown, openRelationSearchDialog, runRelationSearch,
-  confirmRelationSearchSelection, selectRelationSearchOption, setMany2oneOption, switchFormByRelationOption, createRelationFromSearchDialog,
+  confirmRelationSearchSelection, selectRelationSearchOption, createRelationFromSearchDialog,
   ensureRelationFieldDescriptors, openRelationCreateForm, currentRelationRecordId, canOpenRelationRecord, canOpenRelationRecordForm, openRelationRecord, openRelationRecordForm,
   quickCreateRelation,
 } = useRecordRelationships({
@@ -1933,13 +1932,12 @@ const {
   fieldType, filteredRelationOptionsFromRuntime, findNativeFieldNodeInTree,
   formData, formUiLabelFromLabels, formUiLabelsFromFormView,
   invalidatedRelationKeywords,
-  canonicalFieldWritable: (...args: [string]) => canonicalFieldWritable(...args),
-  isWritableFieldVisible: (...args: [string]) => isWritableFieldVisible(...args), layoutNodes: computed(() => layoutNodes.value),
-  listContractFormRecords, loadModelContractV2, markFieldChanged,
+  isWritableFieldVisible: (...args: [string]) => isWritableFieldVisible(...args),
+  listContractFormRecords, loadModelContractV2,
   menuId, mergeHydratedOne2manyRecords, mergeRelationDomains,
   mergeRelationOptions, model, nativeFieldSubviewFromTree,
   nativeFormLayoutNodes: computed(() => nativeFormLayoutNodes.value), nativeNodeFieldDescriptorFromNode, normalizeFieldValue: (...args: [string, unknown]) => normalizeFieldValue(...args),
-  normalizeRelationIds, normalizeRouteQueryValues,
+  normalizeRelationIds,
   onchangeModifiersPatch, one2manyCanCreateFromPolicies, one2manyCanInlineEditFromPolicies, one2manyCanUnlinkFromPolicies, one2manyColumnsFromSubview,
   one2manyCreateLabelFromPolicies, one2manyDraftSummary, one2manyFieldRows,
   one2manyPrimaryColumnFromColumns, one2manyRemovalLabelsFromPolicies, one2manyRowLabelFromPrimary, one2manySubviewPolicies,
@@ -1956,10 +1954,10 @@ const {
   relationOptionsLimit, relationOptionsSearchLimit,
   relationSearchLimit, relationSearchOrder, relationSearchReadFields,
   relationSearchRowsFromRecords, relationUiLabel, relationUiLabels,
-  reload: (...args: []) => reload(...args), route, router,
+  route, router,
   runRelationSearchFromRuntime, runtimeRelationDomainFromModifiers, sanitizeUiErrorMessage,
   selectOne2manySubview, selectRelationSearchOptionFromRuntime, selectedRelationOptionsFromRuntime,
-  setRelationKeywordValue, v2ContractStore, validationErrors,
+  setMany2oneOption, setRelationKeywordValue, v2ContractStore, validationErrors,
 });
 async function completeRelationCreateDialog(result: RelationCreatedDialogResult) {
   const owner = relationCreateFeedbackOwner;
@@ -2094,6 +2092,9 @@ const contractReadiness = computed<FormContractReadiness>(() => {
 });
 let recordFormStateRuntime: ReturnType<typeof useRecordFormState>;
 function markFieldChanged(name: string) { recordFormStateRuntime.markFieldChanged(name); }
+function setMany2oneOption(...args: Parameters<typeof recordFormStateRuntime.setMany2oneOption>) {
+  recordFormStateRuntime.setMany2oneOption(...args);
+}
 function runOnchangeRoundtrip() { return recordFormStateRuntime.runOnchangeRoundtrip(); }
 function inputFieldValue(name: string) { return recordFormStateRuntime.inputFieldValue(name); }
 const canonicalFieldOccurrences = computed(() => collectCanonicalFieldOccurrences(canonicalFormRenderState.value.model));
@@ -2138,7 +2139,7 @@ recordFormStateRuntime = useRecordFormState({
   setOnchangeTimer: (timer) => { onchangeTimer = timer; }, contractV2ActionRules, layoutNodes,
   nativeStatusbar, route, clearDynamicRelationDependents,
   openRelationCreateForm, openRelationSearchDialog, openRelationRecordForm, relationOptionsForField,
-  switchFormByRelationOption, queryRelationOptions, setRelationKeyword, setMany2oneOption,
+  queryRelationOptions, setRelationKeyword, mergeRelationOptions,
   relationKeyword, quickCreateRelation, relationUiLabel, relationModel, relationIds, upsertRelationOption,
   buildOne2manyCommandValue, one2manyFieldRows, initOne2manyRows, prepareOne2manyOnchange, applyOnchangeLinePatches,
   isWritableFieldVisible,

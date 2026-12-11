@@ -172,7 +172,6 @@ const stagedState = useRecordFormState({
   setRelationKeyword: (name: string, keyword: string) => { stagedKeywords[name] = keyword; },
   clearDynamicRelationDependents: () => {},
   relationOptionsForField: () => [{ id: 17, label: 'Selected' }, { id: 31, label: 'Replacement' }],
-  switchFormByRelationOption: async () => undefined,
   queryRelationOptions: async () => [],
   quickCreateRelation: async (_name: string, _descriptor: unknown, label: string) => {
     stagedCreateCalls.push(label); stagedDraft.owner_id = 28;
@@ -389,13 +388,12 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     openRelationSearchDialog: async () => undefined,
     openRelationRecordForm: async () => undefined,
     relationOptionsForField: () => [],
-    switchFormByRelationOption: async () => undefined,
     queryRelationOptions: async () => {
       markQueryStarted();
       return rows;
     },
     setRelationKeyword: () => {},
-    setMany2oneOption: () => {},
+    mergeRelationOptions: () => {},
     relationKeyword: (name: string) => relationKeywords[name] || '',
     quickCreateRelation: async () => undefined,
     relationUiLabel: (_descriptor: unknown, _key: string, fallback: string) => fallback,

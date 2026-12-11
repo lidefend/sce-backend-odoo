@@ -39,8 +39,9 @@ export function useRecordFormState(context: {
   clearDynamicRelationDependents:(name:string)=>void;
   openRelationCreateForm:(name:string,descriptor?:FieldDescriptor)=>Promise<unknown>; openRelationSearchDialog:(name:string,descriptor?:FieldDescriptor)=>Promise<unknown>;
   openRelationRecordForm:(name:string,descriptor?:FieldDescriptor)=>Promise<unknown>; relationOptionsForField:(name:string)=>RelationOption[];
-  switchFormByRelationOption:(name:string,option:RelationOption)=>Promise<unknown>; queryRelationOptions:(name:string,keyword:string)=>Promise<RelationOption[]>;
-  setRelationKeyword:(name:string,keyword:string)=>void; setMany2oneOption:(name:string,option:RelationOption)=>void;
+  queryRelationOptions:(name:string,keyword:string)=>Promise<RelationOption[]>;
+  setRelationKeyword:(name:string,keyword:string)=>void;
+  mergeRelationOptions:(name:string,options:RelationOption[])=>void;
   relationKeyword:(name:string)=>string; quickCreateRelation:(name:string,descriptor:FieldDescriptor|undefined,label:string)=>Promise<unknown>;
   relationUiLabel:(descriptor:FieldDescriptor|undefined,key:string,fallback?:string)=>string; relationModel:(name:string)=>string;
   relationIds:(name:string)=>number[]; upsertRelationOption:(name:string,option:RelationOption|null)=>void;
@@ -87,10 +88,45 @@ export function useRecordFormState(context: {
     context.formData[name] = checked;
     syncFieldDirty(name);
   };
-  const setMany2oneField=(name:string,descriptor:FieldDescriptor|undefined,value:string,occurrenceKey?:string)=>{const normalized=String(value||'').trim();if(normalized===MANY2ONE_OPEN_RECORD_OPTION){void context.openRelationRecordForm(name,descriptor);return;}if(!isFieldWritable(name,occurrenceKey))return;if(!normalized){forgetPendingInlineCreate(name);context.formData[name]=false;context.relationKeywords[name]='';context.clearDynamicRelationDependents(name);syncFieldDirty(name);return;}
-    if(normalized===MANY2ONE_CREATE_OPTION){void context.openRelationCreateForm(name,descriptor);return;}if(normalized===MANY2ONE_SEARCH_MORE_OPTION){void context.openRelationSearchDialog(name,descriptor);return;}
-    const id=Number(normalized);if(!Number.isFinite(id)||id<=0){context.formData[name]=false;context.relationKeywords[name]='';context.clearDynamicRelationDependents(name);syncFieldDirty(name);return;}
-    const normalizedId=Math.trunc(id);forgetPendingInlineCreate(name);context.formData[name]=normalizedId;const selected=context.relationOptionsForField(name).find(option=>option.id===normalizedId);if(selected){context.relationKeywords[name]=selected.label;void context.switchFormByRelationOption(name,selected);}context.clearDynamicRelationDependents(name);syncFieldDirty(name);};
+  function applyMany2oneSelection(name: string, value: number | false, label?: string) {
+    const relationChanged = comparableFieldValue(name, context.formData[name]) !== comparableFieldValue(name, value);
+    const pendingCreate = pendingInlineCreates.has(name);
+    if (pendingCreate) forgetPendingInlineCreate(name);
+    context.formData[name] = value;
+    if (label !== undefined) context.relationKeywords[name] = label;
+    if (relationChanged) context.clearDynamicRelationDependents(name);
+    if (relationChanged || pendingCreate) syncFieldDirty(name);
+  }
+
+  function setMany2oneOption(name: string, option: RelationOption) {
+    if (!isFieldWritable(name)) return;
+    context.mergeRelationOptions(name, [option]);
+    applyMany2oneSelection(name, option.id, option.label);
+  }
+
+  function setMany2oneField(name: string, descriptor: FieldDescriptor | undefined, value: string, occurrenceKey?: string) {
+    const normalized = String(value || '').trim();
+    if (normalized === MANY2ONE_OPEN_RECORD_OPTION) {
+      void context.openRelationRecordForm(name, descriptor);
+      return;
+    }
+    if (!isFieldWritable(name, occurrenceKey)) return;
+    if (normalized === MANY2ONE_CREATE_OPTION) {
+      void context.openRelationCreateForm(name, descriptor);
+      return;
+    }
+    if (normalized === MANY2ONE_SEARCH_MORE_OPTION) {
+      void context.openRelationSearchDialog(name, descriptor);
+      return;
+    }
+    const id = Math.trunc(Number(normalized));
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      applyMany2oneSelection(name, false, '');
+      return;
+    }
+    const option = context.relationOptionsForField(name).find((candidate) => candidate.id === id);
+    applyMany2oneSelection(name, id, option?.label);
+  }
   // The search keyword is the controlled value of the official Select's input, so
   // the text the user typed must be stored exactly as typed: normalizing it here
   // would delete the character in flight (typing ``FE Project`` would degrade to
@@ -324,5 +360,5 @@ export function useRecordFormState(context: {
     // visible layout node; the native model/ACL remains the write authority.
     for(const name of context.dirtyFieldSet){if(name in values)continue;const descriptor=context.formFields.value[name];if(!descriptor||descriptor.readonly===true)continue;const value=normalizeFieldValue(name,context.formData[name]);if(!shouldWriteFieldValue({recordId:context.recordId.value,dirty:true,value,descriptor}))continue;values[name]=value;}
     const status=context.nativeStatusbar.value.field;if(context.recordId.value&&status&&context.dirtyFieldSet.has(status)&&!context.nativeStatusbar.value.readonly&&status in context.formFields.value&&!(status in values))values[status]=normalizeFieldValue(status,context.formData[status]);return values;};
-  return {runOnchangeRoundtrip,addRelationId,collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,resolvePendingMany2manyTagCreates,setBooleanField,setMany2oneField,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
+  return {runOnchangeRoundtrip,addRelationId,collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,resolvePendingMany2manyTagCreates,setBooleanField,setMany2oneField,setMany2oneOption,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
 }

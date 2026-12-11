@@ -74,6 +74,7 @@
     "frontend/apps/web/scripts/readonly_main_data_coverage_test.ts",
     "frontend/apps/web/scripts/record_form_hydration_test.ts",
     "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
+    "frontend/apps/web/scripts/relation_entry_option_limits_test.ts",
     "frontend/apps/web/scripts/relation_heading_component_test.mjs",
     "frontend/apps/web/scripts/route_authority_guard_test.ts",
     "frontend/apps/web/scripts/scene_entry_contract_test.ts",
@@ -234,6 +235,8 @@
     "frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts",
     "frontend/apps/web/src/pages/contractForm/readonlyMainDataCoverage.ts",
     "frontend/apps/web/src/pages/contractForm/recordWriteProtocol.ts",
+    "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+    "frontend/apps/web/src/pages/contractForm/relationSelectionRuntime.ts",
     "frontend/apps/web/src/pages/contractForm/runtimeStateApplier.ts",
     "frontend/apps/web/src/pages/contractForm/types.ts",
     "frontend/apps/web/src/pages/contractForm/useCreatedRecordNavigationRuntime.ts",
@@ -886,10 +889,21 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "single-relation-selection": {
+      "target": "verify.frontend.contract_form_dirty_semantics.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/contract_form_dirty_semantics_test.ts",
+        "frontend/apps/web/src",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit the relation-driven context switch for route confirmation, stale rollback and reload ownership. Follow the finalized backend write schema with same-candidate regression after backend acceptance and main integration.",
+  "next_exact_step": "Audit candidate ownership between a typed relation keyword and the delayed query, including dynamic dependencies and stale results. Follow the finalized backend write schema with same-candidate regression after backend acceptance and main integration.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { computed, ref } from 'vue';
 
 import { useRecordFormState } from '../src/pages/contractForm/useRecordFormState';
+import { useRelationRuntime } from '../src/pages/contractForm/useRelationRuntime';
 import { useRecordRelationships } from '../src/pages/contractForm/useRecordRelationships';
 import { decorateFormFavoriteField } from '../src/components/template/formSection.adapter';
 import { dispatchTemplateFieldChange, favoriteFieldChange } from '../src/components/template/fieldChange.dispatcher';
@@ -67,10 +68,9 @@ function harness(options: {
     openRelationSearchDialog: async () => undefined,
     openRelationRecordForm: async () => undefined,
     relationOptionsForField: () => [],
-    switchFormByRelationOption: async () => undefined,
     queryRelationOptions: async () => [],
     setRelationKeyword: () => {},
-    setMany2oneOption: () => {},
+    mergeRelationOptions: () => {},
     relationKeyword: () => '',
     quickCreateRelation: async () => undefined,
     relationUiLabel: (_d: unknown, _k: string, fallback?: string) => fallback || '',
@@ -476,4 +476,65 @@ console.log('[contract-form-dirty-semantics] favorite draft and occurrence PASS 
   await current;
   assert.deepEqual([context.formData[name], context.relationKeywords[name], refreshes], [[2, 3, 28], '', 1]);
   console.log('[contract-form-dirty-semantics] PASS shared-tag-creation-ownership=4');
+}
+
+
+{
+  const name = 'owner_id';
+  const field = { type: 'many2one', name };
+  const { api, context, dirtyFieldSet, changedFieldSet, hasTimer, stopTimer } = harness({
+    fields: { [name]: field },
+    formData: { [name]: 1, note: 'unsaved' }, originalValues: { [name]: 1, note: '' },
+    rules: [{ sourceWidgetId: `field.${name}`, triggerType: 'change', dispatchMode: 'server' }],
+    fieldOccurrenceDecision: (_name, key) => key === 'visible' ? 'writable' : 'blocked',
+  });
+  const relation = useRelationRuntime();
+  let writable = true;
+  let clears = 0;
+  context.canonicalFieldWritable = () => writable;
+  context.clearDynamicRelationDependents = () => { clears += 1; };
+  context.mergeRelationOptions = relation.mergeRelationOptions;
+  context.relationOptionsForField = (fieldName) => relation.relationOptionsForField(fieldName, context.formData[fieldName]);
+  const { confirmRelationSearchSelection } = useRecordRelationships({
+    relationRuntimeGeneration: relation.relationRuntimeGeneration,
+    confirmRelationSearchSelectionFromRuntime: relation.confirmRelationSearchSelection,
+    selectRelationSearchOptionFromRuntime: relation.selectRelationSearchOption,
+    setMany2oneOption: api.setMany2oneOption,
+    router: { replace: () => assert.fail('relation selection must not replace the route') },
+    reload: () => assert.fail('relation selection must not reload the record'),
+  } as never);
+  const selectFromDialog = async (id: number, label: string) => {
+    await relation.openRelationSearch({
+      fieldName: name, descriptor: undefined, labels: {}, keyword: '', columns: [], createMode: 'none',
+      loadColumns: async () => [],
+      runSearch: () => relation.runRelationSearch({
+        fetchRows: async () => [{ id, label, values: {} }],
+        sanitizeError: () => 'query failed',
+      }),
+    });
+    confirmRelationSearchSelection({ id, label, values: {} });
+  };
+
+  await selectFromDialog(1, 'Existing owner');
+  assert.deepEqual([context.formData[name], context.relationKeywords[name], clears, dirtyFieldSet.has(name), hasTimer()],
+    [1, 'Existing owner', 0, false, false]);
+
+  writable = false;
+  await selectFromDialog(2, 'Forbidden owner');
+  assert.deepEqual([context.formData[name], context.relationKeywords[name], clears], [1, 'Existing owner', 0]);
+
+  writable = true;
+  await selectFromDialog(2, 'Updated owner');
+  assert.deepEqual([context.formData[name], context.formData.note, clears, changedFieldSet.has(name), hasTimer()],
+    [2, 'unsaved', 1, true, true]);
+  stopTimer();
+  api.setMany2oneField(name, undefined, '1', 'readonly-copy');
+  assert.deepEqual([context.formData[name], clears], [2, 1]);
+  await selectFromDialog(2, 'Updated owner');
+  assert.deepEqual([context.formData[name], clears, hasTimer()], [2, 1, false]);
+
+  api.setMany2oneField(name, undefined, '1', 'visible');
+  assert.deepEqual([context.formData[name], context.formData.note, clears, dirtyFieldSet.has(name), changedFieldSet.has(name)],
+    [1, 'unsaved', 2, false, false]);
+  console.log('[contract-form-dirty-semantics] PASS single-relation-selection=6');
 }

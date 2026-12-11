@@ -69,10 +69,6 @@ import {
   resolveContractActionForNativeOccurrence,
 } from '../src/pages/contractForm/contractActionPresentation';
 import {
-  applyInternalRelationContextSwitch,
-  settleRelationSelectionContextSwitch,
-} from '../src/pages/contractForm/relationSelectionRuntime';
-import {
   executeRecordFormReturn,
   resolveRelationCreateDialogCancelMessage,
   resolveRelationCreateDialogMessage,
@@ -120,8 +116,8 @@ assert.equal(formStructureFieldSemanticOrder({
   }],
 } as ContractV2Snapshot['formStructureContract'], 'undeclared_field'), undefined,
 'semantic order must not invent authority for undeclared fields');
+relationRuntime.relationSearchDialog.open = true;
 relationRuntime.relationSearchDialog.fieldName = 'project_id';
-relationRuntime.relationSearchDialog.descriptor = undefined;
 relationRuntime.relationSearchDialog.keyword = '唯一项目';
 relationRuntime.relationSearchDialog.options = [{ id: 41, label: '唯一项目' }];
 let selectedExactRelationId = 0;
@@ -386,115 +382,6 @@ assert.equal(settleRelationCreateDialog({
 }), false, 'duplicate success messages must be idempotent');
 assert.equal(backfillCount, 1);
 assert.equal(closeSearchCount, 1);
-
-const contextSwitchFormData: Record<string, unknown> = { source_type: 7, note: '保留未保存内容' };
-const contextSwitchKeywords: Record<string, string> = { source_type: '来源类型' };
-let contextCode = '';
-let contextReloads = 0;
-let valueSeenByRouteGuard: unknown = 'not-observed';
-let otherDirtyValueSeenByRouteGuard = '';
-assert.equal(await applyInternalRelationContextSwitch({
-  fieldName: 'source_type',
-  formData: contextSwitchFormData,
-  relationKeywords: contextSwitchKeywords,
-  previousValue: false,
-  previousKeyword: '',
-  replaceRoute: async () => {
-    valueSeenByRouteGuard = contextSwitchFormData.source_type;
-    otherDirtyValueSeenByRouteGuard = String(contextSwitchFormData.note || '');
-    contextCode = 'finance.payment.apply.pay';
-  },
-  contextApplied: () => contextCode === 'finance.payment.apply.pay',
-  reload: async () => { contextReloads += 1; },
-}), true);
-assert.equal(valueSeenByRouteGuard, false, 'internal context navigation must not dirty itself');
-assert.equal(otherDirtyValueSeenByRouteGuard, '保留未保存内容', 'unrelated dirty values must remain guarded');
-assert.equal(contextSwitchFormData.source_type, 7, 'selected required relation must survive route replacement');
-assert.equal(contextSwitchKeywords.source_type, '来源类型');
-assert.equal(contextReloads, 1, 'an applied internal context route must reload exactly once');
-
-contextCode = '';
-contextReloads = 0;
-assert.equal(await applyInternalRelationContextSwitch({
-  fieldName: 'source_type',
-  formData: contextSwitchFormData,
-  relationKeywords: contextSwitchKeywords,
-  previousValue: false,
-  previousKeyword: '',
-  replaceRoute: async () => {},
-  contextApplied: () => false,
-  reload: async () => { contextReloads += 1; },
-}), false);
-assert.equal(contextSwitchFormData.source_type, 7, 'cancelled navigation must preserve the selected relation');
-assert.equal(contextReloads, 0, 'cancelled navigation must not reload and clear the form');
-
-let settledDirtyCount = 0;
-let settledDependentClearCount = 0;
-let settledError = '';
-assert.equal(await settleRelationSelectionContextSwitch({
-  switchContext: async () => true,
-  finalizeUnswitchedSelection: () => {
-    settledDirtyCount += 1;
-    settledDependentClearCount += 1;
-  },
-  reportError: (error) => { settledError = String(error); },
-}), true, 'an applied context switch must remain owned by reload');
-assert.equal(settledDirtyCount, 0, 'an applied context switch must not duplicate dirty bookkeeping');
-assert.equal(settledDependentClearCount, 0, 'an applied context switch must not clear dependents twice');
-assert.equal(settledError, '');
-
-assert.equal(await settleRelationSelectionContextSwitch({
-  switchContext: async () => false,
-  finalizeUnswitchedSelection: () => {
-    settledDirtyCount += 1;
-    settledDependentClearCount += 1;
-  },
-  reportError: (error) => { settledError = String(error); },
-}), false, 'cancelled context navigation must settle as an ordinary local selection');
-assert.equal(settledDirtyCount, 1, 'cancelled navigation must mark the selection dirty exactly once');
-assert.equal(settledDependentClearCount, 1, 'cancelled navigation must clear dependents exactly once');
-assert.equal(contextSwitchFormData.source_type, 7, 'cancel bookkeeping must retain the selected value');
-
-const rejectedContextFormData: Record<string, unknown> = {
-  source_type: 11,
-  note: '拒绝后仍保留的其他未保存内容',
-};
-const rejectedContextKeywords: Record<string, string> = { source_type: '来源类型' };
-let rejectedReloads = 0;
-let rejectedGuardValue: unknown = 'not-observed';
-let rejectedErrorReports = 0;
-assert.equal(await settleRelationSelectionContextSwitch({
-  switchContext: () => applyInternalRelationContextSwitch({
-    fieldName: 'source_type',
-    formData: rejectedContextFormData,
-    relationKeywords: rejectedContextKeywords,
-    previousValue: false,
-    previousKeyword: '',
-    replaceRoute: async () => {
-      rejectedGuardValue = rejectedContextFormData.source_type;
-      throw new Error('ROUTE_REPLACE_REJECTED');
-    },
-    contextApplied: () => false,
-    reload: async () => { rejectedReloads += 1; },
-  }),
-  finalizeUnswitchedSelection: () => {
-    settledDirtyCount += 1;
-    settledDependentClearCount += 1;
-  },
-  reportError: (error) => {
-    rejectedErrorReports += 1;
-    settledError = error instanceof Error ? error.message : String(error);
-  },
-}), false, 'a rejected route replacement must be contained as an unswitched selection');
-assert.equal(settledDirtyCount, 2, 'rejected navigation must mark dirty exactly once');
-assert.equal(settledDependentClearCount, 2, 'rejected navigation must clear dependents exactly once');
-assert.equal(settledError, 'ROUTE_REPLACE_REJECTED', 'rejected navigation must remain diagnosable');
-assert.equal(rejectedErrorReports, 1, 'rejected navigation must report its error exactly once');
-assert.equal(rejectedGuardValue, false, 'the selected relation must not trip its own route guard');
-assert.equal(rejectedReloads, 0, 'rejected navigation must never reload');
-assert.equal(rejectedContextFormData.source_type, 11, 'rejected navigation must restore the selected value');
-assert.equal(rejectedContextKeywords.source_type, '来源类型', 'rejected navigation must restore the selected label');
-assert.equal(rejectedContextFormData.note, '拒绝后仍保留的其他未保存内容', 'other unsaved fields must remain protected');
 
 function snapshot(): ContractV2Snapshot {
   return {
@@ -4199,7 +4086,7 @@ assert.deepEqual(normalizeNativeFormStatusbar({
   visible: false, field: 'state', current: '', states: [{ value: 'draft', label: '草稿' }], reachedValues: [], readonly: true,
 }, 'create forms must retain the native statusbar claim without rendering a business status');
 
-console.log('[canonical_form_presenter_test] PASS cases=177');
+console.log('[canonical_form_presenter_test] PASS presentation assertions');
 
 // Container and navigation consume the same readonly display projection.
 const emptySectionModel = structuredClone(bodyActionModel);

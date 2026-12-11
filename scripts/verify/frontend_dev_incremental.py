@@ -2083,6 +2083,8 @@ RULES = (
         "/components/template/formSection.adapter.ts",
         "/components/template/formSection.types.ts",
         "/app/presentation/contractFormPresenter.ts",
+        "frontend/apps/web/src/pages/contractForm/relationSelectionRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/useRelationRuntime.ts",
         "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
     ), (
         "verify.frontend.canonical_form_presenter.unit",
@@ -2304,6 +2306,10 @@ RULES = (
     ), (
         "verify.frontend.style_system.guard",
     )),
+    Rule((
+        "frontend/apps/web/scripts/onchange_roundtrip_race_test.mjs",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+    ), ("verify.frontend.onchange_roundtrip.guard",)),
     Rule((
         "frontend/apps/web/src/pages/ContractFormPage.vue",
         "frontend/apps/web/src/pages/contractForm/intakeAutosave.ts",

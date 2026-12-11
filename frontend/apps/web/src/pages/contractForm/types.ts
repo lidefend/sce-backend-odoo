@@ -100,11 +100,6 @@ export type RelationOption = {
   id: number;
   label: string;
   color?: number | null;
-  switchContext?: {
-    code: string;
-    label: string;
-    defaultValues: Record<string, unknown>;
-  };
 };
 
 export type RelationSearchColumn = {

@@ -42,9 +42,15 @@ export function relationEntry(descriptor?: FieldDescriptor) {
       requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_inline_create_contract',
     }, `关系字段 ${fieldName} 的内联创建缺少 match 声明`);
   }
-  const switchRaw = row.switch_context && typeof row.switch_context === 'object' && !Array.isArray(row.switch_context)
-    ? row.switch_context as Record<string, unknown>
-    : {};
+  const switchContext = row.switch_context;
+  if (switchContext && typeof switchContext === 'object' && 'enabled' in switchContext && switchContext.enabled === true) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      failureClass: 'contract_mismatch',
+      missing: `field.${fieldName}.relationEntry.switch_context`,
+      requiredDeclarationLayer: 'P0:smart_core:relation_entry_projection',
+    }, `关系字段 ${fieldName} 启用了旧上下文切换，当前契约缺少可执行的切换声明`);
+  }
   const entryTarget = row.entry_target && typeof row.entry_target === 'object' && !Array.isArray(row.entry_target)
     ? row.entry_target as Record<string, unknown>
     : {};
@@ -64,15 +70,6 @@ export function relationEntry(descriptor?: FieldDescriptor) {
     domain,
     order: String(row.order || '').trim(),
     displayField: String(row.display_field || row.displayField || '').trim(),
-    switchContext: {
-      enabled: switchRaw.enabled === true,
-      codeField: String(switchRaw.code_field || switchRaw.codeField || '').trim(),
-      labelField: String(switchRaw.label_field || switchRaw.labelField || '').trim(),
-      defaultValuesField: String(switchRaw.default_values_field || switchRaw.defaultValuesField || '').trim(),
-      defaultClearFields: Array.isArray(switchRaw.default_clear_fields)
-        ? switchRaw.default_clear_fields.map((item) => String(item || '').trim()).filter(Boolean)
-        : [],
-    },
     reasonCode: String(row.reason_code || '').trim(),
     // P0 契约声明：关系字段候选取数规模（空关键字 options_limit / 有关键字
     // options_search_limit）。投影只原样透出声明值，消费点经 requireDeclaredNumber
@@ -125,28 +122,9 @@ export function relationReadFields(descriptor?: FieldDescriptor) {
   const fields = new Set(['id', 'name', 'display_name']);
   const entry = relationEntry(descriptor);
   if (entry?.displayField) fields.add(entry.displayField);
-  if (entry?.switchContext?.enabled) {
-    if (entry.switchContext.codeField) fields.add(entry.switchContext.codeField);
-    if (entry.switchContext.labelField) fields.add(entry.switchContext.labelField);
-    if (entry.switchContext.defaultValuesField) fields.add(entry.switchContext.defaultValuesField);
-  }
   const colorField = relationColorField(descriptor);
   if (colorField) fields.add(colorField);
   return Array.from(fields);
-}
-
-export function parseRelationDefaultValues(value: unknown): Record<string, unknown> {
-  if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
-  const raw = String(value || '').trim();
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? parsed as Record<string, unknown>
-      : {};
-  } catch {
-    return {};
-  }
 }
 
 export function relationOptionFromRow(row: Record<string, unknown>, descriptor?: FieldDescriptor): RelationOption | null {
@@ -165,16 +143,9 @@ export function relationOptionFromRow(row: Record<string, unknown>, descriptor?:
   }
   const colorField = relationColorField(descriptor);
   const colorValue = colorField ? Number(row[colorField]) : NaN;
-  const switchContract = entry?.switchContext?.enabled ? entry.switchContext : null;
-  const switchCode = switchContract?.codeField ? String(row[switchContract.codeField] || '').trim() : '';
-  const switchLabel = switchContract?.labelField ? String(row[switchContract.labelField] || '').trim() : '';
-  const defaultValues = switchContract?.defaultValuesField
-    ? parseRelationDefaultValues(row[switchContract.defaultValuesField])
-    : {};
   return {
     id: Math.trunc(id),
     label,
-    ...(switchCode ? { switchContext: { code: switchCode, label: switchLabel || label, defaultValues } } : {}),
     ...(Number.isFinite(colorValue) ? { color: Math.trunc(colorValue) } : {}),
   };
 }
@@ -212,17 +183,6 @@ export function upsertRelationOptionRows(current: RelationOption[] | undefined, 
   const currentRows = Array.isArray(current) ? current : [];
   if (currentRows.some((item) => item.id === option.id)) return currentRows;
   return [option, ...currentRows];
-}
-
-export function normalizeRouteQueryValues(query: Record<string, unknown>): Record<string, string | string[]> {
-  return Object.fromEntries(
-    Object.entries(query).map(([key, value]) => [
-      key,
-      Array.isArray(value)
-        ? value.filter((item): item is string => typeof item === 'string')
-        : String(value || ''),
-    ]),
-  );
 }
 
 export function exactRelationOption(rows: RelationOption[], keyword: string) {

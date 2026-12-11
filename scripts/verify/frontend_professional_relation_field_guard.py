@@ -190,8 +190,8 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     # clear/select/create and any mutation must remain after occurrence authority.
     compact_form_state = "".join(form_state.split())
     readonly_open_prefix = (
-        "constsetMany2oneField=(name:string,descriptor:FieldDescriptor|undefined,"
-        "value:string,occurrenceKey?:string)=>{constnormalized=String(value||'').trim();"
+        "functionsetMany2oneField(name:string,descriptor:FieldDescriptor|undefined,"
+        "value:string,occurrenceKey?:string){constnormalized=String(value||'').trim();"
         "if(normalized===MANY2ONE_OPEN_RECORD_OPTION){"
         "voidcontext.openRelationRecordForm(name,descriptor);return;}"
         "if(!isFieldWritable(name,occurrenceKey))return;"
@@ -212,10 +212,14 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
             "relation selection write authority is incomplete: "
             "if(!isFieldWritable(name,occurrenceKey))return;const keyword="
         )
-    if "canonicalWritable === false || (canonicalWritable !== true && (!layoutField || layoutField.readonly))" not in relationships:
-        failures.append("relation search selection does not fail closed on canonical write authority")
-    if "canonicalFieldWritable: (...args: [string]) => canonicalFieldWritable(...args)" not in page:
-        failures.append("relation runtime does not receive canonical field write authority")
+    if (
+        "functionsetMany2oneOption(name:string,option:RelationOption){if(!isFieldWritable(name))return;" not in compact_form_state
+        or "selectRelationSearchOptionFromRuntime(option, setMany2oneOption)" not in relationships
+        or "recordFormStateRuntime.setMany2oneOption(...args)" not in page
+        or "constcanonical=context.canonicalFieldWritable?.(name);" not in compact_form_state
+        or "canonicalFieldWritable," not in page
+    ):
+        failures.append("relation search selection does not delegate to canonical write authority")
     if "if (!isFieldWritable(name) || pendingMany2manyCreates.get(name)?.()) return;" not in form_state:
         failures.append("professional many2many create handler does not require field write authority")
     if (

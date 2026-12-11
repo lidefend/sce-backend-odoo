@@ -310,4 +310,21 @@ expectStop('illegal options_search_limit', illegalEntry, relationOptionsSearchLi
 // Case C: no relation entry at all must still stop (never a guessed default).
 expectStop('absent relation_entry', relationEntry(descriptorWith(undefined)), relationOptionsLimit, 'relation_entry.options_limit');
 
+for (const switchContext of [undefined, {}, { enabled: false }]) {
+  const descriptor = descriptorWith({ model: 'project.project', can_read: true, switch_context: switchContext });
+  assert.deepEqual(relationOptionFromRow({ id: 42, display_name: 'Project A' }, descriptor),
+    { id: 42, label: 'Project A' });
+  checked += 1;
+}
+assert.throws(
+  () => relationEntry(descriptorWith({
+    model: 'project.project', can_read: true,
+    switch_context: { enabled: true, code_field: 'legacy_context', default_clear_fields: ['owner_id'] },
+  })),
+  (error: unknown) => isContractGapError(error)
+    && error.defect.failureClass === 'contract_mismatch'
+    && error.defect.missing === 'field.project_id.relationEntry.switch_context',
+);
+checked += 1;
+
 console.log(`[relation_entry_option_limits_test] PASS cases=${checked} declared=${DECLARED_LIMIT}/${DECLARED_SEARCH_LIMIT}`);
