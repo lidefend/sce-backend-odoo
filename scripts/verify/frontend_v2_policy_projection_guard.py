@@ -405,6 +405,9 @@ ALLOWED_STRICT_SCHEMA_SNAKE_CASE_TOKENS = {
     "native_locator",
     "occurrence_index",
     "source_position",
+    # Declared action input keys emitted by _bind_declared_action_input_contract.
+    "required_params",
+    "requires_reason",
     # Governed activity projection source-authority keys.
     "no_business_fact_authority",
     "projection_only",
