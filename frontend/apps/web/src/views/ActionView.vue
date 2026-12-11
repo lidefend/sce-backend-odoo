@@ -647,7 +647,6 @@ import { createScopedPreferenceRuntime, enqueuePreferenceWrite } from '../app/ru
 import { currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
 import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import { executeButton } from '../api/executeButton';
-import { readRecord, writeRecord } from '../api/data';
 import { collectionFieldReadScope, resolveCollectionFieldAction, useActionViewCollectionFieldRuntime } from '../app/action_runtime/useActionViewCollectionFieldRuntime';
 import { trackUsageEvent } from '../api/usage';
 import { resolveAction, resolveActionFromContract } from '../app/resolvers/actionResolver';
@@ -2164,8 +2163,6 @@ const collectionFieldRuntime = useActionViewCollectionFieldRuntime({
       && collectionFavoriteActions.value.get(field) === action;
     return { scope: read.scope, action, id, value, ownsSurface, ownsDispatch };
   },
-  read: readRecord,
-  write: writeRecord,
   refresh: async () => {
     const pending = requestLoadPage(false);
     const generation = latestLoadGeneration;

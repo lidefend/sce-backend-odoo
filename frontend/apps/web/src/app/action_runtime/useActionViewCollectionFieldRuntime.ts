@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import { ApiError } from '../../api/client';
+import { readRecord, writeRecord } from '../../api/data';
 import { canonicalIntentRequestValue } from '../../api/intentRequestIdentity';
 import { inspectRecordWritePolicy, inspectRecordWriteReceipt, isRecordRowVersion } from '../../../../../packages/schema/src/recordWriteWire';
 
@@ -42,11 +43,13 @@ type FieldBinding = {
 
 export function useActionViewCollectionFieldRuntime(options: {
   bind: (row: Dict, field: string) => FieldBinding | null;
-  read: (input: { model: string; ids: number[]; fields: string[]; context: Dict; fieldAction: string }) => Promise<{ records?: unknown }>;
-  write: (input: { model: string; ids: number[]; vals: Dict; context: Dict; fieldAction: string;
+  read?: (input: { model: string; ids: number[]; fields: string[]; context: Dict; fieldAction: string }) => Promise<{ records?: unknown }>;
+  write?: (input: { model: string; ids: number[]; vals: Dict; context: Dict; fieldAction: string;
     ifMatch: string; returnFields: readonly [string] }) => Promise<Dict>;
   refresh: () => Promise<boolean>;
 }) {
+  const read = options.read ?? readRecord;
+  const write = options.write ?? writeRecord;
   const pending = shallowRef<FieldBinding | null>(null);
   const message = ref('');
   const busy = computed(() => pending.value?.ownsSurface() === true);
@@ -71,7 +74,7 @@ export function useActionViewCollectionFieldRuntime(options: {
     let phase: 'read' | 'write' | 'receipt' = 'read';
 
     try {
-      const receipt = await options.read({ ...base, fields: action.fields });
+      const receipt = await read({ ...base, fields: action.fields });
       if (!binding.ownsDispatch()) return;
       const records = receipt.records;
       const record = dict(Array.isArray(records) && records.length === 1 ? records[0] : null);
@@ -85,7 +88,7 @@ export function useActionViewCollectionFieldRuntime(options: {
         return;
       }
       phase = 'write';
-      const written = await options.write({ ...base, vals: { [field]: !value }, ifMatch: token, returnFields: action.returnFields });
+      const written = await write({ ...base, vals: { [field]: !value }, ifMatch: token, returnFields: action.returnFields });
       phase = 'receipt';
       if (!binding.ownsDispatch()) return;
       const result = inspectRecordWriteReceipt(written, id, token, action.returnFields);

@@ -2931,6 +2931,16 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             select_targets(["scripts/verify/unified_page_contract_v2_intent_guard.py"]),
             ["verify.unified_page_contract.v2.intent"],
         )
+        for path in (
+            "frontend/apps/mobile/src/pages/contract/index.vue",
+            "frontend/apps/mobile/src/pages/contract/intentFailure.ts",
+            "frontend/apps/mobile/src/pages/contract/attachmentTimeline.ts",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("verify.unified_page_contract.v2.intent", select_targets([path]))
+        self.assertIn("verify.frontend.collection_field_action.unit", select_targets([
+            "frontend/apps/web/src/app/action_runtime/useActionViewCollectionFieldRuntime.ts",
+        ]))
         self.assertEqual(
             select_targets(["scripts/verify/unified_page_contract_v2_web_consumer_guard.py"]),
             ["verify.unified_page_contract.v2.web_consumer"],

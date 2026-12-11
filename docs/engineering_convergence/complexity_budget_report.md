@@ -13,8 +13,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 8170 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7649 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7629 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7659 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7636 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7232 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6930 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
@@ -28,7 +28,7 @@ Generated from repository source files. This report is informational during the 
 | 3802 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3664 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
-| 3589 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 3586 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3495 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3397 | Python source | `addons/smart_core/delivery/menu_service.py` |
@@ -298,8 +298,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 8170 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7649 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7629 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7659 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7636 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7232 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6930 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
@@ -313,7 +313,7 @@ Generated from repository source files. This report is informational during the 
 | 3802 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3664 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
-| 3589 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 3586 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3495 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3397 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |

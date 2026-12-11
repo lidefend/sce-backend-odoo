@@ -3935,9 +3935,16 @@ RULES = (
     )),
     Rule((
         "scripts/verify/unified_page_contract_v2_intent_guard.py",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/intentFailure.ts",
+        "frontend/apps/mobile/src/pages/contract/attachmentTimeline.ts",
     ), (
         "verify.unified_page_contract.v2.intent",
     )),
+    Rule((
+        "frontend/apps/web/src/app/action_runtime/useActionViewCollectionFieldRuntime.ts",
+        "frontend/apps/web/scripts/collection_field_action_test.ts",
+    ), ("verify.frontend.collection_field_action.unit",), exact_paths=True),
     Rule((
         "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
         "scripts/verify/test_unified_page_contract_v2_web_consumer_guard.py",

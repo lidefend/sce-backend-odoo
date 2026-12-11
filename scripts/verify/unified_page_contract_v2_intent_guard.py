@@ -61,6 +61,8 @@ def main() -> int:
     source = HANDLER_PATH.read_text(encoding="utf-8") if HANDLER_PATH.exists() else ""
     onchange_source = ONCHANGE_HANDLER_PATH.read_text(encoding="utf-8") if ONCHANGE_HANDLER_PATH.exists() else ""
     mobile_source = MOBILE_CONTRACT_PAGE.read_text(encoding="utf-8") if MOBILE_CONTRACT_PAGE.exists() else ""
+    mobile_failures = MOBILE_CONTRACT_PAGE.with_name("intentFailure.ts").read_text(encoding="utf-8")
+    mobile_attachment_timeline = MOBILE_CONTRACT_PAGE.with_name("attachmentTimeline.ts").read_text(encoding="utf-8")
     tree = ast.parse(source or "\n")
     assignments = _literal_assignments(tree)
     if assignments.get("INTENT_TYPE") != "ui.contract.v2":
@@ -100,19 +102,31 @@ def main() -> int:
     for token in ("runtimeContract", "contractMeta", "traceLabel", "runtimeLabel", "contractMeta.value.traceId || contractMeta.value.requestId || contractMeta.value.etag || contractMeta.value.snapshotId", "runtimeContract.value.cachePolicy", "retryPolicy.maxRetries"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must expose v2 meta/runtime observability token: {token}")
-    for token in ("requestIntentWithRetry", "requestIntentOnce", "currentRuntimeRetryPolicy", "shouldRetryIntentError", "retryDelayMs", "function delay", "retryPolicy.maxRetries || retryPolicy.max_retries", "retryPolicy.timeoutMs || retryPolicy.timeout_ms || retryPolicy.requestTimeoutMs || retryPolicy.request_timeout_ms", "code === 408 || code === 429 || code >= 500", "message.includes('network') || message.includes('timeout')", "setTimeout(resolve, ms)"):
+    for token in ("requestIntentWithRetry", "requestIntentOnce", "currentRuntimeRetryPolicy", "shouldRetryMobileIntentError(err)", "retryDelayMs", "function delay", "retryPolicy.maxRetries ?? retryPolicy.max_retries", "retryPolicy.timeoutMs || retryPolicy.timeout_ms || retryPolicy.requestTimeoutMs || retryPolicy.request_timeout_ms", "setTimeout(resolve, ms)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must execute v2 runtime retry policy token: {token}")
+    for token in ("error.retryable === false || isMobileIntentSessionFailure(error) || isPermissionFailure(error)",
+                  "new Set([408, 429])", "error.transportFailure === true || transientStatuses.has(status) || status >= 500"):
+        if token not in mobile_failures:
+            _fail(errors, f"mobile intent failures must limit retries to transient errors: {token}")
     for token in ("contractTraceParams", "contractTraceContext", "...contractTraceParams(nextContract)", "...contractTraceParams(contract.value)", "...contractTraceContext(contract.value)", "out.trace_id = traceId", "out.request_id = requestId", "out.contract_etag = meta.etag", "out.snapshot_id = meta.snapshotId || meta.snapshot_id"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must propagate v2 trace context token: {token}")
-    for token in ("intentError", "errorDiagnosticLabel", "appendErrorDiagnostic", "bodyError.reason_code || bodyError.reasonCode || bodyError.code", "bodyError.trace_id || bodyError.traceId || asDict(body.meta).trace_id", "normalizeError(err, '业务数据读取失败')", "normalizeError(err, '子表加载失败')", "(feedback?.message || normalizeError(err, '动作执行失败')).slice(0, 48)"):
+    for token in ("readMobileIntentResponse(Number(response.statusCode || 0), response.data, response.header)",
+                  "normalizeMobileIntentError as normalizeError", "normalizeError(err, '业务数据读取失败')",
+                  "normalizeError(err, '子表加载失败')",
+                  "commandFailure.value = normalizeError(err, '动作执行失败', feedback?.rejected ? feedback.message : undefined)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must surface v2 diagnostic errors token: {token}")
+    for token in ("error.reason_code || error.reasonCode || body.reason_code || body.reasonCode",
+                  "error.trace_id || error.traceId || asDict(body.meta).trace_id || body.trace_id || responseHeader",
+                  "[text(error.reason_code || error.code), text(error.trace_id)]"):
+        if token not in mobile_failures:
+            _fail(errors, f"mobile intent failures must retain reason and trace identifiers: {token}")
     for token in ("tableRowsPatch", "relationSnapshots", "treeDataPatch", "ganttDataPatch", "dictDataPatch", "paginationPatch", "hasDataContractPatch", "dataContract: nextData"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must merge v2 dataPatch token: {token}")
-    for token in ("mergeRowsByDataKey", "extractPatchRows", "isReplaceDataPatch", "syncRecordsFromDataPatch(nextData)", "patch.updateType === 'full'", "rowOperation === 'replace'", "mergeRowsById(asList(baseRowsByKey[key])"):
+    for token in ("mergeRowsByDataKey", "extractPatchRows", "isReplaceDataPatch", "syncRecordsFromDataPatch(nextData, tableRowsPatch, treeDataPatch)", "patch.updateType === 'full'", "rowOperation === 'replace'", "mergeRowsById(asList(baseRowsByKey[key])"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must preserve v2 row patch merge semantics token: {token}")
     # Runtime row identity and patch precedence are exercised by
@@ -142,7 +156,7 @@ def main() -> int:
                   "normalizeRelationOnchange(asDict(dataPatch.mainData))", "filter(isMemberWidget).map(field => field.fieldCode)",
                   "commitMany2oneSelection(previous, editor.selected", "pickerRequestOwner.begin(editor.ownsDraft)",
                   "await flushPendingFieldActions(generation)", "readMany2oneIdentity(record[field.fieldCode])",
-                  '@confirm="searchRelationCandidates"', "setEditableFieldValue(editor.field, result.value)"):
+                  '@confirm="searchRelationCandidates"', "stageRelationPickerValue(editor.field, result.value)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must bind native relation selection to its contract: {token}")
     # The mobile primary source's inline and pagination behavior is covered by
@@ -171,17 +185,21 @@ def main() -> int:
                   "attachmentFields, memberFields"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must preserve the dedicated attachment boundary: {token}")
-    for token in ("resolveAttachmentTimeline(runtimeContract.value)",
+    for token in ("resolveAttachmentTimeline(runtimeContract.value, asDict(actionContract.value.surfacePolicies).attachment_timeline_paging)",
                   "attachmentTimelineTarget(pageInfo.value, baseline, currentRecordId(), records.value[0]?.id)",
                   "watch(persistenceBaseline, closeAttachmentTimeline", "current?.baseline === access.baseline",
                   "attachmentTimeline.value !== request", "session.token === access.session.token",
-                  "attachmentTimelineRequest(access.target, access.policy.limit, offset)",
-                  "readAttachmentTimelinePage(response.data, offset, access.policy.limit, panel.result)"):
+                  "await loadAttachmentTimelinePage({", "owns: ownsResponse",
+                  "if (result && ownsResponse()) attachmentTimeline.value"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must bind record attachments to their live read owner: {token}")
-    for token in ("relationContextSource: asDict(row.fieldInfo).relationContext",
+    for token in ("attachmentTimelineRequest(target, policy.limit, start, continuation)",
+                  "owns() ? readAttachmentTimelinePage(response, start, policy.limit, previous, policy.paging) : null"):
+        if token not in mobile_attachment_timeline:
+            _fail(errors, f"mobile attachment pagination must preserve its current read owner and continuation: {token}")
+    for token in ("relationContextSource: !occurrence && widget.ownerContainerId && widget.nativeLocator ? null : fieldInfo.relationContext",
                   "active.relationContextSource === field.relationContextSource",
-                  "relationCandidateLabelParams(params, baseline.scope, missingIds)"):
+                  "relationCandidateLabelParams(ordinaryParams('', 0), baseline.scope, missingIds)"):
         if token not in mobile_source:
             _fail(errors, f"mobile relation candidates must carry the published field occurrence: {token}")
     for token in ("RelationBlock", "relationBlocks", "collectRelationBlocks", "isRelationWidget", "formatRelationRow", "currentDataContract.relationRows", "widget.dataKey"):
@@ -222,7 +240,8 @@ def main() -> int:
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must honor typed scalar input contracts: {token}")
     for token in ("temporal: descriptor.temporal", "canEditTemporalField(field)", 'mode="date"', 'mode="time"',
-                  "loadSessionTimeZone(endpoint, token)", "readUserTimeZone(asDict(asDict(response.data).user).tz)",
+                  "loadSessionTimeZone(session)", "sameMobileIntentSession(session, runtime)",
+                  "readUserTimeZone(asDict(asDict(response.data).user).tz)",
                   "localDatetimeWire(parts, timezone", "combinePickedTime", "temporalDrafts.value.size",
                   "temporalOnchangeValue(record[name], baseline?.row[name], field.fieldType)", "const temporalFields = nativeTemporalPolicies.value"):
         if token not in mobile_source:
@@ -263,7 +282,8 @@ def main() -> int:
     api_data_refresh = command_entry.find("if (action.intent === 'api.data')")
     if not 0 <= save_dispatch < api_data_refresh:
         _fail(errors, "mobile must route the formal record.save action before generic api.data refresh")
-    for token in ("semantics: asDict(row.actionSemantics)", "recordPersistenceReadParams(plan.params, runtimePolicy)",
+    for token in ("const semantics = asDict(row.actionSemantics)", "persistenceOperation({ intent, target, semantics }, modelName.value)",
+                  "recordPersistenceReadParams(plan.params, runtimePolicy)",
                   "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, {",
                   "memberFields, selections: selectionFields, numerics: nativeNumericPolicies.value, temporals: temporalFields,",
                   "plainScalars: nativePlainPolicies.value",
@@ -277,7 +297,9 @@ def main() -> int:
     for token in ("tracePolicy", "onchangeRequestId", "action.tracePolicy.required === true", "`mobile.${action.actionId}.${Date.now()}`", "action_id: action.actionId", "source_widget_id: action.sourceWidgetId", "trigger_type: action.triggerType", "request_id: requestId"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must honor v2 onchange tracePolicy token: {token}")
-    for token in ("applyOnchangeModifiersPatch(asDict(response.data).modifiers_patch, domainsOnly)", "Object.entries(asDict(raw))", "widgetId: `field.${fieldCode}`", "status.readonly = Boolean(row.readonly)", "status.required = Boolean(row.required)", "status.visible = !row.invisible", "applyUnifiedPagePatchV2({ statusPatch: { widgetStatus: rows } })"):
+    for token in ("applyOnchangeModifiersPatch(asDict(response.data).modifiers_patch, domainsOnly)", "Object.entries(asDict(raw))", "widgetId: `field.${fieldCode}`", "status.readonly = Boolean(row.readonly)", "status.required = Boolean(row.required)", "status.visible = !row.invisible",
+                  "field.widgetId === patch.widgetId || supportsLegacyModifiers",
+                  "widgetStatus: mergeStatusRows(asList(status.widgetStatus), widgetRows, 'widgetId')"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must fallback onchange modifiers_patch token: {token}")
     for token in ("resolveOnchangePagePatch(response)", "!await applyOnchangeDataPatch(response, baseline, runtime, ownsDraft)",
