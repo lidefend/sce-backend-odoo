@@ -3005,7 +3005,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     select_targets([path]),
                     ["verify.backend.contract_lifecycle.authority"]
                     + (["verify.frontend.contract_fidelity.plan.unit"] if path.endswith("examples/form_project.json") else [])
-                    + ["verify.frontend.contract_v2_render_authority.unit", "verify.unified_page_contract.v2.schema"]
+                    + ["verify.frontend.contract_v2_render_authority.unit"]
+                    + (["verify.frontend.professional_workflow.unit"] if path.endswith("examples/form_project.json") else [])
+                    + ["verify.unified_page_contract.v2.schema"]
                     + (["verify.unified_page_contract.v2.stable_projection"]
                          if path.endswith("unified_page_contract_v2.schema.json") else []),
                 )
