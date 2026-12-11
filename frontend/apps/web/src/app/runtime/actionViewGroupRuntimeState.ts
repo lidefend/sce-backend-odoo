@@ -14,6 +14,8 @@ export type GroupedRow = {
   count: number;
   sampleRows: Array<Record<string, unknown>>;
   aggregates?: Record<string, Record<string, unknown>>;
+  sampleCount?: number;
+  isSampled?: boolean;
   domain?: unknown[];
   pageOffset: number;
   pageLimit: number;
@@ -24,7 +26,6 @@ export type GroupedRow = {
   pageWindow?: { start?: number; end?: number };
   pageHasPrev?: boolean;
   pageHasNext?: boolean;
-  pageSyncedFromServer?: boolean;
   loading?: boolean;
 };
 

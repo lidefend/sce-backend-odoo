@@ -18,7 +18,6 @@ type ApplyLoadSuccessOptions = {
   routeQueryMap: Dict;
   routeGroupValueRaw: unknown;
   activeGroupByField: string;
-  groupSampleLimit: number;
   pageText: (key: string, fallback: string) => string;
   restartLoadWithRouteSync: (patch: Dict) => Promise<void>;
   syncRouteListState: (patch: Dict) => void;
@@ -202,8 +201,6 @@ export function useActionViewLoadSuccessRuntime() {
     const groupedRowsState = options.resolveLoadGroupedRowsApplyState({
       resultData,
       groupPaging,
-      groupSampleLimit: options.groupSampleLimit,
-      groupPageOffsets: options.groupPageOffsetsRef.value,
       emptyLabel: options.pageText('group_label_unset', '未设置'),
       maxItems: groupWindowDisplayLimit,
       buildGroupKey: options.buildGroupKey,

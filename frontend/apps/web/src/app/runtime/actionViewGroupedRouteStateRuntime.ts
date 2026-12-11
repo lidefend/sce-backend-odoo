@@ -2,45 +2,6 @@ type Dict = Record<string, unknown>;
 
 import { buildNormalizedGroupedRoutePatch } from './actionViewGroupedRouteNormalizeRuntime';
 
-export function resolveGroupedRouteInactiveResetPlan(options: {
-  activeGroupByField: string;
-  groupWindowOffset: number;
-  collapsedGroupKeys: string[];
-  groupPageOffsets: Record<string, number>;
-}): {
-  shouldReset: boolean;
-  resetGroupWindowOffset: boolean;
-  resetCollapsedGroupKeys: boolean;
-  resetGroupPageOffsets: boolean;
-  offsetPatch: Dict;
-  collapsedPatch: Dict;
-  pagesPatch: Dict;
-} {
-  if (options.activeGroupByField) {
-    return {
-      shouldReset: false,
-      resetGroupWindowOffset: false,
-      resetCollapsedGroupKeys: false,
-      resetGroupPageOffsets: false,
-      offsetPatch: {},
-      collapsedPatch: {},
-      pagesPatch: {},
-    };
-  }
-  const resetGroupWindowOffset = options.groupWindowOffset !== 0;
-  const resetCollapsedGroupKeys = options.collapsedGroupKeys.length > 0;
-  const resetGroupPageOffsets = Object.keys(options.groupPageOffsets).length > 0;
-  return {
-    shouldReset: resetGroupWindowOffset || resetCollapsedGroupKeys || resetGroupPageOffsets,
-    resetGroupWindowOffset,
-    resetCollapsedGroupKeys,
-    resetGroupPageOffsets,
-    offsetPatch: { group_offset: undefined },
-    collapsedPatch: { group_collapsed: undefined, group_page: undefined, group_offset: undefined },
-    pagesPatch: { group_page: undefined, group_offset: undefined },
-  };
-}
-
 export function buildGroupedRouteNormalizeInput(options: {
   groupedRows: unknown[];
   groupSummaryItems: unknown[];

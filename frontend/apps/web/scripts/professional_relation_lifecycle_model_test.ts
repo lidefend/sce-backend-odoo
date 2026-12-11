@@ -464,7 +464,6 @@ console.log('[attachment_viewer_request_lease_test] PASS cases=3');
     routeQueryMap: {},
     routeGroupValueRaw: '',
     activeGroupByField: '',
-    groupSampleLimit: 0,
     searchTerm: '',
     sortLabel: '',
     pageMode: 'list',

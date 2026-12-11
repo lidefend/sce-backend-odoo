@@ -1,3 +1,5 @@
+import { normalizeGroupPageOffset } from '../../app/runtime/actionViewGroupWindowRuntime';
+
 export type ListGroupPage = {
   count: number;
   pageOffset?: number;
@@ -21,10 +23,7 @@ export function resolveListGroupPageOffset(
   fallbackLimit: number,
 ) {
   const limit = resolveListGroupPageLimit(group, fallbackLimit);
-  const maxOffset = Math.max(0, Number(group.count || 0) - limit);
-  const offsetRaw = Number(group.pageOffset || 0);
-  if (!Number.isFinite(offsetRaw)) return 0;
-  const clamped = Math.min(Math.max(Math.trunc(offsetRaw), 0), maxOffset);
+  const clamped = normalizeGroupPageOffset(Number(group.pageOffset || 0), limit, group.count);
   return Math.floor(clamped / limit) * limit;
 }
 

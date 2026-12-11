@@ -45,8 +45,6 @@ export function resolveLoadSuccessWindowApplyState(options: {
 export function resolveLoadSuccessGroupedRowsState(options: {
   resultDataRaw: unknown;
   groupPagingRaw: unknown;
-  groupSampleLimit: number;
-  groupPageOffsets: Record<string, number>;
   emptyLabel: string;
   maxItems?: number;
   buildGroupKey: (field: unknown, value: unknown, fallback: unknown) => string;
@@ -55,8 +53,6 @@ export function resolveLoadSuccessGroupedRowsState(options: {
   return mapActionViewGroupedRows({
     groupedRowsRaw: resolveActionViewGroupedRowsRaw(options.resultDataRaw),
     groupPagingRaw: options.groupPagingRaw,
-    groupSampleLimit: options.groupSampleLimit,
-    groupPageOffsets: options.groupPageOffsets,
     emptyLabel: options.emptyLabel,
     maxItems: options.maxItems,
     buildGroupKey: options.buildGroupKey,

@@ -2085,7 +2085,6 @@ const {
   groupSampleLimit,
   columns,
   listProfile,
-  sortLabel,
   sortValue,
   routeQueryMap,
   resolvedModelRef,
@@ -2098,6 +2097,9 @@ const {
   resolveEffectiveRequestContextRaw,
   mergeContext,
   syncRouteListState,
+  syncRoutePatch,
+  isPageActive: () => isComponentActive.value,
+  loadGeneration: () => latestLoadGeneration,
   listRecordsRaw: listActionViewRecordsRaw,
 });
 
@@ -2666,7 +2668,6 @@ const {
     routeQueryMap: routeQueryMap.value,
     routeGroupValueRaw: routeQueryMap.value.group_value,
     activeGroupByField: activeGroupByField.value,
-    groupSampleLimit: groupSampleLimit.value,
   }),
 });
 const {

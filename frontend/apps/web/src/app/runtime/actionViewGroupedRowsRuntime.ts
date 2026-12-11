@@ -1,4 +1,5 @@
 import { resolveRequestedFields, type ActionViewListProfileShape } from './actionViewRequestRuntime';
+import type { GroupedRow } from './actionViewGroupRuntimeState';
 
 export function resolveGroupedPageFieldsFromColumns(requested: string[], fallbackColumns: string[]): string[] {
   const base = requested.length ? requested : fallbackColumns;
@@ -62,16 +63,18 @@ export function buildGroupedRowsListRequest(options: {
 }
 
 export function buildGroupedRowsPatchedState(options: {
-  base: Record<string, unknown>;
+  base: GroupedRow;
   rows: Array<Record<string, unknown>>;
   offset: number;
   limit: number;
   count: number;
-}): Record<string, unknown> {
+}): GroupedRow {
   const pageWindow = resolveGroupedPageWindow(options.count, options.offset, options.limit);
   return {
     ...options.base,
     sampleRows: options.rows,
+    sampleCount: options.rows.length,
+    isSampled: options.rows.length < options.count,
     pageOffset: options.offset,
     pageLimit: options.limit,
     pageCurrent: pageWindow.pageCurrent,
@@ -81,7 +84,6 @@ export function buildGroupedRowsPatchedState(options: {
     pageWindow: { start: pageWindow.pageRangeStart, end: pageWindow.pageRangeEnd },
     pageHasPrev: pageWindow.pageHasPrev,
     pageHasNext: pageWindow.pageHasNext,
-    pageSyncedFromServer: true,
     loading: false,
   };
 }

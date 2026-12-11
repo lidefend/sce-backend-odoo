@@ -101,6 +101,12 @@ function verifyListControlQuery(runtime) {
 
 function verifyGroupedListControls(runtime) {
   const modulePath = (file) => path.join(ROOT, 'frontend/apps/web/src/app/runtime', file);
+  const { parseGroupPageOffsets, serializeGroupPageOffsets } = loadRuntime(modulePath('actionViewGroupWindowRuntime.ts'));
+  const pageOffsets = { 'name:a': 3, 'name:50%': 9, 'name:a:b': 6 };
+  assert.deepEqual({ ...parseGroupPageOffsets(serializeGroupPageOffsets(pageOffsets)) }, pageOffsets,
+    'stored offsets restore the original group keys without encoded aliases');
+  assert.deepEqual({ ...parseGroupPageOffsets('name:50%:9') }, { 'name:50%': 9 },
+    'unescaped percent in a legacy group key does not break the rest of the route');
   const { resolveRouteSelectionState } = loadRuntime(modulePath('actionViewContractLoadRuntime.ts'));
   const { useActionViewGroupRuntime } = loadRuntime(modulePath('useActionViewGroupRuntime.ts'));
   const { mergeActivityRuntimeRouteQuery } = loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/activityRuntimeQuery.ts'));

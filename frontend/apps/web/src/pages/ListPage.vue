@@ -1005,7 +1005,7 @@ function pageGroupNext(group: { key: string; label: string; count: number; domai
   if (!props.onGroupPageChange) return;
   const limit = resolveGroupPageLimit(group);
   const offset = resolveGroupPageOffset(group);
-  const maxOffset = Math.max(0, Number(group.count || 0) - limit);
+  const maxOffset = (groupTotalPages(group) - 1) * limit;
   const next = Math.min(maxOffset, offset + limit);
   props.onGroupPageChange({ key: group.key, label: group.label, count: group.count, domain: group.domain, offset: next, limit });
 }

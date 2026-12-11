@@ -224,7 +224,7 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
 
   function syncRoutePatch(patch: Dict) {
     const query = options.buildActionViewPatchedRouteQuery(options.routeQueryMap.value, patch);
-    void options.replaceCurrentRouteQuery(query, true);
+    return options.replaceCurrentRouteQuery(query, true);
   }
 
   function syncRouteListState(extra?: Record<string, unknown>) {

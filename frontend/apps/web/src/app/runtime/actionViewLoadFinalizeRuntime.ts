@@ -1,4 +1,4 @@
-import type { ActionViewGroupSummaryItem } from './actionViewLoadResultRuntime';
+import type { GroupSummaryItem } from './actionViewGroupRuntimeState';
 import {
   reconcileActionViewSelectedIds,
   resolveActionViewActiveGroupSummaryKey,
@@ -9,7 +9,7 @@ import { resolveLoadTraceIdentity } from './actionViewLoadErrorRuntime';
 export function resolveLoadFinalizeSummaryKeyState(options: {
   currentActiveKey: string;
   routeGroupValueRaw: unknown;
-  summaryItems: ActionViewGroupSummaryItem[];
+  summaryItems: GroupSummaryItem[];
 }): string {
   return resolveActionViewActiveGroupSummaryKey({
     currentActiveKey: options.currentActiveKey,
