@@ -430,6 +430,27 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         )
         self.assertNotIn("domain_expression", subview["fields"]["project_id"])
 
+    def test_monetary_descriptor_preserves_native_currency_precision(self):
+        monetary_field = types.SimpleNamespace(type="monetary", get_currency_field=lambda model: "currency_id")
+        widget_source = {"name": "amount", "type": "monetary", "currency_field": "currency_id"}
+        for precision, expected in ((0, [16, 0]), (3, [16, 3]), (None, None)):
+            with self.subTest(precision=precision):
+                record = mock.MagicMock()
+                record.exists.return_value = record
+                record.__getitem__.return_value = types.SimpleNamespace(decimal_places=precision)
+                model = mock.Mock(_fields={"amount": monetary_field})
+                model.browse.return_value = record
+                widget = assembler._field_widget(widget_source, layout_type="form")
+                snapshot = {
+                    "pageInfo": {"model": "payment.request"},
+                    "dataContract": {"mainData": {"id": 42}},
+                    "layoutContract": {"containerTree": [{"widgetList": [widget]}]},
+                }
+                wire = assembler._upgrade_contract_v2_field_descriptors(snapshot, env={"payment.request": model})
+                descriptor = wire["layoutContract"]["containerTree"][0]["widgetList"][0]["fieldDescriptor"]
+                self.assertEqual(descriptor["currencyField"], "currency_id")
+                self.assertEqual(descriptor.get("digits"), expected)
+
     def test_compiled_relation_domain_survives_final_wire_projection(self):
         from odoo.addons.smart_core.core.native_relation_domain import compile_relation_domain
         for raw in ["[('id', 'not child_of', id)]", "[('company_id', '=', company_id)]", "evil()"]:

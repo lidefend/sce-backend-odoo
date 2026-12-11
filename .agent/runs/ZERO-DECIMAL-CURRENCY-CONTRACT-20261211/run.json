@@ -1,0 +1,96 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c3d7de59ffebe7535efd7f21995af6a4c3bd54ad",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/ZERO-DECIMAL-CURRENCY-CONTRACT-20261211/run.json",
+    ".agent/goals/ZERO-DECIMAL-CURRENCY-CONTRACT-20261211.yaml",
+    "docs/ops/iterations/zero_decimal_currency_contract_20261211.md",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected API and contract checks and the sole governed product fact selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise backend PR HEAD against the current GitHub main base before considering integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "contract": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ]
+    },
+    "mobile_descriptor": {
+      "kind": "offline",
+      "target": "verify.unified_page_contract.v2.runtime",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Deliver installed currency precision, including explicit zero, in the monetary field descriptor.",
+  "id": "ZERO-DECIMAL-CURRENCY-CONTRACT-20261211",
+  "branch": "fix/zero-decimal-currency-contract-20261211",
+  "status": "active",
+  "goal": ".agent/goals/ZERO-DECIMAL-CURRENCY-CONTRACT-20261211.yaml",
+  "record": "docs/ops/iterations/zero_decimal_currency_contract_20261211.md"
+}
