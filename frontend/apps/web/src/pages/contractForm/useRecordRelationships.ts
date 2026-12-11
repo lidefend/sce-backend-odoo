@@ -325,7 +325,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       }
       return options;
     };
-    return { model: request.model, descriptor, optionsLimit, optionsSearchLimit, ownsScope, fetchOptions };
+    return { model: request.model, optionsLimit, optionsSearchLimit, ownsScope, fetchOptions };
   }
 
   async function queryRelationOptions(name: string, keyword: string, widgetId?: string): Promise<RelationOption[]> {
@@ -342,9 +342,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       keyword,
       relation: scope.model,
       canRead: true,
-      hasDynamicFallback: Boolean(
-        dynamicDomainDependencyFields(scope.descriptor).length || runtimeRelationDomain(name).length,
-      ),
       currentValue: formData[name],
       readCurrentValue: () => formData[name],
       isDeniedError: (err: unknown) =>

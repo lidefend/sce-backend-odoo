@@ -471,6 +471,11 @@ RULES = (
     Rule(("frontend/apps/web/src/pages/contractForm/recordHydration.ts",), (
         "verify.frontend.record_form_hydration.unit",
     ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/referenceWire.ts",), (
+        "verify.frontend.mobile_structured_field.unit",
+        "verify.frontend.canonical_form_presenter.unit",
+        "verify.frontend.record_form_hydration.unit",
+    ), exact_paths=True),
     Rule(("frontend/packages/schema/src/nativeRelationContext.ts",), (
         "verify.frontend.mobile_many2one_candidates.unit",
         "verify.frontend.mobile_relation_child_interaction.unit",

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, type ShallowRef } from 'vue';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
-import type { FormRecordHydrationTarget } from './recordHydration';
+import { projectFormReferenceDisplays, type FormRecordHydrationTarget } from './recordHydration';
 import { contractLoadProfileOptions } from './contractRenderProfile';
 import {
   consumerDefectFromError,
@@ -20,7 +20,9 @@ import { currentContextEpoch, isCurrentContextEpoch } from '../../app/contextEpo
 import { resolveSceneRouteKey } from '../../app/sceneEntryContract';
 import { findActionMeta } from '../../app/menu';
 
-type LifecycleDependencies = Record<string, any>;
+type LifecycleDependencies = Record<string, any> & {
+  referenceDisplays?: ShallowRef<ReturnType<typeof projectFormReferenceDisplays> | undefined>;
+};
 
 /** Owns authoritative contract loading, record hydration, and stale-response isolation. */
 export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
@@ -309,6 +311,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     relationOptions.value = {};
     clearOne2manyRows();
     if (feedbackDependencyPresence) feedbackDependencyPresence.value = new Set();
+    if (dependencies.referenceDisplays) dependencies.referenceDisplays.value = undefined;
     dependencies.resetOnchange();
     dirtyFieldSet.clear();
     dependencies.resetPendingInlineRelationCreates();
@@ -340,6 +343,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       });
     });
     if (feedbackDependencyPresence) feedbackDependencyPresence.value = presentFields;
+    if (dependencies.referenceDisplays) dependencies.referenceDisplays.value = projectFormReferenceDisplays(row, fields, fieldNames);
     // Publish child loading in the same Vue update as the returned IDs.
     prepareVisibleOne2manyHydration();
     originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
@@ -358,8 +362,10 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
   function markRecordWriteUnavailable(preserveDraft = false) {
     recordWriteBaseline.value = null;
     dependencies.clearRelationRuntime?.();
-    if (preserveDraft) dependencies.invalidateOne2manyRequests?.();
-    else resetFormData();
+    if (preserveDraft) {
+      if (dependencies.referenceDisplays) dependencies.referenceDisplays.value = undefined;
+      dependencies.invalidateOne2manyRequests?.();
+    } else resetFormData();
     recordMissing.value = true;
   }
 

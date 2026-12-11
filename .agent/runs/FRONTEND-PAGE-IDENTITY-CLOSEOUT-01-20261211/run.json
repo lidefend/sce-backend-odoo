@@ -414,6 +414,10 @@
     "frontend/apps/web/src/pages/contractForm/recordHydration.ts",
     "frontend/packages/schema/src/attachmentMemberLabels.ts",
     "scripts/audit/verification_lane_dispositions.json",
+    "frontend/apps/web/src/app/presentation/canonicalFormRenderModel.ts",
+    "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+    "frontend/apps/web/src/pages/contractForm/canonicalFormRenderState.ts",
+    "frontend/packages/schema/src/referenceWire.ts",
     ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {

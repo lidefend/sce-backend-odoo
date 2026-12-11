@@ -73,6 +73,7 @@ export type FormSectionFieldSchema = {
 
   // Raw value for readonly display or unsupported-field input usage.
   value?: unknown;
+  readonlyDisplayText?: string;
 
   // Original relation identity retained separately from the display text
   // projected into ``value`` for many2one drivers.

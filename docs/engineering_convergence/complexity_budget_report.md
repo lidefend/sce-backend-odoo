@@ -14,7 +14,7 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- |
 | 8154 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7625 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7524 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7529 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 7014 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 6908 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
@@ -43,7 +43,7 @@ Generated from repository source files. This report is informational during the 
 | 2734 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2650 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
-| 2390 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2395 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2300 | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2251 | YAML workflow | `scripts/verify/registry.yaml` |
@@ -74,7 +74,7 @@ Generated from repository source files. This report is informational during the 
 | 1817 | Python source | `addons/smart_construction_core/models/support/workflow_contract_service.py` |
 | 1815 | Python source | `addons/smart_core/core/page_contracts_builder.py` |
 | 1815 | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
-| 1791 | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
+| 1797 | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
 | 1788 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 1770 | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1769 | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
@@ -220,7 +220,7 @@ Generated from repository source files. This report is informational during the 
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
-| 932 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
+| 933 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
@@ -299,7 +299,7 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- | --- |
 | 8154 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7625 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7524 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7529 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 7014 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 6908 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
@@ -328,7 +328,7 @@ Generated from repository source files. This report is informational during the 
 | 2734 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2650 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
-| 2390 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2395 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2300 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2251 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
@@ -359,7 +359,7 @@ Generated from repository source files. This report is informational during the 
 | 1817 | split_plan_required | Python source | `addons/smart_construction_core/models/support/workflow_contract_service.py` |
 | 1815 | split_plan_required | Python source | `addons/smart_core/core/page_contracts_builder.py` |
 | 1815 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
-| 1791 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
+| 1797 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
 | 1788 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 1770 | split_plan_required | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1769 | split_plan_required | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |

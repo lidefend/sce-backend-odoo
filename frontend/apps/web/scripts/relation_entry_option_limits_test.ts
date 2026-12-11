@@ -208,7 +208,6 @@ await assert.rejects(
     keyword: '',
     relation: 'project.project',
     canRead: true,
-    hasDynamicFallback: false,
     currentValue: null,
     optionsLimit: DECLARED_LIMIT,
     optionsSearchLimit: DECLARED_SEARCH_LIMIT,

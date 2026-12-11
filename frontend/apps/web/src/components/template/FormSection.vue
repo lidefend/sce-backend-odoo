@@ -219,6 +219,11 @@
                 :described-by="fieldDescribedBy(field)"
                 @change="emitFieldChange(field, $event)"
               />
+              <template v-else-if="field.readonlyDisplayText !== undefined">
+                <slot name="readonly" :field="field">
+                  <span class="readonly-value">{{ field.readonlyDisplayText }}</span>
+                </slot>
+              </template>
               <ProfessionalBusinessValueControl
                 v-else-if="usesProfessionalBusinessValue(field)"
                 :field="field"
@@ -948,6 +953,7 @@ function inputPlaceholderText(field: FormSectionFieldSchema) {
 }
 
 function readonlyText(field: FormSectionFieldSchema) {
+  if (field.readonlyDisplayText !== undefined) return field.readonlyDisplayText;
   const fieldType = String(field.type || field.descriptor?.ttype || field.descriptor?.type || '').trim().toLowerCase();
   const normalizedValue = ['date', 'datetime', 'many2one'].includes(fieldType)
     && String(field.value).trim().toLowerCase() === 'false'

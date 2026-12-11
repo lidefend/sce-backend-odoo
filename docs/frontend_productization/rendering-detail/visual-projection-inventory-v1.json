@@ -2070,7 +2070,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "97f87a0c911957ed545896ca9a269209fe2f7562cd617cc7f9a460f69660f7ac",
+      "digest": "8e162e1861c2aabd6e740b92efa7c14297426aec4faae62f7d959108476cf471",
       "nativeStyleSelectors": [],
       "path": "components/template/FormSection.vue",
       "referenceNativeStyleSelectors": [
@@ -2358,7 +2358,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "ddb23b072dc58c1e994bc92e163f8c86abc6c7d16a2920305ecf26cb7170718c",
+      "digest": "0ef706106bc1c405725d8b20e7dbcebe5af6c9fa10e190c407a94438971f124b",
       "nativeStyleSelectors": [],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2385,7 +2385,7 @@
     },
     {
       "category": "other",
-      "digest": "f05c50852484a7f80ba7364f4c3dee4f8a984a460ddeb026e999c67fb84d9e74",
+      "digest": "f5a3ab27f5c625b61092d9315a4ace407f1ae35e4ccb5bfb3097cc3644dc84e3",
       "nativeStyleSelectors": [],
       "path": "pages/ContractPageRoute.vue",
       "referenceNativeStyleSelectors": [],
@@ -2770,7 +2770,7 @@
     },
     {
       "category": "relations-x2many",
-      "digest": "e74f76e03d410bcbe8297a5e284edd5f60ab69841b8d026147cc4f6579826794",
+      "digest": "7f13b212152a8ad7f22c511318937456b73cdd0487f88a7a3b2179c9e9a9c421",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/RelationSearchDialog.vue",
       "referenceNativeStyleSelectors": [],
@@ -3387,7 +3387,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "8682eb2665480eb88dd97be9088146cc1748b5d4bae8b17ae5f14c09fee0ee8a",
+  "currentInputDigest": "e3e5d504e79049f53ca3c87d50b2a8d9ad0a8567723e5e531ce3dfb64d2cad3d",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

@@ -286,6 +286,7 @@
       :entries="hudEntries"
     />
     <RelationSearchDialog
+      v-if="relationSearchDialog.open"
       :busy="busy"
       :dialog="relationSearchDialog"
       :record-count-label="relationRecordCountLabel"
@@ -297,6 +298,7 @@
       @select-row="selectRelationSearchRow"
     />
     <RelationCreateDialog
+      v-if="relationCreateDialog.open"
       :dialog="relationCreateDialog"
       @close="cancelRelationCreateDialog"
       @created="completeRelationCreateDialog"
@@ -311,7 +313,7 @@ import { resolveContractV2SourceContext, resolveContractV2SurfacePolicies } from
 import ScInlineState from '../components/design-system/ScInlineState.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
 import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractForm/useNativeActionFeedback';
-import { computed, nextTick, onErrorCaptured, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onErrorCaptured, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
 import DevContextPanel from '../components/DevContextPanel.vue';
@@ -339,8 +341,6 @@ import {
   validateCanonicalFormActionExecutors,
 } from './contractForm/canonicalFormActionExecutor';
 import { shouldShowNativeCollaborationPanel } from './contractForm/collaborationPresentation';
-import RelationSearchDialog from './contractForm/RelationSearchDialog.vue';
-import RelationCreateDialog from './contractForm/RelationCreateDialog.vue';
 import { resolveContractFormExitPresentation } from './contractForm/contractFormExitPresentation';
 import {
   closedRelationCreateDialogState,
@@ -670,6 +670,7 @@ import {
   applyIncomingFormFieldValue,
   snapshotOriginalFormValues,
   type FormRecordHydrationTarget,
+  type projectFormReferenceDisplays,
 } from './contractForm/recordHydration';
 import { resolveRecordWritePolicy, type RecordWriteBaseline } from './contractForm/recordWriteProtocol';
 import {
@@ -874,6 +875,9 @@ const resolvedModifierValues = computed(() => {
 });
 const feedbackDependencyPresence = ref<Set<string>>(new Set());
 let feedbackEvaluationRuntime: ReturnType<typeof useDraftFeedbackEvaluation> | undefined;
+const RelationSearchDialog = defineAsyncComponent(() => import('./contractForm/RelationSearchDialog.vue'));
+const RelationCreateDialog = defineAsyncComponent(() => import('./contractForm/RelationCreateDialog.vue'));
+const referenceDisplays = shallowRef<ReturnType<typeof projectFormReferenceDisplays>>();
 const canonicalFormRenderState = computed(() => resolveCanonicalFormRenderState(
   v2ContractStore.value,
   v2ContractDecodeError.value,
@@ -883,6 +887,7 @@ const canonicalFormRenderState = computed(() => resolveCanonicalFormRenderState(
   { model: model.value, recordId: recordId.value },
   feedbackEvaluationRuntime?.states.value,
   resolvedModifierValues.value,
+  referenceDisplays.value,
 ));
 const canonicalProductFloorplan = computed(() => canonicalFormRenderState.value.model
   ? composeCanonicalFormFloorplan(canonicalFormRenderState.value.model)
@@ -2236,7 +2241,7 @@ const {
   resolveNavigationUrl, viewOrchestrationHudSummary, hudEntries, loadContract,
   loadRecord, applyRecordWriteProjection, markRecordWriteUnavailable, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
 } = useRecordPageLifecycle({
-  submissionFeedback,
+  submissionFeedback, referenceDisplays,
   clearRelationRuntime, invalidateOne2manyRequests,
   resetPendingInlineRelationCreates,
   ApiError, ContractAccessPolicyError, ContractV2DecodeError,

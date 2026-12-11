@@ -1,3 +1,4 @@
+import type { projectFormReferenceDisplays } from './recordHydration';
 import type { ContractV2Dictionary, ContractV2NormalizedStore } from '../../app/contracts/v2/types';
 import type {
   CanonicalFormField,
@@ -44,6 +45,7 @@ export function applyCanonicalFormValidation(
   model: CanonicalFormRenderModel,
   validationFieldErrors: Record<string, BusinessFieldError> = {},
   errorScope: CanonicalValidationErrorScope = {},
+  referenceDisplays?: ReturnType<typeof projectFormReferenceDisplays>,
 ): CanonicalFormRenderModel {
   const scope = {
     model: String(errorScope.model || model.identity.model || '').trim(),
@@ -83,7 +85,9 @@ export function applyCanonicalFormValidation(
     fields: node.fields.map((field) => {
       const entry = decoration.get(field.fieldCode);
       const errorText = entry && entry.widgetId === field.widgetId ? entry.message : '';
-      return { ...field, invalid: Boolean(errorText), errorText };
+      const reference = referenceDisplays?.get(field.fieldCode);
+      const referenceText = reference && Object.is(reference.value, field.value) ? reference.text : undefined;
+      return { ...field, invalid: Boolean(errorText), errorText, referenceText };
     }),
     children: node.children.map(decorateNode),
   });
@@ -105,6 +109,7 @@ export function resolveCanonicalFormRenderState(
   errorScope: CanonicalValidationErrorScope = {},
   feedbackEvaluations?: ReadonlyMap<string, FeedbackEvaluationOverride>,
   modifierValues?: ContractV2Dictionary,
+  referenceDisplays?: ReturnType<typeof projectFormReferenceDisplays>,
 ) {
   if (decodeError) return { model: null, error: decodeError };
   if (!store) return { model: null, error: 'NORMALIZED_FORM_CONTRACT_MISSING' };
@@ -118,6 +123,7 @@ export function resolveCanonicalFormRenderState(
         }),
         validationFieldErrors,
         errorScope,
+        referenceDisplays,
       ),
       error: '',
     };

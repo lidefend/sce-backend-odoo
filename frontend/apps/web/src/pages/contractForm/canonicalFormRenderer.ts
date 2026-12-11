@@ -1,3 +1,4 @@
+import { isReferenceType, referenceDisplay } from '../../../../../packages/schema/src/referenceWire';
 import type { FieldDescriptor } from '@sc/schema';
 import type { CanonicalFormField, CanonicalFormNode, CanonicalRelationValue } from '../../app/presentation/canonicalFormRenderModel';
 import type { FormSectionFieldSchema, TemplateSelectOption } from '../../components/template/formSection.types';
@@ -122,7 +123,7 @@ export function canonicalFieldToFormSection(
   const relationshipCollection = fieldIsBusinessRelationCollection(field);
   let relation = type === 'many2one' ? relationValue(field.value) : null;
   const runtimeRelationOptions = type === 'many2one' && relationProjection
-    ? relationProjection.filteredRelationOptions(field.fieldCode)
+    ? relationProjection.filteredRelationOptions(field.fieldCode, field.widgetId)
       .filter((option): option is NonNullable<typeof option> => Boolean(option))
       .map((option) => ({
         value: option.id,
@@ -218,6 +219,9 @@ export function canonicalFieldToFormSection(
     inputPlaceholder: field.placeholder || undefined,
     span: field.span,
     value: relation ? relation.displayName : field.value,
+    readonlyDisplayText: isReferenceType(type) ? field.referenceText ?? referenceDisplay(
+      type, field.fieldCode, '', { [field.fieldCode]: field.value },
+    ) : undefined,
     relationValue: relation || field.value,
     inputValue: relation ? relation.id : inputValue(field.value, type),
     dateRangeEndField: dateRangeEndField || undefined,

@@ -197,6 +197,7 @@ watch(
     await nextTick();
     searchInputRef.value?.$el?.focus();
   },
+  { immediate: true },
 );
 
 function relationSearchCell(row: RelationSearchRow, columnName: string) {

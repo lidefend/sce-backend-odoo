@@ -110,7 +110,7 @@ console.log('[professional_relation_lifecycle_model_test] PASS delayed-columns-c
   const fetchOptions = () => new Promise<Array<{ id: number; label: string }>>((resolve) => { pendingRows.push(resolve); });
   const query = (keyword: string) => guarded.queryRelationOptions({
     fieldName: 'partner_id', keyword, relation: 'res.partner', canRead: true,
-    hasDynamicFallback: false, currentValue: null, fetchOptions, isDeniedError: () => false,
+    currentValue: null, fetchOptions, isDeniedError: () => false,
   });
   const earlierKeyword = query('UM-P3');
   const laterKeyword = query('P1');
@@ -463,7 +463,7 @@ const scope = effectScope();
 const guarded = scope.run(() => useRelationRuntime())!;
 const issue = (pending: ReturnType<typeof deferred<Option[]>>, keyword = '') => guarded.queryRelationOptions({
   fieldName: 'owner_id', relation: 'x.owner', keyword, canRead: true,
-  currentValue: null, hasDynamicFallback: false, fetchOptions: () => pending.promise,
+  currentValue: null, fetchOptions: () => pending.promise,
   isDeniedError: () => true,
 });
 const oldRows = deferred<Option[]>();
@@ -755,30 +755,34 @@ assert.match(pageSource, /watch\(\[onchangeSurfaceIdentity, v2ContractStore\], \
 lifetimeChecks += 1;
 console.log(`[professional_relation_lifecycle_model_test] PASS shared-record-lifetime=${lifetimeChecks}`);
 
-// A superseded search must not fall back to the unfiltered query either.
+// Empty results stay empty. A response that arrives after a new query cannot replace it.
 {
   const superseded = useRelationRuntime();
   const keywords: string[] = [];
   const pendingRows: Array<(rows: Array<{ id: number; label: string }>) => void> = [];
-  const query = (keyword: string, hasDynamicFallback: boolean) => superseded.queryRelationOptions({
+  const query = (keyword: string) => superseded.queryRelationOptions({
     fieldName: 'partner_id', keyword, relation: 'res.partner', canRead: true,
-    hasDynamicFallback, currentValue: null,
+    currentValue: null,
     fetchOptions: (search: string) => {
       keywords.push(search);
       return new Promise<Array<{ id: number; label: string }>>((resolve) => { pendingRows.push(resolve); });
     },
     isDeniedError: () => false,
   });
-  const noMatch = query('zzz-no-match', true);
-  const emptyKeyword = query('', false);
-  assert.deepEqual(keywords, ['zzz-no-match', '']);
-  pendingRows[1]([{ id: 5, label: 'Unfiltered record' }]);
-  await emptyKeyword;
+  const noMatch = query('zzz-no-match');
   pendingRows[0]([]);
-  await noMatch;
-  assert.deepEqual(keywords, ['zzz-no-match', ''], 'a superseded search must not issue the dynamic fallback query');
+  assert.deepEqual(await noMatch, []);
+  assert.deepEqual(keywords, ['zzz-no-match'], 'empty results do not start an empty-keyword request');
+  const stale = query('late');
+  const emptyKeyword = query('');
+  assert.deepEqual(keywords, ['zzz-no-match', 'late', '']);
+  pendingRows[2]([{ id: 5, label: 'Unfiltered record' }]);
+  await emptyKeyword;
+  pendingRows[1]([{ id: 8, label: 'Stale record' }]);
+  assert.deepEqual(await stale, []);
+  assert.deepEqual(keywords, ['zzz-no-match', 'late', '']);
   assert.deepEqual(superseded.relationOptions.value.partner_id, [{ id: 5, label: 'Unfiltered record' }]);
-  console.log('[professional_relation_lifecycle_model_test] PASS superseded-dynamic-fallback=1');
+  console.log('[professional_relation_lifecycle_model_test] PASS empty-candidate-and-explicit-reset=2');
 }
 
 // Vue flushes queued rendering before an async loadRecord caller resumes.

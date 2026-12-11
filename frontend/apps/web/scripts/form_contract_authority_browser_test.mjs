@@ -27,9 +27,36 @@ function formContract(mode) {
   snapshot.actionContract.actionRuleList = [];
   snapshot.statusContract.buttonStatus = [];
   const global = snapshot.statusContract.globalStatus;
-  global.effectiveRenderProfile = mode === 'detail' ? 'readonly' : 'edit';
+  const referenceCase = mode === 'reference' || mode === 'reference-denied';
+  const readonly = mode === 'detail' || referenceCase;
+  global.effectiveRenderProfile = readonly ? 'readonly' : 'edit';
+  if (referenceCase) {
+    const group = snapshot.layoutContract.containerTree[0];
+    group.columns = 2;
+    const [name, stage] = group.widgetList;
+    name.fieldDescriptor = {
+      schemaVersion: '1.0.0', fieldCode: 'name', label: 'Name', fieldType: 'char', widgetType: 'input', semanticType: 'text',
+    };
+    stage.fieldDescriptor = {
+      schemaVersion: '1.0.0', fieldCode: 'stage_id', label: 'Stage', fieldType: 'many2one', widgetType: 'many2one',
+      semanticType: 'relation', relation: 'project.project.stage',
+    };
+    group.widgetList.push({
+      widgetId: 'field.source_id', widgetType: 'display', fieldCode: 'source_id', label: 'Source',
+      span: 6, capabilities: [], componentConfig: {}, ownerContainerId: group.containerId, semanticType: 'reference',
+      fieldDescriptor: {
+        schemaVersion: '1.0.0', fieldCode: 'source_id', label: 'Source', fieldType: 'many2one_reference',
+        widgetType: 'many2one', semanticType: 'reference', referenceModelField: 'source_model',
+      },
+    });
+    snapshot.statusContract.widgetStatus.push({
+      widgetId: 'field.source_id', visible: true, readonly: true, required: false, disabled: false, auth: 'read',
+    });
+    snapshot.dataContract.dataMeta.visibleFields.fields.push('source_id');
+    snapshot.dataContract.mainData.source_model = 'stale.model';
+  }
   if (mode !== 'capabilities') {
-    global.effectiveRecordCapabilities = { read: true, write: mode !== 'detail', create: false, unlink: false, duplicate: false };
+    global.effectiveRecordCapabilities = { read: true, write: !readonly, create: false, unlink: false, duplicate: false };
   }
   if (['semantics', 'operation', 'valid'].includes(mode)) {
     const operation = mode === 'operation' ? 'create' : 'write';
@@ -92,6 +119,7 @@ const server = await createServer({
 });
 
 await server.listen();
+await server.transformRequest('/src/pages/ContractFormPage.vue');
 const address = server.httpServer?.address();
 if (!address || typeof address === 'string') throw new Error('Vite fixture did not bind a local port');
 let browser;
@@ -103,19 +131,28 @@ try {
     ['missing', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
     ['semantics', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
     ['operation', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
-    ['detail'], ['preview'], ['valid'],
+    ['detail'], ['preview'], ['valid'], ['reference'], ['reference-denied'],
   ];
   for (const [mode, gap, reason] of cases) {
     const page = await browser.newPage();
     const errors = [];
     const calls = [];
+    const renderers = [];
+    page.on('request', (request) => {
+      if (/\/(ActionView|ContractFormPage)\.vue(?:\?|$)/.test(request.url())) renderers.push(request.url());
+    });
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     await page.route('**/api/v1/intent*', async (route) => {
       const { intent, params } = route.request().postDataJSON();
-      calls.push({ intent, op: params?.op || params?.operation });
-      const data = intent === 'ui.contract.v2'
-        ? formContract(mode) : { records: [{ id: recordId, display_name: '表单契约测试记录', name: '表单契约测试记录', stage_id: 1 }] };
+      calls.push({ intent, op: params?.op || params?.operation, fields: params?.fields });
+      const row = { id: recordId, display_name: '表单契约测试记录', name: '表单契约测试记录', stage_id: 1 };
+      if (mode === 'reference' || mode === 'reference-denied') {
+        row.source_id = 24;
+        row.stage_id = [1, 'Stage'];
+      }
+      if (mode === 'reference') row.source_model = 'project.project';
+      const data = intent === 'ui.contract.v2' ? formContract(mode) : { records: [row] };
       await route.fulfill({ json: { ok: true, data } });
     });
     try {
@@ -136,6 +173,16 @@ try {
         if (mode !== 'valid') assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
         assert.ok(calls.some(({ intent, op }) => intent === 'api.data' && op === 'read'), JSON.stringify(calls));
         assert.ok(calls.every(({ intent, op }) => intent !== 'execute_button' && !['create', 'write', 'unlink'].includes(op)));
+      }
+      assert.ok(renderers.some(url => url.includes('/ContractFormPage.vue')));
+      assert.ok(!renderers.some(url => url.includes('/ActionView.vue')));
+      if (mode === 'reference' || mode === 'reference-denied') {
+        const display = mode === 'reference' ? 'project.project #24' : '#24（缺少目标模型）';
+        await form.getByText(display, { exact: true }).waitFor();
+        assert.equal(await form.getByText('stale.model #24', { exact: true }).count(), 0);
+        const read = calls.find(call => call.intent === 'api.data' && call.op === 'read');
+        assert.ok(read.fields.includes('source_id'));
+        assert.ok(!read.fields.includes('source_model'));
       }
       assert.deepEqual(errors, []);
       console.log(`[form_contract_authority_browser] ${mode} PASS`);

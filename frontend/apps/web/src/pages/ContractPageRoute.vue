@@ -19,14 +19,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import { resolveActivityRouteKey } from '../app/activityPageCacheIdentity';
 import { currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
 import { routeContextNavigationPending } from '../app/routeContextNavigation';
-import ActionView from '../views/ActionView.vue';
-import ContractFormPage from './ContractFormPage.vue';
 import ProductFormLoadingSkeleton from '../components/product-record/ProductFormLoadingSkeleton.vue';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScErrorState from '../components/design-system/ScErrorState.vue';
@@ -39,6 +37,11 @@ import {
   sceneContractActionIdentity,
   type PageContractBootstrap,
 } from '../app/contracts/v2/pageEntry';
+
+const loadCollectionRenderer = () => import('../views/ActionView.vue');
+const loadFormRenderer = () => import('./ContractFormPage.vue');
+const ActionView = defineAsyncComponent(loadCollectionRenderer);
+const ContractFormPage = defineAsyncComponent(loadFormRenderer);
 
 const route = useRoute();
 const session = useSessionStore();
@@ -136,10 +139,12 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
     contextRaw: identity.contextRaw,
     previewToken: identity.previewToken,
     previewRoleKey: identity.previewRoleKey,
-  }).then((result) => {
+  }).then(async (result) => {
     if (!requestOwnsPage()) return null;
     const { viewType, renderKind } = resolveScenePageView(result.snapshot, identity.viewType);
     const actionIdentity = sceneContractActionIdentity(result.snapshot);
+    await (renderKind === 'collection' ? loadCollectionRenderer() : loadFormRenderer());
+    if (!requestOwnsPage()) return null;
     const resolved: PageContractBootstrap = {
       activityKey: ownActivityKey,
       sceneKey: identity.sceneKey,

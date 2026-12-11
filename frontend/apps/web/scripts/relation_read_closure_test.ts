@@ -10,7 +10,6 @@ const deniedQuery = await runtime.queryRelationOptions({
   keyword: 'Acme',
   relation: 'res.partner',
   canRead: false,
-  hasDynamicFallback: false,
   currentValue: false,
   fetchOptions: async () => {
     queryCalls += 1;

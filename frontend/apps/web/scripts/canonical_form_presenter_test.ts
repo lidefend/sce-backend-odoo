@@ -2489,7 +2489,11 @@ const relationMappedField = canonicalFieldToFormSection({
   },
 }, {
   relationKeyword: () => '演示项目',
-  filteredRelationOptions: () => [{ id: 7, label: '演示项目' }],
+  filteredRelationOptions: (name, occurrence) => {
+    assert.equal(name, 'project_id');
+    assert.equal(occurrence, 'field.project_id');
+    return [{ id: 7, label: '演示项目' }];
+  },
   selectedRelationOptions: () => [],
   relationCreateMode: () => 'page',
   relationInlineCreate: () => ({ enabled: true, createOnNoMatch: true, nameField: 'name' }),
@@ -4028,6 +4032,20 @@ const fieldError = (fieldCode: string, message: string): BusinessFieldError => c
   message,
   target: createBusinessErrorTarget({ model: model.identity.model, recordId: null, fieldCode }),
 })!;
+{
+  const sourceField = collectFields(model.zones.primary).find(field => field.fieldCode === 'name');
+  assert.ok(sourceField);
+  const reference = { ...sourceField, fieldType: 'many2one_reference', value: 24, readonly: true,
+    fieldDescriptor: { ...sourceField.fieldDescriptor, fieldType: 'many2one_reference', semanticType: 'reference', referenceModelField: 'source_model' } };
+  const source = { ...model, zones: { primary: [{ ...model.zones.primary[0], fields: [reference] }], subordinate: [] } };
+  const rendered = applyCanonicalFormValidation(source, {}, {}, new Map([['name', { value: 24, text: 'project.project #24' }]]));
+  assert.equal(canonicalFieldToFormSection(rendered.zones.primary[0].fields[0]).readonlyDisplayText, 'project.project #24');
+  const replaced = applyCanonicalFormValidation(source, {}, {}, new Map([['name', { value: 72, text: 'old.model #72' }]]));
+  const schema = canonicalFieldToFormSection(replaced.zones.primary[0].fields[0]);
+  assert.equal(schema.readonlyDisplayText, '#24（缺少目标模型）');
+  assert.equal(schema.value, 24);
+}
+
 const validationProjection = applyCanonicalFormValidation(model, indexBusinessFieldErrors([fieldError('name', 'Name 为必填项')]));
 const validationField = collectFields(validationProjection.zones.primary).find((field) => field.fieldCode === 'name');
 assert.equal(validationField?.invalid, true, 'canonical validation must mark the matching field invalid');

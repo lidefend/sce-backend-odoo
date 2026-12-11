@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { ref, shallowRef } from 'vue';
 import { useRecordPageLifecycle } from '../src/pages/contractForm/useRecordPageLifecycle';
-import { applyIncomingFormFieldValue } from '../src/pages/contractForm/recordHydration';
+import { applyIncomingFormFieldValue, projectFormReferenceDisplays } from '../src/pages/contractForm/recordHydration';
 import type { RecordWriteBaseline } from '../src/pages/contractForm/recordWriteProtocol';
 import {
   contractLoadProfileOptions,
@@ -72,6 +72,19 @@ assert.equal(resolveContractV2EffectiveFormCapabilities({
     descriptor: { type: 'many2many', relation: 'x.document' } as never, target });
   assert.deepEqual(formData, { tech_files: [22, 7], biz_files: [33] });
   assert.deepEqual(labels, [['tech_files', 22, 'Technical'], ['biz_files', 33, 'Commercial']]);
+}
+
+{
+  const fields = {
+    source_id: { type: 'many2one_reference', referenceModelField: 'source_model' },
+    note: { type: 'char' },
+  };
+  const row = { source_id: 24, source_model: 'project.project', note: 'unrelated' };
+  const displays = projectFormReferenceDisplays(row, fields, ['source_id', 'note']);
+  assert.deepEqual([...displays], [['source_id', { value: 24, text: 'project.project #24' }]]);
+  assert.deepEqual([...projectFormReferenceDisplays({ source_id: 24, other_model: 'project.project' }, fields, ['source_id'])],
+    [['source_id', { value: 24, text: '#24（缺少目标模型）' }]]);
+  assert.deepEqual([...projectFormReferenceDisplays(row, fields, ['note'])], []);
 }
 
 type Row = Record<string, unknown>;

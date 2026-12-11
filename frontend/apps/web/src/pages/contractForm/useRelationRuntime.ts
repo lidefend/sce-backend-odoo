@@ -348,7 +348,6 @@ export function useRelationRuntime() {
     keyword: string;
     relation: string;
     canRead: boolean;
-    hasDynamicFallback: boolean;
     ownsScope?: () => boolean;
     currentValue: unknown;
     readCurrentValue?: () => unknown;
@@ -377,18 +376,15 @@ export function useRelationRuntime() {
     try {
       const matched = await params.fetchOptions(search, search ? params.optionsSearchLimit : params.optionsLimit);
       if (!isCurrent()) return [];
-      const useUnfiltered = Boolean(search && !matched.length && params.hasDynamicFallback);
-      const mapped = useUnfiltered ? await params.fetchOptions('', params.optionsLimit) : matched;
-      if (!isCurrent()) return [];
       if (candidateKey === params.fieldName) {
         const current = relationOptions.value[params.fieldName];
         const selected = selectedRelationOptionsFromValue(current, params.readCurrentValue ? params.readCurrentValue() : params.currentValue);
         relationOptions.value = {
           ...relationOptions.value,
-          [params.fieldName]: mergeRelationOptionRows(selected, mapped),
+          [params.fieldName]: mergeRelationOptionRows(selected, matched),
         };
       }
-      recordCandidateScope(mapped);
+      recordCandidateScope(matched);
       return matched;
     } catch (err) {
       if (!isCurrent()) return [];

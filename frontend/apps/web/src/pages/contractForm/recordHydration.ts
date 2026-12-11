@@ -1,3 +1,4 @@
+import { isReferenceType, referenceDisplay } from '../../../../../packages/schema/src/referenceWire';
 import type { FieldDescriptor } from '@sc/schema';
 import { readAttachmentMemberLabels } from '../../../../../packages/schema/src/attachmentMemberLabels';
 import {
@@ -58,6 +59,20 @@ export function applyIncomingFormFieldValue(params: {
     return;
   }
   formData[name] = params.incoming;
+}
+
+export function projectFormReferenceDisplays(
+  row: Record<string, unknown>, fields: Readonly<Record<string, FieldDescriptor>>, fieldNames: readonly string[],
+) {
+  const displays = new Map<string, { value: unknown; text: string }>();
+  for (const name of fieldNames) {
+    const descriptor = fields[name];
+    const type = fieldType(descriptor);
+    if (isReferenceType(type) && Object.prototype.hasOwnProperty.call(row, name)) {
+      displays.set(name, { value: row[name], text: referenceDisplay(type, name, descriptor.referenceModelField ?? '', row) });
+    }
+  }
+  return displays;
 }
 
 export function snapshotOriginalFormValues(fieldNames: string[], formData: Record<string, unknown>) {
