@@ -1163,7 +1163,7 @@ import {
   resolveActionViewType,
 } from '../app/runtime/actionViewMetaRuntime';
 import { usePageContract } from '../app/pageContract';
-import { normalizeScenePageViewType, usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
+import { normalizeScenePageViewType, resolveScenePageKey, usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { executePageContractAction } from '../app/pageContractActionRuntime';
 import { resolvePageMode } from '../app/pageMode';
@@ -1418,6 +1418,7 @@ function resolveActionCollectionScopeContext(): Record<string, unknown> {
 const menuId = computed(() => instanceRouteMenuId.value || Number(pageContractBootstrap?.value?.menuId || 0));
 const keepSceneRoute = computed(() => ['page', 'scene'].includes(String(route.name || '').toLowerCase()));
 const sceneKey = computed(() => {
+  if (route.name === 'page') return resolveScenePageKey(route.params.sceneKey);
   const actionSceneKey =
     findActionMeta(session.menuTree, actionId.value)?.scene_key
     || findActionMeta(session.menuTree, actionId.value)?.sceneKey

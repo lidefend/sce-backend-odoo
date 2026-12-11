@@ -744,7 +744,7 @@ verify.frontend.contract_v2_runtime_policy.unit: guard.prod.forbid
 .PHONY: verify.frontend.contract_v2_collection_revalidation.unit
 verify.frontend.contract_v2_collection_revalidation.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/contract-v2-collection-revalidation-test.mjs >/dev/null
-	@node --test --test-reporter=tap /tmp/contract-v2-collection-revalidation-test.mjs
+	@node --test --experimental-test-isolation=none --test-reporter=tap /tmp/contract-v2-collection-revalidation-test.mjs
 
 # The record delete control is projected from the contract's declared record
 # operation disposition: it appears only for a granted `unlink` capability and
