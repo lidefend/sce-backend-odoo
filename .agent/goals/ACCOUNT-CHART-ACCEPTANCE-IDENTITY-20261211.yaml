@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ACCOUNT-CHART-ACCEPTANCE-IDENTITY-20261211",
+    "status": "active",
+    "title": "Reconcile the chart of accounts acceptance identity",
+    "formal_product_layer": "P1",
+    "layer_target": "P1 construction accounting entry",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Bind the acceptance matrix to the installed chart of accounts entry and its generated scene.",
+    "why_here": "The product accounting entry is maintained by the industry configuration.",
+    "why_not_elsewhere": [
+      "The acceptance matrix records the delivered entry identity."
+    ],
+    "blast_radius": {
+      "paths": [
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "product_behavior": "Bind the acceptance matrix to the installed chart of accounts entry and its generated scene."
+    },
+    "exclusions": [
+      "Frontend edits",
+      "Additional ORM selectors",
+      "Deployment and persistent data writes"
+    ],
+    "run": ".agent/runs/ACCOUNT-CHART-ACCEPTANCE-IDENTITY-20261211/run.json"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "dc4c92122cb67e8f96095881b60b88ad05cb8da1",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/ACCOUNT-CHART-ACCEPTANCE-IDENTITY-20261211/run.json",
+    ".agent/goals/ACCOUNT-CHART-ACCEPTANCE-IDENTITY-20261211.yaml",
+    "docs/ops/iterations/account_chart_acceptance_identity_20261211.md",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected API and contract checks and the sole governed product fact selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise backend PR HEAD against the current GitHub main base before considering integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "node_validation": {
+      "kind": "offline",
+      "target": "verify.node_component_validation.unit",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
+      ]
+    },
+    "entry_matrix": {
+      "kind": "offline",
+      "target": "verify.frontend.business_entry.matrix.universe",
+      "inputs": [
+        "docs/product/frontend_business_entry_acceptance_v1.csv"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Bind the acceptance matrix to the installed chart of accounts entry and its generated scene.",
+  "id": "ACCOUNT-CHART-ACCEPTANCE-IDENTITY-20261211",
+  "branch": "fix/account-chart-acceptance-identity-20261211",
+  "status": "active",
+  "goal": ".agent/goals/ACCOUNT-CHART-ACCEPTANCE-IDENTITY-20261211.yaml",
+  "record": "docs/ops/iterations/account_chart_acceptance_identity_20261211.md"
+}
