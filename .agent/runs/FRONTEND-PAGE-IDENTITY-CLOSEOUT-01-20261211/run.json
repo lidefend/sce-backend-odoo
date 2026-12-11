@@ -26,6 +26,7 @@
     "frontend/apps/web/scripts/native_action_contract_consumption_test.ts",
     "frontend/apps/web/scripts/native_modifier_test.ts",
     "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
+    "frontend/apps/web/scripts/relation_heading_component_test.mjs",
     "frontend/apps/web/scripts/route_authority_guard_test.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewModeRuntime.ts",
     "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
@@ -35,6 +36,7 @@
     "frontend/apps/web/src/app/recordFormActivityRoute.ts",
     "frontend/apps/web/src/app/resolvers/actionResolver.ts",
     "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue",
+    "frontend/apps/web/src/extensions/industryRenderers.ts",
     "frontend/apps/web/src/pages/ContractFormPage.vue",
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "frontend/apps/web/src/pages/contractForm/contractFormRouteIdentity.ts",
@@ -61,12 +63,12 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "Select affected frontend contract execution, mobile consumer, payment advisory and product fact checks; preserve receipts whose declared inputs match."
+      "reason": "Verify custom frontend contract consumption, startup assets, rendering and affected execution paths."
     },
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "Exact Web candidate against current target base before protected integration."
+      "reason": "Exact custom frontend candidate against the current target base before protected integration."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -169,13 +171,28 @@
         "make/frontend.mk",
         "frontend/apps/mobile/src/pages/contract/followupDataSource.ts"
       ]
+    },
+    "industry-renderer-lifecycle": {
+      "target": "verify.frontend.professional_detail_collection.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src",
+        "frontend/packages/ui/src",
+        "frontend/packages/ui/package.json",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "frontend/apps/web/scripts/relation_heading_component_test.mjs",
+        "frontend/apps/web/scripts/professional_detail_collection_model_test.ts",
+        "frontend/apps/web/scripts/payment_settlement_introduce_dialog_contract_test.ts",
+        "scripts/verify/frontend_professional_detail_collection_guard.py",
+        "scripts/verify/test_frontend_professional_detail_collection_guard.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py",
+        "make/frontend.mk"
+      ]
     }
   },
-  "blockers": [
-    "environment_defect: the Docker socket rejects access; verify.product.fact_closure.orm stopped at local.test startup, and the exact Practice submission and finance approval were not run.",
-    "environment_defect: the managed GitHub git transport cannot resolve github.com; protected PR integration is pending."
-  ],
-  "next_exact_step": "Continue mobile relation and option source consolidation, and run exact Web menu/browser and product-fact acceptance on a governed runner.",
+  "blockers": [],
+  "next_exact_step": "Continue consolidating custom frontend startup dependencies and runtime branches.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
