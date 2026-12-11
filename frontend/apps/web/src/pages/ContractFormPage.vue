@@ -88,7 +88,7 @@
     <ProductFormLoadingSkeleton v-if="initialFormLoading" :loading-label="`正在载入${pageDisplayTitle || '表单'}`" />
     <StatusPanel v-else-if="renderErrorMessage" :title="pageDisplayTitle" :message="renderErrorMessage" :contract-defect="renderErrorDefect" variant="error" :on-retry="reload" />
     <StatusPanel v-else-if="status === 'error'" :title="pageDisplayTitle" :message="errorMessage" :error-code="loadError.status" :reason-code="loadError.reason" :trace-id="loadError.trace" :contract-defect="renderErrorDefect" variant="error" :on-retry="reload" />
-    <StatusPanel v-else-if="recordMissing" :title="pageDisplayTitle" message="该记录不存在，可能已被删除或当前链接已经失效。" :error-code="404" variant="error" retry-label="返回安全页面" :on-retry="() => router.push('/')" />
+    <StatusPanel v-else-if="recordMissing" :title="pageDisplayTitle" :message="submissionFeedback?.message || '该记录不存在，可能已被删除或当前链接已经失效。'" :error-code="submissionFeedback ? undefined : 404" variant="error" retry-label="返回安全页面" :on-retry="() => router.push('/')" />
     <ScCard v-else :class="['card', 'sc-product-main-surface', { 'card--flow': isIntakeCreateMode, 'card--detail': standardDetailComposition.adopted.value, 'is-refreshing': status === 'loading' }]"
       :appearance="isIntakeCreateMode || standardDetailComposition.adopted.value ? 'flow' : 'main-surface'" :bordered="!isIntakeCreateMode && !standardDetailComposition.adopted.value"
       :aria-busy="status === 'loading' || undefined" data-workspace-primary-content>
@@ -672,6 +672,7 @@ import {
   snapshotOriginalFormValues,
   type FormRecordHydrationTarget,
 } from './contractForm/recordHydration';
+import { resolveRecordWritePolicy, type RecordWriteBaseline } from './contractForm/recordWriteProtocol';
 import {
   useNativeAttachmentRuntime,
   nativeAttachmentRefreshDecision,
@@ -863,7 +864,7 @@ const {
   layoutNodes: () => layoutNodes.value,
 });
 const originalValues = ref<Record<string, unknown>>({});
-const recordVersionToken = ref('');
+const recordWriteBaseline = shallowRef<RecordWriteBaseline | null>(null);
 const formData = reactive<Record<string, unknown>>({});
 const nativeRelationProjection = shallowRef<(values: Record<string, unknown>) => Record<string, unknown>>();
 const resolvedModifierValues = computed(() => {
@@ -1389,19 +1390,7 @@ const {
   router,
 });
 function recordVersionPolicy() {
-  const raw = v2ContractStore.value?.snapshot.runtimeContract.recordVersionPolicy;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const policy = raw as Record<string, unknown>;
-  if (policy.enabled !== true) return null;
-  const tokenField = typeof policy.token_field === 'string' ? policy.token_field.trim() : '';
-  if (!tokenField || policy.request_param !== 'if_match') {
-    throw contractGapError({
-      kind: 'contract_defect',
-      missing: `runtimeContract.recordVersionPolicy.${tokenField ? 'request_param' : 'token_field'}`,
-      requiredDeclarationLayer: 'P0:smart_core:page_assembler',
-    }, '记录版本策略不完整，表单无法安全保存。');
-  }
-  return { tokenField, strategy: policy.strategy };
+  return resolveRecordWritePolicy(v2ContractStore.value?.snapshot.runtimeContract.recordVersionPolicy);
 }
 const isConfigurationPreview = computed(() => Boolean(route.query.preview_token));
 const configurationDesignerUrl = computed(() => {
@@ -2166,10 +2155,10 @@ const {
 } = recordFormStateRuntime;
 const {
   resolveNavigationUrl, viewOrchestrationHudSummary, hudEntries, loadContract,
-  loadRecord, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
+  loadRecord, applyRecordWriteProjection, markRecordWriteUnavailable, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
 } = useRecordPageLifecycle({
   submissionFeedback,
-  clearRelationRuntime, captureRelationRequest,
+  clearRelationRuntime, captureRelationRequest, invalidateOne2manyRequests,
   resetPendingInlineRelationCreates,
   ApiError, ContractAccessPolicyError, ContractV2DecodeError,
   ErrorCodes, actionId, advancedExpanded,
@@ -2195,7 +2184,7 @@ const {
   setOnchangeTimer: (timer: ReturnType<typeof setTimeout> | null) => { onchangeTimer = timer; }, onchangeWarnings, originalValues,
   pickContractNavQuery, defaultContractFormRecord, readContractFormRecord, recordId,
   recordIdDisplay, recordMissing, recordReadRevision, recordVersionPolicy,
-  recordVersionToken, relationKeywords, relationOptions,
+  recordWriteBaseline, relationKeywords, relationOptions,
   renderErrorDefect, renderErrorMessage, renderProfile: requestedRenderProfile, requestedSourceMode,
   requestedSurface, resolveCreateDefaultsFromState,
   resolveNavigationUrlFromOrigin,
@@ -2248,7 +2237,8 @@ const {
   onFieldOrderDrop, onFieldOrderGroupDrop, onFieldOrderWindowDragOver,
   onFieldOrderWindowDragStop, onRelationDialogDocumentKeydown, one2manyValidation,
   originalValues, parseMaybeJsonRecord, policyContext,
-  recordId, recordReadRevision, recordVersionPolicy, recordVersionToken,
+  recordId, recordReadRevision, recordVersionPolicy, recordWriteBaseline,
+  applyRecordWriteProjection, markRecordWriteUnavailable,
   reload, rememberFormConfigFieldLabel, renderErrorDefect, renderErrorMessage,
   resolvePendingInlineRelationCreates, resolvePendingMany2manyTagCreates, retainedRouteIdentity,
   route, routeQueryText: designerRouteQueryText, router, runContractRuleAction,

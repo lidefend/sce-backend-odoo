@@ -65,7 +65,7 @@ These functions own side effects today and should not be moved as a batch:
 | `handleListColumnVisibilityChange` | Saves visibility preference changes. |
 | `handleListColumnOrderChange` | Saves column order preference changes. |
 | `handleListColumnWidthsChange` | Saves column width preference changes and updates timer-backed status. |
-| `handleToggleRecordFavorite` | Writes record-level favorite field state and rolls back on error. |
+| Record favorite | The collection renders the published favorite value. A list-level versioned write declaration is required before exposing an edit action. |
 | `redirectMenuOnlyRouteIfNeeded` | Resolves menu-only routes and performs canonical `router.replace` navigation. |
 | `onMounted` and route watches | Own initial load, record-context listener, route reloads, and cleanup. |
 

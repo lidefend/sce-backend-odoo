@@ -8,6 +8,7 @@ import {
   contractGapError,
   type ContractConsumerDefectRef,
 } from '../../app/contract/contractGap';
+import { isRecordRowVersion, type RecordWriteBaseline } from './recordWriteProtocol';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
 import { canPublishRecordReady, markStartupPhase } from '../../app/performance/startupTiming';
 import {
@@ -77,7 +78,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     recordMissing,
     recordReadRevision,
     recordVersionPolicy,
-    recordVersionToken,
+    recordWriteBaseline,
     relationKeywords,
     relationOptions,
     renderErrorMessage,
@@ -298,22 +299,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     return true;
   }
 
-  async function loadRecord(isCurrent = () => true) {
-    if (!isCurrent()) return;
-    const versionPolicy = recordVersionPolicy();
-    const fieldNames = [...new Set([
-      ...formDataFieldNames(), 'display_name', ...(versionPolicy ? [versionPolicy.tokenField] : []),
-    ])];
-    const currentRecordId = recordId.value;
-    const fields = formFields();
-    recordVersionToken.value = '';
-    closeNativeChatterComposer();
-    clearNativeChatterForRecordLoad();
-    nativeChatterAutoLoadKey.value = '';
-    clearNativeAttachmentError();
-    if (!currentRecordId) {
-      clearPendingNativeAttachments();
-    }
+  function resetFormData() {
     Object.keys(formData).forEach((key) => {
       delete formData[key];
     });
@@ -334,14 +320,74 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       clearTimeout(pendingOnchangeTimer);
       setOnchangeTimer(null);
     }
-    const hydrationTarget: FormRecordHydrationTarget = {
+  }
+
+  function formHydrationTarget(): FormRecordHydrationTarget {
+    return {
       formData,
       relationOptions: relationOptions.value,
       relationKeywords,
       upsertRelationOption,
       initOne2manyRows,
     };
+  }
+
+  function hydratePersistedRecord(row: Record<string, unknown>, fieldNames: readonly string[]) {
+    const fields = formFields();
+    const hydrationTarget = formHydrationTarget();
+    const presentFields = new Set<string>();
+    fieldNames.forEach((name) => {
+      if (!Object.prototype.hasOwnProperty.call(row, name)) return;
+      presentFields.add(name);
+      applyIncomingFormFieldValue({
+        fieldName: name,
+        descriptor: fields[name],
+        incoming: row[name],
+        target: hydrationTarget,
+      });
+    });
+    if (feedbackDependencyPresence) feedbackDependencyPresence.value = presentFields;
+    // Publish child loading in the same Vue update as the returned IDs.
+    prepareVisibleOne2manyHydration();
+    originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
+    if (recordReadRevision) recordReadRevision.value += 1;
+    nativeLayoutVisibilityRevision.value += 1;
+  }
+
+  function applyRecordWriteProjection(row: Record<string, unknown>, baseline: RecordWriteBaseline) {
+    dependencies.clearRelationRuntime?.();
+    resetFormData();
+    hydratePersistedRecord(row, baseline.returnFields.filter((name) => name !== 'id' || Boolean(formFields().id)));
+    recordWriteBaseline.value = baseline;
+    void preloadFormAuxiliaryData(activeReloadToken);
+  }
+
+  function markRecordWriteUnavailable(preserveDraft = false) {
+    recordWriteBaseline.value = null;
+    dependencies.clearRelationRuntime?.();
+    if (preserveDraft) dependencies.invalidateOne2manyRequests?.();
+    else resetFormData();
+    recordMissing.value = true;
+  }
+
+  async function loadRecord(isCurrent = () => true) {
+    if (!isCurrent()) return;
+    const versionPolicy = recordVersionPolicy();
+    const fieldNames = [...new Set([...formDataFieldNames(), 'display_name'])]
+      .filter((name) => name !== versionPolicy?.tokenField);
+    const currentRecordId = recordId.value;
+    const fields = formFields();
+    recordWriteBaseline.value = null;
+    closeNativeChatterComposer();
+    clearNativeChatterForRecordLoad();
+    nativeChatterAutoLoadKey.value = '';
+    clearNativeAttachmentError();
+    if (!currentRecordId) {
+      clearPendingNativeAttachments();
+    }
+    resetFormData();
     if (shouldHydrateCreateDefaults(currentRecordId, renderProfile.value)) {
+      const hydrationTarget = formHydrationTarget();
       const baseDefaults = resolveCreateDefaultsFromState({
         routeQuery: route.query as Record<string, unknown>,
         v2ContractStore: v2ContractStore.value,
@@ -396,13 +442,21 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       return;
     }
     // Persisted values come from the record read, which enforces business scope.
-    const read = await readContractFormRecord({
+    const returnFields: RecordWriteBaseline['returnFields'] = ['id', ...fieldNames.filter((name) => name !== 'id')];
+    const readScope = {
       model: model.value,
+      recordId: currentRecordId,
+      contextEpoch: currentContextEpoch(),
+      actorId: session?.user?.id ?? null,
+      context: JSON.parse(JSON.stringify(resolveContractFormReadContext(v2ContractStore.value))),
+    };
+    const read = await readContractFormRecord({
+      model: readScope.model,
       ids: [currentRecordId],
-      fields: [...new Set(['id', ...fieldNames])],
-      context: resolveContractFormReadContext(v2ContractStore.value),
+      fields: versionPolicy ? [...returnFields, versionPolicy.tokenField] : returnFields,
+      context: readScope.context,
     });
-    if (!isCurrent()) return;
+    if (!isCurrent() || !isCurrentContextEpoch(readScope.contextEpoch) || readScope.actorId !== (session?.user?.id ?? null)) return;
     const records = read.records ?? [];
     const row = records[0];
     if (records.length && (records.length !== 1 || row?.id !== currentRecordId)) {
@@ -418,36 +472,21 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       return;
     }
     recordMissing.value = false;
+    let baseline: RecordWriteBaseline | null = null;
     if (versionPolicy) {
       const token = row[versionPolicy.tokenField];
-      if (typeof token !== 'string' || !token.trim()) {
+      if (!isRecordRowVersion(token)) {
         throw contractGapError({
           kind: 'contract_defect',
           missing: `api.data.read.records[].${versionPolicy.tokenField}`,
           requiredDeclarationLayer: 'P0:smart_core:api.data',
-        }, '读取结果缺少记录版本，请重新加载表单。');
+        }, '读取结果缺少有效的记录版本，请重新加载表单。');
       }
-      recordVersionToken.value = token;
+      const readableFields = returnFields.filter((name) => name !== 'id' && Object.prototype.hasOwnProperty.call(row, name));
+      baseline = { ...readScope, token, returnFields: ['id', ...readableFields] };
     }
-    const presentFields = new Set<string>();
-    fieldNames.forEach((name) => {
-      if (name === versionPolicy?.tokenField && !fields[name]) return;
-      if (!Object.prototype.hasOwnProperty.call(row, name)) return;
-      presentFields.add(name);
-      applyIncomingFormFieldValue({
-        fieldName: name,
-        descriptor: fields[name],
-        incoming: row[name],
-        target: hydrationTarget,
-      });
-    });
-    if (feedbackDependencyPresence) feedbackDependencyPresence.value = presentFields;
-    // Publish the loading state in the same synchronous batch as ID-only rows.
-    // An await in reload yields to Vue before its continuation can mark them.
-    prepareVisibleOne2manyHydration();
-    originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
-    if (recordReadRevision) recordReadRevision.value += 1;
-    nativeLayoutVisibilityRevision.value += 1;
+    hydratePersistedRecord(row, fieldNames);
+    recordWriteBaseline.value = baseline;
   }
   async function reload() {
     const reloadIdentity = formRouteIdentity();
@@ -585,6 +624,8 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     hudEntries,
     loadContract,
     loadRecord,
+    applyRecordWriteProjection,
+    markRecordWriteUnavailable,
     reload,
     ensureFormInitialReload,
     preloadFormAuxiliaryData,

@@ -1,6 +1,10 @@
+import './browser_globals_shim';
+import { createPinia, setActivePinia } from 'pinia';
 import assert from 'node:assert/strict';
-import { ref, type Ref } from 'vue';
+import { ref, shallowRef, type Ref } from 'vue';
 
+import { currentContextEpoch } from '../src/app/contextEpoch';
+import { resolveRecordWritePolicy, type RecordWriteBaseline } from '../src/pages/contractForm/recordWriteProtocol';
 import { ApiError } from '../src/api/client';
 import { executeProjectionRefresh } from '../src/app/projectionRefreshRuntime';
 import type { ContractAction } from '../src/pages/contractForm/types';
@@ -17,7 +21,7 @@ import type { BusinessFieldError } from '../src/app/businessValidationError';
 // draft, must not report success, must not refresh the draft away, and must
 // stay retryable without duplicating the write.
 
-type WriteCall = { model: string; ids: number[]; vals: Record<string, unknown>; ifMatch?: string };
+type WriteCall = { model: string; ids: number[]; vals: Record<string, unknown>; ifMatch?: string; returnFields?: readonly string[]; context?: Record<string, unknown> };
 type CreateCall = { model: string; vals: Record<string, unknown> };
 type Feedback = { kind: string; message: string };
 
@@ -29,7 +33,9 @@ type Harness = {
     busyKind: Ref<string | null>;
     originalValues: Ref<Record<string, unknown>>;
     validationErrors: Ref<string[]>;
-    recordVersionToken: Ref<string>;
+    recordWriteBaseline: Ref<RecordWriteBaseline | null>;
+    requestContext: Ref<Record<string, unknown>>;
+    recordMissing: Ref<boolean>;
     recordReadRevision: Ref<number>;
     canSave: Ref<boolean>;
   };
@@ -78,7 +84,13 @@ function buildHarness(options: {
   const submissionFeedback = ref<Feedback | null>(null);
   const busyKind = ref<string | null>(null);
   const canSave = ref(true);
-  const recordVersionToken = ref(options.versionToken ?? '');
+  const requestContext = ref<Record<string, unknown>>({ current_project_id: 17 });
+  const buildBaseline = (token: string): RecordWriteBaseline => ({
+    token, model: 'x.document', recordId: options.recordId ?? 0,
+    contextEpoch: currentContextEpoch(), actorId: 1, context: { ...requestContext.value }, returnFields: ['id', 'title', 'links'],
+  });
+  const recordWriteBaseline = shallowRef<RecordWriteBaseline | null>(options.versionToken ? buildBaseline(options.versionToken) : null);
+  const recordMissing = ref(false);
   const recordReadRevision = ref(0);
   const originalValues = ref<Record<string, unknown>>({ ...options.originalValues });
   const validationErrors = ref<string[]>([]);
@@ -137,8 +149,24 @@ function buildHarness(options: {
     recordId: ref(options.recordId),
     route: { fullPath: '/action/1', path: '/action/1', query: {} },
     recordVersionPolicy: () => options.versionToken === undefined
-      ? null : { tokenField: 'write_date', strategy: 'write_date_if_match' },
-    recordVersionToken,
+      ? null : { tokenField: '_sc_record_version', conflictReasonCode: 'RECORD_VERSION_CONFLICT', conflictMessage: '请重新核对服务端记录。' },
+    recordWriteBaseline,
+    applyRecordWriteProjection: (row: Record<string, unknown>, baseline: RecordWriteBaseline) => {
+      for (const key of Object.keys(options.formData)) delete options.formData[key];
+      Object.assign(options.formData, row);
+      originalValues.value = { ...row };
+      dirtyFieldSet.clear();
+      recordReadRevision.value += 1;
+      recordWriteBaseline.value = baseline;
+    },
+    markRecordWriteUnavailable: (preserveDraft: boolean) => {
+      recordWriteBaseline.value = null;
+      recordMissing.value = true;
+      if (!preserveDraft) {
+        for (const key of Object.keys(options.formData)) delete options.formData[key];
+        dirtyFieldSet.clear();
+      }
+    },
     recordReadRevision,
     reload: async () => {
       calls.reloads += 1;
@@ -146,7 +174,7 @@ function buildHarness(options: {
       if (options.readMissing) return;
       originalValues.value = { ...options.formData };
       recordReadRevision.value += 1;
-      if (options.versionToken !== undefined) recordVersionToken.value = 'scoped-read-version';
+      if (options.versionToken !== undefined) recordWriteBaseline.value = buildBaseline(SCOPED_VERSION);
       if (options.revokeOnReload) canSave.value = false;
     },
     resolvePendingInlineRelationCreates: async () => {
@@ -178,7 +206,10 @@ function buildHarness(options: {
     status: ref('ok'),
     submissionFeedback,
     uploadPendingNativeAttachments: async () => !options.uploadFails,
-    v2ContractStore: ref({ snapshot: { pageInfo: { pageName: '付款申请' } } }),
+    v2ContractStore: ref({ snapshot: {
+      pageInfo: { pageName: '付款申请' },
+      dataContract: { dataMeta: { sourceContext: { get context() { return requestContext.value; } } } },
+    } }),
     useFormPageLifecycleRuntime: () => undefined,
     // This harness has no required fields; use the real adopted empty registry.
     validateAdoptedFormSections: createStandardFormValidationRegistry(() => ({ pageType: 'record-form', reason: 'contract-record-view' } as const)).validateAdoptedFields,
@@ -195,7 +226,7 @@ function buildHarness(options: {
 
   return {
     actions,
-    refs: { dirtyFieldSet, submissionFeedback, busyKind, originalValues, validationErrors, recordVersionToken, recordReadRevision, canSave },
+    refs: { dirtyFieldSet, submissionFeedback, busyKind, originalValues, validationErrors, recordWriteBaseline, requestContext, recordMissing, recordReadRevision, canSave },
     calls,
     failWrite: (error: unknown) => { writeBehavior = async () => { throw error; }; },
     succeedWrite: (result = {}) => { writeBehavior = async () => result; },
@@ -204,6 +235,14 @@ function buildHarness(options: {
     succeedCreate: (id = 900) => { createBehavior = async () => ({ id }); },
   };
 }
+
+const SCOPED_VERSION = `row:${'a'.repeat(64)}`;
+const ACCEPTED_VERSION = `row:${'b'.repeat(64)}`;
+const NEXT_VERSION = `row:${'c'.repeat(64)}`;
+const fullReceipt = (token: string, record: Record<string, unknown> = {}) => ({
+  ids: [7], record_status: 'available', record_version: token,
+  record: { id: 7, title: 'Server-normalized title', links: [], ...record },
+});
 
 const businessRejection = () => new ApiError('金额必须大于零', 422, 'trace-wf02', {
   reasonCode: 'USER_ERROR',
@@ -350,10 +389,12 @@ console.log('[contract-form-save-failure-recovery] post-create upload failure op
   assert.deepEqual([...missing.refs.dirtyFieldSet], ['title']);
   assert.match(missing.refs.submissionFeedback.value?.message ?? '', /记录版本/);
 
-  const versioned = buildHarness({ ...draft, versionToken: 'scoped-read-version' });
+  const versioned = buildHarness({ ...draft, versionToken: SCOPED_VERSION });
   assert.equal(await versioned.actions.saveRecord(), true);
   assert.equal(versioned.calls.writes.length, 1);
-  assert.equal(versioned.calls.writes[0].ifMatch, 'scoped-read-version');
+  assert.equal(versioned.calls.writes[0].ifMatch, SCOPED_VERSION);
+  assert.deepEqual(versioned.calls.writes[0].returnFields, ['id', 'title', 'links']);
+  assert.deepEqual(versioned.calls.writes[0].context, { current_project_id: 17 });
 }
 console.log('[contract-form-save-failure-recovery] declared record version PASS count=2');
 
@@ -364,19 +405,20 @@ function refreshDraft() {
 {
   const draft = refreshDraft();
   const form = buildHarness({
-    ...draft, versionToken: 'initial', refreshPolicy: { on_success: [], mode: 'none' },
+    ...draft, versionToken: SCOPED_VERSION, refreshPolicy: { on_success: [], mode: 'none' },
   });
-  form.succeedWrite({ ids: [7], record_version: 'accepted-version' });
+  form.succeedWrite(fullReceipt(ACCEPTED_VERSION));
   assert.equal(await form.actions.saveRecord(), true);
   assert.equal(form.refs.submissionFeedback.value?.kind, 'success');
   assert.equal(form.calls.reloads, 0);
   assert.equal(form.calls.sessionRefreshes, 0);
-  assert.equal(form.refs.recordVersionToken.value, 'accepted-version');
+  assert.equal(form.refs.recordWriteBaseline.value?.token, ACCEPTED_VERSION);
+  assert.equal(draft.formData.title, 'Server-normalized title');
   draft.formData.title = 'Second title';
   form.refs.dirtyFieldSet.add('title');
-  form.succeedWrite({ ids: [7], record_version: 'second-version' });
+  form.succeedWrite(fullReceipt(NEXT_VERSION));
   assert.equal(await form.actions.saveRecord(), true);
-  assert.equal(form.calls.writes[1].ifMatch, 'accepted-version');
+  assert.equal(form.calls.writes[1].ifMatch, ACCEPTED_VERSION);
 }
 
 {
@@ -390,11 +432,11 @@ function refreshDraft() {
 
 {
   const form = buildHarness({
-    ...refreshDraft(), versionToken: 'initial', refreshPolicy: { on_success: ['scene_projection'] }, revokeOnReload: true,
+    ...refreshDraft(), versionToken: SCOPED_VERSION, refreshPolicy: { on_success: ['scene_projection'] }, revokeOnReload: true,
   });
   assert.equal(await form.actions.saveRecord(), true);
   assert.equal(form.calls.reloads, 1);
-  assert.equal(form.refs.recordVersionToken.value, 'scoped-read-version');
+  assert.equal(form.refs.recordWriteBaseline.value?.token, SCOPED_VERSION);
   assert.equal(form.refs.canSave.value, false);
   assert.equal(form.refs.submissionFeedback.value?.kind, 'success');
 }
@@ -414,11 +456,11 @@ function refreshDraft() {
 }
 
 for (const result of [{ ids: [8], record_version: 'other-version' }, { ids: [7] }]) {
-  const form = buildHarness({ ...refreshDraft(), versionToken: 'initial', refreshPolicy: { on_success: [] } });
+  const form = buildHarness({ ...refreshDraft(), versionToken: SCOPED_VERSION, refreshPolicy: { on_success: [] } });
   form.succeedWrite(result);
   assert.equal(await form.actions.saveRecord(), true);
   assert.equal(form.calls.reloads, 0);
-  assert.equal(form.refs.recordVersionToken.value, '');
+  assert.equal(form.refs.recordWriteBaseline.value, null);
   assert.equal(form.refs.submissionFeedback.value?.kind, 'warn');
   assert.equal(await form.actions.saveRecord(), false);
   assert.equal(form.calls.writes.length, 1);
@@ -453,10 +495,10 @@ for (const result of [{ ids: [8], record_version: 'other-version' }, { ids: [7] 
 
 {
   const form = buildHarness({
-    ...refreshDraft(), versionToken: 'initial',
+    ...refreshDraft(), versionToken: SCOPED_VERSION,
     refreshPolicy: { on_success: ['workbench_projection'] }, sessionRefreshFailure: new Error('offline'),
   });
-  form.succeedWrite({ ids: [7], record_version: 'accepted-version' });
+  form.succeedWrite(fullReceipt(ACCEPTED_VERSION));
   assert.equal(await form.actions.saveRecord(), true);
   assert.equal(form.refs.submissionFeedback.value?.kind, 'warn');
   assert.equal(await form.actions.ensureSavedBeforeRecordAction(), true);
@@ -474,3 +516,141 @@ for (const result of [{ ids: [8], record_version: 'other-version' }, { ids: [7] 
 }
 
 console.log('[contract-form-save-failure-recovery] declared refresh settlement PASS cases=10');
+
+{
+  const strict = {
+    enabled: true, strategy: 'row_version_if_match', token_field: '_sc_record_version',
+    request_param: 'if_match', request_required: true, scope: 'same_as_record_read',
+    write_intent: 'api.data', write_operation: 'write', atomic_compare_and_write: true,
+    conflict_reason_code: 'RECORD_VERSION_CONFLICT', reload_action: 'reload_record', conflict_message: '请重新核对服务端记录。',
+    receipt: {
+      version_field: 'record_version', version_required: true,
+      fields_param: 'return_fields', fields_required: true, record_field: 'record',
+      status_field: 'record_status', available_status: 'available', unavailable_status: 'unavailable',
+    },
+  };
+  assert.deepEqual(resolveRecordWritePolicy(strict), {
+    tokenField: '_sc_record_version', conflictReasonCode: 'RECORD_VERSION_CONFLICT', conflictMessage: '请重新核对服务端记录。',
+  });
+  assert.equal(resolveRecordWritePolicy(undefined), null);
+  assert.throws(() => resolveRecordWritePolicy({ ...strict, strategy: 'write_date_if_match' }), { name: 'ContractGapError' });
+  assert.throws(() => resolveRecordWritePolicy({ ...strict, receipt: { ...strict.receipt, fields_required: false } }), { name: 'ContractGapError' });
+}
+
+{
+  const form = buildHarness({ ...refreshDraft(), versionToken: '2026-12-11 08:00:00' });
+  assert.equal(await form.actions.saveRecord(), false);
+  assert.equal(form.calls.writes.length, 0);
+  assert.equal(form.calls.relationCreatePrechecks, 0);
+}
+
+{
+  const form = buildHarness({ ...refreshDraft(), versionToken: SCOPED_VERSION });
+  form.refs.requestContext.value = { current_project_id: 18 };
+  assert.equal(await form.actions.saveRecord(), false);
+  assert.equal(form.calls.writes.length, 0);
+}
+
+for (const field of ['recordId', 'contextEpoch', 'actorId'] as const) {
+  const form = buildHarness({ ...refreshDraft(), versionToken: SCOPED_VERSION });
+  const baseline = form.refs.recordWriteBaseline.value!;
+  form.refs.recordWriteBaseline.value = { ...baseline, [field]: Number(baseline[field]) + 1 };
+  assert.equal(await form.actions.saveRecord(), false);
+  assert.equal(form.calls.writes.length, 0);
+}
+
+{
+  const form = buildHarness({ ...refreshDraft(), versionToken: SCOPED_VERSION });
+  form.succeedWrite({ ids: [7], record_status: 'unavailable', record_version: ACCEPTED_VERSION });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.refs.recordMissing.value, true);
+  assert.equal(form.refs.recordWriteBaseline.value, null);
+  assert.equal(await form.actions.ensureSavedBeforeRecordAction(), false);
+  assert.equal(form.calls.reloads, 0);
+}
+
+for (const invalid of [fullReceipt(SCOPED_VERSION), fullReceipt(ACCEPTED_VERSION, { id: 8 }), {
+  ...fullReceipt(ACCEPTED_VERSION), record: { id: 7, title: 'Partial row' },
+}]) {
+  const draft = refreshDraft();
+  const form = buildHarness({ ...draft, versionToken: SCOPED_VERSION });
+  form.succeedWrite(invalid);
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(draft.formData.title, 'Submitted title');
+  assert.equal(form.refs.recordWriteBaseline.value, null);
+  assert.equal(await form.actions.ensureSavedBeforeRecordAction(), false);
+}
+
+{
+  const draft = { ...refreshDraft(), formData: { title: 'Submitted title', links: [7] }, dirty: ['links'] };
+  const form = buildHarness({ ...draft, versionToken: SCOPED_VERSION, one2many: true });
+  form.succeedWrite(fullReceipt(ACCEPTED_VERSION, { links: [9] }));
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.deepEqual(draft.formData.links, [9]);
+  assert.equal(form.calls.reloads, 0);
+  assert.equal(await form.actions.ensureSavedBeforeRecordAction(), true);
+}
+{
+  setActivePinia(createPinia());
+  const { writeRecord } = await import('../src/api/data');
+  const fetchBefore = globalThis.fetch;
+  const wires: Array<{ intent: string; params: Record<string, unknown> }> = [];
+  globalThis.fetch = (async (_url, init) => {
+    wires.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ ok: true, data: fullReceipt(ACCEPTED_VERSION), meta: {} }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const input = { model: 'x.document', ids: [7], vals: { title: 'Draft' }, context: { current_project_id: 17 } };
+    const response = await writeRecord({ ...input, ifMatch: SCOPED_VERSION, returnFields: ['id', 'title', 'links'] });
+    assert.equal(response.record_version, ACCEPTED_VERSION);
+    assert.equal(wires[0].intent, 'api.data');
+    assert.deepEqual(wires[0].params, {
+      ...input, op: 'write', if_match: SCOPED_VERSION, return_fields: ['id', 'title', 'links'],
+    });
+    await writeRecord(input);
+    assert.deepEqual(wires[1].params, { ...input, op: 'write' });
+  } finally {
+    globalThis.fetch = fetchBefore;
+  }
+}
+
+{
+  const draft = refreshDraft();
+  const form = buildHarness({ ...draft, versionToken: SCOPED_VERSION });
+  form.failWrite(new ApiError('record changed', 409, 'conflict-trace', { reasonCode: 'RECORD_VERSION_CONFLICT' }));
+  assert.equal(await form.actions.saveRecord(), false);
+  assert.equal(form.refs.recordWriteBaseline.value, null);
+  assert.equal(draft.formData.title, 'Submitted title');
+  assert.deepEqual([...form.refs.dirtyFieldSet], ['title']);
+  assert.deepEqual(form.refs.validationErrors.value, ['请重新核对服务端记录。']);
+  assert.equal(await form.actions.saveRecord(), false);
+  assert.equal(form.calls.writes.length, 1);
+}
+
+{
+  const draft = refreshDraft();
+  const form = buildHarness({ ...draft, versionToken: SCOPED_VERSION });
+  form.onWrite(() => {
+    draft.formData.title = 'Later draft';
+    return { ids: [7], record_status: 'unavailable', record_version: ACCEPTED_VERSION };
+  });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.refs.recordMissing.value, true);
+  assert.equal(draft.formData.title, 'Later draft');
+  assert.equal(form.refs.recordWriteBaseline.value, null);
+}
+
+{
+  const draft = refreshDraft();
+  const form = buildHarness({ ...draft, versionToken: SCOPED_VERSION });
+  form.onWrite(() => {
+    form.refs.requestContext.value = { current_project_id: 18 };
+    return fullReceipt(ACCEPTED_VERSION);
+  });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(draft.formData.title, 'Submitted title');
+  assert.equal(form.refs.recordWriteBaseline.value, null);
+  assert.equal(await form.actions.ensureSavedBeforeRecordAction(), false);
+}
+
+console.log('[record-versioned-write] PASS cases=15');

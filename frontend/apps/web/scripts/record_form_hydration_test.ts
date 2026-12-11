@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { ref } from 'vue';
+import { ref, shallowRef } from 'vue';
 import { useRecordPageLifecycle } from '../src/pages/contractForm/useRecordPageLifecycle';
+import type { RecordWriteBaseline } from '../src/pages/contractForm/recordWriteProtocol';
 import {
   contractLoadProfileOptions,
   resolveEffectiveContractRenderProfile,
@@ -54,15 +55,15 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
   const noOp = () => {};
   const requests: unknown[] = [];
   const formData: Row = {};
-  const recordVersionToken = ref('');
+  const recordWriteBaseline = shallowRef<RecordWriteBaseline | null>(null);
   const recordReadRevision = ref(0);
   const recordMissing = ref(false);
   const feedbackDependencyPresence = ref(new Set());
   const fieldNames = ['name', 'status', 'amount', 'unset'];
   const lifecycle = useRecordPageLifecycle({
-    recordVersionPolicy: () => versioned ? { tokenField: 'write_date' } : null,
+    recordVersionPolicy: () => versioned ? { tokenField: '_sc_record_version' } : null,
     formDataFieldNames: () => fieldNames,
-    recordVersionToken, recordReadRevision, recordMissing, feedbackDependencyPresence,
+    recordWriteBaseline, recordReadRevision, recordMissing, feedbackDependencyPresence,
     closeNativeChatterComposer: noOp, clearNativeChatterForRecordLoad: noOp,
     nativeChatterAutoLoadKey: ref(''), clearNativeAttachmentError: noOp,
     model: ref('x.document'), recordId: ref(7), formData, relationKeywords: {}, relationOptions: ref({}),
@@ -88,7 +89,7 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
     prepareVisibleOne2manyHydration: noOp,
     snapshotOriginalFormValues: () => ({}),
   });
-  return { lifecycle, requests, formData, fieldNames, recordVersionToken, recordReadRevision, recordMissing, feedbackDependencyPresence };
+  return { lifecycle, requests, formData, fieldNames, recordWriteBaseline, recordReadRevision, recordMissing, feedbackDependencyPresence };
 }
 
 {
@@ -104,13 +105,16 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
 }
 
 {
-  const form = harness(async () => ({ records: [{ id: 7, name: 'Scoped row', write_date: 'read-version' }] }), 'edit', true);
+  const form = harness(async () => ({ records: [{ id: 7, name: 'Scoped row', _sc_record_version: `row:${'a'.repeat(64)}` }] }), 'edit', true);
   await form.lifecycle.loadRecord();
-  assert.equal(form.recordVersionToken.value, 'read-version');
+  assert.equal(form.recordWriteBaseline.value?.token, `row:${'a'.repeat(64)}`);
+  assert.deepEqual(form.recordWriteBaseline.value?.returnFields, ['id', 'name']);
+  assert.deepEqual(form.recordWriteBaseline.value?.context, { active_test: false });
+  assert.equal(form.recordWriteBaseline.value?.actorId, null);
   assert.equal(form.recordReadRevision.value, 1);
   assert.deepEqual(form.formData, { name: 'Scoped row' });
   assert.deepEqual(form.requests, [{
-    ids: [7], model: 'x.document', fields: ['id', 'name', 'status', 'amount', 'unset', 'display_name', 'write_date'],
+    ids: [7], model: 'x.document', fields: ['id', 'name', 'status', 'amount', 'unset', 'display_name', '_sc_record_version'],
     context: { active_test: false },
   }]);
 }
@@ -118,11 +122,11 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
 {
   const form = harness(async () => ({ records: [{ id: 7, name: 'No version' }] }), 'edit', true);
   await assert.rejects(form.lifecycle.loadRecord(), { name: 'ContractGapError', defect: {
-    kind: 'contract_defect', missing: 'api.data.read.records[].write_date',
+    kind: 'contract_defect', missing: 'api.data.read.records[]._sc_record_version',
     requiredDeclarationLayer: 'P0:smart_core:api.data',
   } });
   assert.deepEqual(form.formData, {});
-  assert.equal(form.recordVersionToken.value, '');
+  assert.equal(form.recordWriteBaseline.value, null);
   assert.equal(form.recordReadRevision.value, 0);
 }
 
@@ -141,12 +145,12 @@ for (const records of [[{ id: 8, name: 'Wrong row' }], [{ id: 7 }, { id: 8 }], [
 
 {
   let current = true;
-  const form = harness(async () => ({ records: [{ id: 7, name: 'Late row', write_date: 'late-version' }] }), 'edit', true);
+  const form = harness(async () => ({ records: [{ id: 7, name: 'Late row', _sc_record_version: `row:${'b'.repeat(64)}` }] }), 'edit', true);
   const pending = form.lifecycle.loadRecord(() => current);
   current = false;
   await pending;
   assert.deepEqual(form.formData, {});
-  assert.equal(form.recordVersionToken.value, '');
+  assert.equal(form.recordWriteBaseline.value, null);
   assert.equal(form.recordReadRevision.value, 0);
   assert.equal(form.requests.length, 1);
 }
@@ -159,4 +163,22 @@ for (const records of [[{ id: 8, name: 'Wrong row' }], [{ id: 7 }, { id: 8 }], [
   assert.deepEqual([...form.feedbackDependencyPresence.value], []);
 }
 
-console.log('[record-form-hydration] PASS cases=17 profile-and-capability=8 hydration=9');
+{
+  const first = `row:${'a'.repeat(64)}`;
+  const next = `row:${'b'.repeat(64)}`;
+  const form = harness(async () => ({ records: [{ id: 7, name: 'Before', status: false, _sc_record_version: first }] }), 'edit', true);
+  await form.lifecycle.loadRecord();
+  const baseline = form.recordWriteBaseline.value;
+  assert.ok(baseline);
+  form.lifecycle.applyRecordWriteProjection({ id: 7, name: 'Server-normalized', status: null, surprise: 'excluded' }, { ...baseline, token: next });
+  assert.deepEqual(form.formData, { name: 'Server-normalized', status: null });
+  assert.equal(form.recordReadRevision.value, 2);
+  assert.equal(form.recordWriteBaseline.value?.token, next);
+  assert.equal(form.requests.length, 1);
+  form.lifecycle.markRecordWriteUnavailable();
+  assert.equal(form.recordMissing.value, true);
+  assert.equal(form.recordWriteBaseline.value, null);
+  assert.deepEqual(form.formData, {});
+}
+
+console.log('[record-form-hydration] PASS cases=18 profile-and-capability=8 hydration=10');

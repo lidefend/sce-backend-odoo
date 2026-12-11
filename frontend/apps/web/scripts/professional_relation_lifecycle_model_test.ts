@@ -395,7 +395,7 @@ console.log(`[professional_relation_lifecycle_model_test] PASS shared-record-lif
   const noOp = () => {};
   const recordLoader = useRecordPageLifecycle({
     recordVersionPolicy: () => null, formDataFieldNames: () => ['line_ids'],
-    recordVersionToken: ref(''), closeNativeChatterComposer: noOp, clearNativeChatterForRecordLoad: noOp,
+    recordWriteBaseline: ref(null), closeNativeChatterComposer: noOp, clearNativeChatterForRecordLoad: noOp,
     nativeChatterAutoLoadKey: ref(''), clearNativeAttachmentError: noOp,
     recordId: ref(42), formData, relationKeywords: {}, relationOptions: ref({}),
     clearOne2manyRows: noOp, onchangeModifiersPatch: ref({}), onchangeWarnings: ref([]), onchangeLinePatches: ref([]),

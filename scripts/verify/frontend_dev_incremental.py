@@ -2334,6 +2334,13 @@ RULES = (
         "frontend/apps/web/scripts/record_form_hydration_test.ts",
     ), ("verify.frontend.record_form_hydration.unit",)),
     Rule((
+        "frontend/apps/web/src/api/data.ts",
+        "frontend/apps/web/src/pages/contractForm/recordWriteProtocol.ts",
+    ), (
+        "verify.frontend.record_form_hydration.unit",
+        "verify.frontend.contract_form_save_failure_recovery.unit",
+    )),
+    Rule((
         "addons/smart_construction_core/services/contract_governance_overrides.py",
         "addons/smart_construction_core/tests/test_project_intake_contract_governance.py",
     ), (

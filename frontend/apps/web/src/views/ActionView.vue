@@ -392,7 +392,6 @@
       :on-toggle-selection-all="handleToggleSelectionAll"
       :on-run-selection-action="handleSelectionAction"
       :on-clear-selection="clearSelection"
-      :on-toggle-record-favorite="handleToggleRecordFavorite"
       :on-row-click="handleCollectionRowClick"
       :on-page-change="handleListPageChange"
       :on-page-limit-change="handleListPageLimitChange"
@@ -744,7 +743,6 @@ import { settleSavedSearchSubmission, settleSavedSearchDeletion } from '../app/r
 import {
   listActionViewRecordsRaw,
   saveActionViewSearchFavorite,
-  writeActionViewRecord,
 } from '../app/runtime/actionViewDataRuntime';
 import {
   normalizeGroupPageOffset,
@@ -3044,29 +3042,6 @@ async function handleListColumnPreferencesReset(): Promise<void> {
   listColumnOrder.value = [];
   listColumnWidths.value = {};
   await persistListColumnPreference('[list-columns] failed to reset column preferences');
-}
-
-async function handleToggleRecordFavorite(row: Record<string, unknown>, field: string, nextValue: boolean): Promise<void> {
-  const targetModel = String(resolvedModelRef.value || model.value || '').trim();
-  const recordId = Number(row.id || 0);
-  const option = listColumnOptions.value.find((column) => column.name === field);
-  const mutation = option?.mutation || {};
-  const mutationOperation = String(mutation.operation || '').trim();
-  const mutationField = String(mutation.field || field || '').trim();
-  if (!targetModel || !recordId || mutationOperation !== 'record_write' || mutationField !== field) return;
-  const previousValue = row[field];
-  row[field] = nextValue;
-  try {
-    await writeActionViewRecord({
-      model: targetModel,
-      ids: [recordId],
-      vals: { [mutationField]: nextValue },
-      context: {},
-    });
-  } catch (err) {
-    row[field] = previousValue;
-    logger.warn('[list-field-mutation] failed to save field state', err);
-  }
 }
 
 watch(

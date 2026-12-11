@@ -242,7 +242,7 @@ const deps: Record<string, unknown> = {
   recordContextChangedEvent: 'sc:record-context-changed',
   recordId,
   recordVersionPolicy: () => null,
-  recordVersionToken: ref(''),
+  recordWriteBaseline: ref(null),
   reload: async () => {
     validationErrors.value = [];
     validationFieldErrors.value = {};

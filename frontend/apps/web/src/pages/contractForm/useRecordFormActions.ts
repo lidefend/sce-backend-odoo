@@ -5,6 +5,8 @@ import { useRecordFormDesignerActions, type FormDesignerActionDependencies } fro
 import { useRecordFormDesignerNavigation } from './useRecordFormDesignerNavigation';
 import type { ContractAction, LayoutNode } from './types';
 import { fieldType } from './fieldUtils';
+import { resolveContractFormReadContext } from './contractRuntimeVm';
+import { matchesRecordWriteScope, resolveRecordWriteReceipt, type RecordWriteBaseline, type RecordWritePolicy } from './recordWriteProtocol';
 import {
   decodeServerFieldErrors,
   indexBusinessFieldErrors,
@@ -98,7 +100,9 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     recordId,
     recordReadRevision,
     recordVersionPolicy,
-    recordVersionToken,
+    recordWriteBaseline,
+    applyRecordWriteProjection,
+    markRecordWriteUnavailable,
     reload,
     renderErrorDefect,
     renderErrorMessage,
@@ -453,23 +457,29 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     refreshPolicy?: ContractAction['refreshPolicy'],
     options: { navigateAfterCreate?: boolean } = {},
   ): Promise<boolean | number> {
-    if (disposed || !isComponentActive.value || !canSave.value || !model.value) return false;
+    if (disposed || !isComponentActive.value || !canSave.value || status.value === 'loading' || !model.value) return false;
     const operation = beginSaveOperation();
     submissionFeedback.value = null;
     validationErrors.value = [];
     validationFieldErrors.value = {};
-    formConflict.value = false;
     if (!requireCurrentSaveBaseline()) return false;
+    formConflict.value = false;
     const appliedRefreshPolicy = refreshPolicy ?? contractSaveAction.value?.refreshPolicy;
-    let ifMatch: string | undefined;
+    let versionPolicy: RecordWritePolicy | null = null;
+    let versionedBaseline: RecordWriteBaseline | null = null;
+    const writeContext = resolveContractFormReadContext(v2ContractStore.value);
     try {
-      if (operation.recordId && recordVersionPolicy()) {
-        const token = recordVersionToken.value;
-        if (typeof token !== 'string' || !token.trim()) {
-          submissionFeedback.value = { kind: 'error', message: '缺少记录版本，请重新加载表单后再保存。' };
+      versionPolicy = operation.recordId ? recordVersionPolicy() : null;
+      if (operation.recordId && versionPolicy) {
+        const baseline = recordWriteBaseline.value;
+        if (!matchesRecordWriteScope(baseline, {
+          model: operation.model, recordId: operation.recordId, contextEpoch: operation.contextEpoch,
+          actorId: session.user?.id ?? null, context: writeContext,
+        })) {
+          submissionFeedback.value = { kind: 'error', message: '当前表单缺少有效的记录版本，请重新加载后再保存。' };
           return false;
         }
-        ifMatch = token;
+        versionedBaseline = baseline;
       }
     } catch (error) {
       if (!isContractGapError(error)) throw error;
@@ -532,6 +542,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     }
     beginFormRuntimeBusy({ busyKind, busyActionIdentity }, 'saveRecord', 'save', 'form.save');
     busyOwnerOperationId = operation.id;
+    let recordWritten = false;
     try {
       const values = buildSaveRecordPayload({
         comparableFieldValue: (name, value) => comparableFieldValue(name, value),
@@ -551,42 +562,60 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
       }
       if (operation.recordId) {
         const currentVersionPolicy = recordVersionPolicy();
-        if ((currentVersionPolicy ? recordVersionToken.value : undefined) !== ifMatch) {
+        const currentContext = resolveContractFormReadContext(v2ContractStore.value);
+        if (status.value === 'loading' || Boolean(currentVersionPolicy) !== Boolean(versionedBaseline)
+          || (versionedBaseline && (recordWriteBaseline.value !== versionedBaseline || !matchesRecordWriteScope(versionedBaseline, {
+            model: operation.model, recordId: operation.recordId, contextEpoch: operation.contextEpoch,
+            actorId: session.user?.id ?? null, context: currentContext,
+          })))) {
           submissionFeedback.value = { kind: 'warn', message: '表单记录版本已变化，请核对后重新保存。' };
           return false;
         }
         const submittedFields = Object.keys(values);
         const submittedValues = snapshotOriginalFormValues(submittedFields, formData);
-        const requiresChildRowRead = submittedFields.some((name) => fieldType(formFields.value[name]) === 'one2many');
         const result = await writeContractFormRecord({
           model: operation.model,
           ids: [operation.recordId],
           vals: values,
-          ifMatch,
+          context: versionedBaseline?.context ?? currentContext,
+          ...(versionedBaseline ? { ifMatch: versionedBaseline.token, returnFields: versionedBaseline.returnFields } : {}),
         });
+        recordWritten = true;
         if (!saveOperationOwnsSurface(operation)) return false;
-        formConflict.value = false;
-        const draftChanged = canonicalizeSubmissionValues(collectWritableValues()) !== submittedDraft;
-        originalValues.value = { ...originalValues.value, ...submittedValues };
-        const priorRead = { surface: operation.epoch, context: operation.contextEpoch, revision: recordReadRevision?.value };
-        const receiptVersion = result?.record_version;
-        const receiptMatches = Array.isArray(result?.ids)
-          && result.ids.length === 1 && result.ids[0] === operation.recordId;
-        const hasReceiptVersion = receiptMatches && currentVersionPolicy?.strategy === 'write_date_if_match'
-          && typeof receiptVersion === 'string' && Boolean(receiptVersion.trim());
-        if (ifMatch !== undefined) recordVersionToken.value = hasReceiptVersion ? receiptVersion : '';
 
-        if (draftChanged) {
+        const priorRead = { surface: operation.epoch, context: operation.contextEpoch, revision: recordReadRevision?.value };
+        const stillBound = versionedBaseline && recordWriteBaseline.value === versionedBaseline;
+        const baselineStillOwnsRecord = !versionedBaseline || (stillBound && matchesRecordWriteScope(versionedBaseline, {
+          model: operation.model, recordId: operation.recordId, contextEpoch: operation.contextEpoch,
+          actorId: session.user?.id ?? null, context: resolveContractFormReadContext(v2ContractStore.value),
+        }));
+        if (stillBound) recordWriteBaseline.value = null;
+        const receipt = versionedBaseline ? resolveRecordWriteReceipt(result, versionedBaseline) : null;
+        const draftChanged = canonicalizeSubmissionValues(collectWritableValues()) !== submittedDraft;
+        if (!versionedBaseline) originalValues.value = { ...originalValues.value, ...submittedValues };
+        if (receipt?.kind === 'unavailable' && baselineStillOwnsRecord && status.value !== 'loading') {
+          markRecordWriteUnavailable(draftChanged);
+          reloadRequiredForBaseline = priorRead;
+          submissionFeedback.value = { kind: 'warn', message: '修改已写入，当前业务范围已无法读取该记录。' };
+          return true;
+        }
+        if (draftChanged || !baselineStillOwnsRecord || status.value === 'loading') {
           reloadRequiredForBaseline = priorRead;
           submissionFeedback.value = {
             kind: 'warn',
-            message: '本次修改已写入。表单还有未提交的更改，请先核对已保存的记录。',
+            message: '本次修改已写入。当前表单已有变化，请先核对已保存的记录。',
           };
           return true;
         }
-        dirtyFieldSet.clear();
-        const needsAuthoritativeRead = appliedRefreshPolicy?.on_success?.includes('scene_projection')
-          || requiresChildRowRead || (ifMatch !== undefined && !hasReceiptVersion);
+        const refreshScene = appliedRefreshPolicy?.on_success?.includes('scene_projection');
+        if (receipt?.kind === 'available' && !refreshScene) {
+          applyRecordWriteProjection(receipt.row, receipt.baseline);
+        } else if (!versionedBaseline) {
+          dirtyFieldSet.clear();
+        }
+        const needsAuthoritativeRead = refreshScene || (versionedBaseline
+          ? receipt?.kind !== 'available'
+          : submittedFields.some((name) => fieldType(formFields.value[name]) === 'one2many'));
         try {
           await applyProjectionRefreshPolicy(appliedRefreshPolicy, () => saveOperationOwnsSurface(operation));
         } catch {
@@ -659,6 +688,11 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
       // A rejection that names a page the user has left must not mark the
       // current record, steal its focus, or drive it to login/denied.
       if (!saveOperationOwnsSurface(operation)) return false;
+      if (recordWritten) {
+        reloadRequiredForBaseline = { surface: operation.epoch, context: operation.contextEpoch, revision: recordReadRevision?.value };
+        submissionFeedback.value = { kind: 'warn', message: '修改已写入，请重新加载记录以取得最新数据。' };
+        return true;
+      }
       const fallback = operation.recordId ? '保存失败，请检查填写内容' : '创建失败，请检查填写内容';
       if (err instanceof ApiError && err.status === 401) {
         await session.logout();
@@ -669,9 +703,14 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
         await router.replace({ name: 'access-denied' });
         return false;
       }
-      if (err instanceof ApiError && err.status === 409) {
+      if (err instanceof ApiError && err.status === 409
+        && (!versionPolicy || err.reasonCode === versionPolicy.conflictReasonCode)) {
+        if (versionedBaseline && recordWriteBaseline.value === versionedBaseline) {
+          recordWriteBaseline.value = null;
+          reloadRequiredForBaseline = { surface: operation.epoch, context: operation.contextEpoch, revision: recordReadRevision?.value };
+        }
         formConflict.value = true;
-        validationErrors.value = ['当前记录已发生变化，请加载最新数据后重新核对本次修改。'];
+        validationErrors.value = [versionPolicy?.conflictMessage ?? '当前记录已发生变化，请加载最新数据后重新核对本次修改。'];
         validationFieldErrors.value = {};
         submissionFeedback.value = {
           kind: 'error',

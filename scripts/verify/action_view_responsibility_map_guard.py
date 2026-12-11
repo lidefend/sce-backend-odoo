@@ -90,7 +90,6 @@ def main() -> int:
         "`buildBusinessCategoryCreateNavQuery` helper",
         "runBatchPolicyAction",
         "loadListColumnPreference",
-        "handleToggleRecordFavorite",
         "redirectMenuOnlyRouteIfNeeded",
         "RECORD_CONTEXT_CHANGED_EVENT",
         "router.push",
@@ -103,6 +102,8 @@ def main() -> int:
             errors.append(f"responsibility map missing token: {token}")
 
     if view:
+        if "writeActionViewRecord" in view or "on-toggle-record-favorite" in view:
+            errors.append("ActionView.vue must not dispatch a favorite write without list version authority")
         line_budgets.advise_size(
             "frontend/apps/web/src/views/ActionView.vue",
             _line_count(view),
@@ -123,7 +124,6 @@ def main() -> int:
             "const listColumnPreferenceRuntime = createScopedPreferenceRuntime({",
             "readStoredListPreference(",
             "enqueuePreferenceWrite(",
-            "async function handleToggleRecordFavorite",
             "const { redirectMenuOnlyRouteIfNeeded } = useActionViewMenuRedirectRuntime({",
             "window.addEventListener(RECORD_CONTEXT_CHANGED_EVENT",
             "window.removeEventListener(RECORD_CONTEXT_CHANGED_EVENT",

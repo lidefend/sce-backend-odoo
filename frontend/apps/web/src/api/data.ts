@@ -184,14 +184,22 @@ export async function createRecord(params: {
   });
 }
 
+type RecordWriteVersionRequest =
+  | { ifMatch: string; returnFields: readonly [string, ...string[]] }
+  | { ifMatch?: never; returnFields?: never };
+
 export async function writeRecord(params: {
   model: string;
   ids: number[];
   vals: Record<string, unknown>;
   context?: Record<string, unknown>;
-  ifMatch?: string;
-}) {
-  return intentRequest<{ ids: number[]; record_version?: string }>({
+} & RecordWriteVersionRequest) {
+  return intentRequest<{
+    ids: number[];
+    record_version?: string;
+    record_status?: 'available' | 'unavailable';
+    record?: Record<string, unknown>;
+  }>({
     intent: 'api.data',
     params: {
       op: 'write',
@@ -199,7 +207,7 @@ export async function writeRecord(params: {
       ids: params.ids,
       vals: params.vals,
       context: params.context ?? {},
-      if_match: params.ifMatch,
+      ...(params.ifMatch !== undefined ? { if_match: params.ifMatch, return_fields: params.returnFields } : {}),
     },
   });
 }

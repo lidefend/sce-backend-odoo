@@ -140,6 +140,7 @@
     "frontend/apps/web/src/app/routeContextNavigation.ts",
     "frontend/apps/web/src/app/runtime/actionViewContractActionRuntime.ts",
     "frontend/apps/web/src/app/runtime/actionViewContractLoadRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewDataRuntime.ts",
     "frontend/apps/web/src/app/runtime/actionViewFilterGroupRuntime.ts",
     "frontend/apps/web/src/app/runtime/actionViewGroupDrilldownRuntime.ts",
     "frontend/apps/web/src/app/runtime/actionViewGroupRuntimeState.ts",
@@ -183,6 +184,7 @@
     "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.css",
     "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.vue",
     "frontend/apps/web/src/components/product-list/CollectionPaginationFooter.vue",
+    "frontend/apps/web/src/components/product-list/CollectionRowCell.vue",
     "frontend/apps/web/src/components/professional-fields/PaymentSettlementDetailCollectionControl.vue",
     "frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue",
     "frontend/apps/web/src/components/template/FormSection.vue",
@@ -207,6 +209,7 @@
     "frontend/apps/web/src/pages/contractForm/formRouteInstanceIdentity.ts",
     "frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts",
     "frontend/apps/web/src/pages/contractForm/readonlyMainDataCoverage.ts",
+    "frontend/apps/web/src/pages/contractForm/recordWriteProtocol.ts",
     "frontend/apps/web/src/pages/contractForm/runtimeStateApplier.ts",
     "frontend/apps/web/src/pages/contractForm/types.ts",
     "frontend/apps/web/src/pages/contractForm/useCreatedRecordNavigationRuntime.ts",
@@ -249,6 +252,7 @@
     "scripts/verify/frontend_auth_surface_guard.py",
     "scripts/verify/frontend_collection_action_toolbar_guard.py",
     "scripts/verify/frontend_collection_navigation_controls_guard.py",
+    "scripts/verify/frontend_collection_row_cell_guard.py",
     "scripts/verify/frontend_contract_projection_authority_guard.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/frontend_my_work_approval_guard.py",
@@ -272,6 +276,7 @@
     "scripts/verify/page_orchestration_target_completion_guard.py",
     "scripts/verify/scene_orchestration_provider_shape_guard.py",
     "scripts/verify/search_groupby_savedfilters_guard.py",
+    "scripts/verify/test_frontend_collection_row_cell_guard.py",
     "scripts/verify/test_frontend_contract_projection_authority_guard.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_frontend_state_presentation_guard.py",
@@ -781,10 +786,25 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "record-versioned-write-protocol": {
+      "target": "verify.frontend.contract_form_save_failure_recovery.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/contract_form_save_failure_recovery_test.ts",
+        "frontend/apps/web/scripts/record_form_hydration_test.ts",
+        "frontend/apps/web/src/api",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Consolidate list favorite execution around the published field_toggle declaration. Check the exact column and row authority, active list scope and route ownership, and only settle visible state after the write result. Record unsupported producer guarantees for independent field persistence.",
+  "next_exact_step": "Verify frontend consumption against the finalized backend write contract when the same-candidate handoff is available. In parallel, audit collection mutations for field-level version authority and keep independent list favorite editing unavailable until the producer declares its read, scope and write receipt protocol.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

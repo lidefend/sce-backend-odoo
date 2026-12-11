@@ -455,7 +455,6 @@ const props = defineProps<{
   onToggleSelectionAll?: (ids: number[], selected: boolean) => void;
   onRunSelectionAction?: (key: string) => void;
   onClearSelection?: () => void;
-  onToggleRecordFavorite?: (row: Record<string, unknown>, field: string, nextValue: boolean) => void | Promise<void>;
   batchMessage?: string;
   groupedRows?: Array<{
     key: string;
@@ -864,18 +863,13 @@ function collectionRowCellProps(row: Record<string, unknown>, field: string) {
     tone: presentation.tone,
     label: favoriteTitle(field),
     favoriteActive: isFavoriteValue(value),
-    disabled: props.loading || !props.onToggleRecordFavorite,
+    favoriteHint: kind === 'favorite' ? '当前列表未发布收藏写入所需的版本协议' : '',
     secondaryText: shouldRenderRowSecondary(field, row)
       ? semanticCell(rowSecondary.value, columnValue(row, rowSecondary.value)).text
       : '',
     links,
     relationItems,
   };
-}
-
-function toggleRecordFavorite(row: Record<string, unknown>, field: string) {
-  if (!props.onToggleRecordFavorite || !isFavoriteColumn(field)) return;
-  props.onToggleRecordFavorite(row, columnValueField(field), !isFavoriteValue(columnValue(row, field)));
 }
 
 function toggleGroupCollapsed(key: string) {
@@ -1566,7 +1560,6 @@ function collectionCell(row: Record<string, unknown>, field: string) {
   }
   return h(CollectionRowCell, {
     ...collectionRowCellProps(row, field),
-    onToggleFavorite: () => toggleRecordFavorite(row, field),
     onOpenRecord: () => handleRow(row),
     onOpenAttachment: (link: { name: string; url: string }) => previewAttachmentLink(link, row),
     onOpenAttachmentCount: () => previewRecordAttachmentCount(row, field),

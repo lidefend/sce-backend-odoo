@@ -23,7 +23,7 @@ def validate(
         failures.append("flat and grouped collection rows must share one TDesign column cell adapter")
     required_list = (
         "...collectionRowCellProps(row, field)",
-        "onToggleFavorite: () => toggleRecordFavorite(row, field)",
+        "favoriteHint: kind ===",
         "onOpenRecord: () => handleRow(row)",
         "onOpenAttachment: (link:",
         "onOpenAttachmentCount: () => previewRecordAttachmentCount(row, field)",
@@ -45,10 +45,14 @@ def validate(
     for marker in forbidden_list:
         if marker in list_text:
             failures.append(f"ListPage retains parallel row-cell DOM {marker}")
+    if "onToggleRecordFavorite" in list_text or "'toggle-favorite'" in cell_text:
+        failures.append("collection favorite must remain a read-only indicator until the list publishes versioned write authority")
     required_cell = (
         'data-semantic-component="CollectionRowCell"',
         "export type CollectionRowCellKind",
-        "'toggle-favorite': []",
+        'class="favorite-toggle"',
+        ':label="favoriteDescription"',
+        '    disabled\n',
         "'open-record': []",
         "'open-attachment': [link: CollectionAttachmentLink]",
         "'open-attachment-count': []",
