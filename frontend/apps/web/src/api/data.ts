@@ -2,7 +2,6 @@ import { intentRequest, intentRequestRaw } from './intents';
 import type {
   ContractFailureMeta,
   ContractIdempotencyMeta,
-  ContractReasonedFailure,
 } from './contractTypes';
 import type {
   ApiDataListResult,
@@ -361,28 +360,13 @@ export type ApiDataExportCsvResult = {
   column_labels?: Record<string, string>;
 };
 
-export type ApiDataBatchItemResult = {
-  id: number;
-  ok: boolean;
-} & ContractReasonedFailure;
-
 export type ApiDataBatchResult = {
   model: string;
   action: string;
-  values: Record<string, unknown>;
-  requested_ids: number[];
   succeeded: number;
   failed: number;
-  results: ApiDataBatchItemResult[];
-  failed_preview?: ApiDataBatchItemResult[];
-  failed_total?: number;
-  failed_page_offset?: number;
-  failed_page_limit?: number;
-  failed_truncated?: number;
-  failed_has_more?: boolean;
-  failed_csv_file_name?: string;
-  failed_csv_content_b64?: string;
-  failed_csv_count?: number;
+  batch_id: string;
+  expires_at: string;
 } & ApiIdempotencyContract;
 
 export async function writeRecordV6(params: {
@@ -468,10 +452,6 @@ export async function batchUpdateRecords(params: {
   vals?: Record<string, unknown>;
   ifMatchMap?: Record<number, string> | Record<string, string>;
   idempotencyKey?: string;
-  failedPreviewLimit?: number;
-  failedOffset?: number;
-  failedLimit?: number;
-  exportFailedCsv?: boolean;
   context?: Record<string, unknown>;
 }) {
   return intentRequest<ApiDataBatchResult>({
@@ -484,11 +464,21 @@ export async function batchUpdateRecords(params: {
       vals: params.vals ?? {},
       if_match_map: params.ifMatchMap ?? {},
       idempotency_key: params.idempotencyKey ?? '',
-      failed_preview_limit: params.failedPreviewLimit ?? 10,
-      failed_offset: params.failedOffset ?? 0,
-      failed_limit: params.failedLimit ?? params.failedPreviewLimit ?? 10,
-      export_failed_csv: params.exportFailedCsv ?? false,
       context: params.context ?? {},
+    },
+  });
+}
+
+export function queryBatchResult(input: {
+  model: string;
+  batchId: string;
+  context: Record<string, unknown>;
+} & ({ op: 'read'; cursor?: string; limit: number } | { op: 'export_csv' })) {
+  return intentRequest<Record<string, unknown>>({
+    intent: 'batch.result.query',
+    params: {
+      op: input.op, model: input.model, batch_id: input.batchId, context: input.context,
+      ...(input.op === 'read' ? { limit: input.limit, ...(input.cursor !== undefined ? { cursor: input.cursor } : {}) } : {}),
     },
   });
 }

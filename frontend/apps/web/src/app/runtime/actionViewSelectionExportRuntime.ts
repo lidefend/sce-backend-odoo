@@ -31,7 +31,7 @@ function visibleExportFields(
   }, []);
 }
 
-function downloadBase64(filename: string, mimeType: string, contentB64: string): void {
+export function downloadBase64(filename: string, mimeType: string, contentB64: string): void {
   if (!contentB64) return;
   const binary = atob(contentB64);
   const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));

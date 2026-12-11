@@ -28,23 +28,3 @@ export function resolveBatchDeleteExecutionSeed(options: {
     idempotencyKey: options.buildIdempotencyKey('delete', options.selectedIds, { delete_mode: 'unlink' }),
   };
 }
-
-export function resolveBatchStandardExecutionSeed(options: {
-  action: 'archive' | 'activate';
-  selectedIds: number[];
-  activeField: string;
-  activeValue: boolean;
-  buildIfMatchMap: (ids: number[]) => Record<number, string>;
-  buildIdempotencyKey: (action: string, ids: number[], extra: Record<string, unknown>) => string;
-}): {
-  ifMatchMap: Record<number, string>;
-  idempotencyKey: string;
-} {
-  const extra = String(options.activeField || '').trim()
-    ? { [options.activeField]: options.activeValue }
-    : {};
-  return {
-    ifMatchMap: options.buildIfMatchMap(options.selectedIds),
-    idempotencyKey: options.buildIdempotencyKey(options.action, options.selectedIds, extra),
-  };
-}

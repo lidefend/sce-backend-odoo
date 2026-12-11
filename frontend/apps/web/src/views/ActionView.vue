@@ -68,6 +68,12 @@
     <section v-if="batchMessage && (!standardListOperationsInCard || status === 'error')" class="contract-block batch-feedback" role="status" aria-live="polite">
       <p>{{ batchMessage }}</p>
     </section>
+    <BatchFailureResult
+      :available="batchResultRuntime.available.value"
+      :state="batchResultRuntime.state.value"
+      @open="batchResultRuntime.open" @close="batchResultRuntime.close" @retry="batchResultRuntime.retry"
+      @previous="batchResultRuntime.previousPage" @next="batchResultRuntime.nextPage" @export="batchResultRuntime.exportCsv"
+    />
     <section v-if="showStandaloneQuickFilters" class="contract-block" :style="getSectionStyle('quick_filters')">
       <p class="contract-label">{{ t('label.quick_filters', '快速筛选') }}</p>
       <div class="contract-chips">
@@ -637,7 +643,7 @@ import { getUserViewPreference, setUserViewPreference, type ListColumnPreference
 import { readStoredListPreference, projectStoredListPreference } from '../app/runtime/listPreferenceProjection';
 import { resolveListColumnPreferenceScope } from '../app/runtime/listPreferenceScope';
 import { createScopedPreferenceRuntime, enqueuePreferenceWrite } from '../app/runtime/scopedPreferenceRuntime';
-import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
+import { currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
 import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import { executeButton } from '../api/executeButton';
 import { readRecord, writeRecord } from '../api/data';
@@ -683,6 +689,9 @@ import { canonicalIntentRequestValue } from '../api/intentRequestIdentity';
 import { useActionViewSelectionRuntime } from '../app/action_runtime/useActionViewSelectionRuntime';
 import { useActionViewSelectionActionRuntime, type ActionBatchPolicy } from '../app/action_runtime/useActionViewSelectionActionRuntime';
 import { useActionViewCollectionActionRuntime } from '../app/action_runtime/useActionViewCollectionActionRuntime';
+import { useActionViewBatchResultRuntime } from '../app/action_runtime/useActionViewBatchResultRuntime';
+import { resolveBatchResultPolicy } from '../app/runtime/actionViewBatchResultProtocol';
+import BatchFailureResult from '../components/action/BatchFailureResult.vue';
 import {
   resolveDeclaredCapabilities,
   resolveDeclaredSelectionCapability,
@@ -2079,7 +2088,13 @@ function captureCollectionQueryOperation() {
     && contextKey === JSON.stringify(canonicalIntentRequestValue(resolveEffectiveRequestContext()));
 }
 
-const collectionFieldRead = shallowRef<{
+const batchResultPolicy = computed(() => resolveBatchResultPolicy(resolveContractV2SurfacePolicies(actionContract.value)));
+const batchResultRuntime = useActionViewBatchResultRuntime();
+watch([() => route.fullPath, collectionOperationOwner], batchResultRuntime.reset, { flush: 'sync' });
+const unregisterBatchResultEpoch = onContextEpochChange(batchResultRuntime.reset);
+onBeforeUnmount(unregisterBatchResultEpoch);
+
+const listReadScope = shallowRef<{
   generation: number;
   actor: number | null;
   scopeKey: string;
@@ -2092,13 +2107,13 @@ function collectionSessionScopeKey() {
 
 function captureListReadScope(payload: Record<string, unknown>, generation: number) {
   const scope = collectionFieldReadScope(payload);
-  collectionFieldRead.value = scope ? {
+  listReadScope.value = scope ? {
     generation, actor: session.user?.id ?? null, scopeKey: collectionSessionScopeKey(), scope,
   } : null;
 }
 
-function currentCollectionFieldRead(modelName: string) {
-  const read = collectionFieldRead.value;
+function currentListRead(modelName: string) {
+  const read = listReadScope.value;
   return read && isListLoadCurrent(read.generation) && read.scope.model === modelName
     && read.actor === (session.user?.id ?? null) && read.scopeKey === collectionSessionScopeKey() ? read : null;
 }
@@ -2128,7 +2143,7 @@ function collectionFavoriteDisabledReason(row: Record<string, unknown>, field: s
   if (isUiBusy.value || status.value !== 'ok' || !collectionOperationOwner.value || !collectionFavoriteRowIsVisible(row)) {
     return '等待列表读取完成';
   }
-  return currentCollectionFieldRead(resolvedModelRef.value || model.value) ? '' : '当前列表缺少可用于收藏的读取范围';
+  return currentListRead(resolvedModelRef.value || model.value) ? '' : '当前列表缺少可用于收藏的读取范围';
 }
 
 const collectionFieldRuntime = useActionViewCollectionFieldRuntime({
@@ -2136,14 +2151,14 @@ const collectionFieldRuntime = useActionViewCollectionFieldRuntime({
     if (collectionFavoriteDisabledReason(row, field)) return null;
     const id = row.id;
     const value = row[field];
-    const read = currentCollectionFieldRead(resolvedModelRef.value || model.value);
+    const read = currentListRead(resolvedModelRef.value || model.value);
     const action = collectionFavoriteActions.value.get(field);
     if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0 || typeof value !== 'boolean' || !read || !action) return null;
     const queryOwner = captureCollectionQueryOperation();
     const actor = session.user?.id;
     const ownsSurface = () => queryOwner() && session.user?.id === actor && read.scopeKey === collectionSessionScopeKey();
     const ownsDispatch = () => ownsSurface() && !isUiBusy.value && status.value === 'ok'
-      && currentCollectionFieldRead(resolvedModelRef.value || model.value) === read
+      && currentListRead(resolvedModelRef.value || model.value) === read
       && row[field] === value && collectionFavoriteRowIsVisible(row)
       && collectionFavoriteActions.value.get(field) === action;
     return { scope: read.scope, action, id, value, ownsSurface, ownsDispatch };
@@ -2222,7 +2237,7 @@ const {
   isPageActive: () => isComponentActive.value && !routeContextNavigationPending.value && isCurrentContextEpoch(latestLoadContextEpoch),
   loadGeneration: () => latestLoadGeneration,
   collectionReadScope: (modelName) => collectionFavoriteActions.value.size
-    ? currentCollectionFieldRead(modelName)?.scope ?? null : null,
+    ? currentListRead(modelName)?.scope ?? null : null,
   listRecordsRaw: listActionViewRecordsRaw,
 });
 
@@ -3179,6 +3194,9 @@ const {
   text: toolbarUiLabel,
   resolveTargetModel: () => resolvedModelRef.value || model.value || '',
   resolveEffectiveRequestContext,
+  resolveBatchWriteContext: () => currentListRead(resolvedModelRef.value || model.value)?.scope.context ?? null,
+  resultPolicy: batchResultPolicy,
+  retainBatchResult: batchResultRuntime.retain,
   buildIfMatchMap,
   buildIdempotencyKey,
   clearSelection,

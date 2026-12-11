@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "97683f3ab659553156411c635d7e8195510fb0d42fb67824ccbf7699cfb4983f",
+  "sourceIdentity": "81d54f6c59c35332372edb527e82332e12f1fa3f3650492419a73eb64394631a",
   "generatorDigest": "925b8b44796f05984f8a61c01195e8c182378417bff7984bde9f19f674b386fd",
   "ownershipDigest": "d3bd0f2dac5c200374e131f9a5913f7c376257d3ff78ada4f3b62c8468ad080f",
-  "inputDigest": "5181c015cbaf739f87888df7c5534bc1395aedf2f9011f1f0d1e5aa6cc278eab",
+  "inputDigest": "dcaf41534fcdbca4c83a106b51b6e20328c1e48c636ab23459ee240aece88a31",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -20,18 +20,20 @@
     "permission and route authority changes"
   ],
   "summary": {
-    "surfaceCount": 194,
+    "surfaceCount": 195,
     "p0P1RawControlBypassSurfaceCount": 0,
     "p0P1RawControlBypassControlCount": 0,
     "deliberate_native_composite": 0,
-    "gap": 0,
+    "gap": 1,
     "governed_composite": 127,
     "governed_primitive": 48,
     "p3_out_of_scope": 19,
-    "unassignedGapSourceCount": 0
+    "unassignedGapSourceCount": 1
   },
   "nextBatch": null,
-  "unassignedGapSources": [],
+  "unassignedGapSources": [
+    "frontend/apps/web/src/components/action/BatchFailureResult.vue"
+  ],
   "surfaces": [
     {
       "source": "frontend/apps/web/src/App.vue",
@@ -145,6 +147,21 @@
       "rawControls": {},
       "governedStatePrimitives": [],
       "targetBatch": "p0-collection-state-control-completion-v1"
+    },
+    {
+      "source": "frontend/apps/web/src/components/action/BatchFailureResult.vue",
+      "formalProductLayer": "P0",
+      "status": "gap",
+      "reason": "relevant state or native interaction has no explicit professionalization ownership declaration",
+      "stateTypes": [
+        "error",
+        "disabled"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [
+        "ScInlineState"
+      ],
+      "targetBatch": null
     },
     {
       "source": "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",

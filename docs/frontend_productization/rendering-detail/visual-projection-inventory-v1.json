@@ -273,6 +273,20 @@
     },
     {
       "category": "other",
+      "digest": "3162e98073a9bfc4a26836d43feea33f2f2e7569fbcfd858292cf960ade3d755",
+      "nativeStyleSelectors": [],
+      "path": "components/action/BatchFailureResult.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton",
+        "ScDialog",
+        "ScInlineState"
+      ]
+    },
+    {
+      "category": "other",
       "digest": "789151d3d31a45a8d7f50608730b352845f218460babd92d9586014b149f474b",
       "nativeStyleSelectors": [],
       "path": "components/action/HierarchicalWorksheet.vue",
@@ -2815,7 +2829,7 @@
     },
     {
       "category": "collection",
-      "digest": "110d10447a8fe6801ffbc0c4d2d55293a67b35b292bfb11aa0e5008d237effba",
+      "digest": "1d178e0296fd251b2065f00fdef84d64c9f0c685fa2502231eabcba43a0e646e",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3373,7 +3387,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "88b499d8a0edf849420aedd372de9e459333526ceb60e351d39564b08253699c",
+  "currentInputDigest": "4b753902a8afdbfcd0c3b6d79a52ce289962521680602b6b910b980048830f7a",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3621,9 +3635,9 @@
   "scope": "repository formal P0/P1 frontend source projection",
   "summary": {
     "adapterCount": 18,
-    "changedSourceCount": 233,
+    "changedSourceCount": 234,
     "consumerPrimitiveVisualChromeCount": 0,
-    "currentSourceCount": 246,
+    "currentSourceCount": 247,
     "invalidFormalVisualEvidenceBindingCount": 0,
     "projectedAdapterCount": 18,
     "referenceSourceCount": 132,

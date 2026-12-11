@@ -1,4 +1,8 @@
 import { computed, type Ref } from 'vue';
+import { ApiError } from '../../api/client';
+import { createTraceId } from '../../services/trace';
+import { readBatchReceipt, type BatchResultPolicy } from '../runtime/actionViewBatchResultProtocol';
+import type { useActionViewBatchResultRuntime } from './useActionViewBatchResultRuntime';
 import { canonicalIntentRequestValue } from '../../api/intentRequestIdentity';
 import { beginBooleanActivity } from '../contextEpoch';
 import type { SceneListProfile } from '../resolvers/sceneRegistry';
@@ -19,13 +23,11 @@ import {
   resolveBatchActionResultMessage,
   resolveBatchDeleteFailureMessage,
   resolveBatchOperationFailureMessage,
-  resolveBatchWriteSettlement,
   sameBatchSelection,
 } from '../runtime/actionViewBatchRuntime';
 import {
   resolveBatchActionGuardDecision,
   resolveBatchDeleteExecutionSeed,
-  resolveBatchStandardExecutionSeed,
 } from '../runtime/actionViewBatchActionFlowRuntime';
 
 /** The batch declaration the effective contract publishes for this surface. */
@@ -57,6 +59,9 @@ type UseActionViewSelectionActionRuntimeOptions<Action extends DeclaredAction> =
   text: (key: string, fallback: string) => string;
   resolveTargetModel: () => string;
   resolveEffectiveRequestContext: () => Record<string, unknown>;
+  resolveBatchWriteContext?: () => Record<string, unknown> | null;
+  resultPolicy?: Readonly<Ref<BatchResultPolicy | null>>;
+  retainBatchResult?: ReturnType<typeof useActionViewBatchResultRuntime>['retain'];
   buildIfMatchMap: (ids: number[]) => Record<number, string>;
   buildIdempotencyKey: (action: string, ids: number[], extra: Record<string, unknown>) => string;
   clearSelection: () => void;
@@ -78,6 +83,8 @@ type UseActionViewSelectionActionRuntimeOptions<Action extends DeclaredAction> =
 export function useActionViewSelectionActionRuntime<Action extends DeclaredAction>(
   options: UseActionViewSelectionActionRuntimeOptions<Action>,
 ) {
+  let uncertainBatch: { signature: string; key: string; ownsOperation: () => boolean } | null = null;
+
   const selectionActions = computed(() => {
     // The contract declares which actions exist, in which scope, and how each one
     // executes; this surface only offers the declared selection scope and maps the
@@ -90,6 +97,9 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
         }) };
       }
       if (row.executor !== 'batch_write') return row;
+      if (!options.resultPolicy?.value || !options.resolveBatchWriteContext?.()) {
+        return { ...row, enabled: false, hint: options.text('batch_msg_result_policy_missing', '当前列表缺少批量结果协议或结构化业务范围') };
+      }
       const advertisedValue = row.action === 'activate'
         ? options.batchPolicy.value.activate_value
         : options.batchPolicy.value.archive_value;
@@ -187,10 +197,13 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
       });
       return;
     }
+    const context = action === 'delete' ? options.resolveEffectiveRequestContext() : options.resolveBatchWriteContext?.();
+    const policy = options.resultPolicy?.value;
+    if (!context || (action !== 'delete' && !policy)) return;
     const request = {
       model: targetModel,
       ids: selected,
-      context: canonicalIntentRequestValue(options.resolveEffectiveRequestContext()) as Record<string, unknown>,
+      context: canonicalIntentRequestValue(context) as Record<string, unknown>,
     };
     const releaseBusy = beginBooleanActivity(options.batchBusy);
     function ownsSelection() {
@@ -201,14 +214,11 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
       return ownsOperation() && ownsSelection() && options.resolveTargetModel() === targetModel
         && current?.enabled && current.executor === 'unlink' && options.batchPolicy.value.delete_mode === 'unlink';
     }
-    async function publishResult(idempotentReplay: boolean, succeeded: number, failedIds: number[]) {
+    async function publishResult(idempotentReplay: boolean, succeeded: number, failed: number) {
       if (!ownsOperation()) return;
-      if (succeeded && ownsSelection()) {
-        if (failedIds.length) options.selectedIds.value = failedIds;
-        else options.clearSelection();
-      }
+      if (succeeded && ownsSelection()) options.clearSelection();
       const message = resolveBatchActionResultMessage({
-        action, idempotentReplay, succeeded, failed: failedIds.length, text: options.text,
+        action, idempotentReplay, succeeded, failed, text: options.text,
       });
       options.batchMessage.value = message;
       if (!succeeded) return;
@@ -239,6 +249,7 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
           message: options.text('batch_confirm_delete', `确认删除选中的 ${selected.length} 条记录？`),
         });
         if (!confirmed || !canDispatchDelete()) return;
+        options.retainBatchResult?.(null);
         const preflight = await unlinkActionViewRecord({
           ...request,
           idempotencyKey: seed.dryRunIdempotencyKey,
@@ -258,34 +269,32 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
           reportUnverifiedResult();
           return;
         }
-        await publishResult(result.idempotent_replay === true, result.deleted_count, []);
+        await publishResult(result.idempotent_replay === true, result.deleted_count, 0);
         return;
       }
 
-      const activeValue = action === 'activate'
-        ? options.batchPolicy.value.activate_value === true
-        : options.batchPolicy.value.archive_value === true;
-      const seed = resolveBatchStandardExecutionSeed({
-        action,
-        selectedIds: selected,
-        activeField: options.batchPolicy.value.active_field || '',
-        activeValue,
-        buildIfMatchMap: options.buildIfMatchMap,
-        buildIdempotencyKey: options.buildIdempotencyKey,
-      });
+      if (!policy) return;
+      const ifMatchMap = options.buildIfMatchMap(selected);
+      const signature = JSON.stringify(canonicalIntentRequestValue({ ...request, action, ifMatchMap }));
+      if (!uncertainBatch?.ownsOperation() || uncertainBatch.signature !== signature) {
+        uncertainBatch = { signature, key: `batch:${createTraceId()}`, ownsOperation };
+      }
+      const attempt = uncertainBatch;
+      options.retainBatchResult?.(null);
       const result = await batchUpdateActionViewRecords(buildBatchUpdateRequest({
-        ...request,
-        action,
-        ifMatchMap: seed.ifMatchMap,
-        idempotencyKey: seed.idempotencyKey,
-      }) as Parameters<typeof batchUpdateActionViewRecords>[0]);
-      const settlement = resolveBatchWriteSettlement(result, { model: targetModel, action, ids: selected });
-      if (!settlement) {
+        ...request, action, ifMatchMap, idempotencyKey: attempt.key,
+      }));
+      const receipt = readBatchReceipt(result, { ...request, action });
+      if (!receipt) {
         reportUnverifiedResult();
         return;
       }
-      await publishResult(result.idempotent_replay === true, settlement.succeeded, settlement.failedIds);
+      if (uncertainBatch === attempt) uncertainBatch = null;
+      if (ownsOperation()) options.retainBatchResult?.({ request, receipt, policy, ownsOperation });
+      await publishResult(receipt.replayed, receipt.succeeded, receipt.failed);
     } catch (error) {
+      if (action !== 'delete' && error instanceof ApiError && error.status > 0 && error.status < 500
+        && error.reasonCode !== 'IDEMPOTENCY_IN_FLIGHT') uncertainBatch = null;
       if (!ownsOperation()) return;
       options.batchMessage.value = resolveBatchOperationFailureMessage({
         error,

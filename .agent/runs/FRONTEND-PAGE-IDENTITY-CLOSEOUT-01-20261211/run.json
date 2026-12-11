@@ -390,7 +390,13 @@
     "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewLoadMainPhaseRuntime.ts",
     "frontend/apps/web/scripts/collection_field_action_test.ts",
-    "frontend/apps/web/src/app/action_runtime/useActionViewCollectionFieldRuntime.ts"
+    "frontend/apps/web/src/app/action_runtime/useActionViewCollectionFieldRuntime.ts",
+    "frontend/apps/web/scripts/action_view_batch_result_test.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewBatchResultRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewBatchResultProtocol.ts",
+    "frontend/apps/web/src/components/action/BatchFailureResult.vue",
+    "docs/contract/exports/intent_catalog.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json"
   ],
   "environment": {
     "kind": "offline",
@@ -1359,10 +1365,30 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "collection-batch-failure-results": {
+      "target": "verify.frontend.action_view_batch_result.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/action_view_batch_result_test.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewBatchResultRuntime.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewSelectionActionRuntime.ts",
+        "frontend/apps/web/src/app/runtime/actionViewBatchActionFlowRuntime.ts",
+        "frontend/apps/web/src/app/runtime/actionViewBatchResultProtocol.ts",
+        "frontend/apps/web/src/app/runtime/actionViewBatchRuntime.ts",
+        "frontend/apps/web/src/app/runtime/actionViewSelectionExportRuntime.ts",
+        "frontend/apps/web/src/components/action/BatchFailureResult.vue",
+        "frontend/apps/web/scripts/action_view_selection_feedback_test.ts",
+        "frontend/apps/web/src/api/data.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Consume the published batch_failure_results policy in the Web collection batch result surface. Use the scoped read-only batch.result.query for details and export, retain the original write receipt and retire any repeated write path for pagination.",
+  "next_exact_step": "Consume the published import_idempotency policy in Web collection import. Use one key per intended execution and verify the committed replay and redacted receipts against the original import context.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

@@ -1,5 +1,4 @@
 import { ApiError } from '../../api/client';
-import type { ApiDataBatchResult } from '../../api/data';
 
 export function resolveBatchActionGuard(options: {
   targetModel: string;
@@ -48,15 +47,13 @@ export function buildBatchUpdateRequest(options: {
   ifMatchMap: Record<number, string>;
   idempotencyKey: string;
   context: Record<string, unknown>;
-}): Record<string, unknown> {
+}) {
   return {
     model: options.model,
     ids: options.ids,
     action: options.action,
     ifMatchMap: options.ifMatchMap,
     idempotencyKey: options.idempotencyKey,
-    failedOffset: 0,
-    exportFailedCsv: true,
     context: options.context,
   };
 }
@@ -65,20 +62,6 @@ export function sameBatchSelection(expected: readonly number[], actual: unknown)
   if (!Array.isArray(actual) || actual.length !== expected.length) return false;
   const ids = new Set(actual);
   return ids.size === expected.length && expected.every((id) => ids.has(id));
-}
-
-export function resolveBatchWriteSettlement(
-  result: ApiDataBatchResult | null | undefined,
-  request: { model: string; action: 'archive' | 'activate'; ids: number[] },
-) {
-  if (!result || result.model !== request.model || result.action !== request.action
-    || !sameBatchSelection(request.ids, result.requested_ids) || !Array.isArray(result.results)
-    || !sameBatchSelection(request.ids, result.results.map((row) => row?.id))
-    || !result.results.every((row) => typeof row.ok === 'boolean')) return null;
-  const failed = new Set(result.results.filter((row) => !row.ok).map((row) => row.id));
-  const succeeded = request.ids.length - failed.size;
-  if (succeeded !== result.succeeded || failed.size !== result.failed) return null;
-  return { succeeded, failedIds: request.ids.filter((id) => failed.has(id)) };
 }
 
 export function resolveBatchActionResultMessage(options: {

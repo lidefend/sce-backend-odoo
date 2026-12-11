@@ -211,13 +211,17 @@ function archiveFixture(options: { reload?: () => Promise<boolean>; selected?: n
   const batchBusy = ref(false);
   const batchMessage = ref('');
   let reloads = 0;
+  const retained: unknown[] = [];
   const capabilities = ref({
     enabled: true, actions: [{ action: 'archive', scope: 'selection', intent: 'api.data.batch', available: true }],
   });
+  const resultPolicy = ref<{ limit: number } | null>({ limit: 40 });
   const batchPolicy = ref({ active_field: 'active', archive_value: false });
   const runtime = useActionViewSelectionActionRuntime({
     capabilities, selectionEnabled: ref(true),
-    batchPolicy,
+    batchPolicy, resultPolicy,
+    resolveBatchWriteContext: () => ({ project_id: 17 }),
+    retainBatchResult: result => { retained.push(result); },
     selectedIds, batchBusy, batchMessage,
     batchConfirmationRef: ref(null), columns: ref(['name']), listColumnOptions: ref([]),
     listColumnVisibility: ref({}), contractColumnLabels: ref({}), contractActions: ref([]),
@@ -230,14 +234,14 @@ function archiveFixture(options: { reload?: () => Promise<boolean>; selected?: n
     reload: async () => { reloads += 1; return options.reload ? options.reload() : true; },
     runDeclaredAction: () => {},
   });
-  return { ...runtime, capabilities, batchPolicy, selectedIds, batchMessage, batchBusy, get reloads() { return reloads; } };
+  return { ...runtime, capabilities, retained, resultPolicy, batchPolicy, selectedIds, batchMessage, batchBusy, get reloads() { return reloads; } };
 }
 
 function archiveResponse(successful: number[]) {
   return new Response(JSON.stringify({ ok: true, data: {
-    model: 'x.document', action: 'archive', requested_ids: [1, 2],
+    model: 'x.document', action: 'archive', batch_id: 'a'.repeat(32), expires_at: '2030-01-01T00:00:00Z',
     succeeded: successful.length, failed: 2 - successful.length,
-    results: [1, 2].map((id) => ({ id, ok: successful.includes(id) })),
+    idempotent_replay: false,
   } }), { headers: { 'content-type': 'application/json' } });
 }
 
@@ -259,7 +263,7 @@ test('the batch endpoint cannot be chosen by an action name alone', async (t) =>
   assert.equal(fixture.selectionActions.value[0].enabled, false);
 });
 
-test('a partially completed batch keeps failed rows selected and reports a refresh failure separately', async (t) => {
+test('a partially completed batch clears the original selection, retains the failure receipt and reports a refresh failure separately', async (t) => {
   const fixture = archiveFixture({ reload: async () => { throw new Error('offline'); } });
   t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
     const { intent, params } = JSON.parse(String(init.body));
@@ -267,10 +271,16 @@ test('a partially completed batch keeps failed rows selected and reports a refre
     assert.deepEqual(params.ids, [1, 2]);
     assert.deepEqual(params.context, { project_id: 17 });
     assert.deepEqual(params.if_match_map, { 1: '2026-12-11 00:00:00' });
+    for (const obsolete of ['failed_preview_limit', 'failed_offset', 'failed_limit', 'export_failed_csv']) {
+      assert.equal(Object.hasOwn(params, obsolete), false);
+    }
     return archiveResponse([1]);
   });
   await fixture.handleSelectionAction('batch:archive');
-  assert.deepEqual(fixture.selectedIds.value, [2]);
+  assert.deepEqual(fixture.selectedIds.value, []);
+  assert.equal(fixture.retained.length, 2);
+  assert.equal(fixture.retained[0], null);
+  assert.equal((fixture.retained[1] as { receipt: { failed: number } }).receipt.failed, 1);
   assert.equal(fixture.reloads, 1);
   assert.match(fixture.batchMessage.value, /成功 1.*失败 1.*列表刷新失败/);
 });
@@ -295,6 +305,15 @@ test('a completed batch never clears a newer selection', async (t) => {
   assert.equal(fixture.reloads, 1);
 });
 
+test('a collection without the published snapshot protocol cannot dispatch a batch write', async (t) => {
+  const fixture = archiveFixture();
+  fixture.resultPolicy.value = null;
+  const fetch = t.mock.method(globalThis, 'fetch', async () => archiveResponse([1, 2]));
+  await fixture.handleSelectionAction('batch:archive');
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.match(fixture.batchMessage.value, /缺少批量结果协议/);
+});
+
 test('unsupported status field declaration stays unavailable', async (t) => {
   const fixture = archiveFixture();
   fixture.batchPolicy.value.active_field = 'custom_active';
@@ -304,11 +323,11 @@ test('unsupported status field declaration stays unavailable', async (t) => {
   assert.equal(fixture.selectionActions.value[0].enabled, false);
 });
 
-test('a result for different records cannot settle the current batch', async (t) => {
+test('a result for a different model cannot settle the current batch', async (t) => {
   const fixture = archiveFixture();
   t.mock.method(globalThis, 'fetch', async () => {
     const response = await archiveResponse([1, 2]).json();
-    response.data.requested_ids = [1, 3];
+    response.data.model = 'other.document';
     return new Response(JSON.stringify(response), { headers: { 'content-type': 'application/json' } });
   });
   await fixture.handleSelectionAction('batch:archive');
@@ -333,4 +352,25 @@ test('a stale selected export does not download the response', async (t) => {
   assert.equal(download.mock.callCount(), 0);
   assert.deepEqual(fixture.selectedIds.value, [1, 2]);
   assert.equal(fixture.batchBusy.value, false);
+});
+
+test('an uncertain write reuses its key and a later settled execution starts a new key', async (t) => {
+  const fixture = archiveFixture();
+  const keys: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const { params } = JSON.parse(String(init.body));
+    keys.push(params.idempotency_key);
+    if (keys.length === 1) return new Response('{}', {
+      status: 503, headers: { 'content-type': 'application/json' },
+    });
+    return archiveResponse([1, 2]);
+  });
+  await fixture.handleSelectionAction('batch:archive');
+  await fixture.handleSelectionAction('batch:archive');
+  fixture.selectedIds.value = [1, 2];
+  await fixture.handleSelectionAction('batch:archive');
+  assert.equal(keys.length, 3);
+  assert.match(keys[0], /^batch:/);
+  assert.equal(keys[1], keys[0]);
+  assert.notEqual(keys[2], keys[0]);
 });

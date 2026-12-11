@@ -258,6 +258,7 @@ AUTHORITY: dict[str, dict] = {
     "R2_intent_literal|api.data.batch": _derived("docs/contract/exports/intent_catalog.json"),
     "R2_intent_literal|api.data.import": _derived("docs/contract/exports/intent_catalog.json"),
     "R2_intent_literal|api.data.unlink": _derived("docs/contract/exports/intent_catalog.json"),
+    "R2_intent_literal|batch.result.query": _derived("docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"),
     "R2_intent_literal|chatter.events.poll": _derived(
         "addons/smart_core/handlers/chatter_events_poll.py"
     ),

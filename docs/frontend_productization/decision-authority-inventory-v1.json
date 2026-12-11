@@ -125,6 +125,19 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
+      "decisionKey": "R2_intent_literal|batch.result.query|frontend/apps/web/src/app/runtime/actionViewBatchResultProtocol.ts",
+      "rule": "R2_intent_literal",
+      "literal": "batch.result.query",
+      "path": "frontend/apps/web/src/app/runtime/actionViewBatchResultProtocol.ts",
+      "lines": [
+        32
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
       "decisionKey": "R2_intent_literal|api.data|frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
       "rule": "R2_intent_literal",
       "literal": "api.data",
@@ -1462,7 +1475,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1297
+        1306
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1489,7 +1502,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2981
+        2996
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1873,19 +1886,19 @@
     }
   ],
   "summary": {
-    "totalFindings": 162,
-    "distinctDecisions": 128,
+    "totalFindings": 163,
+    "distinctDecisions": 129,
     "byRule": {
-      "R2_intent_literal": 21,
+      "R2_intent_literal": 22,
       "R3_router_literal_destination": 11,
       "R4_business_state_literal": 130
     },
     "byClassification": {
-      "contract-derived": 77,
+      "contract-derived": 78,
       "excluded-render-interaction": 85
     },
     "unclassified": 0,
-    "contractDerived": 77,
+    "contractDerived": 78,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
     "excludedRenderInteraction": 85
