@@ -37,6 +37,8 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
             compose=overrides.get("compose", self.compose),
             renderer=overrides.get("renderer", self.renderer),
             legacy_conf_exists=False,
+            route_maps=overrides.get("route_maps"),
+            duty_stack=overrides.get("duty_stack"),
         )
 
     def test_shipped_entry_is_clean(self):
@@ -66,11 +68,54 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
         self.assertTrue(any("X-SC-Namespace" in item for item in errors), errors)
 
     def test_dropping_the_declared_alias_whitelist_is_refused(self):
-        mutated = self.template.replace(
-            "map $sc_path_ns $sc_declared_ns {", "map $sc_path_ns $sc_undeclared_probe {", 1
+        rendered, _ = self.guard._read_route_maps()
+        duty = next(iter(rendered))
+        rendered[duty] = rendered[duty].replace(
+            "map $sc_path_ns $sc_declared_ns {", "map $sc_path_ns $sc_undeclared_probe {", 1,
         )
-        errors = self.probe(template=mutated)
+        errors = self.probe(route_maps=rendered)
         self.assertTrue(any("declared-alias whitelist" in item for item in errors), errors)
+
+    def test_dropping_the_generated_map_include_or_mount_is_refused(self):
+        template = self.template.replace(self.guard.ROUTE_MAP_INCLUDE, f"# {self.guard.ROUTE_MAP_INCLUDE}", 1)
+        self.assertTrue(any("must be included" in item for item in self.probe(template=template)))
+        stack = self.guard.DUTY_STACK.read_text(encoding="utf-8")
+        mount = f"      - {self.guard.ROUTE_MAP_MOUNT}"
+        for replacement in ("", f"      # - {self.guard.ROUTE_MAP_MOUNT}"):
+            with self.subTest(replacement=replacement):
+                mutated = stack.replace(mount, replacement, 1)
+                self.assertNotEqual(stack, mutated)
+                self.assertTrue(any(self.guard.ROUTE_MAP_MOUNT in item for item in self.probe(duty_stack=mutated)))
+
+    def test_nginx_owns_the_route_mount_and_cookie_environment(self):
+        source = self.guard.DUTY_STACK.read_text(encoding="utf-8")
+        for declaration, section, diagnostic in (
+            (f"- {self.guard.ROUTE_MAP_MOUNT}", "volumes", self.guard.ROUTE_MAP_MOUNT),
+            ("SC_ENTRY_COOKIE_SCOPE: ${SC_ENTRY_COOKIE_SCOPE}", "environment", "SC_ENTRY_COOKIE_SCOPE"),
+        ):
+            with self.subTest(declaration=declaration):
+                line = f"      {declaration}\n"
+                self.assertEqual(source.count(line), 1)
+                db_section = f"    {section}:\n"
+                moved = source.replace(line, "", 1).replace(db_section, db_section + line, 1)
+                errors = self.probe(duty_stack=moved)
+                self.assertTrue(any(diagnostic in error for error in errors), errors)
+
+    def test_an_inline_comment_does_not_supply_the_route_include(self):
+        template = self.template.replace(self.guard.ROUTE_MAP_INCLUDE, "", 1)
+        template = template.replace("default upgrade;", f"default upgrade; # {self.guard.ROUTE_MAP_INCLUDE}", 1)
+        self.assertTrue(any("must be included" in error for error in self.probe(template=template)))
+
+    def test_generated_upstream_must_match_route_declaration(self):
+        rendered, expected = self.guard._read_route_maps()
+        duty = next(name for name, aliases in expected.items() if aliases)
+        alias, (upstream, _) = next(iter(expected[duty].items()))
+        rendered[duty] = rendered[duty].replace(f'"{alias}" "{upstream}";', f'"{alias}" "wrong-route:80";', 1)
+        self.assertTrue(any("namespace upstream differs" in item for item in self.probe(route_maps=rendered)))
+
+    def test_template_does_not_override_the_generated_route_map(self):
+        mutated = self.template + '\nmap   $sc_path_ns $sc_proxy_upstream { default ""; }\n'
+        self.assertTrue(any("without local overrides" in item for item in self.probe(template=mutated)))
 
     def test_an_empty_local_alias_default_is_refused(self):
         mutated = self.compose.replace(
@@ -148,12 +193,45 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
 
     def test_dropping_the_platform_aware_cookie_map_is_refused(self):
         mutated = self.template.replace(
-            "map $sc_entry_platform_strip $sc_proxy_cookie_path {",
-            "map $sc_entry_platform_strip $sc_unused_cookie_path {",
+            "map $sc_entry_cookie_scope $sc_proxy_cookie_path {",
+            "map $sc_entry_cookie_scope $sc_unused_cookie_path {",
             1,
         )
         errors = self.probe(template=mutated)
         self.assertTrue(any("session cookie path" in item for item in errors), errors)
+
+    def test_private_cookie_scope_must_leave_upstream_path_unchanged(self):
+        mutated = self.template.replace('  "1"      /;', '  "1"      $sc_entry_cookie_path;', 1)
+        errors = self.probe(template=mutated)
+        self.assertTrue(any("declared serving/private cookie scope" in item for item in errors), errors)
+
+    def test_each_database_hint_requires_its_own_conflict_refusal(self):
+        for hint in ("header", "query"):
+            with self.subTest(hint=hint):
+                block = f"  if ($sc_client_db_{hint}_present) {{\n    {self.guard.HINT_REFUSAL}\n  }}"
+                mutated = self.template.replace(block, "", 1)
+                self.assertNotEqual(self.template, mutated)
+                errors = self.probe(template=mutated)
+                self.assertTrue(any(hint in item and "NS_DATABASE_HINT_CONFLICT" in item for item in errors), errors)
+
+    def test_hint_refusal_must_belong_to_the_serving_server(self):
+        hint = "query"
+        block = f"  if ($sc_client_db_{hint}_present) {{\n    {self.guard.HINT_REFUSAL}\n  }}"
+        self.assertIn(block, self.template)
+        template = self.template.replace(block, "", 1)
+        moved = template + f"\nserver {{\n  listen 8088;\n{block}\n}}\n"
+        errors = self.probe(template=moved)
+        self.assertTrue(any(hint in item and "NS_DATABASE_HINT_CONFLICT" in item for item in errors), errors)
+
+    def test_each_database_hint_map_reports_present_for_nonempty_input(self):
+        for hint, empty in (("header", '":::"'), ("query", '""')):
+            with self.subTest(hint=hint):
+                name = f"$sc_client_db_{hint}_present"
+                current = f" {name} {{\n  default 1;\n  {empty}"
+                mutated = self.template.replace(current, current.replace("default 1;", "default 0;"), 1)
+                self.assertNotEqual(self.template, mutated)
+                errors = self.probe(template=mutated)
+                self.assertTrue(any(hint in item and "detection map" in item for item in errors), errors)
 
     def test_silently_ignoring_the_x_odoo_database_hint_is_refused(self):
         mutated = self.template.replace("$http_x_odoo_database:", "$http_odoo_database:", 1)
