@@ -128,7 +128,7 @@ const tagInputProps = { max: -1 };
 
 const createOption = computed<SelectOption | null>(() => {
   if (!canInlineCreate.value) return null;
-  const keyword = props.adapter.relationKeyword(props.field.name)?.trim();
+  const keyword = props.adapter.relationKeyword(props.field.name, props.field.key)?.trim();
   if (!keyword) return null;
   // 搜索无精确匹配时显示创建选项
   const exactMatch = candidateOptions.value.some(

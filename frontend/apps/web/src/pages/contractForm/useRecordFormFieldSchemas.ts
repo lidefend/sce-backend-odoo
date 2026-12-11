@@ -57,7 +57,7 @@ export function useRecordFormFieldSchemas(context: {
   canQuickCreateRelation?:(name:string,key:string|undefined)=>boolean;
   relationOptionsForField:(name:string,occurrenceKey?:string)=>RelationOption[]; relationCreateMode:(descriptor?:FieldDescriptor)=>'none'|'quick'|'page'|'dialog';
   relationInlineCreate:(descriptor?:FieldDescriptor)=>{enabled:boolean;createOnNoMatch:boolean;nameField:string;match?:string};
-  relationKeyword:(name:string)=>string; canOpenRelationRecordForm:(name:string,descriptor?:FieldDescriptor)=>boolean;
+  relationKeyword:(name:string,occurrenceKey?:string)=>string; canOpenRelationRecordForm:(name:string,descriptor?:FieldDescriptor)=>boolean;
   relationUiLabel:(descriptor:FieldDescriptor|undefined,key:string,fallback?:string)=>string;
   inputFieldValue:(name:string)=>string; many2oneValue:(name:string)=>string;
   toDateInputValue:(value:unknown)=>string; toDatetimeInputValue:(value:unknown)=>string;

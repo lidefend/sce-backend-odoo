@@ -13,7 +13,7 @@ import { shouldWriteFieldValue } from './saveRecordHelpers';
 import { buildFormRequestContext } from './formRequestContext';
 import { buildOnchangeDraftSnapshot, matchesOnchangeDraft } from './onchangeRoundtripIdentity';
 import {
-  relationEntry, relationInlineCreate,
+  relationCandidateKey, relationEntry, relationInlineCreate,
 } from './relationDescriptor';
 import {
   resolveProfessionalMany2oneQueryKey, resolveProfessionalMany2oneSearchInput,
@@ -48,7 +48,7 @@ export function useRecordFormState(context: {
   queryRelationOptions:(name:string,keyword:string,occurrenceKey?:string)=>Promise<RelationOption[]>;
   setRelationKeyword:(name:string,keyword:string,occurrenceKey?:string)=>void;
   mergeRelationOptions:(name:string,options:RelationOption[])=>void;
-  relationKeyword:(name:string)=>string; quickCreateRelation:(name:string,descriptor:FieldDescriptor|undefined,label:string,options?:{occurrenceKey?:string;ownsOperation?:()=>boolean})=>Promise<boolean>;
+  relationKeyword:(name:string,occurrenceKey?:string)=>string; quickCreateRelation:(name:string,descriptor:FieldDescriptor|undefined,label:string,options?:{occurrenceKey?:string;ownsOperation?:()=>boolean})=>Promise<boolean>;
   relationUiLabel:(descriptor:FieldDescriptor|undefined,key:string,fallback?:string)=>string; relationModel:(name:string)=>string;
   relationIds:(name:string)=>number[]; upsertRelationOption:(name:string,option:RelationOption|null)=>void;
   buildOne2manyCommandValue:(name:string,mode:'write'|'onchange')=>unknown; one2manyFieldRows:(name:string)=>any[];
@@ -175,7 +175,8 @@ export function useRecordFormState(context: {
     context.formData[name] = checked;
     syncFieldDirty(name);
   };
-  function applyMany2oneSelection(name: string, value: number | false, label?: string) {
+  function applyMany2oneSelection(name: string, value: number | false, label?: string, occurrenceKey?: string) {
+    if (occurrenceKey) delete context.relationKeywords[relationCandidateKey(name, occurrenceKey)];
     const relationChanged = comparableFieldValue(name, context.formData[name]) !== comparableFieldValue(name, value);
     const pendingCreate = pendingInlineCreates.has(name);
     if (pendingCreate) forgetPendingInlineCreate(name);
@@ -188,7 +189,7 @@ export function useRecordFormState(context: {
   function setMany2oneOption(name: string, option: RelationOption, occurrenceKey?: string) {
     if (!isFieldWritable(name, occurrenceKey)) return;
     context.mergeRelationOptions(name, [option]);
-    applyMany2oneSelection(name, option.id, option.label);
+    applyMany2oneSelection(name, option.id, option.label, occurrenceKey);
   }
 
   function setMany2oneField(name: string, descriptor: FieldDescriptor | undefined, value: string, occurrenceKey?: string) {
@@ -208,12 +209,12 @@ export function useRecordFormState(context: {
     }
     const id = Math.trunc(Number(normalized));
     if (!Number.isSafeInteger(id) || id <= 0) {
-      applyMany2oneSelection(name, false, '');
+      applyMany2oneSelection(name, false, '', occurrenceKey);
       return;
     }
     const option = context.relationOptionsForField(name, occurrenceKey).find((candidate) => candidate.id === id);
     if (option) setMany2oneOption(name, option, occurrenceKey);
-    else applyMany2oneSelection(name, id);
+    else applyMany2oneSelection(name, id, undefined, occurrenceKey);
   }
   // The search keyword is the controlled value of the official Select's input, so
   // the text the user typed must be stored exactly as typed: normalizing it here
@@ -224,7 +225,7 @@ export function useRecordFormState(context: {
     const typedKeyword=resolveProfessionalMany2oneSearchInput(value);
     const keyword=resolveProfessionalMany2oneQueryKey(value);
     if(keyword&&context.clearedDynamicRelationFields[name]){delete context.clearedDynamicRelationFields[name];delete context.invalidatedRelationKeywords[name];}
-    if(keyword&&context.invalidatedRelationKeywords[name]===keyword&&!context.formData[name]){context.relationKeywords[name]='';return;}
+    if(!occurrenceKey&&keyword&&context.invalidatedRelationKeywords[name]===keyword&&!context.formData[name]){context.relationKeywords[name]='';return;}
     if(keyword&&context.invalidatedRelationKeywords[name]&&context.invalidatedRelationKeywords[name]!==keyword)delete context.invalidatedRelationKeywords[name];
     if (!keyword && !occurrenceKey) {
       context.relationKeywords[name] = typedKeyword;
@@ -266,7 +267,7 @@ export function useRecordFormState(context: {
     }
     pendingInlineCreates.set(name, { keyword, recordKey: relationRecordKey(), stagedValue: relationValueSnapshot(name), occurrenceKey: String(occurrenceKey ?? '').trim() || undefined });
     syncPendingInlineCreateFields();
-    context.relationKeywords[name] = keyword;
+    context.relationKeywords[relationCandidateKey(name, occurrenceKey)] = keyword;
     markFieldChanged(name);
   };
   const resolvePendingInlineRelationCreates = async (ownsSave: () => boolean = () => true) => {
@@ -313,7 +314,7 @@ export function useRecordFormState(context: {
     const descriptor = context.formFields.value[name];
     const baseline = comparableFieldValue(name, context.formData[name]);
     const owns = () => {
-      const keyword = context.relationKeyword(name).trim();
+      const keyword = context.relationKeyword(name, key).trim();
       return isFieldWritable(name, key) && (!keyword || label === keyword)
         && comparableFieldValue(name, context.formData[name]) === baseline;
     };
@@ -322,7 +323,7 @@ export function useRecordFormState(context: {
       if (!option || !owns()) return;
       context.upsertRelationOption(name, option);
       setRelationIds(name, [...context.relationIds(name), option.id], key);
-      context.relationKeywords[name] = '';
+      delete context.relationKeywords[relationCandidateKey(name, key)];
     } catch (error) {
       if (owns()) context.validationErrors.value = [sanitizeUiErrorMessage(error instanceof Error ? error.message : error,
         context.relationUiLabel(descriptor, 'quick_create_failed', '快速创建失败'))];

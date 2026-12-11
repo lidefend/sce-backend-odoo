@@ -1,10 +1,6 @@
 import { nativeRelationContextReference } from '@sc/schema';
 import type { ContractV2Container, ContractV2NormalizedStore } from '../../app/contracts/v2';
 
-export function relationCandidateKey(field: string, widgetId?: string): string {
-  return widgetId ? `occurrence:${widgetId}` : field;
-}
-
 export function resolveNativeRelationField(
   store: ContractV2NormalizedStore, field: string, widgetId: string,
 ): ContractV2Container | undefined {

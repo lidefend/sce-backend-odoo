@@ -4,6 +4,7 @@ import { computed, effectScope, reactive, ref, watch, nextTick } from 'vue';
 import { useRecordRelationships } from '../src/pages/contractForm/useRecordRelationships';
 import * as relationDescriptor from '../src/pages/contractForm/relationDescriptor';
 import { pickContractNavQuery } from '../src/app/navigationContext';
+import { relationCandidateKey } from '../src/pages/contractForm/relationDescriptor';
 import { useRelationRuntime } from '../src/pages/contractForm/useRelationRuntime';
 import { useRecordRelationshipFields } from '../src/pages/contractForm/useRecordRelationshipFields';
 import { useRecordPageLifecycle } from '../src/pages/contractForm/useRecordPageLifecycle';
@@ -318,7 +319,8 @@ function deferred<T>() {
     },
   } as never);
 
-  runtime.relationKeywords.partner_id = 'Alpha';
+  runtime.relationKeywords[relationCandidateKey('partner_id', 'first-partner')] = 'Customer';
+  runtime.relationKeywords[relationCandidateKey('partner_id', 'second-partner')] = 'Alpha';
   const stale = relationships.openRelationSearchDialog('partner_id', 'second-partner');
   await Promise.resolve();
   assert.deepEqual(requests[0].params.domain, [['company_id', '=', 11]]);
@@ -437,15 +439,23 @@ function deferred<T>() {
   assert.equal(requests.length, 7, 'native field context from a different occurrence cannot reach api.data/list');
   runtime.closeRelationSearchDialog();
   badLocator.value = false;
-  runtime.relationKeywords.partner_id = 'Alpha';
-  const leftCandidate = relationships.queryRelationOptions('partner_id', 'Alpha', 'first-partner');
-  const rightCandidate = relationships.queryRelationOptions('partner_id', 'Alpha', 'second-partner');
+  const leftCandidate = relationships.queryRelationOptions('partner_id', 'Customer', 'first-partner');
+  const rightCandidate = relationships.queryRelationOptions('partner_id', 'Supplier', 'second-partner');
+  const leftKey = relationCandidateKey('partner_id', 'first-partner');
+  runtime.scheduleRelationOptions('partner_id', 'Customer', async () => {
+    assert.fail('an identical input must share the pending candidate read');
+  }, leftKey);
+  assert.equal(runtime.relationQueryTimers[leftKey], undefined);
   assert.deepEqual(requests[7].params.relation_context, {
     model: 'x.parent', record_id: 2, view_id: 6, field: 'partner_id', locator: '/form[1]/field[1]',
   });
   assert.deepEqual(requests[8].params.relation_context, {
     model: 'x.parent', record_id: 2, view_id: 6, field: 'partner_id', locator: '/form[1]/field[2]',
   });
+  assert.equal(requests[7].params.search_term, 'Customer');
+  assert.equal(requests[8].params.search_term, 'Supplier');
+  assert.equal(runtime.relationKeyword('partner_id', 'first-partner'), 'Customer');
+  assert.equal(runtime.relationKeyword('partner_id', 'second-partner'), 'Supplier');
   requests[8].complete.resolve({ records: [{ id: 13, name: 'Alpha Supplier' }] });
   requests[7].complete.resolve({ records: [{ id: 14, name: 'Alpha Customer' }] });
   await Promise.all([leftCandidate, rightCandidate]);
@@ -454,7 +464,29 @@ function deferred<T>() {
   writable.value = false;
   assert.deepEqual(relationships.relationOptionsForField('partner_id', 'second-partner'), []);
   assert.deepEqual(relationships.relationOptionsForField('partner_id', 'first-partner'), [{ id: 14, label: 'Alpha Customer' }]);
-  console.log('[professional_relation_lifecycle_model_test] PASS inline-candidate-occurrence-and-context=1');
+  const initialKeywords = deferred<void>();
+  const requested: string[][] = [];
+  function schedule(widgetId: string, keyword: string) {
+    runtime.scheduleRelationOptions('partner_id', keyword, async (query) => {
+      requested.push([widgetId, query]);
+      if (requested.length === 2) initialKeywords.resolve();
+    }, relationCandidateKey('partner_id', widgetId));
+  }
+  schedule('first-partner', 'new customer');
+  schedule('second-partner', '');
+  await initialKeywords.promise;
+  assert.deepEqual(requested, [['first-partner', 'new customer'], ['second-partner', '']]);
+  assert.equal(runtime.relationKeyword('partner_id', 'first-partner'), 'new customer');
+  runtime.clearRelationFieldCandidates('partner_id');
+  assert.equal(runtime.relationKeyword('partner_id', 'first-partner'), '');
+  assert.deepEqual(relationships.relationOptionsForField('partner_id', 'first-partner'), []);
+  const failed = relationships.queryRelationOptions('partner_id', 'Customer', 'first-partner');
+  requests[9].complete.reject(new Error('temporary read failure'));
+  assert.deepEqual(await failed, []);
+  schedule('first-partner', 'Customer');
+  assert.ok(runtime.relationQueryTimers[leftKey], 'the same input can be retried after a failed read');
+  runtime.clearRelationFieldCandidates('partner_id');
+  console.log('[professional_relation_lifecycle_model_test] PASS inline-candidate-occurrence-and-context=5');
   console.log('[professional_relation_lifecycle_model_test] PASS modal-candidate-scope=11');
 }
 
@@ -751,7 +783,7 @@ await new Promise(resolve => setTimeout(resolve, 5));
 equal([timerCalls, guarded.deniedRelationModels.size, guarded.relationOptions.value], [0, 0, {}], 'dispose cancels timers and suppresses hydration errors');
 const pageSource = fs.readFileSync('frontend/apps/web/src/pages/ContractFormPage.vue', 'utf8');
 assert.match(pageSource, /isComponentActive\.value\], \(\) => \{\s*invalidateRelationRequests\(\);\s*\}, \{ flush: 'sync' \}/);
-assert.match(pageSource, /watch\(\[onchangeSurfaceIdentity, v2ContractStore\], \(\[surface\]\) => \{\s*invalidateOne2manyRequests\(\);\s*recordFormStateRuntime\.adoptOnchangeSurface\(surface\);\s*\}, \{ immediate: true, flush: 'sync' \}/);
+assert.match(pageSource, /watch\(\[onchangeSurfaceIdentity, \(\) => formContractStore\.value\.loaded\], \(\[surface\]\) => \{\s*invalidateOne2manyRequests\(\);\s*recordFormStateRuntime\.adoptOnchangeSurface\(surface\);\s*\}, \{ immediate: true, flush: 'sync' \}/);
 lifetimeChecks += 1;
 console.log(`[professional_relation_lifecycle_model_test] PASS shared-record-lifetime=${lifetimeChecks}`);
 

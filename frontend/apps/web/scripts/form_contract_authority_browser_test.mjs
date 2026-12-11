@@ -66,6 +66,22 @@ function formContract(mode) {
           view_id: 9, field: 'stage_id', locator } },
         widgetList: [{ ...stage, ownerContainerId: stage.widgetId, nativeIdentity }],
       });
+      const siblingId = 'field.stage_id.secondary';
+      const siblingLocator = '/form[1]/field[3]';
+      const siblingIdentity = {
+        ...nativeIdentity, nativeLocator: siblingLocator, occurrenceIndex: 2, sourcePosition: 2,
+        occurrenceKey: `occ.v1.${'f'.repeat(24)}`,
+      };
+      group.children.push({
+        ...group.children[0], containerId: siblingId, widgetId: siblingId, nativeIdentity: siblingIdentity,
+        nativeLocator: siblingLocator, occurrenceIndex: 2, sourcePosition: 2,
+        fieldInfo: { relationContext: { ...group.children[0].fieldInfo.relationContext, locator: siblingLocator } },
+        widgetList: [{ ...stage, label: 'Secondary stage', widgetId: siblingId, ownerContainerId: siblingId,
+          nativeIdentity: siblingIdentity, componentConfig: { native_locator: siblingLocator, occurrence_index: 2, source_position: 2 } }],
+      });
+      snapshot.statusContract.widgetStatus.push({
+        widgetId: siblingId, visible: true, readonly: false, required: false, disabled: false, auth: 'edit',
+      });
     }
   }
   if (onchangeCase) {
@@ -251,7 +267,10 @@ try {
         assert.ok(!read.fields.includes('source_model'));
       }
       if (mode === 'relation-search') {
-        const control = form.locator('[data-semantic-component="ScRelationField"] input');
+        const controls = form.locator('[data-semantic-component="ScRelationField"] input');
+        const control = controls.first();
+        const sibling = controls.last();
+        assert.equal(await controls.count(), 2);
         await control.click();
         await control.fill('REF-700');
         await page.getByRole('option', { name: '阶段 10', exact: true }).waitFor({ timeout: 8000 });
@@ -261,6 +280,16 @@ try {
         assert.equal(searches[0].limit, 12);
         assert.deepEqual(searches[0].relationContext, { model: 'project.project', record_id: recordId,
           view_id: 9, field: 'stage_id', locator: '/form[1]/field[2]' });
+        assert.equal(await sibling.inputValue(), '', 'typing in one position must not populate its sibling');
+        await sibling.click();
+        await Promise.all([
+          page.waitForResponse(response => response.request().postDataJSON()?.params?.search_term === 'REF-701'),
+          sibling.fill('REF-701'),
+        ]);
+        const siblingSearch = calls.find(call => call.search === 'REF-701');
+        assert.equal(siblingSearch.relationContext.locator, '/form[1]/field[3]');
+        await control.click();
+        await control.fill('REF-700');
         await page.getByRole('option', { name: '阶段 10', exact: true }).click();
         await page.waitForFunction(() => document.querySelector('[data-semantic-component="ScRelationField"] input')?.value === '阶段 10');
         await form.getByText('已修改 1 项', { exact: true }).waitFor();

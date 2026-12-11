@@ -48,7 +48,7 @@ export type RelationFieldAdapter = {
   readContext?: Record<string, unknown>;
   busy: boolean;
   showOne2manyErrors: boolean;
-  relationKeyword: (name: string) => string;
+  relationKeyword: (name: string, occurrenceKey?: string) => string;
   setRelationKeyword: (name: string, value: string, occurrenceKey?: string) => void;
   relationIds: (name: string) => number[];
   selectedRelationOptions: (name: string) => RelationFieldOption[];
@@ -63,7 +63,7 @@ export type RelationFieldAdapter = {
   relationCreateMode: (name: string, occurrenceKey?: string) => 'none' | 'quick' | 'page' | 'dialog';
   relationInlineCreate: (name: string, occurrenceKey?: string) => FormSectionFieldSchema['relationInlineCreate'];
   relationCreateLabel: (name: string) => string;
-  relationInlineCreateLabel: (name: string) => string;
+  relationInlineCreateLabel: (name: string, occurrenceKey?: string) => string;
   canOpenRelationRecord: (name: string) => boolean;
   relationOpenLabel: (name: string) => string;
   relationSearchLabel: (name: string) => string;

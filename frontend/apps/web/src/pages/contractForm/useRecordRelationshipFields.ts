@@ -1,4 +1,3 @@
-import { relationCandidateKey } from './nativeRelationField';
 import { triggerOnchange } from '../../api/onchange';
 import { requireEmbeddedFieldDescriptor, one2manyDataColumnsFromSubview, one2manyDataFieldNames } from './one2manyUtils';
 import { isContractGapError } from '../../app/contract/contractGap';
@@ -12,7 +11,7 @@ import type { NativeFormLayoutNode } from '../../components/template/NativeFormT
 import type { NativeLayoutLikeNode } from './nativeLayoutUtils';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
 import { normalizeOnchangeResponse } from './onchangeNormalization';
-import { relationColorField } from './relationDescriptor';
+import { relationCandidateKey, relationColorField } from './relationDescriptor';
 import type { One2ManyColumn, One2ManyInlineRow, One2manyChildInteraction, RelationOption } from './types';
 
 type FieldDependencies = Record<string, any>;

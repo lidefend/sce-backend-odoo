@@ -6,6 +6,8 @@ import {
   closedRelationSearchDialogState,
   mergeRelationOptionRows,
   openRelationSearchDialogState,
+  relationCandidateKey,
+  relationOccurrenceKeyPrefix,
   relationOptionsWithSelectedFallback,
   selectedRelationOptionsFromValue,
   upsertRelationOptionRows,
@@ -37,21 +39,24 @@ export function useRelationRuntime() {
     invalidateRelationRequests();
   });
 
-  function relationKeyword(name: string) {
-    return String(relationKeywords[name] || '');
+  function relationKeyword(name: string, widgetId?: string) {
+    return String(relationKeywords[relationCandidateKey(name, widgetId)] || '');
+  }
+
+  function currentRelationCandidateScope(candidateKey: string) {
+    const scope = candidateScopes.get(candidateKey);
+    return scope?.isCurrent() && scope.keyword === String(relationKeywords[candidateKey] || '').trim() ? scope : undefined;
   }
 
   function hasCurrentRelationCandidates(name: string, candidateKey = name) {
-    const scope = candidateScopes.get(candidateKey);
-    return Boolean(scope?.rows && scope.isCurrent() && scope.keyword === relationKeyword(name).trim());
+    return Boolean(currentRelationCandidateScope(candidateKey)?.rows);
   }
 
   function relationOptionsForField(name: string, value: unknown, candidateKey = name) {
     if (candidateKey !== name) {
       const selected = selectedRelationOptions(name, value);
-      return hasCurrentRelationCandidates(name, candidateKey)
-        ? mergeRelationOptionRows(selected, candidateScopes.get(candidateKey)?.rows ?? [])
-        : selected;
+      const rows = currentRelationCandidateScope(candidateKey)?.rows;
+      return rows ? mergeRelationOptionRows(selected, rows) : selected;
     }
     if (candidateScopes.has(name) && !hasCurrentRelationCandidates(name)) return selectedRelationOptions(name, value);
     return relationOptionsWithSelectedFallback(relationOptions.value[name]);
@@ -72,16 +77,26 @@ export function useRelationRuntime() {
     candidateScopes.set(name, { keyword: '', isCurrent: () => false, rows: null });
   }
 
+  function clearRelationFieldCandidates(name: string) {
+    invalidateRelationCandidates(name);
+    const prefix = relationOccurrenceKeyPrefix(name);
+    for (const key of new Set([...candidateScopes.keys(), ...Object.keys(relationKeywords)])) {
+      if (!key.startsWith(prefix)) continue;
+      delete relationKeywords[key];
+      invalidateRelationCandidates(key);
+    }
+  }
+
   function scheduleRelationOptions(name: string, keyword: string, query: (keyword: string) => Promise<unknown>, candidateKey = name) {
-    const previous = relationKeyword(name).trim();
-    relationKeywords[name] = keyword;
+    const previous = String(relationKeywords[candidateKey] || '').trim();
+    relationKeywords[candidateKey] = keyword;
     const requested = keyword.trim();
-    if (requested === previous && (relationQueryTimers[candidateKey] || hasCurrentRelationCandidates(name, candidateKey))) return;
+    if (requested === previous && (relationQueryTimers[candidateKey] || currentRelationCandidateScope(candidateKey))) return;
     invalidateRelationCandidates(candidateKey);
     const ownsTimer = captureRelationRequest(`query:${candidateKey}`);
     relationQueryTimers[candidateKey] = setTimeout(() => {
       delete relationQueryTimers[candidateKey];
-      if (ownsTimer() && relationKeyword(name).trim() === requested) void query(requested);
+      if (ownsTimer() && String(relationKeywords[candidateKey] || '').trim() === requested) void query(requested);
     }, 260);
   }
 
@@ -356,16 +371,22 @@ export function useRelationRuntime() {
     const isCurrent = () => ownsQuery() && ownsScope();
     const relation = String(params.relation || '').trim();
     let search = params.keyword.trim();
-    if (search && invalidatedRelationKeywords[params.fieldName] === search && !params.currentValue) {
+    if (candidateKey !== params.fieldName && String(relationKeywords[candidateKey] || '').trim() !== search) {
+      relationKeywords[candidateKey] = params.keyword;
+    }
+    if (candidateKey === params.fieldName && search && invalidatedRelationKeywords[params.fieldName] === search && !params.currentValue) {
       search = '';
       relationKeywords[params.fieldName] = '';
     }
     const recordCandidateScope = (rows: RelationOption[] | null) => {
-      candidateScopes.set(candidateKey, { keyword: search, isCurrent: ownsScope, rows });
+      candidateScopes.set(candidateKey, { keyword: search, isCurrent: rows === null ? isCurrent : ownsScope, rows });
     };
     if (!isCurrent()) return [];
+    if (!relation || !params.canRead || (candidateKey === params.fieldName && deniedRelationModels.has(relation))) {
+      invalidateRelationCandidates(candidateKey);
+      return [];
+    }
     recordCandidateScope(null);
-    if (!relation || !params.canRead || (candidateKey === params.fieldName && deniedRelationModels.has(relation))) return [];
     try {
       const matched = await params.fetchOptions(search, search ? params.optionsSearchLimit : params.optionsLimit);
       if (!isCurrent()) return [];
@@ -381,6 +402,7 @@ export function useRelationRuntime() {
       return matched;
     } catch (err) {
       if (!isCurrent()) return [];
+      invalidateRelationCandidates(candidateKey);
       if (isContractGapError(err)) throw err;
       if (candidateKey === params.fieldName && params.isDeniedError(err)) deniedRelationModels.add(relation);
       return [];
@@ -415,6 +437,7 @@ export function useRelationRuntime() {
     selectedRelationOptions,
     scheduleRelationOptions,
     invalidateRelationCandidates,
+    clearRelationFieldCandidates,
     hasCurrentRelationCandidates,
     upsertRelationOption,
     mergeRelationOptions,

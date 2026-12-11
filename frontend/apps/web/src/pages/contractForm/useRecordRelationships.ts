@@ -12,7 +12,8 @@ import { useRecordRelationshipFields } from './useRecordRelationshipFields';
 import { useRecordRelationshipNavigation } from './useRecordRelationshipNavigation';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
 import { contractGapError } from '../../app/contract/contractGap';
-import { relationCandidateKey, resolveNativeRelationField, resolveWebRelationContext } from './nativeRelationField';
+import { resolveNativeRelationField, resolveWebRelationContext } from './nativeRelationField';
+import { relationCandidateKey } from './relationDescriptor';
 
 type RelationshipDependencies = Record<string, any>
   & Omit<One2manyColumnOptionsDependencies, 'ensureRelationFieldDescriptors' | 'one2manyRelationFieldDescriptor'>
@@ -27,6 +28,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     ApiError,
     actionId,
     clearedDynamicRelationFields,
+    clearRelationFieldCandidates,
     closeRelationSearchDialog,
     confirmRelationSearchSelectionFromRuntime,
     createRelationFromSearchDialogFromRuntime,
@@ -247,7 +249,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       } else {
         formData[name] = false;
       }
-      invalidateRelationCandidates(name);
+      clearRelationFieldCandidates(name);
       relationKeywords[name] = '';
       relationOptions.value = {
         ...relationOptions.value,
@@ -437,7 +439,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       descriptor,
       occurrenceKey,
       labels: relationUiLabels(descriptor),
-      keyword: relationKeyword(fieldName),
+      keyword: relationKeyword(fieldName, occurrenceKey),
       columns: [],
       createMode: searchCreateMode(),
       readScope: () => relationSearchScope(fieldName, occurrenceKey),

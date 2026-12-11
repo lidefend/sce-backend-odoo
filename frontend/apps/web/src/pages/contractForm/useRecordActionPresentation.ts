@@ -269,17 +269,17 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
       if (mode === 'quick') return relationUiLabel(descriptor, 'quick_create');
       return '';
     },
-    relationInlineCreateLabel: (fieldName: string) => {
+    relationInlineCreateLabel: (fieldName: string, occurrenceKey?: string) => {
       const descriptor = formFields.value[fieldName];
       const template = relationUiLabel(descriptor, 'inline_create');
-      const label = relationKeyword(fieldName).trim();
+      const label = relationKeyword(fieldName, occurrenceKey).trim();
       return template.includes('%s') ? template.replace('%s', label) : template || label;
     },
     canOpenRelationRecord: (fieldName: string) => canOpenRelationRecordForm(fieldName, formFields.value[fieldName]),
     relationOpenLabel: (fieldName: string) => relationUiLabel(formFields.value[fieldName], 'open_existing', '维护当前项'),
     relationSearchLabel: (fieldName: string) => relationUiLabel(formFields.value[fieldName], 'search_more'),
     canInlineCreateRelation: (fieldName: string, occurrenceKey?: string) =>
-      Boolean(relationKeyword(fieldName).trim() && dependencies.canQuickCreateRelation(fieldName, occurrenceKey)),
+      Boolean(relationKeyword(fieldName, occurrenceKey).trim() && dependencies.canQuickCreateRelation(fieldName, occurrenceKey)),
     openRelationCreate: (fieldName: string, occurrenceKey?: string) => {
       const descriptor = formFields.value[fieldName];
       if (!descriptor) return;

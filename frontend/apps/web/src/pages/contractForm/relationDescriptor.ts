@@ -6,6 +6,14 @@ import { normalizeModelWriteAuthority, normalizeRecordOpenIntent } from '../../a
 import { cleanRelationDisplayLabel, fieldType, normalizeRelationIds } from './fieldUtils';
 import type { RelationOption, RelationSearchColumn, RelationSearchRow, RelationUiLabels } from './types';
 
+export function relationOccurrenceKeyPrefix(field: string): string {
+  return `occurrence:${field}:`;
+}
+
+export function relationCandidateKey(field: string, widgetId?: string): string {
+  return widgetId ? relationOccurrenceKeyPrefix(field) + widgetId : field;
+}
+
 export function relationEntry(descriptor?: FieldDescriptor) {
   const entry = (descriptor as Record<string, unknown> | undefined)?.relationEntry;
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;

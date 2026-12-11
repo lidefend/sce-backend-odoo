@@ -35,7 +35,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
       return;
     }
     if (mode === 'quick') {
-      const currentKeyword = relationKeyword(fieldName).trim();
+      const currentKeyword = relationKeyword(fieldName, options.occurrenceKey).trim();
       if (!currentKeyword) {
         validationErrors.value = [relationUiLabel(descriptor, 'missing_name', relationUiLabel(descriptor, 'quick_create_prompt', '请先输入要新增的名称'))];
         return;

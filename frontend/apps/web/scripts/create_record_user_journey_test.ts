@@ -15,6 +15,7 @@ import { useRecordRelationshipNavigation } from '../src/pages/contractForm/useRe
 import { pickContractNavQuery } from '../src/app/navigationContext';
 import { relationActionOrigin } from '../src/pages/contractForm/relationActionOrigin';
 import { useRecordRelationships } from '../src/pages/contractForm/useRecordRelationships';
+import { relationCandidateKey } from '../src/pages/contractForm/relationDescriptor';
 import { useRelationRuntime } from '../src/pages/contractForm/useRelationRuntime.ts';
 import {
   resolveContractFormRouteModel,
@@ -266,7 +267,8 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
   } };
   const relationRuntime = useRelationRuntime();
   const formData = reactive<Record<string, unknown>>({ tags: [1] });
-  const relationKeywords = reactive<Record<string, string>>({ tags: 'New tag' });
+  const tagSearchKey = relationCandidateKey('tags', 'tags.edit');
+  relationRuntime.relationKeywords[tagSearchKey] = 'New tag';
   const validationErrors = ref<string[]>([]);
   let markQueryStarted!: () => void;
   const queryStarted = new Promise<void>((resolve) => { markQueryStarted = resolve; });
@@ -280,7 +282,7 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     formData,
     originalValues: ref({ tags: [1] }),
     submissionFeedback: ref(null),
-    relationKeywords,
+    relationKeywords: relationRuntime.relationKeywords,
     invalidatedRelationKeywords: {},
     clearedDynamicRelationFields: {},
     relationQueryTimers: {},
@@ -310,7 +312,7 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     },
     setRelationKeyword: () => {},
     mergeRelationOptions: () => {},
-    relationKeyword: (name: string) => relationKeywords[name] || '',
+    relationKeyword: relationRuntime.relationKeyword,
     quickCreateRelation: async () => undefined,
     relationUiLabel: (_descriptor: unknown, _key: string, fallback: string) => fallback,
     relationModel: () => 'x.tags',
@@ -329,7 +331,7 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
   const pendingResolution = state.quickCreateMany2manyTag('tags', { keyword: 'New tag', occurrenceKey: 'tags.edit' });
   await queryStarted;
   relationRuntime.invalidateRelationRequests();
-  relationKeywords.tags = 'Different draft';
+  relationRuntime.relationKeywords[tagSearchKey] = 'Different draft';
   resolveRows([{ id: 2, label: 'New tag' }]);
   await pendingResolution;
   assert.deepEqual(formData.tags, [1], 'a superseded many2many execution must not add its late match');

@@ -940,6 +940,7 @@ const {
   selectedRelationOptions: selectedRelationOptionsFromRuntime,
   scheduleRelationOptions,
   invalidateRelationCandidates,
+  clearRelationFieldCandidates,
   upsertRelationOption,
   mergeRelationOptions,
   closeRelationSearchDialog,
@@ -2016,7 +2017,7 @@ const {
   route, router,
   runRelationSearchFromRuntime, runtimeRelationDomainFromModifiers, sanitizeUiErrorMessage,
   selectOne2manySubview, selectRelationSearchOptionFromRuntime, selectedRelationOptionsFromRuntime,
-  setMany2oneOption, scheduleRelationOptions, invalidateRelationCandidates, v2ContractStore, validationErrors,
+  setMany2oneOption, scheduleRelationOptions, invalidateRelationCandidates, clearRelationFieldCandidates, v2ContractStore, validationErrors,
 });
 async function completeRelationCreateDialog(result: RelationCreatedDialogResult) {
   const owner = relationCreateFeedbackOwner;

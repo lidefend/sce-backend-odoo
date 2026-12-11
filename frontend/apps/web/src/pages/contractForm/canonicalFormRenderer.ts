@@ -142,7 +142,7 @@ export function canonicalFieldToFormSection(
     relation = { ...relation, displayName: selectedRelation.label };
   }
   const relationKeyword = type === 'many2one' && relationProjection
-    ? relationProjection.relationKeyword(field.fieldCode)
+    ? relationProjection.relationKeyword(field.fieldCode, field.widgetId)
     : '';
   const many2oneCapabilities = type === 'many2one' && relationProjection
     ? projectMany2oneCapabilities({
@@ -154,7 +154,7 @@ export function canonicalFieldToFormSection(
       resolveRelationRecordOpenLabel: (name) => relationProjection.relationOpenLabel(name),
       resolveRelationSearchLabel: (name) => relationProjection.relationSearchLabel(name),
       resolveRelationCreateLabel: (name) => relationProjection.relationCreateLabel(name),
-      resolveRelationInlineCreateLabel: (name) => relationProjection.relationInlineCreateLabel(name),
+      resolveRelationInlineCreateLabel: (name) => relationProjection.relationInlineCreateLabel(name, field.widgetId),
       relationTextValue: relationKeyword || relation?.displayName || selectedRelation?.label || '',
       many2oneCreateToken: MANY2ONE_CREATE_OPTION,
       many2oneSearchToken: MANY2ONE_SEARCH_MORE_OPTION,

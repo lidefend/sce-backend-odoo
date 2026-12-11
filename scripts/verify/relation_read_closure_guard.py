@@ -69,7 +69,9 @@ def main() -> int:
         "invalidateRelationCandidates(candidateKey);",
         "if (nativeContext === null) return null;",
         "fieldOccurrenceDecision(name, widgetId) !== 'writable'",
-        "if (!relation || !params.canRead || (candidateKey === params.fieldName && deniedRelationModels.has(relation))) return [];",
+        "if (!relation || !params.canRead || (candidateKey === params.fieldName && deniedRelationModels.has(relation))) {\n"
+        "      invalidateRelationCandidates(candidateKey);\n"
+        "      return [];",
         "if (!relation || !params.canRead || deniedRelationModels.has(relation)) return [];",
         "const contractAccessPolicy = computed<ContractAccessPolicy>(() => {",
         "if (policy.mode === 'block') {",

@@ -42,7 +42,7 @@ export type BuildFormSectionFieldSchemasOptions = {
   resolveRelationCreateMode: (fieldName: string, descriptor?: FieldDescriptor, occurrenceKey?: string) => 'none' | 'quick' | 'page' | 'dialog';
   resolveRelationInlineCreate: (fieldName: string, descriptor?: FieldDescriptor, occurrenceKey?: string) => FormSectionFieldSchema['relationInlineCreate'];
   resolveRelationTextValue: (fieldName: string) => string;
-  resolveRelationQueryKeyword: (fieldName: string) => string;
+  resolveRelationQueryKeyword: (fieldName: string, occurrenceKey?: string) => string;
   resolveCanOpenRelationRecord: (fieldName: string, descriptor?: FieldDescriptor) => boolean;
   resolveRelationRecordOpenLabel: (fieldName: string, descriptor?: FieldDescriptor) => string;
   resolveRelationSearchLabel: (fieldName: string, descriptor?: FieldDescriptor) => string;
@@ -130,7 +130,7 @@ export function buildFormSectionFieldSchemas(
     const helpText = options.resolveHelpText?.(field) || '';
     const errorText = options.resolveErrorText?.(field) || '';
     const relationTextValue = type === 'many2one' ? options.resolveRelationTextValue(field.name) : '';
-    const relationQueryKeyword = type === 'many2one' ? options.resolveRelationQueryKeyword(field.name) : '';
+    const relationQueryKeyword = type === 'many2one' ? options.resolveRelationQueryKeyword(field.name, field.key) : '';
     const relationOptions = options.resolveRelationOptions(field.name, field.key);
     const relationDisplayValue = type === 'many2one'
       ? String(options.resolveInputValue(field.name, type) ?? '').trim()
