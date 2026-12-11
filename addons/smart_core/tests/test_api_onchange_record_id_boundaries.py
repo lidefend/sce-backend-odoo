@@ -435,6 +435,34 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         defaults.assert_called_once_with(["name"])
         self.assertEqual(native.call_args.args[0]["name"], "Native default")
 
+    def test_new_parent_requires_explicit_draft_dependencies(self):
+        from xml.etree import ElementTree
+        from odoo.addons.smart_core.core import native_relation_context
+
+        parent, child, params = self._child_initialization_case()
+        parent.env.context = {}
+        parent.env.uid = 5
+        parent._fields["contract_id"] = _Field("many2one", "construction.contract")
+        arch = """<form><field name="contract_id"/>
+            <field name="line_ids" context="{'default_contract_id': contract_id}"/></form>"""
+        reference = {"model": "x.model", "record_id": 0, "view_id": 7,
+                     "field": "line_ids", "locator": "/form[1]/field[2]"}
+        env = _Env({"x.model": parent})
+        with patch.object(native_relation_context, "load_relation_view", return_value=ElementTree.fromstring(arch)):
+            with self.assertRaises(native_relation_context.NativeRelationDraftContextRequired):
+                native_relation_context.resolve_candidate_context(env, reference, "x.line", {}, {}, None)
+
+        with patch.object(parent, "get_view", return_value={"arch": arch}), \
+                patch.object(child, "onchange", create=True) as native:
+            result = self.module.ApiOnchangeHandler(env=env, params=params).handle()
+            self.assertEqual(result["error"]["reason_code"], "ONCHANGE_SPEC_INVALID")
+            native.assert_not_called()
+
+        resolved = native_relation_context.record_context(
+            parent, 0, "{'default_contract_id': contract_id}", {"contract_id": False},
+        )
+        self.assertEqual(resolved, {"default_contract_id": False})
+
     def test_child_initialization_refuses_ambiguous_context_and_scope_override(self):
         parent, child, params = self._child_initialization_case()
         parent.env.context = {"allowed_company_ids": [1]}

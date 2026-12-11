@@ -10,6 +10,10 @@ class NativeRelationContextError(ValueError):
     pass
 
 
+class NativeRelationDraftContextRequired(NativeRelationContextError):
+    pass
+
+
 RELATION_TYPES = {"many2one", "one2many", "many2many"}
 SCOPE_KEYS = {
     "allowed_company_ids", "company_id", "current_company_id", "force_company", "default_company_id",
@@ -130,7 +134,7 @@ def record_context(parent, record_id, raw, values=None):
         names = sorted(missing)
         parent.check_field_access_rights("read", names)
         if not record_id:
-            return dict.fromkeys(names, False)
+            raise NativeRelationDraftContextRequired("missing parent draft field values")
         return {key: normalize(key, val) for key, val in parent.read(names)[0].items() if key in missing}
 
     base = dict(parent.env.context)

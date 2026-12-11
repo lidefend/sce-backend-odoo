@@ -37,7 +37,7 @@ Generated from repository source files. This report is informational during the 
 | 3183 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 2971 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 2928 | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
-| 2904 | Python source | `addons/smart_core/handlers/api_data.py` |
+| 2908 | Python source | `addons/smart_core/handlers/api_data.py` |
 | 2779 | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2767 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2734 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
@@ -255,6 +255,7 @@ Generated from repository source files. This report is informational during the 
 | 843 | Python source | `scripts/verify/contract_evidence_guard.py` |
 | 843 | Python source | `scripts/verify/test_scene_r3_action_target_scene_resolution.py` |
 | 841 | Python source | `scripts/verify/test_sc_data_scope_rule_coverage_guard.py` |
+| 839 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 839 | Python source | `scripts/contract/generate_semantic_registry.py` |
 | 837 | Python source | `addons/smart_construction_core/core_extension_system_init_rows.py` |
 | 833 | JavaScript source | `scripts/verify/frontend_geometry_scroll_audit.mjs` |
@@ -269,7 +270,6 @@ Generated from repository source files. This report is informational during the 
 | 814 | TypeScript source | `frontend/apps/web/src/api/businessConfig.ts` |
 | 814 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |
 | 813 | Python source | `addons/smart_core/models/platform_database_registry.py` |
-| 811 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 810 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
 | 807 | Python source | `addons/smart_construction_core/models/core/material_rental.py` |
 | 806 | Python source | `addons/smart_construction_core/models/core/funding_baseline.py` |
@@ -321,7 +321,7 @@ Generated from repository source files. This report is informational during the 
 | 3183 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 2971 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 2928 | split_plan_required | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
-| 2904 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
+| 2908 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
 | 2779 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2767 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2734 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |

@@ -2099,7 +2099,9 @@ class ApiDataHandler(BaseIntentHandler):
 
         relation_context = self._dig(p, "relation_context")
         if relation_context is not None:
-            from ..core.native_relation_context import NativeRelationContextError, resolve_candidate_context
+            from ..core.native_relation_context import (
+                NativeRelationContextError, NativeRelationDraftContextRequired, resolve_candidate_context,
+            )
             from ..core.project_context import record_in_business_scope
 
             if context_raw or sudo:
@@ -2108,6 +2110,8 @@ class ApiDataHandler(BaseIntentHandler):
                 field_context = resolve_candidate_context(
                     self.env, relation_context, model, p, ctx, record_in_business_scope,
                 )
+            except NativeRelationDraftContextRequired:
+                return self._err(422, "关系候选需要新建父记录的草稿字段", reason_code="RELATION_DRAFT_CONTEXT_REQUIRED")
             except (AccessError, NativeRelationContextError):
                 return self._err(403, "RELATION_CONTEXT_DENIED")
             ctx = {**ctx, **field_context}
