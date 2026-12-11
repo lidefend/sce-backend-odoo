@@ -94,6 +94,135 @@
         }
       ]
     },
+    "relationQuickCreate": {
+      "description": "Atomic matching and creation for an authorized native form field. Send model, source and keyword to the declared intent and operation.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "intent": {
+          "const": "api.data"
+        },
+        "operation": {
+          "const": "relation_quick_create"
+        },
+        "match": {
+          "enum": ["exact_then_single_contains", "exact_value"]
+        },
+        "normalization": {
+          "enum": ["trim_keyword_case_insensitive_literal", "contract_tax_percentage"]
+        },
+        "scope": {
+          "const": "authorized_form_field_and_business_scope"
+        },
+        "conflict": {
+          "const": "RELATION_QUICK_CREATE_CONFLICT"
+        },
+        "retry": {
+          "const": "RELATION_QUICK_CREATE_RETRY"
+        },
+        "result": {
+          "const": [
+            "id",
+            "label",
+            "outcome"
+          ],
+          "description": "Outcome is matched or created. Conflict, retry, or authorization failure returns no record."
+        },
+        "match_field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "model",
+            "record_id",
+            "field",
+            "occurrence_key",
+            "kind",
+            "action_id",
+            "menu_id"
+          ],
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "record_id": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "field": {
+              "type": "string",
+              "minLength": 1
+            },
+            "occurrence_key": {
+              "type": "string",
+              "minLength": 1
+            },
+            "kind": {
+              "enum": [
+                "menu",
+                "action",
+                "scene"
+              ]
+            },
+            "action_id": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "menu_id": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "scene_key": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "scene"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "scene_key"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "scene_key"
+              ]
+            }
+          }
+        }
+      },
+      "required": [
+        "intent",
+        "operation",
+        "match",
+        "normalization",
+        "scope",
+        "conflict",
+        "retry",
+        "result",
+        "match_field",
+        "model",
+        "source"
+      ]
+    },
     "relationContext": {
       "description": "The native form field occurrence used to resolve candidate or child context under current record authority.",
       "type": "object",
@@ -3221,6 +3350,7 @@
         "fieldInfo": {
           "type": "object",
           "properties": {
+            "relationQuickCreate": {"$ref": "#/$defs/relationQuickCreate"},
             "relationContext": {"$ref": "#/$defs/relationContext"},
             "relation_origin": {
               "$ref": "#/$defs/relationOrigin"

@@ -26,3 +26,5 @@ from . import res_users_group_authority
 from . import group_authority_reconciliation
 from . import workflow_contract
 from . import api_data_batch_result
+
+from . import relation_quick_create_fence

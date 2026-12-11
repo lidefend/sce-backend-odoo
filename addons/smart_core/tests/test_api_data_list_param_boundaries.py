@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+from contextlib import contextmanager
+import importlib
 import importlib.util
 import sys
 import types
@@ -30,7 +32,8 @@ def _load_handler():
     _install_module("odoo.tools")
     _install_module("odoo.tools.safe_eval", safe_eval=lambda value, *args, **kwargs: value)
     _install_module("odoo.exceptions", AccessError=type("AccessError", (Exception,), {}),
-                    MissingError=type("MissingError", (Exception,), {}))
+                    MissingError=type("MissingError", (Exception,), {}),
+                    ValidationError=type("ValidationError", (Exception,), {}))
     _install_module("odoo.http", request=None)
 
     smart_core_mod = _install_module("odoo.addons.smart_core")
@@ -1572,6 +1575,162 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
                 self.assertEqual(result["error"]["code"], 400)
                 self.assertEqual(result["error"]["message"], message)
 
+
+
+class TestRelationQuickCreate(unittest.TestCase):
+    def setUp(self):
+        module = _load_handler()
+        _install_module("odoo.osv")
+        _install_module("odoo.osv.expression", AND=lambda domains: sum(domains, []))
+        sys.modules["odoo.addons.smart_core.core.project_context"].record_in_business_scope = lambda *a: (True, {})
+        self.quick = importlib.import_module("odoo.addons.smart_core.core.relation_quick_create")
+        self.handler = module.ApiDataHandler(env=MagicMock())
+        self.handler.env.__contains__.return_value = True
+        self.target = self.handler.env["x.target"].with_context.return_value
+        self.target._fields = {"name": types.SimpleNamespace(store=True)}
+        self.handler._apply_record_scope = Mock(return_value=([("company_id", "=", 5)], {"company_id": 5}))
+        self.target.env.companies.ids = [5]
+        self.events = []
+
+        @contextmanager
+        def savepoint():
+            self.events.append("begin")
+            try:
+                yield
+            except Exception:
+                self.events.append("rollback")
+                raise
+            self.events.append("commit")
+
+        self.handler._mutation_savepoint = savepoint
+        self.handler.env.cr.execute.side_effect = lambda *args: self.events.append("fence")
+        self.source = {"model": "x.parent", "record_id": 7, "field": "target_id", "occurrence_key": "native/field",
+                       "kind": "menu", "action_id": 3, "menu_id": 4}
+        self.params = {"model": "x.target", "op": "relation_quick_create", "source": self.source, "keyword": " ABC "}
+        self.parent = Mock()
+        self.handler._op_create = Mock(return_value=({"id": 10}, {}))
+        self.target.search.return_value.id = 10
+        self.target.search.return_value.read.return_value = [{"display_name": "ABC"}]
+
+    def execute(self):
+        policy = {"match": self.quick.POLICY["match"], "match_field": "name"}
+        with patch.object(self.quick, "_load_occurrence", return_value=(self.parent, {}, {}, policy)), \
+             patch.object(self.quick, "_conditions", return_value=([], {"kind": "authorized"}, {})):
+            return self.handler.handle(**self.params)
+
+    def test_operation_is_write_on_readable_subject(self):
+        self.assertEqual(self.handler.execution_policy_for(self.params), "read_subject_mutation")
+        self.assertEqual(self.handler.machine_access_for(self.params), "write")
+
+    def test_exact_match_reuses_candidate_without_creating(self):
+        matches = MagicMock()
+        matches.__len__.return_value = 1
+        matches.id = 10
+        self.target.sudo.return_value.search.return_value = matches
+        result, _ = self.execute()
+        self.assertEqual(result, {"id": 10, "label": "ABC", "outcome": "matched"})
+        self.assertEqual(self.events, ["begin", "fence", "commit"])
+        self.handler._op_create.assert_not_called()
+        self.target.sudo.return_value.search.assert_called_once()
+        self.assertIn(("name", "=ilike", "ABC"), self.target.sudo.return_value.search.call_args.args[0])
+
+    def test_uses_literal_contains_and_creates_with_authorized_defaults(self):
+        self.params.update(keyword=" a%_ ", vals={"kind": "forged"})
+        self.target.sudo.return_value.search.return_value = []
+        result, _ = self.execute()
+        self.assertEqual(result["outcome"], "created")
+        self.assertEqual(self.events, ["begin", "fence", "commit"])
+        self.assertIn(("name", "ilike", r"a\%\_"), self.target.sudo.return_value.search.call_args.args[0])
+        self.handler._op_create.assert_called_once_with(
+            "x.target", {"vals": {"kind": "authorized", "name": "a%_"}, "op": "relation_quick_create"}, {}, False,
+        )
+
+    def test_canonical_value_match_uses_creation_company(self):
+        policy = {"match": "exact_value", "match_field": "amount"}
+        self.handler._apply_record_scope.return_value = ([], {})
+        self.target._fields = {"amount": types.SimpleNamespace(store=True),
+                               "company_id": types.SimpleNamespace(comodel_name="res.company")}
+        self.target.env.companies.ids = [5, 6]
+        self.target._sc_relation_quick_create_match.return_value = ([("amount", "=", 9)], {"name": "9%"})
+        lookup = self.target.sudo.return_value.with_context.return_value.search
+        lookup.return_value.__len__.return_value = 1
+        lookup.return_value.id = 10
+        with patch.object(self.quick, "_load_occurrence", return_value=(self.parent, {}, {}, policy)), \
+             patch.object(self.quick, "_conditions", return_value=([], {"company_id": 5}, {})):
+            result, _ = self.handler.handle(**self.params)
+        self.assertEqual(result["outcome"], "matched")
+        self.assertIn(("company_id", "=", 5), lookup.call_args.args[0])
+        self.assertIn(("amount", "=", 9), lookup.call_args.args[0])
+        self.assertIn(("company_id", "=", 5), self.target.search.call_args.args[0])
+        self.handler._op_create.assert_not_called()
+
+    def test_hidden_match_blocks_without_leaking_the_candidate(self):
+        matches = MagicMock()
+        matches.__len__.return_value = 1
+        matches.id = 99
+        self.target.sudo.return_value.search.return_value = matches
+        self.target.search.return_value = []
+        result = self.execute()
+        self.assertEqual(result["error"]["reason_code"], "RELATION_QUICK_CREATE_CONFLICT")
+        self.assertNotIn("data", result)
+        self.handler._op_create.assert_not_called()
+        self.assertEqual(self.events[-1], "rollback")
+
+    def test_failed_projection_rolls_back_creation(self):
+        self.target.sudo.return_value.search.return_value = []
+        self.target.search.return_value = []
+        self.assertEqual(self.execute()["error"]["code"], 409)
+        self.handler._op_create.assert_called_once()
+        self.assertEqual(self.events[-1], "rollback")
+
+    def test_stale_snapshot_retries_before_matching_or_creating(self):
+        self.handler.env.cr.execute.side_effect = type("SerializationFailure", (Exception,), {"pgcode": "40001"})()
+        result = self.execute()
+        self.assertEqual(result["error"]["reason_code"], "RELATION_QUICK_CREATE_RETRY")
+        self.target.sudo.assert_not_called()
+        self.handler._op_create.assert_not_called()
+        self.assertEqual(self.events, ["begin", "rollback"])
+
+    def test_unrecognized_occurrence_cannot_start_a_create(self):
+        self.params["source"] = {**self.source, "occurrence_key": "unpublished"}
+        parent = self.handler.env["x.parent"].with_context.return_value.browse.return_value.exists.return_value
+        parent.id = 7
+        self.handler.execute_intent = Mock(return_value={"ok": True, "data": {}})
+        result = self.handler.handle(**self.params)
+        self.assertEqual(result["error"]["reason_code"], "RELATION_QUICK_CREATE_DENIED")
+        self.assertEqual(self.events, ["begin", "rollback"])
+        self.target.sudo.assert_not_called()
+
+    def test_draft_dependent_default_is_explicitly_rejected(self):
+        parent = MagicMock()
+        parent.__bool__.return_value = False
+        with self.assertRaises(self.quick.NativeRelationDraftContextRequired):
+            self.quick._conditions(parent, {}, {"relation_entry": {"default_from_fields": {"company_id": "company_id"}}}, {})
+
+    def test_only_editable_delivered_occurrence_can_publish(self):
+        target = MagicMock()
+        target._fields = {"name": types.SimpleNamespace(type="char", store=True)}
+        target._sc_relation_quick_create_match = None
+        parent = Mock(_name="x.parent", id=7, _fields={
+            "target_id": types.SimpleNamespace(type="many2one", comodel_name="x.target"),
+        }, env={"x.target": target})
+        info = {"relation_entry": {"can_read": True, "can_create": True, "model": "x.target", "inline_create": {
+            "enabled": True, "name_field": "name", "create_on_no_match": True,
+        }}}
+        node = {"type": "field", "name": "target_id", "widgetId": "field.target_id", "fieldInfo": info,
+                "nativeIdentity": {"authoritative": True, "occurrenceKey": "native/field"}}
+        widget = {"widgetId": "field.target_id", "visible": True, "auth": "read"}
+        contract = {"pageInfo": {"model": "x.parent", "viewType": "form"},
+                    "layoutContract": {"containerTree": [node]},
+                    "statusContract": {"globalStatus": {"effectiveRecordCapabilities": {"write": True}},
+                                       "widgetStatus": [widget]}}
+        authority = [{"model": "x.parent", "action_id": 3, "menu_id": 4}]
+        kwargs = {"parent": parent, "action_id": 3, "menu_id": 4, "published_entries": authority}
+        self.quick.project_quick_create(contract, **kwargs)
+        self.assertNotIn("relationQuickCreate", info)
+        widget["auth"] = "edit"
+        self.quick.project_quick_create(contract, **kwargs)
+        self.assertEqual(info["relationQuickCreate"]["source"], self.source)
 
 if __name__ == "__main__":
     unittest.main()
