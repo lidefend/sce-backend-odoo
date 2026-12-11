@@ -120,7 +120,7 @@ def main() -> int:
     for token in ("from './relationRowPatch'", "line_patches: lineReceipts", "applyRelationRowReceipts(", "lineReceipts, relationBlocks.value"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must apply v2 relation line_patches token: {token}")
-    for token in ("removeRelationRow", "confirmRelationRowRemove", "relation-block__remove", "block.editPolicy.remove && row.addressable", "captureRelationDraft(block, 'remove', row)", "!await confirmRelationRowRemove(block) || !ownsDraft()", "replaceRelationDraftRows(block.dataKey, relationRowsAt", "params.relationRows = currentRelationRows()", "params.relation_rows = currentRelationRows()"):
+    for token in ("removeRelationRow", "confirmRelationRowRemove", "relation-block__remove", "block.editPolicy.remove && row.addressable", "captureRelationDraft(block, 'remove', row)", "!await confirmRelationRowRemove(block) || !ownsDraft()", "replaceRelationDraftRows(block.dataKey, relationRowsAt", "relationDraftDirty.value = true"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must provide bounded v2 relation row removal token: {token}")
     for token in ("RelationEditorState", "relationEditor", "relationEditorFields", "relation-block__add", "relation-block__edit", "openCreateRelationRow", "editRelationRow", "saveRelationEditor", "handleRelationEditorInput", "block.editPolicy.create", "block.editPolicy.edit && row.addressable", "captureRelationDraft(block, mode", "if (!block || !ownsDraft?.())", "projectedRelationValues(values, block.editFields)", "replaceRelationDraftRows(block.dataKey, row"):
@@ -195,9 +195,20 @@ def main() -> int:
     for token in ("isExecutableCommandAction", "hasContractTarget", "action.intent === 'execute_button'", "action.intent === 'api.data'", "action.intent === 'ui.contract'", "Boolean(asText(action.button.name || action.actionKey))", "target.scene_key || target.sceneKey"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must filter executable v2 command actions token: {token}")
-    for token in ("STANDARD_FORM_ACTIONS", "'form.save', 'form.validate', 'record.delete'", "isStandardFormAction", "standardFormActionParams", "currentRecordValues", "await prepareCommand(action, ownsCommand)", "await requestCommandDialog(", "intent: action.intent", "params.values = currentRecordValues()", "params.record_id = resId", "action.intent === 'record.delete'"):
+    for token in ("STANDARD_FORM_ACTIONS", "'form.save', 'form.validate', 'record.delete'", "isStandardFormAction", "standardFormActionParams", "await prepareCommand(action, ownsCommand)", "await requestCommandDialog(", "intent: action.intent", "params.record_id = resId", "action.intent === 'record.delete'"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must dispatch standard v2 form commands token: {token}")
+    command_entry = mobile_source.partition("async function selectAction(")[2]
+    save_dispatch = command_entry.find("await saveMobileRecord(action, endpoint, token)")
+    api_data_refresh = command_entry.find("if (action.intent === 'api.data')")
+    if not 0 <= save_dispatch < api_data_refresh:
+        _fail(errors, "mobile must route the formal record.save action before generic api.data refresh")
+    for token in ("semantics: asDict(row.actionSemantics)", "recordPersistenceReadParams(plan.params, runtimePolicy)",
+                  "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationDraftDirty.value)",
+                  "intent: 'api.data', params: { ...params, ...contractTraceParams(snapshot) }",
+                  "inspectRecordWriteReceipt(receipt, id, baseline.token)"):
+        if token not in mobile_source:
+            _fail(errors, f"mobile terminal renderer must consume formal record persistence token: {token}")
     for token in ("tracePolicy", "onchangeRequestId", "action.tracePolicy.required === true", "`mobile.${action.actionId}.${Date.now()}`", "action_id: action.actionId", "source_widget_id: action.sourceWidgetId", "trigger_type: action.triggerType", "request_id: requestId"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must honor v2 onchange tracePolicy token: {token}")

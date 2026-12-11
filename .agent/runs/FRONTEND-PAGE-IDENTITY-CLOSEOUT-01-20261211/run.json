@@ -29,12 +29,14 @@
     "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
     "frontend/apps/mobile/scripts/primary_record_source_test.ts",
+    "frontend/apps/mobile/scripts/record_persistence_test.ts",
     "frontend/apps/mobile/scripts/relation_row_patch_test.ts",
     "frontend/apps/mobile/src/App.vue",
     "frontend/apps/mobile/src/pages/contract/commandAuthority.ts",
     "frontend/apps/mobile/src/pages/contract/followupDataSource.ts",
     "frontend/apps/mobile/src/pages/contract/index.vue",
     "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
+    "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
     "frontend/apps/mobile/src/pages/contract/relationRowPatch.ts",
     "frontend/apps/mobile/src/styles/design-system.css",
     "frontend/apps/mobile/src/styles/design-system.scss",
@@ -354,7 +356,8 @@
     "frontend/apps/web/src/pages/contractForm/useOne2manyRuntime.ts",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/p4_p0_03_contract_form_split_evidence.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "frontend/packages/schema/src/recordWriteWire.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -1097,10 +1100,23 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "mobile-record-persistence": {
+      "target": "verify.frontend.mobile_record_persistence.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/mobile/scripts/record_persistence_test.ts",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
+        "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
+        "frontend/packages/schema/src/recordWriteWire.ts",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit Mobile record.save against the published api.data action semantics, versioned writes and relation draft serialization. Keep missing onchange row identity, relation search, attachment version and accounting acceptance evidence on their owning tracks.",
+  "next_exact_step": "Close Mobile relation draft persistence with declared x2many commands, stable authoritative row baselines, partial collection pagination and explicit write readback. Keep missing onchange row identity, relation search, attachment version and accounting acceptance evidence on their owning tracks.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

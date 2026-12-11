@@ -760,6 +760,12 @@ verify.frontend.mobile_relation_row_patch.unit: guard.prod.forbid
 		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/relation_row_patch_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
 		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
 
+.PHONY: verify.frontend.mobile_record_persistence.unit
+verify.frontend.mobile_record_persistence.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-record-persistence.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/record_persistence_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
 # The record delete control is projected from the contract's declared record
 # operation disposition: it appears only for a granted `unlink` capability and
 # never relaxes a declared policy/state denial into an enabled control.
@@ -894,7 +900,7 @@ verify.frontend.pr.unit: verify.frontend.localized_display.unit verify.frontend.
 verify.frontend.pr.unit: verify.business_config.unit verify.business_config.approval_targets.unit
 verify.frontend.pr.unit: verify.frontend.professional_relation_lifecycle.unit verify.frontend.contract_v2_occurrence_authority.unit
 verify.frontend.pr.unit: verify.frontend.contract_basis.unit
-verify.frontend.pr.unit: verify.frontend.mobile_primary_record_source.unit verify.frontend.mobile_relation_row_patch.unit
+verify.frontend.pr.unit: verify.frontend.mobile_primary_record_source.unit verify.frontend.mobile_relation_row_patch.unit verify.frontend.mobile_record_persistence.unit
 
 verify.frontend.release.unit: verify.frontend.official_icon.unit verify.frontend.global_component_capability.unit verify.frontend.component_driver_takeover.unit verify.frontend.scene_component_bridge.unit verify.frontend.scene_component_bridge.guard verify.frontend.primitive_adapter.unit verify.frontend.navigation_shell.unit verify.frontend.product_page_header.unit verify.frontend.product_page_pattern.unit verify.frontend.professional_component_registry.unit verify.frontend.native_widget_provenance.unit verify.frontend.professional_base_field.unit verify.frontend.professional_business_value.unit verify.frontend.professional_relation_field.unit verify.frontend.professional_detail_collection.unit verify.frontend.professional_workflow.unit verify.frontend.professional_audit.unit verify.frontend.professional_collaboration.unit verify.frontend.professional_relation_lifecycle.unit verify.frontend.contract_prompt_action_presentation.unit verify.frontend.low_code_field_create_dialog.unit verify.frontend.form_header_action_primitives.unit verify.frontend.action_view_page_actions.unit verify.frontend.relational_action_primitives.unit verify.frontend.state_dashboard.unit verify.frontend.professional.extensions.unit verify.frontend.boq_import_preview.unit verify.frontend.chart_dataset.unit verify.frontend.mobile_viewport.unit verify.frontend.intent_request_identity.unit verify.frontend.intent_request_coalescing.unit verify.frontend.collection_row_action_identity.unit verify.frontend.action_view_page_size_runtime.unit verify.frontend.action_view_surface_gate_runtime.unit verify.menu_config_tree_editor.behavior verify.contract_form_runtime_state.behavior verify.action_view_runtime_smoke.behavior verify.frontend.platform_capability_explorer.unit verify.platform.duty.contract.unit verify.frontend.dev_acceptance_remediation.unit verify.frontend.startup_performance.unit verify.frontend.payment_settlement_introduce.amount.unit
 verify.frontend.release.unit: verify.business_config.unit verify.business_config.approval_targets.unit

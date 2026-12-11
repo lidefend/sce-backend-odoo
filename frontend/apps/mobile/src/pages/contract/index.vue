@@ -6,7 +6,7 @@
         <view class="title">{{ pageTitle }}</view>
         <view class="subtitle">{{ modelName }} · {{ viewTypeLabel }}</view>
       </view>
-      <button class="header__action" :disabled="loading" @click="loadContract">刷新</button>
+      <button class="header__action" :disabled="loading || Boolean(runningActionId)" @click="loadContract">刷新</button>
     </view>
 
     <view class="summary">
@@ -312,6 +312,10 @@ import {
   relationRowsAt, resolveOnchangePagePatch, resolveRelationEditPolicy, uniqueRelationRow,
   type RelationRowIdentity, type RelationRowProjection,
 } from './relationRowPatch';
+import {
+  buildMobilePersistence, captureRecordPersistence, inspectRecordWriteReceipt,
+  persistenceOperation, recordPersistenceReadParams, type MobilePersistenceBaseline,
+} from './recordPersistence';
 
 type Dict = Record<string, unknown>;
 
@@ -328,6 +332,7 @@ interface ContractWidget {
   subview: Dict;
   blockType: string;
   valueType: string;
+  fieldType: string;
   optionDomain: unknown;
   optionDomainRaw: string;
   optionContextRaw: string;
@@ -350,6 +355,7 @@ interface ContractAction extends NativeCommand {
   targetIds: string[];
   dependencyTargets: string[];
   target: Dict;
+  semantics: Dict;
   safety: Dict;
   presentation: Dict;
   requiredParams: string[];
@@ -419,6 +425,10 @@ let draftRowSequence = 0;
 let pageActive = false;
 const activeRecordDataKey = ref('');
 const runningActionId = ref('');
+const persistenceBaseline = ref<(MobilePersistenceBaseline & { endpoint: string; credential: string }) | null>(null);
+const persistenceRecovery = ref('');
+const relationDraftDirty = ref(false);
+const pendingFieldActions = new Map<string, { field: ContractWidget; triggerType: string }>();
 const relationLoadingKey = ref('');
 const relationErrorKey = ref('');
 const relationError = ref('');
@@ -648,6 +658,8 @@ async function loadContract() {
   invalidateCommand();
   clearScheduledFieldAction();
   closeRelationEditor();
+  relationDraftDirty.value = false;
+  pendingFieldActions.clear();
   const baseUrl = normalizeBaseUrl(readStorage('sc_mobile_base_url'));
   const dbName = readStorage('sc_mobile_db');
   const token = readStorage('sc_mobile_token');
@@ -708,10 +720,15 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
   if (append && (dataLoading.value || nextOffset.value === null)) return;
   const generation = contractGeneration;
   const readGeneration = ++recordReadGeneration;
-  const isCurrent = () => generation === contractGeneration && readGeneration === recordReadGeneration;
+  const isCurrent = () => {
+    const runtime = resolveRuntimeEndpoint();
+    return generation === contractGeneration && readGeneration === recordReadGeneration
+      && runtime?.endpoint === endpoint && runtime.token === token;
+  };
   const plan = resolvePrimaryRecordPlan(nextContract);
   dataError.value = '';
   if (!append) {
+    persistenceBaseline.value = null;
     dataLoading.value = false;
     records.value = [];
     recordTotal.value = null;
@@ -732,15 +749,22 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
   if (append && !plan.pagination) return;
 
   const offset = append ? nextOffset.value : plan.params.offset;
-  const params = { ...plan.params, ...contractTraceParams(nextContract) };
-  if (append && plan.pagination) params[plan.pagination.offsetParam] = offset;
   dataLoading.value = true;
   try {
+    const runtimePolicy = asDict(nextContract.runtimeContract);
+    const params = { ...recordPersistenceReadParams(plan.params, runtimePolicy), ...contractTraceParams(nextContract) };
+    if (append && plan.pagination) params[plan.pagination.offsetParam] = offset;
     const response = await requestIntent(endpoint, token, { intent: plan.intent, params });
     if (!isCurrent()) return;
     const current = contract.value || nextContract;
     const currentData = asDict(current.dataContract);
     const result = readPrimaryRecordResult(plan, response.data, currentData.mainData, Number(offset ?? 0));
+    if (plan.op !== 'list' && result.rows.length === 1) {
+      const baseline = captureRecordPersistence(plan.params, runtimePolicy, result.rows[0]);
+      persistenceBaseline.value = { ...baseline, endpoint, credential: token };
+      if (plan.op === 'read') persistenceRecovery.value = '';
+      result.rows = [baseline.row];
+    }
     records.value = append ? records.value.concat(result.rows) : result.rows;
     activeRecordDataKey.value = plan.key;
     recordTotal.value = result.total;
@@ -765,7 +789,7 @@ async function loadMoreRecords() {
 
 async function loadMoreRelationRows(block: RelationBlock) {
   const runtime = resolveRuntimeEndpoint();
-  if (!runtime || !contract.value || relationLoadingKey.value) return;
+  if (!runtime || !contract.value || relationLoadingKey.value || relationDraftDirty.value || runningActionId.value) return;
   const generation = contractGeneration;
   const source = resolveRelationPage(asDict(contract.value.dataContract), [block.dataKey, block.fieldCode, block.widgetId]);
   if (!source) return;
@@ -785,7 +809,9 @@ async function loadMoreRelationRows(block: RelationBlock) {
       intent: source.intent,
       params: requestParams,
     });
-    if (generation === contractGeneration) mergeRelationRowsResponse(block, asDict(response.data), source.params.offset);
+    if (generation === contractGeneration && !relationDraftDirty.value && !runningActionId.value) {
+      mergeRelationRowsResponse(block, asDict(response.data), source.params.offset);
+    }
   } catch (err) {
     if (generation !== contractGeneration) return;
     relationErrorKey.value = block.dataKey;
@@ -938,6 +964,7 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           subview: asDict(descriptor.subview || asDict(row.fieldInfo).subview),
           blockType: asText(config.blockType),
           valueType: asText(config.valueType || config.type || widget.valueType || widget.value_type),
+          fieldType: asText(descriptor.fieldType || config.fieldType || descriptor.ttype || descriptor.type),
           optionDomain: widgetState.domain || widgetState.domain_raw || config.domain || config.domain_raw || widget.domain || widget.domain_raw,
           optionDomainRaw: asText(widgetState.domain_raw || widgetState.domainRaw || config.domain_raw || config.domainRaw || widget.domain_raw || widget.domainRaw),
           optionContextRaw: asText(widgetState.context_raw || widgetState.contextRaw || config.context_raw || config.contextRaw || widget.context_raw || widget.contextRaw),
@@ -1037,14 +1064,14 @@ function applyUnifiedPagePatchV2(patchRaw: unknown) {
   const currentStatus = asDict(current.statusContract);
   const nextLayout = hasLayoutPatch ? { ...currentLayout, ...layoutPatch } : currentLayout;
   const replaceRows = isReplaceDataPatch(patch, dataPatch);
+  const relationRows = mergeRowsByDataKey(asDict(currentData.relationRows), relationSnapshots, replaceRows);
+  const patchedRelationRows = applyRelationRowReceipts(relationRows, lineReceipts, relationBlocks.value);
+  if (patchedRelationRows !== relationRows) relationDraftDirty.value = true;
   const nextData = {
     ...currentData,
     mainData: { ...asDict(currentData.mainData), ...mainData },
     tableRows: mergeRowsByDataKey(asDict(currentData.tableRows), tableRowsPatch, replaceRows),
-    relationRows: applyRelationRowReceipts(
-      mergeRowsByDataKey(asDict(currentData.relationRows), relationSnapshots, replaceRows),
-      lineReceipts, relationBlocks.value,
-    ),
+    relationRows: patchedRelationRows,
     treeData: mergeRowsByDataKey(asDict(currentData.treeData), treeDataPatch, replaceRows),
     ganttData: { ...asDict(currentData.ganttData), ...ganttDataPatch },
     dictData: { ...asDict(currentData.dictData), ...dictDataPatch },
@@ -1150,6 +1177,7 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
         [actionId, actionKey, `btn.${actionId}`, `btn.${actionKey}`].includes(key)
         || Boolean(row.backendIdentity && state.backendIdentity === row.backendIdentity));
       const state = matches.length === 1 ? matches[0][1] : {};
+      const saveAction = actionKey === 'form.save' || asDict(row.actionSemantics).executor === 'record.save';
       return {
         actionId,
         backendIdentity: asText(row.backendIdentity),
@@ -1168,6 +1196,7 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
         targetIds,
         dependencyTargets,
         target: asDict(row.target),
+        semantics: asDict(row.actionSemantics),
         button: asDict(row.button),
         safety: asDict(row.actionSafety),
         presentation: asDict(row.presentation),
@@ -1178,6 +1207,7 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
         visible: state.visible !== false,
         disabled: state.disabled === true || row.allowed === false || row.enabled === false || row.disabled === true
           || row.authorizationAllowed === false || row.businessAvailable === false
+          || (saveAction && (row.entitlementEvaluated !== true || row.allowed !== true || row.enabled !== true || row.disabled !== false))
           || (row.intent === 'execute_button' && (row.entitlementEvaluated !== true || row.allowed !== true || row.enabled !== true
             || row.disabled !== false || state.visible !== true || state.disabled !== false))
           || (row.intent !== 'execute_button' && isPageReadonly.value) || !isPageReadable.value,
@@ -1307,7 +1337,7 @@ function captureRelationDraft(block: RelationBlock, operation: keyof RelationBlo
   const identity = row && relationRowIdentity(row.raw);
   return () => {
     const current = resolveRuntimeEndpoint();
-    if (!pageActive || loading.value || generation !== contractGeneration || recordId !== currentRecordId()
+    if (!pageActive || loading.value || runningActionId.value || generation !== contractGeneration || recordId !== currentRecordId()
       || !runtime || current?.endpoint !== runtime.endpoint || current.token !== runtime.token) return false;
     const live = relationBlocks.value.find(item => item.widgetId === block.widgetId
       && item.fieldCode === block.fieldCode && item.dataKey === block.dataKey);
@@ -1324,6 +1354,7 @@ function replaceRelationDraftRows(dataKey: string, rows: Dict[]) {
   const current = contract.value;
   if (!current) return;
   const data = asDict(current.dataContract);
+  relationDraftDirty.value = true;
   contract.value = { ...current, dataContract: { ...data, relationRows: { ...currentRelationRows(), [dataKey]: rows } } };
 }
 
@@ -1546,7 +1577,7 @@ function handleDateTimeTimeChange(field: ContractWidget, event: unknown) {
 }
 
 function setEditableFieldValue(field: ContractWidget, value: unknown) {
-  if (!records.value.length || !field.fieldCode) return;
+  if (!records.value.length || !field.fieldCode || runningActionId.value) return;
   records.value = [
     {
       ...records.value[0],
@@ -1735,14 +1766,23 @@ function clearScheduledFieldAction() {
   fieldActionTimer = null;
 }
 
+function fieldActionKey(field: ContractWidget, triggerType: string) {
+  return `${field.fieldCode}:${triggerType}`;
+}
+
 function scheduleFieldAction(field: ContractWidget, triggerType: string) {
   const action = resolveFieldAction(field, triggerType);
   if (!action) return;
+  pendingFieldActions.set(fieldActionKey(field, triggerType), { field, triggerType });
   clearScheduledFieldAction();
   const delay = resolveActionDebounceMs(action);
-  fieldActionTimer = setTimeout(() => {
+  const pageGeneration = contractGeneration;
+  fieldActionTimer = setTimeout(async () => {
     fieldActionTimer = null;
-    void runFieldAction(field, triggerType);
+    for (const [key, task] of [...pendingFieldActions]) {
+      if (!pageActive || contractGeneration !== pageGeneration) return;
+      if (pendingFieldActions.get(key) === task) await runFieldAction(task.field, task.triggerType);
+    }
   }, delay);
 }
 
@@ -1756,7 +1796,10 @@ function resolveActionDebounceMs(action: ContractAction): number {
 async function runFieldAction(field: ContractWidget, triggerType: string) {
   const action = resolveFieldAction(field, triggerType);
   const runtime = resolveRuntimeEndpoint();
-  if (!action || !runtime || !records.value.length || !contract.value || !pageActive || loading.value) return;
+  if (!action || !runtime || !records.value.length || !contract.value || !pageActive || loading.value || runningActionId.value) return;
+  const key = fieldActionKey(field, triggerType);
+  const task = { field, triggerType };
+  pendingFieldActions.set(key, task);
   const currentRecord = records.value[0];
   const relationDraft = dataContract.value.relationRows;
   const recordId = currentRecordId();
@@ -1789,6 +1832,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
     });
     if (!ownsDraft()) return;
     applyOnchangeDataPatch(response);
+    if (pendingFieldActions.get(key) === task) pendingFieldActions.delete(key);
     showActionResponseFeedback(response);
     if (normalizeRefreshMode(action.refreshMode) === 'full' || needsFullContractRefresh(actionRefreshTargets(action))) {
       await loadContract();
@@ -1904,6 +1948,10 @@ async function selectAction(action: ContractAction) {
   const runtime = resolveRuntimeEndpoint();
   if (!runtime) return;
   const { endpoint, token } = runtime;
+  if (action.actionKey === 'form.save' || action.intent === 'form.save' || action.semantics.executor === 'record.save') {
+    await saveMobileRecord(action, endpoint, token);
+    return;
+  }
   if (action.intent === 'api.data') {
     await applyActionRefreshMode(action.refreshMode, endpoint, token, action);
     return;
@@ -1981,16 +2029,103 @@ function standardFormActionParams(action: ContractAction, model: string, resId: 
     params.res_id = resId;
     params.record_id = resId;
   }
-  if (action.intent === 'form.save') {
-    params.values = currentRecordValues();
-    params.relationRows = currentRelationRows();
-    params.relation_rows = currentRelationRows();
-  }
   return params;
 }
 
-function currentRecordValues(): Dict {
-  return records.value.length ? { ...asDict(records.value[0]) } : {};
+async function saveMobileRecord(action: ContractAction, endpoint: string, token: string) {
+  const snapshot = contract.value;
+  const baseline = persistenceBaseline.value;
+  const draft = records.value[0];
+  const id = currentRecordId();
+  const model = modelName.value;
+  const operation = persistenceOperation(action, model);
+  const generation = ++commandGeneration;
+  const pageGeneration = contractGeneration;
+  const ownsSave = () => {
+    const runtime = resolveRuntimeEndpoint();
+    return pageActive && pageGeneration === contractGeneration && generation === commandGeneration
+      && runtime?.endpoint === endpoint && runtime.token === token && currentRecordId() === id;
+  };
+  runningActionId.value = action.actionId;
+  let dispatched = false;
+  let acknowledged = false;
+  try {
+    if (persistenceRecovery.value) throw new Error(persistenceRecovery.value);
+    if (!operation) throw new Error('当前保存动作缺少有效的 record.save 契约。');
+    if (!snapshot || !baseline || !draft || baseline.endpoint !== endpoint || baseline.credential !== token) {
+      throw new Error('请在当前登录和业务范围内重新加载记录后保存。');
+    }
+    if (pendingFieldActions.size || fieldActionTimer || relationEditor.value.visible) {
+      throw new Error('请先完成字段联动或明细编辑，再保存。');
+    }
+    if (action.requiredParams.length) throw new Error('当前保存动作包含移动端尚未接入的参数声明。');
+    const confirmation = await prepareCommand(action, ownsSave);
+    if (!confirmation || !ownsSave() || persistenceBaseline.value !== baseline || records.value[0] !== draft) return;
+    const liveAction = actions.value.find(item => item.actionId === action.actionId);
+    if (!liveAction || liveAction.disabled || JSON.stringify(liveAction) !== JSON.stringify(action)) return;
+    const writable = new Map(widgets.value.filter(field => field.fieldType === 'one2many' || field.fieldType === 'many2many'
+      || (isBusinessDisplayField(field) && !field.readonly && !field.disabled && field.fieldType))
+      .map(field => [field.fieldCode, field.fieldType]));
+    const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationDraftDirty.value);
+    if (!params) {
+      uni.showToast({ title: '当前记录没有需要保存的修改', icon: 'none' });
+      return;
+    }
+    dispatched = true;
+    const response = await requestIntentOnce(endpoint, token, {
+      intent: 'api.data', params: { ...params, ...contractTraceParams(snapshot) },
+    }, intentTimeoutMs(currentRuntimeRetryPolicy()));
+    acknowledged = true;
+    if (!ownsSave()) return;
+    const receipt = asDict(response.data);
+    if (operation === 'create') {
+      const createdId = receipt.id;
+      if (typeof createdId !== 'number' || !Number.isSafeInteger(createdId) || createdId <= 0) {
+        throw new Error('创建回执缺少记录身份。');
+      }
+      routeQuery.value = { ...routeQuery.value, record_id: createdId, view_type: 'form' };
+      uni.showToast({ title: '记录已创建', icon: 'success' });
+      await loadContract();
+      return;
+    }
+    if (baseline.policy && baseline.token) {
+      const result = inspectRecordWriteReceipt(receipt, id, baseline.token);
+      if (result.kind === 'invalid') throw new Error('记录保存回执无效。');
+      if (result.kind === 'unavailable') {
+        persistenceRecovery.value = '修改已写入，当前范围已无法读取该记录。';
+        persistenceBaseline.value = null;
+        records.value = [];
+        dataError.value = persistenceRecovery.value;
+        pushWarningMessages([persistenceRecovery.value]);
+        return;
+      }
+      const current = contract.value ?? snapshot;
+      records.value = [result.row];
+      persistenceBaseline.value = { ...baseline, row: result.row, token: result.token,
+        fields: baseline.fields.filter(name => Object.prototype.hasOwnProperty.call(result.row, name)) };
+      contract.value = { ...current, dataContract: { ...asDict(current.dataContract), mainData: result.row } };
+    } else {
+      if (!Array.isArray(receipt.ids) || receipt.ids.length !== 1 || receipt.ids[0] !== id) {
+        throw new Error('记录保存回执无效。');
+      }
+      await loadRecords(endpoint, token, contract.value ?? snapshot, false);
+      if (!ownsSave()) return;
+    }
+    uni.showToast({ title: '记录已保存', icon: 'success' });
+  } catch (err) {
+    if (!ownsSave()) return;
+    const reason = asText(asDict(err).reason_code);
+    if (reason && reason === baseline?.policy?.conflictReasonCode) {
+      persistenceRecovery.value = baseline.policy.conflictMessage;
+    } else if (dispatched && (acknowledged || !asDict(err).code || Number(asDict(err).code) >= 500)) {
+      persistenceRecovery.value = operation === 'create'
+        ? '创建结果待核对，请先从记录列表确认，避免重复创建。'
+        : '保存结果待核对，请重新加载记录后再试。';
+    }
+    pushWarningMessages([persistenceRecovery.value || normalizeError(err, '保存失败')]);
+  } finally {
+    if (generation === commandGeneration) runningActionId.value = '';
+  }
 }
 
 function currentRelationRows(): Dict {
@@ -2312,6 +2447,7 @@ function leavePage() {
   invalidateCommand();
   closeRelationEditor();
   clearScheduledFieldAction();
+  pendingFieldActions.clear();
   contractGeneration += 1;
 }
 onHide(leavePage);
