@@ -178,11 +178,11 @@ Generated from repository source files. This report is informational during the 
 | 1134 | Python source | `addons/smart_core/handlers/ui_contract_v2_projection.py` |
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
+| 1131 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1128 | Python source | `addons/smart_construction_core/models/support/approval_policy.py` |
 | 1127 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
-| 1115 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1113 | Python source | `addons/smart_core/handlers/load_contract.py` |
 | 1096 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
 | 1096 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
@@ -232,6 +232,7 @@ Generated from repository source files. This report is informational during the 
 | 897 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 892 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
+| 879 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 879 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 878 | Python source | `scripts/release/test_production_release_contract.py` |
@@ -255,7 +256,6 @@ Generated from repository source files. This report is informational during the 
 | 843 | Python source | `scripts/verify/contract_evidence_guard.py` |
 | 843 | Python source | `scripts/verify/test_scene_r3_action_target_scene_resolution.py` |
 | 841 | Python source | `scripts/verify/test_sc_data_scope_rule_coverage_guard.py` |
-| 839 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 839 | Python source | `scripts/contract/generate_semantic_registry.py` |
 | 837 | Python source | `addons/smart_construction_core/core_extension_system_init_rows.py` |
 | 833 | JavaScript source | `scripts/verify/frontend_geometry_scroll_audit.mjs` |

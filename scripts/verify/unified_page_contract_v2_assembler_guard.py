@@ -31,7 +31,7 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v232"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v233"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
@@ -118,7 +118,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/contract_governance_field_semantics.py",
     "addons/smart_core/utils/native_field_descriptor.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = '88fd9526dc9666dd6912b7fcf04f0a5594207b29a2e59491290457ec7fdb7e49'
+ASSEMBLED_CACHE_INPUTS_SHA256 = '1db8835174a262b19c81071ce8958f032e88a623c088895a1e7ada5e69b5bcd2'
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and
@@ -938,6 +938,22 @@ def main() -> int:
     if list(schema_validator.iter_errors(identity_contract)):
         fail(errors, "native record identity projection must satisfy the formal schema")
     onchange_patch = target.assemble_unified_page_patch_v2(onchange_source, action_id="project.name.change")
+    virtual_line = {"field": "line_ids", "row_id": 0, "row_key": "draft-a", "row_state": "create",
+                    "patch": {"name": "Example line"}, "command_hint": [0]}
+    projected_lines = target.assemble_unified_page_patch_v2({"line_patches": [virtual_line]})
+    projected_rows = projected_lines["dataPatch"]["relationRows"]["line_patches"]
+    if projected_rows != [virtual_line]:
+        fail(errors, "onchange V2 projection changed an authorized virtual row identity")
+    row_validator = schema_validator.evolve(schema=schema_validator.schema["$defs"]["onchangeRelationLinePatch"])
+    valid_rows = [virtual_line, {**virtual_line, "row_id": 9, "row_key": "", "row_state": "update"}]
+    invalid_rows = [{**virtual_line, **change} for change in (
+        {"row_key": ""}, {"row_key": " "}, {"row_id": 9}, {"row_key": "", "row_id": 9},
+    )]
+    if not all(row_validator.is_valid(row) for row in valid_rows) or any(
+        row_validator.is_valid(row) for row in invalid_rows
+    ):
+        fail(errors, "onchange line schema must require one virtual or persisted identity")
+
 
     widget_projection_cases = (
         ({"name": "state", "type": "selection", "widget": "selection", "widget_source": "native_explicit"}, "select", "choice"),

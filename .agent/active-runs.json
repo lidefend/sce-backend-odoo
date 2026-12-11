@@ -328,6 +328,7 @@
     "fix/form-relation-contract-p0d-20261211": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0D-20261211/run.json",
     "fix/form-relation-contract-p0e1-20261211": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0E1-20261211/run.json",
     "fix/form-relation-contract-p0e2-20261211": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0E2-20261211/run.json",
-    "fix/form-relation-contract-p0f1-20261211": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0F1-20261211/run.json"
+    "fix/form-relation-contract-p0f1-20261211": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0F1-20261211/run.json",
+    "fix/form-relation-contract-p0f2-20261211": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0F2-20261211/run.json"
   }
 }
