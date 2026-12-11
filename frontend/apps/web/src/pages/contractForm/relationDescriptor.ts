@@ -482,70 +482,40 @@ export function fallbackRelationSearchColumns(descriptor?: FieldDescriptor): Rel
   }];
 }
 
-function hasChineseBusinessLabel(value: unknown) {
-  const label = String(value || '').trim();
-  return /[\u3400-\u9fff]/u.test(label) && !/^(?:p1_visible|uc_formal|legacy_visible|x_)[\w.-]*$/i.test(label);
-}
-
 export function relationSearchColumnsFromContract(dialog: Record<string, unknown>): RelationSearchColumn[] {
-  const columns = Array.isArray(dialog.columns) ? dialog.columns : [];
-  const out: RelationSearchColumn[] = [];
-  for (const item of columns) {
-    const row = item && typeof item === 'object' ? item as Record<string, unknown> : {};
-    const name = String(row.name || row.field || '').trim();
-    if (!name || name === 'id') continue;
-    const label = String(row.label || row.string || name).trim() || name;
-    if (!hasChineseBusinessLabel(label)) continue;
-    out.push({ name, label });
-    if (out.length >= 8) break;
+  if (!Array.isArray(dialog.columns)) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'relation_entry.search_dialog.columns',
+      requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
+    }, '关系搜索缺少已声明的列。');
   }
-  return out;
+  return dialog.columns.map((row: { name?: unknown; label?: unknown }, index) => {
+    if (!row || typeof row.name !== 'string' || !row.name.trim()
+      || typeof row.label !== 'string' || !row.label.trim()) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        failureClass: 'contract_mismatch',
+        missing: `relation_entry.search_dialog.columns[${index}]`,
+        requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
+      }, '关系搜索的列缺少字段或标签。');
+    }
+    return { name: row.name, label: row.label };
+  });
 }
 
-export function normalizeRelationSearchColumns(
-  data: Record<string, unknown> | undefined,
-  fallbackDescriptor?: FieldDescriptor,
-): RelationSearchColumn[] {
-  const fields = data?.fields && typeof data.fields === 'object'
-    ? data.fields as Record<string, FieldDescriptor>
-    : {};
-  const views = data?.views && typeof data.views === 'object'
-    ? data.views as Record<string, unknown>
-    : {};
-  const tree = views.tree && typeof views.tree === 'object'
-    ? views.tree as Record<string, unknown>
-    : {};
-  const rawColumns = Array.isArray(tree.columns_schema) && tree.columns_schema.length
-    ? tree.columns_schema
-    : Array.isArray(tree.columns)
-      ? tree.columns
-      : [];
-  const out: RelationSearchColumn[] = [];
-  for (const item of rawColumns) {
-    const row = item && typeof item === 'object' ? item as Record<string, unknown> : null;
-    const name = String(row?.name || item || '').trim();
-    if (!name || name === 'id') continue;
-    const field = fields[name];
-    const label = String(row?.label || row?.string || field?.string || name).trim();
-    if (!hasChineseBusinessLabel(label)) continue;
-    out.push({ name, label });
-    if (out.length >= 6) break;
+export function relationSearchReadFields(columns: RelationSearchColumn[], dialog: Record<string, unknown>) {
+  const fields = dialog.read_fields;
+  if (!Array.isArray(fields) || !fields.every((field) => typeof field === 'string' && field.trim() === field && field)
+      || !fields.includes('id') || columns.some(({ name }) => !fields.includes(name))) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      failureClass: 'contract_mismatch',
+      missing: 'relation_entry.search_dialog.read_fields',
+      requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
+    }, '关系搜索的读取字段未覆盖已声明的列和记录标识。');
   }
-  if (!out.length) return fallbackRelationSearchColumns(fallbackDescriptor);
-  return out;
-}
-
-export function relationSearchReadFields(columns: RelationSearchColumn[], dialog: Record<string, unknown> = {}) {
-  const out = new Set<string>(['id', 'display_name', 'name']);
-  const contractFields = Array.isArray(dialog.read_fields) ? dialog.read_fields : [];
-  for (const field of contractFields) {
-    const name = String(field || '').trim();
-    if (name) out.add(name);
-  }
-  for (const column of columns) {
-    if (column.name) out.add(column.name);
-  }
-  return Array.from(out);
+  return [...new Set(fields as string[])];
 }
 
 export function relationSearchLimit(dialog: Record<string, unknown>) {
@@ -570,7 +540,15 @@ export function relationOptionsSearchLimit(entry: Record<string, unknown> | null
 }
 
 export function relationSearchOrder(dialog: Record<string, unknown>) {
-  return String(dialog.order || 'id desc').trim() || 'id desc';
+  const order = dialog.order;
+  if (typeof order !== 'string') {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'relation_entry.search_dialog.order',
+      requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
+    }, '关系搜索缺少已声明的排序。');
+  }
+  return order;
 }
 
 export function relationSearchRowsFromRecords(
@@ -604,7 +582,7 @@ export function closedRelationSearchDialogState() {
     keyword: '',
     loading: false,
     error: '',
-    options: [] as RelationOption[],
+    scopeChanged: false,
     rows: [],
     columns: [] as RelationSearchColumn[],
     selectedId: null,
@@ -632,7 +610,7 @@ export function openRelationSearchDialogState(params: {
     title: params.labels.dialog_title || `${descriptorLabel}：搜索更多`,
     keyword: String(params.keyword || ''),
     error: '',
-    options: [] as RelationOption[],
+    scopeChanged: false,
     rows: [],
     columns: params.columns,
     selectedId: null,

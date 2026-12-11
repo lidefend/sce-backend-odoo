@@ -2,12 +2,12 @@
 import type { FieldDescriptor } from '@sc/schema';
 import {
   resolveContractV2FormFieldMap,
-  resolveContractV2VisibleFieldCodes,
 } from '../../app/contracts/v2/store';
 import type { RelationOption, RelationSearchColumn, RelationSearchRow } from './types';
 import { createOne2manyColumnOptionsRuntime, type One2manyColumnOptionsDependencies } from './one2manyColumnOptionsRuntime';
 import { useRecordRelationshipFields } from './useRecordRelationshipFields';
 import { useRecordRelationshipNavigation } from './useRecordRelationshipNavigation';
+import { resolveContractFormReadContext } from './contractRuntimeVm';
 
 type RelationshipDependencies = Record<string, any>
   & Omit<One2manyColumnOptionsDependencies, 'ensureRelationFieldDescriptors' | 'one2manyRelationFieldDescriptor'>
@@ -40,7 +40,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     isWritableFieldVisible,
     listContractFormRecords,
     menuId,
-    loadModelContractV2,
     mergeHydratedOne2manyRecords,
     mergeRelationDomains,
     mergeRelationOptions,
@@ -362,60 +361,58 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     }
   }
 
-  async function loadRelationSearchColumns(fieldName: string): Promise<RelationSearchColumn[]> {
-    const descriptor = effectiveFieldDescriptor(fieldName);
-    if (relationEntry(descriptor)?.canRead !== true) return [];
-    const contractColumns = relationSearchColumnsFromContract(
-      relationSearchDialogContract(descriptor),
-    );
-    if (contractColumns.length) return contractColumns;
-    const relation = relationModel(fieldName);
-    if (!relation) return fallbackRelationSearchColumns(descriptor);
+  function relationSearchSource(name: string) {
+    const descriptor = effectiveFieldDescriptor(name);
+    const model = relationModelFromDescriptor(descriptor);
+    const entry = relationEntry(descriptor);
+    if (!model || entry?.canRead !== true) return null;
+    return {
+      model,
+      fallbackColumns: fallbackRelationSearchColumns(descriptor),
+      dialog: relationSearchDialogContract(descriptor),
+      domain: mergedRelationDomain(name, descriptor),
+      context: resolveContractFormReadContext(v2ContractStore.value),
+      createMode: relationCreateMode(descriptor),
+      createTarget: { actionId: entry.actionId, sceneKey: entry.sceneKey, defaults: entry.defaultVals },
+      createDefaults: Object.entries(entry.defaultFromFields).map(([target, source]) => [
+        target, typeof source === 'string' ? formData[source] : undefined,
+      ]),
+    };
+  }
+
+  function relationSearchScope(name: string) {
     try {
-      const response = await loadModelContractV2(relation, {
-        viewType: 'tree',
-        renderProfile: 'readonly',
-      });
-      const fields = resolveContractV2FormFieldMap(response.store);
-      const visible = resolveContractV2VisibleFieldCodes(response.store);
-      const columns = visible
-        .filter((name) => name && name !== 'id' && fields[name])
-        .slice(0, 6)
-        .map((name) => ({ name, label: String(fields[name]?.string || name) }));
-      return columns.length ? columns : fallbackRelationSearchColumns(descriptor);
+      const source = relationSearchSource(name);
+      return source ? JSON.stringify(source) : null;
     } catch {
-      return fallbackRelationSearchColumns(descriptor);
+      return null;
     }
   }
 
-  async function fetchRelationSearchRows(
-    name: string,
-    keyword: string,
-  ): Promise<RelationSearchRow[]> {
-    const descriptor = effectiveFieldDescriptor(name);
-    const relation = relationModel(name);
-    if (!relation) return [];
-    const entry = relationEntry(descriptor);
-    if (entry?.canRead !== true) return [];
-    const domain = mergedRelationDomain(name, descriptor);
-    const dialog = relationSearchDialogContract(descriptor);
-    const columns = relationSearchDialog.columns.length
-      ? relationSearchDialog.columns
-      : relationSearchColumnsFromContract(dialog);
+  async function loadRelationSearchColumns(name: string): Promise<RelationSearchColumn[]> {
+    const source = relationSearchSource(name);
+    if (!source) return [];
+    const columns = relationSearchColumnsFromContract(source.dialog);
+    return columns.length ? columns : source.fallbackColumns;
+  }
+
+  async function fetchRelationSearchRows(name: string, keyword: string): Promise<RelationSearchRow[]> {
+    const source = relationSearchSource(name);
+    if (!source) return [];
+    const { dialog, model, domain, context } = source;
+    const { columns } = relationSearchDialog;
     const listed = await listContractFormRecords({
-      model: relation,
-      fields: relationSearchReadFields(
-        columns.length ? columns : fallbackRelationSearchColumns(descriptor),
-        dialog,
-      ),
+      model,
+      fields: relationSearchReadFields(columns, dialog),
       limit: relationSearchLimit(dialog),
       order: relationSearchOrder(dialog),
       domain,
-      search_term: String(keyword || '').trim() || undefined,
+      context,
+      search_term: keyword.trim() || undefined,
       silentErrors: true,
     });
-    const records = Array.isArray(listed?.records) ? listed.records : [];
-    return relationSearchRowsFromRecords(records, columns);
+    if (!Array.isArray(listed?.records)) throw new Error('关系搜索回执缺少记录列表');
+    return relationSearchRowsFromRecords(listed.records, columns);
   }
 
   function onRelationDialogDocumentKeydown(event: KeyboardEvent) {
@@ -435,8 +432,10 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       descriptor,
       labels,
       keyword: relationKeyword(fieldName),
-      columns: relationSearchColumnsFromContract(relationSearchDialogContract(resolvedDescriptor)),
+      columns: [],
       createMode: relationCreateMode(resolvedDescriptor),
+      readScope: () => relationSearchScope(fieldName),
+      readCreateMode: () => relationCreateMode(effectiveFieldDescriptor(fieldName)),
       loadColumns: () => loadRelationSearchColumns(fieldName),
       runSearch: runRelationSearch,
     });
@@ -460,15 +459,15 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
 
   async function createRelationFromSearchDialog() {
     await createRelationFromSearchDialogFromRuntime({
-      resolveDescriptor: (fieldName: string) => formFields()[fieldName],
+      resolveDescriptor: effectiveFieldDescriptor,
       resolveMode: relationCreateMode,
       selectOption: selectRelationSearchOption,
       quickCreate: (fieldName: string, descriptor: FieldDescriptor | undefined, label: string, ownsDialog: () => boolean) =>
         quickCreateRelation(fieldName, descriptor, label, { stayInDialog: true, ownsDialog }),
       readValidationErrors: () => validationErrors.value,
       clearValidationErrors: () => { validationErrors.value = []; },
-      openCreateForm: (fieldName: string, descriptor?: FieldDescriptor) =>
-        openRelationCreateForm(fieldName, descriptor, { restoreSearchOnCancel: true }),
+      openCreateForm: (fieldName: string, descriptor: FieldDescriptor | undefined, ownsSelection: () => boolean) =>
+        openRelationCreateForm(fieldName, descriptor, { restoreSearchOnCancel: true, ownsSelection }),
     });
   }
 
@@ -568,8 +567,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     mergedRelationDomain,
     queryRelationOptions,
     fetchRelationOptions,
-    loadRelationSearchColumns,
-    fetchRelationSearchRows,
     onRelationDialogDocumentKeydown,
     openRelationSearchDialog,
     runRelationSearch,

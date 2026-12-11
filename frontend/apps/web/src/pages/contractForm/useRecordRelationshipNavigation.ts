@@ -25,7 +25,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
   async function openRelationCreateForm(
     fieldName: string,
     descriptor?: FieldDescriptor,
-    options: { restoreSearchOnCancel?: boolean } = {},
+    options: { restoreSearchOnCancel?: boolean; ownsSelection?: () => boolean } = {},
   ) {
     const relation = String((descriptor as Record<string, unknown> | undefined)?.relation || '').trim();
     if (!relation) return;
@@ -67,6 +67,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
       render_profile: 'create',
     };
     if (mode === 'dialog') {
+      const ownsCreateResult = captureRelationRequest('relation-create-dialog');
       const nonce = window.crypto.randomUUID();
       const dialogRoute = router.resolve(buildPageRouteTarget(relationSceneKey, {
           ...nextQuery,
@@ -83,6 +84,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
         parentModel: model.value,
         relationModel: relation,
         restoreSearchOnCancel: Boolean(options.restoreSearchOnCancel),
+        ownsSelection: () => ownsCreateResult() && (options.ownsSelection?.() ?? true),
       });
       return;
     }

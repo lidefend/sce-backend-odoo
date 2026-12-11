@@ -229,6 +229,7 @@
     "frontend/apps/web/src/pages/KanbanPage.vue",
     "frontend/apps/web/src/pages/ListPage.vue",
     "frontend/apps/web/src/pages/contractForm/ContractReasonDialog.vue",
+    "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
     "frontend/apps/web/src/pages/contractForm/actionContract.ts",
     "frontend/apps/web/src/pages/contractForm/actionExecutionPlan.ts",
     "frontend/apps/web/src/pages/contractForm/canonicalNativeFormBridge.ts",
@@ -238,6 +239,7 @@
     "frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts",
     "frontend/apps/web/src/pages/contractForm/readonlyMainDataCoverage.ts",
     "frontend/apps/web/src/pages/contractForm/recordWriteProtocol.ts",
+    "frontend/apps/web/src/pages/contractForm/relationCreateDialogRuntime.ts",
     "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
     "frontend/apps/web/src/pages/contractForm/relationSelectionRuntime.ts",
     "frontend/apps/web/src/pages/contractForm/runtimeStateApplier.ts",
@@ -946,10 +948,23 @@
         "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
         "make/frontend.mk"
       ]
+    },
+    "relation-modal-scope": {
+      "target": "verify.frontend.professional_relation_lifecycle.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+        "frontend/apps/web/src",
+        "scripts/verify/frontend_professional_relation_lifecycle_guard.py",
+        "scripts/verify/test_frontend_professional_relation_lifecycle_guard.py",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Converge modal relation search ownership across dynamic dependency changes, including displayed options and confirmation. Track restricted-write projection omission semantics separately with the contract producer.",
+  "next_exact_step": "Trace search.filters, group_by and facets from the published relation search dialog contract into their intended modal surface. Restore only declared behaviour and record producer gaps separately.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

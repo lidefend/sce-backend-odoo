@@ -87,11 +87,13 @@ console.log('[professional_relation_lifecycle_model_test] PASS search-failure-or
 let completeColumns!: (columns: never[]) => void;
 let staleSearches = 0;
 const opening = runtime.openRelationSearch({ fieldName: 'old_id', descriptor: undefined, labels: {}, keyword: '', columns: [], createMode: 'none',
-  loadColumns: () => new Promise((resolve) => { completeColumns = resolve; }), runSearch: async () => { staleSearches += 1; },
+  loadColumns: () => new Promise((resolve) => { completeColumns = resolve; }),
+  runSearch: () => runtime.runRelationSearch({ fetchRows: async () => { staleSearches += 1; return []; }, sanitizeError }),
 });
 runtime.closeRelationSearchDialog();
 await runtime.openRelationSearch({ fieldName: 'new_id', descriptor: undefined, labels: {}, keyword: '', columns: [], createMode: 'none',
-  loadColumns: async () => [{ name: 'name', label: 'New name' }], runSearch: async () => {},
+  loadColumns: async () => [{ name: 'name', label: 'New name' }],
+  runSearch: () => runtime.runRelationSearch({ fetchRows: async () => [], sanitizeError }),
 });
 completeColumns([{ name: 'stale', label: 'Old name' }] as never[]);
 await opening;
@@ -236,6 +238,136 @@ function deferred<T>() {
   assert.equal(requests.length, 5);
   runtime.clearRelationRuntime();
   console.log('[professional_relation_lifecycle_model_test] PASS candidate-debounce-domain-and-completeness=5');
+}
+
+{
+  const runtime = useRelationRuntime();
+  const company = ref(11);
+  const canRead = ref(true);
+  const lines = [{ name: 'name', label: 'Supplier name' }, { name: 'vat', label: 'VAT' }];
+  let publishColumns = true;
+  let readFields = ['id', 'display_name', 'name', 'vat'];
+  let createMode: 'quick' | 'dialog' = 'quick';
+  const descriptor = () => ({
+    name: 'partner_id', type: 'many2one', relation: 'x.partner',
+    relationEntry: {
+      model: 'x.partner', can_read: canRead.value, can_create: true, create_mode: createMode,
+      action_id: 21, menu_id: 11, scene_key: 'entry.partner',
+      search_dialog: { columns: publishColumns ? lines : undefined, read_fields: readFields, order: 'name', limit: 9 },
+    },
+  });
+  const requests: Array<{ params: { domain: unknown[]; fields: string[]; search_term?: string };
+    complete: ReturnType<typeof deferred<{ records: Record<string, unknown>[] }>> }> = [];
+  const selected: number[] = [];
+  const dialogs: Array<{ ownsSelection: () => boolean }> = [];
+  const relationships = useRecordRelationships({
+    ...runtime, ...relationDescriptor, formData: {}, route: { query: {} },
+    recordId: ref(1), v2ContractStore: ref(null), nativeFormLayoutNodes: ref([]),
+    findNativeFieldNodeInTree: () => descriptor(), nativeNodeFieldDescriptorFromNode: (field: unknown) => field,
+    relationModelFromDescriptor: relationDescriptor.relationModel,
+    pickContractNavQuery, ApiError: Error, fieldModifierMap: ref({}), onchangeModifiersPatch: ref({}),
+    dynamicRelationDomainFromDescriptor: () => [['company_id', '=', company.value]],
+    runtimeRelationDomainFromModifiers: () => [],
+    openRelationSearchFromRuntime: runtime.openRelationSearch,
+    runRelationSearchFromRuntime: runtime.runRelationSearch,
+    selectRelationSearchOptionFromRuntime: runtime.selectRelationSearchOption,
+    confirmRelationSearchSelectionFromRuntime: runtime.confirmRelationSearchSelection,
+    createRelationFromSearchDialogFromRuntime: runtime.createRelationFromSearchDialog,
+    setMany2oneOption: (_field: string, option: { id: number }) => selected.push(option.id),
+    validationErrors: ref([]),
+    sanitizeUiErrorMessage: (message: string) => message,
+    model: ref('x.parent'),
+    relationUiLabel: (_field: unknown, key: string) => key,
+    openRelationCreateDialog: (dialog: (typeof dialogs)[number]) => dialogs.push(dialog),
+    router: { resolve: () => ({ href: '/p/entry.partner' }) },
+    listContractFormRecords: (params: (typeof requests)[number]['params']) => {
+      const complete = deferred<{ records: Record<string, unknown>[] }>();
+      requests.push({ params, complete });
+      return complete.promise;
+    },
+  } as never);
+
+  runtime.relationKeywords.partner_id = 'Alpha';
+  const stale = relationships.openRelationSearchDialog('partner_id');
+  await Promise.resolve();
+  assert.deepEqual(requests[0].params.domain, [['company_id', '=', 11]]);
+  assert.deepEqual(requests[0].params.fields, readFields);
+  assert.deepEqual(runtime.relationSearchDialog.columns, lines, 'preserve the published labels regardless of language');
+  company.value = 12;
+  requests[0].complete.resolve({ records: [{ id: 7, name: 'Alpha', vat: 'old' }] });
+  await stale;
+  assert.deepEqual(runtime.relationSearchDialog.rows, []);
+  assert.equal(runtime.relationSearchDialog.scopeChanged, true);
+
+  const current = relationships.runRelationSearch();
+  await Promise.resolve();
+  requests[1].complete.resolve({ records: [{ id: 8, name: 'Alpha', vat: 'new' }] });
+  await current;
+  const oldRow = runtime.relationSearchDialog.rows[0];
+  runtime.selectRelationSearchRow(oldRow);
+  assert.equal(runtime.relationSearchDialog.selectedId, 8);
+  company.value = 13;
+  relationships.confirmRelationSearchSelection(oldRow);
+  await relationships.createRelationFromSearchDialog();
+  assert.deepEqual(selected, []);
+  assert.deepEqual([runtime.relationSearchDialog.rows, runtime.relationSearchDialog.selectedId, runtime.relationSearchDialog.keyword],
+    [[], null, 'Alpha']);
+  assert.equal(requests.length, 2, 'changing dependencies does not silently repeat the search or start creation');
+
+  const latest = relationships.runRelationSearch();
+  await Promise.resolve();
+  requests[2].complete.resolve({ records: [{ id: 9, name: 'Alpha' }] });
+  await latest;
+  relationships.confirmRelationSearchSelection(runtime.relationSearchDialog.rows[0]);
+  assert.deepEqual(selected, [9]);
+
+  const revoked = relationships.openRelationSearchDialog('partner_id');
+  await Promise.resolve();
+  canRead.value = false;
+  requests[3].complete.resolve({ records: [{ id: 10, name: 'Alpha' }] });
+  await revoked;
+  runtime.restoreRelationSearchDialog();
+  assert.equal(runtime.relationSearchDialog.open, false);
+  assert.deepEqual(runtime.relationSearchDialog.rows, []);
+  assert.deepEqual(selected, [9]);
+
+  canRead.value = true;
+  createMode = 'dialog';
+  const beforeWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { location: { origin: 'https://app.test' }, crypto: { randomUUID: () => 'relation-nonce' } },
+  });
+  try {
+    const parent = relationships.openRelationSearchDialog('partner_id');
+    await Promise.resolve();
+    requests[4].complete.resolve({ records: [] });
+    await parent;
+    await relationships.createRelationFromSearchDialog();
+    assert.equal(dialogs.length, 1);
+    assert.equal(dialogs[0].ownsSelection(), true);
+    assert.equal(runtime.relationSearchDialog.open, false);
+    company.value = 14;
+    assert.equal(dialogs[0].ownsSelection(), false);
+    runtime.restoreRelationSearchDialog();
+    assert.equal(runtime.relationSearchDialog.open, true);
+    assert.equal(runtime.relationSearchDialog.scopeChanged, true);
+  } finally {
+    if (beforeWindow) Object.defineProperty(globalThis, 'window', beforeWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+    runtime.closeRelationSearchDialog();
+  }
+  publishColumns = false;
+  await relationships.openRelationSearchDialog('partner_id');
+  assert.match(runtime.relationSearchDialog.error, /缺少已声明的列/);
+  assert.equal(requests.length, 5, 'a broken column declaration never starts a list request');
+  publishColumns = true;
+  readFields = ['id', 'display_name', 'name'];
+  await relationships.openRelationSearchDialog('partner_id');
+  assert.match(runtime.relationSearchDialog.error, /读取字段未覆盖/);
+  assert.equal(requests.length, 5, 'no request may synthesize an undeclared read field');
+  runtime.closeRelationSearchDialog();
+  console.log('[professional_relation_lifecycle_model_test] PASS modal-candidate-scope=7');
 }
 
 type Option = { id: number; label: string };

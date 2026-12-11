@@ -119,7 +119,7 @@ assert.equal(formStructureFieldSemanticOrder({
 relationRuntime.relationSearchDialog.open = true;
 relationRuntime.relationSearchDialog.fieldName = 'project_id';
 relationRuntime.relationSearchDialog.keyword = '唯一项目';
-relationRuntime.relationSearchDialog.options = [{ id: 41, label: '唯一项目' }];
+relationRuntime.relationSearchDialog.rows = [{ id: 41, label: '唯一项目', values: {} }];
 let selectedExactRelationId = 0;
 await relationRuntime.createRelationFromSearchDialog({
   resolveDescriptor: () => ({ type: 'many2one', relation: 'project.project' } as never),
@@ -134,7 +134,7 @@ assert.equal(selectedExactRelationId, 41, 'an exact governed option must be sele
 
 relationRuntime.relationSearchDialog.open = true;
 relationRuntime.relationSearchDialog.keyword = '新项目';
-relationRuntime.relationSearchDialog.options = [];
+relationRuntime.relationSearchDialog.rows = [];
 let openedCreateField = '';
 let openedCreateModel = '';
 await relationRuntime.createRelationFromSearchDialog({

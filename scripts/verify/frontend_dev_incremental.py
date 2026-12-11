@@ -532,6 +532,8 @@ RULES = (
     ), ("verify.frontend.contract_v2_occurrence_authority.unit",)),
     Rule((
         "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "frontend/apps/web/src/pages/contractForm/relationCreateDialogRuntime.ts",
         "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",

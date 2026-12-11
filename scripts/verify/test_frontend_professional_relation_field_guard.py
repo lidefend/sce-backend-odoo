@@ -268,8 +268,8 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordRelationships.ts"):
                 return value.replace(
-                    "if (entry?.canRead !== true) return [];",
-                    "if (entry && entry.canRead === false) return [];",
+                    "if (!model || entry?.canRead !== true) return null;",
+                    "if (!model || (entry && entry.canRead === false)) return null;",
                 )
             return value
 

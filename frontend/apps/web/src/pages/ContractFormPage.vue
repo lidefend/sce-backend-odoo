@@ -898,7 +898,7 @@ function settleActiveRelationCreateDialog(
   return settleRelationCreateDialog({
     dialog: relationCreateDialog,
     kind,
-    restoreSearch: () => { relationSearchDialog.open = true; },
+    restoreSearch: restoreRelationSearchDialog,
     closeSearch: closeRelationSearchDialog,
     onCreated,
   });
@@ -932,6 +932,7 @@ const {
   upsertRelationOption,
   mergeRelationOptions,
   closeRelationSearchDialog,
+  restoreRelationSearchDialog,
   setRelationSearchKeyword,
   selectRelationSearchRow,
   openRelationSearch: openRelationSearchFromRuntime,
@@ -1919,7 +1920,7 @@ const {
   prepareVisibleOne2manyHydration, hydrateVisibleOne2manyRows, isOne2manyHydrating, one2manyRowErrors, one2manyCellError, one2manyColumnQueryScope, queryOne2manyColumnOptions, setRelationKeyword, filteredRelationOptions, relationModel,
   formUiLabels, formUiLabel, dynamicDomainFromDescriptor, resolveDynamicDomainDependencyValue, clearDynamicRelationDependents,
   relationDomain, runtimeRelationDomain, mergedRelationDomain, queryRelationOptions, fetchRelationOptions,
-  loadRelationSearchColumns, fetchRelationSearchRows, onRelationDialogDocumentKeydown, openRelationSearchDialog, runRelationSearch,
+  onRelationDialogDocumentKeydown, openRelationSearchDialog, runRelationSearch,
   confirmRelationSearchSelection, selectRelationSearchOption, createRelationFromSearchDialog,
   ensureRelationFieldDescriptors, openRelationCreateForm, currentRelationRecordId, canOpenRelationRecord, canOpenRelationRecordForm, openRelationRecord, openRelationRecordForm,
   quickCreateRelation,
@@ -1934,7 +1935,7 @@ const {
   formData, formUiLabelFromLabels, formUiLabelsFromFormView,
   invalidatedRelationKeywords,
   isWritableFieldVisible: (...args: [string]) => isWritableFieldVisible(...args),
-  listContractFormRecords, loadModelContractV2,
+  listContractFormRecords,
   menuId, mergeHydratedOne2manyRecords, mergeRelationDomains,
   mergeRelationOptions, model, nativeFieldSubviewFromTree,
   nativeFormLayoutNodes: computed(() => nativeFormLayoutNodes.value), nativeNodeFieldDescriptorFromNode, normalizeFieldValue: (...args: [string, unknown]) => normalizeFieldValue(...args),
@@ -1963,8 +1964,10 @@ const {
 async function completeRelationCreateDialog(result: RelationCreatedDialogResult) {
   const owner = relationCreateFeedbackOwner;
   relationCreateFeedbackOwner = undefined;
+  const canBackfill = relationCreateDialog.ownsSelection?.() ?? true;
   const completed = settleActiveRelationCreateDialog('created', () => {
-    setMany2oneOption(result.fieldName, { id: result.id, label: result.label });
+    if (canBackfill) setMany2oneOption(result.fieldName, { id: result.id, label: result.label });
+    else if (owner?.owns()) validationErrors.value = ['关联条件已变化，已创建的记录未自动填入。'];
   });
   if (completed && result.notification) await owner?.publishNotification(result.notification);
 }

@@ -20,7 +20,7 @@
           :loading="dialog.loading"
           :aria-label="dialog.labels.search_placeholder || '输入名称搜索'"
           @update:model-value="$emit('keyword-change', String($event))"
-          @keydown.enter.prevent="$emit('search')"
+          @keydown.enter.prevent="!dialog.loading && $emit('search')"
         />
         <ScButton :disabled="dialog.loading" @click="$emit('search')">
           {{ dialog.labels.search || '搜索' }}
@@ -87,7 +87,7 @@
           <ScButton
             v-if="dialog.createMode !== 'none'"
             variant="secondary"
-            :disabled="busy || dialog.loading"
+            :disabled="busy || dialog.loading || dialog.scopeChanged"
             @click="$emit('create')"
           >
             {{ dialog.labels.create || '新建' }}
@@ -118,7 +118,7 @@ import ScEmptyState from '../../components/design-system/ScEmptyState.vue';
 import ScInput from '../../components/design-system/ScInput.vue';
 import ScLoading from '../../components/design-system/ScLoading.vue';
 import ScRadio from '../../components/design-system/ScRadio.vue';
-import type { RelationOption, RelationSearchColumn, RelationSearchRow, RelationUiLabels } from './types';
+import type { RelationSearchColumn, RelationSearchRow, RelationUiLabels } from './types';
 
 export type RelationSearchDialogState = {
   open: boolean;
@@ -127,7 +127,7 @@ export type RelationSearchDialogState = {
   keyword: string;
   loading: boolean;
   error: string;
-  options: RelationOption[];
+  scopeChanged: boolean;
   rows: RelationSearchRow[];
   columns: RelationSearchColumn[];
   selectedId: number | null;

@@ -172,13 +172,14 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     if "entry?.canCreate !== true || !inline.enabled || !inline.createOnNoMatch" not in relationship_navigation:
         failures.append("many2one quick-create handler does not fail closed")
     for marker in (
-        "if (relationEntry(descriptor)?.canRead !== true) return [];",
-        "if (entry?.canRead !== true) return [];",
+        "const source = relationSearchSource(name);",
+        "if (!source) return [];",
         "if (relationEntry(resolvedDescriptor)?.canRead !== true) return;",
     ):
         if marker not in relationships:
             failures.append(f"relation search read authority is incomplete: {marker}")
-    if "if (entry && entry.canRead === false)" in relationships:
+    modal_source = relationships.partition("function relationSearchSource(")[2].partition("function relationSearchScope(")[0]
+    if "if (!model || entry?.canRead !== true) return null;" not in modal_source:
         failures.append("relation search rows retain fail-open read authority")
     for marker in (
         "const setRelationIds=(name:string,ids:number[])=>{if(!isFieldWritable(name))return;",
