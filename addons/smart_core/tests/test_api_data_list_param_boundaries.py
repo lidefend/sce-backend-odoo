@@ -552,6 +552,95 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
                 self.assertEqual(result["error"]["code"], 400)
                 self.assertEqual(result["error"]["message"], "ids 无效")
 
+    def _versioned_read_fixture(self):
+        model = MagicMock(_auto=True, _log_access=True, _fields={"write_date": object()})
+        model.with_context.return_value = model
+        records = model.browse.return_value.exists.return_value
+        records.env = model.env
+        record = Mock(id=1)
+        records.__iter__.side_effect = lambda: iter([record])
+        handler = self.module.ApiDataHandler(env={"x.model": model})
+        handler._ensure_records_in_record_scope = Mock(return_value=None)
+        handler._apply_record_scope = Mock(return_value=([], {"project_id": 4}))
+        handler._filter_readable_fields = Mock(return_value=["id", "amount"])
+        handler._normalize_display_rows = Mock(side_effect=lambda model, rows: rows)
+        return handler, records
+
+    def test_versioned_read_returns_data_and_token_from_the_same_revision(self):
+        handler, records = self._versioned_read_fixture()
+        records.read.return_value = [{"id": 1, "amount": 100}]
+        with patch.object(self.module, "read_row_version", return_value="row:old") as version:
+            data, _ = handler._op_read("x.model", {"ids": [1], "fields": ["amount", self.module.TOKEN_FIELD]}, {}, False)
+
+        self.assertEqual(data["records"], [{"id": 1, "amount": 100, self.module.TOKEN_FIELD: "row:old"}])
+        self.assertEqual(version.call_count, 2)
+        records.env.invalidate_all.assert_called_once_with()
+        records.check_access_rule.assert_called_once_with("read")
+
+    def test_versioned_read_discards_old_data_when_revision_changes_after_read(self):
+        handler, records = self._versioned_read_fixture()
+        amount = 100
+
+        def read(_fields):
+            nonlocal amount
+            row = {"id": 1, "amount": amount}
+            amount = 200  # A concurrent commit after the row values were read.
+            return [row]
+
+        records.read.side_effect = read
+        with patch.object(self.module, "read_row_version", side_effect=lambda *_: f"row:{amount}"):
+            data, _ = handler._op_read("x.model", {"ids": [1], "fields": ["amount", self.module.TOKEN_FIELD]}, {}, False)
+
+        self.assertEqual(data["records"], [{"id": 1, "amount": 200, self.module.TOKEN_FIELD: "row:200"}])
+        self.assertEqual(records.read.call_count, 2)
+        self.assertEqual(handler._ensure_records_in_record_scope.call_count, 4)
+        self.assertEqual(records.env.invalidate_all.call_count, 3)
+
+    def test_versioned_read_returns_conflict_if_both_reads_change_revision(self):
+        handler, records = self._versioned_read_fixture()
+        records.read.side_effect = ([{"id": 1, "amount": 100}], [{"id": 1, "amount": 200}])
+        with patch.object(self.module, "read_row_version", side_effect=["row:1", "row:2", "row:2", "row:3"]):
+            result = handler._op_read("x.model", {"ids": [1], "fields": ["amount", self.module.TOKEN_FIELD]}, {}, False)
+
+        self.assertEqual(result["error"]["code"], 409)
+        self.assertEqual(result["error"]["reason_code"], "RECORD_VERSION_CONFLICT")
+        self.assertNotIn("data", result)
+        self.assertEqual(records.read.call_count, 2)
+
+    def test_versioned_read_never_issues_token_on_native_denial(self):
+        handler, records = self._versioned_read_fixture()
+        records.check_access_rule.side_effect = self.module.AccessError("denied")
+        with patch.object(self.module, "read_row_version") as version:
+            result = handler._op_read("x.model", {"ids": [1], "fields": ["amount", self.module.TOKEN_FIELD]}, {}, False)
+
+        self.assertEqual(result["error"]["code"], 403)
+        self.assertNotIn("data", result)
+        records.read.assert_not_called()
+        version.assert_not_called()
+
+    def test_versioned_read_rechecks_scope_inside_revision_window(self):
+        handler, records = self._versioned_read_fixture()
+        denied = handler._record_scope_denied("范围变化", {})
+        handler._ensure_records_in_record_scope.side_effect = [None, denied]
+        with patch.object(self.module, "read_row_version", return_value="row:new") as version:
+            result = handler._op_read("x.model", {"ids": [1], "fields": ["amount", self.module.TOKEN_FIELD]}, {}, False)
+
+        self.assertEqual(result, denied)
+        records.read.assert_not_called()
+        version.assert_called_once()
+
+    def test_versioned_read_rechecks_scope_before_retry(self):
+        handler, records = self._versioned_read_fixture()
+        denied = handler._record_scope_denied("范围变化", {})
+        handler._ensure_records_in_record_scope.side_effect = [None, None, denied]
+        records.read.return_value = [{"id": 1, "amount": 100}]
+        with patch.object(self.module, "read_row_version", side_effect=["row:old", "row:new"]) as version:
+            result = handler._op_read("x.model", {"ids": [1], "fields": ["amount", self.module.TOKEN_FIELD]}, {}, False)
+
+        self.assertEqual(result, denied)
+        records.read.assert_called_once()
+        self.assertEqual(version.call_count, 2)
+
     def test_write_rejects_invalid_ids(self):
         result = self.handler._op_write("x.model", {"ids": [1, "bad"], "vals": {"name": "A"}}, {}, False)
 

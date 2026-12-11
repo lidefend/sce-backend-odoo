@@ -791,7 +791,7 @@ consumer、正反例测试和运行态证据；未接线策略不得由页面自
 | `create` | `model/vals/context` | `{id}` |
 | 版本化 `write` | `model/ids/vals/context/if_match/return_fields` | `{ids, record_version, record_status, record?}` |
 
-编辑契约发布 `runtimeContract.recordVersionPolicy.strategy = row_version_if_match` 时，从同一模型、记录和业务范围的 `api.data/read` 请求声明的 `token_field`，然后原样传给 `request_param`。版本绑定当前用户、有效公司及业务范围。版本化写入仅接受一个记录 ID，缺少令牌、传入旧时间戳或缺少投影字段返回 400。版本过期、跨范围复用或发生并发写入返回 409 和 `RECORD_VERSION_CONFLICT`。版本比较与原生写入在同一事务内完成。
+编辑契约发布 `runtimeContract.recordVersionPolicy.strategy = row_version_if_match` 时，从同一模型、记录和业务范围的 `api.data/read` 请求声明的 `token_field`，然后原样传给 `request_param`。版本绑定当前用户、有效公司及业务范围。 读取前后版本一致时才返回记录字段和令牌。读取中版本变化后服务端重读一次，仍无法取得一致结果时返回 409 和 `RECORD_VERSION_CONFLICT`。版本化写入仅接受一个记录 ID，缺少令牌、传入旧时间戳或缺少投影字段返回 400。版本过期、跨范围复用或发生并发写入返回 409 和 `RECORD_VERSION_CONFLICT`。版本比较与原生写入在同一事务内完成。
 
 `receipt.fields_param` 必须提交非空的字段名列表。写入事务内按可读字段回读，包含计算字段和 x2many 的当前记录 ID（含本次分配的子行 ID）。`record_status = available` 时返回 `record`。写后记录离开当前范围或读取权限时，`record_status = unavailable` 表示写入完成、投影不可用。两种成功回执均返回新 `record_version`。
 

@@ -2332,23 +2332,22 @@ class ApiDataHandler(BaseIntentHandler):
             env_model = env_model.sudo()
 
         fields_safe = self._filter_readable_fields(env_model, fields)
-        scoped_error = self._ensure_records_in_record_scope(env_model, ids, p, ctx)
-        if scoped_error:
-            return scoped_error
-        recs = env_model.browse(ids).exists()
-        include_version = TOKEN_FIELD in fields and supports_record_version(env_model)
-        try:
-            rows = recs.read(fields_safe or ["id", "name"])
-        except AccessError as ae:
-            _logger.warning("read() AccessError on %s(read), fallback. err=%s", model, ae)
-            rows = recs.read(["id", "name", "display_name"] if "display_name" in env_model._fields else ["id", "name"])
+        if TOKEN_FIELD in fields and supports_record_version(env_model):
+            rows, project_scope_meta, error = self._read_versioned_rows(env_model, ids, fields_safe, p, ctx)
+            if error:
+                return error
+        else:
+            scoped_error = self._ensure_records_in_record_scope(env_model, ids, p, ctx)
+            if scoped_error:
+                return scoped_error
+            recs = env_model.browse(ids).exists()
+            try:
+                rows = recs.read(fields_safe or ["id", "name"])
+            except AccessError as ae:
+                _logger.warning("read() AccessError on %s(read), fallback. err=%s", model, ae)
+                rows = recs.read(["id", "name", "display_name"] if "display_name" in env_model._fields else ["id", "name"])
+            _, project_scope_meta = self._apply_record_scope(env_model, [], p, ctx)
         rows = self._normalize_display_rows(env_model, rows)
-        _, project_scope_meta = self._apply_record_scope(env_model, [], p, ctx)
-        if include_version:
-            for row in rows:
-                version = read_row_version(env_model.browse(row["id"]), project_scope_meta)
-                if version:
-                    row[TOKEN_FIELD] = version
 
         data = {"records": rows}
         meta = {
@@ -2361,6 +2360,42 @@ class ApiDataHandler(BaseIntentHandler):
             "record_scope": project_scope_meta,
         }
         return data, meta
+
+    def _read_versioned_rows(self, env_model, ids, fields, params, context):
+        for attempt in range(2):
+            if attempt:
+                env_model.env.invalidate_all()
+            try:
+                scoped_error = self._ensure_records_in_record_scope(env_model, ids, params, context)
+                if scoped_error:
+                    return [], {}, scoped_error
+                _, scope = self._apply_record_scope(env_model, [], params, context)
+                recs = env_model.browse(ids).exists()
+                if not recs:
+                    if attempt:
+                        break
+                    return [], scope, None
+                recs.check_access_rights("read")
+                recs.check_access_rule("read")
+                before = {record.id: read_row_version(record, scope) for record in recs}
+                # Authorization and earlier work in this request may have cached
+                # values from before the revision capture, including dependencies.
+                recs.env.invalidate_all()
+                scoped_error = self._ensure_records_in_record_scope(env_model, ids, params, context)
+                if scoped_error:
+                    return [], {}, scoped_error
+                rows = recs.read(fields)
+                after = {record.id: read_row_version(record, scope) for record in recs}
+            except AccessError:
+                return [], {}, self._err(403, "无权读取当前记录", reason_code=REASON_PERMISSION_DENIED)
+            except MissingError:
+                continue
+            if before != after or not all(before.values()) or {row["id"] for row in rows} != before.keys():
+                continue
+            for row in rows:
+                row[TOKEN_FIELD] = before[row["id"]]
+            return rows, scope, None
+        return [], {}, self._record_version_conflict()
 
     def _op_default_get(self, model: str, p: Dict[str, Any], ctx: Dict[str, Any], sudo: bool):
         fields, fields_error = self._read_fields_param(p, ["id", "name"])
