@@ -121,8 +121,8 @@
       "consumedBy": "frontend/apps/web/src/app/runtime/recordEntryContract.ts",
       "consumedSymbol": "raiseRecordEntryGap",
       "onMissing": "stop",
-      "stopSymbol": "ContractGapError",
-      "stopDetail": "入口意图非法即停机；写语义意图（open/handling/explicit_edit）缺 model_write_authority 声明即停机；显式 false 才表达只读，缺失不能由前端降级为只读。",
+      "stopSymbol": "contractGapError",
+      "stopDetail": "入口意图非法即停机；写语义意图（open/handling/explicit_edit）缺 model_write_authority 声明即停机；明确只读意图或显式拒绝写入走只读；需要写权限的意图缺少声明时停止。",
       "regressionGuard": "verify.frontend.collection_view_semantics.unit",
       "behaviourTest": "frontend/apps/web/scripts/record_entry_contract_test.ts"
     },

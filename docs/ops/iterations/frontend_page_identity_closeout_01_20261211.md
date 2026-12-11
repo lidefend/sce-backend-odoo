@@ -1029,3 +1029,5 @@ H5 Chromium 使用精确主线的实际原生记录入口装配和移动紧凑�
 另登记 P0 生产端缺口。实际原生列表装配包含 `action.check_0` 至 `action.check_4`，其后有 `action.open_form`。当前紧凑投影按动作列表前四项截取，丢失唯一的正式行打开入口。移动端继续呈现列表并提示当前未提供打开记录的操作。生产端需在保留移动预算的同时，为可用行打开声明保留交付位置，并保持明确禁用或关闭的列表无行打开入口。证据为 `.runtime/closeout-dec12-mobile-row-producer.json` 的 `full_rows`、`trimmed_rows` 和 `ordered_actions`。
 
 Web 的 `type=scene` 入口原先在读取正式记录载体前提前返回，带已解析 Scene 仍可绕过缺授权和未知意图的检查。直接 Scene 和其他入口载体统一经过现有的正式记录解码，使用共用读写意图规则。记录编号和只读视图以正式记录入口为准，覆盖残留的页面查询。Web 回归覆盖已声明的只读记录以及缺失或未知意图。
+
+首次完整验收在 `verify.frontend.contract_basis.unit` 失败，对应已有 `PIT-088`。记录入口的停机函数已统一，台账仍匹配旧注释中的错误类型名。台账现指向实际调用的 `contractGapError`，行为回归继续验证缺少权限声明时抛出契约错误。
