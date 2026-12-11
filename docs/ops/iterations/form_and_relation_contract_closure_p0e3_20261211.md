@@ -16,3 +16,9 @@ The final form occurrence publishes `fieldInfo.relationQuickCreate`. It supplies
 The default policy prefers one exact literal match and otherwise accepts one literal containing match. The contract tax model retains its percentage normalization and matches the exact rate within the creation company. Ambiguous or unreadable matches return the same conflict without a record identity. A successful result identifies an authorized record and whether it matched or was created.
 
 A unique target-model fence row is updated inside the same savepoint as matching and creation. PostgreSQL rejects a stale repeatable-read snapshot, and the operation returns a retryable conflict. The fence covers concurrent requests through this operation, including different keywords with overlapping matches. A created record that fails final scope or read authorization rolls back with the fence.
+
+## PR #1221 review follow-up
+
+The assembler fingerprint now includes the P1 relation entry policy that supplies the tax quick-create defaults and domain. The sole installed product fact test uses the published daily-contract menu and verifies the native tax field locator, final matching strategy, source identity and creation company. It calls the installed API handler to verify that equivalent percentage inputs create and reuse one rate inside the isolated test transaction.
+
+The initial probe exposed the missing scene identity on the native menu reload and the use of a synthetic draft ID in the nested ACL request. The runtime reload uses the existing scene resolver and submits the create render profile without a persisted record ID. The failure and recovery apply PIT-017 and PIT-028. Real PostgreSQL two-session acceptance remains a separate pre-enable check.

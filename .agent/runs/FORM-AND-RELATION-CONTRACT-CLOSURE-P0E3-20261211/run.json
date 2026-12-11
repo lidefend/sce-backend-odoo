@@ -21,7 +21,8 @@
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "addons/smart_construction_core/models/support/account_tax_contract_rate.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
   ],
   "environment": {
     "kind": "offline",
@@ -100,7 +101,8 @@
         "docs/engineering_convergence/complexity_budget_report.md",
         "docs/engineering_convergence/split_plan_queue.md",
         "addons/smart_construction_core/models/support/account_tax_contract_rate.py",
-        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_core/core_extension_relation_entry_policy.py"
       ]
     },
     "api": {
@@ -119,7 +121,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish and enforce scoped, atomic relation quick creation for authorized form field occurrences.",
+  "next_exact_step": "Verify the installed contract tax occurrence and its API projection, then update PR #1221 for independent review.",
   "id": "FORM-AND-RELATION-CONTRACT-CLOSURE-P0E3-20261211",
   "branch": "fix/form-relation-contract-p0e3-20261211",
   "status": "active",

@@ -92,15 +92,20 @@ def _load_occurrence(handler, model, source, context):
         raise AccessError("RELATION_QUICK_CREATE_DENIED")
     parent.check_field_access_rights(operation, [name])
     params = {
-        "model": parent_model, "record_id": record_id or "new",
+        "model": parent_model,
         "view_type": "form", "render_profile": "edit" if record_id else "create",
         "delivery_profile": "full", "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
         "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
     }
+    if record_id:
+        params["record_id"] = record_id
     if kind == "scene":
         params.update(source_type="scene_contract", scene_key=scene)
     else:
-        params.update(op="model", action_id=action_id, menu_id=menu_id)
+        from ..handlers.ui_contract_v2_authority import native_relation_scene_key
+
+        params.update(op="model", action_id=action_id, menu_id=menu_id,
+                      scene_key=native_relation_scene_key(handler.env, action_id, menu_id))
     result = handler.execute_intent("ui.contract.v2", payload={"params": params}, context=context)
     envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
     if isinstance(envelope, dict) and envelope.get("ok") is True:

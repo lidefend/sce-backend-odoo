@@ -1695,11 +1695,17 @@ class TestRelationQuickCreate(unittest.TestCase):
         self.params["source"] = {**self.source, "occurrence_key": "unpublished"}
         parent = self.handler.env["x.parent"].with_context.return_value.browse.return_value.exists.return_value
         parent.id = 7
+        _install_module(
+            "odoo.addons.smart_core.handlers.ui_contract_v2_authority",
+            native_relation_scene_key=lambda *args: "entry.test.menu",
+        )
         self.handler.execute_intent = Mock(return_value={"ok": True, "data": {}})
         result = self.handler.handle(**self.params)
         self.assertEqual(result["error"]["reason_code"], "RELATION_QUICK_CREATE_DENIED")
         self.assertEqual(self.events, ["begin", "rollback"])
         self.target.sudo.assert_not_called()
+        params = self.handler.execute_intent.call_args.kwargs["payload"]["params"]
+        self.assertEqual(params["scene_key"], "entry.test.menu")
 
     def test_draft_dependent_default_is_explicitly_rejected(self):
         parent = MagicMock()
