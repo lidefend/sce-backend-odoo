@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { applyMemberValue, memberWriteCommands, toggleMemberSelection } from '../src/pages/contract/many2manyMembers';
 import {
-  applyMemberValue, hasMemberCandidateAuthority, memberCandidateParams, memberWriteCommands,
-  readMemberCandidatePage, toggleMemberSelection, type MemberCandidateField,
-} from '../src/pages/contract/many2manyMembers';
+  hasRelationCandidateAuthority, relationCandidateParams, readRelationCandidatePage, type RelationCandidateField,
+} from '../src/pages/contract/relationCandidates';
 import { createRelationRequestOwner } from '../src/pages/contract/relationRowPatch';
 import { buildMobilePersistence, captureRecordPersistence } from '../src/pages/contract/recordPersistence';
 
-function candidateField(): MemberCandidateField {
+function candidateField(): RelationCandidateField {
   return {
     fieldCode: 'member_ids', relationModel: 'res.users',
     relationEntry: {
@@ -36,14 +36,14 @@ const policy = { recordVersionPolicy: {
 } };
 
 test('queries only the field-owned model with its domain, ordering and parent read scope', () => {
-  const params = memberCandidateParams(candidateField(), scope, () => undefined, '', 0);
+  const params = relationCandidateParams(candidateField(), scope, () => undefined, '', 0);
   assert.deepEqual(params, {
     op: 'list', model: 'res.users', fields: ['id', 'display_name', 'name'],
     domain: [['active', '=', true], ['share', '=', false], ['id', 'in', [1, 2, 3]]],
     order: 'name asc', limit: 2, offset: 0, current_project_id: 42,
     context: { allowed_company_ids: [10], lang: 'zh_CN', display_email: false },
   });
-  const search = memberCandidateParams(candidateField(), scope, () => undefined, '成员', 2);
+  const search = relationCandidateParams(candidateField(), scope, () => undefined, '成员', 2);
   assert.equal(search.limit, 1);
   assert.equal(search.search_term, '成员');
   assert.equal(search.offset, 2);
@@ -57,17 +57,17 @@ test('refuses denied or mismatched relation metadata and scope changes', () => {
     { model: 'res.partner' }, { options_limit: '2' }, { switch_context: { enabled: true } },
   ]) {
     const invalid = { ...field, relationEntry: { ...field.relationEntry, ...mismatch } };
-    assert.equal(hasMemberCandidateAuthority(invalid), false);
-    assert.throws(() => memberCandidateParams(invalid, scope, () => undefined, '', 0), /候选契约/);
+    assert.equal(hasRelationCandidateAuthority(invalid), false);
+    assert.throws(() => relationCandidateParams(invalid, scope, () => undefined, '', 0), /候选契约/);
   }
   for (const relationContext of [
     { allowed_company_ids: [11] }, { current_project_id: 43 }, { company_id: 11 },
     "{'active_id': id}",
   ]) {
-    assert.throws(() => memberCandidateParams({ ...field, relationContext }, scope, () => undefined, '', 0), /上下文/);
+    assert.throws(() => relationCandidateParams({ ...field, relationContext }, scope, () => undefined, '', 0), /上下文/);
   }
   const noSearch = { ...field, relationEntry: { ...field.relationEntry, options_search_limit: undefined } };
-  assert.throws(() => memberCandidateParams(noSearch, scope, () => undefined, '成员', 0), /分页声明/);
+  assert.throws(() => relationCandidateParams(noSearch, scope, () => undefined, '成员', 0), /分页声明/);
 });
 
 test('evaluates only the declared domain expression and refuses unresolved dependencies', () => {
@@ -79,21 +79,21 @@ test('evaluates only the declared domain expression and refuses unresolved depen
       literal('company_id'), literal('='), { kind: 'field', name: 'company_id' },
     ] }] },
   } };
-  assert.deepEqual(memberCandidateParams(field, scope, () => 10, '', 0).domain[1], ['company_id', '=', 10]);
-  assert.throws(() => memberCandidateParams(field, scope, () => undefined, '', 0), /筛选声明不可求值/);
-  assert.throws(() => memberCandidateParams({ ...field, domainExpression: undefined }, scope, () => 10, '', 0), /条件声明/);
-  assert.throws(() => memberCandidateParams({ ...field, runtimeDomain: "[('id','in', missing)]" }, scope, () => 10, '', 0), /条件声明/);
+  assert.deepEqual(relationCandidateParams(field, scope, () => 10, '', 0).domain[1], ['company_id', '=', 10]);
+  assert.throws(() => relationCandidateParams(field, scope, () => undefined, '', 0), /筛选声明不可求值/);
+  assert.throws(() => relationCandidateParams({ ...field, domainExpression: undefined }, scope, () => 10, '', 0), /条件声明/);
+  assert.throws(() => relationCandidateParams({ ...field, runtimeDomain: "[('id','in', missing)]" }, scope, () => 10, '', 0), /条件声明/);
 });
 
 test('reads bounded candidate windows and refuses malformed rows or offsets atomically', () => {
   const records = [{ id: 2, name: '乙' }, { id: 3, display_name: '丙' }];
-  assert.deepEqual(readMemberCandidatePage({ records, next_offset: 2 }, 'name', 0, 2), {
+  assert.deepEqual(readRelationCandidatePage({ records, next_offset: 2 }, 'name', 0, 2), {
     options: [{ id: 2, label: '乙' }, { id: 3, label: '丙' }], next: 2,
   });
-  assert.deepEqual(readMemberCandidatePage({ records: [], next_offset: 2 }, 'name', 2, 2), { options: [], next: null });
-  assert.throws(() => readMemberCandidatePage({ records, next_offset: 1 }, 'name', 0, 2), /游标/);
-  assert.throws(() => readMemberCandidatePage({ records: [records[0], records[0]], next_offset: 2 }, 'name', 0, 2), /身份或显示名称/);
-  assert.throws(() => readMemberCandidatePage({ records: [{ id: 3 }], next_offset: 1 }, 'name', 0, 2), /身份或显示名称/);
+  assert.deepEqual(readRelationCandidatePage({ records: [], next_offset: 2 }, 'name', 2, 2), { options: [], next: null });
+  assert.throws(() => readRelationCandidatePage({ records, next_offset: 1 }, 'name', 0, 2), /游标/);
+  assert.throws(() => readRelationCandidatePage({ records: [records[0], records[0]], next_offset: 2 }, 'name', 0, 2), /身份或显示名称/);
+  assert.throws(() => readRelationCandidatePage({ records: [{ id: 3 }], next_offset: 1 }, 'name', 0, 2), /身份或显示名称/);
 });
 
 test('search and paging never supply membership authority for records outside the visible candidate window', () => {

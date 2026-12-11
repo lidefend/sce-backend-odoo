@@ -28,6 +28,7 @@
     "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
     "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
+    "frontend/apps/mobile/scripts/many2one_candidates_test.ts",
     "frontend/apps/mobile/scripts/many2many_members_test.ts",
     "frontend/apps/mobile/scripts/primary_record_source_test.ts",
     "frontend/apps/mobile/scripts/record_persistence_test.ts",
@@ -41,6 +42,7 @@
     "frontend/apps/mobile/src/pages/contract/index.vue",
     "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
     "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
+    "frontend/apps/mobile/src/pages/contract/relationCandidates.ts",
     "frontend/apps/mobile/src/pages/contract/relationPersistence.ts",
     "frontend/apps/mobile/src/pages/contract/relationNativeCommands.ts",
     "frontend/apps/mobile/src/pages/contract/relationChildInteraction.ts",
@@ -1172,6 +1174,23 @@
         "frontend/apps/mobile/scripts/many2many_members_test.ts",
         "frontend/apps/mobile/src/pages/contract/index.vue",
         "frontend/apps/mobile/src/pages/contract/many2manyMembers.ts",
+        "frontend/apps/mobile/src/pages/contract/relationCandidates.ts",
+        "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
+        "frontend/apps/mobile/src/pages/contract/relationRowPatch.ts",
+        "frontend/packages/schema/src/nativeRelationDomain.ts",
+        "frontend/packages/schema/src/recordWriteWire.ts",
+        "scripts/verify/unified_page_contract_v2_intent_guard.py",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
+    },
+    "mobile-many2one-candidates": {
+      "target": "verify.frontend.mobile_many2one_candidates.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/mobile/scripts/many2one_candidates_test.ts",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/relationCandidates.ts",
         "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
         "frontend/apps/mobile/src/pages/contract/relationRowPatch.ts",
         "frontend/packages/schema/src/nativeRelationDomain.ts",
@@ -1183,7 +1202,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit Mobile many-to-one candidate and selection flows against the native relation authority, shared domain evaluator, and typed record defaults. Consolidate redundant candidate request aliases and record verified producer gaps on their owning tracks.",
+  "next_exact_step": "Close Mobile native selection fields against the published fieldDescriptor.selection values, with typed defaults, writable state and stale selection option ownership. Keep raw relation context and other verified producer gaps on their owning tracks.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

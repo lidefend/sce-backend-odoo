@@ -1,6 +1,7 @@
 import { inspectRecordWritePolicy, isRecordRowVersion } from '../../../../../packages/schema/src/recordWriteWire';
 import { memberWriteCommands } from './many2manyMembers';
 import { asDict } from './primaryRecordSource';
+import { readMany2oneIdentity } from './relationCandidates';
 import { equalRecordValue, type RelationWriteCommands } from './relationPersistence';
 
 type Dict = Record<string, unknown>;
@@ -86,10 +87,11 @@ export function buildMobilePersistence(
       continue;
     }
     if (type === 'many2one') {
-      const relatedId = Array.isArray(value) ? value[0] : value;
-      if (relatedId === false || relatedId === null || relatedId === '') vals[name] = false;
-      else if (typeof relatedId === 'number' && Number.isSafeInteger(relatedId) && relatedId > 0) vals[name] = relatedId;
-      else throw new Error('关系字段缺少有效的记录身份，请重新选择。');
+      const relatedId = readMany2oneIdentity(value);
+      if (relatedId === null) throw new Error('关系字段缺少有效的记录身份，请重新选择。');
+      const initialId = readMany2oneIdentity(baseline.row[name]);
+      if (relatedId === initialId && (operation === 'write' || relatedId === false)) continue;
+      vals[name] = relatedId;
     } else vals[name] = value;
   }
   for (const [field, commands] of Object.entries(relationCommands)) {

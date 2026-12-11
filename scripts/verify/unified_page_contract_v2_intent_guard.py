@@ -131,14 +131,19 @@ def main() -> int:
                   "childRequestOwner.invalidate()", "initializeRelationChild(send, projection, parent, scope, ownsRequest)",
                   "changeRelationChild(send, projection, parent, scope, { id, values, changed: editor.changed }, ownsRequest)",
                   "if (!result || !ownsRequest())", "if (phase !== 'ready') return;",
-                  "if (relationEditor.value.visible || memberEditor.value) return;"):
+                  "if (relationEditor.value.visible || relationPicker.value) return;"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must bind child initialization and onchange to its draft token: {token}")
-    for token in ('v-if="canEditMembers(field)"', "hasMemberCandidateAuthority(field)",
-                  "memberCandidateParams(field, baseline.scope", "readMemberCandidatePage(response.data",
-                  "normalizeMemberOnchange(asDict(dataPatch.mainData))", "new Set(editableMemberFields.value.keys())"):
+    # Candidate projection, identity and write encoding are covered by the
+    # mobile relation candidate tests. Guard the shared picker and page wiring.
+    for token in ('v-if="canUseRelationPicker(field)"', "hasRelationCandidateAuthority(field)",
+                  "relationCandidateParams(field, baseline.scope", "readRelationCandidatePage(response.data",
+                  "normalizeRelationOnchange(asDict(dataPatch.mainData))", "filter(isMemberWidget).map(field => field.fieldCode)",
+                  "commitMany2oneSelection(previous, editor.selected", "pickerRequestOwner.begin(editor.ownsDraft)",
+                  "await flushPendingFieldActions(generation)", "readMany2oneIdentity(record[field.fieldCode])",
+                  '@confirm="searchRelationCandidates"', "setEditableFieldValue(editor.field, result.value)"):
         if token not in mobile_source:
-            _fail(errors, f"mobile terminal renderer must wire native membership selection to its contract: {token}")
+            _fail(errors, f"mobile terminal renderer must bind native relation selection to its contract: {token}")
     # The mobile primary source's inline and pagination behavior is covered by
     # verify.frontend.mobile_primary_record_source.unit. Guard its page wiring here.
     for token in (
@@ -193,15 +198,11 @@ def main() -> int:
     for token in ("isRemoteSelectionField", "loadFieldOptions", "mergeFieldOptions", "clearFieldOptionsByFieldCodes", "type.includes('select') || type.includes('selection') || type.includes('radio')", "v-else-if=\"isRemoteSelectionField(field)\"", "@click=\"loadFieldOptions(field)\"", "mergeFieldOptions(field, asDict(response.data))"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must load v2 remote selection options token: {token}")
-    for token in ("isMany2OneField", "handleMany2OneChange", "many2OneOptions", "many2OneIndex", "type.includes('many2one') || type.includes('select.remote')", "setEditableFieldValue(field, [option.value, option.label])"):
+    for token in ("fieldOptionKey", "resolveFieldOptionDataSource", "loadFieldOptions", "mergeFieldOptions",
+                  "remoteSelectionLoadingKey", "resolveOptionDataSource(dataSources", "intent: source.intent",
+                  "dataKey: key", "asDict(data.dictData)[key]", "[key]: rows", "normalizeError(err, '选项加载失败').slice(0, 48)"):
         if token not in mobile_source:
-            _fail(errors, f"mobile terminal renderer must map v2 local many2one controls token: {token}")
-    for token in ("isRemoteSearchableMany2OneField", "optionSearchText", "handleOptionSearchInput", "optionSearchValue", "fieldOptionSearchParams", "name_search: keyword", "search: keyword", "query: keyword", "confirm-type=\"search\"", "@confirm=\"loadFieldOptions(field)\"", "field-row__remote", "field-row__search"):
-        if token not in mobile_source:
-            _fail(errors, f"mobile terminal renderer must provide v2 many2one remote search token: {token}")
-    for token in ("isRemoteMany2OneField", "fieldOptionKey", "resolveFieldOptionDataSource", "loadFieldOptions", "mergeFieldOptions", "many2OneLoadingKey", "resolveOptionDataSource(dataSources", "intent: source.intent", "dataKey: key", "asDict(data.dictData)[key]", "[key]: rows", "normalizeError(err, '选项加载失败').slice(0, 48)"):
-        if token not in mobile_source:
-            _fail(errors, f"mobile terminal renderer must load v2 remote many2one options token: {token}")
+            _fail(errors, f"mobile terminal renderer must load v2 declared selection options token: {token}")
     for token in ("optionDomain", "optionDomainRaw", "optionContextRaw", "fieldOptionDomainParams", "params.domain_raw = domainRaw", "params.context_raw = contextRaw", "params.domain = field.optionDomain", "clearFieldOptionsByFieldCodes", "delete dictData[key]", "domainChangedFields", "status.domain = row.domain", "status.domain_raw = row.domain_raw || row.domainRaw"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must refetch v2 field options with domain token: {token}")
