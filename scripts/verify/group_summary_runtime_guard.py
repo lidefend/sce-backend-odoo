@@ -57,8 +57,7 @@ def main() -> int:
         "clearGroupSummaryDrilldown: () => void;",
         "const handleGroupSummaryPick = (item: GroupSummaryItem) => {",
         "buildGroupSummaryPickState(item)",
-        "buildClearGroupSummaryState()",
-        "buildGroupSummaryPickPatch(options.searchTerm.value, item.label || '')",
+        "options.applyRoutePatchAndReload(buildGroupSummaryPickPatch(nextState.searchTerm, item.label), () => {",
         "buildClearGroupSummaryPatch()",
     ]
     for marker in runtime_markers:

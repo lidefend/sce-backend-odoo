@@ -25,6 +25,7 @@ import {
   useActionViewContractShapeRuntime,
 } from '../src/app/action_runtime/useActionViewContractShapeRuntime';
 import { collectUnifiedPageContractV2Widgets } from '../src/app/contracts/unifiedPageContractV2';
+import { hasActionViewNoiseMarker, isActionViewNumericToken } from '../src/app/contracts/actionViewContractSanitizer';
 import { resolveDeclaredAssigneeQuery } from '../src/app/runtime/actionViewAssigneeOptionsContract';
 import { resolveDeclaredKanbanTitleField } from '../src/app/runtime/actionViewKanbanTitleField';
 import {
@@ -793,8 +794,8 @@ const unlabeledFilterRuntime = useActionViewFilterComputedRuntime({
   actionContract: unlabeledFilterContract,
   activeGroupByField: ref(''),
   parseContractContextRaw: () => ({}),
-  isActionViewNumericToken: () => false,
-  hasActionViewNoiseMarker: () => false,
+  isActionViewNumericToken,
+  hasActionViewNoiseMarker,
 });
 check(unlabeledFilterRuntime.contractFilterChips.value.length, 0, 'a filter without a declared label is withheld');
 check(unlabeledFilterRuntime.contractSavedFilterChips.value.length, 1, 'a saved filter with declared identity and label is available');

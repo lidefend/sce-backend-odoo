@@ -31,6 +31,10 @@ function loadRuntime(sourcePath = SOURCE) {
     exports: module.exports,
     require: (name) => {
       if (name === 'vue-router') return vueRouter;
+      if (name.endsWith('actionViewSurfaceContract')) return {};
+      if (name.endsWith('actionViewGroupDrilldownRuntime')) {
+        return loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/runtime/actionViewGroupDrilldownRuntime.ts'));
+      }
       if (name.endsWith('navigationContext')) {
         return loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/navigationContext.ts'));
       }
@@ -95,6 +99,65 @@ function verifyListControlQuery(runtime) {
     ['active', 'archived', 'all', 'all'], 'active-state selection follows the committed query, including its absence');
 }
 
+function verifyGroupedListControls(runtime) {
+  const modulePath = (file) => path.join(ROOT, 'frontend/apps/web/src/app/runtime', file);
+  const { resolveRouteSelectionState } = loadRuntime(modulePath('actionViewContractLoadRuntime.ts'));
+  const { useActionViewGroupRuntime } = loadRuntime(modulePath('useActionViewGroupRuntime.ts'));
+  const { mergeActivityRuntimeRouteQuery } = loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/activityRuntimeQuery.ts'));
+  const cleared = runtime.buildActionViewPatchedRouteQuery({
+    search: 'old', order: 'name asc', active_filter: 'active', field_filter: 'encoded', preset: 'recommended',
+    preset_filter: 'open', saved_filter: 'mine', list_offset: '40', group_by: 'project_id', group_value: 'Project',
+    group_sort: 'asc', group_collapsed: 'old', group_page: 'old:1', group_sample_limit: '6', group_offset: '8',
+    group_fp: 'fingerprint', group_wid: 'window', group_wdg: 'digest', group_wik: 'identity', ctx_source: 'workspace',
+  }, runtime.buildActionViewClearListConditionsPatch());
+  assert.deepEqual({ ...cleared }, {
+    order: 'name asc', saved_filter_cleared: '1', group_by_cleared: '1', ctx_source: 'workspace',
+  }, 'clear-all preserves order and navigation context, and clears every filter and group query');
+  const reopened = new URL(mergeActivityRuntimeRouteQuery('/p/list#board', cleared), 'https://test.invalid');
+  assert.equal(reopened.searchParams.get('saved_filter_cleared'), '1');
+  assert.equal(reopened.hash, '#board');
+  const savedFilterInput = { activeSavedFilterKey: 'mine', savedFilterChips: [{ key: 'mine', isDefault: true }] };
+  assert.equal(resolveRouteSelectionState(savedFilterInput).activeSavedFilterKey, 'mine');
+  assert.equal(resolveRouteSelectionState({ ...savedFilterInput, routeSavedFilterClearedRaw: '1', routeSavedFilterRaw: 'mine' }).activeSavedFilterKey, '');
+
+  const key = { value: 'old-group' };
+  const domain = { value: [['name', '=', 'Old']] };
+  const limit = { value: 20 };
+  let commit;
+  const patches = [];
+  const displayPatches = [];
+  const controls = useActionViewGroupRuntime({
+    activeGroupSummaryKey: key,
+    activeGroupSummaryDomain: domain,
+    contractLimit: { value: 20 },
+    listLimitOverride: limit,
+    groupWindowPrevOffset: { value: null },
+    groupWindowNextOffset: { value: 8 },
+    listProfile: { value: { grouping: { sample_limits: [3, 6], default_sample_limit: 3 } } },
+    applyRoutePatchAndReload: (patch, applyCommittedState) => {
+      patches.push(patch);
+      commit = applyCommittedState;
+    },
+    syncRoutePatch: (patch) => displayPatches.push(patch),
+  });
+  controls.handleOpenGroupedRows({ key: 'new-group', label: 'New', count: 50, domain: [['name', '=', 'New']] });
+  assert.equal(key.value, 'old-group', 'group drilldown only replaces the domain after commitment');
+  assert.equal(limit.value, 20);
+  commit();
+  assert.equal(key.value, 'new-group');
+  assert.deepEqual(domain.value, [['name', '=', 'New']]);
+  assert.equal(limit.value, 50);
+  controls.handleGroupWindowNext();
+  controls.handleGroupSampleLimitChange(6);
+  controls.handleGroupSortChange('asc');
+  controls.handleGroupCollapsedChange(['a', 'b']);
+  assert.equal(patches[1].group_offset, 8);
+  assert.equal(patches[2].group_sample_limit, 6);
+  assert.ok(Object.hasOwn(patches[2], 'group_page') && patches[2].group_page === undefined);
+  assert.equal(displayPatches[0].group_sort, 'asc');
+  assert.equal(displayPatches[1].group_collapsed, 'a,b');
+}
+
 async function verifyListQueryNavigation() {
   const { createActionViewQueryNavigation } = loadRuntime(
     path.join(ROOT, 'frontend/apps/web/src/app/runtime/actionViewNavigationApplyRuntime.ts'),
@@ -144,6 +207,7 @@ async function verifyListQueryNavigation() {
 async function main() {
   const runtime = loadRuntime();
   verifyListControlQuery(runtime);
+  verifyGroupedListControls(runtime);
   const activityQuery = loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/activityRuntimeQuery.ts'));
   const normalize = activityQuery.normalizeActivityRuntimeRouteQuery;
   if (typeof normalize !== 'function') {

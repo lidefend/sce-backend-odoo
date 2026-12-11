@@ -34,6 +34,7 @@ type UseActionViewRoutePresetRuntimeOptions = {
   searchTerm: Ref<string>;
   sortValue: Ref<string>;
   filterValue: Ref<'all' | 'active' | 'archived'>;
+  activeContractFilterKey: Ref<string>;
   activeSavedFilterKey: Ref<string>;
   activeGroupByField: Ref<string>;
   groupWindowOffset: Ref<number>;
@@ -91,7 +92,9 @@ type UseActionViewRoutePresetRuntimeOptions = {
 };
 
 export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePresetRuntimeOptions) {
-  function applyRoutePreset() {
+  let appliedGroupValue = '';
+
+  function applyRoutePreset(preserveDefaults = false) {
     const routeSnapshot = options.resolveActionViewRouteSnapshot(options.routeQueryMap.value);
     const preset = routeSnapshot.preset;
     const presetFilter = routeSnapshot.presetFilter;
@@ -132,11 +135,13 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
       text: options.pageText,
     });
     setIfDiff(options.searchTerm, routeSearchTerm);
-    setIfDiff(options.sortValue, routeOrder);
+    if (routeOrder || !preserveDefaults) setIfDiff(options.sortValue, routeOrder);
     setIfDiff(options.filterValue, options.resolveRoutePresetActiveFilterValue(routeActiveFilter));
-    if (savedFilter) {
+    setIfDiff(options.activeContractFilterKey, presetFilter);
+    const savedFilterCleared = options.routeQueryMap.value.saved_filter_cleared === '1';
+    if (savedFilter && !savedFilterCleared) {
       setIfDiff(options.activeSavedFilterKey, options.resolveRoutePresetSavedFilterValue(savedFilter));
-    } else {
+    } else if (!preserveDefaults || savedFilterCleared) {
       setIfDiff(options.activeSavedFilterKey, '');
     }
     const groupWindowState = options.resolveRoutePresetGroupWindowState({
@@ -154,10 +159,11 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
     setIfDiff(options.groupWindowDigest, groupWindowState.groupWindowDigest);
     setIfDiff(options.groupWindowIdentityKey, groupWindowState.groupWindowIdentityKey);
     const groupSummaryResetState = options.resolveRoutePresetGroupSummaryResetState(groupValue);
-    if (groupSummaryResetState.shouldReset) {
+    if (groupSummaryResetState.shouldReset || groupValue !== appliedGroupValue) {
       options.activeGroupSummaryKey.value = groupSummaryResetState.activeGroupSummaryKey;
       options.activeGroupSummaryDomain.value = groupSummaryResetState.activeGroupSummaryDomain;
     }
+    appliedGroupValue = groupValue;
     const groupVisualState = options.resolveRoutePresetGroupVisualState({
       groupSampleLimitRaw,
       groupSortRaw,
@@ -206,10 +212,19 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
     void options.replaceCurrentRouteQuery(nextQuery);
   }
 
-  async function applyRoutePatchAndReload(patch: Record<string, unknown>) {
+  async function applyRoutePatchAndReload(patch: Dict, applyCommittedState?: () => void) {
     const query = options.buildActionViewPatchedRouteQuery(options.routeQueryMap.value, patch);
-    // A changed query is loaded by the route watcher.
-    if (await options.replaceCurrentRouteQuery(query) === 'unchanged') await options.load();
+    const result = await options.replaceCurrentRouteQuery(query, Boolean(applyCommittedState));
+    if (result === 'failed') return;
+    if (applyCommittedState || result === 'unchanged') {
+      applyCommittedState?.();
+      await options.load();
+    }
+  }
+
+  function syncRoutePatch(patch: Dict) {
+    const query = options.buildActionViewPatchedRouteQuery(options.routeQueryMap.value, patch);
+    void options.replaceCurrentRouteQuery(query, true);
   }
 
   function syncRouteListState(extra?: Record<string, unknown>) {
@@ -250,6 +265,7 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
     applyRoutePreset,
     clearRoutePreset,
     applyRoutePatchAndReload,
+    syncRoutePatch,
     syncRouteListState,
     syncRouteStateAndReload,
   };

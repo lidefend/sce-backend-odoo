@@ -3,7 +3,6 @@ type Dict = Record<string, unknown>;
 export type GroupSummaryTransitionState = {
   activeGroupSummaryKey: string;
   activeGroupSummaryDomain: unknown[];
-  groupWindowOffset: number;
   searchTerm: string;
 };
 
@@ -15,29 +14,7 @@ export function buildGroupSummaryPickState(item: {
   return {
     activeGroupSummaryKey: String(item.key || ''),
     activeGroupSummaryDomain: Array.isArray(item.domain) ? item.domain : [],
-    groupWindowOffset: 0,
     searchTerm: String(item.label || ''),
-  };
-}
-
-export function buildOpenGroupedRowsState(group: {
-  key?: string;
-  domain?: unknown[];
-}): GroupSummaryTransitionState {
-  return {
-    activeGroupSummaryKey: String(group.key || ''),
-    activeGroupSummaryDomain: Array.isArray(group.domain) ? group.domain : [],
-    groupWindowOffset: 0,
-    searchTerm: '',
-  };
-}
-
-export function buildClearGroupSummaryState(): GroupSummaryTransitionState {
-  return {
-    activeGroupSummaryKey: '',
-    activeGroupSummaryDomain: [],
-    groupWindowOffset: 0,
-    searchTerm: '',
   };
 }
 
@@ -45,6 +22,7 @@ export function buildGroupSummaryPickPatch(search: string, label: string): Dict 
   return {
     search: search.trim() || undefined,
     group_value: label || undefined,
+    list_offset: undefined,
     group_offset: undefined,
     group_fp: undefined,
     group_wid: undefined,
@@ -57,7 +35,9 @@ export function buildOpenGroupedRowsPatch(label: string): Dict {
   return {
     search: undefined,
     group_by: undefined,
+    group_by_cleared: true,
     group_value: label || undefined,
+    list_offset: undefined,
     group_sort: undefined,
     group_collapsed: undefined,
     group_page: undefined,
@@ -72,7 +52,9 @@ export function buildOpenGroupedRowsPatch(label: string): Dict {
 
 export function buildClearGroupSummaryPatch(): Dict {
   return {
+    search: undefined,
     group_value: undefined,
+    list_offset: undefined,
     group_offset: undefined,
     group_fp: undefined,
     group_wid: undefined,
@@ -83,7 +65,7 @@ export function buildClearGroupSummaryPatch(): Dict {
 
 export function buildGroupWindowMovePatch(offset: number): Dict {
   return {
-    group_offset: offset || undefined,
+    group_offset: Math.max(0, Math.trunc(offset || 0)) || undefined,
     group_collapsed: undefined,
     group_page: undefined,
     group_wid: undefined,
@@ -138,6 +120,7 @@ export function buildGroupSampleLimitPatch(limit: number, options?: {
   return {
     group_sample_limit: defaultSampleLimit !== null && limit === defaultSampleLimit ? undefined : limit,
     group_offset: undefined,
+    group_page: undefined,
     group_fp: undefined,
     group_wid: undefined,
     group_wdg: undefined,

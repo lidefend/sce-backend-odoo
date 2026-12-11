@@ -601,7 +601,6 @@ import { listColumnVisibilityBlockReason } from '../pages/listPage/listColumnVis
 import { FIELD_VALUE_FALSE_TEXT, FIELD_VALUE_TRUE_TEXT } from '../utils/fieldSemantics.ts';
 import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, onErrorCaptured, onMounted, ref, watch, type Ref } from 'vue';
 import { logger } from '../utils/logger';
-import { applyBusinessListGroup, clearBusinessListGroup, clearBusinessListQueryState, countBusinessListConditions } from '../app/runtime/businessListQueryRuntime';
 import {
   buildActionViewFieldFilter,
   parseActionViewFieldFilter,
@@ -683,7 +682,6 @@ import {
 } from '../app/runtime/actionViewCollectionCapabilityRuntime';
 import { useActionViewGroupedRowsRuntime } from '../app/action_runtime/useActionViewGroupedRowsRuntime';
 import { useActionViewRoutePresetRuntime } from '../app/action_runtime/useActionViewRoutePresetRuntime';
-import { useActionViewFilterGroupRuntime } from '../app/action_runtime/useActionViewFilterGroupRuntime';
 import { useActionViewHeaderRuntime } from '../app/action_runtime/useActionViewHeaderRuntime';
 import { useActionViewNavigationRuntime } from '../app/action_runtime/useActionViewNavigationRuntime';
 import { useActionViewRequestContextRuntime } from '../app/action_runtime/useActionViewRequestContextRuntime';
@@ -862,6 +860,7 @@ import {
 } from '../app/runtime/actionViewNavigationApplyRuntime';
 import {
   buildActionViewClearedPresetQuery,
+  buildActionViewClearListConditionsPatch,
   buildActionViewListControlPatch,
   buildActionViewPatchedRouteQuery,
   buildActionActivityRouteKey,
@@ -869,6 +868,9 @@ import {
   normalizeActionViewRouteQuery,
   resolveActionViewRouteSnapshot,
   buildActionViewSyncedRouteQuery,
+  buildGroupByPatch,
+  buildPresetFilterPatch,
+  buildSavedFilterPatch,
   buildScenePageRouteTarget,
   buildPathRouteTarget,
   buildWorkbenchRouteTarget,
@@ -889,7 +891,7 @@ import {
 } from '../app/runtime/actionViewRoutePresetRuntime';
 import { buildActionViewRouteSyncStatePayload } from '../app/runtime/actionViewRouteSyncStateRuntime';
 import {
-  createActionViewGroupRuntimeCapsule,
+  createActionViewGroupRuntimeState,
 } from '../app/runtime/actionViewGroupRuntimeState';
 import { useActionViewGroupRuntime } from '../app/runtime/useActionViewGroupRuntime';
 import { useActionViewFavoriteRuntime } from '../app/runtime/useActionViewFavoriteRuntime';
@@ -1020,7 +1022,6 @@ const activeCustomFilter = ref<ActionViewFieldFilter | null>(
 );
 const activeCustomFilterDomain = computed(() => activeCustomFilter.value?.domain || []);
 const activeCustomFilterLabel = computed(() => activeCustomFilter.value?.label || '');
-const activeGroupByDisplayLabel = ref('');
 const sortValue = ref('');
 const filterValue = ref<'all' | 'active' | 'archived'>('all');
 const columns = ref<string[]>([]);
@@ -1036,7 +1037,6 @@ const hasAssigneeField = ref(false);
 const selectedAssigneeId = ref<number | null>(null);
 const selectedIds = ref<number[]>([]);
 const batchMessage = ref('');
-const groupRuntimeCapsule = createActionViewGroupRuntimeCapsule();
 
 function captureInstanceRouteSnapshot(): boolean {
   if (!shouldCaptureActionViewRouteLease(instanceActivityRouteKey.value, currentActionActivityRouteKey())) return false;
@@ -1045,7 +1045,7 @@ function captureInstanceRouteSnapshot(): boolean {
   instanceRouteQueryMap.value = normalizeActionViewRouteQuery(route.query);
   return true;
 }
-const { state: groupRuntimeState } = groupRuntimeCapsule;
+const groupRuntimeState = createActionViewGroupRuntimeState();
 const {
   groupSummaryItems,
   groupedRows,
@@ -1343,7 +1343,10 @@ const groupViewVisible = computed(() =>
 const showToolbarFilter = computed(() => canRenderActionSurfaceToolbar.value && quickFiltersVisible.value);
 const showToolbarSavedFilter = computed(() => canRenderActionSurfaceToolbar.value && savedFiltersVisible.value);
 const showToolbarGroup = computed(() => canRenderActionSurfaceToolbar.value && groupViewVisible.value);
-const toolbarActiveConditionCount = computed(() => countBusinessListConditions([searchTerm.value, filterValue.value !== 'all' ? filterValue.value : '', activeContractFilterKey.value, activeSavedFilterKey.value, activeCustomFilter.value?.label, activeGroupByField.value]));
+const toolbarActiveConditionCount = computed(() => [
+  searchTerm.value, filterValue.value !== 'all', activeContractFilterKey.value,
+  activeSavedFilterKey.value, activeCustomFilter.value?.label, activeGroupByField.value,
+].filter(Boolean).length);
 const listGroupedRowsEnabled = computed(() =>
   Boolean(activeGroupByField.value && groupViewVisible.value),
 );
@@ -1425,9 +1428,6 @@ const currentPageGroupedRows = computed(() => {
 const showStandaloneQuickFilters = computed(() => quickFiltersVisible.value && !showToolbarFilter.value);
 const showStandaloneSavedFilters = computed(() => savedFiltersVisible.value && !showToolbarSavedFilter.value);
 const showStandaloneGroupView = computed(() => groupViewVisible.value && !showToolbarGroup.value);
-const toolbarActiveGroupKey = computed(() =>
-  activeGroupByField.value || (activeGroupByDisplayLabel.value ? '__active_custom_group__' : String(route.query.group_by || '').trim()),
-);
 const showTopActionToolbar = computed(() =>
   showViewSwitch.value
   || showToolbarSearch.value
@@ -1868,6 +1868,7 @@ const {
   applyRoutePreset,
   clearRoutePreset,
   applyRoutePatchAndReload,
+  syncRoutePatch,
   syncRouteListState,
   syncRouteStateAndReload,
 } = useActionViewRoutePresetRuntime({
@@ -1879,6 +1880,7 @@ const {
   searchTerm,
   sortValue,
   filterValue,
+  activeContractFilterKey,
   activeSavedFilterKey,
   activeGroupByField,
   groupWindowOffset,
@@ -1962,62 +1964,48 @@ const {
 } = useActionViewGroupRuntime({
   activeGroupSummaryKey,
   activeGroupSummaryDomain,
-  activeGroupByField,
-  searchTerm,
-  listOffset,
   listLimitOverride,
   contractLimit,
-  groupWindowOffset,
   groupWindowPrevOffset,
   groupWindowNextOffset,
-  groupSampleLimit,
-  groupSort,
   listProfile,
-  collapsedGroupKeys,
-  groupPageOffsets,
-  syncRouteStateAndReload,
-  syncRouteListState,
+  syncRoutePatch,
   applyRoutePatchAndReload,
-  applyGroupSharedState: (state) => {
-    groupRuntimeCapsule.applySharedState(state);
-  },
 });
 
-const {
-  applyContractFilter,
-  applySavedFilter,
-  clearContractFilter,
-  clearSavedFilter,
-  applyGroupBy: applyGroupByRuntime,
-  clearGroupBy: clearGroupByRuntime,
-} = useActionViewFilterGroupRuntime({
-  activeContractFilterKey,
-  showMoreContractFilters,
-  activeSavedFilterKey,
-  showMoreSavedFilters,
-  activeGroupByField,
-  clearSelection,
-  applyRoutePatchAndReload,
-  applyGroupSharedState: (state) => {
-    groupRuntimeCapsule.applySharedState(state);
-  },
-});
-
-function applyGroupBy(field: string) {
-  const normalized = String(field || '').trim();
-  const found = routeGroupByChips.value.find((chip) => String((chip as Record<string, unknown>).field || '') === normalized) as Record<string, unknown> | undefined;
-  const label = String(found?.label || '').trim();
-  if (!label) return;
-  activeGroupByDisplayLabel.value = label;
-  applyGroupByRuntime(field);
+function applyContractFilter(key: string) {
+  if (!key.trim()) return;
+  showMoreContractFilters.value = false;
+  applyListControl(buildPresetFilterPatch(key.trim()));
 }
 
-function applyCustomGroupBy(payload: { key: string; label: string }) {
-  applyBusinessListGroup(payload, activeGroupByDisplayLabel, applyGroupByRuntime);
+function clearContractFilter() {
+  showMoreContractFilters.value = false;
+  applyListControl(buildPresetFilterPatch());
+}
+
+function applySavedFilter(key: string) {
+  if (!key.trim()) return;
+  showMoreSavedFilters.value = false;
+  applyListControl(buildSavedFilterPatch(key.trim()));
+}
+
+function clearSavedFilter() {
+  showMoreSavedFilters.value = false;
+  applyListControl(buildSavedFilterPatch());
+}
+
+function applyGroupBy(field: string) {
+  const key = field.trim();
+  if (routeGroupByChips.value.some((chip) => chip?.field === key)) applyListControl(buildGroupByPatch(key));
+}
+
+function applyCustomGroupBy(payload: { key: string }) {
+  applyGroupBy(payload.key);
 }
 
 function clearGroupBy() {
-  clearBusinessListGroup(activeGroupByDisplayLabel, clearGroupByRuntime);
+  applyListControl(buildGroupByPatch());
 }
 
 function applyCustomFilter(payload: ActionViewFieldFilterPayload) {
@@ -2030,7 +2018,12 @@ function clearCustomFilter() {
 }
 
 function clearAllListConditions() {
-  clearBusinessListQueryState({ composing: toolbarSearchComposing, searchDraft: toolbarSearchDraft, searchTerm, filterValue, contractFilterKey: activeContractFilterKey, showMoreContractFilters, savedFilterKey: activeSavedFilterKey, showMoreSavedFilters, customFilter: activeCustomFilter, groupByField: activeGroupByField, groupByLabel: activeGroupByDisplayLabel, listOffset, groupWindowOffset, clearSelection, syncRoute: () => syncRouteListState({ preset_filter: undefined }), reload: () => void requestLoadPage() });
+  void applyRoutePatchAndReload(buildActionViewClearListConditionsPatch(), () => {
+    toolbarSearchComposing.value = false;
+    toolbarSearchDraft.value = searchTerm.value;
+    showMoreContractFilters.value = false;
+    clearSelection();
+  });
 }
 
 const {
@@ -2419,6 +2412,7 @@ const {
     routeViewModeRaw: routeQueryMap.value.view_mode,
     routeFilterRaw: routeQueryMap.value.preset_filter,
     routeSavedFilterRaw: routeQueryMap.value.saved_filter,
+    routeSavedFilterClearedRaw: routeQueryMap.value.saved_filter_cleared,
     routeGroupByRaw: routeQueryMap.value.group_by,
     routeGroupClearedRaw: routeQueryMap.value.group_by_cleared,
     routeGroupValueRaw: routeQueryMap.value.group_value,
@@ -2809,8 +2803,8 @@ const collectionQueryToolbarProps = computed(() => ({
   customGroupFields: customGroupByChips.value,
   favoriteSaveLabel: customSearchCapabilities.value.favoriteLabel,
   activeCustomFilterLabel: activeCustomFilterLabel.value,
-  activeGroupLabel: activeGroupByDisplayLabel.value || activeGroupByLabel.value,
-  activeGroupKey: toolbarActiveGroupKey.value,
+  activeGroupLabel: activeGroupByLabel.value,
+  activeGroupKey: activeGroupByField.value,
 }));
 const collectionQueryToolbarEvents = {
   ...collectionToolbarEvents,
@@ -3215,7 +3209,7 @@ watch(
     captureInstanceRouteSnapshot();
     updateActivityRuntimeQueryFromRoute();
     if (consumeCallerOwnedReload(requestedRouteFullPath)) {
-      applyRoutePreset();
+      applyRoutePreset(true);
       retainedRouteFullPath.value = requestedRouteFullPath;
       return;
     }

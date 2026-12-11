@@ -15,6 +15,7 @@ export const CONTRACT_NAV_QUERY_KEYS = [
   'active_filter',
   'field_filter',
   'saved_filter',
+  'saved_filter_cleared',
   'group_by',
   'group_value',
   'group_sample_limit',

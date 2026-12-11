@@ -1,5 +1,4 @@
 import { ref, type Ref } from 'vue';
-import type { ActionViewGroupSharedState } from './actionViewGroupStateRuntime';
 
 export type GroupSummaryItem = {
   key: string;
@@ -52,11 +51,6 @@ export type ActionViewGroupRuntimeState = {
   showMoreGroupBy: Ref<boolean>;
 };
 
-export type ActionViewGroupRuntimeCapsule = {
-  state: ActionViewGroupRuntimeState;
-  applySharedState: (state: Partial<ActionViewGroupSharedState>) => void;
-};
-
 export function createActionViewGroupRuntimeState(): ActionViewGroupRuntimeState {
   return {
     groupSummaryItems: ref<GroupSummaryItem[]>([]),
@@ -79,35 +73,5 @@ export function createActionViewGroupRuntimeState(): ActionViewGroupRuntimeState
     groupWindowPrevOffset: ref<number | null>(null),
     groupWindowNextOffset: ref<number | null>(null),
     showMoreGroupBy: ref(false),
-  };
-}
-
-export function applyActionViewGroupSharedState(
-  target: ActionViewGroupRuntimeState,
-  state: Partial<ActionViewGroupSharedState>,
-): void {
-  if (state.activeGroupSummaryKey !== undefined) target.activeGroupSummaryKey.value = state.activeGroupSummaryKey;
-  if (state.activeGroupSummaryDomain !== undefined) target.activeGroupSummaryDomain.value = state.activeGroupSummaryDomain;
-  if (state.groupWindowOffset !== undefined) target.groupWindowOffset.value = state.groupWindowOffset;
-  if (state.groupWindowPrevOffset !== undefined) target.groupWindowPrevOffset.value = state.groupWindowPrevOffset;
-  if (state.groupWindowNextOffset !== undefined) target.groupWindowNextOffset.value = state.groupWindowNextOffset;
-  if (state.groupWindowCount !== undefined) target.groupWindowCount.value = state.groupWindowCount;
-  if (state.groupWindowTotal !== undefined) target.groupWindowTotal.value = state.groupWindowTotal;
-  if (state.groupWindowStart !== undefined) target.groupWindowStart.value = state.groupWindowStart;
-  if (state.groupWindowEnd !== undefined) target.groupWindowEnd.value = state.groupWindowEnd;
-  if (state.groupWindowId !== undefined) target.groupWindowId.value = state.groupWindowId;
-  if (state.groupQueryFingerprint !== undefined) target.groupQueryFingerprint.value = state.groupQueryFingerprint;
-  if (state.groupWindowDigest !== undefined) target.groupWindowDigest.value = state.groupWindowDigest;
-  if (state.groupWindowIdentityKey !== undefined) target.groupWindowIdentityKey.value = state.groupWindowIdentityKey;
-  if (state.groupPageOffsets !== undefined) target.groupPageOffsets.value = state.groupPageOffsets;
-  if (state.showMoreGroupBy !== undefined) target.showMoreGroupBy.value = state.showMoreGroupBy;
-  if (state.collapsedGroupKeys !== undefined) target.collapsedGroupKeys.value = state.collapsedGroupKeys;
-}
-
-export function createActionViewGroupRuntimeCapsule(): ActionViewGroupRuntimeCapsule {
-  const state = createActionViewGroupRuntimeState();
-  return {
-    state,
-    applySharedState: (nextState) => applyActionViewGroupSharedState(state, nextState),
   };
 }

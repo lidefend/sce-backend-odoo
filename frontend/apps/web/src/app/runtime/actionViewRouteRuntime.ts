@@ -187,7 +187,7 @@ export function buildPresetFilterPatch(key?: string): Dict {
 }
 
 export function buildSavedFilterPatch(key?: string): Dict {
-  return { saved_filter: key || undefined };
+  return { saved_filter: key || undefined, saved_filter_cleared: key ? undefined : true };
 }
 
 export function buildGroupByPatch(field?: string): Dict {
@@ -196,10 +196,25 @@ export function buildGroupByPatch(field?: string): Dict {
     group_by_cleared: field ? undefined : true,
     group_value: undefined,
     group_page: undefined,
+    group_collapsed: undefined,
     group_offset: undefined,
     group_fp: undefined,
     group_wid: undefined,
     group_wdg: undefined,
     group_wik: undefined,
   };
+}
+
+export function buildActionViewClearListConditionsPatch(): Dict {
+  return buildActionViewListControlPatch({
+    search: undefined,
+    active_filter: undefined,
+    field_filter: undefined,
+    preset: undefined,
+    ...buildPresetFilterPatch(),
+    ...buildSavedFilterPatch(),
+    ...buildGroupByPatch(),
+    group_sample_limit: undefined,
+    group_sort: undefined,
+  });
 }

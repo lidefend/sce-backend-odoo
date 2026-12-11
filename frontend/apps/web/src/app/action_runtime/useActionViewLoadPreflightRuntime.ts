@@ -78,6 +78,7 @@ type ExecuteLoadPreflightOptions = {
   routeViewModeRaw: unknown;
   routeFilterRaw: unknown;
   routeSavedFilterRaw: unknown;
+  routeSavedFilterClearedRaw?: unknown;
   routeGroupByRaw: unknown;
   routeGroupClearedRaw?: unknown;
   routeGroupValueRaw?: unknown;
@@ -254,6 +255,7 @@ export function useActionViewLoadPreflightRuntime() {
     const routeSelection = options.resolveRouteSelectionState({
       routeFilterRaw: options.routeFilterRaw,
       routeSavedFilterRaw: options.routeSavedFilterRaw,
+      routeSavedFilterClearedRaw: options.routeSavedFilterClearedRaw,
       routeGroupByRaw: options.routeGroupByRaw,
       routeGroupClearedRaw: options.routeGroupClearedRaw,
       routeGroupValueRaw: options.routeGroupValueRaw,
