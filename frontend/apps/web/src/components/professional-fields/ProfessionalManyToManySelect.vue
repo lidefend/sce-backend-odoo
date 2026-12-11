@@ -92,8 +92,8 @@ const selectedOptions = computed<RelationOption[]>(() =>
   props.adapter.selectedRelationOptions(props.field.name) || [],
 );
 
-const filteredOptions = computed<RelationOption[]>(() =>
-  props.adapter.filteredRelationOptions(props.field.name, props.field.key) || [],
+const candidateOptions = computed<RelationOption[]>(() =>
+  props.adapter.relationOptionsForField(props.field.name, props.field.key) || [],
 );
 
 const canInlineCreate = computed(() =>
@@ -131,7 +131,7 @@ const createOption = computed<SelectOption | null>(() => {
   const keyword = props.adapter.relationKeyword(props.field.name)?.trim();
   if (!keyword) return null;
   // 搜索无精确匹配时显示创建选项
-  const exactMatch = filteredOptions.value.some(
+  const exactMatch = candidateOptions.value.some(
     (opt) => opt.label.trim().toLowerCase() === keyword.toLowerCase(),
   );
   if (exactMatch) return null;
@@ -143,7 +143,7 @@ const createOption = computed<SelectOption | null>(() => {
 });
 
 const selectOptions = computed<SelectOption[]>(() => {
-  const options: SelectOption[] = filteredOptions.value.map((opt) => ({
+  const options: SelectOption[] = candidateOptions.value.map((opt) => ({
     value: String(opt.id),
     label: opt.label,
     color: opt.color,

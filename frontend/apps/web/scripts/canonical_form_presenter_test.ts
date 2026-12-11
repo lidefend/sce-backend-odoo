@@ -2489,7 +2489,7 @@ const relationMappedField = canonicalFieldToFormSection({
   },
 }, {
   relationKeyword: () => '演示项目',
-  filteredRelationOptions: (name, occurrence) => {
+  relationOptionsForField: (name, occurrence) => {
     assert.equal(name, 'project_id');
     assert.equal(occurrence, 'field.project_id');
     return [{ id: 7, label: '演示项目' }];
@@ -5144,7 +5144,7 @@ const hydratedRelation = canonicalFieldToFormSection({
   ...relationField, value: { id: 852, displayName: '', model: 'project.project' },
 }, {
   relationKeyword: () => 'uncommitted search',
-  filteredRelationOptions: () => [],
+  relationOptionsForField: () => [],
   selectedRelationOptions: () => [{ id: 999, label: 'Wrong record' }, { id: 852, label: 'Readback Project' }],
   relationCreateMode: () => 'none',
   relationInlineCreate: () => ({ enabled: false, createOnNoMatch: false, nameField: '' }),

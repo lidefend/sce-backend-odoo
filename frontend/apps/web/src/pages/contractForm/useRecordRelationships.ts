@@ -37,7 +37,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     fieldModifierMap,
     fieldOccurrenceDecision,
     fieldType,
-    filteredRelationOptionsFromRuntime,
     findNativeFieldNodeInTree,
     formData,
     formUiLabelFromLabels,
@@ -187,10 +186,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     resolveContractV2FormFieldMap(v2ContractStore.value) as Record<string, FieldDescriptor>;
   function setRelationKeyword(name: string, keyword: string, widgetId?: string) {
     scheduleRelationOptions(name, keyword, (search: string) => queryRelationOptions(name, search, widgetId), relationCandidateKey(name, widgetId));
-  }
-
-  function filteredRelationOptions(name: string, widgetId?: string) {
-    return filteredRelationOptionsFromRuntime(name, formData[name], relationCandidateKey(name, widgetId));
   }
 
   function relationModel(name: string) {
@@ -570,7 +565,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     one2manyColumnQueryScope,
     queryOne2manyColumnOptions,
     setRelationKeyword,
-    filteredRelationOptions,
     relationModel,
     formUiLabels,
     formUiLabel,

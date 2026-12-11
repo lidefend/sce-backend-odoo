@@ -142,7 +142,6 @@ const createEntryVisible = computed(() => (
 const primitiveOptions = computed(() => {
   const rows = (props.field.relationOptions || [])
     .filter(Boolean)
-    .slice(0, 8)
     .map((option) => ({ value: String(option.value), label: String(option.label || '') }));
   const value = relationValue.value;
   if (value && !rows.some((option) => option.value === value)) {

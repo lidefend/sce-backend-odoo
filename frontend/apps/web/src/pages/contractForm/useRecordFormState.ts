@@ -208,7 +208,8 @@ export function useRecordFormState(context: {
       return;
     }
     const option = context.relationOptionsForField(name, occurrenceKey).find((candidate) => candidate.id === id);
-    applyMany2oneSelection(name, id, option?.label);
+    if (option) setMany2oneOption(name, option, occurrenceKey);
+    else applyMany2oneSelection(name, id);
   }
   // The search keyword is the controlled value of the official Select's input, so
   // the text the user typed must be stored exactly as typed: normalizing it here
@@ -221,8 +222,11 @@ export function useRecordFormState(context: {
     if(keyword&&context.clearedDynamicRelationFields[name]){delete context.clearedDynamicRelationFields[name];delete context.invalidatedRelationKeywords[name];}
     if(keyword&&context.invalidatedRelationKeywords[name]===keyword&&!context.formData[name]){context.relationKeywords[name]='';return;}
     if(keyword&&context.invalidatedRelationKeywords[name]&&context.invalidatedRelationKeywords[name]!==keyword)delete context.invalidatedRelationKeywords[name];
-    context.relationKeywords[name]=typedKeyword;
-    if(!keyword&&!occurrenceKey){void context.queryRelationOptions(name,'');return;}
+    if (!keyword && !occurrenceKey) {
+      context.relationKeywords[name] = typedKeyword;
+      void context.queryRelationOptions(name, '');
+      return;
+    }
     context.setRelationKeyword(name,typedKeyword,occurrenceKey);
   };
   // A search keyword is never a create request. Only the explicit create

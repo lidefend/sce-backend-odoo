@@ -94,7 +94,7 @@ function fieldDescriptor(field: CanonicalFormField): FieldDescriptor {
 export type CanonicalRelationProjection = Pick<
   RelationFieldAdapter,
   | 'relationKeyword'
-  | 'filteredRelationOptions'
+  | 'relationOptionsForField'
   | 'selectedRelationOptions'
   | 'relationCreateMode'
   | 'relationInlineCreate'
@@ -123,7 +123,7 @@ export function canonicalFieldToFormSection(
   const relationshipCollection = fieldIsBusinessRelationCollection(field);
   let relation = type === 'many2one' ? relationValue(field.value) : null;
   const runtimeRelationOptions = type === 'many2one' && relationProjection
-    ? relationProjection.filteredRelationOptions(field.fieldCode, field.widgetId)
+    ? relationProjection.relationOptionsForField(field.fieldCode, field.widgetId)
       .filter((option): option is NonNullable<typeof option> => Boolean(option))
       .map((option) => ({
         value: option.id,

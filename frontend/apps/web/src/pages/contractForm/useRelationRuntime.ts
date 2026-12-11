@@ -85,13 +85,6 @@ export function useRelationRuntime() {
     }, 260);
   }
 
-  function filteredRelationOptions(name: string, value: unknown, candidateKey = name) {
-    const rows = relationOptionsForField(name, value, candidateKey);
-    const kw = relationKeyword(name).trim().toLowerCase();
-    if (!kw) return rows;
-    return rows.filter((row) => row.label.toLowerCase().includes(kw) || String(row.id).includes(kw));
-  }
-
   function upsertRelationOption(fieldName: string, option: RelationOption | null) {
     const merged = upsertRelationOptionRows(relationOptions.value[fieldName], option);
     if (merged === relationOptions.value[fieldName]) return;
@@ -423,7 +416,6 @@ export function useRelationRuntime() {
     scheduleRelationOptions,
     invalidateRelationCandidates,
     hasCurrentRelationCandidates,
-    filteredRelationOptions,
     upsertRelationOption,
     mergeRelationOptions,
     closeRelationSearchDialog,

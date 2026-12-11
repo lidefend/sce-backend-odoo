@@ -28,9 +28,10 @@ function formContract(mode) {
   snapshot.statusContract.buttonStatus = [];
   const global = snapshot.statusContract.globalStatus;
   const referenceCase = mode === 'reference' || mode === 'reference-denied';
+  const relationCase = mode === 'relation-search';
   const readonly = mode === 'detail' || referenceCase;
   global.effectiveRenderProfile = readonly ? 'readonly' : 'edit';
-  if (referenceCase) {
+  if (referenceCase || relationCase) {
     const group = snapshot.layoutContract.containerTree[0];
     group.columns = 2;
     const [name, stage] = group.widgetList;
@@ -41,6 +42,33 @@ function formContract(mode) {
       schemaVersion: '1.0.0', fieldCode: 'stage_id', label: 'Stage', fieldType: 'many2one', widgetType: 'many2one',
       semanticType: 'relation', relation: 'project.project.stage',
     };
+    if (relationCase) {
+      stage.fieldDescriptor.relationEntry = {
+        model: 'project.project.stage', can_read: true, options_limit: 6, options_search_limit: 12,
+      };
+      const locator = '/form[1]/field[2]';
+      const nativeIdentity = {
+        schemaVersion: '1.0.0', authoritative: true, kind: 'field', name: 'stage_id', model: snapshot.pageInfo.model,
+        viewType: 'form', viewId: 9, viewXmlId: 'fixture.project_form', viewContentHash: 'c'.repeat(64),
+        viewStructureKey: `struct.v1.${'d'.repeat(24)}`, crossEnvironmentStable: true,
+        nativeLocator: locator, occurrenceIndex: 1, sourcePosition: 1, occurrenceKey: `occ.v1.${'e'.repeat(24)}`,
+        sourceAuthority: { kind: 'ir.ui.view', projectionOnly: true, noBusinessFactAuthority: true },
+      };
+      group.widgetList = [name];
+      stage.componentConfig = { native_locator: locator, occurrence_index: nativeIdentity.occurrenceIndex,
+        source_position: nativeIdentity.sourcePosition };
+      group.children.push({
+        containerId: stage.widgetId, containerType: 'field', type: 'field', fieldCode: 'stage_id',
+        name: 'stage_id', widgetId: stage.widgetId, span: 6, nativeIdentity, nativeLocator: locator,
+        occurrenceIndex: nativeIdentity.occurrenceIndex, sourcePosition: nativeIdentity.sourcePosition, children: [],
+        fieldInfo: { relationContext: { model: snapshot.pageInfo.model, record_id: recordId,
+          view_id: 9, field: 'stage_id', locator } },
+        widgetList: [{ ...stage, ownerContainerId: stage.widgetId, nativeIdentity }],
+      });
+    }
+  }
+  if (referenceCase) {
+    const group = snapshot.layoutContract.containerTree[0];
     group.widgetList.push({
       widgetId: 'field.source_id', widgetType: 'display', fieldCode: 'source_id', label: 'Source',
       span: 6, capabilities: [], componentConfig: {}, ownerContainerId: group.containerId, semanticType: 'reference',
@@ -58,7 +86,7 @@ function formContract(mode) {
   if (mode !== 'capabilities') {
     global.effectiveRecordCapabilities = { read: true, write: !readonly, create: false, unlink: false, duplicate: false };
   }
-  if (['semantics', 'operation', 'valid'].includes(mode)) {
+  if (['semantics', 'operation', 'valid', 'relation-search'].includes(mode)) {
     const operation = mode === 'operation' ? 'create' : 'write';
     snapshot.actionContract.actionRuleList.push({
       ...legacySave,
@@ -131,7 +159,7 @@ try {
     ['missing', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
     ['semantics', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
     ['operation', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
-    ['detail'], ['preview'], ['valid'], ['reference'], ['reference-denied'],
+    ['detail'], ['preview'], ['valid'], ['reference'], ['reference-denied'], ['relation-search'],
   ];
   for (const [mode, gap, reason] of cases) {
     const page = await browser.newPage();
@@ -145,14 +173,22 @@ try {
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
     await page.route('**/api/v1/intent*', async (route) => {
       const { intent, params } = route.request().postDataJSON();
-      calls.push({ intent, op: params?.op || params?.operation, fields: params?.fields });
+      calls.push({ intent, op: params?.op || params?.operation, fields: params?.fields,
+        model: params?.model, search: params?.search_term, limit: params?.limit, relationContext: params?.relation_context });
       const row = { id: recordId, display_name: '表单契约测试记录', name: '表单契约测试记录', stage_id: 1 };
       if (mode === 'reference' || mode === 'reference-denied') {
         row.source_id = 24;
         row.stage_id = [1, 'Stage'];
       }
       if (mode === 'reference') row.source_model = 'project.project';
-      const data = intent === 'ui.contract.v2' ? formContract(mode) : { records: [row] };
+      if (mode === 'relation-search') row.stage_id = false;
+      let records = [row];
+      if (mode === 'relation-search' && params?.op === 'list') {
+        records = params.search_term === 'REF-700'
+          ? Array.from({ length: 10 }, (_, index) => ({ id: index + 30, display_name: `阶段 ${index + 1}` }))
+          : [];
+      }
+      const data = intent === 'ui.contract.v2' ? formContract(mode) : { records };
       await route.fulfill({ json: { ok: true, data } });
     });
     try {
@@ -170,7 +206,9 @@ try {
         await page.locator('[data-form-record="17"][data-state="ok"]').waitFor({ timeout: 20000 });
         assert.equal(await form.locator('[data-contract-gap]').count(), 0);
         await form.locator('[data-workspace-primary-content]').waitFor();
-        if (mode !== 'valid') assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
+        if (mode !== 'valid' && mode !== 'relation-search') {
+          assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
+        }
         assert.ok(calls.some(({ intent, op }) => intent === 'api.data' && op === 'read'), JSON.stringify(calls));
         assert.ok(calls.every(({ intent, op }) => intent !== 'execute_button' && !['create', 'write', 'unlink'].includes(op)));
       }
@@ -183,6 +221,22 @@ try {
         const read = calls.find(call => call.intent === 'api.data' && call.op === 'read');
         assert.ok(read.fields.includes('source_id'));
         assert.ok(!read.fields.includes('source_model'));
+      }
+      if (mode === 'relation-search') {
+        const control = form.locator('[data-semantic-component="ScRelationField"] input');
+        await control.click();
+        await control.fill('REF-700');
+        await page.getByRole('option', { name: '阶段 10', exact: true }).waitFor({ timeout: 8000 });
+        const searches = calls.filter(call => call.op === 'list' && call.search === 'REF-700');
+        assert.equal(searches.length, 1);
+        assert.equal(searches[0].model, 'project.project.stage');
+        assert.equal(searches[0].limit, 12);
+        assert.deepEqual(searches[0].relationContext, { model: 'project.project', record_id: recordId,
+          view_id: 9, field: 'stage_id', locator: '/form[1]/field[2]' });
+        await page.getByRole('option', { name: '阶段 10', exact: true }).click();
+        await page.waitForFunction(() => document.querySelector('[data-semantic-component="ScRelationField"] input')?.value === '阶段 10');
+        await form.getByText('已修改 1 项', { exact: true }).waitFor();
+        assert.ok(!calls.some(({ op }) => op === 'write' || op === 'create'));
       }
       assert.deepEqual(errors, []);
       console.log(`[form_contract_authority_browser] ${mode} PASS`);

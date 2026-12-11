@@ -52,7 +52,7 @@ export type RelationFieldAdapter = {
   setRelationKeyword: (name: string, value: string, occurrenceKey?: string) => void;
   relationIds: (name: string) => number[];
   selectedRelationOptions: (name: string) => RelationFieldOption[];
-  filteredRelationOptions: (name: string, occurrenceKey?: string) => RelationFieldOption[];
+  relationOptionsForField: (name: string, occurrenceKey?: string) => RelationFieldOption[];
   setRelationMultiField: (name: string, target: HTMLSelectElement) => void;
   setRelationIds: (name: string, ids: number[], occurrenceKey?: string) => void;
   /** Current record context (model + res_id) for attachment-field uploads. */
