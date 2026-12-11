@@ -38,18 +38,21 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
     ? value as Record<string, unknown> : undefined;
 }
 
-export function inspectRecordWritePolicy(raw: Record<string, unknown>) {
-  const invalidPolicy = Object.entries(policy).find(([key, value]) => raw[key] !== value)?.[0];
-  const actualReceipt = asRecord(raw.receipt);
+export function inspectRecordWriteReceiptDeclaration(raw: unknown): string | undefined {
+  const actualReceipt = asRecord(raw);
   const invalidReceipt = Object.entries(receiptPolicy).find(([key, value]) => actualReceipt?.[key] !== value)?.[0];
   const declaration = asRecord(actualReceipt?.field_results);
   const reasons = asRecord(declaration?.reasons);
   const invalidFieldResults = Object.entries(fieldResultsPolicy).some(([key, value]) => declaration?.[key] !== value)
     || reasons?.unavailable !== 'field_identity_or_read_access_unavailable'
     || reasons?.not_projected !== 'readable_field_missing_from_projection';
+  return (invalidReceipt && `receipt.${invalidReceipt}`) || (invalidFieldResults ? 'receipt.field_results' : undefined);
+}
+
+export function inspectRecordWritePolicy(raw: Record<string, unknown>) {
+  const invalidPolicy = Object.entries(policy).find(([key, value]) => raw[key] !== value)?.[0];
   const conflictMessage = typeof raw.conflict_message === 'string' ? raw.conflict_message.trim() : '';
-  const invalid = invalidPolicy || (invalidReceipt && `receipt.${invalidReceipt}`)
-    || (invalidFieldResults && 'receipt.field_results') || (!conflictMessage && 'conflict_message');
+  const invalid = invalidPolicy || inspectRecordWriteReceiptDeclaration(raw.receipt) || (!conflictMessage && 'conflict_message');
   return {
     invalid,
     tokenField: policy.token_field,

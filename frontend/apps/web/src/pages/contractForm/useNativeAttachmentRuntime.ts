@@ -1,8 +1,9 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
-import { deleteChatterAttachment, type ChatterTimelineEntry } from '../../api/chatter';
+import type { ChatterTimelineEntry } from '../../api/chatter';
 import { fileToBase64 } from '../../api/files';
 import { createContextRequestOwner, onContextEpochChange } from '../../app/contextEpoch';
 import type { UploadParentAttachment } from './nativeAttachmentUpload';
+import type { PrepareNativeAttachmentDelete } from './nativeAttachmentDelete';
 import { nativeAttachmentMimetypeAllowed } from './collaborationContract';
 import { canDeleteCollaborationAttachment } from './professionalCollaborationModel';
 
@@ -49,6 +50,8 @@ export function useNativeAttachmentRuntime(params: {
   refreshRecord: (recordId: number, model: string, ownsOperation: () => boolean) => Promise<void>;
   dismissConfirmation: (owner: object) => void;
   uploadAttachment: UploadParentAttachment;
+  prepareDelete: PrepareNativeAttachmentDelete;
+  canDelete: (attachmentId: number) => boolean;
   refreshTimeline: (recordId: number, model: string) => Promise<void>;
   viewerRef: Ref<NativeAttachmentViewerLike | null>;
   onPendingUploadFailed: (message: string) => void;
@@ -217,20 +220,24 @@ export function useNativeAttachmentRuntime(params: {
     const model = params.model();
     const recordId = params.recordId();
     if (!params.active() || !model || !recordId || !attachmentId || intent !== 'chatter.attachment.delete'
-      || !canDeleteCollaborationAttachment(entry) || deletingIds.value.includes(attachmentId)) return;
+      || !canDeleteCollaborationAttachment(entry) || !params.canDelete(attachmentId) || deletingIds.value.includes(attachmentId)) return;
     const request = requests.begin(`delete:${attachmentId}`);
     const ownsDelete = () => requests.isCurrent(request);
     clearError();
     deletingIds.value = [...deletingIds.value, attachmentId];
     try {
+      const execute = params.prepareDelete({ intent, model, res_id: recordId, attachment_id: attachmentId });
       confirmationOwners.add(request);
       try {
         if (!await requestConfirmation(request) || !ownsDelete()) return;
       } finally {
         confirmationOwners.delete(request);
       }
-      await deleteChatterAttachment({ intent, model, res_id: recordId, attachment_id: attachmentId });
-      if (ownsDelete()) await params.refreshRecord(recordId, model, ownsDelete);
+      const result = await execute(ownsDelete, () => params.canDelete(attachmentId));
+      if (!result || !ownsDelete()) return;
+      if (result.effect === 'attachment_only' && !result.warning) await params.refreshTimeline(recordId, model);
+      else await params.refreshRecord(recordId, model, ownsDelete);
+      if (result.warning && ownsDelete()) error.value = result.warning;
     } catch (err) {
       if (ownsDelete()) {
         error.value = err instanceof Error ? err.message : params.resolveLabel('delete_failed', '附件删除失败');

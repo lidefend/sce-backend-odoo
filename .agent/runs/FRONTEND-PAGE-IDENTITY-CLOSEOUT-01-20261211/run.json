@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "7fecbdd5ad33378dc46f7801b1f6bb9dbe171a47",
+  "baseline_sha": "ee7e22777d910b920de3884760c2061b5a4066b7",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
@@ -399,6 +399,7 @@
     "docs/contract/exports/intent_catalog.json",
     "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
     "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+    "frontend/apps/web/src/pages/contractForm/nativeAttachmentDelete.ts",
     "frontend/apps/web/src/pages/contractForm/nativeAttachmentUpload.ts",
     "frontend/packages/schema/src/index.ts",
     "frontend/packages/schema/src/nativeRelationSearch.ts",
@@ -1478,7 +1479,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Re-verify compact native relation field ownership, final group pages, attachment surface policy projection ownership and draft relation context after a mainline producer update.",
+  "next_exact_step": "Re-verify compact native relation field ownership, final group pages and draft relation context after a mainline producer update.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

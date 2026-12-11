@@ -10,6 +10,7 @@ const output = await build({
     contents: `export { createRenderer, ref } from 'vue';
       export { useNativeAttachmentRuntime } from './src/pages/contractForm/useNativeAttachmentRuntime';
       export { createNativeAttachmentUpload } from './src/pages/contractForm/nativeAttachmentUpload';
+      export { createNativeAttachmentDelete } from './src/pages/contractForm/nativeAttachmentDelete';
       export { ApiError } from './src/api/client';
       export { beginContextTransition } from './src/app/contextEpoch';`,
     resolveDir: 'frontend/apps/web',
@@ -30,7 +31,7 @@ const output = await build({
     },
   }],
 });
-const { createRenderer, ref, useNativeAttachmentRuntime, createNativeAttachmentUpload, ApiError, beginContextTransition } = await import(
+const { createRenderer, ref, useNativeAttachmentRuntime, createNativeAttachmentUpload, createNativeAttachmentDelete, ApiError, beginContextTransition } = await import(
   'data:text/javascript;base64,' + Buffer.from(output.outputFiles[0].text).toString('base64')
 );
 const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {} });
@@ -38,12 +39,34 @@ const completedUpload = ({ model, res_id, name }) => ({ id: 121, model, res_id, 
 const attachmentEntry = {
   id: 13, type: 'attachment', attachment: { id: 13, can_delete: true, delete_intent: 'chatter.attachment.delete' },
 };
+const basicDelete = {
+  intent: 'chatter.attachment.delete', effect: 'parent_link', receipt_field: 'parent_record',
+  reference_conflict_reason_code: 'ATTACHMENT_IN_USE', relation_scope: 'native_parent_attachment_relations',
+};
+const versionedDelete = {
+  ...basicDelete, effect: 'versioned_parent_link', version_check: {
+    token_field: '_sc_record_version', request_param: 'if_match', scope: 'same_as_record_read',
+    conflict_reason_code: 'RECORD_VERSION_CONFLICT',
+    receipt: {
+      version_field: 'record_version', version_required: true, fields_param: 'return_fields', fields_required: true,
+      record_field: 'record', status_field: 'record_status', available_status: 'available', unavailable_status: 'unavailable',
+      field_results: {
+        response_field: 'field_results', mapping: 'return_fields_order', included_when_record_status: 'available',
+        status_field: 'status', available_status: 'available', omitted_status: 'omitted', reason_field: 'reason',
+        reasons: { unavailable: 'field_identity_or_read_access_unavailable', not_projected: 'readable_field_missing_from_projection' },
+      },
+    },
+  },
+};
+const deleteTarget = { intent: 'chatter.attachment.delete', model: 'x.document', res_id: 7, attachment_id: 13 };
+const confirmedDeletion = effect => ({ result: { attachment_id: 13, deleted: true }, parent_record: { effect } });
 
 function runtime(t, {
   failUpload = () => false,
   failEncode = () => false,
   acceptedTypes = () => ['text/plain'],
   initialRecordId = 0,
+  deleteDeclaration = () => basicDelete,
 } = {}) {
   const calls = [];
   const deletes = [];
@@ -65,7 +88,7 @@ function runtime(t, {
       if (failUpload(input.name)) throw new Error('upload rejected');
       return completedUpload(input);
     },
-    delete: async () => undefined,
+    delete: async () => confirmedDeletion('parent_link'),
     refresh: async () => undefined,
     open: async () => undefined,
   };
@@ -81,6 +104,12 @@ function runtime(t, {
         model: () => 'x.document', recordId: () => recordId.value,
         active: () => active.value, surfaceIdentity: () => `${surface.value}:${recordId.value}`,
         maxBytes: () => 100, acceptedTypes, canUpload: () => allowed.value,
+        canDelete: () => allowed.value,
+        prepareDelete: createNativeAttachmentDelete({
+          declaration: deleteDeclaration,
+          readContext: () => ({}),
+          surface: () => surface.value,
+        }),
         uploadAttachment: async (input, owns) => {
           if (!owns()) return null;
           const receipt = await globalThis.__attachmentGateway.uploadFile(input);
@@ -234,10 +263,75 @@ test('a stale delete rejection cannot clear a newer lock for the same attachment
   await former;
   assert.deepEqual(r.state.deletingIds.value, [13]);
   assert.equal(r.state.error.value, '');
-  currentDelete.resolve();
+  currentDelete.resolve(confirmedDeletion('parent_link'));
   await current;
   assert.deepEqual(r.state.deletingIds.value, []);
   assert.deepEqual(r.refreshes, [[7, 'x.document']]);
+});
+
+test('an attachment-only delete updates the timeline without reloading the form', async (t) => {
+  const r = runtime(t, { initialRecordId: 7 });
+  r.handlers.delete = async () => confirmedDeletion('attachment_only');
+  await r.state.deleteAttachment(attachmentEntry, async () => true);
+  assert.deepEqual(r.refreshes, [[7, 'x.document', 'timeline']]);
+});
+
+test('delete refuses an absent policy before confirmation and checks authority again after confirmation', async (t) => {
+  let policy;
+  const r = runtime(t, { initialRecordId: 7, deleteDeclaration: () => policy });
+  await r.state.deleteAttachment(attachmentEntry, () => assert.fail('should stop before confirmation'));
+  assert.match(r.state.error.value, /缺少有效的附件删除协议/);
+  policy = basicDelete;
+  await r.state.deleteAttachment(attachmentEntry, async () => { policy = versionedDelete; return true; });
+  assert.equal(r.deletes.length, 0);
+});
+
+test('versioned delete uses a fresh parent token in the read scope, checks the receipt and never retries a conflict', async () => {
+  const reads = [];
+  const writes = [];
+  const context = { allowed_company_ids: [10], current_project_id: 17 };
+  let version = 'row:one';
+  let conflict = false;
+  const prepare = createNativeAttachmentDelete({
+    declaration: () => versionedDelete, readContext: () => context, surface: () => 'readonly-form',
+    read: async input => { reads.push(input); return { records: [{ id: 7, _sc_record_version: version }] }; },
+    write: async input => {
+      writes.push(input);
+      if (conflict) {
+        version = 'row:outside';
+        throw new ApiError('changed', 409, undefined, { reasonCode: 'RECORD_VERSION_CONFLICT' });
+      }
+      version = 'row:two';
+      return { ...confirmedDeletion('versioned_parent_link'), parent_record: {
+        effect: 'versioned_parent_link', record_version: version, record_status: 'available', record: { id: 7 },
+        field_results: [{ status: 'available' }],
+      } };
+    },
+  });
+  const execute = () => prepare(deleteTarget)(() => true);
+  assert.deepEqual(await execute(), { effect: 'versioned_parent_link' });
+  assert.deepEqual(reads[0], { model: 'x.document', ids: [7], fields: ['id', '_sc_record_version'], context });
+  assert.deepEqual(writes[0], { ...deleteTarget, context, if_match: 'row:one', return_fields: ['id'] });
+  conflict = true;
+  await assert.rejects(execute(), /已重新读取/);
+  assert.equal(reads.length, 3);
+  assert.equal(writes.length, 2);
+  assert.equal(writes[1].if_match, 'row:two');
+});
+
+test('versioned delete checks malformed linked receipts and accepts direct deletion without a revision update', async () => {
+  let receipt = confirmedDeletion('attachment_only');
+  const prepare = createNativeAttachmentDelete({
+    declaration: () => versionedDelete, readContext: () => ({}), surface: () => 'form',
+    read: async () => ({ records: [{ id: 7, _sc_record_version: 'row:one' }] }),
+    write: async () => receipt,
+  });
+  const execute = () => prepare(deleteTarget)(() => true);
+  assert.deepEqual(await execute(), { effect: 'attachment_only' });
+  receipt = confirmedDeletion('versioned_parent_link');
+  assert.match((await execute()).warning, /父记录回执/);
+  receipt = { ...receipt, result: { attachment_id: 12, deleted: true } };
+  await assert.rejects(execute(), /结果待核对/);
 });
 
 test('an issued preview closes when its record changes and its late error stays hidden', async (t) => {

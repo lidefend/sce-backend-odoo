@@ -269,10 +269,14 @@ export async function deleteChatterAttachment(params: {
   model: string;
   res_id: number;
   attachment_id: number;
+  context: Record<string, unknown>;
+  if_match?: string;
+  return_fields?: string[];
 }) {
-  return intentRequest<{ result: { attachment_id: number; deleted: boolean } }>({
+  return intentRequest<{ result: { attachment_id: number; deleted: boolean }; parent_record?: Record<string, unknown> }>({
     intent: params.intent,
     params,
+    context: params.context,
   });
 }
 

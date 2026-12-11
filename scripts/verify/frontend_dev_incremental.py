@@ -2429,6 +2429,7 @@ RULES = (
         "frontend/apps/web/scripts/create_default_hydration_test.ts",
         "frontend/apps/web/scripts/create_record_user_journey_test.ts",
         "frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs",
+        "frontend/apps/web/src/pages/contractForm/nativeAttachmentDelete.ts",
         "frontend/apps/web/scripts/contract_form_save_failure_recovery_test.ts",
         "frontend/apps/web/scripts/contract_form_dirty_semantics_test.ts",
     ), (

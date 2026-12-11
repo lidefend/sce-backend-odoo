@@ -682,6 +682,8 @@ import {
 } from './contractForm/useNativeAttachmentRuntime';
 import { useNativeChatterRuntime } from './contractForm/useNativeChatterRuntime';
 import { createNativeAttachmentUpload, nativeFormAttachmentUpload } from './contractForm/nativeAttachmentUpload';
+import { createNativeAttachmentDelete } from './contractForm/nativeAttachmentDelete';
+import { canDeleteCollaborationAttachment } from './contractForm/professionalCollaborationModel';
 import { useFieldOrderDragRuntime } from './contractForm/useFieldOrderDragRuntime';
 import { useLowCodeFieldCreateRuntime } from './contractForm/useLowCodeFieldCreateRuntime';
 import { useFormSettingsLayoutRuntime } from './contractForm/useFormSettingsLayoutRuntime';
@@ -1122,6 +1124,12 @@ const {
   deleteAttachment: deleteNativeAttachment,
 } = useNativeAttachmentRuntime({
   uploadAttachment: uploadParentAttachment,
+  prepareDelete: createNativeAttachmentDelete({
+    declaration: () => resolveContractV2SurfacePolicies(v2ContractStore.value).attachment_delete_parent_write,
+    readContext: () => resolveContractFormReadContext(v2ContractStore.value),
+    surface: formActionSurfaceIdentity,
+  }),
+  canDelete: (id) => chatterTimeline.value.some(entry => entry.attachment?.id === id && canDeleteCollaborationAttachment(entry)),
   refreshTimeline: (id, targetModel) => loadNativeChatterTimeline(id, targetModel),
   model: () => model.value,
   recordId: () => recordId.value,
