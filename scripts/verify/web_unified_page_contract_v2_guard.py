@@ -299,7 +299,7 @@ def main() -> int:
         errors.append("web action presentation runtime must consume canonical actionRuleList")
     if "resolveV2RefreshPolicy" not in action_presentation_source or "action.refreshMode" not in action_presentation_source:
         errors.append("web action presentation runtime must map v2 refreshMode into refreshPolicy")
-    if "applyActionRefreshPolicy(action.refreshPolicy)" not in action_runtime_source:
+    if "applyActionRefreshPolicy(ownsOperation, action.refreshPolicy)" not in action_runtime_source:
         errors.append("web action runtime must apply action refreshPolicy after successful button execution")
 
     strict_action_sources = {

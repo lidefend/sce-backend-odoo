@@ -37,6 +37,8 @@
     "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
     "frontend/apps/web/scripts/native_action_contract_consumption_test.ts",
     "frontend/apps/web/scripts/native_modifier_test.ts",
+    "frontend/apps/web/scripts/p0_c_fix01_action_id_chain_test.ts",
+    "frontend/apps/web/scripts/p0_contract_producer_p0c_test.ts",
     "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
     "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
     "frontend/apps/web/scripts/relation_heading_component_test.mjs",
@@ -50,6 +52,10 @@
     "frontend/apps/web/scripts/standard_shell_composition_test.ts",
     "frontend/apps/web/src/App.vue",
     "frontend/apps/web/src/app/actionViewRouteLeaseCore.js",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionPresentationRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewCollectionActionRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewContractActionButtonRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewFilterComputedRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewFilterGroupRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewGroupedRowsRuntime.ts",
@@ -64,6 +70,7 @@
     "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
     "frontend/apps/web/src/app/activityPageRetention.ts",
     "frontend/apps/web/src/app/activityRuntimeQuery.ts",
+    "frontend/apps/web/src/app/assemblers/action/actionPageVm.ts",
     "frontend/apps/web/src/app/contracts/actionViewSurfaceContract.ts",
     "frontend/apps/web/src/app/contracts/v2/client.ts",
     "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
@@ -100,10 +107,12 @@
     "frontend/apps/web/src/app/runtime/scopedPreferenceRuntime.ts",
     "frontend/apps/web/src/app/runtime/useActionViewFavoriteRuntime.ts",
     "frontend/apps/web/src/app/runtime/useActionViewGroupRuntime.ts",
+    "frontend/apps/web/src/app/sceneActionProtocol.ts",
     "frontend/apps/web/src/app/sessionExpiredRecovery.ts",
     "frontend/apps/web/src/app/usePublishedPageIdentity.ts",
     "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue",
     "frontend/apps/web/src/components/business/IntentConfirmationDialog.vue",
+    "frontend/apps/web/src/components/business/NativeImportWizard.vue",
     "frontend/apps/web/src/components/design-system/ScPagination.vue",
     "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.css",
     "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.vue",
@@ -126,6 +135,7 @@
     "make/frontend.mk",
     "scripts/audit/generate_frontend_rendering_detail_inventory.py",
     "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "scripts/verify/action_view_contract_action_runtime_smoke.js",
     "scripts/verify/action_view_responsibility_map_guard.py",
     "scripts/verify/action_view_route_runtime_smoke.js",
     "scripts/verify/frontend_action_view_route_lease_race.test.mjs",
@@ -150,7 +160,8 @@
     "scripts/verify/unified_page_contract_v2_harmony_h5_compile_acceptance_guard.py",
     "scripts/verify/unified_page_contract_v2_intent_guard.py",
     "scripts/verify/user_delete_data_closure_guard.py",
-    "scripts/verify/web_contract_v2_frontend_architecture_guard.py"
+    "scripts/verify/web_contract_v2_frontend_architecture_guard.py",
+    "scripts/verify/web_unified_page_contract_v2_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -387,10 +398,36 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "collection-import-lifecycle": {
+      "target": "verify.frontend.collection_action_capability.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/collection_action_capability_test.ts",
+        "frontend/apps/web/scripts/detail_collection_pagination_test.ts",
+        "frontend/apps/web/scripts/native_import_lifecycle_test.ts",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/api",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/components/business/NativeImportWizard.vue",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
+    },
+    "collection-native-action-identity": {
+      "target": "verify.p0_c_fix01.action_id.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/p0_c_fix01_action_id_chain_test.ts",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/api",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit collection import and contract action settlement, including declared navigation and projection refresh after leaving an activity.",
+  "next_exact_step": "Audit cross-surface action settlement for collection and record forms, including declared refresh, business outcome feedback and request authority.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

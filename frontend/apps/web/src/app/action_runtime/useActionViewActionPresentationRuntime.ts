@@ -6,7 +6,8 @@ import {
   resolveContractV2SurfacePolicies,
 } from '../contracts/v2/store';
 import { resolveDeclaredSurfaceBudget } from '../runtime/actionViewSurfacePolicyBudget';
-import type { ContractV2NormalizedStore } from '../contracts/v2/types';
+import type { ContractV2NormalizedStore, ContractV2RefreshMode } from '../contracts/v2/types';
+import type { ProjectionRefreshPolicy } from '../sceneActionProtocol';
 import type { ActionPresentation } from './useActionViewActionGroupingRuntime';
 
 type Dict = Record<string, unknown>;
@@ -35,7 +36,7 @@ type ContractActionButton = {
   context?: Dict;
   domainRaw?: string;
   mutation?: Dict;
-  refreshPolicy?: Dict;
+  refreshPolicy?: ProjectionRefreshPolicy;
 };
 
 type ContractActionGroupRaw = {
@@ -62,21 +63,11 @@ type UseActionViewActionPresentationRuntimeOptions = {
   pageText: (key: string, fallback: string) => string;
 };
 
-function resolveV2RefreshPolicy(refreshMode: string): Dict | undefined {
-  const mode = String(refreshMode || '').trim().toLowerCase();
-  if (mode === 'none') return undefined;
-  if (mode === 'full') {
-    return {
-      on_success: ['scene_projection', 'workbench_projection'],
-      mode: 'full',
-      scope: 'page',
-    };
-  }
-  return {
-    on_success: ['scene_projection'],
-    mode: mode || 'partial',
-    scope: 'page',
-  };
+function resolveV2RefreshPolicy(mode: ContractV2RefreshMode): ProjectionRefreshPolicy {
+  if (mode === 'none') return { on_success: [], mode, scope: 'page' };
+  const targets = ['scene_projection'];
+  if (mode === 'full') targets.push('workbench_projection');
+  return { on_success: targets, mode, scope: 'page' };
 }
 
 export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): Array<Record<string, unknown>> {

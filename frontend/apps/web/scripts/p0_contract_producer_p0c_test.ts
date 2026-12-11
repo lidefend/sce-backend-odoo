@@ -307,6 +307,7 @@ assert.throws(
 
 const batchMessage = ref('');
 const runtime = useActionViewActionRuntime({
+  captureOperation: () => () => true,
   selectedIds: ref([1]),
   batchBusy: ref(false),
   batchMessage,

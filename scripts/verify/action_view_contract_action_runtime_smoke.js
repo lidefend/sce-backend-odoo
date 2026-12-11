@@ -107,28 +107,51 @@ async function main() {
   }).outputText, {
     module: hookModule, exports: hookModule.exports,
     require: (name) => {
+      if (name.endsWith('contextEpoch')) return { beginBooleanActivity: (busy) => { busy.value = true; return () => { busy.value = false; }; } };
       if (name.endsWith('actionFeedback')) return { firstActionFeedback: () => undefined };
       if (name.endsWith('contractGap')) return { contractGapError: (_facts, message) => new Error(message) };
       throw new Error(`unexpected hook dependency ${name}`);
     },
   }, { filename: hookPath });
   const requests = [];
-  let navigations = 0;
+  const events = [];
+  let generation = 0;
+  let navigate = true;
+  let pendingButton = async () => ({});
+  let pendingMutation = async () => ({});
+  let pendingScene = async () => {};
+  const batchBusy = { value: false };
+  const batchMessage = { value: '' };
   const hook = hookModule.exports.useActionViewActionRuntime({
-    selectedIds: { value: [3, 4, 5] }, batchBusy: { value: false }, batchMessage: { value: '' },
+    selectedIds: { value: [3, 4, 5] }, batchBusy, batchMessage,
+    captureOperation: () => { const owner = generation; return () => owner === generation; },
     pageText: (_key, fallback) => fallback,
     resolveSelectionBlockMessage: () => '', resolveActionContextRecordId: () => null,
-    resolveExecIds: ({ selectedIds }) => selectedIds,
+    resolveExecIds: ({ selectedIds }) => selectedIds, resolveRunIds: (ids) => ids,
+    resolveCounters: ({ successCount, failureCount, ok }) => ({
+      successCount: successCount + Number(ok), failureCount: failureCount + Number(!ok),
+    }),
+    resolveDoneMessage: ({ successCount }) => `done:${successCount}`,
     buildButtonRequest: runtime.buildContractActionButtonRequest,
-    executeButton: async (request) => { requests.push(request); return {}; },
-    resolveResponseNavigation: () => ({ nextActionId: 7 }), shouldNavigate: () => true,
-    buildRouteTarget: (value) => value, routerPush: async () => { navigations += 1; },
+    executeButton: async (request) => { requests.push(request); return pendingButton(); },
+    executeSceneMutation: async (input) => { events.push(`mutation:${input.recordId}`); return pendingMutation(); },
+    resolveResponseNavigation: () => ({ nextActionId: 7 }), shouldNavigate: () => navigate,
+    buildRouteTarget: (value) => value, routerPush: async () => { events.push('navigation'); },
+    load: async () => { events.push('scene'); await pendingScene(); },
+    sessionLoadAppInit: async () => { events.push('shell'); },
+    executeProjectionRefresh: async ({ policy, refreshScene, refreshRoleSurface, refreshWorkbench, recordTrace }) => {
+      for (const target of policy.on_success) {
+        await { scene_projection: refreshScene, workbench_projection: refreshWorkbench, role_surface_projection: refreshRoleSurface }[target]();
+      }
+      recordTrace({ intent: 'local:projection_refresh', writeMode: policy.on_success.join(',') });
+    },
+    recordIntentTrace: () => events.push('trace'),
   });
   const collectionAction = { key: 'confirm', model: 'x.model', methodName: 'action_confirm',
     kind: 'object', selection: 'multi', executionScope: 'recordset', contractActionId: 'action.confirm',
     backendIdentity: 'button:object:action_confirm', sourceWidgetId: 'page.row' };
   await hook.runContractAction(collectionAction);
-  if (requests.length !== 1 || JSON.stringify(requests[0].res_id) !== '[3,4,5]' || navigations !== 1) {
+  if (requests.length !== 1 || JSON.stringify(requests[0].res_id) !== '[3,4,5]' || events.join(',') !== 'navigation') {
     throw new Error('collection navigation must follow one request containing every selected record');
   }
   let missingScopeRejected = false;
@@ -137,6 +160,51 @@ async function main() {
   if (!missingScopeRejected || requests.length !== 1) {
     throw new Error('undeclared multi selection must fail before sending any request');
   }
+  const assertState = (condition, message) => { if (!condition) throw new Error(message); };
+  events.length = 0;
+  let release;
+  pendingButton = () => new Promise((resolve) => { release = resolve; });
+  const oldNative = hook.runContractAction({ ...collectionAction, executionScope: 'record' });
+  await hook.runContractAction(collectionAction);
+  generation += 2;
+  release({});
+  await oldNative;
+  assertState(requests.length === 2 && events.length === 0 && !batchMessage.value && !batchBusy.value,
+    'a delayed native response cannot navigate, dispatch more records or refresh after A-B-A');
+
+  navigate = false;
+  pendingButton = async () => ({});
+  await hook.runContractAction({ ...collectionAction, refreshPolicy: { mode: 'none', on_success: [] } });
+  assertState(events.length === 0 && batchMessage.value === 'done:1', 'explicit no-refresh still publishes action completion');
+
+  await hook.runContractAction({
+    ...collectionAction, refreshPolicy: { on_success: ['workbench_projection', 'role_surface_projection'] },
+  });
+  assertState(events.join(',') === 'shell,trace', 'both shell projections share a single session refresh');
+
+  events.length = 0;
+  const sceneStarted = new Promise((resolve) => {
+    pendingScene = () => new Promise((done) => { release = done; resolve(); });
+  });
+  const refresh = hook.runContractAction({
+    ...collectionAction, refreshPolicy: { on_success: ['scene_projection', 'workbench_projection'] },
+  });
+  await sceneStarted;
+  generation += 1;
+  release();
+  await refresh;
+  assertState(events.join(',') === 'scene', 'leaving during the first refresh suppresses later stages and trace publication');
+
+  events.length = 0;
+  batchMessage.value = '';
+  pendingMutation = () => new Promise((_resolve, reject) => { release = reject; });
+  const oldMutation = hook.runContractAction({ ...collectionAction, mutation: { intent: 'record.write' } });
+  generation += 1;
+  release(new Error('stale mutation failure'));
+  await oldMutation;
+  assertState(events.join(',') === 'mutation:3' && !batchMessage.value && !batchBusy.value,
+    'stale mutation failures cannot dispatch later records or publish feedback');
+
   console.log('[action_view_contract_action_runtime_smoke] PASS');
 }
 

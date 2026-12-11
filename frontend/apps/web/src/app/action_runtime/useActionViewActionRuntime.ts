@@ -1,8 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Ref } from 'vue';
 import type { PageBlockActionFeedback } from '@sc/schema';
 import { contractGapError } from '../contract/contractGap';
 import { firstActionFeedback } from '../contract/actionFeedback';
+import { beginBooleanActivity } from '../contextEpoch';
+import type { ProjectionRefreshContext } from '../projectionRefreshRuntime';
+import type { ProjectionRefreshPolicy } from '../sceneActionProtocol';
 
 type Dict = Record<string, unknown>;
 
@@ -41,15 +43,7 @@ type ContractActionButtonLike = {
   context?: Dict;
   methodName?: string;
   selection?: ContractActionSelection;
-  refreshPolicy?: Dict;
-};
-
-type ProjectionRefreshInput = {
-  policy: Dict;
-  refreshScene: () => Promise<void>;
-  refreshWorkbench: () => Promise<void>;
-  refreshRoleSurface: () => Promise<void>;
-  recordTrace: (input: { intent: string; writeMode: string; latencyMs?: number }) => void;
+  refreshPolicy?: ProjectionRefreshPolicy;
 };
 
 type SceneMutationInput = {
@@ -85,6 +79,7 @@ type UseActionViewActionRuntimeOptions = {
   batchBusy: Ref<boolean>;
   batchMessage: Ref<string>;
   pageText: (key: string, fallback: string) => string;
+  captureOperation: () => () => boolean;
   load: () => Promise<void>;
   sessionLoadAppInit: () => Promise<void>;
   recordIntentTrace: (payload: { intent: string; writeMode: string; latencyMs?: number }) => void;
@@ -107,7 +102,7 @@ type UseActionViewActionRuntimeOptions = {
   resolveRequiresRecordContextMessage: (text: (key: string, fallback: string) => string) => string;
   resolveSelectionBlockMessage: (input: { selection: ContractActionSelection; selectedCount: number; text: (key: string, fallback: string) => string }) => string;
   resolveMissingModelMessage: (text: (key: string, fallback: string) => string) => string;
-  executeProjectionRefresh: (options: ProjectionRefreshInput) => Promise<void>;
+  executeProjectionRefresh: (options: ProjectionRefreshContext) => Promise<unknown>;
   executeSceneMutation: (options: SceneMutationInput) => Promise<unknown>;
   executeButton: (payload: ExecuteButtonInput) => Promise<unknown>;
   buildButtonRequest: (input: {
@@ -150,30 +145,35 @@ function buildMutationContext(action: ContractActionButtonLike, recordId: number
 }
 
 export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOptions) {
-  async function applyActionRefreshPolicy(policy?: Dict) {
-    if (!policy || !Array.isArray(policy.on_success) || !policy.on_success.length) {
+  async function applyActionRefreshPolicy(ownsOperation: () => boolean, policy?: ProjectionRefreshPolicy) {
+    if (!ownsOperation()) return;
+    if (!policy) {
       await options.load();
       return;
+    }
+    if (!policy.on_success.length) return;
+
+    let sessionRefresh: Promise<void> | undefined;
+    async function refreshSession() {
+      if (ownsOperation()) await (sessionRefresh ??= options.sessionLoadAppInit());
     }
     await options.executeProjectionRefresh({
       policy,
       refreshScene: async () => {
-        await options.load();
+        if (ownsOperation()) await options.load();
       },
-      refreshWorkbench: async () => {
-        await options.sessionLoadAppInit();
-      },
-      refreshRoleSurface: async () => {
-        await options.sessionLoadAppInit();
-      },
+      refreshWorkbench: refreshSession,
+      refreshRoleSurface: refreshSession,
       recordTrace: ({ intent, writeMode, latencyMs }) => {
-        options.recordIntentTrace({ intent, writeMode, latencyMs });
+        if (ownsOperation()) options.recordIntentTrace({ intent, writeMode: writeMode ?? '', latencyMs: latencyMs ?? undefined });
       },
     });
   }
 
   async function runContractAction(action: ContractActionButtonLike) {
-    if (action.enabled === false) return;
+    if (action.enabled === false || options.batchBusy.value) return;
+    const ownsOperation = options.captureOperation();
+    if (!ownsOperation()) return;
     const kind = String(action.kind || '').trim();
     const selection = action.selection || 'none';
     if (kind === 'open') {
@@ -208,7 +208,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
         return;
       }
 
-      options.batchBusy.value = true;
+      const releaseBusy = beginBooleanActivity(options.batchBusy);
       try {
         let successCount = 0;
         let failureCount = 0;
@@ -222,12 +222,14 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
               model: action.model,
               context: buildMutationContext(action, id),
             });
+            if (!ownsOperation()) return;
             ({ successCount, failureCount } = options.resolveCounters({
               successCount,
               failureCount,
               ok: true,
             }));
           } catch {
+            if (!ownsOperation()) return;
             ({ successCount, failureCount } = options.resolveCounters({
               successCount,
               failureCount,
@@ -237,10 +239,10 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
         }
         options.batchMessage.value = options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
         if (successCount > 0) {
-          await applyActionRefreshPolicy(action.refreshPolicy);
+          await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy);
         }
       } finally {
-        options.batchBusy.value = false;
+        releaseBusy();
       }
       return;
     }
@@ -266,7 +268,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
       return;
     }
 
-    options.batchBusy.value = true;
+    const releaseBusy = beginBooleanActivity(options.batchBusy);
     try {
       let successCount = 0;
       let failureCount = 0;
@@ -294,6 +296,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
             kind,
             context: action.context,
           }));
+          if (!ownsOperation()) return;
           terminalFeedback = firstActionFeedback(
             (response as Record<string, unknown> | null)?.runtimePatch,
           ) || terminalFeedback;
@@ -308,6 +311,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
             ok: true,
           }));
         } catch (error) {
+          if (!ownsOperation()) return;
           const details = error && typeof error === 'object'
             ? (error as { details?: Record<string, unknown> }).details
             : undefined;
@@ -322,15 +326,12 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
       options.batchMessage.value = terminalFeedback?.message
         || options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
       if (successCount > 0) {
-        await applyActionRefreshPolicy(action.refreshPolicy);
+        await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy);
       }
     } finally {
-      options.batchBusy.value = false;
+      releaseBusy();
     }
   }
 
-  return {
-    applyActionRefreshPolicy,
-    runContractAction,
-  };
+  return { runContractAction };
 }

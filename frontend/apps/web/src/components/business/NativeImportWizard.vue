@@ -4,7 +4,8 @@
     :open="visible"
     :busy="busy"
     :title="labels.title"
-    :close-label="labels.cancel_label"
+    :close-label="completed ? labels.done_label : labels.cancel_label"
+    :dismissible="!executing"
     panel-class="native-import-wizard" data-dialog-purpose="native-import" @close="cancel">
     <template v-if="completed">
       <h3>{{ labels.result_label }}</h3>
@@ -200,13 +201,15 @@ function changeOption(name: string, value: unknown) {
 }
 async function inspect() {
   const token = activeToken;
-  if (!token || !lifecycle.isCurrent(token) || busy.value || !selectedFile.value || !inputContext) return;
+  const file = selectedFile.value;
+  const input = inputContext;
+  if (!token || !lifecycle.isCurrent(token) || busy.value || !file || !input) return;
   busy.value = true; invalidatePreview();
   try {
-    const file = selectedFile.value;
     const { data, mimetype } = await fileToBase64(file);
-    request = { model: inputContext.model, fileName: file.name, fileBase64: data, fileType: mimetype,
-      context: inputContext.context, idempotencyKey: inputContext.buildIdempotencyKey(file) };
+    if (!lifecycle.isCurrent(token)) return;
+    request = { model: input.model, fileName: file.name, fileBase64: data, fileType: mimetype,
+      context: input.context, idempotencyKey: input.buildIdempotencyKey(file) };
     const result = await importRecords({
       ...request, phase: 'inspect', dryRun: true, options: options.value, signal: token.signal,
     });
@@ -261,11 +264,12 @@ function settle(result: ApiDataImportContract | null) {
 }
 function cancel() {
   if (executing.value) return;
-  settle(null);
+  settle(completed.value);
 }
-const stopContextWatch = onContextEpochChange(() => {
+function dismiss() {
   if (activeToken) settle(null);
-});
+}
+const stopContextWatch = onContextEpochChange(dismiss);
 onBeforeUnmount(() => {
   stopContextWatch();
   activeToken = null;
@@ -273,7 +277,7 @@ onBeforeUnmount(() => {
   visible.value = false; busy.value = false; executing.value = false;
   const resolve = resolveResult; resolveResult = null; resolve?.(null);
 });
-defineExpose({ open });
+defineExpose({ open, dismiss });
 </script>
 
 <style scoped>

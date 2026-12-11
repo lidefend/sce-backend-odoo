@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ref } from 'vue';
 
+import { normalizeSceneActionProtocol } from '../src/app/sceneActionProtocol';
 import { normalizeV2ActionRows } from '../src/app/action_runtime/useActionViewActionPresentationRuntime';
 import { useActionViewContractActionButtonRuntime } from '../src/app/action_runtime/useActionViewContractActionButtonRuntime';
 import { useActionViewActionRuntime } from '../src/app/action_runtime/useActionViewActionRuntime';
@@ -82,6 +83,11 @@ const store = {
 } as unknown as ContractV2NormalizedStore;
 
 const rows = normalizeV2ActionRows(store);
+const noRefreshRule = structuredClone(store);
+noRefreshRule.snapshot.actionContract.actionRuleList[0].refreshMode = 'none';
+const noRefresh = normalizeSceneActionProtocol(normalizeV2ActionRows(noRefreshRule)[0]);
+assert.deepEqual(noRefresh?.refresh_policy?.on_success, []);
+assert.equal(noRefresh?.refresh_policy?.mode, 'none');
 assert.equal(rows.length, 2);
 const toolbarRow = rows.find((row) => row.key === 'button_immediate_install');
 assert.ok(toolbarRow);
@@ -140,6 +146,7 @@ assert.deepEqual(built.button, requestFixture);
 let captured: unknown = null;
 const batchMessage = ref('');
 const runtime = useActionViewActionRuntime({
+  captureOperation: () => () => true,
   selectedIds,
   batchBusy: ref(false),
   batchMessage,
@@ -197,6 +204,7 @@ assert.equal(
 
 let missingActionExecuted = false;
 const missingRuntime = useActionViewActionRuntime({
+  captureOperation: () => () => true,
   selectedIds,
   batchBusy: ref(false),
   batchMessage: ref(''),

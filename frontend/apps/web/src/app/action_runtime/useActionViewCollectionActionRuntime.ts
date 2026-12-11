@@ -1,4 +1,5 @@
 import { computed, type Ref } from 'vue';
+import { beginBooleanActivity } from '../contextEpoch';
 import {
   COLLECTION_SCOPE,
   resolveSurfaceCapabilities,
@@ -20,6 +21,7 @@ type UseActionViewCollectionActionRuntimeOptions = {
   resolveTargetModel: () => string;
   resolveEffectiveRequestContext: () => Record<string, unknown>;
   buildIdempotencyKey: (action: string, ids: number[], extra: Record<string, unknown>) => string;
+  captureOperation: () => () => boolean;
   reload: () => Promise<unknown>;
 };
 
@@ -41,7 +43,9 @@ export function useActionViewCollectionActionRuntime(
 
   function handleCollectionAction(key: string) {
     const action = key.startsWith('collection:') ? key.slice('collection:'.length) : '';
-    if (!action) return;
+    if (!action || options.busy.value) return;
+    const ownsOperation = options.captureOperation();
+    if (!ownsOperation()) return;
     const declaration = collectionActions.value.find((row) => row.action === action);
     if (!declaration || !declaration.enabled) {
       options.message.value = declaration?.hint
@@ -49,17 +53,17 @@ export function useActionViewCollectionActionRuntime(
       return;
     }
     if (declaration.executor === 'import_records') {
-      void runImport();
+      void runImport(ownsOperation);
     }
   }
 
-  async function runImport() {
+  async function runImport(ownsOperation: () => boolean) {
     const model = options.resolveTargetModel();
     if (!model) {
       options.message.value = options.text('collection_msg_missing_model', '当前场景无法确定业务对象，暂不能导入');
       return;
     }
-    options.busy.value = true;
+    const releaseBusy = beginBooleanActivity(options.busy);
     try {
       const wizard = options.importWizardRef.value;
       if (!wizard) throw new Error('原生导入向导尚未就绪');
@@ -67,13 +71,15 @@ export function useActionViewCollectionActionRuntime(
         buildIdempotencyKey: file => options.buildIdempotencyKey('import', [], {
           file_name: file.name, file_size: file.size, file_last_modified: file.lastModified,
         }) });
-      if (result) {
+      if (result && ownsOperation()) {
         options.message.value = options.text('collection_msg_import_done', `已导入 ${result.imported_count} 条记录`);
         await options.reload();
       }
     } catch (error) {
-      options.message.value = error instanceof Error ? error.message : String(error);
-    } finally { options.busy.value = false; }
+      if (ownsOperation()) options.message.value = error instanceof Error ? error.message : String(error);
+    } finally {
+      releaseBusy();
+    }
   }
 
   return {

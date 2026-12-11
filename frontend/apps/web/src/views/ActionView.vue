@@ -2079,17 +2079,18 @@ function captureCollectionOperation() {
     && owner === favoriteContextKey.value && isCurrentContextEpoch(epoch);
 }
 
-let selectionRouteGeneration = 0;
+let collectionQueryGeneration = 0;
 watch([() => route.fullPath, collectionOperationOwner], () => {
-  selectionRouteGeneration += 1;
+  collectionQueryGeneration += 1;
   batchMessage.value = '';
   batchConfirmationRef.value?.cancel();
+  importWizardRef.value?.dismiss();
 }, { flush: 'sync' });
 
-function captureSelectionOperation() {
+function captureCollectionQueryOperation() {
   const ownsCollection = captureCollectionOperation();
-  const routeGeneration = selectionRouteGeneration;
-  return () => ownsCollection() && routeGeneration === selectionRouteGeneration;
+  const routeGeneration = collectionQueryGeneration;
+  return () => ownsCollection() && routeGeneration === collectionQueryGeneration;
 }
 
 function captureFavoriteRefresh() {
@@ -2231,6 +2232,7 @@ const { runContractAction } = useActionViewActionRuntime({
   batchBusy,
   batchMessage,
   pageText,
+  captureOperation: captureCollectionQueryOperation,
   load: requestLoadPage,
   sessionLoadAppInit: () => session.loadAppInit(),
   recordIntentTrace: (payload) => session.recordIntentTrace(payload),
@@ -2276,15 +2278,7 @@ const { runContractAction } = useActionViewActionRuntime({
   resolveRequiresRecordContextMessage: resolveContractActionRequiresRecordContextMessage,
   resolveSelectionBlockMessage: resolveContractActionSelectionBlockMessage,
   resolveMissingModelMessage: resolveContractActionMissingModelMessage,
-  executeProjectionRefresh: async (payload) => {
-    await executeProjectionRefresh(payload as unknown as {
-      policy: ProjectionRefreshPolicy;
-      refreshScene: () => Promise<void>;
-      refreshWorkbench: () => Promise<void>;
-      refreshRoleSurface: () => Promise<void>;
-      recordTrace: (input: { intent: string; writeMode: string; latencyMs?: number }) => void;
-    });
-  },
+  executeProjectionRefresh,
   executeSceneMutation,
   executeButton,
   buildButtonRequest: buildContractActionButtonRequest,
@@ -3128,7 +3122,7 @@ const {
   buildIfMatchMap,
   buildIdempotencyKey,
   clearSelection,
-  captureOperation: captureSelectionOperation,
+  captureOperation: captureCollectionQueryOperation,
   reload: requestLoadPage,
   runDeclaredAction: (action) => { void runContractAction(action); },
 });
@@ -3145,7 +3139,8 @@ const {
   resolveTargetModel: () => resolvedModelRef.value || model.value || '',
   resolveEffectiveRequestContext,
   buildIdempotencyKey,
-  reload: () => requestLoadPage(),
+  captureOperation: captureCollectionQueryOperation,
+  reload: requestLoadPage,
 });
 
 const { redirectMenuOnlyRouteIfNeeded } = useActionViewMenuRedirectRuntime({

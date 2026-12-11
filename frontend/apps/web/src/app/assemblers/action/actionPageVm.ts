@@ -1,3 +1,4 @@
+import type { ProjectionRefreshPolicy } from '../../sceneActionProtocol';
 import type { SavedSearchDeleteAction } from '../../runtime/savedSearchSubmission';
 export type ActionPageStatus = 'loading' | 'ok' | 'empty' | 'error';
 
@@ -36,7 +37,7 @@ export type ActionButtonVM = {
   context?: Record<string, unknown>;
   domainRaw?: string;
   mutation?: Record<string, unknown>;
-  refreshPolicy?: Record<string, unknown>;
+  refreshPolicy?: ProjectionRefreshPolicy;
 };
 
 export type ActionGroupVM = {

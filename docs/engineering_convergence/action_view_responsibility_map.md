@@ -25,7 +25,7 @@ or industry-owned business rules.
 | `ActionView.vue` | Route component for action/list/kanban/scene surfaces. | May orchestrate route state, session state, page contracts, and view runtimes. |
 | `usePageContract('action')` | Consumes action-page contract text, actions, sections, and targets. | Contract consumption only; no local permission invention. |
 | `useActionPageModel` | Builds the current action-page view model from records, contracts, and runtime state. | View-model assembly; no API writes. |
-| `useActionViewActionRuntime` | Executes action commands and navigation effects. | Keep transaction boundary in runtime until behavior coverage exists. |
+| `useActionViewActionRuntime` | Executes declared action commands and applies navigation, feedback and refresh while the initiating collection query owns the operation. | Keep dispatch and asynchronous settlement together. |
 
 ## Responsibility Bands
 
@@ -56,6 +56,7 @@ These functions own side effects today and should not be moved as a batch:
 | `handleSceneBlockAction` | Runs scene block action routing and external navigation. |
 | `runBatchPolicyAction` | Runs archive, activate and delete within the captured selection query. Delete preflight and unlink share the captured request context. Only the current collection can publish feedback or reload. |
 | `handleSaveFavorite` and `handleDeleteFavorite` | Execute the declared favorite mutation and distinguish its result from refresh. `captureFavoriteRefresh` owns the committed collection route and list load. |
+| `useActionViewCollectionActionRuntime` and `NativeImportWizard` | The collection owns dialog dismissal and completion feedback. The wizard owns file processing and the request chain for the current import. |
 | `applyRoutePatchAndReload` | Applies route patches and triggers reload. |
 | `syncRouteStateAndReload` | Synchronizes route state and triggers reload. |
 | `restartLoadWithRouteSync` | Restarts load after route-sync decisions. |

@@ -1,3 +1,5 @@
+import type { ProjectionRefreshPolicy } from '../sceneActionProtocol';
+
 type Dict = Record<string, unknown>;
 
 type ContractActionSelection = 'none' | 'single' | 'multi';
@@ -9,12 +11,6 @@ type MutationContract = {
   payload_schema?: { required?: string[] };
   [key: string]: unknown;
 };
-type ProjectionRefreshPolicy = {
-  on_success?: string[];
-  on_failure?: string[];
-  [key: string]: unknown;
-};
-
 type ContractActionButton = {
   key: string;
   label: string;
