@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "547ca51d93625a6242f007a4693fd5a5f8201b07",
+  "baseline_sha": "499baf289a342cd154ef308b547dcf7c2da7df02",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
@@ -411,6 +411,8 @@
     "frontend/apps/web/src/components/professional-fields/ProfessionalMany2oneFieldControl.vue",
     "frontend/apps/web/src/pages/contractForm/nativeRelationField.ts",
     "frontend/packages/schema/src/nativeRelationContext.ts",
+    "frontend/apps/web/src/pages/contractForm/recordHydration.ts",
+    "frontend/packages/schema/src/attachmentMemberLabels.ts",
     ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {

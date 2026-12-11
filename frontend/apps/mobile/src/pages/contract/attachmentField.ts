@@ -1,4 +1,4 @@
-import { asDict } from './primaryRecordSource';
+import { readAttachmentMemberLabels } from '../../../../../packages/schema/src/attachmentMemberLabels';
 
 type Dict = Record<string, unknown>;
 
@@ -37,17 +37,7 @@ export function attachmentFieldText(type: string, field: string, filename: unkno
   if (!value.length) return '无附件';
   if (!value.every(isAttachmentId)) return '附件信息不可用';
   const ids = new Set(value);
-  const display = asDict(record.__display_values);
-  const rows = owns(display, field) ? display[field] : undefined;
-  const labels = new Map<number, string>();
-  if (Array.isArray(rows)) {
-    for (const item of rows) {
-      const row = asDict(item);
-      const label = fileLabel(row.label);
-      if (label && isAttachmentId(row.id) && ids.has(row.id) && !labels.has(row.id)) labels.set(row.id, label);
-    }
-  }
   const count = `${ids.size} 份附件`;
-  const names = [...ids].slice(0, 3).flatMap(id => labels.get(id) || []);
+  const names = readAttachmentMemberLabels(field, [...ids].slice(0, 3), record.__display_values).map(({ label }) => label);
   return names.length ? `${names.join('、')}（${count}）` : count;
 }

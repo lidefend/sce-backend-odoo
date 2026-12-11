@@ -335,6 +335,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         fieldName: name,
         descriptor: fields[name],
         incoming: row[name],
+        displayValues: row.__display_values,
         target: hydrationTarget,
       });
     });

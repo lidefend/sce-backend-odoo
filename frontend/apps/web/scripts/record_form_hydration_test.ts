@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { ref, shallowRef } from 'vue';
 import { useRecordPageLifecycle } from '../src/pages/contractForm/useRecordPageLifecycle';
+import { applyIncomingFormFieldValue } from '../src/pages/contractForm/recordHydration';
 import type { RecordWriteBaseline } from '../src/pages/contractForm/recordWriteProtocol';
 import {
   contractLoadProfileOptions,
@@ -48,6 +49,30 @@ assert.deepEqual(resolveContractV2EffectiveFormCapabilities({
 assert.equal(resolveContractV2EffectiveFormCapabilities({
   snapshot: { statusContract: { globalStatus: { effectiveRecordCapabilities: {} } } },
 } as never), null, 'missing backend verdict must not be reconstructed by the frontend');
+
+{
+  const formData: Record<string, unknown> = {};
+  const labels: Array<[string, number, string]> = [];
+  const target = {
+    formData, relationOptions: {}, relationKeywords: {},
+    upsertRelationOption: (field: string, option: { id: number; label: string } | null) => {
+      if (option) labels.push([field, option.id, option.label]);
+    },
+    initOne2manyRows: () => {},
+  };
+  const displayValues = {
+    tech_files: [{ id: 22, label: 'Technical' }, { id: 33, label: 'Wrong role' }, { id: 22, label: 'Duplicate' }],
+    biz_files: [{ id: 33, label: 'Commercial' }, { id: 22, label: 'Wrong role' }],
+  };
+  applyIncomingFormFieldValue({ fieldName: 'tech_files', incoming: [22, 7], displayValues,
+    descriptor: { type: 'many2many', relation: 'ir.attachment' } as never, target });
+  applyIncomingFormFieldValue({ fieldName: 'biz_files', incoming: [33], displayValues,
+    descriptor: { type: 'many2many', relation: 'ir.attachment' } as never, target });
+  applyIncomingFormFieldValue({ fieldName: 'biz_files', incoming: [33], displayValues,
+    descriptor: { type: 'many2many', relation: 'x.document' } as never, target });
+  assert.deepEqual(formData, { tech_files: [22, 7], biz_files: [33] });
+  assert.deepEqual(labels, [['tech_files', 22, 'Technical'], ['biz_files', 33, 'Commercial']]);
+}
 
 type Row = Record<string, unknown>;
 

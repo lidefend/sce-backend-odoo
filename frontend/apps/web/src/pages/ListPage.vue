@@ -334,6 +334,7 @@ import ScEmptyState from '../components/design-system/ScEmptyState.vue';
 import { resolveEmptyCopy, resolveErrorCopy, type StatusError } from '../composables/useStatus';
 import type { SceneListProfile } from '../app/resolvers/sceneRegistry';
 import { formatAttachmentReferenceValue, parseAttachmentReferenceLinks } from '../utils/display';
+import { readAttachmentMemberLabels } from '../../../../packages/schema/src/attachmentMemberLabels';
 import {
   FIELD_VALUE_EMPTY_TEXT,
   containsAttachmentReference,
@@ -710,6 +711,11 @@ function normalizeCellRawValue(value: unknown) {
 }
 function relationDisplayItems(row: Record<string, unknown>, field: string): Array<{ id: number; label: string }> {
   const displayValues = row.__display_values;
+  const option = columnOption(field);
+  const type = option?.dataType || option?.type;
+  if (option?.relation === 'ir.attachment' && (type === 'many2many' || type === 'one2many')) {
+    return readAttachmentMemberLabels(field, row[field], displayValues);
+  }
   if (!displayValues || typeof displayValues !== 'object' || Array.isArray(displayValues)) return [];
   const values = (displayValues as Record<string, unknown>)[field];
   if (!Array.isArray(values)) return [];
