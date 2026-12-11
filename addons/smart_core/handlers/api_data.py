@@ -41,6 +41,9 @@ from ..core.intent_operation_policy import ExecutionPolicyParameterError
 from ..core.native_operation_proxy import NativeOperationProxy
 from ..core.collection_field_action import FIELD_ACTION_PARAM, mutation_policy, supports_field_action
 from ..core.record_write_version import (
+    FIELD_NOT_PROJECTED,
+    FIELD_OMITTED,
+    FIELD_RESULTS,
     RECORD_AVAILABLE,
     RECORD_UNAVAILABLE,
     RETURN_FIELDS_PARAM,
@@ -2705,19 +2708,32 @@ class ApiDataHandler(BaseIntentHandler):
         )
 
     def _write_record_projection(self, recs, fields, params, context):
-        # Re-evaluate the same scope after writing, since the change can move
-        # the record outside the caller's readable scope.
-        if self._ensure_records_in_record_scope(recs, recs.ids, params, context):
-            return {"record_status": RECORD_UNAVAILABLE}
-        fields = self._filter_readable_fields(recs, list(dict.fromkeys(fields)))
+        unavailable = {"record_status": RECORD_UNAVAILABLE}
         try:
-            rows = recs.read(fields)
+            # A write can move the record outside the caller's readable scope.
+            if self._ensure_records_in_record_scope(recs, recs.ids, params, context):
+                return unavailable
+            readable = self._filter_readable_fields(recs, list(dict.fromkeys(fields)))
+            rows = recs.read(readable)
         except (AccessError, AccessDenied, MissingError):
-            return {"record_status": RECORD_UNAVAILABLE}
-        rows = self._normalize_display_rows(recs, rows)
-        if not rows:
-            return {"record_status": RECORD_UNAVAILABLE}
-        return {"record_status": RECORD_AVAILABLE, "record": rows[0]}
+            return unavailable
+        if len(rows) != 1 or rows[0].get("id") != recs.ids[0]:
+            return unavailable
+
+        # Even a native read override cannot return fields outside this projection.
+        readable_fields = set(readable)
+        row = {field: value for field, value in rows[0].items() if field in readable_fields}
+        [row] = self._normalize_display_rows(recs, [row])
+        results = []
+        for field in fields:
+            if field in row:
+                results.append({"status": RECORD_AVAILABLE})
+            else:
+                results.append({
+                    "status": FIELD_OMITTED,
+                    "reason": FIELD_NOT_PROJECTED if field in readable_fields else RECORD_UNAVAILABLE,
+                })
+        return {"record_status": RECORD_AVAILABLE, "record": row, FIELD_RESULTS: results}
 
     def _format_csv_value(self, value: Any) -> str:
         if value is None:

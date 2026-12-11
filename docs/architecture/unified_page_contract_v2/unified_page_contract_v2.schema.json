@@ -5789,7 +5789,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["version_field", "version_required", "fields_param", "fields_required",
-                       "record_field", "status_field", "available_status", "unavailable_status"],
+                       "record_field", "status_field", "available_status", "unavailable_status", "field_results"],
           "properties": {
             "version_field": { "const": "record_version" },
             "version_required": { "const": true },
@@ -5798,7 +5798,32 @@
             "record_field": { "const": "record" },
             "status_field": { "const": "record_status" },
             "available_status": { "const": "available" },
-            "unavailable_status": { "const": "unavailable" }
+            "unavailable_status": { "const": "unavailable" },
+            "field_results": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One name-free result per requested field in request order, including repeated fields. Only present for an available record. A reason is required for omitted results and absent for available results.",
+              "required": ["response_field", "mapping", "included_when_record_status", "status_field",
+                           "available_status", "omitted_status", "reason_field", "reasons"],
+              "properties": {
+                "response_field": { "const": "field_results" },
+                "mapping": { "const": "return_fields_order" },
+                "included_when_record_status": { "const": "available" },
+                "status_field": { "const": "status" },
+                "available_status": { "const": "available" },
+                "omitted_status": { "const": "omitted" },
+                "reason_field": { "const": "reason" },
+                "reasons": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["unavailable", "not_projected"],
+                  "properties": {
+                    "unavailable": { "const": "field_identity_or_read_access_unavailable" },
+                    "not_projected": { "const": "readable_field_missing_from_projection" }
+                  }
+                }
+              }
+            }
           }
         },
         "conflict_reason_code": { "const": "RECORD_VERSION_CONFLICT" },
