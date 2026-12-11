@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any, Iterable
 
 from ..utils.extension_hooks import call_extension_hook_first
+from .record_write_version import supports_record_version
 
 
 DEFAULT_FILE_UPLOAD_MAX_BYTES = 5 * 1024 * 1024
@@ -64,3 +65,13 @@ def resolve_file_upload_policy(env, model_name: str) -> dict[str, Any]:
         "max_bytes": DEFAULT_FILE_UPLOAD_MAX_BYTES,
         "accepted_types": list(DEFAULT_FILE_UPLOAD_ACCEPTED_TYPES),
     }
+
+
+def attachment_upload_parent_write_policy(model) -> dict[str, Any]:
+    field = model._fields.get("attachment_ids")
+    policy = {"intent": "file.upload", "effect": "attachment_only", "receipt_field": "parent_record"}
+    if field and field.type == "many2many" and field.comodel_name == "ir.attachment":
+        policy.update(effect="parent_link", field="attachment_ids")
+        if supports_record_version(model):
+            policy.update(effect="versioned_parent_link", version_policy="recordVersionPolicy")
+    return policy

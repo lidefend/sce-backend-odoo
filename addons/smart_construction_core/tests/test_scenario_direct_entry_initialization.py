@@ -323,6 +323,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_installed_collection_favorite_contract()
         self._assert_installed_relation_origin_contract()
         self._assert_installed_tax_quick_create_contract()
+        self._assert_attachment_upload_parent_receipt()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
@@ -330,6 +331,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'centers': len(record.menu_groups), 'published_snapshot_checked': bool(snapshot),
             'initialization_target_contracts': initialization_target_contract_count,
             'contract_tax_quick_create': 'matched',
+            'attachment_upload_parent_receipt': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -403,6 +405,77 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'not_projected': 'readable_field_missing_from_projection',
             },
         })
+
+    def _assert_attachment_upload_parent_receipt(self):
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.handlers.file_upload import FileUploadHandler
+
+        menu = self.env.ref('smart_construction_core.menu_sc_user_payment_apply')
+        action = menu.action
+        self.assertEqual(action.res_model, 'payment.request')
+        project = self.env['project.project'].create({'name': 'Attachment receipt project'})
+        partner = self.env['res.partner'].create({'name': 'Attachment receipt partner'})
+        payment = self.env[action.res_model].create({
+            'name': 'Attachment receipt fact', 'type': 'pay', 'project_id': project.id,
+            'partner_id': partner.id, 'amount': 100, 'state': 'draft',
+        })
+        self.assertEqual(payment._fields['attachment_ids'].comodel_name, 'ir.attachment')
+        contract = UiContractV2Handler(self.env).handle({
+            'op': 'model', 'model': payment._name, 'action_id': action.id, 'menu_id': menu.id,
+            'scene_key': 'entry.smart_construction_core.menu_sc_user_payment_apply',
+            'view_type': 'form', 'record_id': payment.id, 'render_profile': 'edit',
+            'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        if hasattr(contract, 'to_legacy_dict'):
+            contract = contract.to_legacy_dict()
+        self.assertTrue(contract.get('ok', True), contract.get('error'))
+        policy = contract['data']['actionContract']['surfacePolicies']['attachment_upload_parent_write']
+        self.assertEqual(policy, {
+            'intent': 'file.upload', 'effect': 'versioned_parent_link', 'field': 'attachment_ids',
+            'receipt_field': 'parent_record', 'version_policy': 'recordVersionPolicy',
+        })
+        version_policy = contract['data']['runtimeContract'][policy['version_policy']]
+        request = {
+            'model': payment._name, 'res_id': payment.id, 'name': 'receipt.txt',
+            'mimetype': 'text/plain', 'data': 'SGVsbG8=',
+            version_policy['receipt']['fields_param']: [policy['field']],
+        }
+
+        def read_version():
+            response = ApiDataHandler(self.env).run(payload={'params': {
+                'op': 'read', 'model': payment._name, 'ids': [payment.id],
+                'fields': [policy['field'], version_policy['token_field']],
+            }})
+            self.assertIsInstance(response, tuple, response)
+            return response[0]['records'][0][version_policy['token_field']]
+
+        # TransactionCase uses the same xmin and transaction timestamp for
+        # fixture creation and upload. Establish an older parent revision so
+        # a link-table-only change cannot satisfy the version assertion.
+        payment.flush_recordset(['write_date'])
+        self.env.cr.execute(
+            "UPDATE payment_request SET write_date = write_date - interval '1 second' WHERE id = %s",
+            (payment.id,),
+        )
+        payment.invalidate_recordset(['write_date'], flush=False)
+        before = read_version()
+        request[version_policy['request_param']] = before
+        result = FileUploadHandler(self.env).run(payload={'params': request})
+        self.assertTrue(result.get('ok'), result)
+        receipt = result['data'][policy['receipt_field']]
+        self.assertEqual(receipt['effect'], policy['effect'])
+        self.assertEqual(receipt['record']['attachment_ids'], [result['data']['id']])
+        self.assertEqual(receipt['field_results'], [{'status': 'available'}])
+        self.assertNotEqual(receipt['record_version'], before)
+        self.assertEqual(receipt['record_version'], read_version())
+        rejection = FileUploadHandler(self.env).run(payload={'params': request})
+        self.assertEqual(rejection['error']['reason_code'], 'RECORD_VERSION_CONFLICT')
+        self.assertEqual(payment.attachment_ids.ids, [result['data']['id']])
+        self.assertEqual(self.env['ir.attachment'].search([
+            ('res_model', '=', payment._name), ('res_id', '=', payment.id),
+        ]).ids, [result['data']['id']])
 
     def _assert_installed_tax_quick_create_contract(self):
         from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields
