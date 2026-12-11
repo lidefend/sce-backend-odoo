@@ -160,7 +160,12 @@ export function beginBoqLinePatchSession(input: {
 
 /** 草稿更新（逐键） */
 export function updateBoqLinePatchDraft(session: BoqLinePatchSession, draft: string): BoqLinePatchSession {
-  return { ...session, draft: String(draft ?? '') };
+  const value = String(draft ?? '');
+  if (value === session.draft) return session;
+  const sameQuantity = parseDraftQuantity(value) !== null
+    && parseDraftQuantity(value) === parseDraftQuantity(session.draft);
+  return { ...session, draft: value, idempotencyKey: sameQuantity ? session.idempotencyKey : '', state: BOQ_LINE_PATCH_SESSION_EDITING,
+    errorCode: null, errorMessage: null, suggestedAction: null };
 }
 
 /** 提交中（记录当次幂等键：原样重试须复用同一键） */

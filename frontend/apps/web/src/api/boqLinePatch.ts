@@ -14,8 +14,11 @@
  *   suggestedAction），由调用方 catch 后交给 presentation Model
  *   投影为编辑态错误，消费方不得白屏。
  */
-import { executeModelAction } from './executeModelAction';
+import { prepareModelAction } from './executeModelAction';
+import { collectActionParams, type ReasonPresentation } from '../app/contract/actionPrompt';
+import { missingRecordActionParams, type NativeRecordActionEntry } from '../app/contract/nativeRecordAction';
 
+export const BOQ_LINE_PATCH_MODEL = 'project.boq.line';
 export const BOQ_LINE_PATCH_METHOD = 'action_patch_quantity';
 export const BOQ_LINE_PATCH_SCHEMA = 'sc.boq.line.patch.v1';
 
@@ -62,14 +65,32 @@ export async function patchBoqLineQuantity(params: {
   expectedQuantity: number;
   newQuantity: number;
   idempotencyKey: string;
-  meta?: Record<string, unknown>;
-}): Promise<BoqLinePatchResult> {
-  return executeModelAction<BoqLinePatchResult>({
-    model: 'project.boq.line', recordId: params.lineId, method: BOQ_LINE_PATCH_METHOD, meta: params.meta,
-    params: { patch: {
-      expected_quantity: params.expectedQuantity,
-      new_quantity: params.newQuantity,
-      idempotency_key: params.idempotencyKey,
-    } },
-  });
+  meta?: NativeRecordActionEntry;
+  ownsOperation: () => boolean;
+  confirm: (prompt: { actionLabel: string; message: string }) => Promise<boolean>;
+  requestReason: (presentation: ReasonPresentation) => Promise<string | null>;
+}) {
+  const prepared = await prepareModelAction({
+    model: BOQ_LINE_PATCH_MODEL, recordId: params.lineId, method: BOQ_LINE_PATCH_METHOD,
+    sourceWidgetId: 'field.quantity', meta: params.meta,
+  }, params.ownsOperation);
+  if (!prepared) return;
+  if (prepared.confirmation && !await params.confirm(prepared.confirmation)) return;
+  if (!params.ownsOperation()) return;
+  const input = { patch: {
+    expected_quantity: params.expectedQuantity,
+    new_quantity: params.newQuantity,
+    idempotency_key: params.idempotencyKey,
+  } };
+  const supplied = await collectActionParams({
+    ...prepared.prompt,
+    requiredParams: missingRecordActionParams(prepared.prompt, input),
+  }, () => {
+    throw new Error('当前动作缺少已声明的必填参数或输入配置');
+  }, params.requestReason);
+  if (supplied === null) return;
+  const result = await prepared.execute<BoqLinePatchResult>({ ...input, ...supplied });
+  if (!result || !params.ownsOperation()) return;
+  if (!result.value) throw new Error('工程量已提交，当前动作缺少服务端重算结果');
+  return { result: result.value, refreshPolicy: prepared.refreshPolicy };
 }

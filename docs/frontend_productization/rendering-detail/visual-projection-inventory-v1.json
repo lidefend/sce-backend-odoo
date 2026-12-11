@@ -273,7 +273,7 @@
     },
     {
       "category": "other",
-      "digest": "74e257a0f506e922371edddb28ef53c63c6910fa6fab1891e9179da20b1ba984",
+      "digest": "789151d3d31a45a8d7f50608730b352845f218460babd92d9586014b149f474b",
       "nativeStyleSelectors": [],
       "path": "components/action/HierarchicalWorksheet.vue",
       "referenceNativeStyleSelectors": [
@@ -413,7 +413,7 @@
     },
     {
       "category": "other",
-      "digest": "221d1bc27fadf8e3a9f3b5b0d80311aeab37313d20d85f2f485a24d3d2d71eae",
+      "digest": "8cac92a0e2a091ed44931a1ee4a7021e98e28f9849ff9f93828804e05912c998",
       "nativeStyleSelectors": [],
       "path": "components/business/MyWorkApprovalWorkspace.vue",
       "referenceNativeStyleSelectors": [
@@ -2815,7 +2815,7 @@
     },
     {
       "category": "collection",
-      "digest": "c2cd863e3c10e4b84e3a5fe6eec79145212d62c7f01852d8598dbb10f4bf1ead",
+      "digest": "4b74a9aed9b73d2b6333b1b07b4724a3c1d051833d851d674ebaa1e3de5e1c96",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3373,7 +3373,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "e252b16a0214806bd75bffac6d6454c67ef91408154c66537d2a76c34fe78e5a",
+  "currentInputDigest": "73db401864d9699e37046f4cbcb9dd6e639fa25bed55428c880d83dea46ba2cb",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

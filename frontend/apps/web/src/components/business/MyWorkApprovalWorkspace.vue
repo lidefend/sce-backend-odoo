@@ -91,18 +91,19 @@
       </ScCard>
     </ScSection>
 
-    <ScDialog :open="dialogOpen" :title="pendingAction?.label || '确认操作'" appearance="workspace" panel-class="intent-dialog" @close="closeDialog">
+    <ScDialog :open="dialogOpen" :title="pendingAction?.label || '确认操作'" appearance="workspace" panel-class="intent-dialog" :dismissible="!submitting" @close="closeDialog">
       <form method="dialog" @submit.prevent>
         <p v-if="pendingItem">{{ confirmationSummary(pendingItem) }}</p>
-        <label v-if="pendingAction?.requires_reason">
-          {{ pendingAction.reason_label || '操作原因' }}
+        <p v-if="preparedAction?.confirmationMessage">{{ preparedAction.confirmationMessage }}</p>
+        <label v-if="preparedAction?.requiresReason">
+          {{ preparedAction.reasonPresentation?.label || pendingAction?.reason_label || '操作原因' }}
           <ScTextarea ref="reasonRef" v-model="reason" :rows="3" required described-by="reason-help" />
-          <small id="reason-help">{{ pendingAction.reason_help || '请说明本次操作原因。' }}</small>
+          <small id="reason-help">{{ preparedAction.reasonPresentation?.help || pendingAction?.reason_help || '请说明本次操作原因。' }}</small>
         </label>
         <p v-if="dialogError" class="feedback error" role="alert">{{ dialogError }}</p>
         <ScActionBar class="dialog-actions" label="确认操作">
-          <ScButton variant="ghost" :disabled="busy" @click="closeDialog">取消</ScButton>
-          <ScButton variant="primary" :disabled="busy" :loading="busy" autofocus @click="confirmAction">
+          <ScButton variant="ghost" :disabled="submitting" @click="closeDialog">取消</ScButton>
+          <ScButton variant="primary" :disabled="busy || !preparedAction" :loading="busy" autofocus @click="confirmAction">
             {{ busy ? '提交中…' : `确认${pendingAction?.label || ''}` }}
           </ScButton>
         </ScActionBar>
@@ -112,9 +113,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onDeactivated, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { executeProductMyWorkAction, type ProductMyWorkAction, type ProductMyWorkFact, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
+import { prepareProductMyWorkAction, type ProductMyWorkAction, type ProductMyWorkFact, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
+import { createContextRequestOwner, currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../../app/contextEpoch';
+import { executeProjectionRefresh } from '../../app/projectionRefreshRuntime';
+import { useSessionStore } from '../../stores/session';
 import { buildPagePath } from '../../app/contracts/v2/pageEntry';
 import { formatProductMyWorkFact, partitionProductMyWorkFacts, productMyWorkIdentityDisplay } from '../../app/presentation/productMyWorkPresentation';
 import { statusBadgeSemantic } from '../../app/presentation/businessValuePresentation';
@@ -143,6 +147,8 @@ const activeSection = ref('todo');
 const searchText = ref('');
 const sortMode = ref(props.workspace.presentation.default_sort);
 const busy = ref(false);
+const submitting = ref(false);
+const session = useSessionStore();
 const feedback = ref('');
 const feedbackError = ref(false);
 const dialogError = ref('');
@@ -152,6 +158,17 @@ const pendingAction = ref<ProductMyWorkAction | null>(null);
 const dialogOpen = ref(false);
 const reasonRef = ref<{ focus: () => void } | null>(null);
 let actionTrigger: HTMLElement | null = null;
+const preparedAction = shallowRef<Awaited<ReturnType<typeof prepareProductMyWorkAction>>>();
+const actionOwner = createContextRequestOwner(() => ({
+  page: router.currentRoute.value.fullPath,
+  item: pendingItem.value?.key,
+  action: pendingAction.value?.key,
+}));
+let ownsAction: (() => boolean) | undefined;
+const detachContextListener = onContextEpochChange(() => closeDialog());
+onDeactivated(() => closeDialog());
+onBeforeUnmount(() => { actionOwner.dispose(); detachContextListener(); });
+watch(() => router.currentRoute.value.fullPath, () => closeDialog(), { flush: 'sync' });
 
 function selectOverflowAction(item: ProductMyWorkItem, value: ScDropdownItem['value']) {
   const action = overflowActions(item).find((candidate) => candidate.key === String(value));
@@ -183,6 +200,7 @@ const visibleSections = computed(() => {
 watch(
   () => props.workspace.query_scope,
   () => {
+    if (dialogOpen.value) closeDialog();
     searchText.value = '';
     sortMode.value = props.workspace.presentation.default_sort;
     const first = props.workspace.sections.find((section) => section.key === 'todo') || props.workspace.sections[0];
@@ -241,24 +259,38 @@ function openItem(item: ProductMyWorkItem) {
 }
 
 async function beginAction(item: ProductMyWorkItem, action: ProductMyWorkAction) {
-  if (busy.value) return;
+  if (busy.value || dialogOpen.value) return;
   actionTrigger = document.activeElement as HTMLElement | null;
   pendingItem.value = item;
   pendingAction.value = action;
   reason.value = '';
   dialogError.value = '';
+  preparedAction.value = undefined;
   dialogOpen.value = true;
-  await nextTick();
-  if (action.requires_reason) reasonRef.value?.focus();
-  else document.querySelector<HTMLButtonElement>('.intent-dialog .dialog-actions button:last-child')?.focus();
+  const ticket = actionOwner.begin('work-action');
+  const owns = () => dialogOpen.value && actionOwner.isCurrent(ticket);
+  ownsAction = owns;
+  busy.value = true;
+  try {
+    const prepared = await prepareProductMyWorkAction(item, action, owns, session.routeAuthority);
+    if (!prepared || !owns()) return;
+    preparedAction.value = prepared;
+    await nextTick();
+    if (owns() && prepared.requiresReason) reasonRef.value?.focus();
+  } catch (error) {
+    if (owns()) dialogError.value = error instanceof Error ? error.message : '当前操作不可用';
+  } finally {
+    if (owns()) busy.value = false;
+  }
 }
 
 function closeDialog() {
+  if (!dialogOpen.value) return;
+  actionOwner.invalidate();
   dialogOpen.value = false;
-  restoreFocus();
-}
-
-function restoreFocus() {
+  busy.value = false;
+  submitting.value = false;
+  preparedAction.value = undefined;
   actionTrigger?.focus();
   actionTrigger = null;
 }
@@ -266,29 +298,51 @@ function restoreFocus() {
 async function confirmAction() {
   const item = pendingItem.value;
   const action = pendingAction.value;
-  if (!item || !action || busy.value) return;
-  if (action.requires_reason && !reason.value) {
-    dialogError.value = `请填写${action.reason_label || '操作原因'}。`;
+  const prepared = preparedAction.value;
+  const owns = ownsAction;
+  if (!item || !action || !prepared || !owns?.() || busy.value) return;
+  const inputReason = reason.value.trim();
+  if (prepared.requiresReason && !inputReason) {
+    dialogError.value = `请填写${prepared.reasonPresentation?.label || action.reason_label || '操作原因'}。`;
     reasonRef.value?.focus();
     return;
   }
   busy.value = true;
+  submitting.value = true;
   dialogError.value = '';
   try {
-    const result = await executeProductMyWorkAction(action, reason.value);
-    if (result?.success === false) throw new Error(result.message || '操作失败');
-    feedback.value = `${item.record.label}已${action.label}，工作项已同步刷新。`;
+    const outcome = await prepared.execute(inputReason);
+    if (!owns() || !outcome) return;
+    if (outcome.value?.success === false) throw new Error(outcome.value.message || '操作失败');
+    feedback.value = outcome.value?.message || `${item.record.label}已${action.label}。`;
     feedbackError.value = false;
+    const route = router.currentRoute.value.fullPath;
+    const epoch = currentContextEpoch();
+    const stillOnPage = () => route === router.currentRoute.value.fullPath && isCurrentContextEpoch(epoch);
     closeDialog();
-    emit('refresh');
+    await executeProjectionRefresh({
+      policy: prepared.refreshPolicy, ownsOperation: stillOnPage,
+      refreshScene: () => emit('refresh'), refreshSession: () => session.loadAppInit(),
+    }).catch(() => {
+      if (!stillOnPage()) return;
+      feedback.value = '操作已完成，工作事项刷新失败。';
+      feedbackError.value = true;
+    });
   } catch (error) {
+    if (!owns()) return;
     dialogError.value = error instanceof Error ? error.message : '操作失败，请稍后重试。';
     feedback.value = dialogError.value;
     feedbackError.value = true;
+    // A retry must confirm the currently delivered rule again.
+    preparedAction.value = undefined;
   } finally {
-    busy.value = false;
+    if (owns()) {
+      busy.value = false;
+      submitting.value = false;
+    }
   }
 }
+
 </script>
 
 <style scoped>

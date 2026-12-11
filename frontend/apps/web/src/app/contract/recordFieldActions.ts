@@ -1,10 +1,8 @@
 import type { InjectionKey } from 'vue';
 import type { ExecuteButtonRequest } from '@sc/schema';
-import { executeButton } from '../../api/executeButton';
 import type { ContractV2Snapshot } from '../contracts/v2/types';
-import { projectionRefreshPolicyForMode } from '../projectionRefreshRuntime';
-import { normalizeSceneActionProtocol, type ProjectionRefreshPolicy } from '../sceneActionProtocol';
-import { actionFeedbackFor } from './actionFeedback';
+import type { ProjectionRefreshPolicy } from '../sceneActionProtocol';
+import { assertNativeRecordActionEntry, executeNativeRecordAction, missingRecordActionParams, nativeRecordActionRefresh, resolveNativeRecordAction } from './nativeRecordAction';
 import {
   collectActionParams,
   contractActionConfirmationPrompt,
@@ -30,36 +28,11 @@ type FieldActionContext = {
 export const recordFieldActions: InjectionKey<ReturnType<typeof createRecordFieldActions>> = Symbol('recordFieldActions');
 
 function resolveFieldAction(context: FieldActionContext | null, reference: FieldActionReference) {
-  if (!context || context.snapshot.pageInfo.model !== reference.model
-    || Number(context.snapshot.dataContract.mainData.id) !== context.recordId) {
-    return { reason: '当前页面缺少已保存记录的动作契约' } as const;
-  }
-  const { snapshot, meta } = context;
-  if (!meta.relation_origin && !meta.work_item_origin
-    && (!meta.action_id || (!meta.menu_id && !meta.scene_key))) {
-    return { reason: '当前页面缺少已生效的动作入口' } as const;
-  }
-  const rules = snapshot.actionContract.actionRuleList.filter(rule =>
-    rule.sourceWidgetId === `field.${reference.field}`
-    && rule.intent === 'execute_button' && rule.button?.type === 'object' && rule.button.name === reference.method,
-  );
-  const [rule] = rules;
-  if (rules.length !== 1 || !rule.actionId || !rule.backendIdentity || !rule.sourceWidgetId
-    || rule.executionScope !== 'record') {
-    return { reason: '当前字段缺少唯一的记录动作契约' } as const;
-  }
-  const statusIds = new Set([rule.actionId, `btn.${rule.actionId}`, rule.actionKey, `btn.${rule.actionKey}`]);
-  const statuses = snapshot.statusContract.buttonStatus.filter(status =>
-    status.backendIdentity === rule.backendIdentity || statusIds.has(status.btnId),
-  );
-  const [status] = statuses;
-  if (statuses.length !== 1 || status.visible !== true || status.disabled !== false
-    || rule.allowed !== true || rule.enabled !== true || rule.disabled !== false
-    || rule.entitlementEvaluated !== true || rule.businessAvailable === false) {
-    return { reason: status?.reasonMessage || rule.reasonMessage || status?.reasonCode || rule.reasonCode
-      || '当前契约未授予此操作' } as const;
-  }
-  return { rule, context } as const;
+  if (!context) throw new Error('当前页面缺少已保存记录的动作契约');
+  assertNativeRecordActionEntry(context.meta);
+  const nativeReference = { ...reference, recordId: context.recordId, sourceWidgetId: `field.${reference.field}` };
+  const rule = resolveNativeRecordAction(context.snapshot, nativeReference);
+  return { rule, context, nativeReference };
 }
 
 export function createRecordFieldActions(options: {
@@ -83,7 +56,12 @@ export function createRecordFieldActions(options: {
   }
 
   function disabledReason(reference: FieldActionReference): string {
-    return resolveFieldAction(options.getContext(), reference).reason || '';
+    try {
+      resolveFieldAction(options.getContext(), reference);
+      return '';
+    } catch (error) {
+      return error instanceof Error ? error.message : '当前契约未授予此操作';
+    }
   }
 
   async function run<T>(
@@ -93,9 +71,7 @@ export function createRecordFieldActions(options: {
     refreshAfterSuccess = false,
   ): Promise<{ value: T; refreshFailed: boolean } | undefined> {
     if (!ownsOperation()) return;
-    const resolved = resolveFieldAction(options.getContext(), reference);
-    if ('reason' in resolved) throw new Error(resolved.reason);
-    const { rule, context } = resolved;
+    const { rule, context, nativeReference } = resolveFieldAction(options.getContext(), reference);
     const stillAuthorized = () => ownsOperation()
       && options.getContext()?.snapshot === context.snapshot;
     const prompt = { ...readActionPromptDeclaration({ ...rule }), label: rule.label };
@@ -104,9 +80,7 @@ export function createRecordFieldActions(options: {
     if (!stillAuthorized()) return;
     const supplied = await collectActionParams({
       ...prompt,
-      requiredParams: prompt.requiredParams?.filter(key =>
-        key === 'reason' || !Object.prototype.hasOwnProperty.call(params, key) || params[key] == null,
-      ),
+      requiredParams: missingRecordActionParams(prompt, params),
     }, (failure) => {
       throw new Error(failure === 'unsupported_params'
         ? '当前动作缺少已声明的必填参数'
@@ -114,40 +88,19 @@ export function createRecordFieldActions(options: {
     }, (presentation) => withPrompt(() => options.requestReason(presentation), options.dismissReason));
     if (supplied === null || !stillAuthorized()) return;
 
-    const response = await executeButton({
-      model: reference.model,
-      res_id: context.recordId,
-      button: {
-        name: reference.method,
-        type: 'object',
-        execution_scope: rule.executionScope,
-        action_id: rule.actionId,
-        backend_identity: rule.backendIdentity,
-        source_widget_id: rule.sourceWidgetId,
-        source_channel: rule.sourceChannel,
-      },
-      action_params: { ...params, ...supplied },
-      context: context.context,
-      meta: context.meta,
-    }).catch((error: unknown) => {
-      const feedback = actionFeedbackFor(error, rule.actionId);
-      throw feedback?.message ? new Error(feedback.message) : error;
+    const value = await executeNativeRecordAction<T>({
+      reference: nativeReference, rule, params: { ...params, ...supplied }, context: context.context, meta: context.meta,
     });
     if (!ownsOperation()) return;
-    const feedback = response.actionFeedback.find(row => row.actionId === rule.actionId);
-    if (feedback && feedback.status !== 'success') throw new Error(feedback.message);
-    if (!feedback && response.actionFeedback.length) throw new Error('当前动作缺少对应的执行结果');
     let refreshFailed = false;
     if (refreshAfterSuccess) {
-      const policy = normalizeSceneActionProtocol({ key: rule.actionId, refresh_policy: rule.refreshPolicy
-        ?? projectionRefreshPolicyForMode(rule.refreshMode) })?.refresh_policy;
       try {
-        await options.refresh(policy, ownsOperation);
+        await options.refresh(nativeRecordActionRefresh(rule), ownsOperation);
       } catch {
         refreshFailed = true;
       }
     }
-    return { value: response.result?.raw_action as T, refreshFailed };
+    return { value, refreshFailed };
   }
   return { identity: options.identity, cancelPrompt: () => pendingPrompt?.dismiss?.(), disabledReason, run };
 }

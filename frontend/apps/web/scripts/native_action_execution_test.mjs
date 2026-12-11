@@ -1,59 +1,192 @@
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import test from 'node:test';
-const state = { loads: [], calls: [], rules: [] };
+
+const state = { loads: [], calls: [], snapshot: undefined, feedback: [], beforeSnapshot: undefined };
 globalThis.__nativeActionTest = state;
 const output = await build({
-  entryPoints: ['frontend/apps/web/src/api/executeModelAction.ts'], bundle: true, write: false,
-  platform: 'node', format: 'esm', plugins: [{ name: 'native-action-boundaries', setup(builder) {
-    builder.onResolve({filter: /app\/contracts\/v2\/client$/}, () => ({path: 'contract', namespace: 'fixture'}));
-    builder.onResolve({filter: /^\.\/executeButton$/}, () => ({path: 'execute', namespace: 'fixture'}));
-    builder.onLoad({filter: /.*/, namespace: 'fixture'}, ({path}) => ({contents: path === 'contract' ? `
+  stdin: {
+    contents: `export { prepareModelAction } from './src/api/executeModelAction';
+      export { patchBoqLineQuantity } from './src/api/boqLinePatch';
+      export { prepareProductMyWorkAction } from './src/api/myWork';`,
+    resolveDir: 'frontend/apps/web',
+  },
+  bundle: true, write: false, platform: 'node', format: 'esm', define: { 'import.meta.env': '{}' },
+  plugins: [{ name: 'native-action-boundaries', setup(builder) {
+    builder.onResolve({ filter: /app\/contracts\/v2\/client$/ }, () => ({ path: 'contract', namespace: 'fixture' }));
+    builder.onResolve({ filter: /\/executeButton$/ }, () => ({ path: 'execute', namespace: 'fixture' }));
+    builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({ contents: path === 'contract' ? `
       export async function loadModelContractV2(model, options) {
-        const s = globalThis.__nativeActionTest; s.loads.push({model, options});
-        return {snapshot: {actionContract: {actionRuleList: structuredClone(s.rules)}}};
+        const s = globalThis.__nativeActionTest; s.loads.push({ model, options });
+        await s.beforeSnapshot?.();
+        return { snapshot: structuredClone(s.snapshot) };
       }` : `export async function executeButton(request) {
-        globalThis.__nativeActionTest.calls.push(request); return {result: {raw_action: {value: 42}}};
-      }`, loader: 'js'}));
+        const s = globalThis.__nativeActionTest; s.calls.push(request);
+        return { result: { raw_action: { value: 42, quantity_after: 12 } }, actionFeedback: s.feedback };
+      }`, loader: 'js' }));
   }}],
 });
-const {executeModelAction} = await import('data:text/javascript;base64,' + Buffer.from(output.outputFiles[0].text).toString('base64'));
-const rule = {button: {name: 'action_apply', type: 'object'}, allowed: true, enabled: true, disabled: false,
-  actionId: 'action.apply', backendIdentity: 'object:action_apply', sourceWidgetId: 'field.lines', sourceChannel: 'runtime_business_action'};
-const input = {model: 'x.document', recordId: 7, method: 'action_apply', params: {selection: [3]}, meta: {action_id: 9, menu_id: 10}};
+const { prepareModelAction, patchBoqLineQuantity, prepareProductMyWorkAction } = await import(
+  'data:text/javascript;base64,' + Buffer.from(output.outputFiles[0].text).toString('base64')
+);
+const rule = {
+  button: { name: 'action_apply', type: 'object' }, intent: 'execute_button', executionScope: 'record',
+  allowed: true, enabled: true, disabled: false, entitlementEvaluated: true, required_params: ['selection'],
+  actionId: 'action.apply', backendIdentity: 'object:action_apply', sourceWidgetId: 'field.lines',
+  sourceChannel: 'runtime_business_action',
+};
+const input = {
+  model: 'x.document', recordId: 7, method: 'action_apply',
+  meta: { action_id: 9, menu_id: 10, scene_key: 'entry.synthetic.document' },
+};
+const status = {
+  btnId: 'btn.action.apply', backendIdentity: rule.backendIdentity, visible: true, disabled: false,
+};
+function fixture({ reference = input, rules = [rule], statuses = [status] } = {}) {
+  state.snapshot = {
+    pageInfo: { model: reference.model, viewType: 'form' }, dataContract: { mainData: { id: reference.recordId } },
+    actionContract: { actionRuleList: rules }, statusContract: { buttonStatus: statuses },
+    sceneEnvelope: { identity: { key: reference.meta.scene_key },
+      nativeTarget: { actionId: reference.meta.action_id, menuId: reference.meta.menu_id } },
+  };
+  state.feedback = [];
+  state.loads.length = 0;
+  state.calls.length = 0;
+  state.beforeSnapshot = undefined;
+}
 
-test('native action execution', async (t) => {
-  await t.test('authorized action resolves the current contract identity', async () => {
-    state.rules = [rule];
-    assert.deepEqual(await executeModelAction(input), {value: 42});
+test('contextual native record execution', async (t) => {
+  await t.test('one admission read preserves identity and cannot dispatch twice', async () => {
+    fixture();
+    const prepared = await prepareModelAction(input);
+    assert.deepEqual(await prepared.execute({ selection: [3] }), { value: { value: 42, quantity_after: 12 } });
+    assert.equal(await prepared.execute({ selection: [3] }), undefined);
+    assert.equal(state.calls.length, 1);
     assert.equal(state.calls[0].button.action_id, rule.actionId);
     assert.equal(state.calls[0].button.backend_identity, rule.backendIdentity);
-    assert.deepEqual(state.calls[0].action_params, {selection: [3]});
+    assert.equal(state.calls[0].button.execution_scope, 'record');
+    assert.deepEqual(state.calls[0].action_params, { selection: [3] });
     assert.deepEqual(state.calls[0].meta, input.meta);
-    assert.equal(state.loads[0].options.actionId, 9);
-    assert.equal(state.loads[0].options.menuId, 10);
+    assert.equal(state.loads.length, 1);
+    assert.equal(state.loads[0].options.sceneKey, input.meta.scene_key);
   });
 
-  await t.test('prior authorization cannot authorize a later denial', async () => {
-    state.rules = [{...rule, allowed: false, reasonCode: 'REVIEW_REASSIGNED'}];
-    await assert.rejects(executeModelAction(input), /REVIEW_REASSIGNED/);
-    assert.equal(state.loads.length, 2);
-    assert.equal(state.calls.length, 1);
-  });
-
-  for (const [name, rules] of [
-    ['missing rule', []],
-    ['ambiguous rule', [rule, rule]],
-    ['missing backend identity', [{...rule, backendIdentity: ''}]],
+  for (const [name, options, expected] of [
+    ['missing rule', { rules: [] }, /AUTHORITY_AMBIGUOUS/],
+    ['ambiguous rule', { rules: [rule, rule] }, /AUTHORITY_AMBIGUOUS/],
+    ['missing identity', { rules: [{ ...rule, backendIdentity: '' }] }, /AUTHORITY_MISSING/],
+    ['unresolved entitlement', { rules: [{ ...rule, entitlementEvaluated: false }] }, /ACTION_NOT_ALLOWED/],
+    ['missing status', { statuses: [] }, /ACTION_NOT_ALLOWED/],
+    ['ambiguous status', { statuses: [status, { ...status, btnId: 'btn.other' }] }, /ACTION_NOT_ALLOWED/],
+    ['business denial', { statuses: [{ ...status, disabled: true, reasonMessage: '记录不可办理' }] }, /记录不可办理/],
   ]) {
-    await t.test(`${name} fails closed`, async () => {
-      state.rules = rules;
-      await assert.rejects(executeModelAction(input), error => error.name === 'ContractGapError');
-      assert.equal(state.calls.length, 1);
+    await t.test(name, async () => {
+      fixture(options);
+      await assert.rejects(prepareModelAction(input), expected);
+      assert.equal(state.calls.length, 0);
     });
   }
+
+  await t.test('wrong Scene and wrong record stop before dispatch', async () => {
+    fixture();
+    state.snapshot.sceneEnvelope.identity.key = 'entry.synthetic.other';
+    await assert.rejects(prepareModelAction(input), /场景入口/);
+    fixture();
+    state.snapshot.dataContract.mainData.id = 8;
+    await assert.rejects(prepareModelAction(input), /对应记录/);
+    assert.equal(state.calls.length, 0);
+  });
+
+  await t.test('missing parameter and lost page ownership send no write', async () => {
+    fixture();
+    let current = true;
+    const prepared = await prepareModelAction(input, () => current);
+    await assert.rejects(prepared.execute({}), /必填参数/);
+    current = false;
+    assert.equal(await prepared.execute({ selection: [3] }), undefined);
+    assert.equal(state.calls.length, 0);
+    current = true;
+    state.beforeSnapshot = async () => { current = false; };
+    assert.equal(await prepareModelAction(input, () => current), undefined);
+  });
+
+  await t.test('matching business feedback keeps its reason and other action feedback cannot settle', async () => {
+    fixture();
+    state.feedback = [{ actionId: rule.actionId, status: 'denied', reasonCode: 'BASELINE_MISMATCH', message: '工程量已变化' }];
+    const denied = await prepareModelAction(input);
+    await assert.rejects(denied.execute({ selection: [3] }), { reasonCode: 'BASELINE_MISMATCH', message: '工程量已变化' });
+    state.feedback = [{ actionId: 'action.other', status: 'success' }];
+    const mismatched = await prepareModelAction(input);
+    await assert.rejects(mismatched.execute({ selection: [3] }), /对应的执行结果/);
+  });
+
+  await t.test('BOQ confirmation and reason retain the supplied patch and its retry key', async () => {
+    const reference = { ...input, model: 'project.boq.line' };
+    fixture({ reference, rules: [{
+      ...rule, sourceWidgetId: 'field.quantity', button: { name: 'action_patch_quantity', type: 'object' },
+      required_params: ['patch', 'reason'], presentation: {
+        requires_confirmation: true, warning_message: '核对工程量', reason_input: {
+          title: '原因', label: '填写原因', help: '填写变更原因', submit_label: '继续', cancel_label: '取消',
+        },
+      }, refreshPolicy: { on_success: [] },
+    }] });
+    const patch = {
+      lineId: 7, expectedQuantity: 10, newQuantity: 12, idempotencyKey: 'patch.same-key',
+      meta: reference.meta, ownsOperation: () => true,
+      confirm: async () => false, requestReason: async () => ' 变更原因 ',
+    };
+    assert.equal(await patchBoqLineQuantity(patch), undefined);
+    assert.equal(state.calls.length, 0);
+    const result = await patchBoqLineQuantity({ ...patch, confirm: async prompt => prompt.message === '核对工程量' });
+    assert.equal(result.result.quantity_after, 12);
+    assert.deepEqual(result.refreshPolicy.on_success, []);
+    assert.deepEqual(state.calls[0].action_params, { reason: '变更原因', patch: {
+      expected_quantity: 10, new_quantity: 12, idempotency_key: 'patch.same-key',
+    } });
+  });
+
+  await t.test('non-assigned work items recover only a unique published entry', async () => {
+    fixture({ rules: [{ ...rule, required_params: [] }] });
+    const action = { intent: 'execute_button', params: {
+      model: input.model, res_id: input.recordId, button: { name: input.method, type: 'object' },
+      meta: { action_id: 9, menu_id: 10 },
+    } };
+    const item = { target: { model: input.model, record_id: input.recordId } };
+    const entry = { ...input.meta, model: input.model, allowed_operation: 'read' };
+    const routeAuthority = { primary_actions: [entry], contextual_actions: [], role_home_actions: [],
+      admin_actions: [], menu_containers: [] };
+    await assert.rejects(prepareProductMyWorkAction(item, action, () => true, {
+      ...routeAuthority, contextual_actions: [{ ...entry, scene_key: 'entry.synthetic.other' }],
+    }), /场景入口/);
+    assert.equal(state.loads.length, 0);
+    const prepared = await prepareProductMyWorkAction(item, action, () => true, routeAuthority);
+    await prepared.execute('');
+    assert.equal(state.loads.length, 1);
+    assert.deepEqual(state.calls[0].meta, input.meta);
+  });
+
+  await t.test('assigned work item uses its origin, reads once and exposes published confirmation', async () => {
+    fixture({ rules: [{
+      ...rule, required_params: ['reason'],
+      actionSafety: { classification: 'danger', requiresConfirm: true, confirmMessage: '核对审批意见' },
+      refreshPolicy: { on_success: ['scene_projection'] },
+    }] });
+    const item = { target: { model: input.model, record_id: input.recordId } };
+    const meta = { work_item_origin: { source: 'tier.review', id: 12 } };
+    const action = { intent: 'execute_button', params: {
+      model: input.model, res_id: input.recordId, button: { name: input.method, type: 'object' }, meta,
+    } };
+    const prepared = await prepareProductMyWorkAction(item, action, () => true);
+    assert.equal(prepared.confirmationMessage, '核对审批意见');
+    assert.equal(prepared.requiresReason, true);
+    assert.deepEqual(prepared.refreshPolicy.on_success, ['scene_projection']);
+    assert.equal(state.loads[0].options.actionId, undefined);
+    assert.equal(state.loads[0].options.sceneKey, undefined);
+    await prepared.execute('已核对');
+    assert.equal(state.loads.length, 1);
+    assert.deepEqual(state.calls[0].meta, meta);
+    assert.deepEqual(state.calls[0].action_params, { reason: '已核对' });
+  });
 });
 
-test.after(() => {
-  delete globalThis.__nativeActionTest;
-});
+test.after(() => { delete globalThis.__nativeActionTest; });

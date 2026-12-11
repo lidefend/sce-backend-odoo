@@ -99,6 +99,10 @@ const unknown = markBoqLinePatchError(saving, 'SOMETHING_ELSE');
 assert.equal(unknown.state, BOQ_LINE_PATCH_SESSION_ERROR);
 assert.equal(unknown.errorMessage, '工程量更新失败，请重试。');
 assert.equal(unknown.suggestedAction, null);
+assert.equal(unknown.idempotencyKey, saving.idempotencyKey);
+assert.equal(updateBoqLinePatchDraft(unknown, '8.0').idempotencyKey, saving.idempotencyKey);
+assert.equal(updateBoqLinePatchDraft(unknown, '9').idempotencyKey, '');
+assert.equal(updateBoqLinePatchDraft(unknown, '9').state, BOQ_LINE_PATCH_SESSION_EDITING);
 
 // 空错误码归一
 assert.equal(markBoqLinePatchError(saving, null).errorCode, null);

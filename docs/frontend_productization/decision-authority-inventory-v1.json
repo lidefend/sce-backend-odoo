@@ -581,6 +581,33 @@
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
+      "decisionKey": "R4_business_state_literal|denied|frontend/apps/web/src/app/contract/nativeRecordAction.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "denied",
+      "path": "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
+      "lines": [
+        105
+      ],
+      "occurrences": 1,
+      "classification": "excluded-render-interaction",
+      "reason": "declared UI state-machine value",
+      "declaredClass": "ui_state_machine",
+      "ownerLayer": "P0_frontend_renderer"
+    },
+    {
+      "decisionKey": "R4_business_state_literal|failure|frontend/apps/web/src/app/contract/nativeRecordAction.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "failure",
+      "path": "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
+      "lines": [
+        113
+      ],
+      "occurrences": 1,
+      "classification": "unclassified",
+      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
+      "ownerLayer": "unresolved"
+    },
+    {
       "decisionKey": "R4_business_state_literal|fallback|frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts",
       "rule": "R4_business_state_literal",
       "literal": "fallback",
@@ -1795,21 +1822,22 @@
     }
   ],
   "summary": {
-    "totalFindings": 157,
-    "distinctDecisions": 122,
+    "totalFindings": 159,
+    "distinctDecisions": 124,
     "byRule": {
       "R2_intent_literal": 17,
       "R3_router_literal_destination": 15,
-      "R4_business_state_literal": 125
+      "R4_business_state_literal": 127
     },
     "byClassification": {
       "contract-derived": 72,
-      "excluded-render-interaction": 85
+      "excluded-render-interaction": 86,
+      "unclassified": 1
     },
-    "unclassified": 0,
+    "unclassified": 1,
     "contractDerived": 72,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
-    "excludedRenderInteraction": 85
+    "excludedRenderInteraction": 86
   }
 }

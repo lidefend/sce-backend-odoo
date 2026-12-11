@@ -145,11 +145,13 @@
         />
       </nav>
     </ScDrawer>
+    <IntentConfirmationDialog ref="patchConfirmation" />
+    <ContractReasonDialog ref="patchReason" />
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, h, nextTick, onActivated, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { computed, h, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, useId, watch } from 'vue';
 import ScIcon from '../design-system/ScIcon.vue';
 import { formatDisplayValue } from '../../utils/display';
 import { requireDeclaredNumber } from '../../app/contract/contractGap';
@@ -177,10 +179,15 @@ import {
   shouldOpenWorksheetRecordFromKeyboard,
 } from '../../app/action_runtime/hierarchicalWorksheetInteraction';
 import { ApiError } from '../../api/client';
-import { buildBoqLinePatchIdempotencyKey, patchBoqLineQuantity } from '../../api/boqLinePatch';
+import { createContextRequestOwner, onContextEpochChange } from '../../app/contextEpoch';
+import { executeProjectionRefresh } from '../../app/projectionRefreshRuntime';
+import { useSessionStore } from '../../stores/session';
+import IntentConfirmationDialog from '../business/IntentConfirmationDialog.vue';
+import ContractReasonDialog from '../business/ContractReasonDialog.vue';
+import { BOQ_LINE_PATCH_MODEL, buildBoqLinePatchIdempotencyKey, patchBoqLineQuantity } from '../../api/boqLinePatch';
 import {
   beginBoqLinePatchSession,
-  BOQ_LINE_PATCH_SESSION_EDITING,
+  BOQ_LINE_PATCH_SESSION_SAVING,
   describeBoqLinePatchSuccess,
   isBoqLinePatchEditableRow,
   markBoqLinePatchError,
@@ -265,6 +272,19 @@ const tableScroll = ref<HTMLElement | null>(null);
 /** G7.2 内联编辑：编辑会话（行级单例）+ 结果通知 + 窄屏禁用 */
 const patchSession = ref<BoqLinePatchSession | null>(null);
 const patchNotice = ref<{ kind: 'success' | 'error'; text: string } | null>(null);
+const sessionStore = useSessionStore();
+const patchConfirmation = ref<InstanceType<typeof IntentConfirmationDialog> | null>(null);
+const patchReason = ref<InstanceType<typeof ContractReasonDialog> | null>(null);
+let worksheetActive = true;
+const patchOwner = createContextRequestOwner(() => ({
+  action: Number(props.actionMeta.action_id || 0),
+  menu: Number(props.actionMeta.menu_id || 0),
+  scene: String(props.actionMeta.scene_key || ''),
+  tab: activeDomainTab.value,
+}));
+const detachPatchContext = onContextEpochChange(() => cancelPatchEdit());
+watch(() => props.config, () => cancelPatchEdit(), { flush: 'sync' });
+
 const compactViewport = ref(false);
 let viewportMedia: MediaQueryList | null = null;
 const editableFields = computed(() => resolveBoqLinePatchEditableFields(sheetConfig.value.editable_fields));
@@ -398,7 +418,7 @@ function worksheetRowClassName({ row }: { row: VisibleEntry }) {
 
 /** G7.2 内联编辑：可编辑 cell 判定（字段写入面 + 叶子记录行 + 非窄屏） */
 function isEditablePatchCell(entry: VisibleEntry, column: Column): boolean {
-  if (compactViewport.value) return false;
+  if (compactViewport.value || sheetConfig.value.model !== BOQ_LINE_PATCH_MODEL) return false;
   if (!editableFields.value.has(column.field)) return false;
   return isBoqLinePatchEditableRow({
     hasRecord: Boolean(entry.record),
@@ -422,7 +442,7 @@ function renderPatchCell(entry: VisibleEntry, column: Column) {
     class: 'patch-cell-editing',
     onKeydown: (event: KeyboardEvent) => {
       if (event.key === 'Enter') { event.preventDefault(); void commitPatchEdit(); }
-      else if (event.key === 'Escape') { event.preventDefault(); cancelPatchEdit(); }
+      else if (event.key === 'Escape' && session.state !== BOQ_LINE_PATCH_SESSION_SAVING) { event.preventDefault(); cancelPatchEdit(); }
     },
   }, [
     h(ScInput, {
@@ -436,7 +456,7 @@ function renderPatchCell(entry: VisibleEntry, column: Column) {
       align: 'right',
       'aria-label': '工程量（Enter 提交 / Esc 取消）',
       'aria-invalid': session.state === 'error' || undefined,
-      disabled: session.state !== BOQ_LINE_PATCH_SESSION_EDITING,
+      disabled: session.state === BOQ_LINE_PATCH_SESSION_SAVING,
       'onUpdate:modelValue': (value: string) => { patchSession.value = updateBoqLinePatchDraft(session, value); },
       onBlur: () => { void commitPatchEdit(); },
       onVnodeMounted: (vnode) => {
@@ -449,58 +469,92 @@ function renderPatchCell(entry: VisibleEntry, column: Column) {
 }
 
 function beginPatchEdit(lineId: number, record: WorksheetDict) {
-  if (!lineId) return;
-  const expected = Number(record.quantity ?? 0);
+  if (!lineId || patchSession.value?.state === BOQ_LINE_PATCH_SESSION_SAVING) return;
+  const quantity = record.quantity;
+  const expected = typeof quantity === 'number' || (typeof quantity === 'string' && quantity.trim())
+    ? Number(quantity) : NaN;
+  if (!Number.isFinite(expected)) {
+    patchNotice.value = { kind: 'error', text: '当前行缺少工程量基线，请刷新工作表。' };
+    return;
+  }
   patchNotice.value = null;
   patchSession.value = beginBoqLinePatchSession({
     lineId,
-    expectedQuantity: Number.isFinite(expected) ? expected : 0,
+    expectedQuantity: expected,
   });
 }
 
 function cancelPatchEdit() {
+  patchOwner.invalidate('patch');
   patchSession.value = null;
+  patchConfirmation.value?.cancel();
+  patchReason.value?.dismiss();
 }
 
 async function commitPatchEdit() {
   const session = patchSession.value;
-  if (!session || session.state !== BOQ_LINE_PATCH_SESSION_EDITING) return;
+  if (!session || session.state === BOQ_LINE_PATCH_SESSION_SAVING) return;
   const validation = validateDraftQuantity(session.draft, session.expectedQuantity);
   if (validation.ok === false) {
     if (validation.code === 'NO_CHANGE') { patchSession.value = null; return; }
     patchSession.value = markBoqLinePatchError(session, 'INVALID_QUANTITY');
     return;
   }
-  const idempotencyKey = buildBoqLinePatchIdempotencyKey(session.lineId);
-  patchSession.value = markBoqLinePatchSaving(session, idempotencyKey);
+  const idempotencyKey = session.idempotencyKey || buildBoqLinePatchIdempotencyKey(session.lineId);
+  const ticket = patchOwner.begin('patch');
+  const owns = () => worksheetActive && patchOwner.isCurrent(ticket);
+  const saving = markBoqLinePatchSaving(session, idempotencyKey);
+  patchSession.value = saving;
+  let completed;
   try {
-    const result = await patchBoqLineQuantity({
-      lineId: session.lineId,
-      expectedQuantity: session.expectedQuantity,
-      newQuantity: validation.newQuantity,
-      idempotencyKey,
-      meta: props.actionMeta,
+    completed = await patchBoqLineQuantity({
+      lineId: session.lineId, expectedQuantity: session.expectedQuantity, newQuantity: validation.newQuantity,
+      idempotencyKey, meta: props.actionMeta, ownsOperation: owns,
+      confirm: (prompt) => patchConfirmation.value?.confirm(prompt) ?? Promise.resolve(false),
+      requestReason: (prompt) => patchReason.value?.request(prompt) ?? Promise.resolve(null),
     });
-    patchSession.value = null;
-    patchNotice.value = { kind: 'success', text: describeBoqLinePatchSuccess(result) };
-    await reloadWorksheet();
-    window.setTimeout(() => { if (patchNotice.value?.kind === 'success') patchNotice.value = null; }, 4000);
   } catch (error) {
-    const reasonCode = error instanceof ApiError ? (error.reasonCode || 'NETWORK_ERROR') : 'NETWORK_ERROR';
-    const failed = markBoqLinePatchError(session, reasonCode);
-    patchSession.value = failed;
-    patchNotice.value = { kind: 'error', text: failed.errorMessage || '工程量更新失败，请重试。' };
-    if (reasonCode === 'BASELINE_MISMATCH') await refreshPatchBaseline(session.lineId);
+    if (!owns()) return;
+    const code = error instanceof ApiError ? (error.reasonCode || 'NETWORK_ERROR') : 'NETWORK_ERROR';
+    const failed = markBoqLinePatchError(saving, code);
+    const message = error instanceof Error ? error.message : failed.errorMessage;
+    patchSession.value = { ...failed, errorMessage: message };
+    patchNotice.value = { kind: 'error', text: message || '工程量更新失败，请重试。' };
+    if (code === 'BASELINE_MISMATCH') await refreshPatchBaseline(session.lineId, owns);
+    return;
   }
+  if (!owns()) return;
+  if (!completed) {
+    patchSession.value = session;
+    return;
+  }
+  patchSession.value = null;
+  const notice = { kind: 'success' as const, text: describeBoqLinePatchSuccess(completed.result) };
+  patchNotice.value = notice;
+  const publishedNotice = patchNotice.value;
+  try {
+    await executeProjectionRefresh({
+      policy: completed.refreshPolicy, ownsOperation: owns,
+      refreshScene: async () => { await reloadWorksheet(owns); }, refreshSession: () => sessionStore.loadAppInit(),
+    });
+  } catch {
+    if (owns()) patchNotice.value = { kind: 'error', text: '工程量已更新，工作表刷新失败。' };
+  }
+  window.setTimeout(() => { if (patchNotice.value === publishedNotice) patchNotice.value = null; }, 4000);
 }
 
-/** BASELINE_MISMATCH：静默刷新整表并同步会话基线（草稿保留，供基于最新值重试） */
-async function refreshPatchBaseline(lineId: number) {
-  await reloadWorksheet();
+async function refreshPatchBaseline(lineId: number, owns: () => boolean) {
+  try {
+    await reloadWorksheet(owns);
+  } catch {
+    if (owns()) patchNotice.value = { kind: 'error', text: '无法读取最新工程量，请刷新工作表。' };
+    return;
+  }
+  if (!owns() || patchSession.value?.lineId !== lineId) return;
   const fresh = findRecordById(lineId);
-  if (fresh && patchSession.value) {
-    const next = Number(fresh.quantity ?? patchSession.value.expectedQuantity);
-    if (Number.isFinite(next)) patchSession.value = { ...patchSession.value, expectedQuantity: next };
+  const next = Number(fresh?.quantity);
+  if (Number.isFinite(next)) {
+    patchSession.value = { ...patchSession.value, expectedQuantity: next, idempotencyKey: '' };
   }
 }
 
@@ -528,12 +582,16 @@ function applyWorksheetResult(result: WorksheetLoadResult): void {
  * 首个批次到齐即声明可用（loading=false），整表续载只更新独立的后台进度声明，
  * 因此“可用”不再等价于“已全量加载”。
  */
-async function reloadWorksheet(): Promise<void> {
+async function reloadWorksheet(ownsCaller = () => true): Promise<boolean> {
+  const ticket = patchOwner.begin('worksheet-read');
+  const owns = () => worksheetActive && patchOwner.isCurrent(ticket) && ownsCaller();
   const result = await loadHierarchicalWorksheet(
     hierarchyConfig.value,
     applyWorksheetDomainTab(sheetConfig.value, activeDomainTab.value),
     {
+      ownsOperation: owns,
       onUsable: (usable) => {
+        if (!owns()) return;
         applyWorksheetResult(usable);
         expandAll();
         loading.value = false;
@@ -541,10 +599,12 @@ async function reloadWorksheet(): Promise<void> {
       },
     },
   );
+  if (!owns()) return false;
   applyWorksheetResult(result);
   expandAll();
   loading.value = false;
   backgroundLoading.value = false;
+  return true;
 }
 
 /** 数据域 tab 切换（G7.3）：换 domain 权威重载，编辑会话/选中态复位避免悬空行 */
@@ -555,13 +615,17 @@ async function selectDomainTab(tabKey: string): Promise<void> {
   selectedNode.value = null;
   selectedRecord.value = null;
   loading.value = true;
+  const ticket = patchOwner.begin('tab');
+  const owns = () => worksheetActive && patchOwner.isCurrent(ticket);
   try {
-    await reloadWorksheet();
-    expandAll();
+    if (!await reloadWorksheet(owns)) return;
     const firstRecord = visibleRows.value.find((entry) => entry.record);
     if (firstRecord) selectEntry(firstRecord);
-  } catch (error) { errorMessage.value = error instanceof Error ? error.message : String(error); }
-  finally { loading.value = false; }
+  } catch (error) {
+    if (owns()) errorMessage.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (owns()) loading.value = false;
+  }
 }
 
 function worksheetRowAttributes({ row }: { row: VisibleEntry }) {
@@ -739,8 +803,7 @@ onMounted(async () => {
   loading.value = true;
   try {
     activeDomainTab.value = domainTabs.value[0]?.key || '';
-    await reloadWorksheet();
-    expandAll();
+    if (!await reloadWorksheet()) return;
     const navigationKeys = new Set<string>();
     navigationRoots.value.forEach((root) => navigationKeys.add(root.key));
     navigationExpandedKeys.value = navigationKeys;
@@ -750,8 +813,13 @@ onMounted(async () => {
   } catch (error) { errorMessage.value = error instanceof Error ? error.message : String(error); }
   finally { loading.value = false; }
 });
-onActivated(() => { void restoreTableScroll(); });
+onActivated(() => { worksheetActive = true; void restoreTableScroll(); });
+onDeactivated(() => { worksheetActive = false; patchOwner.invalidate(); cancelPatchEdit(); });
 onBeforeUnmount(() => {
+  worksheetActive = false;
+  cancelPatchEdit();
+  patchOwner.dispose();
+  detachPatchContext();
   stopResize();
   viewportMedia?.removeEventListener('change', onViewportChange);
   viewportMedia = null;
