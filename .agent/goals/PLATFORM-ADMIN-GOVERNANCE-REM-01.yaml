@@ -10,7 +10,7 @@ goal:
   standard_vs_user_specific: platform_standard_mechanism
   baseline:
     source: origin/main
-    full_sha: 410fe419445ae419d9d4e868781e58abba9bb54f
+    full_sha: 73daf270fe7aeb225de2f02a2d924833bc5c3809
     branch: audit/platform-admin-governance-rem01
   decision: docs/adr/ADR-007-path-namespace-tenant-identity.md
   source_audit: docs/audit/platform-admin-governance-01/platform_admin_governance_audit.md

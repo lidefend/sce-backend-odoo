@@ -3,7 +3,7 @@
   "id": "PLATFORM-ADMIN-GOVERNANCE-REM-01",
   "branch": "audit/platform-admin-governance-rem01",
   "status": "verification_pending",
-  "baseline_sha": "410fe419445ae419d9d4e868781e58abba9bb54f",
+  "baseline_sha": "73daf270fe7aeb225de2f02a2d924833bc5c3809",
   "goal": ".agent/goals/PLATFORM-ADMIN-GOVERNANCE-REM-01.yaml",
   "record": "docs/ops/iterations/platform_admin_governance_rem_01_20261211.md",
   "scope": [
@@ -33,7 +33,7 @@
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "A future protected PR must validate the exact candidate against the current main base. No PR has been submitted."
+      "reason": "Open PR #1209 must validate the synchronized candidate against current main. The previous head's results apply only to its original base."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -96,6 +96,6 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Use the local verification results to prepare the REM-01 protected PR and bind required CI to its exact head. Carry entitlement and recovery approval producers into REM-02 before connecting any live authorization caller.",
+  "next_exact_step": "Revalidate synchronized PR #1209 against the live main base and keep the PR open. Apply the documented server-side entitlement and recovery approval requirements in the separate REM-02 batch before connecting a live authorization caller.",
   "write_replay_authorized": false
 }
