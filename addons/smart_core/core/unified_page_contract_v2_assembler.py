@@ -1679,12 +1679,9 @@ def _upgrade_contract_v2_field_descriptors(
                 currency = record[currency_field] if record else None
             except Exception:
                 currency = None
-            if not currency:
-                continue
-            currency_digits_by_field[field_code] = [
-                16,
-                int(currency.decimal_places or 2),
-            ]
+            precision = currency.decimal_places if currency else None
+            if type(precision) is int and precision >= 0:
+                currency_digits_by_field[field_code] = [16, precision]
 
     def walk(rows: list[Any]) -> None:
         for row in rows:
