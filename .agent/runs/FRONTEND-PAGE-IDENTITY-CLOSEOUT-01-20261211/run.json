@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "781c2ad1773ec998a43c50664b7c2f9289f89f24",
+  "baseline_sha": "a2259683168a31c9af8a125befe935117b6d24c8",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
@@ -396,7 +396,10 @@
     "frontend/apps/web/src/app/runtime/actionViewBatchResultProtocol.ts",
     "frontend/apps/web/src/components/action/BatchFailureResult.vue",
     "docs/contract/exports/intent_catalog.json",
-    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json"
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+    "frontend/apps/web/src/pages/contractForm/nativeAttachmentUpload.ts",
+    "frontend/packages/schema/src/index.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -1387,10 +1390,31 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "attachment-parent-version-pairing": {
+      "target": "verify.frontend.create_record_user_journey.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs",
+        "frontend/apps/web/scripts/native_chatter_ownership_test.mjs",
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/useNativeAttachmentRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/nativeAttachmentUpload.ts",
+        "frontend/packages/schema/src/index.ts",
+        "scripts/verify/frontend_professional_collaboration_guard.py",
+        "addons/smart_core/handlers/file_upload.py",
+        "addons/smart_core/core/file_transfer_policy.py",
+        "addons/smart_core/core/record_write_version.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Pair the Web attachment upload consumers with backend PR #1222 at its confirmed exact HEAD. Verify pre-upload parent read, receipt version chaining, conflict reread without duplicate upload, and attachment-only behavior.",
+  "next_exact_step": "Consume the mainline relationQuickCreate native occurrence contract and remove the Web read-then-create execution fallback once the atomic receipt is wired.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

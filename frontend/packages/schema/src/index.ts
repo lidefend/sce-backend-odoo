@@ -698,6 +698,9 @@ export interface FileUploadRequest {
   name: string;
   mimetype: string;
   data: string;
+  context?: Record<string, unknown>;
+  if_match?: string;
+  return_fields?: string[];
 }
 
 export interface FileUploadResponse {
@@ -705,6 +708,7 @@ export interface FileUploadResponse {
   name: string;
   model: string;
   res_id: number;
+  parent_record?: Record<string, unknown>;
 }
 
 export interface FileDownloadRequest {

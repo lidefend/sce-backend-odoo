@@ -1,7 +1,8 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 import { deleteChatterAttachment, type ChatterTimelineEntry } from '../../api/chatter';
-import { fileToBase64, uploadFile } from '../../api/files';
+import { fileToBase64 } from '../../api/files';
 import { createContextRequestOwner, onContextEpochChange } from '../../app/contextEpoch';
+import type { UploadParentAttachment } from './nativeAttachmentUpload';
 import { nativeAttachmentMimetypeAllowed } from './collaborationContract';
 import { canDeleteCollaborationAttachment } from './professionalCollaborationModel';
 
@@ -47,6 +48,8 @@ export function useNativeAttachmentRuntime(params: {
   resolveLabel: (key: string, fallback: string) => string;
   refreshRecord: (recordId: number, model: string, ownsOperation: () => boolean) => Promise<void>;
   dismissConfirmation: (owner: object) => void;
+  uploadAttachment: UploadParentAttachment;
+  refreshTimeline: (recordId: number, model: string) => Promise<void>;
   viewerRef: Ref<NativeAttachmentViewerLike | null>;
   onPendingUploadFailed: (message: string) => void;
 }) {
@@ -101,16 +104,6 @@ export function useNativeAttachmentRuntime(params: {
     return validateAttachment(file);
   }
 
-  async function uploadAttachment(
-    file: File, target: { model: string; res_id: number }, encoded: Awaited<ReturnType<typeof fileToBase64>>,
-  ) {
-    const receipt = await uploadFile({ ...target, name: file.name, ...encoded });
-    if (!receipt || !Number.isInteger(receipt.id) || receipt.id <= 0
-      || receipt.model !== target.model || receipt.res_id !== target.res_id) {
-      throw new Error('附件上传回执与目标记录不一致，请核对附件列表。');
-    }
-  }
-
   async function onAttachmentSelected(file: File | null) {
     const model = params.model();
     if (!file || !model || !params.active() || uploading.value || !params.canUpload()) return;
@@ -130,8 +123,12 @@ export function useNativeAttachmentRuntime(params: {
     try {
       const encoded = await fileToBase64(file);
       if (!ownsUpload() || !validateUpload(file)) return;
-      await uploadAttachment(file, { model, res_id: recordId }, encoded);
-      if (ownsUpload()) await params.refreshRecord(recordId, model, ownsUpload);
+      const uploaded = await params.uploadAttachment({ model, res_id: recordId, name: file.name, ...encoded },
+        () => ownsUpload() && validateUpload(file));
+      if (!uploaded || !ownsUpload()) return;
+      if (uploaded.effect === 'attachment_only') await params.refreshTimeline(recordId, model);
+      else await params.refreshRecord(recordId, model, ownsUpload);
+      if (ownsUpload() && uploaded.warning) error.value = uploaded.warning;
     } catch (err) {
       if (ownsUpload()) {
         error.value = err instanceof Error ? err.message : params.resolveLabel('upload_failed', '附件上传失败');
@@ -174,10 +171,17 @@ export function useNativeAttachmentRuntime(params: {
           params.onPendingUploadFailed(error.value);
           return false;
         }
-        await uploadAttachment(item.file, { model, res_id: recordId }, encoded);
+        const uploaded = await params.uploadAttachment({ model, res_id: recordId, name: item.name, ...encoded },
+          () => ownsUpload() && stillQueued() && validateUpload(item.file));
+        if (!uploaded) return false;
         // A confirmed file may retire only from the exact queue which issued it.
         if (pendingBatch === batch && stillQueued()) removePendingAttachment(item.key);
         if (!ownsUpload()) return false;
+        if (uploaded.warning) {
+          error.value = uploaded.warning;
+          params.onPendingUploadFailed(error.value);
+          return false;
+        }
       }
       return true;
     } catch (err) {

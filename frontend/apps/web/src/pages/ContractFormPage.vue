@@ -307,7 +307,7 @@
   </LayoutShell>
 </template>
 <script setup lang="ts">
-import { resolveContractV2SourceContext } from '../app/contracts/v2/store';
+import { resolveContractV2SourceContext, resolveContractV2SurfacePolicies } from '../app/contracts/v2/store';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
 import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractForm/useNativeActionFeedback';
@@ -679,6 +679,7 @@ import {
   type NativeAttachmentViewerLike,
 } from './contractForm/useNativeAttachmentRuntime';
 import { useNativeChatterRuntime } from './contractForm/useNativeChatterRuntime';
+import { createNativeAttachmentUpload, nativeFormAttachmentUpload } from './contractForm/nativeAttachmentUpload';
 import { useFieldOrderDragRuntime } from './contractForm/useFieldOrderDragRuntime';
 import { useLowCodeFieldCreateRuntime } from './contractForm/useLowCodeFieldCreateRuntime';
 import { useFormSettingsLayoutRuntime } from './contractForm/useFormSettingsLayoutRuntime';
@@ -1012,6 +1013,16 @@ const dirtyFieldSet = new Set<string>();
 const pendingInlineCreateFields = ref<string[]>([]);
 let onchangeTimer: ReturnType<typeof setTimeout> | null = null;
 const applyingOnchangePatch = ref(false);
+const uploadParentAttachment = createNativeAttachmentUpload({
+  declaration: () => resolveContractV2SurfacePolicies(v2ContractStore.value).attachment_upload_parent_write,
+  recordPolicy: recordVersionPolicy,
+  readContext: () => resolveContractFormReadContext(v2ContractStore.value),
+  surface: formActionSurfaceIdentity,
+});
+provide(nativeFormAttachmentUpload, {
+  canUpload: () => nativeAttachmentUploadEnabled.value,
+  upload: uploadParentAttachment,
+});
 const {
   activeMode: activeChatterMode,
   activeLabel: activeChatterLabel,
@@ -1061,6 +1072,7 @@ const {
   followerError,
   updateFollower: updateNativeFollower,
 } = useNativeChatterRuntime({
+  uploadAttachment: uploadParentAttachment,
   model: () => model.value,
   recordId: () => recordId.value,
   activeChatterAction: () => activeChatterAction.value,
@@ -1092,6 +1104,8 @@ const {
   openAttachment: openNativeAttachment,
   deleteAttachment: deleteNativeAttachment,
 } = useNativeAttachmentRuntime({
+  uploadAttachment: uploadParentAttachment,
+  refreshTimeline: (id, targetModel) => loadNativeChatterTimeline(id, targetModel),
   model: () => model.value,
   recordId: () => recordId.value,
   active: () => isComponentActive.value && isFormPageRouteOwner(route.name)

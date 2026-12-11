@@ -76,6 +76,7 @@ function fixture(t, { events = null, dismissConfirmation } = {}) {
         recordId: () => recordId.value,
         active: () => active.value,
         surfaceIdentity: () => surface.value,
+        uploadAttachment: (input, owns) => owns() ? globalThis.__chatterGateway.uploadFile(input) : Promise.resolve(null),
         dismissConfirmation,
         activeChatterAction: () => currentAction.value,
         followerContract: () => ({

@@ -1,3 +1,4 @@
+import type { UploadParentAttachment } from './nativeAttachmentUpload';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
   fetchChatterTimeline,
@@ -13,7 +14,7 @@ import {
   type CollaborationUserOption,
   type CollaborationFollower,
 } from '../../api/chatter';
-import { fileToBase64, uploadFile } from '../../api/files';
+import { fileToBase64 } from '../../api/files';
 import { createContextRequestOwner, onContextEpochChange } from '../../app/contextEpoch';
 import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import { canDeleteCollaborationMessage, canExecuteCollaborationCreateAction, canUpdateCollaborationActivity, collaborationActionAllowsNotificationRecipients, isCollaborationAuthorityAbsence, mergeCollaborationUserOptions } from './professionalCollaborationModel';
@@ -87,6 +88,7 @@ export function useNativeChatterRuntime(params: {
   eventsContract: () => NativeCollaborationEventsContract | null;
   userSearchIntent: () => 'collaboration.users.search' | null;
   attachmentContract: () => Record<string, unknown> | null;
+  uploadAttachment: UploadParentAttachment;
   active?: () => boolean;
   surfaceIdentity: () => string;
   dismissConfirmation?: (owner: object) => void;
@@ -715,7 +717,12 @@ export function useNativeChatterRuntime(params: {
           if (!ownsDraft()) return;
           checkPostAuthority();
           if (!validateMessageAttachment(item.file)) return;
-          const uploaded = await uploadFile({ model, res_id: recordId, name: item.name, mimetype, data });
+          const uploaded = await params.uploadAttachment({ model, res_id: recordId, name: item.name, mimetype, data }, () => {
+            if (!ownsDraft() || !validateMessageAttachment(item.file)) return false;
+            checkPostAuthority();
+            return true;
+          });
+          if (!uploaded) return;
           if (!requests.isCurrent(request)) return;
           uploadedId = Number(uploaded?.id || 0);
           if (!uploadedId) {
@@ -723,6 +730,7 @@ export function useNativeChatterRuntime(params: {
           }
           item.uploadedId = uploadedId;
           if (!ownsDraft()) return;
+          if (uploaded?.warning) throw new Error(uploaded.warning);
         }
         attachmentIds.push(uploadedId);
       }

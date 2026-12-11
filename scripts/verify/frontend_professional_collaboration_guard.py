@@ -110,8 +110,8 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     upload_authority = (
         r"function validateUpload\(file: File\) \{\s+if \(!params\.canUpload\(\)\)",
         r"async function onAttachmentSelected\([\s\S]*?\|\| !params\.canUpload\(\)\) return;",
-        r"await fileToBase64\(file\);\s+if \(!ownsUpload\(\) \|\| !validateUpload\(file\)\) return;\s+await uploadAttachment",
-        r"await fileToBase64\(item\.file\);\s+if \(!ownsUpload\(\)\) return false;\s+if \(!stillQueued\(\)\) continue;\s+if \(!validateUpload\(item\.file\)\) \{[^}]*}\s+await uploadAttachment",
+        r"await fileToBase64\(file\);\s+if \(!ownsUpload\(\) \|\| !validateUpload\(file\)\) return;\s+const uploaded = await params\.uploadAttachment",
+        r"await fileToBase64\(item\.file\);\s+if \(!ownsUpload\(\)\) return false;\s+if \(!stillQueued\(\)\) continue;\s+if \(!validateUpload\(item\.file\)\) \{[^}]*}\s+const uploaded = await params\.uploadAttachment",
     )
     if any(not re.search(pattern, attachment_runtime) for pattern in upload_authority):
         failures.append("attachment upload handlers must independently reject missing or denied authority")

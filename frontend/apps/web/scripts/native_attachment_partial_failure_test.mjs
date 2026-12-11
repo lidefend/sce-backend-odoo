@@ -9,6 +9,8 @@ const output = await build({
   stdin: {
     contents: `export { createRenderer, ref } from 'vue';
       export { useNativeAttachmentRuntime } from './src/pages/contractForm/useNativeAttachmentRuntime';
+      export { createNativeAttachmentUpload } from './src/pages/contractForm/nativeAttachmentUpload';
+      export { ApiError } from './src/api/client';
       export { beginContextTransition } from './src/app/contextEpoch';`,
     resolveDir: 'frontend/apps/web',
   },
@@ -28,7 +30,7 @@ const output = await build({
     },
   }],
 });
-const { createRenderer, ref, useNativeAttachmentRuntime, beginContextTransition } = await import(
+const { createRenderer, ref, useNativeAttachmentRuntime, createNativeAttachmentUpload, ApiError, beginContextTransition } = await import(
   'data:text/javascript;base64,' + Buffer.from(output.outputFiles[0].text).toString('base64')
 );
 const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {} });
@@ -79,6 +81,13 @@ function runtime(t, {
         model: () => 'x.document', recordId: () => recordId.value,
         active: () => active.value, surfaceIdentity: () => `${surface.value}:${recordId.value}`,
         maxBytes: () => 100, acceptedTypes, canUpload: () => allowed.value,
+        uploadAttachment: async (input, owns) => {
+          if (!owns()) return null;
+          const receipt = await globalThis.__attachmentGateway.uploadFile(input);
+          if (receipt.model !== input.model || receipt.res_id !== input.res_id) throw new Error('附件上传回执与目标记录不一致');
+          return receipt;
+        },
+        refreshTimeline: async (id, model) => { refreshes.push([id, model, 'timeline']); },
         resolveLabel: (_key, fallback) => fallback,
         refreshRecord: async (id, model, ownsOperation) => {
           refreshes.push([id, model]);
@@ -316,4 +325,72 @@ test('a retained draft retires a confirmed upload without replaying it when reac
   r.handlers.upload = completedUpload;
   assert.equal(await r.flush(91), true);
   assert.deepEqual(r.calls.map(({ name }) => name), ['first', 'second']);
+});
+
+
+test('versioned attachment reads the parent, chains receipts and rereads once after a conflict', async () => {
+  const reads = [];
+  const writes = [];
+  const created = [];
+  const scope = { current_project_id: 17, allowed_company_ids: [10] };
+  let version = 1;
+  const upload = createNativeAttachmentUpload({
+    declaration: () => ({ intent: 'file.upload', effect: 'versioned_parent_link', field: 'attachment_ids',
+      receipt_field: 'parent_record', version_policy: 'recordVersionPolicy' }),
+    recordPolicy: () => ({ tokenField: '_sc_record_version', conflictReasonCode: 'RECORD_VERSION_CONFLICT' }),
+    readContext: () => scope,
+    surface: () => 'form',
+    read: async request => {
+      reads.push(request);
+      return { records: [{ id: 11, _sc_record_version: `row:${version}` }] };
+    },
+    write: async request => {
+      writes.push(request);
+      if (request.if_match !== `row:${version}`) {
+        throw new ApiError('changed', 409, undefined, { reasonCode: 'RECORD_VERSION_CONFLICT' });
+      }
+      version += 1;
+      created.push(request.name);
+      return { id: version, model: request.model, res_id: request.res_id, name: request.name,
+        parent_record: { effect: 'versioned_parent_link', record_version: `row:${version}`, record_status: 'available',
+          record: { id: request.res_id }, field_results: [{ status: 'available' }] } };
+    },
+  });
+  const send = name => upload({ model: 'x.document', res_id: 11, name, mimetype: 'text/plain', data: 'QQ==' }, () => true);
+  assert.equal((await send('first')).id, 2);
+  assert.equal((await send('second')).id, 3);
+  assert.deepEqual(writes.map(call => call.if_match), ['row:1', 'row:2']);
+  assert.equal(reads.length, 1);
+  version = 8;
+  await assert.rejects(send('third'), /已重新读取版本/);
+  assert.equal(reads.length, 2);
+  assert.equal(writes.length, 3);
+  assert.deepEqual(created, ['first', 'second']);
+  await send('third');
+  assert.equal(writes[3].if_match, 'row:8');
+  assert.deepEqual(created, ['first', 'second', 'third']);
+  for (const request of [...reads, ...writes]) assert.deepEqual(request.context, scope);
+  assert.deepEqual(writes[0].return_fields, ['id']);
+});
+
+test('attachment-only selection refreshes the timeline and needs no parent version request', async (t) => {
+  const r = runtime(t, { initialRecordId: 11 });
+  r.handlers.upload = async request => ({ ...completedUpload(request), effect: 'attachment_only' });
+  await r.add('attachment');
+  assert.deepEqual(r.refreshes, [[11, 'x.document', 'timeline']]);
+
+  const upload = createNativeAttachmentUpload({
+    declaration: () => ({ intent: 'file.upload', effect: 'attachment_only', receipt_field: 'parent_record' }),
+    recordPolicy: () => assert.fail('attachment-only upload must not consult the parent write policy'),
+    readContext: () => ({}),
+    surface: () => 'form',
+    read: async () => assert.fail('attachment-only upload must not read the parent version'),
+    write: async request => {
+      assert.equal(Object.hasOwn(request, 'if_match'), false);
+      assert.equal(Object.hasOwn(request, 'return_fields'), false);
+      return { ...completedUpload(request), parent_record: { effect: 'attachment_only' } };
+    },
+  });
+  const result = await upload({ model: 'x.document', res_id: 11, name: 'ordinary', mimetype: 'text/plain', data: 'QQ==' }, () => true);
+  assert.equal(result.effect, 'attachment_only');
 });
