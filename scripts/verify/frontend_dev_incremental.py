@@ -444,8 +444,12 @@ RULES = (
         ), (f"verify.frontend.mobile_{name}.unit",), exact_paths=True)
         for name, modules in MOBILE_CONTRACT_RULES.items()
     ),
-    Rule(("frontend/apps/mobile/src/runtime/intentSession.ts",), (
+    Rule((
+        "frontend/apps/mobile/src/runtime/intentSession.ts",
+        "frontend/apps/mobile/src/pages/login/index.vue",
+    ), (
         "verify.frontend.mobile_primary_record_source.unit",
+        "verify.frontend.mobile_temporal_field.unit",
         "verify.frontend.mobile_viewport.unit",
     ), exact_paths=True),
     Rule(("frontend/apps/mobile/scripts/record_field_results_fixture.ts",), (

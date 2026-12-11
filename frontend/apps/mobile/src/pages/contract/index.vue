@@ -452,7 +452,9 @@ import {
   emptyRelationSearchSelection, type RelationSearchControls, type RelationSearchResult, type RelationSearchSelection,
 } from '../../../../../packages/schema/src/nativeRelationSearch';
 import RelationPickerSearchControls from './RelationPickerSearchControls.vue';
-import { readMobileIntentSession, sameMobileIntentSession, type MobileIntentSession } from '../../runtime/intentSession';
+import {
+  readMobileIntentSession, readMobileSessionTimeZone, rememberMobileSessionTimeZone, sameMobileIntentSession, type MobileIntentSession,
+} from '../../runtime/intentSession';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
 import {
   mobileIntentTransportFailure, normalizeMobileIntentError as normalizeError, readMobileIntentResponse, shouldRetryMobileIntentError,
@@ -728,8 +730,8 @@ const editedRelationFields = new Map<string, ContractWidget>();
 const temporalDrafts = shallowRef(new Map<string, TemporalParts & { error: string }>());
 const sessionTimeZone = ref('');
 const loadingSessionTimeZone = ref(false);
-let attemptedTimeZoneSession: { endpoint: string; token: string } | null = null;
-let timeZoneRequest: { endpoint: string; token: string } | null = null;
+let attemptedTimeZoneSession: MobileIntentSession | null = null;
+let timeZoneRequest: MobileIntentSession | null = null;
 const selectionRequestOwner = createRelationRequestOwner();
 const selectionEditorCurrent = computed(() => Boolean(selectionEditor.value && currentSelectionOptions(selectionEditor.value)));
 const openingRelationPicker = ref(false);
@@ -883,8 +885,9 @@ function parseMaybeJsonRecord(value: unknown): Dict {
 
 function requestIntent(endpoint: string, token: string, payload: Dict): Promise<Dict> {
   const generation = contractGeneration;
+  const session = resolveRuntimeEndpoint();
   return requestIntentWithRetry(endpoint, token, payload, currentRuntimeRetryPolicy(), () => (
-    pageActive && generation === contractGeneration && sameMobileIntentSession({ endpoint, token }, resolveRuntimeEndpoint())
+    pageActive && generation === contractGeneration && sameMobileIntentSession(session, resolveRuntimeEndpoint())
   ));
 }
 
@@ -974,7 +977,7 @@ async function loadContract(loadRelationPages = true) {
   originalRelationRows.value = {};
   relationMembership.value = new Map();
   pendingFieldActions.clear();
-  sessionTimeZone.value = readUserTimeZone(readStorage('sc_mobile_user_timezone'));
+  sessionTimeZone.value = readMobileSessionTimeZone(session);
   loading.value = true;
   dataLoading.value = false;
   dataError.value = '';
@@ -1021,7 +1024,7 @@ async function loadContract(loadRelationPages = true) {
     }
     contract.value = nextContract;
     if (!sessionTimeZone.value && widgets.value.some(field => temporalAuthority(field.fieldType, field.temporal) === 'user')) {
-      void loadSessionTimeZone(endpoint, token);
+      void loadSessionTimeZone(session);
     }
     originalRelationRows.value = asDict(asDict(nextContract.dataContract).relationRows);
     await loadRecords(endpoint, token, nextContract, false);
@@ -1041,28 +1044,27 @@ async function loadContract(loadRelationPages = true) {
   }
 }
 
-async function loadSessionTimeZone(endpoint: string, token: string, retry = false) {
-  const request = { endpoint, token };
-  if (sameMobileIntentSession(timeZoneRequest, request)) return;
-  if (!retry && sameMobileIntentSession(attemptedTimeZoneSession, request)) return;
-  timeZoneRequest = request;
-  attemptedTimeZoneSession = request;
+async function loadSessionTimeZone(session: MobileIntentSession, retry = false) {
+  if (sameMobileIntentSession(timeZoneRequest, session)) return;
+  if (!retry && sameMobileIntentSession(attemptedTimeZoneSession, session)) return;
+  timeZoneRequest = session;
+  attemptedTimeZoneSession = session;
   loadingSessionTimeZone.value = true;
   try {
-    const response = await requestIntent(endpoint, token, {
+    const response = await requestIntent(session.endpoint, session.token, {
       intent: 'system.init', params: { with: [], with_preload: false, client_type: CLIENT_TYPE, delivery_profile: 'mobile_compact' },
     });
     const runtime = resolveRuntimeEndpoint();
-    if (timeZoneRequest !== request || !pageActive || !sameMobileIntentSession(request, runtime)) return;
+    if (timeZoneRequest !== session || !pageActive || !sameMobileIntentSession(session, runtime)) return;
     const timezone = readUserTimeZone(asDict(asDict(response.data).user).tz);
     if (timezone) {
-      uni.setStorageSync('sc_mobile_user_timezone', timezone);
+      rememberMobileSessionTimeZone(session, timezone);
       sessionTimeZone.value = timezone;
     }
   } catch {
     // The form can still use calendar dates and keep its current values.
   } finally {
-    if (timeZoneRequest === request) {
+    if (timeZoneRequest === session) {
       timeZoneRequest = null;
       loadingSessionTimeZone.value = false;
     }
@@ -1071,13 +1073,13 @@ async function loadSessionTimeZone(endpoint: string, token: string, retry = fals
 
 function retrySessionTimeZone() {
   const runtime = resolveRuntimeEndpoint();
-  if (runtime) void loadSessionTimeZone(runtime.endpoint, runtime.token, true);
+  if (runtime) void loadSessionTimeZone(runtime, true);
 }
 
 async function loadRecords(endpoint: string, token: string, nextContract: Dict, append: boolean) {
   if (append && (dataLoading.value || nextOffset.value === null)) return;
-  const session = { endpoint, token };
-  if (!pageActive || !sameMobileIntentSession(session, resolveRuntimeEndpoint())) return;
+  const session = resolveRuntimeEndpoint();
+  if (!pageActive || session?.endpoint !== endpoint || session.token !== token) return;
   const generation = contractGeneration;
   const readGeneration = ++recordReadGeneration;
   const isCurrent = () => pageActive && generation === contractGeneration && readGeneration === recordReadGeneration

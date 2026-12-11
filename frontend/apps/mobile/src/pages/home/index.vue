@@ -52,7 +52,7 @@
 <script setup lang="ts">
 import { onHide, onShow, onUnload } from '@dcloudio/uni-app';
 import { ref } from 'vue';
-import { readMobileIntentSession, sameMobileIntentSession, type MobileIntentSession } from '../../runtime/intentSession';
+import { readMobileIntentSession, rememberMobileSessionTimeZone, sameMobileIntentSession, type MobileIntentSession } from '../../runtime/intentSession';
 
 const baseUrl = ref('');
 const dbName = ref('');
@@ -345,6 +345,7 @@ function logout() {
   leaveWorkspace();
   uni.removeStorageSync('sc_mobile_token');
   uni.removeStorageSync('sc_mobile_user_timezone');
+  rememberMobileSessionTimeZone(null, '');
   uni.removeStorageSync('sc_mobile_login');
   uni.removeStorageSync('sc_mobile_user_name');
   uni.removeStorageSync('sc_mobile_company_name');

@@ -13,7 +13,10 @@ import { readPrimaryRecordResult, resolvePrimaryRecordPlan } from '../src/pages/
 import { hiddenLayoutContainerIds } from '../src/pages/contract/layoutVisibility';
 import { readSubmissionReadinessNotice } from '../../../packages/schema/src/submissionReadinessWire';
 
-import { readMobileIntentSession, sameMobileIntentSession } from '../src/runtime/intentSession';
+import {
+  mobileIntentEndpoint, mobileServiceUrlFromLocation, normalizeMobileServiceUrl, readMobileIntentSession, readMobileSessionTimeZone,
+  rememberMobileSessionTimeZone, sameMobileIntentSession,
+} from '../src/runtime/intentSession';
 
 test('mobile requests bind the normalized service, database and credential', () => {
   const session = (baseUrl: string, db: string, token: string) => readMobileIntentSession((key) => ({
@@ -22,7 +25,7 @@ test('mobile requests bind the normalized service, database and credential', () 
   const current = session(' https://example.test/// ', ' db & test ', ' token ');
   assert.deepEqual(current, {
     baseUrl: 'https://example.test', dbName: 'db & test', token: 'token',
-    endpoint: 'https://example.test/api/v1/intent?db=db%20%26%20test',
+    endpoint: 'https://example.test/api/v1/intent',
   });
   assert.equal(sameMobileIntentSession(current, session('https://example.test', 'db & test', 'token')), true);
   assert.equal(sameMobileIntentSession(current, session('https://example.test', 'db & test', 'new')), false);
@@ -31,6 +34,20 @@ test('mobile requests bind the normalized service, database and credential', () 
   assert.equal(sameMobileIntentSession(current, session('', 'db & test', 'token')), false);
   assert.equal(session('https://example.test', '', 'token'), null);
   assert.equal(session('https://example.test', 'db & test', ''), null);
+  assert.equal(session('https://example.test?db=legacy', 'db & test', 'token'), null);
+  assert.equal(mobileIntentEndpoint(normalizeMobileServiceUrl('https://example.test/entry/team/')), 'https://example.test/entry/team/api/v1/intent');
+
+  assert.equal(mobileServiceUrlFromLocation({ origin: 'https://example.test', pathname: '/t/team/mobile/' }), 'https://example.test/t/team');
+  assert.equal(mobileServiceUrlFromLocation({ origin: 'https://example.test', pathname: '/platform-admin/' }), 'https://example.test/platform-admin');
+  assert.equal(mobileServiceUrlFromLocation({ origin: 'https://example.test', pathname: '/' }), '');
+
+  rememberMobileSessionTimeZone(current, 'Asia/Shanghai');
+  assert.equal(readMobileSessionTimeZone(session('https://example.test', 'db & test', 'token')), 'Asia/Shanghai');
+  assert.equal(readMobileSessionTimeZone(session('https://example.test', 'db & test', 'new')), '');
+  assert.equal(readMobileSessionTimeZone(session('https://example.test', 'other', 'token')), '');
+  assert.equal(readMobileSessionTimeZone(session('https://other.test', 'db & test', 'token')), '');
+  rememberMobileSessionTimeZone(null, '');
+  assert.equal(readMobileSessionTimeZone(current), '');
 });
 
 const model = 'project.project';
