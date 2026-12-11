@@ -24,10 +24,9 @@ test('action_view_selection_feedback_test', async () => {
 
   const scope = effectScope();
   const runtime = scope.run(() => useActionViewSelectionActionRuntime({
-    capabilities: ref({ enabled: true, actions: [] }),
-    allowedBatchActions: ref(['export']),
+    capabilities: ref({ enabled: true, actions: [{ action: 'export', scope: 'selection', intent: 'api.data', available: true }] }),
+    selectionEnabled: ref(true),
     batchPolicy: ref({ available_actions: ['export'] }),
-    activeField: ref(''),
     selectedIds: ref([1]),
     batchBusy,
     batchMessage,
@@ -44,7 +43,7 @@ test('action_view_selection_feedback_test', async () => {
     buildIdempotencyKey: () => 'export-key',
     clearSelection: () => {},
     captureOperation: () => () => true,
-    reload: async () => undefined,
+    reload: async () => true,
     runDeclaredAction: () => {},
     executeExport: async (options) => {
       exportCalls += 1;
@@ -81,12 +80,15 @@ function deleteFixture() {
   let contextReads = 0;
   let clears = 0;
   let reloads = 0;
+  const capabilities = ref({
+    enabled: true, actions: [{ action: 'delete', scope: 'selection', intent: 'api.data.unlink', available: true }],
+  });
+  const selectedIds = ref([41]);
   const runtime = useActionViewSelectionActionRuntime({
-    capabilities: ref({ enabled: true, actions: [] }),
-    allowedBatchActions: ref(['delete']),
+    capabilities,
+    selectionEnabled: ref(true),
     batchPolicy: ref({ available_actions: ['delete'], delete_mode: 'unlink' }),
-    activeField: ref('active'),
-    selectedIds: ref([41]),
+    selectedIds,
     batchBusy,
     batchMessage,
     batchConfirmationRef: ref({ confirm: () => confirmation.promise }),
@@ -102,13 +104,15 @@ function deleteFixture() {
     buildIdempotencyKey: (action) => action,
     clearSelection: () => { clears += 1; },
     captureOperation: () => () => current,
-    reload: async () => { reloads += 1; },
+    reload: async () => { reloads += 1; return true; },
     runDeclaredAction: () => {},
   });
   return {
     start: () => runtime.runBatchPolicyAction('delete'),
     confirm: () => confirmation.resolve(true),
     leave: () => { current = false; },
+    replaceSelection: () => { selectedIds.value = [42]; },
+    revokeCapability: () => { capabilities.value = { enabled: false, actions: [] }; },
     batchBusy,
     batchMessage,
     get clears() { return clears; },
@@ -117,15 +121,17 @@ function deleteFixture() {
 }
 
 type DeleteRequest = { dry_run: boolean; idempotency_key: string; context: Record<string, unknown> };
-function unlinkResponse() {
-  return new Response(JSON.stringify({ ok: true, data: { ids: [41] } }), {
+function unlinkResponse(dryRun: boolean, ids = [41]) {
+  return new Response(JSON.stringify({ ok: true, data: {
+    ids, model: 'project.project', dry_run: dryRun, deleted_count: dryRun ? 0 : ids.length,
+  } }), {
     headers: { 'content-type': 'application/json' },
   });
 }
 
 test('batch deletion is not dispatched after its confirmation leaves the query', async (t) => {
   const fixture = deleteFixture();
-  const fetch = t.mock.method(globalThis, 'fetch', async () => unlinkResponse());
+  const fetch = t.mock.method(globalThis, 'fetch', async () => unlinkResponse(true));
   const pending = fixture.start();
   assert.equal(fixture.batchBusy.value, true);
   fixture.leave();
@@ -150,7 +156,7 @@ for (const leaveDuring of ['preflight', 'write', null] as const) {
         reached.resolve();
         await release.promise;
       }
-      return unlinkResponse();
+      return unlinkResponse(payload.params.dry_run);
     });
 
     const pending = fixture.start();
@@ -174,3 +180,157 @@ for (const leaveDuring of ['preflight', 'write', null] as const) {
     else assert.match(fixture.batchMessage.value, /1/);
   });
 }
+
+for (const change of ['replaceSelection', 'revokeCapability'] as const) {
+  test(`delete confirmation rejects changed ${change}`, async (t) => {
+    const fixture = deleteFixture();
+    const fetch = t.mock.method(globalThis, 'fetch', async () => unlinkResponse(true));
+    const pending = fixture.start();
+    fixture[change]();
+    fixture.confirm();
+    await pending;
+    assert.equal(fetch.mock.callCount(), 0);
+    assert.equal(fixture.batchBusy.value, false);
+  });
+}
+
+test('delete write requires a matching preflight result', async (t) => {
+  const fixture = deleteFixture();
+  const fetch = t.mock.method(globalThis, 'fetch', async () => unlinkResponse(true, [42]));
+  const pending = fixture.start();
+  fixture.confirm();
+  await pending;
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.match(fixture.batchMessage.value, /预检/);
+  assert.equal(fixture.clears, 0);
+  assert.equal(fixture.reloads, 0);
+});
+
+function archiveFixture(options: { reload?: () => Promise<boolean>; selected?: number[]; ownsOperation?: () => boolean } = {}) {
+  const selectedIds = ref(options.selected ?? [1, 2]);
+  const batchBusy = ref(false);
+  const batchMessage = ref('');
+  let reloads = 0;
+  const capabilities = ref({
+    enabled: true, actions: [{ action: 'archive', scope: 'selection', intent: 'api.data.batch', available: true }],
+  });
+  const batchPolicy = ref({ active_field: 'active', archive_value: false });
+  const runtime = useActionViewSelectionActionRuntime({
+    capabilities, selectionEnabled: ref(true),
+    batchPolicy,
+    selectedIds, batchBusy, batchMessage,
+    batchConfirmationRef: ref(null), columns: ref(['name']), listColumnOptions: ref([]),
+    listColumnVisibility: ref({}), contractColumnLabels: ref({}), contractActions: ref([]),
+    text: (_key, fallback) => fallback,
+    resolveTargetModel: () => 'x.document',
+    resolveEffectiveRequestContext: () => ({ project_id: 17 }),
+    buildIfMatchMap: () => ({ 1: '2026-12-11 00:00:00' }), buildIdempotencyKey: () => 'batch:key',
+    clearSelection: () => { selectedIds.value = []; },
+    captureOperation: () => options.ownsOperation ?? (() => true),
+    reload: async () => { reloads += 1; return options.reload ? options.reload() : true; },
+    runDeclaredAction: () => {},
+  });
+  return { ...runtime, capabilities, batchPolicy, selectedIds, batchMessage, batchBusy, get reloads() { return reloads; } };
+}
+
+function archiveResponse(successful: number[]) {
+  return new Response(JSON.stringify({ ok: true, data: {
+    model: 'x.document', action: 'archive', requested_ids: [1, 2],
+    succeeded: successful.length, failed: 2 - successful.length,
+    results: [1, 2].map((id) => ({ id, ok: successful.includes(id) })),
+  } }), { headers: { 'content-type': 'application/json' } });
+}
+
+test('selection export with no selected record makes no request', async (t) => {
+  const fixture = archiveFixture({ selected: [] });
+  fixture.capabilities.value.actions = [{ action: 'export', scope: 'selection', intent: 'api.data', available: true }];
+  const fetch = t.mock.method(globalThis, 'fetch', async () => archiveResponse([]));
+  await fixture.handleSelectionAction('batch:export');
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('the batch endpoint cannot be chosen by an action name alone', async (t) => {
+  const fixture = archiveFixture();
+  fixture.capabilities.value.actions = [{ action: 'archive', scope: 'selection', intent: 'api.data.unlink', available: true }];
+  const fetch = t.mock.method(globalThis, 'fetch', async () => archiveResponse([]));
+  await fixture.handleSelectionAction('batch:archive');
+  await fixture.runBatchPolicyAction('archive');
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(fixture.selectionActions.value[0].enabled, false);
+});
+
+test('a partially completed batch keeps failed rows selected and reports a refresh failure separately', async (t) => {
+  const fixture = archiveFixture({ reload: async () => { throw new Error('offline'); } });
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const { intent, params } = JSON.parse(String(init.body));
+    assert.equal(intent, 'api.data.batch');
+    assert.deepEqual(params.ids, [1, 2]);
+    assert.deepEqual(params.context, { project_id: 17 });
+    assert.deepEqual(params.if_match_map, { 1: '2026-12-11 00:00:00' });
+    return archiveResponse([1]);
+  });
+  await fixture.handleSelectionAction('batch:archive');
+  assert.deepEqual(fixture.selectedIds.value, [2]);
+  assert.equal(fixture.reloads, 1);
+  assert.match(fixture.batchMessage.value, /成功 1.*失败 1.*列表刷新失败/);
+});
+
+test('batch failure on every row leaves the selection and skips a redundant reload', async (t) => {
+  const fixture = archiveFixture();
+  t.mock.method(globalThis, 'fetch', async () => archiveResponse([]));
+  await fixture.handleSelectionAction('batch:archive');
+  assert.deepEqual(fixture.selectedIds.value, [1, 2]);
+  assert.equal(fixture.reloads, 0);
+  assert.match(fixture.batchMessage.value, /成功 0.*失败 2/);
+});
+
+test('a completed batch never clears a newer selection', async (t) => {
+  const fixture = archiveFixture();
+  t.mock.method(globalThis, 'fetch', async () => {
+    fixture.selectedIds.value = [3];
+    return archiveResponse([1, 2]);
+  });
+  await fixture.handleSelectionAction('batch:archive');
+  assert.deepEqual(fixture.selectedIds.value, [3]);
+  assert.equal(fixture.reloads, 1);
+});
+
+test('unsupported status field declaration stays unavailable', async (t) => {
+  const fixture = archiveFixture();
+  fixture.batchPolicy.value.active_field = 'custom_active';
+  const fetch = t.mock.method(globalThis, 'fetch', async () => archiveResponse([1, 2]));
+  await fixture.handleSelectionAction('batch:archive');
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(fixture.selectionActions.value[0].enabled, false);
+});
+
+test('a result for different records cannot settle the current batch', async (t) => {
+  const fixture = archiveFixture();
+  t.mock.method(globalThis, 'fetch', async () => {
+    const response = await archiveResponse([1, 2]).json();
+    response.data.requested_ids = [1, 3];
+    return new Response(JSON.stringify(response), { headers: { 'content-type': 'application/json' } });
+  });
+  await fixture.handleSelectionAction('batch:archive');
+  assert.match(fixture.batchMessage.value, /无法核对/);
+  assert.equal(fixture.reloads, 0);
+});
+
+test('a stale selected export does not download the response', async (t) => {
+  let current = true;
+  const fixture = archiveFixture({ ownsOperation: () => current });
+  fixture.capabilities.value.actions = [{ action: 'export', scope: 'selection', intent: 'api.data', available: true }];
+  const download = t.mock.method(URL, 'createObjectURL', () => 'blob:unexpected');
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const { params } = JSON.parse(String(init.body));
+    assert.deepEqual(params.ids, [1, 2]);
+    current = false;
+    return new Response(JSON.stringify({
+      ok: true, data: { file_name: 'export.csv', mime_type: 'text/csv', content_b64: 'YWJj', count: 2 },
+    }), { headers: { 'content-type': 'application/json' } });
+  });
+  await fixture.handleSelectionAction('batch:export');
+  assert.equal(download.mock.callCount(), 0);
+  assert.deepEqual(fixture.selectedIds.value, [1, 2]);
+  assert.equal(fixture.batchBusy.value, false);
+});

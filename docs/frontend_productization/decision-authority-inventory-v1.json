@@ -125,6 +125,59 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
+      "decisionKey": "R2_intent_literal|api.data|frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
+      "rule": "R2_intent_literal",
+      "literal": "api.data",
+      "path": "frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
+      "lines": [
+        62
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "docs/contract/exports/intent_catalog.json",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
+      "decisionKey": "R2_intent_literal|api.data.batch|frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
+      "rule": "R2_intent_literal",
+      "literal": "api.data.batch",
+      "path": "frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
+      "lines": [
+        64,
+        65
+      ],
+      "occurrences": 2,
+      "classification": "unclassified",
+      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
+      "ownerLayer": "unresolved"
+    },
+    {
+      "decisionKey": "R2_intent_literal|api.data.import|frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
+      "rule": "R2_intent_literal",
+      "literal": "api.data.import",
+      "path": "frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
+      "lines": [
+        61
+      ],
+      "occurrences": 1,
+      "classification": "unclassified",
+      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
+      "ownerLayer": "unresolved"
+    },
+    {
+      "decisionKey": "R2_intent_literal|api.data.unlink|frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
+      "rule": "R2_intent_literal",
+      "literal": "api.data.unlink",
+      "path": "frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
+      "lines": [
+        63
+      ],
+      "occurrences": 1,
+      "classification": "unclassified",
+      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
+      "ownerLayer": "unresolved"
+    },
+    {
       "decisionKey": "R2_intent_literal|search.favorite.delete|frontend/apps/web/src/app/runtime/savedSearchSubmission.ts",
       "rule": "R2_intent_literal",
       "literal": "search.favorite.delete",
@@ -1390,12 +1443,26 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
+      "decisionKey": "R4_business_state_literal|error|frontend/apps/web/src/views/ActionView.vue",
+      "rule": "R4_business_state_literal",
+      "literal": "error",
+      "path": "frontend/apps/web/src/views/ActionView.vue",
+      "lines": [
+        68
+      ],
+      "occurrences": 1,
+      "classification": "excluded-render-interaction",
+      "reason": "declared UI state-machine value",
+      "declaredClass": "ui_state_machine",
+      "ownerLayer": "P0_frontend_renderer"
+    },
+    {
       "decisionKey": "R4_business_state_literal|fallback|frontend/apps/web/src/views/ActionView.vue",
       "rule": "R4_business_state_literal",
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1297
+        1292
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1422,7 +1489,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2896
+        2893
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1806,22 +1873,22 @@
     }
   ],
   "summary": {
-    "totalFindings": 156,
-    "distinctDecisions": 123,
+    "totalFindings": 162,
+    "distinctDecisions": 128,
     "byRule": {
-      "R2_intent_literal": 16,
+      "R2_intent_literal": 21,
       "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 129
+      "R4_business_state_literal": 130
     },
     "byClassification": {
-      "contract-derived": 71,
-      "excluded-render-interaction": 84,
-      "unclassified": 1
+      "contract-derived": 72,
+      "excluded-render-interaction": 85,
+      "unclassified": 5
     },
-    "unclassified": 1,
-    "contractDerived": 71,
+    "unclassified": 5,
+    "contractDerived": 72,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
-    "excludedRenderInteraction": 84
+    "excludedRenderInteraction": 85
   }
 }

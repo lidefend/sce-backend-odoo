@@ -65,7 +65,7 @@
         </ScButton>
       </div>
     </section>
-    <section v-if="batchMessage && !standardListOperationsInCard" class="contract-block batch-feedback" role="status" aria-live="polite">
+    <section v-if="batchMessage && (!standardListOperationsInCard || status === 'error')" class="contract-block batch-feedback" role="status" aria-live="polite">
       <p>{{ batchMessage }}</p>
     </section>
     <section v-if="showStandaloneQuickFilters" class="contract-block" :style="getSectionStyle('quick_filters')">
@@ -674,6 +674,7 @@ import { executeProjectionRefresh } from '../app/projectionRefreshRuntime';
 import { executeSceneMutation } from '../app/sceneMutationRuntime';
 import { useActionViewActionRuntime } from '../app/action_runtime/useActionViewActionRuntime';
 import { hierarchyCommandSurface } from '../app/action_runtime/useHierarchyCommandRuntime';
+import { canonicalIntentRequestValue } from '../api/intentRequestIdentity';
 import { useActionViewSelectionRuntime } from '../app/action_runtime/useActionViewSelectionRuntime';
 import { useActionViewSelectionActionRuntime, type ActionBatchPolicy } from '../app/action_runtime/useActionViewSelectionActionRuntime';
 import { useActionViewCollectionActionRuntime } from '../app/action_runtime/useActionViewCollectionActionRuntime';
@@ -1051,7 +1052,6 @@ const kanbanQuickActionCount = ref(0);
 const kanbanTitleFieldHint = ref('');
 const hasActiveField = ref(false);
 const hasAssigneeField = ref(false);
-const selectedAssigneeId = ref<number | null>(null);
 const selectedIds = ref<number[]>([]);
 const batchMessage = ref('');
 
@@ -1198,11 +1198,6 @@ const collectionCapabilities = computed<CollectionCapabilities>(() => resolveDec
   resolveContractV2SurfacePolicies(actionContract.value),
 ));
 const activeField = computed(() => String(batchPolicy.value.active_field || '').trim());
-const allowedBatchActions = computed(() =>
-  Array.isArray(batchPolicy.value.available_actions)
-    ? batchPolicy.value.available_actions.map((item) => String(item || '').trim()).filter(Boolean)
-    : [],
-);
 /**
  * This page's own responsibility, read from the effective contract that the
  * load preflight already resolved. It is the single classification the list
@@ -2074,7 +2069,9 @@ watch([() => route.fullPath, collectionOperationOwner], () => {
 function captureCollectionQueryOperation() {
   const ownsCollection = captureCollectionOperation();
   const routeGeneration = collectionQueryGeneration;
-  return () => ownsCollection() && routeGeneration === collectionQueryGeneration;
+  const contextKey = JSON.stringify(canonicalIntentRequestValue(resolveEffectiveRequestContext()));
+  return () => ownsCollection() && routeGeneration === collectionQueryGeneration
+    && contextKey === JSON.stringify(canonicalIntentRequestValue(resolveEffectiveRequestContext()));
 }
 
 function captureFavoriteRefresh() {
@@ -3070,7 +3067,6 @@ const {
   buildIdempotencyKey,
 } = useActionViewSelectionRuntime({
   selectedIds,
-  selectedAssigneeId,
   records,
   resolveTargetModel: () => resolvedModelRef.value || model.value || '',
 });
@@ -3081,9 +3077,8 @@ const {
   handleSelectionAction,
 } = useActionViewSelectionActionRuntime({
   capabilities: collectionCapabilities,
-  allowedBatchActions,
+  selectionEnabled,
   batchPolicy,
-  activeField,
   selectedIds,
   batchBusy,
   batchMessage,
@@ -3100,7 +3095,10 @@ const {
   buildIdempotencyKey,
   clearSelection,
   captureOperation: captureCollectionQueryOperation,
-  reload: requestLoadPage,
+  reload: async () => {
+    await requestLoadPage();
+    return status.value === 'ok' || status.value === 'empty';
+  },
   runDeclaredAction: (action) => runPresentedContractAction(action.key),
 });
 
@@ -3117,7 +3115,10 @@ const {
   resolveEffectiveRequestContext,
   buildIdempotencyKey,
   captureOperation: captureCollectionQueryOperation,
-  reload: requestLoadPage,
+  reload: async () => {
+    await requestLoadPage();
+    return status.value === 'ok' || status.value === 'empty';
+  },
 });
 
 const { redirectMenuOnlyRouteIfNeeded } = useActionViewMenuRedirectRuntime({

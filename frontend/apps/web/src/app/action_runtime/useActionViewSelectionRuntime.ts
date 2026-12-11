@@ -1,6 +1,5 @@
 import type { Ref } from 'vue';
 import {
-  resolveAssigneeSelectionState,
   resolveClearSelectionState,
   resolveIfMatchMapState,
   resolveToggleSelectionAllState,
@@ -10,7 +9,6 @@ import { resolveBatchIdempotencyKey, resolveBatchIdempotencyPayload } from '../r
 
 type UseActionViewSelectionRuntimeOptions = {
   selectedIds: Ref<number[]>;
-  selectedAssigneeId: Ref<number | null>;
   records: Ref<Record<string, unknown>[]>;
   resolveTargetModel: () => string;
 };
@@ -18,10 +16,6 @@ type UseActionViewSelectionRuntimeOptions = {
 export function useActionViewSelectionRuntime(options: UseActionViewSelectionRuntimeOptions) {
   function clearSelection() {
     options.selectedIds.value = resolveClearSelectionState();
-  }
-
-  function handleAssigneeChange(assigneeId: number | null) {
-    options.selectedAssigneeId.value = resolveAssigneeSelectionState({ assigneeId });
   }
 
   function handleToggleSelection(id: number, selected: boolean) {
@@ -59,7 +53,6 @@ export function useActionViewSelectionRuntime(options: UseActionViewSelectionRun
 
   return {
     clearSelection,
-    handleAssigneeChange,
     handleToggleSelection,
     handleToggleSelectionAll,
     buildIfMatchMap,

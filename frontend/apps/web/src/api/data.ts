@@ -343,6 +343,7 @@ export type ApiDataWriteContract = {
 
 export type ApiDataUnlinkContract = {
   ids: number[];
+  deleted_count?: number;
   model?: string;
   dry_run?: boolean;
 } & ApiIdempotencyContract;

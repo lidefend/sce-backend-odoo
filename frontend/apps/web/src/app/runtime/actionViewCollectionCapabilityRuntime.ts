@@ -47,10 +47,8 @@ export type SurfaceCapabilityAction = {
 };
 
 /**
- * What this client build can actually run, keyed by the *declared intent*.  This
- * is a client capability table, so it names executors rather than business
- * actions: a contract that declares a new action reaches the client through its
- * intent, and one whose intent this build cannot execute is reported unresolved.
+ * Transport adapters for published collection intents. Operation support is
+ * checked separately because some intents serve several different operations.
  */
 export const DECLARED_CAPABILITY_EXECUTORS: Record<string, string> = Object.freeze({
   'api.data': 'export_csv',
@@ -59,13 +57,13 @@ export const DECLARED_CAPABILITY_EXECUTORS: Record<string, string> = Object.free
   'api.data.import': 'import_records',
 });
 
-export const CAPABILITY_LABELS: Record<string, [string, string]> = Object.freeze({
-  import: ['collection_label_import', '批量导入'],
-  export: ['batch_label_export', '导出所选'],
-  delete: ['batch_label_delete', '批量删除'],
-  activate: ['batch_label_activate', '批量激活'],
-  archive: ['batch_label_archive', '批量归档'],
-});
+const capabilityImplementations = new Map([
+  ['import', { scope: COLLECTION_SCOPE, intent: 'api.data.import', labelKey: 'collection_label_import', label: '批量导入' }],
+  ['export', { scope: SELECTION_SCOPE, intent: 'api.data', labelKey: 'batch_label_export', label: '导出所选' }],
+  ['delete', { scope: SELECTION_SCOPE, intent: 'api.data.unlink', labelKey: 'batch_label_delete', label: '批量删除' }],
+  ['activate', { scope: SELECTION_SCOPE, intent: 'api.data.batch', labelKey: 'batch_label_activate', label: '批量激活' }],
+  ['archive', { scope: SELECTION_SCOPE, intent: 'api.data.batch', labelKey: 'batch_label_archive', label: '批量归档' }],
+]);
 
 function asDict(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -195,28 +193,32 @@ export function resolveSurfaceCapabilities(
   scope: string,
   text: (key: string, fallback: string) => string,
 ): SurfaceCapabilityAction[] {
-  const rows = Array.isArray(capabilities?.actions) ? capabilities!.actions : [];
-  return rows
-    .filter((entry) => entry.scope === scope)
-    .map((entry) => {
-      const executor = asText(DECLARED_CAPABILITY_EXECUTORS[entry.intent]);
-      const declared = entry.available;
-      const executable = Boolean(entry.intent && executor);
-      const [labelKey, labelFallback] = CAPABILITY_LABELS[entry.action] || ['', ''];
-      const enabled = declared && executable;
-      return {
-        key: `${scope === SELECTION_SCOPE ? 'batch' : 'collection'}:${entry.action}`,
-        action: entry.action,
-        scope: entry.scope,
-        intent: entry.intent,
-        executor,
-        label: labelKey ? text(labelKey, labelFallback) : entry.action,
-        enabled,
-        hint: enabled
-          ? ''
-          : declared
-            ? text('capability_hint_execution_unresolved', '该操作未声明执行方式，暂不可用')
-            : text('capability_hint_unavailable', '当前状态下该操作不可用'),
-      };
-    });
+  const declarations = new Map<string, DeclaredCapability[]>();
+  for (const entry of capabilities?.actions ?? []) {
+    if (entry.scope !== scope) continue;
+    const entries = declarations.get(entry.action) ?? [];
+    entries.push(entry);
+    declarations.set(entry.action, entries);
+  }
+  return Array.from(declarations.values(), ([entry, duplicate]) => {
+    const implementation = capabilityImplementations.get(entry.action);
+    const executable = !duplicate && implementation?.scope === entry.scope && implementation.intent === entry.intent;
+    const executor = executable ? DECLARED_CAPABILITY_EXECUTORS[entry.intent] : '';
+    const declared = capabilities?.enabled === true && entry.available;
+    const enabled = declared && Boolean(executor);
+    return {
+      key: `${scope === SELECTION_SCOPE ? 'batch' : 'collection'}:${entry.action}`,
+      action: entry.action,
+      scope: entry.scope,
+      intent: entry.intent,
+      executor,
+      label: implementation ? text(implementation.labelKey, implementation.label) : entry.action,
+      enabled,
+      hint: enabled
+        ? ''
+        : declared
+          ? text('capability_hint_execution_unresolved', '该操作的执行声明暂不可用')
+          : text('capability_hint_unavailable', '当前状态下该操作不可用'),
+    };
+  });
 }

@@ -2457,6 +2457,7 @@ RULES = (
         "/views/ActionView.vue",
         "/app/action_runtime/useActionViewSelectionActionRuntime.ts",
         "/app/runtime/actionViewSelectionExportRuntime.ts",
+        "/app/runtime/actionViewBatchActionFlowRuntime.ts",
         "/app/runtime/actionViewBatchRuntime.ts",
         "frontend/apps/web/scripts/action_view_selection_feedback_test.ts",
         "/app/runtime/actionViewInteractionRuntime.ts",
@@ -2472,6 +2473,13 @@ RULES = (
         "verify.frontend.action_view_selection_feedback.unit",
         "verify.frontend.contract_basis.unit",
         "verify.frontend.style_system.guard",
+    )),
+    Rule((
+        "/app/runtime/actionViewCollectionCapabilityRuntime.ts",
+        "frontend/apps/web/scripts/collection_action_capability_test.ts",
+    ), (
+        "verify.frontend.collection_action_capability.unit",
+        "verify.frontend.action_view_selection_feedback.unit",
     )),
     # 契约基础台账与它的守卫是 contract_basis 行为锁的直接输入。改台账/守卫
     # 却落到「未映射」会让这份完整性缺口只能靠人工挑目标，甚至漏跑到交付冻结。

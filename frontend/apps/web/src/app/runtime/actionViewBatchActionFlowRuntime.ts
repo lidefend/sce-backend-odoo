@@ -1,18 +1,5 @@
 import { resolveBatchActionGuard } from './actionViewBatchRuntime';
 
-export function resolveBatchActionTargetModel(options: {
-  resolvedModelRaw: unknown;
-  routeModelRaw: unknown;
-}): string {
-  return String(options.resolvedModelRaw || options.routeModelRaw || '').trim();
-}
-
-export function resolveBatchActionDeleteMode(options: {
-  contractDeleteModeRaw: unknown;
-}): string {
-  return String(options.contractDeleteModeRaw || 'unlink').trim().toLowerCase() || 'unlink';
-}
-
 export function resolveBatchActionGuardDecision(options: {
   targetModel: string;
   selectedCount: number;
@@ -31,24 +18,19 @@ export function resolveBatchActionGuardDecision(options: {
 
 export function resolveBatchDeleteExecutionSeed(options: {
   selectedIds: number[];
-  buildIfMatchMap: (ids: number[]) => Record<number, string>;
   buildIdempotencyKey: (action: string, ids: number[], extra: Record<string, unknown>) => string;
 }): {
-  requestAction: 'unlink';
-  ifMatchMap: Record<number, string>;
   dryRunIdempotencyKey: string;
   idempotencyKey: string;
 } {
   return {
-    requestAction: 'unlink',
-    ifMatchMap: options.buildIfMatchMap(options.selectedIds),
     dryRunIdempotencyKey: options.buildIdempotencyKey('delete.dry_run', options.selectedIds, { delete_mode: 'unlink', dry_run: true }),
     idempotencyKey: options.buildIdempotencyKey('delete', options.selectedIds, { delete_mode: 'unlink' }),
   };
 }
 
 export function resolveBatchStandardExecutionSeed(options: {
-  action: 'archive' | 'activate' | 'delete';
+  action: 'archive' | 'activate';
   selectedIds: number[];
   activeField: string;
   activeValue: boolean;

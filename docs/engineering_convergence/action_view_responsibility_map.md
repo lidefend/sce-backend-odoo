@@ -55,7 +55,7 @@ These functions own side effects today and should not be moved as a batch:
 | `openCreateRecordWithBusinessCategory` | Builds create-route query and opens the business category flow. |
 | `openCreateRecord` | Performs create navigation through `router.push`. |
 | `handleSceneBlockAction` | Runs scene block action routing and external navigation. |
-| `runBatchPolicyAction` | Runs archive, activate and delete within the captured selection query. Delete preflight and unlink share the captured request context. Only the current collection can publish feedback or reload. |
+| `runBatchPolicyAction` | Validates the current selection capability and intent, binds delete preflight to the selected records and scope, and settles only the confirmed response within the owning query. |
 | `handleSaveFavorite` and `handleDeleteFavorite` | Execute the declared favorite mutation and distinguish its result from refresh. `captureFavoriteRefresh` owns the committed collection route and list load. |
 | `useActionViewCollectionActionRuntime` and `NativeImportWizard` | The collection owns dialog dismissal and completion feedback. The wizard owns file processing and the request chain for the current import. |
 | `applyRoutePatchAndReload` | Applies route patches and triggers reload. |

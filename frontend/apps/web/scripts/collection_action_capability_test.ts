@@ -63,7 +63,7 @@ checkDeep(
 check(
   Object.entries(DECLARED_CAPABILITY_EXECUTORS).every(([intent, executor]) => intent.startsWith('api.') && Boolean(executor)),
   true,
-  'the client executor table is keyed by declared intent, so a new action needs no client change',
+  'the client transport table is keyed by supported intents',
 );
 
 // --- an unexecutable intent is surfaced, never silently dropped ---
@@ -207,6 +207,36 @@ checkDeep(
   ).map((row) => [row.action, row.enabled]),
   [['import', true]],
   'a fully declared entry still routes and enables exactly as declared after the stricter decode',
+);
+
+const wrongOperation = [
+  { action: 'archive', scope: SELECTION_SCOPE, intent: 'api.data.unlink', available: true },
+  { action: 'assign', scope: SELECTION_SCOPE, intent: 'api.data.batch', available: true },
+  { action: 'lookup', scope: SELECTION_SCOPE, intent: 'toString', available: true },
+  { action: 'import', scope: SELECTION_SCOPE, intent: 'api.data.import', available: true },
+];
+checkDeep(
+  resolveSurfaceCapabilities({ enabled: true, actions: wrongOperation }, SELECTION_SCOPE, text)
+    .map((row) => [row.action, row.enabled]),
+  [['archive', false], ['assign', false], ['lookup', false], ['import', false]],
+  'recognized intent only executes its installed operation and scope',
+);
+checkDeep(
+  resolveSurfaceCapabilities({ enabled: false, actions: [declared.collection_capabilities.actions[0]] }, SELECTION_SCOPE, text)
+    .map((row) => row.enabled),
+  [false],
+  'the parent capability verdict gates its children',
+);
+checkDeep(
+  resolveSurfaceCapabilities({
+    enabled: true,
+    actions: [
+      declared.collection_capabilities.actions[0],
+      { ...declared.collection_capabilities.actions[0], available: false },
+    ],
+  }, SELECTION_SCOPE, text).map((row) => [row.key, row.enabled]),
+  [['batch:export', false]],
+  'a duplicate key is visible once and disabled',
 );
 
 console.log(`[collection_action_capability_test] PASS cases=${cases}`);

@@ -1,4 +1,5 @@
 import { computed, type Ref } from 'vue';
+import { canonicalIntentRequestValue } from '../../api/intentRequestIdentity';
 import { beginBooleanActivity } from '../contextEpoch';
 import type { SceneListProfile } from '../resolvers/sceneRegistry';
 import { executeActionViewSelectionExport } from '../runtime/actionViewSelectionExportRuntime';
@@ -18,6 +19,8 @@ import {
   resolveBatchActionResultMessage,
   resolveBatchDeleteFailureMessage,
   resolveBatchOperationFailureMessage,
+  resolveBatchWriteSettlement,
+  sameBatchSelection,
 } from '../runtime/actionViewBatchRuntime';
 import {
   resolveBatchActionGuardDecision,
@@ -40,9 +43,8 @@ type BatchConfirmation = {
 type UseActionViewSelectionActionRuntimeOptions<Action extends DeclaredAction> = {
   /** The contract's single declared action list; this surface reads its scope. */
   capabilities: Readonly<Ref<CollectionCapabilities>>;
-  allowedBatchActions: Readonly<Ref<string[]>>;
+  selectionEnabled: Readonly<Ref<boolean>>;
   batchPolicy: Readonly<Ref<ActionBatchPolicy>>;
-  activeField: Readonly<Ref<string>>;
   selectedIds: Ref<number[]>;
   batchBusy: Ref<boolean>;
   batchMessage: Ref<string>;
@@ -59,7 +61,7 @@ type UseActionViewSelectionActionRuntimeOptions<Action extends DeclaredAction> =
   buildIdempotencyKey: (action: string, ids: number[], extra: Record<string, unknown>) => string;
   clearSelection: () => void;
   captureOperation: () => () => boolean;
-  reload: () => Promise<unknown>;
+  reload: () => Promise<boolean>;
   runDeclaredAction: (action: Action) => void;
   executeExport?: typeof executeActionViewSelectionExport;
 };
@@ -80,28 +82,61 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
     // The contract declares which actions exist, in which scope, and how each one
     // executes; this surface only offers the declared selection scope and maps the
     // declared intent onto a client executor.
-    return resolveSurfaceCapabilities(options.capabilities.value, SELECTION_SCOPE, options.text);
+    return resolveSurfaceCapabilities(options.capabilities.value, SELECTION_SCOPE, options.text).map((row) => {
+      if (!row.enabled) return row;
+      if (row.executor === 'unlink' && options.batchPolicy.value.delete_mode !== 'unlink') {
+        return { ...row, enabled: false, hint: resolveBatchActionGuardMessage({
+          reason: 'delete_mode_unavailable', text: options.text,
+        }) };
+      }
+      if (row.executor !== 'batch_write') return row;
+      const advertisedValue = row.action === 'activate'
+        ? options.batchPolicy.value.activate_value
+        : options.batchPolicy.value.archive_value;
+      if (options.batchPolicy.value.active_field === 'active' && advertisedValue === (row.action === 'activate')) return row;
+      return {
+        ...row,
+        enabled: false,
+        hint: options.text('capability_hint_execution_unresolved', '批量状态字段或取值与当前执行协议不一致'),
+      };
+    });
   });
 
-  function handleSelectionAction(key: string) {
+  function lookupSelectionCapability(key: string) {
+    return options.selectionEnabled.value ? selectionActions.value.find((row) => row.key === key) : undefined;
+  }
+
+  function reportUnavailable(hint?: string) {
+    options.batchMessage.value = hint
+      || options.text('capability_hint_execution_unresolved', '该操作的执行声明暂不可用');
+  }
+
+  async function handleSelectionAction(key: string) {
+    if (options.batchBusy.value || !options.selectionEnabled.value) return;
     if (key.startsWith('batch:')) {
-      const action = key.slice('batch:'.length);
-      if (action === 'export') {
-        if (options.batchBusy.value) return;
+      const declaration = lookupSelectionCapability(key);
+      if (!declaration?.enabled) {
+        reportUnavailable(declaration?.hint);
+        return;
+      }
+      if (declaration.executor === 'export_csv') {
         const ownsOperation = options.captureOperation();
-        if (!ownsOperation()) return;
-        void (options.executeExport || executeActionViewSelectionExport)({
-          model: options.resolveTargetModel(),
-          ids: [...options.selectedIds.value],
+        const ids = [...options.selectedIds.value];
+        const model = options.resolveTargetModel();
+        if (!ownsOperation() || !model || !ids.length || ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) return;
+        await (options.executeExport || executeActionViewSelectionExport)({
+          model,
+          ids,
           columns: options.columns.value,
           columnOptions: options.listColumnOptions.value,
           visibility: options.listColumnVisibility.value,
           columnLabels: options.contractColumnLabels.value,
           context: options.resolveEffectiveRequestContext(),
+          ownsOperation,
           setBusy: (busy) => { options.batchBusy.value = busy; },
           onSuccess: (count) => {
             if (!ownsOperation()) return;
-            options.clearSelection();
+            if (sameBatchSelection(ids, options.selectedIds.value)) options.clearSelection();
             options.batchMessage.value = options.text('batch_msg_export_done', `已导出 ${count} 条记录`);
           },
           onFailure: (error) => {
@@ -115,14 +150,13 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
         });
         return;
       }
-      if (action === 'archive' || action === 'activate' || action === 'delete') {
-        void runBatchPolicyAction(action);
+      if (declaration.action === 'archive' || declaration.action === 'activate' || declaration.action === 'delete') {
+        await runBatchPolicyAction(declaration.action);
       }
       return;
     }
     const target = options.contractActions.value.find((action) => action.key === key);
-    if (!target || !target.enabled) return;
-    options.runDeclaredAction(target);
+    if (target?.enabled) options.runDeclaredAction(target);
   }
 
   async function runBatchPolicyAction(action: 'archive' | 'activate' | 'delete') {
@@ -130,16 +164,20 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
     const ownsOperation = options.captureOperation();
     if (!ownsOperation()) return;
     const targetModel = options.resolveTargetModel();
-    const selected = [...options.selectedIds.value];
-    if (!options.allowedBatchActions.value.includes(action)) {
-      options.batchMessage.value = options.text('batch_msg_action_not_allowed', '当前场景不支持该批量操作');
+    const selected = [...new Set(options.selectedIds.value)];
+    if (selected.some((id) => !Number.isSafeInteger(id) || id <= 0)) return;
+    const key = `batch:${action}`;
+    const declaration = lookupSelectionCapability(key);
+    const requiredExecutor = action === 'delete' ? 'unlink' : 'batch_write';
+    if (!declaration?.enabled || declaration.executor !== requiredExecutor) {
+      reportUnavailable(declaration?.hint);
       return;
     }
     const guard = resolveBatchActionGuardDecision({
       targetModel,
       selectedCount: selected.length,
       action,
-      hasActiveField: Boolean(options.activeField.value),
+      hasActiveField: Boolean(options.batchPolicy.value.active_field),
       deleteMode: String(options.batchPolicy.value.delete_mode || 'none'),
     });
     if (!guard.ok) {
@@ -152,46 +190,75 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
     const request = {
       model: targetModel,
       ids: selected,
-      context: options.resolveEffectiveRequestContext(),
+      context: canonicalIntentRequestValue(options.resolveEffectiveRequestContext()) as Record<string, unknown>,
     };
     const releaseBusy = beginBooleanActivity(options.batchBusy);
-    async function publishResult(idempotentReplay: boolean, succeeded: number, failed: number) {
+    function ownsSelection() {
+      return sameBatchSelection(selected, options.selectedIds.value);
+    }
+    function canDispatchDelete() {
+      const current = lookupSelectionCapability(key);
+      return ownsOperation() && ownsSelection() && options.resolveTargetModel() === targetModel
+        && current?.enabled && current.executor === 'unlink' && options.batchPolicy.value.delete_mode === 'unlink';
+    }
+    async function publishResult(idempotentReplay: boolean, succeeded: number, failedIds: number[]) {
       if (!ownsOperation()) return;
-      options.clearSelection();
-      await options.reload();
-      if (!ownsOperation()) return;
-      options.batchMessage.value = resolveBatchActionResultMessage({
-        action, idempotentReplay, succeeded, failed, text: options.text,
+      if (succeeded && ownsSelection()) {
+        if (failedIds.length) options.selectedIds.value = failedIds;
+        else options.clearSelection();
+      }
+      const message = resolveBatchActionResultMessage({
+        action, idempotentReplay, succeeded, failed: failedIds.length, text: options.text,
       });
+      options.batchMessage.value = message;
+      if (!succeeded) return;
+      let refreshed = false;
+      try {
+        refreshed = await options.reload();
+      } catch {
+        // The mutation already returned a confirmed result.
+      }
+      if (ownsOperation() && !refreshed) {
+        options.batchMessage.value = `${message} · ${options.text('batch_msg_refresh_failed', '列表刷新失败，请重新加载列表')}`;
+      }
+    }
+    function reportUnverifiedResult() {
+      if (!ownsOperation()) return;
+      if (ownsSelection()) options.clearSelection();
+      options.batchMessage.value = options.text('batch_msg_result_unverified', '服务端已返回，但操作结果无法核对。请先刷新列表。');
     }
 
     try {
       if (action === 'delete') {
         const seed = resolveBatchDeleteExecutionSeed({
           selectedIds: selected,
-          buildIfMatchMap: options.buildIfMatchMap,
           buildIdempotencyKey: options.buildIdempotencyKey,
         });
         const confirmed = await options.batchConfirmationRef.value?.confirm({
           actionLabel: '批量删除',
           message: options.text('batch_confirm_delete', `确认删除选中的 ${selected.length} 条记录？`),
         });
-        if (!confirmed || !ownsOperation()) return;
-        await unlinkActionViewRecord({
+        if (!confirmed || !canDispatchDelete()) return;
+        const preflight = await unlinkActionViewRecord({
           ...request,
           idempotencyKey: seed.dryRunIdempotencyKey,
           dryRun: true,
         });
-        if (!ownsOperation()) return;
+        if (!canDispatchDelete()) return;
+        if (preflight?.dry_run !== true || preflight.deleted_count !== 0 || preflight.model !== targetModel || !sameBatchSelection(selected, preflight.ids)) {
+          options.batchMessage.value = options.text('batch_msg_delete_preflight_invalid', '未能确认当前选中记录的删除预检结果。');
+          return;
+        }
         const result = await unlinkActionViewRecord({
           ...request,
           idempotencyKey: seed.idempotencyKey,
         });
-        await publishResult(
-          result.idempotent_replay === true,
-          Array.isArray(result.ids) ? result.ids.length : selected.length,
-          0,
-        );
+        if (result?.dry_run !== false || result.model !== targetModel || !sameBatchSelection(selected, result.ids)
+          || result.deleted_count !== selected.length) {
+          reportUnverifiedResult();
+          return;
+        }
+        await publishResult(result.idempotent_replay === true, result.deleted_count, []);
         return;
       }
 
@@ -201,7 +268,7 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
       const seed = resolveBatchStandardExecutionSeed({
         action,
         selectedIds: selected,
-        activeField: options.activeField.value,
+        activeField: options.batchPolicy.value.active_field || '',
         activeValue,
         buildIfMatchMap: options.buildIfMatchMap,
         buildIdempotencyKey: options.buildIdempotencyKey,
@@ -212,7 +279,12 @@ export function useActionViewSelectionActionRuntime<Action extends DeclaredActio
         ifMatchMap: seed.ifMatchMap,
         idempotencyKey: seed.idempotencyKey,
       }) as Parameters<typeof batchUpdateActionViewRecords>[0]);
-      await publishResult(result.idempotent_replay === true, Number(result.succeeded || 0), Number(result.failed || 0));
+      const settlement = resolveBatchWriteSettlement(result, { model: targetModel, action, ids: selected });
+      if (!settlement) {
+        reportUnverifiedResult();
+        return;
+      }
+      await publishResult(result.idempotent_replay === true, settlement.succeeded, settlement.failedIds);
     } catch (error) {
       if (!ownsOperation()) return;
       options.batchMessage.value = resolveBatchOperationFailureMessage({
