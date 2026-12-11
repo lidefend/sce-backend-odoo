@@ -237,7 +237,7 @@
       "literal": "api.data",
       "path": "frontend/apps/web/src/views/WorkbenchView.vue",
       "lines": [
-        299
+        280
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -250,8 +250,8 @@
       "literal": "ui.contract",
       "path": "frontend/apps/web/src/views/WorkbenchView.vue",
       "lines": [
-        297,
-        298
+        278,
+        279
       ],
       "occurrences": 2,
       "classification": "contract-derived",
@@ -419,7 +419,7 @@
       "literal": "/",
       "path": "frontend/apps/web/src/views/WorkbenchView.vue",
       "lines": [
-        402
+        380
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -468,6 +468,21 @@
       "reason": "declared UI state-machine value",
       "declaredClass": "ui_state_machine",
       "ownerLayer": "P0_frontend_renderer"
+    },
+    {
+      "decisionKey": "R4_business_state_literal|enabled|frontend/apps/web/src/app/action_runtime/workbenchNavigation.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "enabled",
+      "path": "frontend/apps/web/src/app/action_runtime/workbenchNavigation.ts",
+      "lines": [
+        70
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "addons/smart_core/docs/Contract-2.0-Spec.md:247",
+      "contractEvidence": "addons/smart_core/docs/Contract-2.0-Spec.md:249",
+      "guardAssertion": "frontend_decision_authority.check_capability_projection_consumption",
+      "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
       "decisionKey": "R4_business_state_literal|success|frontend/apps/web/src/app/action_semantics.ts",
@@ -1655,21 +1670,6 @@
       "occurrences": 2,
       "classification": "contract-derived",
       "evidence": "addons/smart_core/delivery/release_operator_read_model_service.py:547",
-      "ownerLayer": "P0_frontend_renderer_consumer"
-    },
-    {
-      "decisionKey": "R4_business_state_literal|disabled_capability|frontend/apps/web/src/views/WorkbenchView.vue",
-      "rule": "R4_business_state_literal",
-      "literal": "disabled_capability",
-      "path": "frontend/apps/web/src/views/WorkbenchView.vue",
-      "lines": [
-        462
-      ],
-      "occurrences": 1,
-      "classification": "contract-derived",
-      "evidence": "addons/smart_core/docs/Contract-2.0-Spec.md:247",
-      "contractEvidence": "addons/smart_core/docs/Contract-2.0-Spec.md:249",
-      "guardAssertion": "frontend_decision_authority.check_capability_projection_consumption",
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {

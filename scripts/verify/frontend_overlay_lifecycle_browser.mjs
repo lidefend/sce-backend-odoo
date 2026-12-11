@@ -189,7 +189,11 @@ async function runPageRendererScope() {
         if (id !== entryId) return undefined;
         return `
           import { createApp, h, reactive, nextTick } from 'vue';
+          import { createPinia } from 'pinia';
+          import { createMemoryHistory, createRouter } from 'vue-router';
           import PageRenderer from '/src/components/page/PageRenderer.vue';
+          import WorkbenchView from '/src/views/WorkbenchView.vue';
+          import { useSessionStore } from '/src/stores/session';
           import '/src/styles/design-system.css';
           const types = ['metric_row','todo_list','alert_panel','entry_grid','record_summary','record_table','progress_summary','activity_feed','accordion_group','boq_import_preview','chart_dataset','rich_text_overview'];
           const blocks = types.map((type, index) => ({key:type, block_type:type, title:'Title '+type, data_source:type, priority:12-index,
@@ -216,7 +220,37 @@ async function runPageRendererScope() {
           });
           window.sceneProbe=probe;
           window.updateSceneProbe=async () => {probe.datasets.record_table={columns:['name'],column_labels:{name:'Updated column'},rows:[],empty_message:'Declared empty table'};probe.datasets.metric_row=[];probe.contract.page.title='Updated renderer';await nextTick();};
-          createApp({render:()=>h(PageRenderer,{contract:probe.contract,datasets:probe.datasets,primaryHeading:true,onAction:event=>probe.events.push(event)})}).mount('#app');
+          const pinia = createPinia();
+          const router = createRouter({history:createMemoryHistory(),routes:[
+            {path:'/workbench',name:'workbench',component:WorkbenchView},
+            {path:'/p/:sceneKey',name:'page',component:{render:()=>null}},
+            {path:'/my-work',component:{render:()=>null}},
+          ]});
+          const session = useSessionStore(pinia);
+          window.showWorkbench = async (unified) => {
+            session.scenes = [{
+              key:'diagnostic.fixture',tiles:[
+                {key:'allowed',title:'Published tile',payload:{scene_key:'projects.workspace'},allowed:true},
+                {key:'denied',title:'Denied tile',payload:{scene_key:'projects.edit'},allowed:false,reason:'入口权限未开放'},
+              ],
+            }];
+            session.pageContracts = unified ? {workbench:{page_orchestration:{
+              contract_version:'2.0.0',schema_version:'2.0.0',
+              page:{title:'Workbench fixture',global_actions:[{key:'open_list',label:'Published header',target:{path:'/ignored'}}]},
+              zones:[{key:'navigation',blocks:[
+                {key:'workbench.tiles',block_type:'entry_grid',data_source:'ds_section_tiles'},
+              ]}],
+              action_schema:{actions:{open_list:{intent:'ui.contract',target:{kind:'route.path',path:'/my-work'}}}},
+            }}} : {};
+            await router.push({name:'workbench',query:{reason:'CAPABILITY_MISSING',scene:'diagnostic.fixture',preset:'fixture'}});
+            probe.workbench = true;
+            await nextTick();
+          };
+          window.workbenchDestination = () => router.currentRoute.value.fullPath;
+          createApp({render:()=>probe.workbench
+            ? h(WorkbenchView)
+            : h(PageRenderer,{contract:probe.contract,datasets:probe.datasets,primaryHeading:true,onAction:event=>probe.events.push(event)})
+          }).use(pinia).use(router).mount('#app');
         `;
       },
     }],
@@ -291,6 +325,24 @@ async function runPageRendererScope() {
     check((await table.innerText()).includes('Declared empty table') && await table.locator('tbody tr').count()===0,'table update reaches empty state');
     check((await page.locator('[data-block-type="metric_row"]').innerText()).includes('暂无指标'),'metric update reaches empty state');
     check(await page.locator('[data-semantic-component="ScCard"]').count()===12,'updates retain exactly twelve Card owners');
+    await page.evaluate(() => window.showWorkbench(true));
+    const unifiedDenied = page.locator('.entry-item--readonly').filter({hasText:'Denied tile'});
+    check((await unifiedDenied.innerText()).includes('入口权限未开放'), 'unified workbench displays the published denial');
+    await unifiedDenied.click();
+    check((await page.evaluate(() => window.workbenchDestination())).startsWith('/workbench?'), 'unified denied tile keeps the current route');
+    await page.getByRole('button', {name:'Published tile'}).click();
+    await page.waitForFunction(() => window.workbenchDestination() === '/p/projects.workspace?preset=fixture');
+    checks += 1;
+    await page.evaluate(() => window.showWorkbench(true));
+    await page.getByRole('button', {name:'Published header'}).click();
+    await page.waitForFunction(() => window.workbenchDestination() === '/my-work?preset=fixture');
+    checks += 1;
+    await page.evaluate(() => window.showWorkbench(false));
+    const fallbackDenied = page.getByRole('button', {name:/Denied tile/});
+    check(await fallbackDenied.isDisabled() && (await fallbackDenied.innerText()).includes('入口权限未开放'), 'fallback workbench disables the denied tile with the same reason');
+    await page.getByRole('button', {name:'Published tile'}).click();
+    await page.waitForFunction(() => window.workbenchDestination() === '/p/projects.workspace?preset=fixture');
+    checks += 1;
     check(errors.length===0, `zero browser errors: ${JSON.stringify(errors)}`);
     check(forbiddenRequests.length===0, `no business or external requests: ${JSON.stringify(forbiddenRequests)}`);
     console.log(JSON.stringify({pass:true,scope:'page-renderer',checks,real_chain:'PageRenderer/ZoneRenderer/registry/Sc/TDesign',entry_driver:'browser-structured',transport:'not_exercised',backend_acceptance:false,errors,forbiddenRequests}));

@@ -19,7 +19,7 @@ REQUIRED_TOKENS = [
     "async function handleWorkbenchBlockAction(event: PageBlockActionEvent)",
     "ds_section_header",
     "ds_section_status_panel",
-    "ds_section_tiles",
+    "[WORKBENCH_TILES_SOURCE]: tileEntries",
 ]
 
 

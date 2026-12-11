@@ -26,7 +26,7 @@
           class="ghost"
           appearance="outline-action"
           variant="ghost"
-          @click="executeWorkbenchAction(action.key)"
+          @click="handleHeaderAction(action.key)"
         >
           {{ action.label }}
         </ScButton>
@@ -43,23 +43,24 @@
 
     <section v-if="pageSectionEnabled('tiles', true) && pageSectionTagIs('tiles', 'section') && showTiles" class="tiles" :style="pageSectionStyle('tiles')">
       <ScButton
-        v-for="tile in tiles"
-        :key="tile.key || tile.title"
+        v-for="tile in tiles.rows"
+        :key="tile.id"
         class="tile"
         appearance="surface-tile"
         variant="ghost"
-        :class="{ disabled: tile.policy.state !== 'enabled' }"
-        :title="tile.tooltip"
+        :class="{ disabled: !tile.actionable }"
+        :disabled="!tile.actionable"
+        :title="tile.unavailableReason"
         type="button"
-        @click="handleTileClick(tile)"
+        @click="openWorkbenchTile(tile.key)"
       >
         <div class="tile-icon">
           <span v-if="tile.icon">{{ tile.icon }}</span>
           <ScIcon v-else name="apps" :size="18" />
         </div>
         <div class="tile-body">
-          <div class="tile-title">{{ tile.title || tile.key }}</div>
-          <div class="tile-subtitle">{{ tile.subtitle || '' }}</div>
+          <div class="tile-title">{{ tile.title }}</div>
+          <div class="tile-subtitle">{{ tile.hint }}</div>
         </div>
       </ScButton>
     </section>
@@ -132,9 +133,8 @@ import ScIcon from '../components/design-system/ScIcon.vue';
 import { ErrorCodes } from '../app/error_codes';
 import { useSessionStore } from '../stores/session';
 import { isHudEnabled } from '../config/debug';
-import { capabilityTooltip, evaluateCapabilityPolicy } from '../app/capabilityPolicy';
 import { hasWorkspaceContext as hasWorkspaceContextValue, readWorkspaceContext, stripWorkspaceContext } from '../app/workspaceContext';
-import { buildEntryTargetRouteTarget, normalizeEmbeddedSceneQuery, parseSceneKeyFromQuery } from '../app/routeQuery';
+import { normalizeEmbeddedSceneQuery, parseSceneKeyFromQuery } from '../app/routeQuery';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { usePageContract } from '../app/pageContract';
 import { executePageContractAction } from '../app/pageContractActionRuntime';
@@ -142,37 +142,14 @@ import PageRenderer from '../components/page/PageRenderer.vue';
 import type { PageBlockActionEvent, PageOrchestrationContract } from '../app/pageOrchestration';
 import type { Scene } from '../app/resolvers/sceneRegistry';
 import type { NavNode } from '@sc/schema';
+import {
+  resolveWorkbenchBlockAction,
+  projectWorkbenchTiles,
+  WORKBENCH_TILE_ACTION,
+  WORKBENCH_TILES_SOURCE,
+} from '../app/action_runtime/workbenchNavigation';
 
 type UnknownDict = Record<string, unknown>;
-
-interface WorkbenchTile {
-  key?: string;
-  title?: string;
-  subtitle?: string;
-  icon?: string;
-  scene_key?: string;
-  sceneKey?: string;
-  route?: string;
-  payload?: {
-    scene_key?: string;
-    sceneKey?: string;
-    action_id?: number;
-    menu_id?: number;
-    model?: string;
-    record_id?: number;
-    record_entry?: unknown;
-  };
-}
-
-interface TilePolicy {
-  state?: string;
-  missing?: string[];
-}
-
-interface EnrichedWorkbenchTile extends WorkbenchTile {
-  policy: TilePolicy;
-  tooltip: string;
-}
 
 function asObject(value: unknown): UnknownDict | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -187,15 +164,6 @@ function asText(value: unknown): string {
 
 function resolveSceneCode(scene: Scene): string {
   return asText(asObject(scene)?.code);
-}
-
-function resolveTileScene(tile: WorkbenchTile): string {
-  return (
-    asText(tile.scene_key) ||
-    asText(tile.sceneKey) ||
-    asText(tile.payload?.scene_key) ||
-    asText(tile.payload?.sceneKey)
-  );
 }
 
 // Workbench is a diagnostic-only surface and must not be used as product UI.
@@ -213,6 +181,7 @@ const pageText = pageContract.text;
 const pageActionText = pageContract.actionText;
 const pageActionIntent = pageContract.actionIntent;
 const pageActionTarget = pageContract.actionTarget;
+const pageActionVisible = pageContract.actionVisible;
 const pageHasDataSource = pageContract.hasDataSource;
 const pageDataSourceType = pageContract.dataSourceType;
 const pageGlobalActions = pageContract.globalActions;
@@ -221,8 +190,23 @@ const pageSectionStyle = pageContract.sectionStyle;
 const pageSectionTagIs = pageContract.sectionTagIs;
 
 const workbenchOrchestrationContract = computed<PageOrchestrationContract>(() => {
-  const contract = pageContract.contract.value?.page_orchestration;
-  return (contract && typeof contract === 'object') ? contract as unknown as PageOrchestrationContract : {};
+  const raw = pageContract.contract.value?.page_orchestration;
+  if (!raw || typeof raw !== 'object') return {};
+  const contract = raw as unknown as PageOrchestrationContract;
+  const page = contract.page;
+  return {
+    ...contract,
+    ...(Array.isArray(page?.global_actions) ? {
+      page: { ...page, global_actions: page.global_actions.filter((action) => pageActionVisible(action.key)) },
+    } : {}),
+    zones: contract.zones?.map((zone) => ({
+      ...zone,
+      blocks: zone.blocks?.filter((block) => block.payload?.enabled !== false).map((block) => ({
+        ...block,
+        actions: block.actions?.filter((action) => pageActionVisible(action.key)),
+      })),
+    })),
+  };
 });
 const useUnifiedWorkbenchRenderer = computed(() => {
   const contract = workbenchOrchestrationContract.value || {};
@@ -255,7 +239,7 @@ const scene = computed<Scene | null>(() => {
     session.scenes.find((item) => item.key === sceneKey.value || resolveSceneCode(item) === sceneKey.value) || null
   );
 });
-const showTiles = computed(() => reason.value === ErrorCodes.CAPABILITY_MISSING && tiles.value.length > 0);
+const showTiles = computed(() => reason.value === ErrorCodes.CAPABILITY_MISSING && tiles.value.rows.length > 0);
 const statusPanelDataSourceType = computed(() => pageDataSourceType('ds_section_status_panel'));
 const hasStatusPanelDataSource = computed(() => pageHasDataSource('ds_section_status_panel') && statusPanelDataSourceType.value === 'scene_context');
 const workbenchOrchestrationDatasets = computed<Record<string, unknown>>(() => {
@@ -267,15 +251,12 @@ const workbenchOrchestrationDatasets = computed<Record<string, unknown>>(() => {
   const panelSummary = [
     { key: 'panel', label: pageText('panel_title', '页面暂时无法打开'), value: message.value || '-', tone: panelVariant.value === 'error' ? 'danger' : 'warning' },
   ];
-  const tileEntries = tiles.value.map((tile, idx) => ({
-    id: String(tile.key || `tile-${idx + 1}`),
-    key: String(tile.key || `tile-${idx + 1}`),
-    title: String(tile.title || tile.key || `入口 ${idx + 1}`),
-    hint: String(tile.subtitle || ''),
-    scene_key: resolveTileScene(tile),
-    route: String(tile.route || ''),
-    action_key: 'open_scene',
-    tile_key: String(tile.key || ''),
+  const tileEntries = tiles.value.rows.map((tile) => ({
+    id: tile.id,
+    title: tile.title,
+    hint: tile.hint,
+    action_key: tile.actionable ? WORKBENCH_TILE_ACTION : undefined,
+    tile_key: tile.actionable ? tile.key : undefined,
   }));
   const hudEntries = [
     { id: 'route', title: pageText('hud_label_route', '路由'), description: route.fullPath, tone: 'info' },
@@ -285,12 +266,12 @@ const workbenchOrchestrationDatasets = computed<Record<string, unknown>>(() => {
   return {
     ds_section_header: headerSummary,
     ds_section_status_panel: panelSummary,
-    ds_section_tiles: tileEntries,
+    [WORKBENCH_TILES_SOURCE]: tileEntries,
     ds_section_hud_details: hudEntries,
   };
 });
 const headerActions = computed(() => {
-  if (pageGlobalActions.value.length) {
+  if (Array.isArray(workbenchOrchestrationContract.value.page?.global_actions)) {
     return pageGlobalActions.value;
   }
   return [
@@ -299,18 +280,15 @@ const headerActions = computed(() => {
     { key: 'refresh_page', label: pageActionText('refresh_page', pageText('action_refresh', '刷新')), intent: 'api.data' },
   ];
 });
-const tiles = computed<EnrichedWorkbenchTile[]>(() => {
-  const rawTiles = Array.isArray(scene.value?.tiles) ? (scene.value?.tiles as WorkbenchTile[]) : [];
-  if (!Array.isArray(rawTiles)) return [];
-  return rawTiles.map((tile) => {
-    const policy = evaluateCapabilityPolicy({ source: tile, available: session.capabilities, catalog: session.capabilityCatalog });
-    return {
-      ...tile,
-      policy,
-      tooltip: capabilityTooltip(policy),
-    };
-  });
-});
+const tiles = computed(() => projectWorkbenchTiles(
+  Array.isArray(scene.value?.tiles) ? scene.value.tiles : [],
+  {
+    available: session.capabilities,
+    catalog: session.capabilityCatalog,
+    query: workspaceContextQuery.value,
+    unavailableLabel: pageText('tile_entry_unavailable', '当前入口不可用'),
+  },
+));
 
 const reasonLabel = computed(() => {
   switch (reason.value) {
@@ -420,7 +398,8 @@ async function openFirstReachableMenu() {
 }
 
 async function executeWorkbenchAction(actionKey: string) {
-  const handled = await executePageContractAction({
+  if (!pageActionVisible(actionKey)) return;
+  await executePageContractAction({
     actionKey,
     router,
     actionIntent: pageActionIntent,
@@ -429,105 +408,36 @@ async function executeWorkbenchAction(actionKey: string) {
     onRefresh: refresh,
     onOpenMenuFirstReachable: async () => {
       if (!firstReachableMenuId.value) return false;
-      await router.push({ path: `/m/${firstReachableMenuId.value}`, query: workspaceContextQuery.value });
+      await openFirstReachableMenu();
       return true;
     },
-    onFallback: async (key) => {
-      if (key === 'open_workbench') {
-        await goToLandingPage();
-        return true;
-      }
-      if (key === 'open_menu') {
-        await openFirstReachableMenu();
-        return true;
-      }
-      if (key === 'refresh_page') {
-        refresh();
-        return true;
-      }
-      return false;
-    },
   });
-  if (!handled && actionKey === 'refresh_page') {
+}
+
+async function handleHeaderAction(actionKey: string) {
+  if (Array.isArray(workbenchOrchestrationContract.value.page?.global_actions)) {
+    await handleWorkbenchBlockAction({ actionKey, blockKey: '', zoneKey: '' });
+  } else if (actionKey === 'open_workbench') {
+    await goToLandingPage();
+  } else if (actionKey === 'open_menu') {
+    await openFirstReachableMenu();
+  } else if (actionKey === 'refresh_page') {
     refresh();
   }
 }
 
-async function handleTileClick(tile: EnrichedWorkbenchTile) {
-  const explicitScene = resolveTileScene(tile);
-  if (explicitScene) {
-    await router.push(buildPageRouteTarget(explicitScene, workspaceContextQuery.value) as never);
-    return;
-  }
-  if (tile.policy?.state === 'disabled_capability') {
-    await router.replace({
-      name: 'workbench',
-      query: {
-        reason: ErrorCodes.CAPABILITY_MISSING,
-        scene: sceneKey.value || undefined,
-        missing: (tile.policy.missing || []).join(',') || undefined,
-      },
-    });
-    return;
-  }
-  if (tile.route) {
-    await router.push({ path: String(tile.route), query: workspaceContextQuery.value });
-    return;
-  }
-  const payload = tile.payload || {};
-  const payloadSceneKey = String(payload.scene_key || payload.sceneKey || '').trim();
-  if (payload.action_id) {
-    await router.push(buildPageRouteTarget(payloadSceneKey, {
-      menu_id: payload.menu_id || undefined,
-      ...workspaceContextQuery.value,
-    }) as never);
-    return;
-  }
-  if ((payload.model && payload.record_id) || payload.record_entry) {
-    await router.push(buildEntryTargetRouteTarget({
-      type: 'scene',
-      scene_key: payloadSceneKey,
-      record_entry: payload.record_entry || {
-        model: payload.model,
-        record_id: payload.record_id,
-        entry_intent: 'open',
-        model_write_authority: false,
-      },
-    }, {
-      query: workspaceContextQuery.value,
-      menuId: payload.menu_id,
-      actionId: payload.action_id,
-    }) as never);
-  }
-}
-
-function normalizeItemQuery(item: Record<string, unknown>): LocationQueryRaw {
-  const raw = item.query;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return workspaceContextQuery.value;
-  return { ...workspaceContextQuery.value, ...(raw as Record<string, unknown>) };
+async function openWorkbenchTile(tileKey: string) {
+  const target = tiles.value.targets.get(tileKey);
+  if (target) await router.push(target);
 }
 
 async function handleWorkbenchBlockAction(event: PageBlockActionEvent) {
-  const item = event.item && typeof event.item === 'object' ? event.item as Record<string, unknown> : {};
-  const tileKey = asText(item.tile_key || item.key);
-  if (tileKey) {
-    const matchedTile = tiles.value.find((tile) => asText(tile.key) === tileKey);
-    if (matchedTile) {
-      await handleTileClick(matchedTile);
-      return;
-    }
+  const action = resolveWorkbenchBlockAction(workbenchOrchestrationContract.value, event);
+  if (action?.kind === 'tile') {
+    await openWorkbenchTile(action.key);
+  } else if (action?.kind === 'action') {
+    await executeWorkbenchAction(action.key);
   }
-  const scene = asText(item.scene_key || item.sceneKey);
-  if (scene) {
-    await router.push(buildPageRouteTarget(scene, normalizeItemQuery(item)) as never);
-    return;
-  }
-  const path = asText(item.path || item.route);
-  if (path) {
-    await router.push({ path, query: normalizeItemQuery(item) });
-    return;
-  }
-  await executeWorkbenchAction(event.actionKey);
 }
 
 async function copyTrace() {
