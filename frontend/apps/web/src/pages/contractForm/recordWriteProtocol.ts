@@ -51,8 +51,9 @@ export function resolveRecordWriteReceipt(receipt: {
   record_status?: unknown;
   record_version?: unknown;
   record?: unknown;
+  field_results?: unknown;
 } | null | undefined, baseline: RecordWriteBaseline) {
-  const result = inspectRecordWriteReceipt(receipt, baseline.recordId, baseline.token);
+  const result = inspectRecordWriteReceipt(receipt, baseline.recordId, baseline.token, baseline.returnFields);
   if (result.kind !== 'available') return result;
   const { row, token } = result;
   const readableFields: RecordWriteBaseline['returnFields'] = [

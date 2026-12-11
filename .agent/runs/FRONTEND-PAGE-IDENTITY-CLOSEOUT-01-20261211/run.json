@@ -385,7 +385,8 @@
     "frontend/apps/mobile/src/pages/contract/attachmentField.ts",
     "frontend/apps/mobile/scripts/attachment_timeline_test.ts",
     "frontend/apps/mobile/src/pages/contract/attachmentTimeline.ts",
-    "frontend/apps/mobile/src/pages/contract/nativeRelationContext.ts"
+    "frontend/apps/mobile/src/pages/contract/nativeRelationContext.ts",
+    "frontend/apps/mobile/scripts/record_field_results_fixture.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -866,7 +867,8 @@
         "frontend/apps/web/src/pages/contractForm",
         "frontend/packages/schema",
         "frontend/pnpm-lock.yaml",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
       ]
     },
     "record-form-favorite-draft": {
@@ -1139,7 +1141,9 @@
         "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
         "frontend/packages/schema/src/recordWriteWire.ts",
         "frontend/pnpm-lock.yaml",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "frontend/apps/mobile/scripts/record_field_results_fixture.ts",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
       ]
     },
     "mobile-relation-persistence": {
@@ -1200,7 +1204,9 @@
         "scripts/verify/unified_page_contract_v2_intent_guard.py",
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk",
-        "frontend/apps/mobile/src/pages/contract/nativeRelationContext.ts"
+        "frontend/apps/mobile/src/pages/contract/nativeRelationContext.ts",
+        "frontend/apps/mobile/scripts/record_field_results_fixture.ts",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
       ]
     },
     "mobile-many2one-candidates": {
@@ -1232,7 +1238,9 @@
         "frontend/packages/schema/src/recordWriteWire.ts",
         "scripts/verify/unified_page_contract_v2_intent_guard.py",
         "frontend/pnpm-lock.yaml",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "frontend/apps/mobile/scripts/record_field_results_fixture.ts",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
       ]
     },
     "mobile-numeric-field": {
@@ -1294,7 +1302,9 @@
         "frontend/packages/schema/src/recordWriteWire.ts",
         "scripts/verify/unified_page_contract_v2_intent_guard.py",
         "frontend/pnpm-lock.yaml",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "frontend/apps/mobile/scripts/record_field_results_fixture.ts",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
       ]
     },
     "mobile-attachment-field": {
@@ -1329,7 +1339,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit record-scoped Mobile attachment downloads against the published download intent, per-entry grant, and authorized business subject. Verify compatible H5 and Weixin file delivery, and record any gaps in producer authority separately.",
+  "next_exact_step": "Adopt the mainline collection field action and its versioned receipt before enabling immediate list favorite writes. Keep unconfirmed attachment producer gaps in the backend recheck record.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

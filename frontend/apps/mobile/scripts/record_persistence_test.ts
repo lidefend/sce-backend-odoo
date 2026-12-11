@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fieldResultsPolicyFixture } from './record_field_results_fixture';
 import { buildMobilePersistence, captureRecordPersistence, inspectRecordWriteReceipt,
   persistenceOperation, recordPersistenceReadParams } from '../src/pages/contract/recordPersistence';
 
@@ -11,6 +12,7 @@ const runtime = { recordVersionPolicy: {
   receipt: {
     version_field: 'record_version', version_required: true, fields_param: 'return_fields', fields_required: true,
     record_field: 'record', status_field: 'record_status', available_status: 'available', unavailable_status: 'unavailable',
+    field_results: fieldResultsPolicyFixture,
   },
 } };
 const readParams = { model: 'x.record', op: 'read', ids: [7],
@@ -81,9 +83,38 @@ test('ordinary unversioned writes do not send conditional-write parameters', () 
 });
 
 test('versioned receipts require the owned id, a new revision and a usable projection', () => {
-  const receipt = { ids: [7], record_status: 'available', record_version: 'row:after', record: { id: 7, name: 'normalized' } };
-  assert.deepEqual(inspectRecordWriteReceipt(receipt, 7, version), { kind: 'available', row: receipt.record, token: 'row:after' });
-  assert.deepEqual(inspectRecordWriteReceipt({ ...receipt, record_version: version }, 7, version), { kind: 'invalid' });
-  assert.deepEqual(inspectRecordWriteReceipt({ ...receipt, record: { id: 8 } }, 7, version), { kind: 'invalid' });
-  assert.deepEqual(inspectRecordWriteReceipt({ ...receipt, record_status: 'unavailable', record: undefined }, 7, version), { kind: 'unavailable' });
+  const requested = ['id', 'name'];
+  const receipt = { ids: [7], record_status: 'available', record_version: 'row:after',
+    record: { id: 7, name: 'normalized' }, field_results: [{ status: 'available' }, { status: 'available' }] };
+  assert.deepEqual(inspectRecordWriteReceipt(receipt, 7, version, requested), { kind: 'available', row: receipt.record, token: 'row:after' });
+  assert.deepEqual(inspectRecordWriteReceipt({ ...receipt, record_version: version }, 7, version, requested), { kind: 'invalid' });
+  assert.deepEqual(inspectRecordWriteReceipt({ ...receipt, record: { id: 8 } }, 7, version, requested), { kind: 'invalid' });
+  assert.deepEqual(inspectRecordWriteReceipt({ ...receipt, record_status: 'unavailable', record: undefined, field_results: undefined }, 7, version, requested), { kind: 'unavailable' });
+});
+
+test('versioned field results align with requested positions and distinguish absent readable values', () => {
+  const requested = ['restricted', 'name', 'missing', 'name', 'note'];
+  const result = { ids: [7], record_version: 'row:after', record_status: 'available',
+    record: { id: 7, name: false, note: null },
+    field_results: [
+      { status: 'omitted', reason: 'unavailable' }, { status: 'available' },
+      { status: 'omitted', reason: 'not_projected' }, { status: 'available' }, { status: 'available' },
+    ],
+  };
+  assert.deepEqual(inspectRecordWriteReceipt(result, 7, version, requested), {
+    kind: 'available', row: result.record, token: 'row:after', readbackFields: ['missing'],
+  });
+  for (const invalid of [
+    { ...result, field_results: undefined },
+    { ...result, field_results: result.field_results.slice(1) },
+    { ...result, field_results: [...result.field_results].reverse() },
+    { ...result, field_results: [{ status: 'omitted', reason: 'unavailable', field: 'restricted' }, ...result.field_results.slice(1)] },
+    { ...result, record: { ...result.record, private: 'outside projection' } },
+    { ...result, record: { ...result.record, restricted: 'hidden' } },
+    { ...result, record_status: 'unavailable', record: undefined },
+  ]) {
+    assert.equal(inspectRecordWriteReceipt(invalid, 7, version, requested).kind, 'invalid');
+  }
+  assert.equal(inspectRecordWriteReceipt({ ...result, record_status: 'unavailable', record: undefined,
+    field_results: undefined }, 7, version, requested).kind, 'unavailable');
 });

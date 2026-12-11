@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fieldResultsPolicyFixture } from './record_field_results_fixture';
 import {
   canInspectStructuredValue, isReadableStructuredField, isReadonlyStructuredType, referenceDisplay,
   structuredFieldText, structuredValuePages,
@@ -92,6 +93,7 @@ test('refuses structured writes while preserving other editable values and struc
     receipt: {
       version_field: 'record_version', version_required: true, fields_param: 'return_fields', fields_required: true,
       record_field: 'record', status_field: 'record_status', available_status: 'available', unavailable_status: 'unavailable',
+      field_results: fieldResultsPolicyFixture,
     },
   } };
   const read = { op: 'read', model: 'x.record', ids: [7], fields };

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { ref, shallowRef, type Ref } from 'vue';
 
 import { currentContextEpoch } from '../src/app/contextEpoch';
-import { resolveRecordWritePolicy, type RecordWriteBaseline } from '../src/pages/contractForm/recordWriteProtocol';
+import { resolveRecordWritePolicy, resolveRecordWriteReceipt, type RecordWriteBaseline } from '../src/pages/contractForm/recordWriteProtocol';
 import { ApiError } from '../src/api/client';
 import { executeProjectionRefresh } from '../src/app/projectionRefreshRuntime';
 import type { ContractAction } from '../src/pages/contractForm/types';
@@ -386,6 +386,7 @@ const NEXT_VERSION = `row:${'c'.repeat(64)}`;
 const fullReceipt = (token: string, record: Record<string, unknown> = {}) => ({
   ids: [7], record_status: 'available', record_version: token,
   record: { id: 7, title: 'Server-normalized title', links: [], ...record },
+  field_results: [{ status: 'available' }, { status: 'available' }, { status: 'available' }],
 });
 
 const businessRejection = () => new ApiError('金额必须大于零', 422, 'trace-wf02', {
@@ -665,14 +666,18 @@ console.log('[contract-form-save-failure-recovery] declared refresh settlement P
   const schema = JSON.parse(readFileSync(
     'docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json', 'utf8',
   ));
-  const properties = schema.$defs.runtimeContract.properties.recordVersionPolicy.properties;
+  const properties = schema.$defs.recordVersionPolicy.properties;
   const constants = (entries: Record<string, { const?: unknown }>) => Object.fromEntries(
     Object.entries(entries).filter(([, value]) => 'const' in value).map(([name, value]) => [name, value.const]),
   );
   const strict = {
     ...constants(properties),
     conflict_message: '请重新核对服务端记录。',
-    receipt: constants(properties.receipt.properties),
+    receipt: {
+      ...constants(properties.receipt.properties),
+      field_results: { ...constants(properties.receipt.properties.field_results.properties),
+        reasons: constants(properties.receipt.properties.field_results.properties.reasons.properties) },
+    },
   };
   assert.deepEqual(resolveRecordWritePolicy(strict), {
     tokenField: '_sc_record_version', conflictReasonCode: 'RECORD_VERSION_CONFLICT', conflictMessage: '请重新核对服务端记录。',
@@ -680,6 +685,19 @@ console.log('[contract-form-save-failure-recovery] declared refresh settlement P
   assert.equal(resolveRecordWritePolicy(undefined), null);
   assert.throws(() => resolveRecordWritePolicy({ ...strict, strategy: 'write_date_if_match' }), { name: 'ContractGapError' });
   assert.throws(() => resolveRecordWritePolicy({ ...strict, receipt: { ...strict.receipt, fields_required: false } }), { name: 'ContractGapError' });
+  assert.throws(() => resolveRecordWritePolicy({ ...strict, receipt: { ...strict.receipt, field_results: undefined } }),
+    { name: 'ContractGapError' });
+  assert.throws(() => resolveRecordWritePolicy({ ...strict, receipt: { ...strict.receipt,
+    field_results: { ...strict.receipt.field_results, mapping: 'arbitrary' } } }), { name: 'ContractGapError' });
+  const authorizedBaseline: RecordWriteBaseline = { model: 'x.record', recordId: 7, contextEpoch: 1, actorId: 2,
+    context: {}, token: 'row:before', returnFields: ['id', 'title', 'links'] };
+  const response = { ids: [7], record_version: 'row:after', record_status: 'available', record: { id: 7, title: false },
+    field_results: [{ status: 'available' }, { status: 'available' }, { status: 'omitted', reason: 'unavailable' }] };
+  const checked = resolveRecordWriteReceipt(response, authorizedBaseline);
+  assert.equal(checked.kind, 'restricted');
+  if (checked.kind === 'restricted') assert.deepEqual(checked.baseline.returnFields, ['id', 'title']);
+  assert.equal(resolveRecordWriteReceipt({ ...response, field_results: undefined }, authorizedBaseline).kind, 'invalid');
+  assert.equal(resolveRecordWriteReceipt({ ...response, record: { ...response.record, links: [12] } }, authorizedBaseline).kind, 'invalid');
 }
 
 {
@@ -801,6 +819,7 @@ for (const invalid of [fullReceipt(SCOPED_VERSION), fullReceipt(ACCEPTED_VERSION
 const restrictedReceipt = {
   ...fullReceipt(ACCEPTED_VERSION),
   record: { id: 7, title: 'Confirmed readable field' },
+  field_results: [{ status: 'available' }, { status: 'available' }, { status: 'omitted', reason: 'unavailable' }],
 };
 for (const refreshPolicy of [undefined, { on_success: ['scene_projection'] }]) {
   const draft = { ...refreshDraft(), formData: { title: 'Submitted title', links: [77] } };

@@ -3455,10 +3455,11 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
       return;
     }
     if (baseline.policy && baseline.token) {
-      const result = inspectRecordWriteReceipt(receipt, id, baseline.token);
+      const returnedFields = params.return_fields ?? [];
+      const result = inspectRecordWriteReceipt(receipt, id, baseline.token, returnedFields);
       if (result.kind === 'invalid') throw new Error('记录保存回执无效。');
-      retireWrittenRelationDrafts(bindings, relationFields);
       if (result.kind === 'unavailable') {
+        retireWrittenRelationDrafts(bindings, returnedFields);
         persistenceRecovery.value = '修改已写入，当前范围已无法读取该记录。';
         persistenceBaseline.value = null;
         records.value = [];
@@ -3466,6 +3467,8 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
         pushWarningMessages([persistenceRecovery.value]);
         return;
       }
+      const omittedFields = returnedFields.filter(name => !Object.prototype.hasOwnProperty.call(result.row, name));
+      retireWrittenRelationDrafts(bindings, [...relationFields, ...omittedFields]);
       const current = contract.value ?? snapshot;
       editedNativeSelections.clear();
       editedNumericFields.clear();
@@ -3475,6 +3478,16 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
       persistenceBaseline.value = { ...baseline, row: result.row, token: result.token,
         fields: baseline.fields.filter(name => Object.prototype.hasOwnProperty.call(result.row, name)) };
       contract.value = { ...current, dataContract: { ...asDict(current.dataContract), mainData: result.row } };
+      if (result.readbackFields?.length) {
+        await loadRecords(endpoint, token, contract.value, false);
+        if (!ownsSave()) return;
+        const readback = persistenceBaseline.value?.row;
+        if (!readback || result.readbackFields.some(name => !Object.prototype.hasOwnProperty.call(readback, name))) {
+          persistenceRecovery.value = '修改已写入，部分字段尚未读回，请刷新后核对。';
+          pushWarningMessages([persistenceRecovery.value]);
+          return;
+        }
+      }
     } else {
       if (!Array.isArray(receipt.ids) || receipt.ids.length !== 1 || receipt.ids[0] !== id) {
         throw new Error('记录保存回执无效。');

@@ -199,6 +199,7 @@ export async function writeRecord(params: {
     record_version?: string;
     record_status?: 'available' | 'unavailable';
     record?: Record<string, unknown>;
+    field_results?: unknown;
   }>({
     intent: 'api.data',
     params: {
