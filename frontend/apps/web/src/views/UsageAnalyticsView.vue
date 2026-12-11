@@ -66,7 +66,7 @@
           v-for="action in headerActions"
           :key="action.key"
           class="secondary"
-          :disabled="loading"
+          :disabled="headerActionBusy"
           @click="executeHeaderAction(action.key)"
         >
           {{ action.label }}
@@ -74,6 +74,7 @@
       </div>
     </header>
 
+    <StatusPanel v-if="headerActionDefect" title="页头动作契约错误" :contract-defect="headerActionDefect" variant="error" />
     <StatusPanel
       v-if="pageSectionEnabled('status_loading', true) && pageSectionTagIs('status_loading', 'section') && loading"
       :title="pageText('loading_title', 'Loading usage report...')"
@@ -215,7 +216,7 @@ import ScTable from '../components/design-system/ScTable.vue';
 import { buildStatusError, resolveErrorCopy, type StatusError } from '../composables/useStatus';
 import { collectErrorContextIssue, issueScopeLabel } from '../app/errorContext';
 import { usePageContract } from '../app/pageContract';
-import { executePageContractAction } from '../app/pageContractActionRuntime';
+import { usePublishedPageHeaderActions } from '../app/action_runtime/usePublishedPageHeaderActions';
 
 const loading = ref(false);
 const errorText = ref('');
@@ -234,9 +235,13 @@ const visibility = ref<CapabilityVisibilityReport | null>(null);
 const router = useRouter();
 const pageContract = usePageContract('usage_analytics');
 const pageText = pageContract.text;
-const pageActionIntent = pageContract.actionIntent;
-const pageActionTarget = pageContract.actionTarget;
-const pageGlobalActions = pageContract.globalActions;
+const { headerActions, headerActionDefect, headerActionBusy, executeHeaderAction } = usePublishedPageHeaderActions({
+  pageKey: 'usage_analytics',
+  pageContract,
+  router,
+  onRefresh: load,
+  isBusy: () => loading.value,
+});
 const pageSectionEnabled = pageContract.sectionEnabled;
 const pageSectionStyle = pageContract.sectionStyle;
 const pageSectionTagIs = pageContract.sectionTagIs;
@@ -273,7 +278,6 @@ const hiddenSampleRows = computed(() => filteredHiddenSamples.value.map((item) =
 })));
 const canExport = computed(() => Boolean(report.value || visibility.value));
 const errorCopy = computed(() => resolveErrorCopy(statusError.value, errorText.value || pageText('error_fallback', 'Failed to load usage report')));
-const headerActions = computed(() => pageGlobalActions.value);
 
 function usageColumns(entries: Array<[string, string]>) {
   return entries.map(([colKey, title]) => ({ colKey, title }));
@@ -377,26 +381,6 @@ async function load() {
     errorTraceId.value = statusError.value.traceId || '';
   } finally {
     loading.value = false;
-  }
-}
-
-async function executeHeaderAction(actionKey: string) {
-  const handled = await executePageContractAction({
-    actionKey,
-    router,
-    actionIntent: pageActionIntent,
-    actionTarget: pageActionTarget,
-    onRefresh: load,
-    onFallback: async (key) => {
-      if (key === 'refresh_page') {
-        await load();
-        return true;
-      }
-      return false;
-    },
-  });
-  if (!handled && actionKey === 'refresh_page') {
-    await load();
   }
 }
 

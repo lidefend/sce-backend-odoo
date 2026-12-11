@@ -2919,7 +2919,7 @@
     },
     {
       "category": "other",
-      "digest": "63c6d2d8f4674cbe9856f2ca922a768eb2b364e7114a5c7f024f5f41a132fde5",
+      "digest": "0dd35f7339142e754e391a6d87a244d214f00e3c043c67826f3d9a53f6bcbfda",
       "nativeStyleSelectors": [],
       "path": "views/MenuView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3088,7 +3088,7 @@
     },
     {
       "category": "other",
-      "digest": "e1eb681b2b39d0c82af8d6e492f124b8e9dd007e8cbcee0593b493e8aec37a57",
+      "digest": "0813ba9a99827eb0cd2e8b342a1f72974b80b923073c083c06239006b498cde9",
       "nativeStyleSelectors": [
         ".actions select"
       ],
@@ -3108,7 +3108,7 @@
     },
     {
       "category": "other",
-      "digest": "3f048076fb7e1cf28978f3dbaff1c7194c9b4c626151b19d254e03735d76133f",
+      "digest": "05ef07af9a2e905cf804bcce8455ac93cfdade0690567abca69cafbfe50783a6",
       "nativeStyleSelectors": [
         "button",
         "button.danger",
@@ -3133,7 +3133,7 @@
     },
     {
       "category": "other",
-      "digest": "ec0b0fa507b2b42cfbcf43413e396b98b431b7617d6342197eabc85187296d41",
+      "digest": "08f61f8c7875d1f7764187137c47dc6b141e152e985244d57ac12c44cc26b738",
       "nativeStyleSelectors": [],
       "path": "views/UsageAnalyticsView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3373,7 +3373,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "428b4bbf442b7845d5228577d0c6c9cf3e28721f872aec7f23cf6668f049422c",
+  "currentInputDigest": "8b50870fa35bbfbf1b59c934f7bff94b2a1d167b1276e25c8d3e60312d66b4a0",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3586,7 +3586,7 @@
     },
     {
       "category": "other",
-      "digest": "e1eb681b2b39d0c82af8d6e492f124b8e9dd007e8cbcee0593b493e8aec37a57",
+      "digest": "0813ba9a99827eb0cd2e8b342a1f72974b80b923073c083c06239006b498cde9",
       "nativeStyleSelectors": [
         ".actions select"
       ],
@@ -3601,7 +3601,7 @@
     },
     {
       "category": "other",
-      "digest": "3f048076fb7e1cf28978f3dbaff1c7194c9b4c626151b19d254e03735d76133f",
+      "digest": "05ef07af9a2e905cf804bcce8455ac93cfdade0690567abca69cafbfe50783a6",
       "nativeStyleSelectors": [
         "button",
         "button.danger",

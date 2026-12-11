@@ -8,12 +8,13 @@
         appearance="outline-action"
         variant="ghost"
         size="small"
-        :disabled="loading"
+        :disabled="headerActionBusy"
         @click="executeHeaderAction(action.key)"
       >
         {{ action.label || action.key }}
       </ScButton>
     </section>
+    <StatusPanel v-if="headerActionDefect" title="页头动作契约错误" :contract-defect="headerActionDefect" variant="error" />
     <StatusPanel
       v-if="pageSectionEnabled('status_loading', true) && pageSectionTagIs('status_loading', 'section') && loading"
       :title="pageText('loading_title', 'Resolving menu...')"
@@ -38,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import { resolveMenuAction } from '../app/resolvers/menuResolver';
@@ -48,7 +49,7 @@ import { ErrorCodes } from '../app/error_codes';
 import { evaluateCapabilityPolicy } from '../app/capabilityPolicy';
 import { buildBusinessEntryNavQuery, pickContractNavQuery } from '../app/navigationContext';
 import { usePageContract } from '../app/pageContract';
-import { executePageContractAction } from '../app/pageContractActionRuntime';
+import { usePublishedPageHeaderActions } from '../app/action_runtime/usePublishedPageHeaderActions';
 import { buildCanonicalSceneRouteTarget, buildEntryTargetRouteTarget } from '../app/routeQuery';
 import { getSceneByKey } from '../app/resolvers/sceneRegistry';
 import { isBusinessConfigurationAction, isMenuConfigurationAction, resolveActionWebRoute, resolveActionWebRouteQuery } from '../services/action_service';
@@ -62,13 +63,17 @@ const info = ref('');
 const loading = ref(true);
 const pageContract = usePageContract('menu');
 const pageText = pageContract.text;
+const { headerActions, headerActionDefect, headerActionBusy, executeHeaderAction } = usePublishedPageHeaderActions({
+  pageKey: 'menu',
+  pageContract,
+  router,
+  onRefresh: resolve,
+  isBusy: () => loading.value,
+  query: resolveCarryQuery,
+});
 const pageSectionEnabled = pageContract.sectionEnabled;
 const pageSectionStyle = pageContract.sectionStyle;
 const pageSectionTagIs = pageContract.sectionTagIs;
-const pageActionIntent = pageContract.actionIntent;
-const pageActionTarget = pageContract.actionTarget;
-const pageGlobalActions = pageContract.globalActions;
-const headerActions = computed(() => pageGlobalActions.value);
 
 function resolveCarryQuery(extra?: Record<string, unknown>) {
   return pickContractNavQuery(route.query as Record<string, unknown>, extra);
@@ -229,27 +234,6 @@ async function resolve() {
     error.value = err instanceof Error ? err.message : pageText('error_resolve_failed', 'resolve menu failed');
   } finally {
     loading.value = false;
-  }
-}
-
-async function executeHeaderAction(actionKey: string) {
-  const handled = await executePageContractAction({
-    actionKey,
-    router,
-    actionIntent: pageActionIntent,
-    actionTarget: pageActionTarget,
-    query: resolveCarryQuery(),
-    onRefresh: resolve,
-    onFallback: async (key) => {
-      if (key === 'open_workbench' || key === 'open_landing') {
-        await router.replace('/');
-        return true;
-      }
-      return false;
-    },
-  });
-  if (!handled) {
-    error.value = pageText('error_resolve_failed', 'resolve menu failed');
   }
 }
 
