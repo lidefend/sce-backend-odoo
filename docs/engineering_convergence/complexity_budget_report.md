@@ -15,7 +15,7 @@ Generated from repository source files. This report is informational during the 
 | 8170 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7637 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7616 | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 7146 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
+| 7232 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6930 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
@@ -60,8 +60,8 @@ Generated from repository source files. This report is informational during the 
 | 2059 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2042 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2014 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
+| 2010 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
-| 1991 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 1980 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1962 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
@@ -300,7 +300,7 @@ Generated from repository source files. This report is informational during the 
 | 8170 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7637 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7616 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
-| 7146 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
+| 7232 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6930 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
@@ -345,8 +345,8 @@ Generated from repository source files. This report is informational during the 
 | 2059 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2042 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2014 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
+| 2010 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
-| 1991 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 1980 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1962 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |

@@ -323,6 +323,7 @@
     "fix/contract-page-runtime-closure": ".agent/runs/CONTRACT-PAGE-RUNTIME-CLOSURE/run.json",
     "audit/platform-admin-governance-01": ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json",
     "fix/account-chart-acceptance-identity-20261211": ".agent/runs/ACCOUNT-CHART-ACCEPTANCE-IDENTITY-20261211/run.json",
+    "fix/mobile-row-entry-delivery-20261212": ".agent/runs/MOBILE-ROW-ENTRY-DELIVERY-20261212/run.json",
     "fix/relation-draft-and-tail-20261211": ".agent/runs/RELATION-DRAFT-AND-TAIL-20261211/run.json",
     "fix/attachment-delete-parent-receipt-20261211": ".agent/runs/ATTACHMENT-DELETE-PARENT-RECEIPT-20261211/run.json",
     "fix/native-relation-search-controls-20261211": ".agent/runs/NATIVE-RELATION-SEARCH-CONTROLS-20261211/run.json",

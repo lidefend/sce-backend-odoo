@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from .native_action_permission import row_record_entry_available
 from .source_authority import build_source_authority_contract
 
 STABLE_CLIENT_TYPES = ("web_pc", "wx_mini", "harmony_h5")
@@ -125,7 +126,9 @@ def trim_unified_page_contract_v2(
     delivered_widget_ids = set(_collect_widget_ids(layout.get("containerTree")))
     out["statusContract"] = _trim_status_contract(_dict(out.get("statusContract")), delivered_widget_ids)
     if compact:
-        out["actionContract"] = _trim_action_contract(_dict(out.get("actionContract")), action_limit, trim_meta=trim_meta)
+        out["actionContract"] = _trim_action_contract(
+            _dict(out.get("actionContract")), action_limit, out["statusContract"], trim_meta=trim_meta,
+        )
     else:
         action_rows = _list(_dict(out.get("actionContract")).get("actionRuleList"))
         trim_meta["original"]["actions"] = len(action_rows)
@@ -273,10 +276,18 @@ def _trim_status_contract(status: dict[str, Any], widget_ids: set[str]) -> dict[
     return out
 
 
-def _trim_action_contract(action: dict[str, Any], action_limit: int, *, trim_meta: dict[str, Any]) -> dict[str, Any]:
+def _trim_action_contract(
+    action: dict[str, Any], action_limit: int, status: dict[str, Any], *, trim_meta: dict[str, Any],
+) -> dict[str, Any]:
     out = deepcopy(action)
     rows = [row for row in _list(out.get("actionRuleList")) if isinstance(row, dict)]
     delivered = rows[:action_limit]
+    page_status = _dict(status.get("globalStatus"))
+    if (len(rows) > action_limit and page_status.get("pageVisible") is not False and page_status.get("pageAuth") != "none"
+            and not any(row_record_entry_available(row, status) for row in delivered)):
+        record_entry = next((row for row in rows[action_limit:] if row_record_entry_available(row, status)), None)
+        if record_entry is not None:
+            delivered[-1] = record_entry
     delivered_ids = {_text(row.get("actionId")) for row in delivered if _text(row.get("actionId"))}
     graph = _dict(out.get("dependencyGraph"))
     out["actionRuleList"] = delivered
