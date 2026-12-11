@@ -985,11 +985,6 @@ function currentActionActivityRouteKey(): string {
     menuId: pageContractBootstrap?.value?.menuId,
   });
 }
-function settleCurrentActionActivityPage(requestedRouteFullPath: string): void {
-  if (!isComponentActive.value || route.name !== 'page' || route.fullPath !== requestedRouteFullPath
-    || status.value === 'idle' || status.value === 'loading') return;
-  session.settleActionActivityPage(resolveCurrentRouteActionId(), Number(pageContractBootstrap?.value?.menuId || 0));
-}
 function resolveCurrentRouteActionId(): number {
   return Number(pageContractBootstrap?.value?.actionId || 0);
 }
@@ -1008,7 +1003,8 @@ const {
   pageSectionStyle,
 });
 const status = ref<'idle' | 'loading' | 'ok' | 'empty' | 'error'>('idle');
-const isComponentActive = ref(true);
+const isComponentActive = ref(false);
+const scrollRestorePending = ref(false);
 const instanceActivityRouteKey = ref(currentActionActivityRouteKey());
 const instanceRouteActionId = ref(resolveCurrentRouteActionId());
 const instanceRouteMenuId = ref(Number(pageContractBootstrap?.value?.menuId || 0));
@@ -1518,14 +1514,12 @@ const {
   switchViewMode,
 } = useActionViewModeRuntime({
   pageText,
-  preferredViewMode,
   viewMode,
   availableViewModes,
   normalizeActionViewMode,
   resolveActionViewModeLabel,
   contract: actionContract,
-  persistMode: (mode) => persistCollectionMode(mode),
-  load: requestLoadPage,
+  navigateToView: (mode) => { void replaceQuery({ ...route.query, view_mode: mode }); },
 });
 const {
   contractColumnLabels,
@@ -1865,11 +1859,8 @@ const {
   modelRef: model,
   routerPush: (target) => router.push(target as never),
 });
-const { handleRowClick: handleCollectionRowClick, persistMode: persistCollectionMode,
-  restoreScroll: restoreCollectionScroll } = useCollectionViewContextRuntime({
-  actionId, menuId, listOffset, currentPath: () => route.path,
-  currentQuery: () => route.query as Record<string, unknown>,
-  replaceRoute: (target) => { void router.replace(target as never); }, openRow: handleRowClick,
+const { handleRowClick: handleCollectionRowClick, restoreScroll: restoreCollectionScroll } = useCollectionViewContextRuntime({
+  actionId, menuId, openRow: handleRowClick,
 });
 
 function resolveMenuCarryQuery(meta?: Record<string, unknown> | null, extra?: Record<string, unknown>) {
@@ -3125,50 +3116,27 @@ const { redirectMenuOnlyRouteIfNeeded } = useActionViewMenuRedirectRuntime({
   resolveMenuCarryQuery,
 });
 
-onMounted(async () => {
-  const requestedRouteFullPath = route.fullPath;
-  captureInstanceRouteSnapshot();
-  updateActivityRuntimeQueryFromRoute();
-  renderErrorMessage.value = '';
-  applyRoutePreset();
-  if (await redirectMenuOnlyRouteIfNeeded()) {
-    return;
-  }
-  await requestLoadPage();
-  settleCurrentActionActivityPage(requestedRouteFullPath);
-  retainedRouteFullPath.value = requestedRouteFullPath;
-  restoreCollectionScroll();
+function activateCollection(): void {
+  if (isComponentActive.value) return;
+  scrollRestorePending.value = true;
+  isComponentActive.value = true;
+}
+
+onMounted(() => {
+  activateCollection();
   if (!pageContractBootstrap && typeof window !== 'undefined') {
     window.addEventListener(RECORD_CONTEXT_CHANGED_EVENT, handleRecordContextChanged);
   }
 });
 
-onActivated(() => {
-  isComponentActive.value = true;
-  if (!captureInstanceRouteSnapshot()) return;
-  updateActivityRuntimeQueryFromRoute();
-  restoreCollectionScroll();
-  // A kept-alive action tab can be reopened with a different domain/context
-  // (for example from a record-level object action).  Its route watcher runs
-  // while deactivated and intentionally does no work, so refresh the contract
-  // on activation when the authoritative route changed.
-  if (instanceActivityRouteKey.value && retainedRouteFullPath.value !== route.fullPath) {
-    const requestedRouteFullPath = route.fullPath;
-    renderErrorMessage.value = '';
-    clearSelection();
-    applyRoutePreset();
-    void Promise.resolve(requestLoadPage()).then(() => {
-      settleCurrentActionActivityPage(requestedRouteFullPath);
-      retainedRouteFullPath.value = requestedRouteFullPath;
-    });
-  } else if (retainedRouteFullPath.value && status.value !== 'loading') void requestLoadPage();
-});
+onActivated(activateCollection);
 
 onDeactivated(() => {
   isComponentActive.value = false;
 });
 
 onBeforeUnmount(() => {
+  isComponentActive.value = false;
   if (!pageContractBootstrap && typeof window !== 'undefined') {
     window.removeEventListener(RECORD_CONTEXT_CHANGED_EVENT, handleRecordContextChanged);
   }
@@ -3191,45 +3159,51 @@ onErrorCaptured((err, instance, info) => {
 });
 
 watch(
-  () => [route.fullPath, status.value] as const,
-  ([requestedRouteFullPath]) => {
-    settleCurrentActionActivityPage(requestedRouteFullPath);
-  },
-  { immediate: true },
-);
-
-watch(
-  () => route.fullPath,
-  async () => {
-    const requestedRouteFullPath = route.fullPath;
+  () => [isComponentActive.value && !routeContextNavigationPending.value, route.fullPath] as const,
+  async ([active, requestedPath], [wasActive], onCleanup) => {
+    if (!active) return;
     if (route.name === 'page' && (!ownedActivityKey.value
       || normalizeScenePageViewType(route.query.view_mode) !== pageContractBootstrap?.value?.requestedViewType)) return;
-    const currentKey = currentActionActivityRouteKey();
-    if (instanceActivityRouteKey.value && currentKey !== instanceActivityRouteKey.value) return;
-    if (!isComponentActive.value) return;
-    captureInstanceRouteSnapshot();
+    if (instanceActivityRouteKey.value && !captureInstanceRouteSnapshot()) return;
     updateActivityRuntimeQueryFromRoute();
-    if (consumeCallerOwnedReload(requestedRouteFullPath)) {
+    if (route.name !== 'page') listOffset.value = readActivityListOffset(route.query.list_offset);
+    if (consumeCallerOwnedReload(requestedPath)) {
       applyRoutePreset(true);
-      retainedRouteFullPath.value = requestedRouteFullPath;
+      retainedRouteFullPath.value = requestedPath;
       return;
     }
-    if (retainedRouteFullPath.value === requestedRouteFullPath && status.value !== 'idle' && status.value !== 'loading') {
+    const activating = !wasActive;
+    if (!activating && retainedRouteFullPath.value === requestedPath && status.value !== 'idle' && status.value !== 'loading') {
       applyRoutePreset();
       return;
     }
+    latestLoadGeneration += 1;
+    let current = true;
+    onCleanup(() => { current = false; });
+    const epoch = currentContextEpoch();
+    const ownsRoute = () => current && isComponentActive.value && !routeContextNavigationPending.value
+      && route.fullPath === requestedPath && isCurrentContextEpoch(epoch);
     renderErrorMessage.value = '';
-    if (route.name !== 'page') listOffset.value = readActivityListOffset(route.query.list_offset);
-    clearSelection();
+    if (retainedRouteFullPath.value !== requestedPath) clearSelection();
     applyRoutePreset();
-    if (await redirectMenuOnlyRouteIfNeeded()) {
-      return;
-    }
-    void Promise.resolve(requestLoadPage()).then(() => {
-      settleCurrentActionActivityPage(requestedRouteFullPath);
-      retainedRouteFullPath.value = requestedRouteFullPath;
-    });
+    if (await redirectMenuOnlyRouteIfNeeded() || !ownsRoute()) return;
+    await requestLoadPage();
+    if (!ownsRoute()) return;
+    retainedRouteFullPath.value = requestedPath;
   },
+);
+
+watch(
+  () => [isComponentActive.value, scrollRestorePending.value, status.value] as const,
+  ([active, pending, loadStatus]) => {
+    if (!active || !pending || loadStatus === 'idle' || loadStatus === 'loading'
+      || (route.name === 'page' && !ownedActivityKey.value)) return;
+    const path = route.fullPath;
+    const epoch = currentContextEpoch();
+    scrollRestorePending.value = false;
+    restoreCollectionScroll(() => isComponentActive.value && route.fullPath === path && isCurrentContextEpoch(epoch));
+  },
+  { flush: 'post' },
 );
 
 function handleRecordContextChanged(): void {

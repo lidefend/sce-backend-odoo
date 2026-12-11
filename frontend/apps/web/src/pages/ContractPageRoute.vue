@@ -158,7 +158,7 @@ function reload(): void {
 watch(
   () => pageIdentity.value?.key || '',
   (identityKey) => {
-    if (!identityKey || identityKey === loadedIdentity.value) return;
+    if (!identityKey || (identityKey === loadedIdentity.value && bootstrap.value)) return;
     void loadPageContract(pageIdentity.value);
   },
   { immediate: true },

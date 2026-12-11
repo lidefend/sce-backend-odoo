@@ -96,6 +96,38 @@ function verifyCollectionContextNavigation() {
     'an unselected activity uses the declared clear request context');
 }
 
+async function verifyContractViewReturn() {
+  const pageSource = fs.readFileSync(path.join(APP_DIR, '../pages/ContractPageRoute.vue'), 'utf8');
+  const script = pageSource.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)?.[1] || '';
+  const source = ts.createSourceFile('ContractPageRoute.ts', script, ts.ScriptTarget.ESNext, true);
+  const observer = source.statements.find((statement) =>
+    ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)
+    && statement.expression.expression.getText(source) === 'watch',
+  );
+  if (!observer) throw new Error('Scene view observer is missing');
+  const pageIdentity = VUE.ref({ key: 'tree' });
+  const loadedIdentity = VUE.ref('tree');
+  const bootstrap = VUE.ref({ viewType: 'tree' });
+  const loadedViews = [];
+  const stop = vm.runInNewContext(observer.getText(source), {
+    watch: VUE.watch,
+    pageIdentity,
+    loadedIdentity,
+    bootstrap,
+    loadPageContract: (identity) => {
+      loadedViews.push(identity.key);
+      bootstrap.value = null;
+    },
+  });
+  equal(loadedViews, [], 'an already-renderable matching view reuses the issued bootstrap');
+  pageIdentity.value = { key: 'kanban' };
+  await VUE.nextTick();
+  pageIdentity.value = { key: 'tree' };
+  await VUE.nextTick();
+  equal(loadedViews, ['kanban', 'tree'], 'returning while a view is pending reloads the original bootstrap');
+  stop();
+}
+
 async function verifyNavigationPublication() {
   const { createMemoryHistory, createRouter, isNavigationFailure, NavigationFailureType } =
     require(path.join(ROOT, 'frontend/apps/web/node_modules/vue-router'));
@@ -477,6 +509,7 @@ async function main() {
   await verifyActivityTransition();
   await verifyContractActivityOwner();
   verifyCollectionContextNavigation();
+  await verifyContractViewReturn();
 
   console.log(`[frontend_page_identity_lifecycle_smoke] PASS assertions=${assertionCount}`);
 }

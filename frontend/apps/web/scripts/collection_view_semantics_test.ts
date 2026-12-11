@@ -31,7 +31,6 @@ import {
 } from '../src/app/contracts/actionViewSurfaceContract';
 import { resolvePreferredActionViewMode } from '../src/app/runtime/actionViewContractLoadRuntime';
 import {
-  buildCollectionRouteQuery,
   groupCollectionRecords,
   resolveResponsiveCollectionPresentation,
 } from '../src/app/runtime/collectionViewRuntime';
@@ -126,46 +125,28 @@ assert.equal(
   '',
   'an empty native View Set must not fall back to an implicit collection mode',
 );
-const preferredMode = { value: '' };
+const requestedModes: string[] = [];
 const currentMode = { value: 'tree' };
 const switchableModes = { value: ['tree', 'kanban'] };
-let modeLoads = 0;
 const { switchViewMode } = useActionViewModeRuntime({
-  strictContractMode: { value: true },
-  strictViewModeLabelMap: { value: {} },
   pageText: (_key, fallback) => fallback,
-  preferredViewMode: preferredMode,
   viewMode: currentMode,
   availableViewModes: switchableModes,
   normalizeActionViewMode: (raw) => String(raw || '').trim().toLowerCase(),
   resolveActionViewModeLabel: ({ mode }) => mode,
   contract: { value: nativeActionContract },
-  load: async () => { modeLoads += 1; },
+  navigateToView: (mode) => requestedModes.push(mode),
 });
+switchViewMode('tree');
 switchViewMode('graph');
-assert.equal(preferredMode.value, '', 'a mode excluded by nativeActionContract must not be selected');
-assert.equal(modeLoads, 0);
+assert.deepEqual(requestedModes, [], 'the current or undeclared view must not navigate');
 switchViewMode('kanban');
-assert.equal(preferredMode.value, 'kanban');
-assert.equal(modeLoads, 1);
+assert.deepEqual(requestedModes, ['kanban']);
+assert.equal(currentMode.value, 'tree', 'a requested switch does not locally change the committed view');
 
-const emptyPreferredMode = { value: '' };
-const emptyModeLoads = { value: 0 };
-const { switchViewMode: switchEmptyViewMode } = useActionViewModeRuntime({
-  strictContractMode: { value: true },
-  strictViewModeLabelMap: { value: {} },
-  pageText: (_key, fallback) => fallback,
-  preferredViewMode: emptyPreferredMode,
-  viewMode: { value: 'form' },
-  availableViewModes: { value: [] },
-  normalizeActionViewMode: (raw) => String(raw || '').trim().toLowerCase(),
-  resolveActionViewModeLabel: ({ mode }) => mode,
-  contract: { value: nativeActionContract },
-  load: async () => { emptyModeLoads.value += 1; },
-});
-switchEmptyViewMode('tree');
-assert.equal(emptyPreferredMode.value, '', 'an empty native View Set must reject every collection switch');
-assert.equal(emptyModeLoads.value, 0);
+switchableModes.value = [];
+switchViewMode('kanban');
+assert.deepEqual(requestedModes, ['kanban'], 'an empty native View Set must reject every collection switch');
 
 // card_label_not_workflow_board
 assert.equal(resolveActionCollectionPresentation(cardContract, 'kanban').label, '卡片');
@@ -604,10 +585,6 @@ assert.deepEqual(resolveLoadKanbanFieldApplyState({
 const rows = [{ id: 1, name: 'A' }, { id: 2, name: 'B' }];
 assert.deepEqual(groupCollectionRecords(rows, '')[0].records.map((row) => row.id), [1, 2]);
 
-// query_context_preserved_across_switch
-const switched = buildCollectionRouteQuery({ search: 'alpha', group_by: 'state', order: 'name asc', list_offset: '20' }, { viewMode: 'kanban', listOffset: 20 });
-assert.deepEqual(switched, { search: 'alpha', group_by: 'state', order: 'name asc', list_offset: '20', view_mode: 'kanban' });
-
 // card_opens_same_detail_form
 const detailFromTable = buildActionViewRowClickTarget({ sceneKey: 'records.list', targetModel: 'x.model', rawId: 7, menuId: 3, actionId: 4, carryQuery: { view_mode: 'tree' } });
 const detailFromCard = buildActionViewRowClickTarget({ sceneKey: 'records.list', targetModel: 'x.model', rawId: 7, menuId: 3, actionId: 4, carryQuery: { view_mode: 'kanban' } });
@@ -626,6 +603,7 @@ assert.equal(shouldUseCanonicalCollectionDetail({ viewMode: 'kanban', collection
 assert.equal(shouldUseCanonicalCollectionDetail({ viewMode: 'kanban', collectionSemantic: 'workflow_board' }), false);
 
 // detail_back_restores_collection_context
+const switched = { search: 'alpha', group_by: 'state', order: 'name asc', list_offset: '20', list_limit: '50', view_mode: 'kanban' };
 assert.deepEqual(pickContractNavQuery(switched), switched);
 const completeGroupedContext = {
   ...switched,

@@ -993,18 +993,6 @@ export const useSessionStore = defineStore('session', {
           .sort((a, b) => a.created_at - b.created_at);
       }
     },
-    settleActionActivityPage(actionId: number, menuId: number) {
-      const normalizedActionId = Number(actionId || 0);
-      const normalizedMenuId = Number(menuId || 0);
-      const matchingPage = [...this.activityPages]
-        .sort((a, b) => b.last_active_at - a.last_active_at)
-        .find((page) => (
-          page.kind === 'menu_action'
-          && Number(page.action_id || 0) === normalizedActionId
-          && Number(page.menu_id || 0) === normalizedMenuId
-        ));
-      if (matchingPage) this.settleActivityPage(matchingPage.key);
-    },
     updateActivityPageDirty(key: string, dirty: boolean) {
       const activityKey = asText(key);
       if (!activityKey) return;
