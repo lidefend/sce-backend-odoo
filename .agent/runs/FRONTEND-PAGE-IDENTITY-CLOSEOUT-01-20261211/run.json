@@ -345,7 +345,13 @@
     "scripts/verify/test_frontend_professional_collaboration_guard.py",
     "scripts/verify/frontend_theme_profile_guard.py",
     "frontend/apps/web/src/pages/contractForm/onchangeRoundtripIdentity.ts",
-    "scripts/verify/onchange_roundtrip_guard.py"
+    "scripts/verify/onchange_roundtrip_guard.py",
+    "frontend/apps/web/scripts/create_default_hydration_test.ts",
+    "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
+    "frontend/apps/web/src/pages/contractForm/useOne2manyRuntime.ts",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/p4_p0_03_contract_form_split_evidence.md",
+    "docs/engineering_convergence/split_plan_queue.md"
   ],
   "environment": {
     "kind": "offline",
@@ -1052,10 +1058,21 @@
         "addons/smart_core/handlers/api_onchange.py",
         "make/frontend.mk"
       ]
+    },
+    "one2many-onchange-ownership": {
+      "target": "verify.frontend.create_default_hydration.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/create_default_hydration_test.ts",
+        "frontend/apps/web/src",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit one2many child onchange initialization, in-flight result ownership, and the child-to-parent save handoff. Keep the relation search, attachment version and accounting acceptance evidence gaps on their separate tracks.",
+  "next_exact_step": "Audit inline collection selected-row hydration and remaining line patch consumers against their contract-declared identity and projection. Keep relation search, attachment version and accounting acceptance evidence on their separate tracks.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

@@ -27,6 +27,7 @@ export function useRecordFormState(context: {
   createRelationRecord?: typeof createContractFormRecord;
   resolveOnchangeViewId?: () => unknown;
   onchangeSurfaceIdentity?: () => string | null;
+  childInteractionsPending?: () => boolean;
   formFields:ComputedRef<Record<string,FieldDescriptor>>; model:ComputedRef<string>; recordId:ComputedRef<number|null>;
   formData:Record<string,unknown>; originalValues:Ref<Record<string,unknown>>;
   relationKeywords:Record<string,string>; invalidatedRelationKeywords:Record<string,string>;
@@ -73,6 +74,7 @@ export function useRecordFormState(context: {
   const onchangeViewId = () => context.resolveOnchangeViewId
     ? context.resolveOnchangeViewId() : context.route.query.view_id ?? context.route.query.viewId;
   const canRunOnchange = () => Boolean(context.model.value) && context.onchangeSurfaceIdentity?.() !== null;
+  const canDispatchOnchange = () => canRunOnchange() && !context.childInteractionsPending?.();
   const onchangeRequests = createContextRequestOwner(() => ({
     model: context.model.value,
     recordId: context.recordId.value,
@@ -97,7 +99,7 @@ export function useRecordFormState(context: {
 
   function queueOnchange() {
     cancelOnchangeTimer();
-    if (!canRunOnchange() || !context.changedFieldSet.size) return;
+    if (!canDispatchOnchange() || !context.changedFieldSet.size) return;
     const identity = onchangeRequests.currentIdentityKey();
     context.setOnchangeTimer(setTimeout(() => {
       context.setOnchangeTimer(null);
@@ -378,12 +380,12 @@ export function useRecordFormState(context: {
   const onchangeDraftFields = () => Object.keys(context.formFields.value);
   const comparableDraftValue = (name: string) => comparableFieldValue(name, context.formData[name]);
   const ownsOnchangeDraft = (ticket: ContextRequestTicket, draft: Record<string, string>) => (
-    onchangeRequests.isCurrent(ticket) && matchesOnchangeDraft(draft, onchangeDraftFields(), comparableDraftValue)
+    canDispatchOnchange() && onchangeRequests.isCurrent(ticket) && matchesOnchangeDraft(draft, onchangeDraftFields(), comparableDraftValue)
   );
 
   function runOnchangeRoundtrip(): Promise<boolean> {
     cancelOnchangeTimer();
-    if (!canRunOnchange()) return Promise.resolve(false);
+    if (!canDispatchOnchange()) return Promise.resolve(false);
     if (!hasPendingOnchange()) return Promise.resolve(true);
     const values = buildOnchangeValues();
     const changed: string[] = [];
@@ -474,5 +476,5 @@ export function useRecordFormState(context: {
     // visible layout node; the native model/ACL remains the write authority.
     for(const name of context.dirtyFieldSet){if(name in values)continue;const descriptor=context.formFields.value[name];if(!descriptor||descriptor.readonly===true)continue;const value=normalizeFieldValue(name,context.formData[name]);if(!shouldWriteFieldValue({recordId:context.recordId.value,dirty:true,value,descriptor}))continue;values[name]=value;}
     const status=context.nativeStatusbar.value.field;if(context.recordId.value&&status&&context.dirtyFieldSet.has(status)&&!context.nativeStatusbar.value.readonly&&status in context.formFields.value&&!(status in values))values[status]=normalizeFieldValue(status,context.formData[status]);return values;};
-  return {runOnchangeRoundtrip, hasPendingOnchange, resetOnchange, adoptOnchangeSurface, captureOnchangeSurface, addRelationId,collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,resolvePendingMany2manyTagCreates,setBooleanField,setMany2oneField,setMany2oneOption,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
+  return {runOnchangeRoundtrip, hasPendingOnchange, queueOnchange, resetOnchange, adoptOnchangeSurface, captureOnchangeSurface, addRelationId,collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,resolvePendingMany2manyTagCreates,setBooleanField,setMany2oneField,setMany2oneOption,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
 }

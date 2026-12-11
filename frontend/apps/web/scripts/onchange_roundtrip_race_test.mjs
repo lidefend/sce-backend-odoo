@@ -377,4 +377,29 @@ function roundtripFixture() {
   check('non-trigger input supersedes every output of an earlier draft and retains its legitimate trigger');
 }
 
+{
+  const { requests, context, form } = roundtripFixture();
+  let childPending = false;
+  context.childInteractionsPending = () => childPending;
+  form.setTextField('a', 'parent trigger');
+  const pending = form.runOnchangeRoundtrip();
+  const first = await waitForRequest(requests, 0);
+  childPending = true;
+  first.resolve({ patch: { x: 'obsolete while a line is computing' }, warnings: [{ message: 'obsolete' }] });
+  assert.equal(await pending, false);
+  assert.equal(context.formData.x, undefined);
+  assert.deepEqual(context.onchangeWarnings.value, []);
+  assert.equal(await form.runOnchangeRoundtrip(), false);
+  assert.equal(requests.length, 1);
+  childPending = false;
+  form.queueOnchange();
+  const second = await waitForRequest(requests, 1);
+  const joined = form.runOnchangeRoundtrip();
+  assert.deepEqual(second.params.changed_fields, ['a']);
+  second.resolve({ patch: { x: 'derived after the child settled' } });
+  assert.equal(await joined, true);
+  assert.equal(context.formData.x, 'derived after the child settled');
+  check('child work pauses a competing parent response and preserves its trigger for settlement');
+}
+
 console.log(`[onchange_roundtrip_race] PASS checks=${checks}`);

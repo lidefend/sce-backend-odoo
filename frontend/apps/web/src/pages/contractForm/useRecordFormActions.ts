@@ -95,6 +95,8 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     onFieldOrderWindowDragStop,
     onRelationDialogDocumentKeydown,
     one2manyValidation,
+    one2manySettlementIssues,
+    settleOne2manyChanges,
     originalValues,
     parseMaybeJsonRecord,
     recordId,
@@ -467,6 +469,17 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     if (!requireCurrentSaveBaseline()) return false;
     formConflict.value = false;
     const ownsSave = () => canSave.value && saveOperationOwnsSurface(operation);
+    function reportUnsettledChildren(issues: string[]) {
+      if (!ownsSave()) return;
+      validationErrors.value = issues;
+      submissionFeedback.value = { kind: 'warn', message: issues[0] || '请先完成明细联动，再保存表单。' };
+    }
+    if (one2manySettlementIssues?.().length) {
+      if (!await settleOne2manyChanges(ownsSave) || !ownsSave()) {
+        reportUnsettledChildren(one2manySettlementIssues());
+        return false;
+      }
+    }
     function reportUnsettledOnchange() {
       if (!ownsSave()) return;
       submissionFeedback.value = {
@@ -554,6 +567,11 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
       if (!await settlePendingOnchange()) return false;
       validation = await validateDraft(false);
       if (!validation || !ownsSave()) return false;
+    }
+    const childIssues = one2manySettlementIssues?.() ?? [];
+    if (childIssues.length) {
+      reportUnsettledChildren(childIssues);
+      return false;
     }
     if (hasPendingOnchange?.() && validation.ok) {
       reportUnsettledOnchange();

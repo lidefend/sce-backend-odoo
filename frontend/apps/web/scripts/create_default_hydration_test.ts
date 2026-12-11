@@ -904,6 +904,125 @@ console.log('hidden tree dependency defaults/onchange, occurrence, force_save an
   await pendingChange;
   assert.equal(changedRow.values.quantity, 9, 'an old-context row response cannot overwrite the edited value');
   assert.equal(rowChange.defaultsPending.value, false, 'context rotation settles the stale row request');
-  assert.equal(rowChange.collectValidation().issues.length, 0, 'context rotation exposes no stale row error');
+  assert.deepEqual(rowChange.collectValidation().issues, ['明细联动所属表单已变化，请重新加载后核对该行'],
+    'a stale row remains non-saveable with the current scope message');
 }
 console.log('one2many shared request ownership, deactivation and context epoch: passed');
+
+// Removing a persisted row and undoing the removal must not revive its old request.
+{
+  const calls: Array<(value: Record<string, unknown>) => void> = [];
+  const rows = useOne2manyRuntime({
+    model: () => 'x.parent', recordId: () => 7, originalValues: () => ({ lines: [11] }), parentValues: () => ({}),
+    onchangeLinePatches: () => [], resolveColumns: () => changeColumns,
+    resolvePrimaryColumn: () => 'amount', resolveRelationOptions: () => [], markFieldChanged: () => {},
+    loadRowChange: () => new Promise(resolve => calls.push(resolve)),
+  });
+  rows.initRows('lines', [11]);
+  rows.mergeHydratedRecords('lines', [{ id: 11, amount: 1, derived: 0 }]);
+  const row = rows.fieldRows('lines')[0]!;
+  await rows.setRowField('lines', row.key, changeColumns[0]!, 1);
+  assert.equal(calls.length, 0, 'an unchanged field does not start a child request');
+  const previous = rows.setRowField('lines', row.key, changeColumns[0]!, 2);
+  rows.removeRow('lines', row.key);
+  assert.equal(rows.defaultsPending.value, false, 'a removed row stops owning the busy state');
+  await rows.setRowField('lines', row.key, changeColumns[0]!, 3);
+  assert.equal(calls.length, 1, 'a removed row ignores stale edit events');
+  rows.restoreRow('lines', row.key);
+  calls[0]!({derived: 999});
+  await previous;
+  assert.notEqual(rows.fieldRows('lines')[0]!.values.derived, 999, 'undo cannot revive an obsolete receipt');
+  calls[1]!({derived: 22});
+  await Promise.resolve();
+  assert.equal(rows.fieldRows('lines')[0]!.values.derived, 22);
+  assert.deepEqual(rows.collectValidation().issues, []);
+}
+
+{
+  const calls: Array<(value: Record<string, unknown>) => void> = [];
+  let active = true;
+  let surface = 'scene-a';
+  const rows = useOne2manyRuntime({
+    model: () => 'x.parent', recordId: () => 7, originalValues: () => ({ lines: [11] }), parentValues: () => ({}),
+    isActive: () => active, surfaceIdentity: () => surface, onchangeLinePatches: () => [],
+    resolveColumns: () => changeColumns, resolvePrimaryColumn: () => 'amount', resolveRelationOptions: () => [],
+    markFieldChanged: () => {}, loadRowChange: () => new Promise(resolve => calls.push(resolve)),
+  });
+  rows.initRows('lines', [11]);
+  rows.mergeHydratedRecords('lines', [{ id: 11, amount: 1, derived: 0 }]);
+  const key = rows.fieldRows('lines')[0]!.key;
+  const previous = rows.setRowField('lines', key, changeColumns[0]!, 2);
+  active = false;
+  rows.invalidatePendingRequests();
+  calls[0]!({ derived: 900 });
+  await previous;
+  assert.equal(rows.fieldRows('lines')[0]!.values.derived, 0);
+  active = true;
+  surface = 'scene-b';
+  assert.equal(await rows.settleChildChanges(() => true), false);
+  assert.equal(calls.length, 1, 'another Scene cannot settle the retained edit');
+  surface = 'scene-a';
+  assert.deepEqual(rows.childSettlementIssues(), ['明细联动尚未结算，请重新保存']);
+  const settling = rows.settleChildChanges(() => true);
+  calls[1]!({ derived: 20 });
+  assert.equal(await settling, true);
+  const { amount, derived } = rows.fieldRows('lines')[0]!.values;
+  assert.deepEqual([amount, derived], [2, 20]);
+}
+
+{
+  const calls: Array<{ resolve: (value: Record<string, unknown>) => void; reject: (error: Error) => void }> = [];
+  const rows = useOne2manyRuntime({
+    model: () => 'x.parent', recordId: () => 7, originalValues: () => ({ lines: [11, 12] }), parentValues: () => ({}),
+    onchangeLinePatches: () => [], resolveColumns: () => changeColumns,
+    resolvePrimaryColumn: () => 'amount', resolveRelationOptions: () => [], markFieldChanged: () => {},
+    loadRowChange: () => new Promise((resolve, reject) => calls.push({ resolve, reject })),
+  });
+  rows.initRows('lines', [11, 12]);
+  rows.mergeHydratedRecords('lines', [{ id: 11, amount: 1, derived: 0 }, { id: 12, amount: 2, derived: 0 }]);
+  const [first, second] = rows.fieldRows('lines');
+  const firstChange = rows.setRowField('lines', first!.key, changeColumns[0]!, 3);
+  const secondChange = rows.setRowField('lines', second!.key, changeColumns[0]!, 4);
+  calls[0]!.reject(new Error('obsolete sibling failure'));
+  await firstChange;
+  assert.equal(rows.defaultsPending.value, true);
+  assert.equal(rows.childSettlementIssues().some(issue => issue.includes('obsolete')), false);
+  calls[1]!.resolve({ derived: 40 });
+  await secondChange;
+  assert.equal(rows.fieldRows('lines')[1]!.values.derived, 40);
+  const settling = rows.settleChildChanges(() => true);
+  calls[2]!.resolve({ derived: 30 });
+  assert.equal(await settling, true);
+  assert.deepEqual(rows.fieldRows('lines').map(row => row.values.derived), [30, 40]);
+}
+
+{
+  let patches: Array<{ field: string; row_key?: string; row_id?: unknown; patch: Record<string, unknown>; warnings: Array<{ message: string }> }> = [];
+  const rows = useOne2manyRuntime({
+    model: () => 'x.parent', recordId: () => 7, originalValues: () => ({ lines: [11, 12] }), parentValues: () => ({}),
+    onchangeLinePatches: () => patches, resolveColumns: () => changeColumns,
+    resolvePrimaryColumn: () => 'amount', resolveRelationOptions: () => [], markFieldChanged: () => {},
+  });
+  rows.initRows('lines', [11, 12]);
+  rows.mergeHydratedRecords('lines', [{ id: 11, amount: 1, derived: 0 }, { id: 12, amount: 2, derived: 0 }]);
+  const [first, second] = rows.fieldRows('lines');
+  patches = [
+    { field: 'lines', row_key: first!.key, row_id: 12, patch: { derived: 900 }, warnings: [{ message: 'wrong row' }] },
+    { field: 'lines', row_id: '11', patch: { derived: 901 }, warnings: [{ message: 'malformed identity' }] },
+  ];
+  rows.applyLinePatches(patches);
+  assert.deepEqual([first!.values.derived, second!.values.derived], [0, 0]);
+  assert.deepEqual([rows.rowHints('lines', first!), rows.rowHints('lines', second!)], [[], []]);
+  patches = [{ field: 'lines', row_key: first!.key, row_id: 11, patch: { derived: 11, unpublished: 99 }, warnings: [{ message: 'first row' }] }];
+  rows.applyLinePatches(patches);
+  assert.equal(first!.values.derived, 11);
+  assert.equal(Object.hasOwn(first!.values, 'unpublished'), false);
+  assert.deepEqual(rows.rowHints('lines', first!), ['first row']);
+  rows.removeRow('lines', first!.key);
+  const removed = rows.fieldRows('lines')[0]!;
+  patches[0]!.patch = { derived: 99 };
+  rows.applyLinePatches(patches);
+  assert.equal(removed.values.derived, 11);
+  assert.deepEqual(rows.rowHints('lines', removed), []);
+}
+console.log('[child-onchange-ownership] PASS checks=4');

@@ -957,6 +957,8 @@ function one2manyParentDraftRequest() {
 }
 const {
   defaultsPending: one2manyDefaultsPending,
+  childSettlementIssues: one2manySettlementIssues,
+  settleChildChanges: settleOne2manyChanges,
   projectModifierValues: projectOne2manyModifierValues,
   rowsByField: one2manyRows,
   fieldRows: one2manyFieldRows,
@@ -988,7 +990,11 @@ const {
   loadRowChange: (fieldName, row, requestIsCurrent) => loadOne2manyRowChange(fieldName, row, one2manyParentDraftRequest(), requestIsCurrent),
   markDirty: (fieldName) => dirtyFieldSet.add(fieldName),
   captureRequest: captureRelationRequest,
-  isActive: () => isComponentActive.value,
+  isActive: () => onchangeSurfaceIdentity() !== null,
+  surfaceIdentity: formActionSurfaceIdentity,
+  canCreate: (name) => one2manyCanCreate(name),
+  canEdit: (name) => one2manyCanInlineEdit(name),
+  canRemove: (name) => one2manyCanUnlink(name),
   createDraftIdentity: (fieldName) => ({ request: one2manyParentDraftRequest(),
     context: resolveContractFormReadContext(v2ContractStore.value), fieldContext: (effectiveFieldDescriptor(fieldName) as Record<string, unknown> | undefined)?.context }),
   createScope: () => v2ContractStore.value,
@@ -2149,6 +2155,7 @@ const onchangeSurfaceIdentity = () => isComponentActive.value && !routeContextNa
 recordFormStateRuntime = useRecordFormState({
   resolveOnchangeViewId,
   onchangeSurfaceIdentity,
+  childInteractionsPending: () => one2manyDefaultsPending.value,
   pendingInlineCreateFields,
   formFields: canonicalFormFields, model, recordId, formData, originalValues, relationKeywords,
   invalidatedRelationKeywords, clearedDynamicRelationFields, relationOptions,
@@ -2173,10 +2180,20 @@ const {
   resolvePendingMany2manyTagCreates, setBooleanField, setMany2oneField, setRelationIds,
   setRelationMultiField, setSelectionField, setTechnicalCompanionTextField, setTextField,
 } = recordFormStateRuntime;
-watch(onchangeSurfaceIdentity, recordFormStateRuntime.adoptOnchangeSurface, { immediate: true, flush: 'sync' });
-const releaseOnchangeContext = onContextEpochChange(recordFormStateRuntime.resetOnchange);
+watch([onchangeSurfaceIdentity, v2ContractStore], ([surface]) => {
+  invalidateOne2manyRequests();
+  recordFormStateRuntime.adoptOnchangeSurface(surface);
+}, { immediate: true, flush: 'sync' });
+watch(one2manyDefaultsPending, (pending) => {
+  if (!pending) recordFormStateRuntime.queueOnchange();
+});
+const releaseOnchangeContext = onContextEpochChange(() => {
+  invalidateOne2manyRequests();
+  recordFormStateRuntime.resetOnchange();
+});
 onScopeDispose(() => {
   releaseOnchangeContext();
+  invalidateOne2manyRequests();
   recordFormStateRuntime.adoptOnchangeSurface(null);
 });
 const {
@@ -2279,6 +2296,7 @@ const {
   validateAdoptedFormSections: () => standardFormComposition.validateAdoptedFields(),
   validateBeforeSaveRecord, validationErrors, validationFieldErrors,
   hasPendingOnchange: recordFormStateRuntime.hasPendingOnchange, runOnchangeRoundtrip,
+  one2manySettlementIssues, settleOne2manyChanges,
   writeContractFormRecord,
 });
 async function saveRecord(...args: Parameters<typeof saveRecordRuntime>) {
@@ -2298,7 +2316,6 @@ const unsavedFormGuard = useUnsavedFormGuard({ dirty: () => hasChanges.value, bu
 watch(() => [formRouteIdentity(), session.user?.id, session.roleSurface?.role_code,
   JSON.stringify(session.recordContext), isComponentActive.value], () => {
     invalidateRelationRequests();
-    invalidateOne2manyRequests();
   }, { flush: 'sync' });
 watch(
   () => [ownedActivityKey.value, hasChanges.value, isComponentActive.value] as const,

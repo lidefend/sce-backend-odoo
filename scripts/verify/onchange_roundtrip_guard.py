@@ -57,8 +57,13 @@ def main() -> int:
         'context.changedFieldSet.add(key)',
         'function queueOnchange()',
         'onchangeRequests.currentIdentityKey()',
-        'watch(onchangeSurfaceIdentity, recordFormStateRuntime.adoptOnchangeSurface',
-        'onContextEpochChange(recordFormStateRuntime.resetOnchange)',
+        'watch([onchangeSurfaceIdentity, v2ContractStore], ([surface]) => {\n'
+        '  invalidateOne2manyRequests();\n'
+        '  recordFormStateRuntime.adoptOnchangeSurface(surface);',
+        'onContextEpochChange(() => {\n'
+        '  invalidateOne2manyRequests();\n'
+        '  recordFormStateRuntime.resetOnchange();',
+        'childInteractionsPending: () => one2manyDefaultsPending.value',
         "onchangeRequests.begin('onchange')",
         'if (!ownsOnchangeDraft(ticket, draft)) return false;',
         'onchangeRequests.isCurrent(ticket) && matchesOnchangeDraft',

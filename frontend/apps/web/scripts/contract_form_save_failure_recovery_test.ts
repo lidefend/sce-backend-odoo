@@ -74,6 +74,7 @@ function buildHarness(options: {
   revokeOnReload?: boolean;
   one2many?: boolean;
   onchange?: { pending: () => boolean; settle: () => Promise<boolean> };
+  child?: { issues: () => string[]; settle: (ownsSave: () => boolean) => Promise<boolean> };
   onInlineRelationsPrepared?: () => void;
   onScenePrecheck?: () => void;
 }): Harness {
@@ -119,6 +120,8 @@ function buildHarness(options: {
     },
     hasPendingOnchange: options.onchange?.pending,
     runOnchangeRoundtrip: options.onchange?.settle,
+    one2manySettlementIssues: options.child?.issues,
+    settleOne2manyChanges: options.child?.settle,
     // Mirrors the real runtime: a relation draft is handed to the write payload
     // as an Odoo command list, not as a bare id array.
     collectWritableValues: () => ({
@@ -316,6 +319,66 @@ function buildHarness(options: {
   assert.equal(harness.calls.writes[0]?.vals.title, 'Derived from the resolved relation');
 }
 console.log('[record-save-onchange] PASS checks=3');
+
+{
+  const harness = buildHarness({
+    recordId: 18, formData: { title: 'Draft' }, originalValues: { title: 'Original' }, dirty: ['title'],
+    child: { issues: () => ['明细初始化尚未完成，请稍后保存'], settle: async () => false },
+  });
+  assert.equal(await harness.actions.saveRecord(), false);
+  assert.deepEqual(harness.calls.writes, []);
+  assert.equal(harness.calls.relationCreatePrechecks, 0);
+  assert.match(harness.refs.submissionFeedback.value?.message ?? '', /明细初始化尚未完成/);
+}
+
+{
+  const events: string[] = [];
+  const formData = { title: 'Draft' };
+  let childPending = true;
+  let parentPending = false;
+  const harness = buildHarness({
+    recordId: 18, formData, originalValues: { title: 'Original' }, dirty: ['title'],
+    child: {
+      issues: () => childPending ? ['明细联动尚未结算'] : [],
+      settle: async (ownsSave) => {
+        assert.equal(ownsSave(), true);
+        events.push('child');
+        childPending = false;
+        parentPending = true;
+        return true;
+      },
+    },
+    onchange: {
+      pending: () => parentPending,
+      settle: async () => {
+        events.push('parent');
+        formData.title = 'Derived from settled lines';
+        parentPending = false;
+        return true;
+      },
+    },
+    onScenePrecheck: () => events.push('validation'),
+  });
+  assert.equal(await harness.actions.saveRecord(), true);
+  assert.deepEqual(events, ['child', 'parent', 'validation']);
+  assert.equal(harness.calls.writes[0]?.vals.title, 'Derived from settled lines');
+}
+
+{
+  let defaultStarted = false;
+  const harness = buildHarness({
+    recordId: 18, formData: { title: 'Draft' }, originalValues: { title: 'Original' }, dirty: ['title'],
+    child: {
+      issues: () => defaultStarted ? ['明细初始化尚未完成，请稍后保存'] : [],
+      settle: async () => assert.fail('the original draft had no pending child work'),
+    },
+    onScenePrecheck: () => { defaultStarted = true; },
+  });
+  assert.equal(await harness.actions.saveRecord(), false);
+  assert.deepEqual(harness.calls.writes, []);
+  assert.match(harness.refs.submissionFeedback.value?.message ?? '', /明细初始化尚未完成/);
+}
+console.log('[record-save-child-onchange] PASS checks=3');
 
 const SCOPED_VERSION = `row:${'a'.repeat(64)}`;
 const ACCEPTED_VERSION = `row:${'b'.repeat(64)}`;
