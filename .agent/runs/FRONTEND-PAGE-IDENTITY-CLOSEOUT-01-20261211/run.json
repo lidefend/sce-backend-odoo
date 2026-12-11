@@ -343,7 +343,9 @@
     "scripts/verify/test_frontend_professional_workflow_guard.py",
     "scripts/verify/frontend_professional_collaboration_guard.py",
     "scripts/verify/test_frontend_professional_collaboration_guard.py",
-    "scripts/verify/frontend_theme_profile_guard.py"
+    "scripts/verify/frontend_theme_profile_guard.py",
+    "frontend/apps/web/src/pages/contractForm/onchangeRoundtripIdentity.ts",
+    "scripts/verify/onchange_roundtrip_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -1037,10 +1039,23 @@
         "addons/smart_core",
         "make/frontend.mk"
       ]
+    },
+    "record-onchange-ownership": {
+      "target": "verify.frontend.onchange_roundtrip.guard",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/onchange_roundtrip_race_test.mjs",
+        "frontend/apps/web/src",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "scripts/verify/onchange_roundtrip_guard.py",
+        "addons/smart_core/handlers/api_onchange.py",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit the remaining form onchange dispatch and refresh ownership for overlapping requests. Keep the relation search and attachment version producer gaps on their separate tracks.",
+  "next_exact_step": "Audit one2many child onchange initialization, in-flight result ownership, and the child-to-parent save handoff. Keep the relation search, attachment version and accounting acceptance evidence gaps on their separate tracks.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

@@ -53,34 +53,27 @@ def main() -> int:
             errors.append(f'frontend api missing marker: {marker}')
 
     form_markers = [
-        "import { triggerOnchange } from '../api/onchange';",
         'function markFieldChanged(name: string) {',
         'context.changedFieldSet.add(key)',
-        'setTimeout(()=>void runOnchangeRoundtrip(),300)',
-        'async function runOnchangeRoundtrip()',
-        'const response=await (context.requestOnchange || triggerOnchange)({',
-        'const patch = response?.patch && typeof response.patch',
-        # A response is written back only through its roundtrip identity: the
-        # record it was computed for, its issue order, and the draft values it
-        # was computed from. Without these the roundtrip can overwrite a newer
-        # draft, or land on another record (frontend release finding F1-02).
-        "import { buildOnchangeDraftSnapshot, createOnchangeRoundtripTicket, onchangeRecordKey, planOnchangeApplication } from './onchangeRoundtripIdentity';",
-        'const ticket=createOnchangeRoundtripTicket({sequence:onchangeSequence+1',
-        'onchangeSequence=ticket.sequence;',
-        'const plan=planOnchangeApplication({ticket,latestSequence:onchangeSequence',
-        'if(plan.dropped)return;',
-        'Object.entries(plan.patch)',
+        'function queueOnchange()',
+        'onchangeRequests.currentIdentityKey()',
+        'watch(onchangeSurfaceIdentity, recordFormStateRuntime.adoptOnchangeSurface',
+        'onContextEpochChange(recordFormStateRuntime.resetOnchange)',
+        "onchangeRequests.begin('onchange')",
+        'if (!ownsOnchangeDraft(ticket, draft)) return false;',
+        'onchangeRequests.isCurrent(ticket) && matchesOnchangeDraft',
     ]
-    # The raw response patch must never be applied directly: `plan.patch` is the
-    # superset-filtered set, so applying the response object would reintroduce
-    # the overwrite this guard exists to prevent.
-    forbidden_form_markers = ['Object.entries(patch)']
     for marker in form_markers:
         if marker not in form:
             errors.append(f'form missing marker: {marker}')
-    for marker in forbidden_form_markers:
-        if marker in form:
-            errors.append(f'form applies an unverified response patch: {marker}')
+
+    apply = form.partition('  async function applyOnchangeRoundtrip(')[2]
+    response = apply.find('await (context.requestOnchange || triggerOnchange)')
+    ownership = apply.find('if (!ownsOnchangeDraft(ticket, draft)) return false;')
+    normalize = apply.find('normalizeOnchangeResponse(response)')
+    publish = apply.find('Object.entries(patch)')
+    if not 0 <= response < ownership < normalize < publish:
+        errors.append('onchange output must be checked for current draft ownership before publication')
 
     if errors:
         print('[FAIL] onchange_roundtrip_guard')

@@ -311,7 +311,7 @@ import { resolveContractV2SourceContext } from '../app/contracts/v2/store';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
 import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractForm/useNativeActionFeedback';
-import { computed, nextTick, onErrorCaptured, provide, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onErrorCaptured, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
 import DevContextPanel from '../components/DevContextPanel.vue';
@@ -366,9 +366,10 @@ import { config } from '../config';
 import { intentRequest } from '../api/intents';
 import { ApiError } from '../api/client';
 import { contractGapError } from '../app/contract/contractGap';
+import { onContextEpochChange } from '../app/contextEpoch';
+import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import type { ChatterTimelineEntry } from '../api/chatter';
 import { executeButton } from '../api/executeButton';
-import { triggerOnchange } from '../api/onchange';
 import type { OnchangeLinePatch } from '../api/onchange';
 import type { FieldDescriptor } from '@sc/schema';
 import { resolveContractV2ModifierValues } from '../app/contracts/v2/store';
@@ -1825,6 +1826,8 @@ const isIntakeCreateDisabled = computed(() => {
   return isStandardCreateDisabled.value;
 });
 async function applyRestoredIntakeAutosave(candidate: IntakeAutosaveCandidate) {
+  const ownsRestore = recordFormStateRuntime.captureOnchangeSurface();
+  if (!ownsRestore()) return;
   const target = {
     formData,
     relationOptions: relationOptions.value,
@@ -1843,12 +1846,11 @@ async function applyRestoredIntakeAutosave(candidate: IntakeAutosaveCandidate) {
       target,
     });
     markFieldChanged(policyField.name);
-    changedFieldSet.add(policyField.name);
-    dirtyFieldSet.add(policyField.name);
   }
   await hydrateSelectedRelationOptions();
+  if (!ownsRestore()) return;
   await runOnchangeRoundtrip();
-  nativeLayoutVisibilityRevision.value += 1;
+  if (ownsRestore()) nativeLayoutVisibilityRevision.value += 1;
 }
 
 const intakeAutosaveRuntime = useIntakeAutosaveRuntime({
@@ -2140,8 +2142,13 @@ function canonicalFieldWritable(name: string): boolean | undefined {
   // collection remains explicit and backend ACL/model rules stay authoritative.
   return matches.some((field) => !field.readonly && !field.disabled);
 }
+const onchangeSurfaceIdentity = () => isComponentActive.value && !routeContextNavigationPending.value
+  && Boolean(v2ContractStore.value) && isFormPageRouteOwner(route.name)
+  && formRouteInstanceOwnsRoute(instanceRouteIdentity.value, formRouteOwnerIdentity())
+  ? formActionSurfaceIdentity() : null;
 recordFormStateRuntime = useRecordFormState({
   resolveOnchangeViewId,
+  onchangeSurfaceIdentity,
   pendingInlineCreateFields,
   formFields: canonicalFormFields, model, recordId, formData, originalValues, relationKeywords,
   invalidatedRelationKeywords, clearedDynamicRelationFields, relationOptions,
@@ -2166,6 +2173,12 @@ const {
   resolvePendingMany2manyTagCreates, setBooleanField, setMany2oneField, setRelationIds,
   setRelationMultiField, setSelectionField, setTechnicalCompanionTextField, setTextField,
 } = recordFormStateRuntime;
+watch(onchangeSurfaceIdentity, recordFormStateRuntime.adoptOnchangeSurface, { immediate: true, flush: 'sync' });
+const releaseOnchangeContext = onContextEpochChange(recordFormStateRuntime.resetOnchange);
+onScopeDispose(() => {
+  releaseOnchangeContext();
+  recordFormStateRuntime.adoptOnchangeSurface(null);
+});
 const {
   resolveNavigationUrl, viewOrchestrationHudSummary, hudEntries, loadContract,
   loadRecord, applyRecordWriteProjection, markRecordWriteUnavailable, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
@@ -2193,8 +2206,7 @@ const {
   loadNativeChatterTimeline, menuId,
   model, nativeAttachments,
   nativeChatterActions, nativeChatterAutoLoadKey, nativeLayoutVisibilityRevision,
-  onchangeLinePatches, onchangeModifiersPatch, getOnchangeTimer: () => onchangeTimer,
-  setOnchangeTimer: (timer: ReturnType<typeof setTimeout> | null) => { onchangeTimer = timer; }, onchangeWarnings, originalValues,
+  resetOnchange: recordFormStateRuntime.resetOnchange, onchangeWarnings, onchangeLinePatches, originalValues,
   pickContractNavQuery, defaultContractFormRecord, readContractFormRecord, recordId,
   recordIdDisplay, recordMissing, recordReadRevision, recordVersionPolicy,
   recordWriteBaseline, relationKeywords, relationOptions,
@@ -2266,6 +2278,7 @@ const {
   nativeRequiredEditableFieldNames,
   validateAdoptedFormSections: () => standardFormComposition.validateAdoptedFields(),
   validateBeforeSaveRecord, validationErrors, validationFieldErrors,
+  hasPendingOnchange: recordFormStateRuntime.hasPendingOnchange, runOnchangeRoundtrip,
   writeContractFormRecord,
 });
 async function saveRecord(...args: Parameters<typeof saveRecordRuntime>) {

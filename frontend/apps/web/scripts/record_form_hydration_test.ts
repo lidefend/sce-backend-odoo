@@ -69,7 +69,7 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
     model: ref('x.document'), recordId: ref(7), formData, relationKeywords: {}, relationOptions: ref({}),
     clearOne2manyRows: noOp, onchangeModifiersPatch: ref({}), onchangeWarnings: ref([]), onchangeLinePatches: ref([]),
     changedFieldSet: new Set(), dirtyFieldSet: new Set(), resetPendingInlineRelationCreates: noOp,
-    getOnchangeTimer: () => null, renderProfile: ref('edit'),
+    resetOnchange: noOp, renderProfile: ref('edit'),
     v2ContractStore: ref({ snapshot: {
       pageInfo: { model: 'x.document' },
       statusContract: { globalStatus: { effectiveRenderProfile: profile } },

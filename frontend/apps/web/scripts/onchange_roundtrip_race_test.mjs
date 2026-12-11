@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { setImmediate } from 'node:timers';
 import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
@@ -216,6 +217,164 @@ function check(label) { checks += 1; console.log(`  ok ${label}`); }
   assert.equal(context.formData.x, 'computed-by-server', 'a current roundtrip must still apply');
   assert.equal(context.onchangeWarnings.value[0]?.message, 'notice');
   check('a current roundtrip still applies');
+}
+
+// Another Scene can own the same record without owning the old draft's result.
+{
+  const requests = [];
+  const { load } = createModuleLoader(
+    (params) => new Promise((resolve, reject) => requests.push({ params, resolve, reject })),
+    { createContractFormRecord: async () => ({}), writeContractFormRecord: async () => ({}) },
+  );
+  const { useRecordFormState } = load(path.join(FORM_DIR, 'useRecordFormState'));
+  const context = makeContext(requests);
+  let scene = 'entry.first';
+  context.onchangeSurfaceIdentity = () => scene;
+  const form = useRecordFormState(context);
+  form.setTextField('a', 'same-record');
+  const first = await waitForRequest(requests, 0);
+  scene = 'entry.second';
+  first.resolve({
+    patch: { x: 'former-scene' },
+    modifiers_patch: { y: { readonly: true } },
+    line_patches: [{ field: 'lines', row_id: 3, patch: { qty: 1 } }],
+    warnings: [{ message: 'former-scene warning' }],
+  });
+  await settle();
+  assert.equal(context.formData.x, undefined);
+  assert.deepEqual(context.onchangeModifiersPatch.value, {});
+  assert.deepEqual(context.onchangeLinePatches.value, []);
+  assert.deepEqual(context.onchangeWarnings.value, []);
+  check('same record on a different Scene rejects the entire previous response');
+}
+
+function roundtripFixture() {
+  const requests = [];
+  const { load } = createModuleLoader(
+    (params) => new Promise((resolve, reject) => requests.push({ params, resolve, reject })),
+    { createContractFormRecord: async () => ({}), writeContractFormRecord: async () => ({}) },
+  );
+  const { useRecordFormState } = load(path.join(FORM_DIR, 'useRecordFormState'));
+  const { beginContextTransition } = load(path.join(FORM_DIR, '../../app/contextEpoch'));
+  const context = makeContext(requests);
+  return { requests, context, form: useRecordFormState(context), beginContextTransition };
+}
+
+{
+  const { requests, context, form } = roundtripFixture();
+  form.setTextField('a', 'first trigger');
+  const first = await waitForRequest(requests, 0);
+  const joined = form.runOnchangeRoundtrip();
+  assert.equal(requests.length, 1, 'the same draft must join an already-issued request');
+  form.setTextField('y', 'second trigger');
+  const latest = form.runOnchangeRoundtrip();
+  const second = await waitForRequest(requests, 1);
+  assert.deepEqual(second.params.changed_fields, ['a', 'y']);
+  second.resolve({ patch: { x: 'both triggers' } });
+  assert.equal(await latest, true);
+  first.reject(new Error('late failure'));
+  assert.equal(await joined, false);
+  assert.equal(context.formData.x, 'both triggers');
+  assert.deepEqual(context.validationErrors.value, []);
+  assert.equal(form.hasPendingOnchange(), false);
+  assert.equal(context.getOnchangeTimer(), null);
+  check('flush joins identical work and sends unresolved trigger fields with a newer draft');
+}
+
+{
+  const { requests, context, form, beginContextTransition } = roundtripFixture();
+  form.setTextField('a', 'first company');
+  const pending = form.runOnchangeRoundtrip();
+  const request = await waitForRequest(requests, 0);
+  beginContextTransition();
+  request.reject(new Error('former-company failure'));
+  assert.equal(await pending, false);
+  assert.deepEqual(context.validationErrors.value, []);
+  check('an epoch change hides old error feedback even on the same record');
+}
+
+{
+  const { requests, context, form } = roundtripFixture();
+  form.setTextField('a', 'caller before reload');
+  const pending = form.runOnchangeRoundtrip();
+  const request = await waitForRequest(requests, 0);
+  form.resetOnchange();
+  request.resolve({ patch: { x: 'before reload' }, warnings: [{ message: 'obsolete' }] });
+  assert.equal(await pending, false);
+  assert.equal(form.hasPendingOnchange(), false);
+  assert.equal(context.formData.x, undefined);
+  assert.deepEqual(context.onchangeWarnings.value, []);
+  check('same-record authoritative reload invalidates previous work and clears the queue');
+}
+
+{
+  const { requests, context, form } = roundtripFixture();
+  let surface = 'entry.retained';
+  context.onchangeSurfaceIdentity = () => surface;
+  form.adoptOnchangeSurface(surface);
+  form.setTextField('a', 'retained draft');
+  const old = form.runOnchangeRoundtrip();
+  const first = await waitForRequest(requests, 0);
+  surface = null;
+  form.adoptOnchangeSurface(surface);
+  first.resolve({ patch: { x: 'while inactive' } });
+  assert.equal(await old, false);
+  assert.equal(context.formData.x, undefined);
+  surface = 'entry.retained';
+  form.adoptOnchangeSurface(surface);
+  const second = await waitForRequest(requests, 1);
+  assert.deepEqual(second.params.changed_fields, ['a']);
+  const current = form.runOnchangeRoundtrip();
+  second.resolve({ patch: { x: 'after return' } });
+  assert.equal(await current, true);
+  assert.equal(context.formData.x, 'after return');
+  check('reactivating a retained form reissues its unresolved draft without applying the old response');
+}
+
+{
+  const { requests, context, form } = roundtripFixture();
+  context.originalValues.value = { a: 'baseline' };
+  context.formData.a = 'baseline';
+  form.setTextField('a', 'change');
+  const pending = form.runOnchangeRoundtrip();
+  const first = await waitForRequest(requests, 0);
+  first.resolve({ patch: { x: 'derived from change' } });
+  assert.equal(await pending, true);
+  form.setTextField('a', 'baseline');
+  const settling = form.runOnchangeRoundtrip();
+  const second = await waitForRequest(requests, 1);
+  assert.deepEqual(second.params.changed_fields, ['a']);
+  assert.equal(second.params.values.a, 'baseline');
+  assert.equal(context.dirtyFieldSet.has('a'), false);
+  second.resolve({ patch: { x: 'derived from baseline' } });
+  assert.equal(await settling, true);
+  assert.equal(context.formData.x, 'derived from baseline');
+  check('restoring a settled source value recomputes its dependents without dirtying the source');
+}
+
+{
+  const { requests, context, form } = roundtripFixture();
+  context.contractV2ActionRules.value = context.contractV2ActionRules.value.filter(rule => rule.source_widget_id !== 'field.y');
+  form.setTextField('a', 'trigger');
+  const pending = form.runOnchangeRoundtrip();
+  const first = await waitForRequest(requests, 0);
+  form.setTextField('y', 'non-trigger draft change');
+  first.resolve({
+    patch: { x: 'obsolete result' }, modifiers_patch: { x: { readonly: true } },
+    line_patches: [{ field: 'lines', row_id: 7, patch: { qty: 3 } }], warnings: [{ message: 'obsolete' }],
+  });
+  assert.equal(await pending, false);
+  assert.equal(context.formData.x, undefined);
+  assert.deepEqual(context.onchangeModifiersPatch.value, {});
+  assert.deepEqual(context.onchangeLinePatches.value, []);
+  assert.deepEqual(context.onchangeWarnings.value, []);
+  const next = await waitForRequest(requests, 1);
+  assert.deepEqual(next.params.changed_fields, ['a']);
+  assert.equal(next.params.values.y, 'non-trigger draft change');
+  next.resolve({ patch: { x: 'current result' } });
+  await settle();
+  assert.equal(context.formData.x, 'current result');
+  check('non-trigger input supersedes every output of an earlier draft and retains its legitimate trigger');
 }
 
 console.log(`[onchange_roundtrip_race] PASS checks=${checks}`);

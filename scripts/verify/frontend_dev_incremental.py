@@ -2320,7 +2320,11 @@ RULES = (
     )),
     Rule((
         "frontend/apps/web/scripts/onchange_roundtrip_race_test.mjs",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/onchangeRoundtripIdentity.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+        "scripts/verify/onchange_roundtrip_guard.py",
     ), ("verify.frontend.onchange_roundtrip.guard",)),
     Rule((
         "frontend/apps/web/src/pages/ContractFormPage.vue",

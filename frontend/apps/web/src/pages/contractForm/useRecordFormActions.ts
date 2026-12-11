@@ -125,6 +125,8 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     nativeRequiredEditableFieldNames,
     validateAdoptedFormSections,
     validateBeforeSaveRecord,
+    hasPendingOnchange,
+    runOnchangeRoundtrip,
     validationErrors,
     validationFieldErrors,
     writeContractFormRecord,
@@ -464,6 +466,23 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     validationFieldErrors.value = {};
     if (!requireCurrentSaveBaseline()) return false;
     formConflict.value = false;
+    const ownsSave = () => canSave.value && saveOperationOwnsSurface(operation);
+    function reportUnsettledOnchange() {
+      if (!ownsSave()) return;
+      submissionFeedback.value = {
+        kind: 'warn',
+        message: validationErrors.value[0] || '字段联动尚未结算，请核对当前表单后重新保存。',
+      };
+    }
+    async function settlePendingOnchange() {
+      const settled = await runOnchangeRoundtrip();
+      if (!settled || hasPendingOnchange()) {
+        reportUnsettledOnchange();
+        return false;
+      }
+      return ownsSave();
+    }
+    if (hasPendingOnchange?.() && !await settlePendingOnchange()) return false;
     const appliedRefreshPolicy = refreshPolicy ?? contractSaveAction.value?.refreshPolicy;
     let versionPolicy: RecordWritePolicy | null = null;
     let versionedBaseline: RecordWriteBaseline | null = null;
@@ -486,46 +505,60 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
       submissionFeedback.value = { kind: 'error', message: error.message };
       return false;
     }
-    // The draft as it stands before the official engine looks at it. If it
-    // changes while the engine is deciding, the value about to be written was
-    // never validated: keep the draft, stop this save, and let the user save
-    // again. Nothing here retries or writes the newer draft on the older answer.
-    const validatedDraftSnapshot = canonicalizeSubmissionValues(collectWritableValues());
-    const adoptedValidation = await runAdoptedFormValidation();
-    if (adoptedValidation.superseded) return false;
-    if (!adoptedValidation.ok) return false;
-    if (!canSave.value || !saveOperationOwnsSurface(operation)) return false;
-    if (canonicalizeSubmissionValues(collectWritableValues()) !== validatedDraftSnapshot) {
-      submissionFeedback.value = { kind: 'warn', message: '表单内容已变化，请重新保存。' };
+    let relationsPrepared = false;
+    async function validateDraft(resolveRelations: boolean) {
+      // Recheck the same snapshot after the official engine has had a chance
+      // to validate it. Only an explicitly prepared relation may change it later.
+      const validatedDraft = canonicalizeSubmissionValues(collectWritableValues());
+      const adoptedValidation = await runAdoptedFormValidation();
+      if (adoptedValidation.superseded || !adoptedValidation.ok || !ownsSave()) return null;
+      if (canonicalizeSubmissionValues(collectWritableValues()) !== validatedDraft) {
+        submissionFeedback.value = { kind: 'warn', message: '表单内容已变化，请重新保存。' };
+        return null;
+      }
+      return validateBeforeSaveRecord({
+        excludedRequiredFieldNames: adoptedValidation.coveredFieldNames,
+        collectSceneValidationPrecheckErrors,
+        collectWritableValues,
+        formData,
+        isWritableFieldVisible,
+        layoutNodes: layoutNodes.value,
+        layoutFieldLabels: () =>
+          (layoutNodes.value as LayoutNode[]).reduce<Record<string, string>>((acc, node) => {
+            if (node.kind === 'field') acc[node.name] = node.label || node.name;
+            return acc;
+          }, {}),
+        normalizeFieldValue,
+        one2manyFieldErrors: one2manyValidation.value.cellErrors,
+        one2manyIssues: one2manyValidation.value.issues,
+        model: operation.model,
+        recordId: operation.recordId,
+        saveLabel: declaredSaveLabel(),
+        resolvePendingInlineRelationCreates: async () => {
+          if (!ownsSave()) return ['保存上下文已变化'];
+          return resolveRelations ? resolvePendingInlineRelationCreates() : [];
+        },
+        resolvePendingMany2manyTagCreates: async () => {
+          if (!ownsSave()) return ['保存上下文已变化'];
+          if (!resolveRelations) return [];
+          const issues = await resolvePendingMany2manyTagCreates();
+          relationsPrepared = issues.length === 0;
+          return issues;
+        },
+      });
+    }
+
+    let validation = await validateDraft(true);
+    if (!validation || !ownsSave()) return false;
+    if (relationsPrepared && hasPendingOnchange?.()) {
+      if (!await settlePendingOnchange()) return false;
+      validation = await validateDraft(false);
+      if (!validation || !ownsSave()) return false;
+    }
+    if (hasPendingOnchange?.() && validation.ok) {
+      reportUnsettledOnchange();
       return false;
     }
-    const validation = await validateBeforeSaveRecord({
-      excludedRequiredFieldNames: adoptedValidation.coveredFieldNames,
-      collectSceneValidationPrecheckErrors: (fieldLabels) =>
-        collectSceneValidationPrecheckErrors(fieldLabels),
-      collectWritableValues: () => collectWritableValues(),
-      formData,
-      isWritableFieldVisible: (name) => isWritableFieldVisible(name),
-      layoutNodes: layoutNodes.value,
-      layoutFieldLabels: () =>
-        (layoutNodes.value as LayoutNode[]).reduce<Record<string, string>>((acc, node) => {
-          if (node.kind === 'field') acc[node.name] = node.label || node.name;
-          return acc;
-        }, {}),
-      normalizeFieldValue: (name, value) => normalizeFieldValue(name, value),
-      one2manyFieldErrors: one2manyValidation.value.cellErrors,
-      one2manyIssues: one2manyValidation.value.issues,
-      model: operation.model,
-      recordId: operation.recordId,
-      saveLabel: declaredSaveLabel(),
-      resolvePendingInlineRelationCreates: () => canSave.value && saveOperationOwnsSurface(operation)
-        ? resolvePendingInlineRelationCreates() : Promise.resolve(['保存上下文已变化']),
-      resolvePendingMany2manyTagCreates: () => canSave.value && saveOperationOwnsSurface(operation)
-        ? resolvePendingMany2manyTagCreates() : Promise.resolve(['保存上下文已变化']),
-    });
-    // The precheck awaited the network for relation creates too, so the same
-    // ownership and same-draft rules hold before anything is written.
-    if (!canSave.value || !saveOperationOwnsSurface(operation)) return false;
     showOne2manyErrors.value = Boolean(validation.showOne2manyErrors);
     if (!validation.ok || !validation.editableMap) {
       validationErrors.value = validation.validationErrors || [];

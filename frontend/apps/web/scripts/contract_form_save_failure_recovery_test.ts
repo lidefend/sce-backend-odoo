@@ -73,6 +73,9 @@ function buildHarness(options: {
   readMissing?: boolean;
   revokeOnReload?: boolean;
   one2many?: boolean;
+  onchange?: { pending: () => boolean; settle: () => Promise<boolean> };
+  onInlineRelationsPrepared?: () => void;
+  onScenePrecheck?: () => void;
 }): Harness {
   const calls: Harness['calls'] = {
     writes: [], creates: [], reloads: 0, sessionRefreshes: 0, relationCreatePrechecks: 0, created: [], clearedIntakes: [], redirects: [],
@@ -110,7 +113,12 @@ function buildHarness(options: {
     clearIntakeAutosave: (captured: { key: string; policyVersion: number; scope: string; draftToken: string } | null) => {
       calls.clearedIntakes.push(captured);
     },
-    collectSceneValidationPrecheckErrors: () => [] as string[],
+    collectSceneValidationPrecheckErrors: () => {
+      options.onScenePrecheck?.();
+      return [] as string[];
+    },
+    hasPendingOnchange: options.onchange?.pending,
+    runOnchangeRoundtrip: options.onchange?.settle,
     // Mirrors the real runtime: a relation draft is handed to the write payload
     // as an Odoo command list, not as a bare id array.
     collectWritableValues: () => ({
@@ -181,6 +189,7 @@ function buildHarness(options: {
     },
     resolvePendingInlineRelationCreates: async () => {
       calls.relationCreatePrechecks += 1;
+      options.onInlineRelationsPrepared?.();
       return [] as string[];
     },
     resolvePendingMany2manyTagCreates: async () => [] as string[],
@@ -237,6 +246,76 @@ function buildHarness(options: {
     succeedCreate: (id = 900) => { createBehavior = async () => ({ id }); },
   };
 }
+
+{
+  const formData = { title: 'Typed before derivation', links: [] };
+  const started = Promise.withResolvers<void>();
+  const settled = Promise.withResolvers<void>();
+  let pending = true;
+  const harness = buildHarness({
+    recordId: 18, formData, originalValues: { title: 'Original', links: [] }, dirty: ['title'],
+    onchange: {
+      pending: () => pending,
+      settle: async () => {
+        started.resolve();
+        await settled.promise;
+        formData.title = 'Settled by onchange';
+        pending = false;
+        return true;
+      },
+    },
+  });
+  const saving = harness.actions.saveRecord();
+  await started.promise;
+  assert.deepEqual(harness.calls.writes, []);
+  assert.equal(harness.calls.relationCreatePrechecks, 0);
+  settled.resolve();
+  assert.equal(await saving, true);
+  assert.equal(harness.calls.writes[0]?.vals.title, 'Settled by onchange');
+}
+
+{
+  const formData = { title: 'Preserve this draft', links: [] };
+  const harness = buildHarness({
+    recordId: 18, formData, originalValues: { title: 'Original', links: [] }, dirty: ['title'],
+    onchange: { pending: () => true, settle: async () => false },
+  });
+  assert.equal(await harness.actions.saveRecord(), false);
+  assert.equal(harness.calls.relationCreatePrechecks, 0);
+  assert.deepEqual(harness.calls.writes, []);
+  assert.equal(formData.title, 'Preserve this draft');
+  assert.match(harness.refs.submissionFeedback.value?.message ?? '', /字段联动尚未结算/);
+}
+
+{
+  const formData = { title: 'Before relation resolution', links: [] as number[] };
+  const prechecks: string[] = [];
+  let pending = false;
+  let settled = 0;
+  const harness = buildHarness({
+    recordId: 18, formData, originalValues: { title: 'Original', links: [] }, dirty: ['title', 'links'],
+    onInlineRelationsPrepared: () => {
+      formData.links = [71];
+      pending = true;
+    },
+    onScenePrecheck: () => prechecks.push(formData.title),
+    onchange: {
+      pending: () => pending,
+      settle: async () => {
+        settled += 1;
+        formData.title = 'Derived from the resolved relation';
+        pending = false;
+        return true;
+      },
+    },
+  });
+  assert.equal(await harness.actions.saveRecord(), true);
+  assert.equal(settled, 1);
+  assert.equal(harness.calls.relationCreatePrechecks, 1, 'a fresh validation cannot replay relation creation');
+  assert.deepEqual(prechecks, ['Before relation resolution', 'Derived from the resolved relation']);
+  assert.equal(harness.calls.writes[0]?.vals.title, 'Derived from the resolved relation');
+}
+console.log('[record-save-onchange] PASS checks=3');
 
 const SCOPED_VERSION = `row:${'a'.repeat(64)}`;
 const ACCEPTED_VERSION = `row:${'b'.repeat(64)}`;

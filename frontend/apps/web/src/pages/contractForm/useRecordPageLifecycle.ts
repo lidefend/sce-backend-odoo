@@ -66,9 +66,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     nativeChatterAutoLoadKey,
     nativeLayoutVisibilityRevision,
     onchangeLinePatches,
-    onchangeModifiersPatch,
-    getOnchangeTimer,
-    setOnchangeTimer,
     onchangeWarnings,
     originalValues,
     readScenePageContract,
@@ -312,17 +309,9 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     relationOptions.value = {};
     clearOne2manyRows();
     if (feedbackDependencyPresence) feedbackDependencyPresence.value = new Set();
-    onchangeModifiersPatch.value = {};
-    onchangeWarnings.value = [];
-    onchangeLinePatches.value = [];
-    changedFieldSet.clear();
+    dependencies.resetOnchange();
     dirtyFieldSet.clear();
     dependencies.resetPendingInlineRelationCreates();
-    const pendingOnchangeTimer = getOnchangeTimer();
-    if (pendingOnchangeTimer) {
-      clearTimeout(pendingOnchangeTimer);
-      setOnchangeTimer(null);
-    }
   }
 
   function formHydrationTarget(): FormRecordHydrationTarget {

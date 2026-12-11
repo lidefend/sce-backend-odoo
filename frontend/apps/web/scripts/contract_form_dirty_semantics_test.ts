@@ -331,6 +331,7 @@ for (const change of ['record', 'draft', 'sequence']) {
   if (change === 'record') h.context.recordId.value = Number(previousId || 0) + 1;
   if (change === 'draft') h.context.formData.name = 'Newer unsent draft';
   if (change === 'sequence') {
+    h.context.formData.name = 'A newer dispatched draft';
     h.context.requestOnchange = async () => ({ patch: {} });
     h.changedFieldSet.add('name');
     await h.api.runOnchangeRoundtrip();
