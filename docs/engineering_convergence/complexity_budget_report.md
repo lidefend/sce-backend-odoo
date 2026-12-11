@@ -94,11 +94,11 @@ Generated from repository source files. This report is informational during the 
 | 1596 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
+| 1565 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 1556 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1544 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1543 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
-| 1532 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 1525 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1518 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |

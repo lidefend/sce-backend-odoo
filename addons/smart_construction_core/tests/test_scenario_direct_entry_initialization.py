@@ -327,6 +327,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_authorized_related_field_projections()
         self._assert_payment_funding_advisory_projection()
         self._assert_form_onchange_authorization()
+        self._assert_account_chart_acceptance_identity()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
@@ -340,6 +341,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'authorized_related_field_projections': 'matched',
             'payment_funding_advisory_projection': 'matched',
             'form_onchange_authorization': 'matched',
+            'account_chart_acceptance_identity': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -413,6 +415,37 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'not_projected': 'readable_field_missing_from_projection',
             },
         })
+
+    def _assert_account_chart_acceptance_identity(self):
+        menu_key = 'smart_construction_core.menu_sc_account_chart_foundation'
+        action_key = 'smart_construction_core.action_sc_account_chart_foundation'
+        menu = self.env.ref(menu_key)
+        action = self.env.ref(action_key)
+        self.assertEqual(menu.action, action)
+        self.assertEqual(action.res_model, 'account.account')
+
+        center = self.env.ref('smart_construction_core.menu_sc_accounting_center')
+        root = self.env.ref('smart_construction_core.menu_sc_root')
+        capability = self.env.ref('smart_construction_core.group_sc_cap_accounting_read')
+        self.assertEqual(menu.parent_id, center)
+        self.assertEqual(center.parent_id, root)
+        self.assertEqual(menu.groups_id, capability)
+        self.assertEqual(center.groups_id, capability)
+        self.assertEqual(action.groups_id, capability)
+
+        scene_key = 'entry.' + menu_key
+        result = UiContractV2Handler(self.env).handle({
+            'op': 'action_open', 'model': action.res_model, 'action_id': action.id,
+            'menu_id': menu.id, 'scene_key': scene_key,
+            'view_type': 'tree', 'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        self.assertTrue(result.ok, result.error)
+        scene = result.data['sceneEnvelope']
+        target = scene['nativeTarget']
+        self.assertEqual(scene['identity']['key'], scene_key)
+        self.assertEqual((target['model'], target['menuId'], target['actionId']), (action.res_model, menu.id, action.id))
 
     def _assert_form_onchange_authorization(self):
         from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
