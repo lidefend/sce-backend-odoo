@@ -45,11 +45,11 @@ export function createRecordFieldActions(options: {
   refresh: (policy: ProjectionRefreshPolicy | undefined, ownsOperation: () => boolean) => Promise<void>;
 }) {
   let pendingPrompt: { dismiss?: () => void } | undefined;
-  async function withPrompt<T>(prompt: () => Promise<T>, dismiss?: () => void): Promise<T> {
+  async function withPrompt<T>(openDialog: () => Promise<T>, dismiss?: () => void): Promise<T> {
     const promptOwner = { dismiss };
     pendingPrompt = promptOwner;
     try {
-      return await prompt();
+      return await openDialog();
     } finally {
       if (pendingPrompt === promptOwner) pendingPrompt = undefined;
     }

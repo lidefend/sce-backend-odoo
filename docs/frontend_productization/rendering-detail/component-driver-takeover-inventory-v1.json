@@ -1498,17 +1498,8 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "22260e8e19ff8256f71b49ff614694b027138a1b0798470626c32b1645385a64",
-  "rawBehaviorSurfaces": [
-    {
-      "assessment": "unassessed",
-      "productLayer": "P0-P2/P4",
-      "rawBehaviorTags": [
-        "window.prompt"
-      ],
-      "source": "frontend/apps/web/src/app/contract/recordFieldActions.ts"
-    }
-  ],
+  "inputDigest": "78ab348bbd52140a2b4f1590ccf4fadfb9f073e63c1ade60a01b553040420409",
+  "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",
   "scopeExclusions": [
@@ -1528,7 +1519,7 @@
     "not_required": 38,
     "officialComponents": 71,
     "requiredDrivers": 33,
-    "unassessedRawBehaviorSurfaces": 1,
+    "unassessedRawBehaviorSurfaces": 0,
     "unassessedRequiredTakeovers": 0
   }
 }
