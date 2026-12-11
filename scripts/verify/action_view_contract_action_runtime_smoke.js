@@ -108,11 +108,16 @@ async function main() {
     module: hookModule, exports: hookModule.exports,
     require: (name) => {
       if (name.endsWith('contextEpoch')) return { beginBooleanActivity: (busy) => { busy.value = true; return () => { busy.value = false; }; } };
-      if (name.endsWith('actionFeedback')) return { firstActionFeedback: () => undefined };
+      if (name.endsWith('actionFeedback')) return { actionFeedbackFor: (response) => response?.runtimePatch?.actionFeedback?.[0] };
       if (name.endsWith('contractGap')) return { contractGapError: (_facts, message) => new Error(message) };
       throw new Error(`unexpected hook dependency ${name}`);
     },
   }, { filename: hookPath });
+  const projectionModule = { exports: {} };
+  const projectionPath = path.join(ROOT, 'frontend/apps/web/src/app/projectionRefreshRuntime.ts');
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(projectionPath, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText, { module: projectionModule, exports: projectionModule.exports }, { filename: projectionPath });
   const requests = [];
   const events = [];
   let generation = 0;
@@ -139,12 +144,7 @@ async function main() {
     buildRouteTarget: (value) => value, routerPush: async () => { events.push('navigation'); },
     load: async () => { events.push('scene'); await pendingScene(); },
     sessionLoadAppInit: async () => { events.push('shell'); },
-    executeProjectionRefresh: async ({ policy, refreshScene, refreshRoleSurface, refreshWorkbench, recordTrace }) => {
-      for (const target of policy.on_success) {
-        await { scene_projection: refreshScene, workbench_projection: refreshWorkbench, role_surface_projection: refreshRoleSurface }[target]();
-      }
-      recordTrace({ intent: 'local:projection_refresh', writeMode: policy.on_success.join(',') });
-    },
+    executeProjectionRefresh: projectionModule.exports.executeProjectionRefresh,
     recordIntentTrace: () => events.push('trace'),
   });
   const collectionAction = { key: 'confirm', model: 'x.model', methodName: 'action_confirm',
@@ -205,6 +205,12 @@ async function main() {
   assertState(events.join(',') === 'mutation:3' && !batchMessage.value && !batchBusy.value,
     'stale mutation failures cannot dispatch later records or publish feedback');
 
+  events.length = 0;
+  navigate = true;
+  pendingButton = async () => ({ runtimePatch: { actionFeedback: [{ status: 'denied', message: 'action denied' }] } });
+  await hook.runContractAction(collectionAction);
+  assertState(events.length === 0 && batchMessage.value === 'action denied',
+    'declared rejection cannot trigger navigation or refresh even from a successful transport envelope');
   console.log('[action_view_contract_action_runtime_smoke] PASS');
 }
 

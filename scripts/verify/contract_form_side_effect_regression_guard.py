@@ -205,20 +205,20 @@ def main() -> int:
         errors.append("useFormActionRuntime.ts must keep runAction transaction owner")
     else:
         for token in [
-            "if (!action.enabled) return;",
-            "if (!await params.confirmActionSafety(action) || (owner && !owner.owns())) return;",
+            "if (!action.enabled || params.busyKind.value) return;",
+            "if (!ownsOperation() || !await params.confirmActionSafety(action) || !ownsOperation()) return;",
             "const plan = buildFormActionExecutionPlan({",
             "if (plan.kind === 'scene_mutation')",
-            "if (actionParams === null) return;",
+            "if (actionParams === null || !ownsOperation() || params.busyKind.value) return;",
             "beginFormRuntimeBusy(params, 'runAction', 'action', actionIdentity);",
             "await params.executeSceneMutation({",
             "if (plan.recordId !== null",
-            "&& (!await params.ensureSavedBeforeRecordAction() || (owner && !owner.owns()))) return;",
+            "&& (!await params.ensureSavedBeforeRecordAction() || !ownsOperation())) return;",
             "const actionParams = await params.collectActionParams(action);",
             "const response = await executeRecordButton({",
             "action_params: Object.keys(actionParams).length ? actionParams : undefined,",
             "applyFormRuntimeStatusEvent(params, {",
-            "if (!owner || owner.owns()) endFormRuntimeBusy(params, 'runAction', actionIdentity);",
+            "releaseBusy();",
         ]:
             if token not in action_body:
                 errors.append(f"runAction missing behavior token: {token}")

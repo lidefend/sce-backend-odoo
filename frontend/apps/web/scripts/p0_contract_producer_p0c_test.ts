@@ -360,6 +360,7 @@ const runtime = useActionViewActionRuntime({
 });
 await runtime.runContractAction({
   key: 'action.submit',
+  contractActionId: 'action.submit',
   model: 'x.model',
   methodName: 'submit',
   selection: 'single',

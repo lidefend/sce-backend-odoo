@@ -2,7 +2,7 @@ import type { ActionFeedbackOwner } from './useNativeActionFeedback';
 import { decodeNativeActionNotification } from '../../app/contract/nativeActionNotification';
 import { contractGapError } from '../../app/contract/contractGap';
 import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
-import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
+import { isNavigationFailure, type RouteLocationNormalizedLoaded, type Router } from 'vue-router';
 import { pickContractNavQuery } from '../../app/navigationContext';
 import type { ContractAction } from './types';
 import {
@@ -76,14 +76,14 @@ export async function executeRecordFormReturn(params: {
 }
 
 export function useCreatedRecordNavigationRuntime(params: {
-  applyProjectionRefreshPolicy: (policy?: ContractAction['refreshPolicy']) => Promise<void>;
+  applyProjectionRefreshPolicy: (policy?: ContractAction['refreshPolicy'], ownsOperation?: () => boolean) => Promise<void>;
   currentQuery: () => Record<string, unknown>;
   sceneKey: () => string;
   isQuickIntakeMode: () => boolean;
   isStandardIntakeMode: () => boolean;
   modelName: () => string;
   resolveWorkspaceContextQuery: () => Record<string, unknown>;
-  returnToIntakeList: (createdId: number | string, navigate?: (target: Parameters<Router['replace']>[0]) => Promise<unknown>) => Promise<boolean>;
+  returnToIntakeList: (createdId: number | string, navigate?: (target: Parameters<Router['replace']>[0]) => Promise<boolean>) => Promise<boolean>;
   navigateNotificationTarget?: (target: Parameters<Router['replace']>[0], result: unknown, owner: ActionFeedbackOwner) => Promise<boolean>;
   router: Router;
 }) {
@@ -92,11 +92,13 @@ export function useCreatedRecordNavigationRuntime(params: {
     createdLabel?: string;
     refreshPolicy?: ContractAction['refreshPolicy'];
     recovery?: 'upload' | 'submit';
+    ownsOperation?: () => boolean;
     feedback?: { result: unknown; owner: ActionFeedbackOwner };
   }) {
+    const ownsOperation = () => options.ownsOperation?.() !== false && options.feedback?.owner.owns() !== false;
+    if (!ownsOperation()) return false;
     const currentQuery = params.currentQuery();
     const feedback = options.feedback && decodeNativeActionNotification(options.feedback.result) ? options.feedback : undefined;
-    if (feedback && !feedback.owner.owns()) return false;
     const navigate = feedback && params.navigateNotificationTarget
       ? (target: Parameters<Router['replace']>[0]) => params.navigateNotificationTarget!(target, feedback.result, feedback.owner)
       : undefined;
@@ -108,9 +110,9 @@ export function useCreatedRecordNavigationRuntime(params: {
     });
     if (!options.recovery && relationDialogMessage && window.parent !== window) {
       await params.applyProjectionRefreshPolicy(
-        options.refreshPolicy || { on_success: ['record', 'collection'] },
+        options.refreshPolicy || { on_success: ['record', 'collection'] }, ownsOperation,
       );
-      if (feedback && !feedback.owner.owns()) return false;
+      if (!ownsOperation()) return false;
       if (feedback) relationDialogMessage.notification = decodeNativeActionNotification(feedback.result)!;
       window.parent.postMessage(relationDialogMessage, window.location.origin);
       return true;
@@ -127,19 +129,20 @@ export function useCreatedRecordNavigationRuntime(params: {
         })
       : null;
     if (!options.recovery && (params.isQuickIntakeMode() || params.isStandardIntakeMode())) {
-      await params.applyProjectionRefreshPolicy(options.refreshPolicy || { on_success: ['scene_projection', 'workbench_projection'] });
-      if (feedback && !feedback.owner.owns()) return false;
+      await params.applyProjectionRefreshPolicy(options.refreshPolicy || { on_success: ['scene_projection', 'workbench_projection'] }, ownsOperation);
+      if (!ownsOperation()) return false;
       if (await params.returnToIntakeList(options.createdId, navigate)) return true;
+      if (!ownsOperation()) return false;
       if (resolvedNextTarget) {
-        await (navigate || params.router.replace.bind(params.router))({
+        const target = {
           ...resolvedNextTarget,
           query: {
             ...resolvedNextTarget.query,
             record_id: String(options.createdId),
             ...params.resolveWorkspaceContextQuery(),
           },
-        });
-        return true;
+        };
+        return navigate ? await navigate(target) : !isNavigationFailure(await params.router.replace(target));
       }
     }
     if (!sceneKey) {
@@ -155,8 +158,7 @@ export function useCreatedRecordNavigationRuntime(params: {
       ...(options.recovery ? { create_recovery: options.recovery } : {}),
     }) as never);
     if (navigate) return await navigate(createdRoute);
-    await params.router.replace(createdRoute);
-    return true;
+    return !isNavigationFailure(await params.router.replace(createdRoute));
   }
 
   return {

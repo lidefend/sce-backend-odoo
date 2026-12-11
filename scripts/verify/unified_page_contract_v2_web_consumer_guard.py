@@ -96,7 +96,7 @@ def main() -> int:
     require_tokens(errors, action_presentation_source, "web v2 action presentation", (
         "normalizeV2ActionRows",
         "resolveContractV2ActionRules(store)",
-        "resolveV2RefreshPolicy(action.refreshMode)",
+        "projectionRefreshPolicyForMode(action.refreshMode)",
         "unified_page_contract_v2_action_id",
         "unified_page_contract_v2_source_widget_id",
         "unified_page_contract_v2_refresh_mode",

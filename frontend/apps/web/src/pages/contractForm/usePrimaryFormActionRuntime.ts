@@ -2,19 +2,19 @@ import type { ActionResponseNavigationResult } from './useActionResponseNavigati
 import type { ActionFeedbackOwner } from './useNativeActionFeedback';
 import { relationActionOrigin, workItemActionOrigin } from './relationActionOrigin';
 import { nextTick, type Ref } from 'vue';
+import { actionFeedbackFor } from '../../app/contract/actionFeedback';
 import { executeButton } from '../../api/executeButton';
 import { sanitizeUiErrorMessage } from './fieldUtils';
 import {
   applyFormRuntimeStatusEvent,
   beginFormRuntimeBusy,
-  endFormRuntimeBusy,
 } from './runtimeStateApplier';
 import type { BusyKind, ContractAction, SubmissionFeedback, UiStatus } from './types';
 
 export function usePrimaryFormActionRuntime(params: {
   beginActionFeedback?: () => ActionFeedbackOwner;
   actionId: () => number;
-  applyProjectionRefreshPolicy: (policy?: ContractAction['refreshPolicy']) => Promise<void>;
+  applyProjectionRefreshPolicy: (policy?: ContractAction['refreshPolicy'], ownsOperation?: () => boolean) => Promise<void>;
   busyKind: Ref<BusyKind>;
   busyActionIdentity?: Ref<string>;
   confirmActionSafety: (action: ContractAction) => Promise<boolean>;
@@ -41,12 +41,24 @@ export function usePrimaryFormActionRuntime(params: {
   validationErrors: Ref<string[]>;
   validateSubmissionRequirements?: (action: ContractAction) => boolean;
 }) {
-  async function executePrimarySubmitAction(action: ContractAction, resId: number, created = false) {
-    if (!action.enabled) return;
-    const owner = params.beginActionFeedback?.();
-    if (!await params.confirmActionSafety(action) || (owner && !owner.owns())) return;
+  async function executePrimarySubmitAction(
+    action: ContractAction,
+    resId: number,
+    created = false,
+    owner = params.beginActionFeedback?.(),
+  ) {
+    const ownsOperation = () => owner?.owns() !== false;
+    if (!action.enabled || params.busyKind.value || !ownsOperation()) return;
+    if (!await params.confirmActionSafety(action) || !ownsOperation() || params.busyKind.value) return;
     const actionIdentity = String(action.backendIdentity || action.key || '').trim();
-    beginFormRuntimeBusy(params, 'primaryAction', 'action', actionIdentity);
+    const releaseBusy = beginFormRuntimeBusy(params, 'primaryAction', 'action', actionIdentity);
+    const recoverCreatedSubmit = async () => {
+      if (created && params.navigateCreatedRecord && ownsOperation()) {
+        const navigated = await params.navigateCreatedRecord(resId, action.refreshPolicy, 'submit', owner ? { result: null, owner } : undefined);
+        if (navigated === true) params.completeCreatedActivity?.();
+      }
+    };
+    let committed = false;
     try {
       const response = await (params.executeButtonRequest || executeButton)({
         model: action.targetModel || params.modelName(),
@@ -70,25 +82,47 @@ export function usePrimaryFormActionRuntime(params: {
           work_item_origin: workItemActionOrigin(params.currentQuery?.() || {}),
         },
       });
-      if (owner && !owner.owns()) return;
+      if (!ownsOperation()) return;
+      const feedback = actionFeedbackFor(response, action.authorityActionId);
+      if (feedback && feedback.status !== 'success') {
+        params.submissionFeedback.value = { kind: 'error', message: feedback.message };
+        await recoverCreatedSubmit();
+        return;
+      }
+      committed = true;
       const result = response?.result;
       const navigation = await params.navigateActionResponseResult(result, owner);
       if (navigation === 'invalidated') return;
       if (navigation) {
-        await params.applyProjectionRefreshPolicy(action.refreshPolicy || { on_success: ['scene_projection'] });
         if (created) params.completeCreatedActivity?.();
         return;
       }
+      if (!ownsOperation()) return;
       if (created && params.navigateCreatedRecord) {
-        await params.navigateCreatedRecord(resId, action.refreshPolicy, undefined, owner ? { result, owner } : undefined);
-        params.completeCreatedActivity?.();
+        const navigated = await params.navigateCreatedRecord(resId, action.refreshPolicy, undefined, owner ? { result, owner } : undefined);
+        if (navigated === true) params.completeCreatedActivity?.();
         return;
       }
-      await params.applyProjectionRefreshPolicy(action.refreshPolicy || { on_success: ['scene_projection'] });
-      await params.reload();
+      if (action.refreshPolicy) {
+        await params.applyProjectionRefreshPolicy(action.refreshPolicy, ownsOperation);
+      } else {
+        await params.reload();
+      }
+      if (!ownsOperation()) return;
+      if (feedback?.message) params.submissionFeedback.value = { kind: 'success', message: feedback.message };
       await owner?.publish(result);
     } catch (err) {
-      if (owner && !owner.owns()) return;
+      if (!ownsOperation()) return;
+      if (committed) {
+        params.submissionFeedback.value = { kind: 'warn', message: '操作已完成，但页面未能更新，请重新加载查看。' };
+        return;
+      }
+      const feedback = actionFeedbackFor(err, action.authorityActionId);
+      if (feedback && feedback.status !== 'success') {
+        params.submissionFeedback.value = { kind: 'error', message: feedback.message };
+        await recoverCreatedSubmit();
+        return;
+      }
       const message = sanitizeUiErrorMessage(err instanceof Error ? err.message : err, '提交失败，请检查填写内容');
       params.validationErrors.value = [message];
       params.submissionFeedback.value = { kind: 'error', message: '提交失败，请检查填写内容' };
@@ -97,12 +131,9 @@ export function usePrimaryFormActionRuntime(params: {
         transaction: 'primaryAction',
         status: 'error',
       });
-      if (created && params.navigateCreatedRecord) {
-        await params.navigateCreatedRecord(resId, action.refreshPolicy, 'submit');
-        params.completeCreatedActivity?.();
-      }
+      await recoverCreatedSubmit();
     } finally {
-      if (!owner || owner.owns()) endFormRuntimeBusy(params, 'primaryAction', actionIdentity);
+      releaseBusy();
     }
   }
 
@@ -111,12 +142,12 @@ export function usePrimaryFormActionRuntime(params: {
     if (footerAction) {
       if (!footerAction.enabled) return;
       if (params.validateSubmissionRequirements?.(footerAction) === false) return;
-      const saved = await params.saveRecord(
-        footerAction.refreshPolicy,
-        { navigateAfterCreate: false },
-      );
+      const owner = params.beginActionFeedback?.();
+      if (owner?.owns() === false) return;
+      const saved = await params.saveRecord(undefined, { navigateAfterCreate: false });
       if (!saved) return;
       await nextTick();
+      if (owner?.owns() === false) return;
       const submittedRecordId = typeof saved === 'number' ? saved : params.recordId.value;
       if (!submittedRecordId) {
         applyFormRuntimeStatusEvent(params, {
@@ -127,7 +158,7 @@ export function usePrimaryFormActionRuntime(params: {
         });
         return;
       }
-      await executePrimarySubmitAction(footerAction, submittedRecordId, true);
+      await executePrimarySubmitAction(footerAction, submittedRecordId, true, owner);
       return;
     }
     const submitAction = params.primarySubmitAction();
@@ -137,11 +168,14 @@ export function usePrimaryFormActionRuntime(params: {
     }
     if (!submitAction.enabled) return;
     if (params.validateSubmissionRequirements?.(submitAction) === false) return;
+    const owner = params.beginActionFeedback?.();
+    if (owner?.owns() === false) return;
     let submittedRecordId = params.recordId.value;
     if (params.hasChanges()) {
-      const saved = await params.saveRecord(submitAction.refreshPolicy);
+      const saved = await params.saveRecord();
       if (!saved) return;
       await nextTick();
+      if (owner?.owns() === false) return;
       submittedRecordId = typeof saved === 'number' ? saved : params.recordId.value;
     }
     if (!submittedRecordId) {
@@ -153,7 +187,7 @@ export function usePrimaryFormActionRuntime(params: {
       });
       return;
     }
-    await executePrimarySubmitAction(submitAction, submittedRecordId);
+    await executePrimarySubmitAction(submitAction, submittedRecordId, false, owner);
   }
 
   return {

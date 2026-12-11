@@ -6,7 +6,8 @@ import {
   resolveContractV2SurfacePolicies,
 } from '../contracts/v2/store';
 import { resolveDeclaredSurfaceBudget } from '../runtime/actionViewSurfacePolicyBudget';
-import type { ContractV2NormalizedStore, ContractV2RefreshMode } from '../contracts/v2/types';
+import type { ContractV2NormalizedStore } from '../contracts/v2/types';
+import { projectionRefreshPolicyForMode } from '../projectionRefreshRuntime';
 import type { ProjectionRefreshPolicy } from '../sceneActionProtocol';
 import type { ActionPresentation } from './useActionViewActionGroupingRuntime';
 
@@ -63,13 +64,6 @@ type UseActionViewActionPresentationRuntimeOptions = {
   pageText: (key: string, fallback: string) => string;
 };
 
-function resolveV2RefreshPolicy(mode: ContractV2RefreshMode): ProjectionRefreshPolicy {
-  if (mode === 'none') return { on_success: [], mode, scope: 'page' };
-  const targets = ['scene_projection'];
-  if (mode === 'full') targets.push('workbench_projection');
-  return { on_success: targets, mode, scope: 'page' };
-}
-
 export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): Array<Record<string, unknown>> {
   const rows = resolveContractV2ActionRules(store);
   const normalized: Array<Record<string, unknown>> = [];
@@ -117,7 +111,7 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
             method: button.name || key,
             type: button.type || 'object',
           },
-      refresh_policy: resolveV2RefreshPolicy(action.refreshMode),
+      refresh_policy: projectionRefreshPolicyForMode(action.refreshMode),
       target_model: String(target.model || '').trim(),
       selection: declaredSelection || (action.executionScope === 'recordset' ? 'multi' : 'none'),
       execution_scope: action.executionScope,

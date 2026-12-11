@@ -394,6 +394,17 @@ assert.deepEqual(built.map((item) => item.key), [
   'root-body', 'row-action', 'normalized-root', 'root-header-url',
   'root-page-submit', 'second-primary', 'root-widget',
 ]);
+for (const [mode, targets] of [
+  ['none', []], ['partial', ['scene_projection']], ['full', ['scene_projection', 'workbench_projection']],
+] as const) {
+  const actions = buildContractFormActions({
+    contract: null, model: 'res.partner', recordId: 7, renderProfile: 'readonly',
+    sceneReadyActions: [], workflowActionRows: [], policyContext: {} as never,
+    v2ButtonStatus: explicitStatuses(...builtRules),
+    v2ActionRuleList: builtRules.map(row => ({ ...row, refreshMode: mode })),
+  });
+  assert.deepEqual(actions.find(row => row.key === 'root-body')?.refreshPolicy?.on_success, targets);
+}
 const reasonRequiredRule = rule('reject_tier', 'page.header', 'page', {
   label: '驳回付款申请',
   targetIds: [],
@@ -579,6 +590,7 @@ assert.deepEqual(buildFormActionExecutionPlan({
 }), { kind: 'open_action', actionId: 619, menuId: 545, target: undefined, domainRaw: undefined, sceneKey: 'payment.records' });
 let governedWindowRoute: Record<string, unknown> | null = null;
 const governedWindowRuntime = useFormActionRuntime({
+  busyKind: { value: null },
   confirmActionSafety: async () => true,
   currentQuery: () => ({ menu_id: 111, action_id: 222 }),
   sceneKey: () => 'sc.payment.request',
@@ -718,6 +730,7 @@ assert.deepEqual(buildFormActionExecutionPlan({
 });
 let recordlessNativeRoute: Record<string, unknown> | null = null;
 const recordlessNativeRuntime = useFormActionRuntime({
+  busyKind: { value: null },
   confirmActionSafety: async () => true,
   currentQuery: () => ({ menu_id: 0, action_id: 966 }),
   sceneKey: () => 'res.company.form',
@@ -786,7 +799,7 @@ assert.deepEqual(buildFormActionExecutionPlan({
   serverActionId: 7,
   serverActionXmlId: '',
   context: {},
-  refreshPolicy: undefined,
+  refreshPolicy: { on_success: ['scene_projection'], on_failure: [], mode: 'partial', scope: 'page', debounce_ms: undefined },
 });
 
 const boundWindowActionSnapshot = decodeSnapshotWithActions([{
@@ -830,7 +843,7 @@ assert.deepEqual(buildFormActionExecutionPlan({
   serverActionId: null,
   serverActionXmlId: '',
   context: {},
-  refreshPolicy: undefined,
+  refreshPolicy: { on_success: ['scene_projection'], on_failure: [], mode: 'partial', scope: 'page', debounce_ms: undefined },
 });
 
 const xmlidWindowActionSnapshot = decodeSnapshotWithActions([{
@@ -1210,6 +1223,7 @@ assert.equal(saveCalls, 0);
 assert.equal(confirmCalls, 0);
 
 const allowedCreateRuntime = usePrimaryFormActionRuntime({
+  busyKind: { value: null },
   primaryCreateFooterAction: () => allowedCreateAction,
   saveRecord: async () => { saveCalls += 1; return 9; },
   confirmActionSafety: async () => { confirmCalls += 1; return false; },

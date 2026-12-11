@@ -295,7 +295,12 @@ console.log('[contract-form-save-failure-recovery] create submit handoff defers 
   assert.equal(harness.calls.creates.length, 1);
   assert.deepEqual(harness.calls.completedActivities, ['new:x.document:page:create-1']);
   assert.deepEqual(harness.calls.completionRedirectCounts, [1]);
-  assert.deepEqual(harness.calls.redirects, [{ createdId: 900, refreshPolicy: undefined, recovery: 'upload' }]);
+  assert.equal(harness.calls.redirects.length, 1);
+  const { ownsOperation, ...redirect } = harness.calls.redirects[0] as {
+    ownsOperation: () => boolean; createdId: number; refreshPolicy?: unknown; recovery: string;
+  };
+  assert.equal(typeof ownsOperation, 'function');
+  assert.deepEqual(redirect, { createdId: 900, refreshPolicy: undefined, recovery: 'upload' });
   assert.equal(harness.calls.reloads, 0, 'never reload the empty new route');
 }
 console.log('[contract-form-save-failure-recovery] post-create upload failure opens generated record PASS count=1');

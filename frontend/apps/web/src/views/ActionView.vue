@@ -2280,7 +2280,14 @@ const { runContractAction } = useActionViewActionRuntime({
   resolveMissingModelMessage: resolveContractActionMissingModelMessage,
   executeProjectionRefresh,
   executeSceneMutation,
-  executeButton,
+  executeButton: (payload) => executeButton({
+    ...payload,
+    meta: {
+      action_id: actionId.value || undefined,
+      menu_id: menuId.value || undefined,
+      scene_key: sceneKey.value || undefined,
+    },
+  }),
   buildButtonRequest: buildContractActionButtonRequest,
   resolveResponseNavigation: resolveContractActionResponseNavigation,
   shouldNavigate: shouldNavigateContractAction,

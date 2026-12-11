@@ -1,7 +1,7 @@
 import type { Ref } from 'vue';
 import type { PageBlockActionFeedback } from '@sc/schema';
 import { contractGapError } from '../contract/contractGap';
-import { firstActionFeedback } from '../contract/actionFeedback';
+import { actionFeedbackFor } from '../contract/actionFeedback';
 import { beginBooleanActivity } from '../contextEpoch';
 import type { ProjectionRefreshContext } from '../projectionRefreshRuntime';
 import type { ProjectionRefreshPolicy } from '../sceneActionProtocol';
@@ -153,19 +153,13 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     }
     if (!policy.on_success.length) return;
 
-    let sessionRefresh: Promise<void> | undefined;
-    async function refreshSession() {
-      if (ownsOperation()) await (sessionRefresh ??= options.sessionLoadAppInit());
-    }
     await options.executeProjectionRefresh({
       policy,
-      refreshScene: async () => {
-        if (ownsOperation()) await options.load();
-      },
-      refreshWorkbench: refreshSession,
-      refreshRoleSurface: refreshSession,
+      ownsOperation,
+      refreshScene: options.load,
+      refreshSession: options.sessionLoadAppInit,
       recordTrace: ({ intent, writeMode, latencyMs }) => {
-        if (ownsOperation()) options.recordIntentTrace({ intent, writeMode: writeMode ?? '', latencyMs: latencyMs ?? undefined });
+        options.recordIntentTrace({ intent, writeMode: writeMode ?? '', latencyMs: latencyMs ?? undefined });
       },
     });
   }
@@ -297,25 +291,20 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
             context: action.context,
           }));
           if (!ownsOperation()) return;
-          terminalFeedback = firstActionFeedback(
-            (response as Record<string, unknown> | null)?.runtimePatch,
-          ) || terminalFeedback;
-          const navigation = options.resolveResponseNavigation(response);
-          if (options.shouldNavigate(navigation)) {
-            await options.routerPush(options.buildRouteTarget(navigation));
-            return;
+          const feedback = actionFeedbackFor(response, action.contractActionId);
+          terminalFeedback = feedback || terminalFeedback;
+          const ok = !feedback || feedback.status === 'success';
+          if (ok) {
+            const navigation = options.resolveResponseNavigation(response);
+            if (options.shouldNavigate(navigation)) {
+              await options.routerPush(options.buildRouteTarget(navigation));
+              return;
+            }
           }
-          ({ successCount, failureCount } = options.resolveCounters({
-            successCount,
-            failureCount,
-            ok: true,
-          }));
+          ({ successCount, failureCount } = options.resolveCounters({ successCount, failureCount, ok }));
         } catch (error) {
           if (!ownsOperation()) return;
-          const details = error && typeof error === 'object'
-            ? (error as { details?: Record<string, unknown> }).details
-            : undefined;
-          terminalFeedback = firstActionFeedback(details?.runtimePatch) || terminalFeedback;
+          terminalFeedback = actionFeedbackFor(error, action.contractActionId) || terminalFeedback;
           ({ successCount, failureCount } = options.resolveCounters({
             successCount,
             failureCount,

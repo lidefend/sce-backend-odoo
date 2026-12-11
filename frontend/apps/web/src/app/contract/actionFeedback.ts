@@ -77,3 +77,10 @@ export function decodeActionFeedbackRuntimePatch(value: unknown): PageBlockActio
 export function firstActionFeedback(value: unknown): PageBlockActionFeedback | undefined {
   return decodeActionFeedbackRuntimePatch(value)[0];
 }
+
+export function actionFeedbackFor(carrier: unknown, actionId: string | undefined): PageBlockActionFeedback | undefined {
+  if (!actionId || !carrier || typeof carrier !== 'object') return undefined;
+  const response = carrier as { runtimePatch?: unknown; details?: { runtimePatch?: unknown } };
+  return decodeActionFeedbackRuntimePatch(response.runtimePatch ?? response.details?.runtimePatch)
+    .find(row => row.actionId === actionId);
+}

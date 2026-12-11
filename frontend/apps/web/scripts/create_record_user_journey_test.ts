@@ -675,7 +675,7 @@ const runtime = usePrimaryFormActionRuntime({
   validationErrors: ref([]),
 } as never);
 await runtime.runPrimaryFormAction();
-assert.deepEqual(events, ['save-draft', 'reopen-draft', 'save-edit', 'confirm', 'submit', 'refresh', 'reopen']);
+assert.deepEqual(events, ['save-draft', 'reopen-draft', 'save-edit', 'confirm', 'submit', 'reopen']);
 assert.deepEqual(stored, { amount: 80, owner_id: 17, title: 'Draft A revised', id: 501, state: 'submit' });
 
 console.log('[create-record-user-journey] PASS checkpoints=defaults,single-flight-save,reopen,edit,submit,refresh');
@@ -743,7 +743,7 @@ const createdSubmitRuntime = usePrimaryFormActionRuntime({
   },
   completeCreatedActivity: () => { createdSubmitEvents.push('complete-created'); return true; },
   navigateActionResponseResult: async () => false,
-  navigateCreatedRecord: async (id: number) => { assert.equal(id, 902); createdSubmitEvents.push('open-created'); },
+  navigateCreatedRecord: async (id: number) => { assert.equal(id, 902); createdSubmitEvents.push('open-created'); return true; },
   applyProjectionRefreshPolicy: async () => { createdSubmitEvents.push('refresh-new'); },
   reload: async () => { createdSubmitEvents.push('reload-new'); },
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
@@ -767,7 +767,7 @@ const navigatedCreateRuntime = usePrimaryFormActionRuntime({
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
 } as never);
 await navigatedCreateRuntime.runPrimaryFormAction();
-assert.deepEqual(navigatedCreateEvents, ['create', 'submit', 'action-navigation', 'refresh', 'complete-created']);
+assert.deepEqual(navigatedCreateEvents, ['create', 'submit', 'action-navigation', 'complete-created']);
 console.log('[create-record-user-journey] created submit retires source after action navigation PASS count=1');
 
 const failedSubmitEvents: string[] = [];
@@ -777,7 +777,7 @@ const failedCreatedSubmitRuntime = usePrimaryFormActionRuntime({
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
   executeButtonRequest: async () => { failedSubmitEvents.push('submit-failed'); throw new Error('Temporary refusal'); },
-  navigateCreatedRecord: async (id: number, _policy: unknown, recovery: string) => { failedSubmitEvents.push(`recover:${id}:${recovery}`); },
+  navigateCreatedRecord: async (id: number, _policy: unknown, recovery: string) => { failedSubmitEvents.push(`recover:${id}:${recovery}`); return true; },
   completeCreatedActivity: () => { failedSubmitEvents.push('complete-created'); return true; },
   reload: async () => { failedSubmitEvents.push('reload-new'); },
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),

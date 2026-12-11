@@ -2,6 +2,7 @@ import { normalizeActionSemantics } from '@sc/schema';
 import type { ContractV2ButtonStatus } from '../../app/contracts/v2/types';
 import { routeAuthorityContextAllowed, type RouteAuthorityEntry } from '../../app/routeAuthority';
 import { detectObjectMethodFromActionKey, normalizeActionKind, parseMaybeJsonRecord, toPositiveInt } from '../../app/contractRuntime';
+import { projectionRefreshPolicyForMode } from '../../app/projectionRefreshRuntime';
 import { normalizeSceneActionProtocol } from '../../app/sceneActionProtocol';
 import { declaredActionAuthorityDenial } from '../../app/contracts/v2/actionRuleAuthority';
 import {
@@ -172,7 +173,7 @@ export function buildContractFormActions(params: {
         presentation: row.presentation,
         warning_message: parseMaybeJsonRecord(row.presentation).warning_message,
         action_safety: row.actionSafety ?? row.action_safety,
-        refresh_policy: row.refreshPolicy ?? row.refresh_policy,
+        refresh_policy: row.refreshPolicy ?? row.refresh_policy ?? projectionRefreshPolicyForMode(row.refreshMode),
         entitlementEvaluated: row.entitlementEvaluated ?? row.entitlement_evaluated,
         authorizationAllowed: row.authorizationAllowed ?? row.authorization_allowed,
         businessAvailable: row.businessAvailable ?? row.business_available,

@@ -297,7 +297,7 @@ def main() -> int:
         errors.append("web action view toolbar actions must merge v2 buttonStatus into contract actions")
     if "normalizeV2ActionRows" not in action_presentation_source or "resolveContractV2ActionRules" not in action_presentation_source:
         errors.append("web action presentation runtime must consume canonical actionRuleList")
-    if "resolveV2RefreshPolicy" not in action_presentation_source or "action.refreshMode" not in action_presentation_source:
+    if "projectionRefreshPolicyForMode" not in action_presentation_source or "action.refreshMode" not in action_presentation_source:
         errors.append("web action presentation runtime must map v2 refreshMode into refreshPolicy")
     if "applyActionRefreshPolicy(ownsOperation, action.refreshPolicy)" not in action_runtime_source:
         errors.append("web action runtime must apply action refreshPolicy after successful button execution")

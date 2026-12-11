@@ -1259,8 +1259,11 @@ function validateSubmissionRequirements(action: ContractAction): boolean {
   return false;
 }
 const actionFeedback = useNativeActionFeedback({
-  identity: () => JSON.stringify({ model: model.value, record: recordId.value, route: route.fullPath,
-    token: session.token, actor: session.user, context: session.recordContext }),
+  identity: () => JSON.stringify([
+    model.value, recordId.value, route.fullPath, formRouteOwnerIdentity(),
+    session.token, session.user?.id, session.roleSurface?.role_code, session.recordContext?.company_id,
+    session.recordContext?.selected?.id, session.recordContext?.operation_strategy, session.recordContext?.request_context,
+  ]),
   active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
   show: showNativeActionNotification,
 });
@@ -1275,7 +1278,7 @@ const {
     createdLabel: String(formData.display_name || formData.name || '').trim(),
   }),
   actionId: () => actionId.value || 0,
-  applyProjectionRefreshPolicy: (policy) => applyProjectionRefreshPolicy(policy),
+  applyProjectionRefreshPolicy: (policy, ownsOperation) => applyProjectionRefreshPolicy(policy, ownsOperation),
   busyKind,
   busyActionIdentity,
   confirmActionSafety: (action) => confirmActionSafety(action),
@@ -1287,7 +1290,7 @@ const {
   primarySubmitAction: () => primarySubmitAction.value,
   recordId,
   reload: () => reload(),
-  routeMenuId: () => route.query.menu_id,
+  routeMenuId: () => menuId.value,
   sceneKey: () => formSceneKey.value,
   saveRecord: (refreshPolicy, options) => saveRecord(refreshPolicy, options),
   status,
@@ -1301,7 +1304,7 @@ const {
   validateSubmissionRequirements,
   actionId: () => actionId.value || 0,
   applyClientMode: (mode, toggle) => applyClientMode(mode, toggle),
-  applyProjectionRefreshPolicy: (policy) => applyProjectionRefreshPolicy(policy),
+  applyProjectionRefreshPolicy: (policy, ownsOperation) => applyProjectionRefreshPolicy(policy, ownsOperation),
   busyKind,
   busyActionIdentity,
   collectActionParams: (action) => collectActionParamsFromPlan(
@@ -1324,7 +1327,7 @@ const {
   recordId: () => recordId.value,
   reload: () => reload(),
   resolveNavigationUrl: (url) => resolveNavigationUrl(url),
-  routeMenuId: () => route.query.menu_id,
+  routeMenuId: () => menuId.value,
   sceneKey: () => formSceneKey.value,
   router,
   saveRecord: (refreshPolicy) => saveRecord(refreshPolicy),
@@ -1334,7 +1337,7 @@ const {
 const {
   navigateCreatedRecord,
 } = useCreatedRecordNavigationRuntime({
-  applyProjectionRefreshPolicy: (policy) => applyProjectionRefreshPolicy(policy),
+  applyProjectionRefreshPolicy: (policy, ownsOperation) => applyProjectionRefreshPolicy(policy, ownsOperation),
   currentQuery: () => route.query as Record<string, unknown>,
   sceneKey: () => String(formSceneKey.value || '').trim(),
   isQuickIntakeMode: () => isQuickIntakeMode.value,

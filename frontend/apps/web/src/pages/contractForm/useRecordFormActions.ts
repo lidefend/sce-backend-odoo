@@ -330,21 +330,15 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     return effectiveFieldGroupTitleForDraft(fieldKey);
   }
 
-  async function applyProjectionRefreshPolicy(policy?: ContractAction['refreshPolicy']) {
+  async function applyProjectionRefreshPolicy(policy?: ContractAction['refreshPolicy'], ownsOperation?: () => boolean) {
     if (!policy || !Array.isArray(policy.on_success) || !policy.on_success.length) {
       return;
     }
     await executeProjectionRefresh({
       policy,
-      refreshScene: async () => {
-        await reload();
-      },
-      refreshWorkbench: async () => {
-        await session.loadAppInit();
-      },
-      refreshRoleSurface: async () => {
-        await session.loadAppInit();
-      },
+      ownsOperation,
+      refreshScene: reload,
+      refreshSession: () => session.loadAppInit(),
       recordTrace: ({ intent, writeMode, latencyMs }) => {
         session.recordIntentTrace({ intent, writeMode, latencyMs });
       },
@@ -542,7 +536,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
         originalValues.value = snapshotOriginalFormValues(Object.keys(formData), formData);
         dirtyFieldSet.clear();
         const appliedRefreshPolicy = refreshPolicy || { on_success: ['scene_projection'] };
-        await applyProjectionRefreshPolicy(appliedRefreshPolicy);
+        await applyProjectionRefreshPolicy(appliedRefreshPolicy, () => saveOperationOwnsSurface(operation));
         if (!saveOperationOwnsSurface(operation)) return false;
         if (!appliedRefreshPolicy.on_success?.includes('scene_projection')) {
           await reload();
@@ -581,7 +575,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
           // leave a new-form surface whose next save would create again.
           const navigated = await navigateCreatedRecord({
             createdId: created.id,
-            refreshPolicy, recovery: 'upload',
+            refreshPolicy, recovery: 'upload', ownsOperation: () => saveOperationOwnsSurface(operation),
           });
           if (navigated) completeCreatedActivity();
           return false;
@@ -595,6 +589,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
           createdId: created.id,
           createdLabel: String(formData.display_name || formData.name || title || '').trim(),
           refreshPolicy,
+          ownsOperation: () => saveOperationOwnsSurface(operation),
         });
         if (navigated) completeCreatedActivity();
         return navigated;

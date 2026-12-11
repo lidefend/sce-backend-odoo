@@ -3,6 +3,10 @@ import { effectScope, ref } from 'vue';
 import { beginContextTransition } from '../src/app/contextEpoch';
 import { decodeNativeActionNotification } from '../src/app/contract/nativeActionNotification';
 import { useNativeActionFeedback } from '../src/pages/contractForm/useNativeActionFeedback';
+import type { BusyKind, ContractAction, SubmissionFeedback, UiStatus } from '../src/pages/contractForm/types';
+import { executeProjectionRefresh } from '../src/app/projectionRefreshRuntime';
+import { useFormActionRuntime } from '../src/pages/contractForm/useFormActionRuntime';
+import { beginFormRuntimeBusy } from '../src/pages/contractForm/runtimeStateApplier';
 import { usePrimaryFormActionRuntime } from '../src/pages/contractForm/usePrimaryFormActionRuntime';
 
 const result = { raw_action: { type: 'ir.actions.client', tag: 'display_notification', params: {
@@ -68,6 +72,121 @@ assert.equal(writes, 2, 'cancel sends no request');
 const disposed = feedback.begin(); scope.stop(); await disposed.publish(result);
 assert.equal(shown.length, 2);
 console.log('[native_action_notification] PASS checks=22 real_primary_chain=true');
+
+const formScope = effectScope();
+const formIdentity = ref('edit:1');
+const formFeedback = formScope.run(() => useNativeActionFeedback({
+  identity: () => formIdentity.value, active: () => true, show: async () => () => {},
+}))!;
+const formBusy = ref<BusyKind>(null);
+const formBusyActionIdentity = ref('');
+const formStatus = ref<UiStatus>('ok');
+const formFeedbackMessage = ref<SubmissionFeedback>(null);
+const executionEvents: string[] = [];
+const formAction = {
+  key: 'submit', enabled: true, kind: 'object', executionScope: 'record', methodName: 'submit',
+  authorityActionId: 'action.submit', backendIdentity: 'button:object:submit', sourceWidgetId: 'page.root',
+} as ContractAction;
+const denied = {
+  runtimePatch: { actionFeedback: [
+    { schemaVersion: '1.0.0', actionId: 'action.other', status: 'denied', reasonCode: 'OTHER', message: '其他动作反馈', traceId: 't1' },
+    { schemaVersion: '1.0.0', actionId: 'action.submit', status: 'denied', reasonCode: 'FUNDING_NOT_READY', message: '资金条件尚未满足', traceId: 't2' },
+  ] },
+};
+let executeNative = async () => ({ result: {} });
+let sceneMutation = async () => ({ data: {} });
+let collectParams = async (): Promise<Record<string, unknown>> => ({});
+let saveBeforeSubmit = async () => 1;
+let holdRefresh = async () => {};
+const shared = {
+  beginActionFeedback: formFeedback.begin, confirmActionSafety: async () => true,
+  busyKind: formBusy, busyActionIdentity: formBusyActionIdentity, modelName: () => 'x.model', actionId: () => 2, routeMenuId: () => 3,
+  currentQuery: () => ({}), submissionFeedback: formFeedbackMessage, validationErrors: ref([]), status: formStatus, errorMessage: ref(''),
+  navigateActionResponseResult: async () => { executionEvents.push('navigate'); return false; },
+  reload: async () => { executionEvents.push('read'); },
+  applyProjectionRefreshPolicy: async (policy?: ContractAction['refreshPolicy'], ownsOperation?: () => boolean) => {
+    await executeProjectionRefresh({ policy, ownsOperation,
+      refreshScene: async () => { executionEvents.push('read'); await holdRefresh(); },
+      refreshSession: () => { executionEvents.push('session'); },
+      recordTrace: () => { executionEvents.push('trace'); },
+    });
+  },
+};
+const primary = usePrimaryFormActionRuntime({
+  ...shared, executeButtonRequest: async () => { executionEvents.push('write'); return executeNative(); },
+  recordId: ref(1), primaryCreateFooterAction: () => null, primarySubmitAction: () => formAction,
+  hasChanges: () => true, saveRecord: () => saveBeforeSubmit(),
+} as never);
+const ordinary = useFormActionRuntime({
+  ...shared, executeRecordButton: async () => { executionEvents.push('write'); return executeNative(); },
+  recordId: () => 1, ensureSavedBeforeRecordAction: async () => true, collectActionParams: () => collectParams(),
+  executeSceneMutation: async () => { executionEvents.push('mutation'); return sceneMutation(); },
+} as never);
+
+for (const runtime of [
+  (action: ContractAction) => primary.executePrimarySubmitAction(action, 1),
+  (action: ContractAction) => ordinary.runAction(action),
+]) {
+  executionEvents.length = 0;
+  await runtime({ ...formAction, refreshPolicy: { mode: 'none', on_success: [] } });
+  assert.deepEqual(executionEvents, ['write', 'navigate']);
+  executionEvents.length = 0;
+  await runtime({ ...formAction, refreshPolicy: { on_success: ['scene_projection', 'role_surface_projection', 'workbench_projection'] } });
+  assert.deepEqual(executionEvents, ['write', 'navigate', 'read', 'session', 'trace']);
+
+  executionEvents.length = 0;
+  executeNative = async () => { throw Object.assign(new Error('generic rejection'), { details: denied }); };
+  await runtime(formAction);
+  assert.deepEqual(executionEvents, ['write']);
+  assert.deepEqual(formFeedbackMessage.value, {kind: 'error', message: '资金条件尚未满足'});
+  assert.equal(formStatus.value, 'ok');
+  executeNative = async () => ({ result: {} });
+
+  executionEvents.length = 0;
+  holdRefresh = async () => { throw new Error('data read failed'); };
+  await runtime({ ...formAction, refreshPolicy: { on_success: ['scene_projection'] } });
+  assert.deepEqual(executionEvents, ['write', 'navigate', 'read']);
+  assert.match(formFeedbackMessage.value?.message || '', /操作已完成/);
+  holdRefresh = async () => {};
+}
+
+executionEvents.length = 0;
+const paramsReady = Promise.withResolvers<Record<string, unknown>>();
+const collecting = Promise.withResolvers<void>();
+collectParams = () => { collecting.resolve(); return paramsReady.promise; };
+const oldScene = ordinary.runAction({ ...formAction, mutation: { intent: 'fixture.mutation' } } as never);
+await collecting.promise;
+formIdentity.value = 'edit:2';
+paramsReady.resolve({});
+await oldScene;
+assert.deepEqual(executionEvents, []);
+
+collectParams = async () => ({});
+const mutationStarted = Promise.withResolvers<void>();
+const mutationResult = Promise.withResolvers<never>();
+sceneMutation = () => { mutationStarted.resolve(); return mutationResult.promise; };
+formFeedbackMessage.value = null;
+const staleMutation = ordinary.runAction({ ...formAction, mutation: { intent: 'fixture.mutation' } } as never);
+await mutationStarted.promise;
+formIdentity.value = 'edit:3';
+const releaseCurrent = beginFormRuntimeBusy({busyKind: formBusy, busyActionIdentity: formBusyActionIdentity}, 'runAction', 'action', 'button:object:submit');
+mutationResult.reject(new Error('old mutation'));
+await staleMutation;
+assert.equal(formStatus.value, 'ok');
+assert.equal(formFeedbackMessage.value, null);
+assert.equal(formBusy.value, 'action', 'an old action cannot release a newer busy owner with the same action identity');
+releaseCurrent();
+
+executionEvents.length = 0;
+const pendingSave = Promise.withResolvers<number>();
+saveBeforeSubmit = () => pendingSave.promise;
+const oldSubmit = primary.runPrimaryFormAction();
+formIdentity.value = 'edit:4';
+pendingSave.resolve(1);
+await oldSubmit;
+assert.deepEqual(executionEvents, [], 'save-to-submit keeps the owner captured before saving');
+formScope.stop();
+console.log('[form-action-settlement] PASS five boundaries with exact action feedback and shared refresh');
 
 // Actual router navigation and owner handoff, independent of the vendor plugin.
 const { createRouter, createMemoryHistory } = await import('vue-router');

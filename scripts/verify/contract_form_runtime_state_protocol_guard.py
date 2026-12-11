@@ -222,12 +222,12 @@ def main() -> int:
         (
             action_runtime,
             "useFormActionRuntime.ts",
-            ("applyFormRuntimeStatusEvent", "beginFormRuntimeBusy", "endFormRuntimeBusy"),
+            ("applyFormRuntimeStatusEvent", "beginFormRuntimeBusy"),
         ),
         (
             primary_runtime,
             "usePrimaryFormActionRuntime.ts",
-            ("applyFormRuntimeStatusEvent", "beginFormRuntimeBusy", "endFormRuntimeBusy"),
+            ("applyFormRuntimeStatusEvent", "beginFormRuntimeBusy"),
         ),
     ]
     for source, label, names in required_applier_imports:
