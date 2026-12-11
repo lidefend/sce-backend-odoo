@@ -59,7 +59,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import {
-  mobileIntentEndpoint, mobileServiceUrlFromLocation, normalizeMobileServiceUrl, readMobileIntentSession, rememberMobileSessionTimeZone,
+  MOBILE_CLIENT_TYPE, mobileIntentEndpoint, mobileServiceUrlFromLocation, normalizeMobileServiceUrl, readMobileIntentSession, rememberMobileSessionTimeZone,
 } from '../../runtime/intentSession';
 import { mobileIntentTransportFailure, normalizeMobileIntentError, readMobileIntentResponse } from '../contract/intentFailure';
 import { asDict } from '../contract/primaryRecordSource';
@@ -90,6 +90,7 @@ function requestLogin(endpoint: string, payload: Record<string, unknown>): Promi
       header: {
         'Content-Type': 'application/json',
         'X-Anonymous-Intent': '1',
+        'X-SC-Client-Type': MOBILE_CLIENT_TYPE,
       },
       success: (response) => {
         try {

@@ -52,7 +52,7 @@
 <script setup lang="ts">
 import { onHide, onShow, onUnload } from '@dcloudio/uni-app';
 import { ref } from 'vue';
-import { readMobileIntentSession, rememberMobileSessionTimeZone, sameMobileIntentSession, type MobileIntentSession } from '../../runtime/intentSession';
+import { MOBILE_CLIENT_TYPE, readMobileIntentSession, rememberMobileSessionTimeZone, sameMobileIntentSession, type MobileIntentSession } from '../../runtime/intentSession';
 
 const baseUrl = ref('');
 const dbName = ref('');
@@ -87,7 +87,6 @@ interface ShellContract {
   activeAppId: string;
   navigation: Record<string, unknown>;
   defaultEntry: NavEntry | null;
-  defaultOpenTarget: Record<string, unknown>;
 }
 
 function readStorage(key: string): string {
@@ -121,7 +120,7 @@ function requestIntent(session: MobileIntentSession, payload: Record<string, unk
       header: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${session.token}`,
-        'X-SC-Client-Type': 'harmony_h5',
+        'X-SC-Client-Type': MOBILE_CLIENT_TYPE,
       },
       success: (response) => {
         const statusCode = Number(response.statusCode || 0);
@@ -165,7 +164,7 @@ function collectNavEntries(data: Record<string, unknown>, fallbackAppId: string)
     });
   }
   walk(asList(data.sections));
-  return entries.slice(0, 6);
+  return entries;
 }
 
 function collectApps(data: Record<string, unknown>): AppEntry[] {
@@ -199,7 +198,6 @@ function collectShell(data: Record<string, unknown>): ShellContract {
     activeAppId: asText(data.activeAppId),
     navigation: asDict(data.navigation),
     defaultEntry,
-    defaultOpenTarget: asDict(data.defaultOpenTarget),
   };
 }
 
@@ -232,7 +230,7 @@ async function loadAppsAndNav(session: MobileIntentSession) {
     const response = await requestIntent(session, {
       intent: 'terminal.shell.v2',
       params: {
-        client_type: 'harmony_h5',
+        client_type: MOBILE_CLIENT_TYPE,
         delivery_profile: 'mobile_compact',
         max_items: 8,
         max_depth: 2,
@@ -258,7 +256,7 @@ async function loadMobileNav(session: MobileIntentSession, appId: string) {
       intent: 'app.nav',
       params: {
         app: appId,
-        client_type: 'harmony_h5',
+        client_type: MOBILE_CLIENT_TYPE,
         delivery_profile: 'mobile_compact',
         max_items: 8,
         max_depth: 2,
@@ -311,7 +309,7 @@ async function openNavEntry(entry: NavEntry) {
       params: {
         app: appId,
         feature: entry.featureKey,
-        client_type: 'harmony_h5',
+        client_type: MOBILE_CLIENT_TYPE,
         delivery_profile: 'mobile_compact',
       },
     });

@@ -1,3 +1,14 @@
+function resolveMobileClientType(): 'harmony_h5' | 'wx_mini' {
+  // #ifdef MP-WEIXIN
+  return 'wx_mini';
+  // #endif
+  // #ifndef MP-WEIXIN
+  return 'harmony_h5';
+  // #endif
+}
+
+export const MOBILE_CLIENT_TYPE = resolveMobileClientType();
+
 export type MobileIntentSession = {
   endpoint: string;
   baseUrl: string;

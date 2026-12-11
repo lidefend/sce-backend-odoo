@@ -75,7 +75,7 @@
       <view v-if="dataLoading && !records.length" class="empty">正在读取业务数据...</view>
       <view v-else-if="records.length" class="record-list">
         <view v-for="record in records" :key="recordKey(record)" class="record-card" @click="openRecord(record)">
-          <view v-for="field in displayFields" :key="field.fieldCode" class="record-row">
+          <view v-for="field in displayFields" :key="field.widgetId" class="record-row">
             <text class="record-row__label">{{ field.label }}</text>
             <button v-if="canInspectStructuredValue(field.fieldType, record, field.fieldCode)" class="field-row__load"
               @click.stop="openStructuredInspector(field, record)">{{ structuredFieldLabel(field, record, true) }}</button>
@@ -453,7 +453,7 @@ import {
 } from '../../../../../packages/schema/src/nativeRelationSearch';
 import RelationPickerSearchControls from './RelationPickerSearchControls.vue';
 import {
-  readMobileIntentSession, readMobileSessionTimeZone, rememberMobileSessionTimeZone, sameMobileIntentSession, type MobileIntentSession,
+  MOBILE_CLIENT_TYPE, readMobileIntentSession, readMobileSessionTimeZone, rememberMobileSessionTimeZone, sameMobileIntentSession, type MobileIntentSession,
 } from '../../runtime/intentSession';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
 import {
@@ -674,7 +674,6 @@ interface SelectionEditorState {
 
 const TARGET_MODEL = 'construction.contract';
 const TARGET_VIEW_TYPE = 'tree';
-const CLIENT_TYPE = 'harmony_h5';
 const DEFAULT_ONCHANGE_DEBOUNCE_MS = 300;
 const STANDARD_FORM_ACTIONS = ['form.save', 'form.validate', 'record.delete'];
 
@@ -765,7 +764,7 @@ const pageTitle = computed(() => asText(pageInfo.value.pageName, '契约运行')
 const modelName = computed(() => asText(pageInfo.value.model, TARGET_MODEL));
 const viewTypeLabel = computed(() => asText(pageInfo.value.viewType, 'list'));
 const contractVersion = computed(() => asText(pageInfo.value.contractVersion));
-const clientType = computed(() => asText(pageInfo.value.clientType, CLIENT_TYPE));
+const clientType = computed(() => asText(pageInfo.value.clientType, MOBILE_CLIENT_TYPE));
 const adaptMode = computed(() => asText(layoutContract.value.adaptMode));
 const traceLabel = computed(() => asText(contractMeta.value.traceId || contractMeta.value.requestId || contractMeta.value.etag || contractMeta.value.snapshotId));
 const runtimeLabel = computed(() => {
@@ -775,9 +774,7 @@ const runtimeLabel = computed(() => {
   return [cachePolicy, maxRetries ? `retry:${maxRetries}` : ''].filter(Boolean).join(' · ');
 });
 const widgets = computed(() => collectWidgets(layoutContract.value, statusContract.value));
-const businessFields = computed(() => widgets.value.filter(isBusinessDisplayField));
-const listDisplayFields = computed(() => businessFields.value.slice(0, 8));
-const displayFields = computed(() => (isListSurface.value ? listDisplayFields.value : businessFields.value));
+const displayFields = computed(() => widgets.value.filter(isBusinessDisplayField));
 const sceneBlocks = computed(() => isPageReadable.value ? widgets.value.filter((item) => item.visible && !item.technical && !item.attachment && !isReadonlyStructuredType(item.fieldType) && item.widgetType === 'display' && item.fieldCode) : []);
 const actions = computed(() => collectActions(actionContract.value, statusContract.value));
 const commandActions = computed(() => actions.value.filter(isExecutableCommandAction));
@@ -921,7 +918,7 @@ function requestIntentOnce(endpoint: string, token: string, payload: Dict, timeo
       header: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
-        'X-SC-Client-Type': CLIENT_TYPE,
+        'X-SC-Client-Type': MOBILE_CLIENT_TYPE,
       },
       success: (response) => {
         try {
@@ -1007,7 +1004,7 @@ async function loadContract(loadRelationPages = true) {
     const response = await requestIntentWithRetry(endpoint, token, {
       intent: 'ui.contract.v2',
       params: {
-        client_type: CLIENT_TYPE,
+        client_type: MOBILE_CLIENT_TYPE,
         delivery_profile: 'mobile_compact',
         ...targetParams,
         limit: 20,
@@ -1052,7 +1049,7 @@ async function loadSessionTimeZone(session: MobileIntentSession, retry = false) 
   loadingSessionTimeZone.value = true;
   try {
     const response = await requestIntent(session.endpoint, session.token, {
-      intent: 'system.init', params: { with: [], with_preload: false, client_type: CLIENT_TYPE, delivery_profile: 'mobile_compact' },
+      intent: 'system.init', params: { with: [], with_preload: false, client_type: MOBILE_CLIENT_TYPE, delivery_profile: 'mobile_compact' },
     });
     const runtime = resolveRuntimeEndpoint();
     if (timeZoneRequest !== session || !pageActive || !sameMobileIntentSession(session, runtime)) return;
