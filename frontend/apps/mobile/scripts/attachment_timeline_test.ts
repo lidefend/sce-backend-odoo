@@ -5,6 +5,7 @@ import {
   attachmentTimelineRequest, attachmentTimelineTarget, deleteTimelineAttachment, downloadTimelineAttachment,
   loadAttachmentTimelinePage, readAttachmentTimelinePage, resolveAttachmentTimeline, timelineAttachmentDownloadEnabled,
 } from '../src/pages/contract/attachmentTimeline';
+import { resolveMobileAttachmentUpload, uploadMobileAttachment } from '../src/pages/contract/mobileAttachmentUpload';
 import { readAttachmentDeletePolicy } from '../../../packages/schema/src/attachmentDeleteWire';
 
 const timeline = { enabled: true, intent: 'chatter.timeline', scopes: ['activity', 'attachments', 'audit'], page_size: 2 };
@@ -268,4 +269,98 @@ test('a displaced continuation cannot restart or publish under a new scope', asy
   });
   assert.equal(result, null);
   assert.equal(restarts, 0);
+});
+
+
+const uploadDeclaration = {
+  intent: 'file.upload', effect: 'versioned_parent_link', receipt_field: 'parent_record',
+  field: 'attachment_ids', version_policy: 'recordVersionPolicy',
+};
+const uploadRuntime = {
+  collaboration: { attachments: { ...attachments,
+    upload: { enabled: true, intent: 'file.upload', max_bytes: 8, accepted_types: ['text/*'] } } },
+  recordVersionPolicy: {
+    ...Object.fromEntries(Object.entries(schema.$defs.recordVersionPolicy.properties)
+      .filter(([, value]) => Object.hasOwn(value as object, 'const'))
+      .map(([key, value]) => [key, (value as { const: unknown }).const])),
+    receipt: deletion.version_check.receipt,
+    conflict_message: '父记录已更新',
+  },
+};
+const linkedUpload = resolveMobileAttachmentUpload(uploadRuntime, uploadDeclaration)!;
+const localFile = { name: 'fixture.txt', size: 4, mimetype: 'Text/Plain; charset=utf-8', readBase64: async () => 'ZGF0YQ==' };
+
+test('requires effective attachment upload and the precise parent policy', () => {
+  assert.equal(linkedUpload?.effect, 'versioned_parent_link');
+  assert.equal(resolveMobileAttachmentUpload(uploadRuntime, undefined), null);
+  assert.equal(resolveMobileAttachmentUpload(uploadRuntime, { ...uploadDeclaration, field: 'file_ids' }), null);
+  assert.equal(resolveMobileAttachmentUpload(contract, uploadDeclaration), null);
+  assert.equal(resolveMobileAttachmentUpload({ collaboration: uploadRuntime.collaboration }, uploadDeclaration), null);
+});
+
+test('carries the official read scope and consumes each versioned upload receipt', async () => {
+  const calls: Array<Parameters<Parameters<typeof uploadMobileAttachment>[0]['request']>[0]> = [];
+  const state = { token: null as string | null, uploads: 0 };
+  const request: Parameters<typeof uploadMobileAttachment>[0]['request'] = async (call) => {
+    calls.push(call);
+    if (call.intent === 'api.data') return { records: [{ id: 7, _sc_record_version: 'row:start' }] };
+    state.uploads += 1;
+    return { id: state.uploads, name: localFile.name, model: target.model, res_id: 7, parent_record: {
+      effect: 'versioned_parent_link', record_version: `row:${state.uploads}`, record_status: 'available',
+      record: { id: 7 }, field_results: [{ status: 'available' }],
+    } };
+  };
+  for (let index = 0; index < 2; index += 1) {
+    await uploadMobileAttachment({ target, policy: linkedUpload, file: localFile, token: state.token,
+      rememberVersion: token => { state.token = token; }, owns: () => true, request });
+  }
+  assert.deepEqual(calls.map(call => call.intent), ['api.data', 'file.upload', 'file.upload']);
+  assert.deepEqual(calls[0].params, { ...target.scope, model: target.model, op: 'read', ids: [7], fields: ['id', '_sc_record_version'] });
+  assert.deepEqual(calls.slice(1).map(call => call.params.if_match), ['row:start', 'row:1']);
+  assert.deepEqual(calls[2], { intent: 'file.upload', context: target.scope.context, params: {
+    ...target.scope, model: target.model, res_id: 7, name: localFile.name, mimetype: 'text/plain', data: 'ZGF0YQ==',
+    if_match: 'row:1', return_fields: ['id'],
+  } });
+  assert.equal(state.token, 'row:2');
+});
+
+test('a version conflict refreshes once and requires another intentional selection', async () => {
+  const events: string[] = [];
+  await assert.rejects(uploadMobileAttachment({
+    target, policy: linkedUpload, file: localFile, token: 'row:stale', owns: () => true,
+    rememberVersion: token => { events.push(String(token)); },
+    request: async ({ intent }) => {
+      events.push(intent);
+      if (intent === 'file.upload') throw Object.assign(new Error('conflict'), { reason_code: 'RECORD_VERSION_CONFLICT' });
+      return { records: [{ id: 7, _sc_record_version: 'row:fresh' }] };
+    },
+  }), /重新选择附件/);
+  assert.deepEqual(events, ['file.upload', 'null', 'api.data', 'row:fresh']);
+});
+
+test('checks bounds and access before encoding and avoids parent version operations for attachment-only', async () => {
+  const policy = resolveMobileAttachmentUpload(uploadRuntime, {
+    intent: 'file.upload', effect: 'attachment_only', receipt_field: 'parent_record',
+  })!;
+  let sent = 0;
+  const input: Parameters<typeof uploadMobileAttachment>[0] = {
+    target, policy, file: localFile, token: 'row:steady', owns: () => true,
+    rememberVersion: () => assert.fail('attachment-only must leave parent version alone'),
+    request: async ({ intent, params }) => {
+      sent += 1;
+      assert.equal(intent, 'file.upload');
+      assert.equal('return_fields' in params || 'if_match' in params, false);
+      return { id: 1, model: target.model, res_id: 7, name: localFile.name, parent_record: { effect: 'attachment_only' } };
+    },
+  };
+  const skip = () => assert.fail('an invalid file must not be read');
+  await assert.rejects(uploadMobileAttachment({ ...input, file: { ...localFile, size: 9, readBase64: skip } }), /大小/);
+  await assert.rejects(uploadMobileAttachment({ ...input, file: { ...localFile, mimetype: 'image/png', readBase64: skip } }), /类型/);
+  await assert.rejects(uploadMobileAttachment({ ...input, file: { ...localFile, size: 1 } }), /文件内容/);
+  assert.equal(await uploadMobileAttachment({ ...input, owns: () => false }), null);
+  assert.equal((await uploadMobileAttachment(input))?.id, 1);
+  let owned = true;
+  const lateFile = { ...localFile, readBase64: async () => { owned = false; return 'ZGF0YQ=='; } };
+  assert.equal(await uploadMobileAttachment({ ...input, file: lateFile, owns: () => owned }), null);
+  assert.equal(sent, 1);
 });

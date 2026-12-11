@@ -96,34 +96,38 @@ export function readAttachmentTimelinePage(
   return { entries, total, next, ...(continuation ? { anchor: continuation.anchor } : {}) };
 }
 
+type AttachmentRecordTarget = NonNullable<ReturnType<typeof attachmentTimelineTarget>>;
+type AttachmentRequest = (request: { intent: string; params: Dict; context?: Dict }) => Promise<unknown>;
+
+export async function readAttachmentParentVersion(
+  target: AttachmentRecordTarget, field: string, owns: () => boolean, request: AttachmentRequest,
+) {
+  const result = asDict(await request({
+    intent: 'api.data',
+    params: { ...target.scope, op: 'read', model: target.model, ids: [target.id], fields: ['id', field] },
+  }));
+  if (!owns()) return null;
+  const rows = result.records;
+  const record = Array.isArray(rows) && rows.length === 1 ? asDict(rows[0]) : {};
+  const token = record[field];
+  if (record.id !== target.id || !isRecordRowVersion(token)) throw new Error('无法读取父记录版本，请重新加载。');
+  return token;
+}
+
 export async function deleteTimelineAttachment(input: {
-  target: NonNullable<ReturnType<typeof attachmentTimelineTarget>>;
+  target: AttachmentRecordTarget;
   attachment: AttachmentEntry;
   policy: AttachmentDeletePolicy;
   owns: () => boolean;
   canDispatch: () => boolean;
-  request: (request: { intent: string; params: Dict; context?: Dict }) => Promise<unknown>;
+  request: AttachmentRequest;
 }) {
   const { target, attachment, policy, owns, canDispatch, request } = input;
   const version = policy.version;
   const scope = target.scope;
   const context = asDict(scope.context);
-  async function readVersion(field: string) {
-    const result = asDict(await request({
-      intent: 'api.data',
-      params: { ...scope, op: 'read', model: target.model, ids: [target.id], fields: ['id', field] },
-    }));
-    if (!owns()) return null;
-    const rows = result.records;
-    const record = Array.isArray(rows) && rows.length === 1 ? asDict(rows[0]) : {};
-    const token = record[field];
-    if (record.id !== target.id || !isRecordRowVersion(token)) {
-      throw new Error('无法读取当前父记录版本，请重新加载后再删除。');
-    }
-    return token;
-  }
   if (attachment.deleteAuthorized !== true || !owns() || !canDispatch()) return null;
-  const previous = version ? await readVersion(version.tokenField) : null;
+  const previous = version ? await readAttachmentParentVersion(target, version.tokenField, owns, request) : null;
   if (!owns() || !canDispatch() || (version && !previous)) return null;
   let reply: unknown;
   try {
@@ -135,7 +139,7 @@ export async function deleteTimelineAttachment(input: {
   } catch (error) {
     if (version && asDict(error).reason_code === version.conflictReasonCode && owns()) {
       try {
-        if (!await readVersion(version.tokenField)) return null;
+        if (!await readAttachmentParentVersion(target, version.tokenField, owns, request)) return null;
       } catch {
         throw new Error('父记录已更新，但暂无法重新读取。请重新加载后再删除。');
       }

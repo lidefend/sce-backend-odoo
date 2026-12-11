@@ -409,7 +409,7 @@ MOBILE_CONTRACT_RULES = {
     "plain_scalar_field": ("plainScalarField.ts",),
     "structured_field": ("structuredField.ts",),
     "attachment_field": ("attachmentField.ts",),
-    "attachment_timeline": ("attachmentTimeline.ts", "mobileAttachmentFile.ts"),
+    "attachment_timeline": ("attachmentTimeline.ts", "mobileAttachmentFile.ts", "mobileAttachmentUpload.ts"),
 }
 
 FRONTEND_GUARD_TARGETS = {
@@ -490,7 +490,10 @@ RULES = (
         "verify.frontend.professional_relation_lifecycle.unit",
         "verify.frontend.relation_quick_create.unit",
     ), exact_paths=True),
-    Rule(("frontend/packages/schema/src/attachmentDeleteWire.ts",), (
+    Rule((
+        "frontend/packages/schema/src/attachmentDeleteWire.ts",
+        "frontend/packages/schema/src/attachmentUploadWire.ts",
+    ), (
         "verify.frontend.mobile_attachment_timeline.unit",
         "verify.frontend.create_record_user_journey.unit",
     ), exact_paths=True),

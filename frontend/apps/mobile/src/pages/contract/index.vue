@@ -369,15 +369,19 @@
       <view v-else class="empty">当前契约未返回可渲染字段</view>
     </view>
 
-    <view v-if="attachmentTimelineAccess && !relationPicker && !selectionEditor && !structuredInspector && !relationEditor.visible" class="section">
+    <view v-if="(attachmentTimelineAccess || attachmentUploadAccess) && !relationPicker && !selectionEditor && !structuredInspector && !relationEditor.visible" class="section">
       <view class="section__head">
-        <view class="section__title">{{ attachmentTimelineAccess.policy.label }}</view>
+        <view class="section__title">{{ attachmentTimelineAccess?.policy.label || '附件' }}</view>
         <button v-if="visibleAttachmentTimeline" class="relation-editor__close" :disabled="Boolean(runningActionId)"
           @click="closeAttachmentTimeline">关闭</button>
       </view>
-      <button v-if="!visibleAttachmentTimeline" class="load-more" :disabled="Boolean(runningActionId)"
+      <button v-if="attachmentUploadAccess" class="load-more" :disabled="Boolean(runningActionId || attachmentPicker)"
+        @click="selectTimelineAttachmentUpload">上传附件</button>
+      <view v-if="attachmentActionError" class="relation-block__error" role="alert">{{ attachmentActionError }}</view>
+      <view v-if="attachmentUploadStatus" class="empty" role="status">{{ attachmentUploadStatus }}</view>
+      <button v-if="attachmentTimelineAccess && !visibleAttachmentTimeline" class="load-more" :disabled="Boolean(runningActionId)"
         @click="openAttachmentTimeline">查看记录附件</button>
-      <template v-else>
+      <template v-if="visibleAttachmentTimeline">
         <view v-if="visibleAttachmentTimeline.result" class="field-list">
           <view v-for="entry in visibleAttachmentTimeline.result.entries" :key="entry.id" class="field-row">
             <text class="field-row__label">{{ entry.name }}</text>
@@ -391,8 +395,7 @@
           <view v-if="visibleAttachmentTimeline.result.total === 0" class="empty">当前记录没有可查看的附件</view>
         </view>
         <view v-if="visibleAttachmentTimeline.error" class="relation-block__error" role="alert">{{ visibleAttachmentTimeline.error }}</view>
-        <view v-if="attachmentActionError" class="relation-block__error" role="alert">{{ attachmentActionError }}</view>
-        <view v-else-if="!attachmentDeletion.policy && visibleAttachmentTimeline.result?.entries.some(entry => entry.deleteAuthorized)"
+        <view v-if="!attachmentActionError && !attachmentDeletion.policy && visibleAttachmentTimeline.result?.entries.some(entry => entry.deleteAuthorized)"
           class="relation-block__error" role="status">{{ attachmentDeletion.message }}</view>
         <view v-if="visibleAttachmentTimeline.loading" class="empty" aria-live="polite">正在读取附件...</view>
         <button v-else-if="visibleAttachmentTimeline.error || (visibleAttachmentTimeline.result && visibleAttachmentTimeline.result.next !== null)"
@@ -460,8 +463,9 @@ import {
 } from './attachmentTimeline';
 import { readAttachmentDeletePolicy, type AttachmentDeletePolicy } from '../../../../../packages/schema/src/attachmentDeleteWire';
 import {
-  attachmentFileActionLabel, attachmentFileOpensNativeViewer, clearAttachmentFilePreview, deliverAttachmentFile,
+  attachmentFileActionLabel, attachmentFileOpensNativeViewer, chooseAttachmentFile, clearAttachmentFilePreview, deliverAttachmentFile,
 } from './mobileAttachmentFile';
+import { resolveMobileAttachmentUpload, uploadMobileAttachment } from './mobileAttachmentUpload';
 import {
   isPlainScalarType, matchesPlainScalarBaseline, normalizePlainScalarValue, plainScalarControl, plainScalarOnchangeValue,
   plainTextInput, type PlainScalarPolicy,
@@ -740,16 +744,28 @@ const sceneBlocks = computed(() => isPageReadable.value ? widgets.value.filter((
 const actions = computed(() => collectActions(actionContract.value, statusContract.value));
 const commandActions = computed(() => actions.value.filter(isExecutableCommandAction));
 const isListSurface = computed(() => ['list', 'tree', 'kanban', 'table'].includes(viewTypeLabel.value));
-const attachmentTimelineAccess = computed(() => {
+const attachmentRecordAccess = computed(() => {
   if (!isPageReadable.value || loading.value || dataLoading.value || error.value || dataError.value) return null;
   const baseline = persistenceBaseline.value;
-  const policy = resolveAttachmentTimeline(runtimeContract.value, asDict(actionContract.value.surfacePolicies).attachment_timeline_paging);
   const target = attachmentTimelineTarget(pageInfo.value, baseline, currentRecordId(), records.value[0]?.id);
   const session = resolveRuntimeEndpoint();
-  return policy && target && session && baseline
-    && baseline.endpoint === session.endpoint && baseline.credential === session.token
-    ? { policy, target, baseline, session } : null;
+  return target && session && baseline && baseline.endpoint === session.endpoint && baseline.credential === session.token
+    ? { target, baseline, session } : null;
 });
+const attachmentTimelineAccess = computed(() => {
+  const access = attachmentRecordAccess.value;
+  const policy = resolveAttachmentTimeline(runtimeContract.value, asDict(actionContract.value.surfacePolicies).attachment_timeline_paging);
+  return access && policy ? { ...access, policy } : null;
+});
+const attachmentUploadAccess = computed(() => {
+  const access = attachmentRecordAccess.value;
+  const policy = resolveMobileAttachmentUpload(runtimeContract.value, asDict(actionContract.value.surfacePolicies).attachment_upload_parent_write);
+  return access && policy && ['edit', 'admin'].includes(asText(globalStatus.value.pageAuth)) ? { ...access, policy } : null;
+});
+const attachmentUploadVersions = new WeakMap<MobilePersistenceBaseline, string | null>();
+const attachmentUploadStatus = ref('');
+type AttachmentPicker = { returning?: { ready: Promise<void>; resolve: () => void } };
+const attachmentPicker = shallowRef<AttachmentPicker | null>(null);
 const attachmentDeletion = computed<{ policy: AttachmentDeletePolicy | null; message?: string }>(() => {
   try {
     return { policy: readAttachmentDeletePolicy(asDict(actionContract.value.surfacePolicies).attachment_delete_parent_write) };
@@ -1146,6 +1162,7 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
 function closeAttachmentTimeline() {
   attachmentTimeline.value = null;
   attachmentActionError.value = '';
+  attachmentUploadStatus.value = '';
 }
 
 function openAttachmentTimeline() {
@@ -1204,6 +1221,84 @@ async function loadAttachmentTimeline(restart = false) {
 
 function hasAttachmentAffectedDraft(baseline: MobilePersistenceBaseline) {
   return hasRelationDraftChanges() || hasRelationPickerDraftChanges() || hasTypedScalarDraftChanges(baseline, records.value[0]);
+}
+
+async function selectTimelineAttachmentUpload() {
+  const access = attachmentUploadAccess.value;
+  if (!access || !pageActive || attachmentPicker.value || runningActionId.value || visibleAttachmentTimeline.value?.loading
+    || pendingFieldActions.size || activeFieldFlush || relationLoadingKey.value || persistenceRecovery.value) return;
+  const requiresCleanForm = access.policy.effect !== 'attachment_only' || attachmentFileOpensNativeViewer();
+  const hasDraft = () => hasAttachmentAffectedDraft(access.baseline);
+  attachmentActionError.value = '';
+  attachmentUploadStatus.value = '';
+  if (requiresCleanForm && hasDraft()) {
+    attachmentActionError.value = '请先保存当前修改，再上传附件。';
+    return;
+  }
+  const { endpoint, token } = access.session;
+  const fingerprint = JSON.stringify([access.target, access.policy, routeQuery.value]);
+  const initialGeneration = contractGeneration;
+  const picker: AttachmentPicker = {};
+  attachmentPicker.value = picker;
+  let generation: number | undefined;
+  const ownsPicker = () => {
+    const current = attachmentUploadAccess.value;
+    const session = resolveRuntimeEndpoint();
+    return attachmentPicker.value === picker && pageActive && current && session?.endpoint === endpoint && session.token === token
+      && JSON.stringify([current.target, current.policy, routeQuery.value]) === fingerprint;
+  };
+  try {
+    const file = await chooseAttachmentFile(access.policy.types);
+    if (!file) return;
+    if (picker.returning) await picker.returning.ready;
+    const current = attachmentUploadAccess.value;
+    if (!current || !ownsPicker() || (!picker.returning && initialGeneration !== contractGeneration)
+      || (requiresCleanForm && hasAttachmentAffectedDraft(current.baseline)) || runningActionId.value
+      || pendingFieldActions.size || activeFieldFlush || relationLoadingKey.value || persistenceRecovery.value
+      || relationPicker.value || selectionEditor.value || structuredInspector.value || relationEditor.value.visible) return;
+    generation = ++commandGeneration;
+    const owns = () => {
+      const session = resolveRuntimeEndpoint();
+      return generation === commandGeneration && pageActive && current === attachmentUploadAccess.value
+        && session?.endpoint === endpoint && session.token === token;
+    };
+    const baseline = current.baseline;
+    const parentToken = attachmentUploadVersions.has(baseline) ? attachmentUploadVersions.get(baseline) ?? null : baseline.token;
+    runningActionId.value = 'file.upload';
+    const result = await uploadMobileAttachment({
+      target: current.target, policy: current.policy, file, owns, token: parentToken,
+      rememberVersion: (value) => attachmentUploadVersions.set(baseline, value),
+      request: async ({ intent, params, context }) => {
+        const response = await requestIntentOnce(endpoint, token, {
+          intent, params: { ...contractTraceParams(contract.value), ...params }, ...(context ? { context } : {}),
+        }, intentTimeoutMs(currentRuntimeRetryPolicy()));
+        return response.data;
+      },
+    });
+    if (!result || !owns()) return;
+    runningActionId.value = '';
+    if ((result.effect !== 'attachment_only' || result.warning) && !hasAttachmentAffectedDraft(baseline)) {
+      const next = contractGeneration + 1;
+      await loadContract();
+      if (contractGeneration !== next || !ownsPicker()) return;
+      openAttachmentTimeline();
+    } else {
+      if (result.warning) persistenceRecovery.value = result.warning;
+      if (visibleAttachmentTimeline.value) await loadAttachmentTimeline(true);
+      else openAttachmentTimeline();
+    }
+    if (!ownsPicker()) return;
+    if (result.warning) attachmentActionError.value = result.warning;
+    else attachmentUploadStatus.value = `附件“${result.name}”已上传。`;
+  } catch (err) {
+    if (picker.returning) await picker.returning.ready;
+    if (ownsPicker() && (generation === undefined || generation === commandGeneration)) {
+      attachmentActionError.value = normalizeError(err, '上传附件失败，请核对附件列表。');
+    }
+  } finally {
+    if (attachmentPicker.value === picker) attachmentPicker.value = null;
+    if (generation === commandGeneration) runningActionId.value = '';
+  }
 }
 
 async function openTimelineAttachmentFile(entry: AttachmentEntry) {
@@ -4230,7 +4325,8 @@ onLoad((query) => {
 
 onShow(() => {
   pageActive = true;
-  void loadContract();
+  const returning = attachmentPicker.value?.returning;
+  void loadContract().finally(() => returning?.resolve());
 });
 function leavePage() {
   pageActive = false;
@@ -4253,8 +4349,18 @@ function leavePage() {
   pendingFieldActions.clear();
   contractGeneration += 1;
 }
-onHide(leavePage);
+onHide(() => {
+  const picker = attachmentPicker.value;
+  if (picker && !runningActionId.value && !picker.returning) {
+    let resolve = () => {};
+    const ready = new Promise<void>(done => { resolve = done; });
+    picker.returning = { ready, resolve };
+  }
+  leavePage();
+});
 onUnload(() => {
+  attachmentPicker.value?.returning?.resolve();
+  attachmentPicker.value = null;
   clearAttachmentFilePreview();
   leavePage();
 });

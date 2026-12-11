@@ -1,5 +1,14 @@
+import type { SelectedAttachmentFile } from './mobileAttachmentUpload';
+
 type AttachmentFile = { name: string; mimetype: string; datas: string };
-declare const wx: { env: { USER_DATA_PATH: string } };
+declare const wx: {
+  env: { USER_DATA_PATH: string };
+  chooseMessageFile(options: {
+    count: number; type: 'all';
+    success: (result: { tempFiles: Array<{ path: string; name: string; size: number }> }) => void;
+    fail: (error: { errMsg?: string }) => void;
+  }): void;
+};
 
 const documentTypes = ['doc', 'xls', 'ppt', 'pdf', 'docx', 'xlsx', 'pptx'] as const;
 const imageExtensions = new Map([
@@ -77,3 +86,67 @@ export async function deliverAttachmentFile(file: AttachmentFile, owns: () => bo
   }
   // #endif
 }
+
+export function chooseAttachmentFile(types: string[]): Promise<SelectedAttachmentFile | null> {
+  // #ifdef H5
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = types.join(',');
+    input.hidden = true;
+    input.addEventListener('cancel', () => { input.remove(); resolve(null); }, { once: true });
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      input.remove();
+      resolve(file ? {
+        name: file.name, size: file.size, mimetype: file.type,
+        readBase64: () => new Promise<string>((done, fail) => {
+          const reader = new FileReader();
+          reader.onload = () => done(String(reader.result).split(',', 2)[1] || '');
+          reader.onerror = reader.onabort = () => fail(new Error('读取文件内容失败，请重新选择。'));
+          reader.readAsDataURL(file);
+        }),
+      } : null);
+    }, { once: true });
+    document.body.appendChild(input);
+    try {
+      input.click();
+    } catch (error) {
+      input.remove();
+      throw error;
+    }
+  });
+  // #endif
+  // #ifdef MP-WEIXIN
+  return new Promise((resolve, reject) => wx.chooseMessageFile({
+    count: 1, type: 'all',
+    success: (result) => {
+      const file = result.tempFiles[0];
+      const suffix = file?.name.split('.').pop()?.toLowerCase() || '';
+      const mimetype = Object.prototype.hasOwnProperty.call(weixinFileTypes, suffix) ? weixinFileTypes[suffix] : 'application/octet-stream';
+      resolve(file ? {
+        name: file.name, size: file.size, mimetype,
+        readBase64: () => new Promise<string>((done, fail) => uni.getFileSystemManager().readFile({
+          filePath: file.path, encoding: 'base64',
+          success: (reply) => done(typeof reply.data === 'string' ? reply.data : ''),
+          fail: () => fail(new Error('读取文件内容失败，请重新选择。')),
+        })),
+      } : null);
+    },
+    fail: (error) => {
+      if (error.errMsg?.includes('cancel')) resolve(null);
+      else reject(new Error('无法打开微信文件选择器。'));
+    },
+  }));
+  // #endif
+  return Promise.resolve(null);
+}
+
+const weixinFileTypes: Record<string, string> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
+  pdf: 'application/pdf', doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  txt: 'text/plain', csv: 'text/csv', zip: 'application/zip', mp4: 'video/mp4', mp3: 'audio/mpeg',
+};

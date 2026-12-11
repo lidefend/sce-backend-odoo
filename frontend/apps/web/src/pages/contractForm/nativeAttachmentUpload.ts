@@ -1,7 +1,9 @@
 import { attachmentParentReturnFields } from '../../../../../packages/schema/src/attachmentDeleteWire';
 import type { InjectionKey } from 'vue';
 import type { FileUploadRequest, FileUploadResponse } from '@sc/schema';
-import { inspectRecordWriteReceipt } from '../../../../../packages/schema/src/recordWriteWire';
+import {
+  readAttachmentUploadReceipt, resolveUploadEffect, type AttachmentUploadResult,
+} from '../../../../../packages/schema/src/attachmentUploadWire';
 import { ApiError } from '../../api/client';
 import { readRecord } from '../../api/data';
 import { uploadFile } from '../../api/files';
@@ -9,24 +11,6 @@ import type { RecordWritePolicy } from './recordWriteProtocol';
 import {
   captureAttachmentMutationScope, createNativeAttachmentVersions, type NativeAttachmentVersions,
 } from './nativeAttachmentVersion';
-
-type UploadEffect = 'attachment_only' | 'parent_link' | 'versioned_parent_link';
-type AttachmentUploadResult = { id: number; name: string; effect?: UploadEffect; warning?: string };
-
-function resolveUploadEffect(value: unknown): UploadEffect | undefined {
-  if (value === undefined) return undefined;
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    const policy = value as Record<string, unknown>;
-    if (policy.intent === 'file.upload' && policy.receipt_field === 'parent_record') {
-      if (policy.effect === 'attachment_only' && policy.field === undefined && policy.version_policy === undefined) return policy.effect;
-      if (policy.field === 'attachment_ids') {
-        if (policy.effect === 'parent_link' && policy.version_policy === undefined) return policy.effect;
-        if (policy.effect === 'versioned_parent_link' && policy.version_policy === 'recordVersionPolicy') return policy.effect;
-      }
-    }
-  }
-  throw new Error('当前表单的附件上传协议无效，请重新加载。');
-}
 
 export type UploadParentAttachment = (
   file: FileUploadRequest, ownsOperation: () => boolean,
@@ -79,24 +63,15 @@ export function createNativeAttachmentUpload(options: {
         }
         throw error;
       }
-      if (!Number.isSafeInteger(receipt?.id) || receipt.id <= 0 || receipt.model !== file.model || receipt.res_id !== file.res_id) {
+      let result;
+      try {
+        result = readAttachmentUploadReceipt(receipt, file.model, file.res_id, effect, previous);
+      } catch (error) {
         operation.forget();
-        throw new Error('附件上传回执与目标记录不一致，请核对附件列表。');
+        throw error;
       }
-      const result = { id: receipt.id, name: receipt.name, effect };
-      const parent = receipt.parent_record;
-      if (effect === 'attachment_only' && parent?.effect === effect && parent.record_version === undefined) return result;
-      operation.forget();
-      if (!stillOwned()) return result;
-      if (policy && previous) {
-        const projection = parent?.effect === effect
-          ? inspectRecordWriteReceipt({ ...parent, ids: [file.res_id] }, file.res_id, previous, attachmentParentReturnFields)
-          : null;
-        if (projection?.kind === 'available') operation.remember(policy.tokenField, projection.token);
-        else return { ...result, warning: '附件已上传，无法核对父记录的新版本，请重新加载。' };
-      } else if (effect && (parent?.effect !== effect || parent.record_version !== undefined)) {
-        return { ...result, warning: '附件已上传，父记录回执与上传协议不一致。' };
-      }
+      if (effect !== 'attachment_only' || result.warning) operation.forget();
+      if (policy && result.token && stillOwned()) operation.remember(policy.tokenField, result.token);
       return result;
     } finally {
       operation.release();
