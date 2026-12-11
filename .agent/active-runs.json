@@ -322,6 +322,7 @@
     "release/deployment-architecture-01-20261130": ".agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json",
     "fix/contract-page-runtime-closure": ".agent/runs/CONTRACT-PAGE-RUNTIME-CLOSURE/run.json",
     "audit/platform-admin-governance-01": ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json",
+    "fix/zero-decimal-currency-contract-20261211": ".agent/runs/ZERO-DECIMAL-CURRENCY-CONTRACT-20261211/run.json",
     "fix/attachment-timeline-pagination-20261211": ".agent/runs/ATTACHMENT-TIMELINE-PAGINATION-20261211/run.json",
     "fix/backend-form-write-contract-20261211": ".agent/runs/BACKEND-FORM-WRITE-CONTRACT-01-20261211/run.json",
     "fix/form-relation-contract-p0a-20261211": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0A-20261211/run.json",

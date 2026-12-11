@@ -336,6 +336,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'contract_tax_quick_create': 'matched',
             'attachment_upload_parent_receipt': 'matched',
             'attachment_timeline_paging': 'matched',
+            'zero_decimal_monetary_descriptor': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -508,10 +509,14 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(action.res_model, 'payment.request')
         project = self.env['project.project'].create({'name': 'Attachment receipt project'})
         partner = self.env['res.partner'].create({'name': 'Attachment receipt partner'})
+        currency = self.env['res.currency'].create({
+            'name': 'ZQX', 'symbol': 'ZQX', 'rounding': 1.0,
+        })
         payment = self.env[action.res_model].create({
             'name': 'Attachment receipt fact', 'type': 'pay', 'project_id': project.id,
-            'partner_id': partner.id, 'amount': 100, 'state': 'draft',
+            'partner_id': partner.id, 'amount': 100, 'state': 'draft', 'currency_id': currency.id,
         })
+        self.assertEqual(payment.currency_id.decimal_places, 0)
         self.assertEqual(payment._fields['attachment_ids'].comodel_name, 'ir.attachment')
         contract = UiContractV2Handler(self.env).handle({
             'op': 'model', 'model': payment._name, 'action_id': action.id, 'menu_id': menu.id,
@@ -524,6 +529,20 @@ class TestScenarioDirectInitialization(TransactionCase):
         if hasattr(contract, 'to_legacy_dict'):
             contract = contract.to_legacy_dict()
         self.assertTrue(contract.get('ok', True), contract.get('error'))
+        pending = list(contract['data']['layoutContract']['containerTree'])
+        monetary_descriptors = []
+        while pending:
+            node = pending.pop()
+            pending.extend(node.get('children') or [])
+            monetary_descriptors.extend(
+                widget['fieldDescriptor']
+                for widget in node.get('widgetList') or []
+                if widget.get('fieldCode') == 'amount' and widget.get('fieldDescriptor')
+            )
+        self.assertTrue(monetary_descriptors, 'installed payment form must publish amount')
+        for descriptor in monetary_descriptors:
+            self.assertEqual(descriptor['currencyField'], payment._fields['amount'].currency_field)
+            self.assertEqual(descriptor['digits'], [16, payment.currency_id.decimal_places])
         policy = contract['data']['actionContract']['surfacePolicies']['attachment_upload_parent_write']
         self.assertEqual(policy, {
             'intent': 'file.upload', 'effect': 'versioned_parent_link', 'field': 'attachment_ids',
