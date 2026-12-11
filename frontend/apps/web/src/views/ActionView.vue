@@ -316,7 +316,8 @@
           :total-count="listTotalCount"
           :show-view-switch="showViewSwitch"
           :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="vm.page.availableViewModes"
+          :view-modes="toolbarViewModes"
+          :view-mode-status="toolbarViewStatus"
           :current-view-mode="vm.page.viewMode"
           :view-mode-labels="toolbarViewModeLabels"
           :search-value="toolbarSearchDraft"
@@ -495,7 +496,8 @@
           :total-count="listTotalCount"
           :show-view-switch="showViewSwitch"
           :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="vm.page.availableViewModes"
+          :view-modes="toolbarViewModes"
+          :view-mode-status="toolbarViewStatus"
           :current-view-mode="vm.page.viewMode"
           :view-mode-labels="toolbarViewModeLabels"
           :search-value="toolbarSearchDraft"
@@ -584,7 +586,8 @@
           :total-count="listTotalCount"
           :show-view-switch="showViewSwitch"
           :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="vm.page.availableViewModes"
+          :view-modes="toolbarViewModes"
+          :view-mode-status="toolbarViewStatus"
           :current-view-mode="vm.page.viewMode"
           :view-mode-labels="toolbarViewModeLabels"
           :search-value="toolbarSearchDraft"
@@ -667,7 +670,8 @@
           :total-count="listTotalCount"
           :show-view-switch="showViewSwitch"
           :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="vm.page.availableViewModes"
+          :view-modes="toolbarViewModes"
+          :view-mode-status="toolbarViewStatus"
           :current-view-mode="vm.page.viewMode"
           :view-mode-labels="toolbarViewModeLabels"
           :search-value="toolbarSearchDraft"
@@ -747,7 +751,8 @@
           :total-count="listTotalCount"
           :show-view-switch="showViewSwitch"
           :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="vm.page.availableViewModes"
+          :view-modes="toolbarViewModes"
+          :view-mode-status="toolbarViewStatus"
           :current-view-mode="vm.page.viewMode"
           :view-mode-labels="toolbarViewModeLabels"
           :search-value="toolbarSearchDraft"
@@ -909,6 +914,7 @@ import GroupSummaryBar from '../components/GroupSummaryBar.vue';
 import ActionSurfaceToolbar from '../components/action/ActionSurfaceToolbar.vue';
 import ActionSurfaceRendererHost from '../components/action/ActionSurfaceRendererHost.vue';
 import { useActionViewSceneComponentDriverRuntime } from '../app/action_runtime/useActionViewSceneComponentDriverRuntime';
+import { ACTION_SURFACE_RENDERER_REGISTRY } from '../app/renderers/actionSurfaceRendererRegistry';
 import { deriveListStatus } from '../app/view_state';
 import { isHudEnabled } from '../config/debug';
 import { ErrorCodes } from '../app/error_codes';
@@ -1166,6 +1172,7 @@ import {
   resolveActionCollectionPresentation,
   resolveGroupedCollectionPresentation,
   resolveActionViewAvailableModes,
+  resolveNativeCollectionViewOptions,
   resolveActionViewDefaultMode,
   resolveRenderableActionViewMode,
   resolveActionViewModeLabel,
@@ -1546,15 +1553,28 @@ const canCreateRecord = computed(() => {
 const standardListOperationsInCard = computed(() => vm.value.content.kind === 'list' && surfaceRendererDescriptor.value.outlet === 'standard' && !renderErrorMessage.value);
 const isKanbanContent = computed(() => vm.value.content.kind === 'kanban');
 const canRenderActionSurfaceToolbar = computed(() => isKanbanContent.value || vm.value.content.kind === 'list');
+const nativeCollectionViewOptions = computed(() => resolveNativeCollectionViewOptions(actionContract.value));
+const toolbarViewModes = computed(() => nativeCollectionViewOptions.value?.map((option) => option.mode)
+  ?? vm.value.page.availableViewModes);
+const toolbarViewStatus = computed(() => Object.fromEntries(
+  (nativeCollectionViewOptions.value || []).map((option) => {
+    const renderer = ACTION_SURFACE_RENDERER_REGISTRY[option.mode];
+    return [option.mode, {
+      available: option.available,
+      fallback: option.available && (option.fallback || renderer?.status === 'fallback'),
+      reasonCode: option.reasonCode || renderer?.reasonCode || '',
+    }];
+  }),
+));
 const showViewSwitch = computed(() =>
   isSectionVisible('view_switch', {
     defaultEnabled: true,
     tag: 'section',
-    vmVisible: canRenderActionSurfaceToolbar.value && vm.value.page.availableViewModes.length > 0,
+    vmVisible: toolbarViewModes.value.length > 1,
   }),
 );
 const toolbarViewModeLabels = computed(() =>
-  vm.value.page.availableViewModes.reduce<Record<string, string>>((acc, mode) => {
+  toolbarViewModes.value.reduce<Record<string, string>>((acc, mode) => {
     acc[mode] = mode === 'kanban' ? resolveGroupedCollectionPresentation(resolveActionCollectionPresentation(actionContract.value, mode), route.query.group_by).label : viewModeLabel(mode);
     return acc;
   }, {}),

@@ -3,7 +3,7 @@
   "goal": {
     "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
     "title": "Close Web page target and draft activity identity",
-    "status": "verification_pending",
+    "status": "active",
     "formal_product_layer": "P0",
     "layer_target": "Web Contract V2 consumer and activity runtime",
     "module": [

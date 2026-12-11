@@ -19,11 +19,14 @@
           variant="ghost"
           size="small"
           :class="{ active: currentViewMode === mode }"
-          :disabled="loading"
+          :disabled="loading || viewModeStatus?.[mode]?.available === false"
+          :title="viewModeStatus?.[mode]?.reasonCode || undefined"
           :aria-pressed="currentViewMode === mode"
           @click="$emit('switch-view', mode)"
         >
           {{ viewModeLabels[mode] || mode }}
+          <template v-if="viewModeStatus?.[mode]?.available === false">（暂不可用）</template>
+          <template v-else-if="viewModeStatus?.[mode]?.fallback">（列表降级）</template>
         </ScButton>
       </div>
     </div>
@@ -328,11 +331,14 @@
             variant="ghost"
             size="small"
             :class="{ active: currentViewMode === mode }"
-            :disabled="loading"
+            :disabled="loading || viewModeStatus?.[mode]?.available === false"
+            :title="viewModeStatus?.[mode]?.reasonCode || undefined"
             :aria-pressed="currentViewMode === mode"
             @click="selectOverflowView(mode)"
           >
             {{ viewModeLabels[mode] || mode }}
+            <template v-if="viewModeStatus?.[mode]?.available === false">（暂不可用）</template>
+            <template v-else-if="viewModeStatus?.[mode]?.fallback">（列表降级）</template>
           </ScButton>
         </section>
         <section v-if="sortOptions.length" class="toolbar-overflow-section">
@@ -419,6 +425,7 @@ const props = defineProps<{
   viewModes: string[];
   currentViewMode: string;
   viewModeLabels: Record<string, string>;
+  viewModeStatus?: Record<string, { available: boolean; fallback: boolean; reasonCode: string }>;
   searchValue: string;
   searchPlaceholder: string;
   clearLabel: string;

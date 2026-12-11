@@ -25,6 +25,7 @@
     "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
     "frontend/apps/web/src/app/recordFormActivityRoute.ts",
     "frontend/apps/web/src/app/resolvers/actionResolver.ts",
+    "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue",
     "frontend/apps/web/src/pages/ContractFormPage.vue",
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "frontend/apps/web/src/pages/contractForm/contractFormRouteIdentity.ts",
@@ -129,10 +130,10 @@
     "environment_defect: the Docker socket rejects access; verify.product.fact_closure.orm stopped at local.test startup, and the exact Practice submission and finance approval were not run.",
     "environment_defect: the managed GitHub git transport cannot resolve github.com; protected PR integration is pending."
   ],
-  "next_exact_step": "Run verify.product.fact_closure.orm on an accessible governed runtime, then exercise view switching and the Practice payment journey on the exact deployed candidate. Continue the native View Set coverage ledger using installed facts.",
+  "next_exact_step": "Show ordered native collection View Set choices with their declared availability, then verify the Web consumer.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
-  "status": "verification_pending",
+  "status": "active",
   "goal": ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
   "record": "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md"
 }

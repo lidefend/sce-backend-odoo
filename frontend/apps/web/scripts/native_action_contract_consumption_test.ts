@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import {
   resolveActionViewAvailableModes,
   resolveActionViewDefaultMode,
+  resolveNativeCollectionViewOptions,
 } from '../src/app/contracts/actionViewSurfaceContract';
 import { decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 import { createContractV2Store } from '../src/app/contracts/v2/store';
@@ -217,6 +218,27 @@ check(() => {
   assert.deepEqual(buildPageRouteTarget('projects.list', { view_mode: 'kanban', render_profile: 'create' }).query, {
     render_profile: 'create',
   });
+});
+
+check(() => {
+  const payload = actionContractPayload();
+  payload.nativeActionContract.viewSet.orderedViews = [
+    nativeActionView('tree'),
+    nativeActionView('gantt', { viewId: 13, rendererStatus: 'fallback', reasonCode: 'RENDERER_GANTT_PLANNED' }),
+    nativeActionView('kanban', { viewId: 14, projectionStatus: 'unresolved', reasonCode: 'MISSING_PROFILE' }),
+    nativeActionView('form'),
+  ];
+  const store = createContractV2Store(decodeContractV2Snapshot(payload));
+  assert.deepEqual(resolveNativeCollectionViewOptions(store), [
+    { mode: 'tree', available: true, fallback: false, reasonCode: '' },
+    { mode: 'gantt', available: true, fallback: true, reasonCode: 'RENDERER_GANTT_PLANNED' },
+    { mode: 'kanban', available: false, fallback: false, reasonCode: 'MISSING_PROFILE' },
+  ]);
+  assert.deepEqual(resolveActionViewAvailableModes({
+    contractViewTypeRaw: 'tree',
+    metaViewModesRaw: 'tree,kanban,graph',
+    contract: store,
+  }), ['tree', 'gantt'], 'the displayed View Set preserves disabled entries without allowing a switch');
 });
 
 for (const [label, mutate] of [

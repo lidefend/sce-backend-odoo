@@ -181,6 +181,36 @@ export function resolveGroupedCollectionPresentation(
   return { semantic: 'workflow_board', label: '流程看板', groupField, groupedLanes: true, config: {} };
 }
 
+export type ActionCollectionViewOption = {
+  mode: string;
+  available: boolean;
+  fallback: boolean;
+  reasonCode: string;
+};
+
+export function resolveNativeCollectionViewOptions(
+  contract: ContractV2NormalizedStore | null,
+): ActionCollectionViewOption[] | null {
+  const views = declaredNativeActionViews(contract);
+  if (!views) return null;
+  const options: ActionCollectionViewOption[] = [];
+  const seen = new Set<string>();
+  for (const view of views) {
+    const mode = normalizeActionViewMode(view.viewType);
+    if (!mode || view.surfaceRole !== 'collection' || mode === 'form' || seen.has(mode)) continue;
+    seen.add(mode);
+    const available = view.selectable && view.projectionStatus === 'ready'
+      && ['ready', 'fallback'].includes(view.rendererStatus);
+    options.push({
+      mode,
+      available,
+      fallback: available && view.rendererStatus === 'fallback',
+      reasonCode: view.reasonCode,
+    });
+  }
+  return options;
+}
+
 export function resolveActionViewAvailableModes(options: {
   contractViewTypeRaw: unknown;
   metaViewModesRaw: unknown;
@@ -198,16 +228,8 @@ export function resolveActionViewAvailableModes(options: {
   const addModes = (raw: unknown) => {
     parseViewModes(raw).forEach((mode) => addMode(mode));
   };
-  const nativeActionViews = declaredNativeActionViews(options.contract);
-  if (nativeActionViews) {
-    nativeActionViews.forEach((view) => {
-      if (!view.selectable || view.projectionStatus !== 'ready'
-        || !['ready', 'fallback'].includes(view.rendererStatus)) return;
-      if (view.surfaceRole !== 'collection') return;
-      addMode(view.viewType);
-    });
-    return out;
-  }
+  const nativeOptions = resolveNativeCollectionViewOptions(options.contract);
+  if (nativeOptions) return nativeOptions.filter((option) => option.available).map((option) => option.mode);
   addModes(options.contractViewTypeRaw);
   addModes(options.metaViewModesRaw);
   addModes(options.metaViewsRaw);
