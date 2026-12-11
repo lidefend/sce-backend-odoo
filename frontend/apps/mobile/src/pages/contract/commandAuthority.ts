@@ -1,3 +1,4 @@
+import { resolveActionConfirmationMessage } from '../../../../../packages/schema/src/actionConfirmationWire';
 import { asDict } from './primaryRecordSource';
 
 type Dict = Record<string, unknown>;
@@ -82,4 +83,22 @@ export function commandFeedbackFor(carrier: unknown, actionId: string) {
   const row = rows.find(item => item.actionId === actionId && item.schemaVersion === '1.0.0');
   if (!row || !['success', 'denied', 'failed'].includes(text(row.status))) return null;
   return { rejected: row.status !== 'success', message: text(row.message) };
+}
+
+
+export function mobileCommandConfirmation(safety: Dict, presentation: Dict, intent: string) {
+  const result = resolveActionConfirmationMessage({
+    advisoryRequired: presentation.requires_confirmation === true,
+    advisoryMessage: text(presentation.warning_message),
+    safetyRequired: safety.requiresConfirm === true || safety.requires_confirm === true,
+    safetyMessage: text(safety.confirmMessage || safety.confirm_message),
+  });
+  if (result === undefined) throw new Error('当前动作缺少契约确认内容');
+  return result ?? (intent === 'record.delete' ? '删除后不可恢复' : null);
+}
+
+export function commandDenialMessage(action: Dict, status: Dict) {
+  const message = text(status.reasonMessage) || text(action.reasonMessage) || text(action.blocked_message);
+  if (message) return message;
+  return [status.reasonCode, action.reasonCode].map(text).find(code => code && code !== 'OK') || '';
 }

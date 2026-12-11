@@ -504,6 +504,10 @@ RULES = (
         "frontend/apps/web/src/pages/contractForm/useRecordCollaborationPresentation.ts",
         "frontend/packages/schema/src/attachmentUploadWire.ts",
     ), ("verify.frontend.native_collaboration_presentation.unit",), exact_paths=True),
+    Rule(("frontend/packages/schema/src/actionConfirmationWire.ts",), (
+        "verify.frontend.mobile_primary_record_source.unit",
+        "verify.frontend.canonical_form_presenter.unit",
+    ), exact_paths=True),
     Rule(("frontend/packages/schema/src/nativeRelationQuickCreate.ts",), (
         "verify.frontend.mobile_many2one_candidates.unit",
         "verify.frontend.relation_quick_create.unit",

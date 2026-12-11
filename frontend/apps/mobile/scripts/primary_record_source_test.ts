@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import listFixture from '../../../../docs/architecture/unified_page_contract_v2/examples/list_project.json';
-import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor } from '../src/pages/contract/commandAuthority';
+import {
+  buildNativeCommand, commandDenialMessage, commandEntryAuthority, commandFeedbackFor, mobileCommandConfirmation,
+} from '../src/pages/contract/commandAuthority';
 import {
   mobileIntentTransportFailure, normalizeMobileIntentError, readMobileIntentResponse, shouldRetryMobileIntentError,
 } from '../src/pages/contract/intentFailure';
@@ -253,4 +255,25 @@ test('transient read failures respect the explicit retry verdict and never infer
   assert.equal(shouldRetryMobileIntentError(responseFailure(503, {})), true);
   assert.equal(shouldRetryMobileIntentError(responseFailure(409, { message: 'network request timeout' })), false);
   assert.equal(shouldRetryMobileIntentError(new Error('网络 timeout')), false);
+});
+
+
+test('native confirmation retains separate safety and business messages', () => {
+  const safety = { requires_confirm: true, confirm_message: '立即生效' };
+  const advisory = { requires_confirmation: true, warning_message: '请核对资金提示' };
+  assert.equal(mobileCommandConfirmation(safety, advisory, 'execute_button'), '立即生效\n请核对资金提示');
+  assert.equal(mobileCommandConfirmation(safety, { ...advisory, warning_message: '立即生效' }, 'execute_button'), '立即生效');
+  assert.equal(mobileCommandConfirmation({}, { warning_message: '仅说明' }, 'execute_button'), null);
+  assert.equal(mobileCommandConfirmation({}, {}, 'record.delete'), '删除后不可恢复');
+  assert.throws(() => mobileCommandConfirmation(safety, { ...advisory, warning_message: ' ' }, 'execute_button'), /缺少契约确认内容/);
+  assert.throws(() => mobileCommandConfirmation({ requiresConfirm: true }, {}, 'execute_button'), /缺少契约确认内容/);
+});
+
+test('disabled action feedback uses its button status before the underlying action reason', () => {
+  const action = { reasonMessage: '动作原因', reasonCode: 'ACTION_DENIED' };
+  assert.equal(commandDenialMessage(action, { reasonMessage: '按钮原因' }), '按钮原因');
+  assert.equal(commandDenialMessage(action, { reasonCode: 'OK' }), '动作原因');
+  assert.equal(commandDenialMessage({ reasonCode: 'ACTION_DENIED' }, { reasonCode: 'OK' }), 'ACTION_DENIED');
+  assert.equal(commandDenialMessage({ blocked_message: '业务阻断' }, {}), '业务阻断');
+  assert.equal(commandDenialMessage({ reasonCode: 'OK' }, {}), '');
 });

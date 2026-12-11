@@ -420,16 +420,18 @@
       </view>
       <view v-if="commandFailure" class="state state--error" role="alert">{{ commandFailure }}</view>
       <view class="action-list">
-        <button
-          v-for="action in commandActions"
-          :key="action.actionId"
-          class="action"
-          :class="{ 'action--disabled': action.disabled }"
-          :disabled="action.disabled || dataLoading || Boolean(runningActionId) || Boolean(relationPicker) || Boolean(selectionEditor) || Boolean(structuredInspector)"
-          @click="selectAction(action)"
-        >
-          {{ runningActionId === action.actionId ? '处理中...' : (action.label || action.actionId) }}
-        </button>
+        <view v-for="action in commandActions" :key="action.actionId" class="action-item">
+          <button
+            class="action"
+            :class="{ 'action--disabled': action.disabled }"
+            :aria-disabled="action.disabled || undefined"
+            :disabled="action.disabled || dataLoading || Boolean(runningActionId) || Boolean(relationPicker) || Boolean(selectionEditor) || Boolean(structuredInspector)"
+            @click="selectAction(action)"
+          >
+            {{ runningActionId === action.actionId ? '处理中...' : (action.label || action.actionId) }}
+          </button>
+          <text v-if="action.disabled && action.denialMessage" class="action-item__reason" role="status">{{ action.denialMessage }}</text>
+        </view>
       </view>
     </view>
   </view>
@@ -447,7 +449,9 @@ import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './pri
 import {
   mobileIntentTransportFailure, normalizeMobileIntentError as normalizeError, readMobileIntentResponse, shouldRetryMobileIntentError,
 } from './intentFailure';
-import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor, type NativeCommand } from './commandAuthority';
+import {
+  buildNativeCommand, commandDenialMessage, commandEntryAuthority, commandFeedbackFor, mobileCommandConfirmation, type NativeCommand,
+} from './commandAuthority';
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from './followupDataSource';
 import {
   applyRelationRowReceipts, createRelationRequestOwner, isRelationValueField, projectedRelationValues, readRelationRowReceipts, readUnifiedPagePatch, relationRowIdentity,
@@ -572,6 +576,7 @@ interface ContractAction extends NativeCommand {
   safety: Dict;
   presentation: Dict;
   requiredParams: string[];
+  denialMessage: string;
   visible: boolean;
   disabled: boolean;
 }
@@ -1869,6 +1874,7 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
           ...asTextList(row.required_params),
           ...(row.requires_reason === true || asDict(row.presentation).requires_reason === true ? ['reason'] : []),
         ])],
+        denialMessage: commandDenialMessage(row, state),
         visible: state.visible !== false,
         disabled: state.disabled === true || row.allowed === false || row.enabled === false || row.disabled === true
           || row.authorizationAllowed === false || row.businessAvailable === false
@@ -3978,14 +3984,9 @@ function requestCommandDialog(options: { title: string; content: string; editabl
 }
 
 async function prepareCommand(action: ContractAction, ownsCommand: () => boolean): Promise<Dict | null> {
-  const safetyConfirmation = action.safety.requiresConfirm === true || action.safety.requires_confirm === true;
-  const declaredConfirmation = action.presentation.requires_confirmation === true;
-  if (safetyConfirmation || declaredConfirmation || action.intent === 'record.delete') {
-    const message = asText(action.safety.confirmMessage || action.safety.confirm_message || action.presentation.warning_message);
-    if (!message && (safetyConfirmation || declaredConfirmation)) {
-      throw new Error('当前动作缺少契约确认内容');
-    }
-    const result = await requestCommandDialog({ title: action.label, content: message || '删除后不可恢复' });
+  const message = mobileCommandConfirmation(action.safety, action.presentation, action.intent);
+  if (message !== null) {
+    const result = await requestCommandDialog({ title: action.label, content: message });
     if (!result.confirmed || !ownsCommand()) return null;
   }
   if (!action.requiredParams.length) return {};
@@ -4990,6 +4991,14 @@ onUnload(() => {
   display: flex;
   flex-direction: column;
   gap: 12rpx;
+}
+
+.action-item__reason {
+  display: block;
+  padding: 4rpx 12rpx;
+  color: #465568;
+  font-size: 24rpx;
+  line-height: 1.45;
 }
 
 .action {

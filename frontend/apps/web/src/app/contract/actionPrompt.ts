@@ -1,3 +1,4 @@
+import { resolveActionConfirmationMessage } from '../../../../../packages/schema/src/actionConfirmationWire';
 import { parseMaybeJsonRecord } from '../contractRuntime';
 import { contractGapError } from './contractGap';
 
@@ -68,26 +69,18 @@ export function contractActionConfirmationPrompt(action: ActionPromptDeclaration
   actionLabel: string;
   message: string;
 } | null {
-  const advisory = String(action.confirmationMessage ?? action.hint ?? '').trim();
-  if (action.requiresConfirmation && !advisory) throw contractGapError({
+  const message = resolveActionConfirmationMessage({
+    advisoryRequired: action.requiresConfirmation === true,
+    advisoryMessage: String(action.confirmationMessage ?? action.hint ?? ''),
+    safetyRequired: action.actionSafety?.requiresConfirm === true,
+    safetyMessage: action.actionSafety?.confirmMessage ?? '',
+    safetyFallback: '该操作执行后将立即生效，请确认是否继续。',
+  });
+  if (message === undefined) throw contractGapError({
     kind: 'contract_defect', missing: 'action.presentation.warning_message',
     requiredDeclarationLayer: 'P0/P1: action confirmation declaration',
   }, 'Action confirmation requires a declared non-empty message');
-  const safety = action.actionSafety;
-  if (safety?.requiresConfirm) {
-    return {
-      actionLabel: String(action.label || '操作'),
-      message: [...new Set([
-        safety.confirmMessage || advisory || '该操作执行后将立即生效，请确认是否继续。',
-        ...(action.requiresConfirmation ? [advisory] : []),
-      ])].join('\n'),
-    };
-  }
-  if (!action.requiresConfirmation) return null;
-  return {
-    actionLabel: String(action.label || '操作'),
-    message: advisory,
-  };
+  return message === null ? null : { actionLabel: String(action.label || '操作'), message };
 }
 
 export function normalizeRequiredParams(value: unknown): string[] {

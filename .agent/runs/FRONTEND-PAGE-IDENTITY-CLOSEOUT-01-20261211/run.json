@@ -158,6 +158,7 @@
     "frontend/apps/web/src/app/assemblers/action/actionPageVm.ts",
     "frontend/apps/web/src/app/contract/actionFeedback.ts",
     "frontend/apps/web/src/app/contract/actionPrompt.ts",
+    "frontend/packages/schema/src/actionConfirmationWire.ts",
     "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
     "frontend/apps/web/src/app/contract/recordFieldActions.ts",
     "frontend/apps/web/src/app/contracts/actionViewSurfaceContract.ts",
@@ -550,6 +551,7 @@
       "target": "verify.frontend.mobile_primary_record_source.unit",
       "kind": "offline",
       "inputs": [
+        "frontend/packages/schema/src/actionConfirmationWire.ts",
         "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
         "frontend/apps/mobile/src/pages/contract/intentFailure.ts",
         "frontend/apps/mobile/src/pages/contract/index.vue",
