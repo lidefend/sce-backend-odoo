@@ -515,7 +515,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
                 continue
             try:
                 row.check_access_rule("unlink")
-                if attachment_parent_fields_writable(parent, linked.get(attachment_id, [])):
+                if attachment_parent_fields_writable(parent, linked.get(attachment_id, []), attachment_id):
                     deletable.add(attachment_id)
             except AccessError:
                 continue

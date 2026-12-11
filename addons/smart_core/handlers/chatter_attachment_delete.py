@@ -29,6 +29,10 @@ _logger = logging.getLogger(__name__)
 _ATTACHMENT_SCOPE_KEYS = (SCOPE_KEYS - {"context", "uid", "su", "force_company"}) | {"lang", "tz"}
 
 
+class _AttachmentInUse(Exception):
+    pass
+
+
 class ChatterAttachmentDeleteHandler(BaseIntentHandler):
     EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "collaboration_command"
@@ -128,7 +132,7 @@ class ChatterAttachmentDeleteHandler(BaseIntentHandler):
                     return api_data._record_version_conflict()
                 record.env.cr.execute("SELECT id FROM ir_attachment WHERE id = %s FOR UPDATE NOWAIT", [deleted_id])
                 linked = attachment_parent_links(record, {deleted_id}).get(deleted_id, [])
-                if not attachment_parent_fields_writable(record, linked):
+                if not attachment_parent_fields_writable(record, linked, deleted_id):
                     return self._err(403, "当前父记录不允许移除关联附件")
                 if attachments_with_external_references(record, {deleted_id}):
                     return self._err(409, "附件仍有其他用途，当前操作无法删除。", "ATTACHMENT_IN_USE")
@@ -136,6 +140,9 @@ class ChatterAttachmentDeleteHandler(BaseIntentHandler):
                     from ..core.native_operation_proxy import NativeOperationProxy
 
                     NativeOperationProxy(self.env).write(record, {field: [(3, deleted_id)] for field in linked})
+                    record.env.flush_all()
+                    if attachments_with_external_references(record, {deleted_id}, include_parent_links=True):
+                        raise _AttachmentInUse
                     parent_receipt["effect"] = policy["effect"]
                 attachment.unlink()
                 if versioned and linked:
@@ -152,6 +159,8 @@ class ChatterAttachmentDeleteHandler(BaseIntentHandler):
                 "parent_record": parent_receipt,
             }
             return data, {"source_authority": self.source_authority_contract()}
+        except _AttachmentInUse:
+            return self._err(409, "附件仍有其他用途，当前操作无法删除。", "ATTACHMENT_IN_USE")
         except AccessError:
             return self._err(403, "无权限删除附件")
         except UserError as exc:

@@ -84,6 +84,7 @@ class TestChatterAttachmentDeleteBoundaries(unittest.TestCase):
         record._fields = Model._fields
         record._sc_attachment_parent_write_allowed = None
         module.attachments_with_external_references = Mock(return_value=set())
+        module.attachment_parent_links = Mock(side_effect=lambda parent, ids: {8: list(parent._fields.keys() - {"write_date"})})
         attachment = record.env["ir.attachment"].search.return_value
         attachment.id = 8
         attachment.create_uid.id = 6
@@ -162,9 +163,21 @@ class TestChatterAttachmentDeleteBoundaries(unittest.TestCase):
         with patch.object(module, "read_row_version", return_value="row:current"):
             response = handler.handle()
         self.assertEqual(response["code"], 403)
-        record.check_field_access_rights.assert_called_once_with("read", ["tech_attachment_ids", "biz_attachment_ids"])
+        record.check_field_access_rights.assert_called_once()
+        operation, fields = record.check_field_access_rights.call_args.args
+        self.assertEqual(operation, "read")
+        self.assertEqual(set(fields), {"tech_attachment_ids", "biz_attachment_ids"})
         attachment.unlink.assert_not_called()
         self.assertEqual(events, ["begin", "rollback"])
+
+    def test_parent_unlink_that_leaves_a_physical_relation_rolls_back(self):
+        module, handler, _, attachment, events, _ = self._linked_case()
+        module.attachments_with_external_references.side_effect = (set(), {8})
+        with patch.object(module, "read_row_version", return_value="row:current"):
+            response = handler.handle()
+        self.assertEqual(response["error"]["reason_code"], "ATTACHMENT_IN_USE")
+        self.assertEqual(events, ["begin", "unlink_parent", "rollback"])
+        attachment.unlink.assert_not_called()
 
     def test_stale_delete_does_not_write_and_receipt_failure_rolls_back(self):
         module, handler, _, attachment, events, api = self._linked_case()

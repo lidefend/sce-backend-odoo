@@ -108,28 +108,40 @@ def attachment_delete_parent_write_policy(model) -> dict[str, Any]:
 
 
 def attachment_parent_links(record, attachment_ids):
-    """Identify stored parent links without publishing unreadable field names."""
+    """Read physical links even when a field domain hides related records."""
+    from odoo.tools import SQL
+
+    if not attachment_ids:
+        return {}
+    parts = [
+        SQL("SELECT %s, %s FROM %s WHERE %s = %s AND %s = ANY(%s)",
+            name, SQL.identifier(field.column2), SQL.identifier(field.relation),
+            SQL.identifier(field.column1), record.id, SQL.identifier(field.column2), list(attachment_ids))
+        for name, field in attachment_parent_relation_fields(record).items()
+    ]
+    if not parts:
+        return {}
+    record.env.cr.execute(SQL(" UNION ALL ").join(parts))
     linked = {}
-    if attachment_ids:
-        parent = record.sudo()
-        for field in attachment_parent_relation_fields(record):
-            for attachment_id in set(parent[field].ids).intersection(attachment_ids):
-                linked.setdefault(attachment_id, []).append(field)
+    for name, attachment_id in sorted(record.env.cr.fetchall()):
+        linked.setdefault(attachment_id, []).append(name)
     return linked
 
 
-def attachment_parent_fields_writable(record, field_names):
+def attachment_parent_fields_writable(record, field_names, attachment_id):
     record.check_access_rights("write")
     record.check_access_rule("write")
     if not field_names:
         return True
     record.check_field_access_rights("read", field_names)
     record.check_field_access_rights("write", field_names)
+    if not all(attachment_id in record[field].ids for field in field_names):
+        return False
     allows_write = getattr(record, "_sc_attachment_parent_write_allowed", None)
     return allows_write(field_names) is True if callable(allows_write) else True
 
 
-def attachments_with_external_references(record, attachment_ids):
+def attachments_with_external_references(record, attachment_ids, *, include_parent_links=False):
     """Find native references the current parent deletion cannot remove."""
     from odoo.tools import SQL
 
@@ -142,12 +154,15 @@ def attachments_with_external_references(record, attachment_ids):
           JOIN pg_class AS source ON source.oid = key.conrelid
           JOIN pg_namespace AS namespace ON namespace.oid = source.relnamespace
           JOIN pg_attribute AS field ON field.attrelid = source.oid AND field.attnum = key.conkey[1]
-         WHERE key.contype = 'f' AND key.confrelid = to_regclass('ir_attachment')
+          JOIN pg_attribute AS target ON target.attrelid = key.confrelid AND target.attnum = key.confkey[1]
+         WHERE target.attname = 'id' AND key.contype = 'f' AND key.confrelid = to_regclass('ir_attachment')
            AND cardinality(key.conkey) = 1
     """)
     refs = cr.fetchall()
-    permitted = {(field.relation, field.column2): field.column1
-                 for field in attachment_parent_relation_fields(record).values()}
+    permitted = {} if include_parent_links else {
+        (field.relation, field.column2): field.column1
+        for field in attachment_parent_relation_fields(record).values()
+    }
     messages = record.env["mail.message"]
     message_links = messages._fields["attachment_ids"]
     parts = []

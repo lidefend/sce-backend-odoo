@@ -580,6 +580,17 @@ class TestScenarioDirectInitialization(TransactionCase):
         }})
         self.assertEqual(rejected['error']['reason_code'], 'ATTACHMENT_IN_USE')
         self.assertEqual(bid.award_source_attachment_id, business)
+        native_field = bid._fields['tech_attachment_ids']
+        with patch.object(native_field, 'domain', [('id', '=', False)]):
+            bid.invalidate_recordset(['tech_attachment_ids'])
+            self.assertFalse(bid.tech_attachment_ids)
+            hidden = ChatterAttachmentDeleteHandler(self.env).run(payload={'params': {
+                **params, 'attachment_id': technical.id,
+            }})
+            self.assertEqual(hidden['error']['code'], 403)
+        bid.invalidate_recordset(['tech_attachment_ids'])
+        self.assertEqual(bid.tech_attachment_ids, technical)
+
         # A second request has a separate transaction clock in Odoo.
         # This isolated selector retains one TransactionCase transaction.
         next_request_time = self.env.cr.now() + timedelta(seconds=1)
