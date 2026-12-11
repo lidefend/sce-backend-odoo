@@ -197,8 +197,11 @@ def check_frontend_contract_cache_boundary(errors: list[str]) -> None:
     # active collection view and complete request identity must be checked from
     # decoded contract facts before an ETag can be sent.
     for marker in (
-        "supportsContractV2CollectionEtagRevalidation(result.snapshot, admission)",
-        "supportsContractV2CollectionEtagRevalidation(candidate.result.snapshot, admission)",
+        "if (admits(result.snapshot))",
+        "&& !admits(candidate.result.snapshot)",
+        "supportsContractV2CollectionEtagRevalidation(snapshot, admission)",
+        "actionId: envelope.nativeTarget.actionId",
+        "envelope?.admission.mode !== 'scene' || envelope.identity.key !== key",
         "const conditionalEtag = candidate?.policy === 'etag' ? candidate.etag : ''",
         "loadContractV2(params, conditionalEtag)",
         "isCurrentContextEpoch(requestEpoch)",
@@ -212,8 +215,8 @@ def check_frontend_contract_cache_boundary(errors: list[str]) -> None:
                 f"revalidation, scope and current-trace boundaries ({marker!r} is missing)",
             )
 
-    start = client_code.find("export function loadActionContractV2")
-    end = client_code.find("export function loadModelContractV2", start)
+    start = client_code.find("function loadCollectionContractV2")
+    end = client_code.find("export function loadActionContractV2", start)
     collection_body = client_code[start:end] if start >= 0 and end > start else ""
     if not collection_body:
         fail(errors, "the frontend action contract loader is missing")

@@ -608,30 +608,38 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
           return true;
         }
         const refreshScene = appliedRefreshPolicy?.on_success?.includes('scene_projection');
-        if (receipt?.kind === 'available' && !refreshScene) {
-          applyRecordWriteProjection(receipt.row, receipt.baseline);
+        const restricted = receipt?.kind === 'restricted';
+        if (restricted || (receipt?.kind === 'available' && !refreshScene)) {
+          applyRecordWriteProjection(receipt.row, receipt.baseline, !restricted);
         } else if (!versionedBaseline) {
           dirtyFieldSet.clear();
         }
         const needsAuthoritativeRead = refreshScene || (versionedBaseline
           ? receipt?.kind !== 'available'
           : submittedFields.some((name) => fieldType(formFields.value[name]) === 'one2many'));
+        const projectedRevision = recordReadRevision?.value;
         try {
+          if (restricted && !refreshScene) await reload();
           await applyProjectionRefreshPolicy(appliedRefreshPolicy, () => saveOperationOwnsSurface(operation));
         } catch {
           if (saveOperationOwnsSurface(operation)) {
-            submissionFeedback.value = { kind: 'warn', message: '修改已写入，但相关页面刷新失败，请重新加载。' };
-            if (needsAuthoritativeRead && recordReadRevision?.value === priorRead.revision) {
-              reloadRequiredForBaseline = priorRead;
+            submissionFeedback.value = {
+              kind: 'warn',
+              message: restricted ? '修改已写入，但未能重新确认记录的可读字段。请重新加载。'
+                : '修改已写入，但相关页面刷新失败，请重新加载。',
+            };
+            if (needsAuthoritativeRead && recordReadRevision?.value === projectedRevision) {
+              reloadRequiredForBaseline = { ...priorRead, revision: projectedRevision };
             }
           }
           return true;
         }
         if (!saveOperationOwnsSurface(operation)) return false;
-        const readStillRequired = needsAuthoritativeRead && recordReadRevision?.value === priorRead.revision;
+        const readStillRequired = needsAuthoritativeRead && (recordReadRevision?.value === projectedRevision
+          || (restricted && !recordWriteBaseline.value));
         if (status.value !== 'ok' || readStillRequired) {
           if (readStillRequired) {
-            reloadRequiredForBaseline = priorRead;
+            reloadRequiredForBaseline = { ...priorRead, revision: recordReadRevision?.value };
           }
           submissionFeedback.value = {
             kind: 'warn',

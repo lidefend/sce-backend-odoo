@@ -354,12 +354,12 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     nativeLayoutVisibilityRevision.value += 1;
   }
 
-  function applyRecordWriteProjection(row: Record<string, unknown>, baseline: RecordWriteBaseline) {
+  function applyRecordWriteProjection(row: Record<string, unknown>, baseline: RecordWriteBaseline, readyForWrite = true) {
     dependencies.clearRelationRuntime?.();
     resetFormData();
     hydratePersistedRecord(row, baseline.returnFields.filter((name) => name !== 'id' || Boolean(formFields().id)));
-    recordWriteBaseline.value = baseline;
-    void preloadFormAuxiliaryData(activeReloadToken);
+    recordWriteBaseline.value = readyForWrite ? baseline : null;
+    if (readyForWrite) void preloadFormAuxiliaryData(activeReloadToken);
   }
 
   function markRecordWriteUnavailable(preserveDraft = false) {

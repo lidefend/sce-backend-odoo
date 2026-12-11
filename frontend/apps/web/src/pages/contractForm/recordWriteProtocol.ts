@@ -89,8 +89,14 @@ export function resolveRecordWriteReceipt(receipt: {
   if (receipt.record_status !== 'available' || !receipt.record
     || typeof receipt.record !== 'object' || Array.isArray(receipt.record)) return { kind: 'invalid' } as const;
   const row = receipt.record as Record<string, unknown>;
-  if (row.id !== baseline.recordId || baseline.returnFields.some((field) => !Object.prototype.hasOwnProperty.call(row, field))) {
-    return { kind: 'invalid' } as const;
-  }
-  return { kind: 'available', row, baseline: { ...baseline, token: receipt.record_version } } as const;
+  if (row.id !== baseline.recordId) return { kind: 'invalid' } as const;
+  const readableFields: RecordWriteBaseline['returnFields'] = [
+    'id', ...baseline.returnFields.slice(1).filter((field) => Object.prototype.hasOwnProperty.call(row, field)),
+  ];
+  const updatedBaseline = { ...baseline, returnFields: readableFields, token: receipt.record_version };
+  return {
+    kind: readableFields.length === baseline.returnFields.length ? 'available' as const : 'restricted' as const,
+    row,
+    baseline: updatedBaseline,
+  };
 }

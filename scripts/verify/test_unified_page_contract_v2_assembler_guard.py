@@ -76,14 +76,14 @@ class FrontendContractCacheBoundaryTest(unittest.TestCase):
 
     def test_missing_online_revalidation_admission_fails(self) -> None:
         broken = self.client_text.replace(
-            "supportsContractV2CollectionEtagRevalidation(candidate.result.snapshot, admission)",
+            "!admits(candidate.result.snapshot)",
             "true",
             1,
         )
         self.assertTrue(any("online ETag revalidation" in error for error in self.check(broken)))
 
     def test_comment_only_online_revalidation_admission_fails(self) -> None:
-        marker = "supportsContractV2CollectionEtagRevalidation(candidate.result.snapshot, admission)"
+        marker = "!admits(candidate.result.snapshot)"
         broken = self.client_text.replace(marker, f"/* {marker} */", 1)
         self.assertTrue(any("online ETag revalidation" in error for error in self.check(broken)))
 
@@ -101,6 +101,12 @@ class FrontendContractCacheBoundaryTest(unittest.TestCase):
             any("collection candidate must be ETag revalidation-only" in error for error in self.check(broken))
         )
 
+    def test_scene_identity_cannot_be_omitted_from_revalidation(self) -> None:
+        marker = "envelope?.admission.mode !== 'scene' || envelope.identity.key !== key"
+        self.assertIn(marker, self.client_text)
+        broken = self.client_text.replace(marker, "false", 1)
+        self.assertTrue(any("online ETag revalidation" in error for error in self.check(broken)))
+
     def test_list_ttl_reuse_fails(self) -> None:
         broken = self.client_text.replace(
             "policy: 'etag',\n        etag: String(result.snapshot.meta.etag || '').trim(),",
@@ -108,6 +114,7 @@ class FrontendContractCacheBoundaryTest(unittest.TestCase):
             "        etag: String(result.snapshot.meta.etag || '').trim(),",
             1,
         )
+        self.assertNotEqual(broken, self.client_text)
         self.assertTrue(any("local TTL" in error for error in self.check(broken)))
 
     def test_inline_raw_cache_policy_check_fails(self) -> None:

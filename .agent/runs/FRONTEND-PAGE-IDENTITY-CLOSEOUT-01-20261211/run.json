@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "6a0df062996bcfd65b0ca6716b1368324e230b62",
+  "baseline_sha": "de217703fa2061f218c3c772bdd8b251a23b0780",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
@@ -323,6 +323,8 @@
     "scripts/verify/test_frontend_state_presentation_guard.py",
     "scripts/verify/test_frontend_system_state_recovery_guard.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/verify/unified_page_contract_v2_harmony_h5_compile_acceptance_guard.py",
     "scripts/verify/unified_page_contract_v2_intent_guard.py",
     "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
@@ -919,10 +921,35 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "mainline-write-backend-pairing": {
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/core/record_write_version.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "make/ci.mk"
+      ]
+    },
+    "mainline-write-receipt-consumption": {
+      "target": "verify.frontend.contract_form_save_failure_recovery.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/contract_form_save_failure_recovery_test.ts",
+        "frontend/apps/web/scripts/record_form_hydration_test.ts",
+        "frontend/apps/web/src",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Converge modal relation search result ownership across dependency changes, including already visible options and dialog selection. Verify the finalized backend write schema with same-candidate regression after backend acceptance and main integration.",
+  "next_exact_step": "Converge modal relation search ownership across dynamic dependency changes, including displayed options and confirmation. Track restricted-write projection omission semantics separately with the contract producer.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

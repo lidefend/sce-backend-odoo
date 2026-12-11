@@ -343,7 +343,7 @@
       "literal": "/login",
       "path": "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
       "lines": [
-        699
+        707
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -357,7 +357,7 @@
       "literal": "access-denied",
       "path": "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
       "lines": [
-        703
+        711
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

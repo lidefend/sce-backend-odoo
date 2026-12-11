@@ -175,6 +175,10 @@ for (const records of [[{ id: 8, name: 'Wrong row' }], [{ id: 7 }, { id: 8 }], [
   assert.equal(form.recordReadRevision.value, 2);
   assert.equal(form.recordWriteBaseline.value?.token, next);
   assert.equal(form.requests.length, 1);
+  form.lifecycle.applyRecordWriteProjection({ id: 7, name: 'Still readable' },
+    { ...baseline, token: next, returnFields: ['id', 'name'] }, false);
+  assert.deepEqual(form.formData, { name: 'Still readable' });
+  assert.equal(form.recordWriteBaseline.value, null);
   form.lifecycle.markRecordWriteUnavailable();
   assert.equal(form.recordMissing.value, true);
   assert.equal(form.recordWriteBaseline.value, null);
