@@ -1276,6 +1276,9 @@ DAILY_RUNTIME_DATABASE_DUTY_REFRESH_REPORT ?= .runtime/final-acceptance/daily-de
 DAILY_RUNTIME_DATABASE_DUTY_UPGRADE_REPORT ?= .runtime/final-acceptance/daily-deployed/database-duty-upgrade.json
 DAILY_RUNTIME_DATABASE_DUTY_SEED_REPORT ?= .runtime/final-acceptance/daily-deployed/database-duty-seed.json
 DAILY_RUNTIME_DATABASE_DUTY_RECREATE_REPORT ?= .runtime/final-acceptance/daily-deployed/database-duty-recreate.json
+DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT ?= .runtime/final-acceptance/daily-deployed/customer-tenant-reset.json
+DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT ?= 0
+DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT_REASON ?=
 DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST ?=
 DAILY_RUNTIME_DATABASE_DUTY_SELECTION ?=
 DAILY_RUNTIME_DATABASE_DUTY_PHASE ?= all
@@ -1327,7 +1330,7 @@ verify.daily.runtime.entry: guard.prod.forbid
 	@python3 -m unittest scripts.ops.test_daily_runtime_entry
 	@python3 scripts/verify/daily_runtime_entry_guard.py
 
-.PHONY: verify.daily.runtime.namespace.route_entry.unit verify.daily.runtime.namespace.control.unit verify.daily.runtime.namespace.projection.unit verify.daily.runtime.tenant.customer_bootstrap.unit daily.runtime.namespace.control daily.runtime.namespace.projection daily.runtime.tenant.customer_bootstrap daily.runtime.namespace.route_entry
+.PHONY: verify.daily.runtime.namespace.route_entry.unit verify.daily.runtime.namespace.control.unit verify.daily.runtime.namespace.projection.unit verify.daily.runtime.tenant.customer_bootstrap.unit daily.runtime.namespace.control daily.runtime.namespace.projection daily.runtime.tenant.customer_bootstrap daily.runtime.tenant.customer_reset daily.runtime.namespace.route_entry
 verify.daily.runtime.namespace.route_entry.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/ops/daily_runtime_namespace_route_entry.py scripts/ops/test_daily_runtime_namespace_route_entry.py
 	@python3 -m unittest scripts.ops.test_daily_runtime_namespace_route_entry
@@ -1393,6 +1396,40 @@ daily.runtime.tenant.customer_bootstrap: guard.prod.forbid verify.daily.runtime.
 		--public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" \
 		--operation "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" \
 		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"
+
+
+DAILY_RUNTIME_TENANT_RESET_EVIDENCE ?= .runtime/final-acceptance/daily-deployed/customer-tenant-reset-bootstrap.json
+DAILY_RUNTIME_TENANT_RESET_SKIP_RECOVERY ?= 0
+DAILY_RUNTIME_TENANT_RESET_REASON ?=
+
+# This is the single governed reset entry for every declared customer dev
+# tenant. The signed manifest is verified before any database mutation. The
+# database reset and signed bootstrap apply/readback run in one immutable
+# sequence; no direct URL, demo seed, or caller-supplied tenant id is accepted.
+daily.runtime.tenant.customer_reset: guard.prod.forbid verify.daily.runtime.tenant.customer_bootstrap.unit daily.runtime.namespace.route_entry
+	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY is required" >&2; exit 2; }
+	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST is required" >&2; exit 2; }
+	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE is required" >&2; exit 2; }
+	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY is required" >&2; exit 2; }
+	@test -n "$(DAILY_RUNTIME_EXPECTED_SHA)" || { echo "DAILY_RUNTIME_EXPECTED_SHA is required" >&2; exit 2; }
+	@test "$${CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_BOOTSTRAP:-}" = "CREATE_FIRST_BUSINESS_ADMIN_IN_CUSTOMER_DEV_TENANT" || { echo "customer bootstrap confirmation is required" >&2; exit 2; }
+	@test "$${CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET:-}" = "RESET_CUSTOMER_TENANT_TO_SIGNED_BOOTSTRAP" || { echo "customer reset confirmation is required" >&2; exit 2; }
+	@if [ "$(DAILY_RUNTIME_TENANT_RESET_SKIP_RECOVERY)" = "1" ]; then \
+	  test "$${CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET_WITHOUT_RECOVERY:-}" = "RESET_SYNTHETIC_CUSTOMER_TENANT_WITHOUT_RECOVERY_POINT" || { echo "no-backup customer reset confirmation is required" >&2; exit 2; }; \
+	  test -n "$(DAILY_RUNTIME_TENANT_RESET_REASON)" || { echo "DAILY_RUNTIME_TENANT_RESET_REASON is required for no-backup reset" >&2; exit 2; }; \
+	fi
+	@python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
+		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
+		--declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
+		--duty "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY)" \
+		--manifest "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" \
+		--signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" \
+		--public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" \
+		--operation reset \
+		--entry "$(DAILY_RUNTIME_GENERATED_ENTRY)" \
+		--expected-sha "$(DAILY_RUNTIME_EXPECTED_SHA)" \
+		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_RESET_SKIP_RECOVERY)),--skip-recovery-point --reset-reason "$(DAILY_RUNTIME_TENANT_RESET_REASON)",) \
+		--evidence "$(DAILY_RUNTIME_TENANT_RESET_EVIDENCE)"
 
 # Read-only platform projection plus managed duty bindings produce an ignored
 # runtime entry. The tracked bootstrap entry remains customer-agnostic; the
@@ -1566,6 +1603,30 @@ daily.runtime.database.duty.recreate: guard.prod.forbid verify.daily.runtime.dat
 		--phase recreate \
 		--expect-declaration-digest "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST)" \
 		--report "$(DAILY_RUNTIME_DATABASE_DUTY_RECREATE_REPORT)"
+
+
+# A customer reset drops and recreates one declared development tenant database,
+# installs its declared modules, and leaves the application ready for the signed
+# first-business bootstrap. It never creates demo rows. Other customer tenants
+# require a verified recovery point; a synthetic no-backup reset requires both
+# the exact reset token and the bootstrap orchestrator's separate skip token.
+.PHONY: daily.runtime.database.duty.reset
+daily.runtime.database.duty.reset: guard.prod.forbid verify.daily.runtime.database.duty
+	@test "$${SC_CONFIRM_DAILY_RUNTIME_DUTY_RESET:-}" = "RESET_DAILY_RUNTIME_CUSTOMER_TENANT_FROM_SIGNED_BOOTSTRAP" || { echo "SC_CONFIRM_DAILY_RUNTIME_DUTY_RESET=RESET_DAILY_RUNTIME_CUSTOMER_TENANT_FROM_SIGNED_BOOTSTRAP is required" >&2; exit 2; }
+	@test -n "$(DAILY_RUNTIME_DATABASE_DUTY_SELECTION)" || { echo "DAILY_RUNTIME_DATABASE_DUTY_SELECTION must name the customer duty to reset" >&2; exit 2; }
+	@test -n "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST)" || { echo "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST is required" >&2; exit 2; }
+	@test -n "$(DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST)" || { echo "DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST is required" >&2; exit 2; }
+	@python3 scripts/ops/daily_runtime_database_duty.py \
+		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
+		--declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
+		$(DAILY_RUNTIME_ENTRY_FLAGS) \
+		$(DAILY_RUNTIME_DATABASE_DUTY_SELECTION_FLAGS) \
+		$(DAILY_RUNTIME_DATABASE_DUTY_EXPECTED_SHA_FLAG) \
+		--apply \
+		--phase reset \
+		--expect-declaration-digest "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST)" \
+		$(if $(filter 1,$(DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT)),--skip-recovery-point --skip-recovery-point-reason "$(DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT_REASON)",) \
+		--report "$(DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT)"
 
 
 # The daily runtime serves a customer tenant duty from a *customer* addons tree

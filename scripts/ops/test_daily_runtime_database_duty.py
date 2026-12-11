@@ -708,6 +708,105 @@ class DeclarationTests(unittest.TestCase):
             duty_entry.RECREATE_CONFIRMATION, duty_entry.UPGRADE_CONFIRMATION
         )
 
+    def test_customer_reset_is_generic_but_limited_to_customer_dev_duties(self):
+        declaration = shipped()
+        customer = picked(declaration, "customer_tenant_dev")
+        self.assertEqual(
+            "",
+            duty_entry.reset_refusal(
+                customer, declaration.get("protected_historic_sources") or []
+            ),
+        )
+        demo = picked(declaration, "demo")
+        self.assertIn(
+            "customer reset accepts only a customer dev duty",
+            duty_entry.reset_refusal(
+                demo, declaration.get("protected_historic_sources") or []
+            ),
+        )
+        customer["environment_id"] = "daily-prod-customer"
+        self.assertIn(
+            "development environment_id",
+            duty_entry.reset_refusal(
+                customer, declaration.get("protected_historic_sources") or []
+            ),
+        )
+
+    def test_customer_reset_refuses_a_protected_carrier(self):
+        declaration = shipped()
+        customer = picked(declaration, "customer_tenant_dev")
+        protected = {
+            "source_id": "protected-source",
+            "cluster": {"compose_project": customer["cluster"]["compose_project"]},
+        }
+        self.assertIn(
+            "preserved historic source",
+            duty_entry.reset_refusal(customer, [protected]),
+        )
+
+    def test_customer_reset_has_its_own_confirmation(self):
+        self.assertIn("reset", duty_entry.PHASES)
+        self.assertEqual(
+            duty_entry.PHASE_CONFIRMATIONS["reset"],
+            (duty_entry.RESET_CONFIRM_ENV, duty_entry.RESET_CONFIRMATION),
+        )
+        self.assertNotEqual(
+            duty_entry.RESET_CONFIRMATION,
+            duty_entry.RECREATE_CONFIRMATION,
+        )
+
+    def test_customer_reset_accepts_an_explicit_recorded_recovery_skip(self):
+        declaration = shipped()
+        customer = picked(declaration, "customer_tenant_dev")
+        observation = {
+            "cluster": {"present": True, "running": True},
+            "custody": {
+                "database_present": True,
+                "role_present": True,
+                "database_owner": customer["database_role"],
+                "role_canlogin": True,
+                "role_superuser": False,
+                "role_createdb": False,
+                "role_createrole": False,
+                "public_connects": False,
+                "database_role_connects": True,
+                "allow_connections": True,
+            },
+            "service": {
+                "running_services": list(customer["stack"]["services"]),
+                "module_states": {
+                    name: "installed" for name in customer["stack"]["modules"]
+                },
+            },
+            "recovery_point": {
+                "skipped": True,
+                "reason": "owner-authorized synthetic tenant reset",
+            },
+            "recreate": {
+                "database": customer["database"],
+                "drop_returncode": 0,
+                "create": [{"returncode": 0}],
+            },
+        }
+        assertions = duty_entry.evaluate(
+            customer,
+            observation,
+            declaration,
+            phase="apply",
+            reset=True,
+        )
+        by_id = {row["id"]: row for row in assertions}
+        self.assertTrue(
+            by_id[
+                "a_verified_recovery_point_or_explicit_authorized_skip_precedes_the_reset"
+            ]["passed"]
+        )
+        self.assertTrue(
+            by_id["the_customer_database_was_recreated_from_the_declared_custody"][
+                "passed"
+            ]
+        )
+
     def test_a_duty_with_a_recorded_cluster_identity_is_never_still_to_be_created(self):
         # Once a duty exists its observed custody is written back into the
         # declaration. A declaration that still says ``to_be_created`` while the

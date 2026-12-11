@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6a0df062996bcfd65b0ca6716b1368324e230b62",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-TENANT-RESET-01-20261211.yaml",
+    ".agent/runs/DAILY-TENANT-RESET-01-20261211/run.json",
+    "docs/ops/iterations/daily_tenant_reset_01_20261211.md",
+    "make/codex.mk",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/ops/daily_runtime_database_duty.py",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/test_daily_runtime_database_duty.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local unit tests and the declared sc-root customer duties; no reset is executed before merge"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the generic reset policy, signed bootstrap ordering and Make wiring with nonzero tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The current candidate must pass the official integration gates against main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This P4 tool candidate does not claim scheduled release qualification or deployment of product source."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The reset and bootstrap chain does not change shared product contracts."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "database_duty": {
+      "target": "verify.daily.runtime.database.duty",
+      "inputs": [
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_database_duty.py"
+      ],
+      "kind": "offline"
+    },
+    "customer_bootstrap": {
+      "target": "verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run the repository iteration gate, commit the exact candidate, publish it and complete exact-head required CI.",
+  "id": "DAILY-TENANT-RESET-01-20261211",
+  "branch": "fix/daily-tenant-reset-20261211",
+  "status": "active",
+  "goal": ".agent/goals/DAILY-TENANT-RESET-01-20261211.yaml",
+  "record": "docs/ops/iterations/daily_tenant_reset_01_20261211.md"
+}

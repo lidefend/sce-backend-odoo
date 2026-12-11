@@ -402,6 +402,11 @@
       "reason": "on-demand governed database recreation entry; not selected by a recurring CI lane",
       "review_by": "2026-12-31"
     },
+    "daily.runtime.tenant.customer_reset": {
+      "disposition": "tenant_runbook",
+      "owner": "platform-team",
+      "reason": "Generic customer development tenant reset. It is invoked only by the signed-bootstrap reset orchestrator after manifest/signature/tenant/SHA preflight; direct use remains an explicit operator recovery path with its own confirmation and default recovery-point requirement."
+    },
     "daily.runtime.database.duty.seed": {
       "disposition": "ops_runbook",
       "owner": "platform-team",

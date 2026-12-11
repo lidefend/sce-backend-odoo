@@ -27,6 +27,10 @@ from scripts.ops import daily_runtime_duty_payload as duty_runtime
 MARKER = "DAILY_RUNTIME_TENANT_CUSTOMER_BOOTSTRAP="
 CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_BOOTSTRAP"
 CONFIRM_VALUE = "CREATE_FIRST_BUSINESS_ADMIN_IN_CUSTOMER_DEV_TENANT"
+RESET_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET"
+RESET_CONFIRM_VALUE = "RESET_CUSTOMER_TENANT_TO_SIGNED_BOOTSTRAP"
+RESET_SKIP_RECOVERY_CONFIRM_ENV = "CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET_WITHOUT_RECOVERY"
+RESET_SKIP_RECOVERY_CONFIRM_VALUE = "RESET_SYNTHETIC_CUSTOMER_TENANT_WITHOUT_RECOVERY_POINT"
 SCHEMA_VERSION = "tenant_customer_bootstrap.v1"
 TENANT_KEY = re.compile(r"^[a-z][a-z0-9_]{2,62}$")
 LOGIN = re.compile(r"^[A-Za-z0-9_.@+-]{1,128}$")
@@ -38,6 +42,7 @@ MODEL = re.compile(r"^[a-z][a-z0-9_.]*[a-z0-9_]$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 COMPOSE_PROJECT = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 SSH_HOST = re.compile(r"^[A-Za-z0-9._-]+$")
+FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
 class BootstrapError(RuntimeError):
@@ -575,6 +580,112 @@ def validate_receipt(payload: dict, contract: dict, operation: str, duty: dict) 
         raise BootstrapError("protected business counts changed")
 
 
+def _run_make(target: str, *, variables: dict[str, str], environment: dict[str, str]) -> subprocess.CompletedProcess:
+    command = ["make", "--no-print-directory", target]
+    command.extend("%s=%s" % (key, value) for key, value in sorted(variables.items()))
+    result = subprocess.run(
+        command,
+        cwd=ROOT,
+        env={**os.environ, **environment},
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if result.returncode:
+        raise BootstrapError(
+            "%s failed: %s" % (
+                target,
+                ((result.stderr or result.stdout or "").strip()[-1600:],),
+            )
+        )
+    return result
+
+
+def database_reset(
+    *,
+    ssh_host: str,
+    declaration_path: Path,
+    entry_path: Path,
+    duty_name: str,
+    expected_sha: str,
+    evidence: Path,
+    skip_recovery_point: bool,
+    reset_reason: str,
+) -> dict:
+    """Run the generic customer reset through the governed Make entries.
+
+    The read-only plan derives the exact declaration/entry digests before any
+    destructive command. The reset itself then drops and rebuilds only the
+    selected customer dev duty; the caller applies the already-verified signed
+    bootstrap after this function returns.
+    """
+    if not FULL_SHA.fullmatch(expected_sha or ""):
+        raise BootstrapError("customer reset requires a full expected SHA")
+    if not entry_path.is_file():
+        raise BootstrapError("customer reset requires the generated runtime entry")
+    if skip_recovery_point and not reset_reason.strip():
+        raise BootstrapError("no-backup customer reset requires an explicit reason")
+
+    evidence.parent.mkdir(parents=True, exist_ok=True)
+    plan_report = evidence.with_name(evidence.name + ".plan.json")
+    reset_report = evidence.with_name(evidence.name + ".reset.json")
+    common = {
+        "DAILY_RUNTIME_SSH_HOST": ssh_host,
+        "DAILY_RUNTIME_DATABASE_DUTY_SELECTION": duty_name,
+        "DAILY_RUNTIME_EXPECTED_SHA": expected_sha,
+        "DAILY_RUNTIME_ENTRY_DECLARATION": str(entry_path),
+    }
+    _run_make(
+        "daily.runtime.database.duty.plan",
+        variables={**common, "DAILY_RUNTIME_DATABASE_DUTY_PLAN_REPORT": str(plan_report)},
+        environment={},
+    )
+    try:
+        plan = json.loads(plan_report.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise BootstrapError("customer reset plan is unreadable") from exc
+    declaration_digest = str(plan.get("declaration_digest") or "")
+    entry_digest = str(plan.get("entry_digest") or "")
+    if not SHA256.fullmatch(declaration_digest) or not SHA256.fullmatch(entry_digest):
+        raise BootstrapError("customer reset plan lacks reviewed declaration digests")
+
+    variables = {
+        **common,
+        "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION": str(declaration_path),
+        "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST": declaration_digest,
+        "DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST": entry_digest,
+        "DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT": str(reset_report),
+        "DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT": "1" if skip_recovery_point else "0",
+        "DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT_REASON": reset_reason,
+    }
+    _run_make(
+        "daily.runtime.database.duty.reset",
+        variables=variables,
+        environment={
+            "SC_CONFIRM_DAILY_RUNTIME_DUTY_RESET":
+                "RESET_DAILY_RUNTIME_CUSTOMER_TENANT_FROM_SIGNED_BOOTSTRAP",
+        },
+    )
+    try:
+        report = json.loads(reset_report.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise BootstrapError("customer reset receipt is unreadable") from exc
+    if report.get("status") != "PASS":
+        raise BootstrapError("customer reset receipt did not pass")
+    return {
+        "status": "PASS",
+        "plan_report": str(plan_report),
+        "reset_report": str(reset_report),
+        "declaration_digest": declaration_digest,
+        "entry_digest": entry_digest,
+        "expected_sha": expected_sha,
+        "skip_recovery_point": skip_recovery_point,
+        "reason": reset_reason,
+        "receipt": report,
+    }
+
+
 def execute(
     *,
     ssh_host: str,
@@ -584,6 +695,11 @@ def execute(
     signature_path: Path,
     public_key_path: Path,
     operation: str,
+    entry_path: Path | None = None,
+    expected_sha: str = "",
+    skip_recovery_point: bool = False,
+    reset_reason: str = "",
+    evidence_path: Path | None = None,
 ) -> dict:
     manifest = load_manifest(manifest_path)
     verify_signature(manifest, signature_path, public_key_path)
@@ -594,13 +710,29 @@ def execute(
     duty = resolve_duty(declaration, duty_name)
     if manifest["tenant_key"] != str(duty.get("tenant_key") or ""):
         raise BootstrapError("manifest tenant key disagrees with duty")
+    reset_report = None
+    remote_operation = operation
+    if operation == "reset":
+        if entry_path is None or evidence_path is None:
+            raise BootstrapError("customer reset requires entry and evidence paths")
+        reset_report = database_reset(
+            ssh_host=ssh_host,
+            declaration_path=declaration_path,
+            entry_path=entry_path,
+            duty_name=duty_name,
+            expected_sha=expected_sha,
+            evidence=evidence_path,
+            skip_recovery_point=skip_recovery_point,
+            reset_reason=reset_reason,
+        )
+        remote_operation = "apply"
     env_path, env_values = read_duty_env(ssh_host, declaration, duty)
     if env_values.get("DB_NAME") != str(duty.get("database")):
         raise BootstrapError("duty environment database disagrees with declaration")
     capability = secrets.token_hex(32)
     contract = runtime_contract(manifest, env_values, capability)
     contract["database"] = str(duty["database"])
-    script = remote_script(operation, contract)
+    script = remote_script(remote_operation, contract)
     result = subprocess.run(
         [
             "ssh",
@@ -625,7 +757,7 @@ def execute(
         if line.startswith(MARKER):
             payload = json.loads(line[len(MARKER):])
             break
-    validate_receipt(payload, contract, operation, duty)
+    validate_receipt(payload, contract, remote_operation, duty)
     return {
         "schema_version": "daily_runtime_tenant_customer_bootstrap.v1",
         "status": "PASS",
@@ -637,6 +769,7 @@ def execute(
         "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
         "signature_sha256": hashlib.sha256(signature_path.read_bytes()).hexdigest(),
         "source_sha256": hashlib.sha256(script.encode("utf-8")).hexdigest(),
+        "reset": reset_report,
         "receipt": payload,
     }
 
@@ -649,14 +782,32 @@ def main(argv=None) -> int:
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--signature", type=Path, required=True)
     parser.add_argument("--public-key", type=Path, required=True)
-    parser.add_argument("--operation", choices=("readback", "apply"), required=True)
+    parser.add_argument("--operation", choices=("readback", "apply", "reset"), required=True)
+    parser.add_argument("--entry", type=Path)
+    parser.add_argument("--expected-sha", default="")
+    parser.add_argument("--skip-recovery-point", action="store_true")
+    parser.add_argument("--reset-reason", default="")
     parser.add_argument("--evidence", type=Path, required=True)
     options = parser.parse_args(argv)
     try:
         if not SSH_HOST.fullmatch(options.ssh_host):
             raise BootstrapError("ssh host is invalid")
-        if options.operation == "apply" and os.environ.get(CONFIRM_ENV) != CONFIRM_VALUE:
+        if options.operation in ("apply", "reset") and os.environ.get(CONFIRM_ENV) != CONFIRM_VALUE:
             raise BootstrapError("%s must equal %s" % (CONFIRM_ENV, CONFIRM_VALUE))
+        if options.operation == "reset":
+            if os.environ.get(RESET_CONFIRM_ENV) != RESET_CONFIRM_VALUE:
+                raise BootstrapError("%s must equal %s" % (RESET_CONFIRM_ENV, RESET_CONFIRM_VALUE))
+            if options.skip_recovery_point and os.environ.get(RESET_SKIP_RECOVERY_CONFIRM_ENV) != RESET_SKIP_RECOVERY_CONFIRM_VALUE:
+                raise BootstrapError(
+                    "%s must equal %s" % (
+                        RESET_SKIP_RECOVERY_CONFIRM_ENV,
+                        RESET_SKIP_RECOVERY_CONFIRM_VALUE,
+                    )
+                )
+            if not options.entry:
+                raise BootstrapError("--entry is required for customer reset")
+            if options.skip_recovery_point and not options.reset_reason.strip():
+                raise BootstrapError("--reset-reason is required when recovery is skipped")
         report = execute(
             ssh_host=options.ssh_host,
             declaration_path=options.declaration,
@@ -665,6 +816,11 @@ def main(argv=None) -> int:
             signature_path=options.signature,
             public_key_path=options.public_key,
             operation=options.operation,
+            entry_path=options.entry,
+            expected_sha=options.expected_sha,
+            skip_recovery_point=options.skip_recovery_point,
+            reset_reason=options.reset_reason,
+            evidence_path=options.evidence,
         )
         options.evidence.parent.mkdir(parents=True, exist_ok=True)
         staged = options.evidence.with_name(options.evidence.name + ".incomplete")
