@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ATTACHMENT-TIMELINE-PAGINATION-20261211",
+    "status": "active",
+    "title": "Keep attachment timeline pages in chronological order",
+    "formal_product_layer": "P0",
+    "layer_target": "P0 attachment timeline pagination",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Fix payment attachment timeline page order and publish a checked continuation for attachment-scope pages.",
+    "why_here": "P0 owns contract assembly and runtime route authorization.",
+    "why_not_elsewhere": [
+      "Published entry and native record facts retain their existing owners."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ],
+      "product_behavior": "Fix payment attachment timeline page order and publish a checked continuation for attachment-scope pages."
+    },
+    "exclusions": [
+      "Frontend edits",
+      "Other timeline scopes and attachment field roles",
+      "Additional ORM selectors",
+      "Deployment and persistent data writes"
+    ],
+    "run": ".agent/runs/ATTACHMENT-TIMELINE-PAGINATION-20261211/run.json"
+  }
+}
