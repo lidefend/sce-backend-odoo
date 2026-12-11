@@ -130,6 +130,7 @@ Generated from repository source files. This report is informational during the 
 | 1339 | Python source | `scripts/verify/acceptance_evolution_binding_guard.py` |
 | 1339 | Python source | `scripts/verify/release_v2_0_0_control_docs_guard.py` |
 | 1329 | Python source | `scripts/ops/test_safe_branch_sync_main.py` |
+| 1328 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1320 | XML data/view | `addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml` |
 | 1320 | Python source | `addons/smart_core/tests/test_contract_governance_project_form.py` |
 | 1317 | Python source | `addons/smart_core/core/view_orchestrator.py` |
@@ -147,7 +148,6 @@ Generated from repository source files. This report is informational during the 
 | 1271 | Python source | `scripts/ops/retire_historical_branch_refs.py` |
 | 1267 | Python source | `scripts/verify/local_dev_runtime_performance.py` |
 | 1264 | Python source | `addons/smart_construction_core/models/core/cost_domain.py` |
-| 1261 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1242 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
 | 1232 | TypeScript source | `frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts` |
 | 1222 | Python source | `addons/smart_construction_core/models/support/tender.py` |
@@ -169,11 +169,11 @@ Generated from repository source files. This report is informational during the 
 | 1163 | Python source | `addons/smart_core/tests/test_release_operator_surface_copy_backend.py` |
 | 1159 | Vue source | `frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue` |
 | 1157 | Python source | `scripts/verify/fact_source_coverage_guard.py` |
+| 1154 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1150 | Python source | `addons/smart_core/utils/tenant_payload_import_service.py` |
 | 1147 | Python source | `scripts/ci/test_backend_test_receipt.py` |
 | 1145 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1145 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
-| 1134 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1134 | Python source | `addons/smart_core/handlers/ui_contract_v2_projection.py` |
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |

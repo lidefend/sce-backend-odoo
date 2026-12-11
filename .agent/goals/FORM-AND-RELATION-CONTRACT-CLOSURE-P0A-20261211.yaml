@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FORM-AND-RELATION-CONTRACT-CLOSURE-P0A-20261211",
+    "status": "active",
+    "title": "Bind Scene execution authority and its assembled contract cache to the same source",
+    "formal_product_layer": "P0",
+    "layer_target": "Native Scene action authority and assembled contract cache",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Reload the authorized contract from the issued Scene when executing a button, and bind the new cache identity to the exact producer inputs.",
+    "why_here": "P0 owns generic Scene re-entry, target identity and cache invalidation.",
+    "why_not_elsewhere": [
+      "The native model write and industry funding decisions retain their existing owners."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ],
+      "product_behavior": "Button execution from an issued Scene and invalidation of assembled page contracts."
+    },
+    "exclusions": [
+      "P1 funding messages and business rules",
+      "Frontend source and frontend publication",
+      "P0-B through P0-E features",
+      "Persistent databases and deployment"
+    ],
+    "run": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0A-20261211/run.json"
+  }
+}

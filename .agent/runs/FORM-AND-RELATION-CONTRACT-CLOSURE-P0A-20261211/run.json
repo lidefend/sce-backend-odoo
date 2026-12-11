@@ -1,0 +1,82 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "de217703fa2061f218c3c772bdd8b251a23b0780",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FORM-AND-RELATION-CONTRACT-CLOSURE-P0A-20261211.yaml",
+    ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0A-20261211/run.json",
+    "docs/ops/iterations/form_and_relation_contract_closure_p0a_20261211.md",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Exercise exact cached contract and Scene authority checks and the sole product fact selector in the governed local.test runner."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise backend PR HEAD against the current GitHub main base before considering integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "scene_execution": {
+      "target": "verify.execute_button.authority.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_core/core/relation_action_authority.py",
+        "addons/smart_core/core/work_item_action_authority.py",
+        "addons/smart_core/handlers/route_authority_validate.py"
+      ]
+    },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify the isolated P0 Scene execution and cache candidate, then publish its protected PR.",
+  "id": "FORM-AND-RELATION-CONTRACT-CLOSURE-P0A-20261211",
+  "branch": "fix/form-relation-contract-p0a-20261211",
+  "status": "active",
+  "goal": ".agent/goals/FORM-AND-RELATION-CONTRACT-CLOSURE-P0A-20261211.yaml",
+  "record": "docs/ops/iterations/form_and_relation_contract_closure_p0a_20261211.md"
+}
