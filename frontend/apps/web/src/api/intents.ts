@@ -195,6 +195,7 @@ export async function intentRequest<T>(payload: IntentPayload, options: { signal
     logger.info(`[trace] intent=${effectivePayload.intent} status=ok trace=${envelopeTrace}`);
     return parsed.data;
   } catch (err) {
+    if (err instanceof ApiError && err.kind === 'cancelled') throw err;
     const errorTrace = err instanceof ApiError ? err.traceId || traceId : traceId;
     session.recordIntentTrace({
       traceId: errorTrace,

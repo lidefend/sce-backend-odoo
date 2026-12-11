@@ -8,6 +8,7 @@ const { useSessionStore } = await import('../src/stores/session.ts');
 const { listRecords } = await import('../src/api/data.ts');
 const { getUserViewPreference } = await import('../src/api/preferences.ts');
 const { apiRequestRaw } = await import('../src/api/client.ts');
+const { intentRequest } = await import('../src/api/intents.ts');
 const { beginContextTransition } = await import('../src/app/contextEpoch.ts');
 const session = useSessionStore();
 Object.assign(session, { token: 'coalescing-test-token', sessionDb: 'sc_dev_demo', initStatus: 'ready' });
@@ -20,6 +21,7 @@ type Pending = {
   headers: Headers;
   signal?: AbortSignal;
   respond: (status: number, data: unknown) => void;
+  respondStream: (stream: ReadableStream<Uint8Array>) => void;
   settle: (rows: Array<{ id: number; name: string }>) => void;
   settleEnvelope: (data: unknown) => void;
   fail: (error: Error) => void;
@@ -29,6 +31,7 @@ const pending: Pending[] = [];
   const parsed = JSON.parse(String(init?.body ?? '{}'));
   pending.push({
     body: parsed,
+    respondStream: stream => resolve(new Response(stream, { headers: { 'content-type': 'application/json' } })),
     headers: new Headers(init.headers),
     signal: init.signal ?? undefined,
     respond: (status, data) => resolve(new Response(JSON.stringify(data), {
@@ -159,12 +162,12 @@ test('reads with explicit cancellation do not borrow another caller’s signal',
   const controller = new AbortController();
   const cancelled = apiRequestRaw(intentPath, { ...listRequest, signal: controller.signal });
   const active = apiRequestRaw(intentPath, listRequest);
-  const rejected = assert.rejects(cancelled, /cancelled/);
+  const rejected = assert.rejects(cancelled, { reasonCode: 'REQUEST_CANCELLED', retryable: false });
   try {
     assert.equal(pending.length, 2);
-    assert.equal(pending[0].signal, controller.signal);
-    assert.notEqual(pending[1].signal, controller.signal);
     controller.abort();
+    assert.equal(pending[0].signal?.aborted, true);
+    assert.equal(pending[1].signal?.aborted, false);
     pending[0].fail(new Error('cancelled'));
     pending[1].settleEnvelope({ records: [] });
     await rejected;
@@ -223,4 +226,49 @@ test('anonymous login failures retain their own error and leave an active sessio
   await rejection;
   assert.equal(session.token, 'current-token');
   assert.equal(redirects.length, 0);
+});
+
+test('replacing the business context aborts reads with an independent caller signal', async () => {
+  pending.length = 0;
+  const caller = new AbortController();
+  const response = apiRequestRaw(intentPath, { ...listRequest, signal: caller.signal });
+  const rejected = assert.rejects(response, { reasonCode: 'REQUEST_CONTEXT_CHANGED', retryable: false });
+  try {
+    beginContextTransition();
+    assert.equal(pending[0].signal?.aborted, true);
+    assert.equal(caller.signal.aborted, false);
+  } finally {
+    pending[0].fail(new Error('cancelled'));
+    await Promise.allSettled([rejected]);
+  }
+  await rejected;
+});
+
+test('a successful receipt streamed under the previous credential is rejected', async () => {
+  pending.length = 0;
+  session.token = 'before-stream-change';
+  const response = apiRequestRaw(intentPath, listRequest);
+  const rejected = assert.rejects(response, { reasonCode: 'REQUEST_CONTEXT_CHANGED', retryable: false });
+  let streamController!: ReadableStreamDefaultController<Uint8Array>;
+  pending[0].respondStream(new ReadableStream({
+    start(controller) { streamController = controller; },
+  }));
+  await Promise.resolve();
+  session.token = 'after-stream-change';
+  streamController.enqueue(new TextEncoder().encode('{"ok":true,"data":{"records":[{"id":7}]}}'));
+  streamController.close();
+  await rejected;
+  assert.equal(session.token, 'after-stream-change');
+});
+
+test('a cancelled intent leaves the current trace intact', async () => {
+  pending.length = 0;
+  const obsolete = intentRequest({ intent: 'api.data', params: { op: 'list', model: 'res.partner' } });
+  const rejected = assert.rejects(obsolete, { reasonCode: 'REQUEST_CONTEXT_CHANGED' });
+  beginContextTransition();
+  session.recordIntentTrace({ traceId: 'current-trace', intent: 'current-intent' });
+  pending[0].settleEnvelope({ records: [] });
+  await rejected;
+  assert.equal(session.lastTraceId, 'current-trace');
+  assert.equal(session.lastIntent, 'current-intent');
 });

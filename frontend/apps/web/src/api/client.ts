@@ -110,10 +110,26 @@ function resolveApiPath(path: string) {
 async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, headers: Headers) {
   const session = useSessionStore();
   const sessionDb = session.sessionDb;
+  const sessionToken = session.token;
   const contextEpoch = currentContextEpoch();
-  const signal = options.signal || currentContextSignal();
+  const contextSignal = currentContextSignal();
+  const signal = options.signal && options.signal !== contextSignal
+    ? AbortSignal.any([contextSignal, options.signal]) : contextSignal;
   const existingTrace = headers.get('x-trace-id');
   const traceId = existingTrace || generateTraceId();
+
+  function assertCurrent(response?: Response) {
+    const contextChanged = contextEpoch !== currentContextEpoch()
+      || sessionDb !== session.sessionDb || sessionToken !== session.token;
+    if (contextChanged || signal.aborted) {
+      const resolvedTrace = response ? resolveTraceId(response, undefined, traceId) : traceId;
+      throw new ApiError(contextChanged ? 'Request context changed' : 'Request cancelled', 0, resolvedTrace, {
+        reasonCode: contextChanged ? 'REQUEST_CONTEXT_CHANGED' : 'REQUEST_CANCELLED',
+        kind: 'cancelled',
+        retryable: false,
+      });
+    }
+  }
 
   headers.set('Content-Type', 'application/json');
   headers.set('x-trace-id', traceId);
@@ -132,7 +148,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, h
   const isAnonymousIntent = intentName === 'login' || intentName === 'auth.login' || intentName === 'session.bootstrap' || intentName === 'sys.intents';
   // Batch C: never send a client database header. The entry namespace selects
   // the database; a client hint is a conflict (409 NS_DATABASE_HINT_CONFLICT).
-  const bearerToken = isAnonymousIntent ? null : session.token;
+  const bearerToken = isAnonymousIntent ? null : sessionToken;
   if (isAnonymousIntent) {
     headers.set('X-Anonymous-Intent', '1');
     headers.delete('Authorization');
@@ -174,6 +190,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, h
     logger.warn(`[SPA API] Forcing credentials=omit (requested: ${requestedCreds})`);
   }
 
+  assertCurrent();
   let response: Response;
   try {
     response = await fetch(`${config.apiBaseUrl}${resolvedPath}`, {
@@ -185,6 +202,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, h
       credentials: 'omit',
     });
   } catch (err) {
+    assertCurrent();
     const message = err instanceof Error ? err.message : 'Network request failed';
     throw new ApiError(message, 0, traceId, {
       reasonCode: 'NETWORK_ERROR',
@@ -193,6 +211,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, h
     });
   }
 
+  assertCurrent(response);
   // A2: 响应诊断 - 针对 system.init 请求
   if (isAppInitRequest && debugIntent) {
     const responseClone = response.clone();
@@ -231,16 +250,10 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, h
     } catch (error) {
       logger.warn('[A2] 无法解析响应:', error);
     }
+    assertCurrent(response);
   }
 
   if (response.status === 401 && bearerToken) {
-    if (signal.aborted || currentContextEpoch() !== contextEpoch || session.token !== bearerToken || session.sessionDb !== sessionDb) {
-      throw new ApiError('Request context changed', 0, resolveTraceId(response, undefined, traceId), {
-        reasonCode: 'REQUEST_CONTEXT_CHANGED',
-        kind: 'cancelled',
-        retryable: false,
-      });
-    }
     session.clearSession();
     redirectForExpiredSession();
     throw new ApiError('unauthorized', 401, traceId, {
@@ -317,11 +330,13 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, h
       details = payload?.error?.details || payload?.details;
       traceIdFromBody = extractTraceIdFromBody(body);
     } catch {
-      const text = await response.text();
+      assertCurrent(response);
+      const text = await response.text().finally(() => assertCurrent(response));
       if (text) {
         message = text;
       }
     }
+    assertCurrent(response);
     const resolvedTrace = resolveTraceId(response, body, traceId);
     throw new ApiError(message, response.status, traceIdFromBody || resolvedTrace, {
       reasonCode,
@@ -343,7 +358,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, h
     };
   }
 
-  const body = (await response.json()) as T;
+  const body = (await response.json().finally(() => assertCurrent(response))) as T;
   const resolvedTrace = resolveTraceId(response, body, traceId);
   return {
     body,

@@ -39,6 +39,8 @@ export const navigationProjectionActions = {
       this.invalidateWorkspaceScenarioProjection();
       const requestSequence = this.workspaceScenarioRequestSequence;
       const requestEpoch = currentContextEpoch();
+      const ownsProjection = () => isCurrentContextEpoch(requestEpoch)
+        && requestSequence === this.workspaceScenarioRequestSequence;
       const result = await intentRequest<{
         contract_version?: string;
         rows?: Array<{
@@ -53,9 +55,11 @@ export const navigationProjectionActions = {
       }>({
         intent: 'workspace.scenario.projection.get',
         params: {},
+      }).catch(error => {
+        if (ownsProjection()) throw error;
+        return null;
       });
-      if (!isCurrentContextEpoch(requestEpoch)
-        || requestSequence !== this.workspaceScenarioRequestSequence) return null;
+      if (!ownsProjection()) return null;
       this.workspaceScenarioProjection = {
         rows: Array.isArray(result?.rows) ? result.rows : [],
         workspace_candidate_count: Number(result?.workspace_candidate_count || 0),
@@ -68,11 +72,15 @@ export const navigationProjectionActions = {
       if (!this.token) return null;
       const token = this.token;
       const requestSequence = ++this.productCapabilityCatalogRequestSequence;
+      const ownsProjection = () => isCurrentContextEpoch(requestEpoch) && token === this.token
+        && requestSequence === this.productCapabilityCatalogRequestSequence;
       const result = await intentRequest<ProductCapabilityCatalog>({
         intent: PRODUCT_CAPABILITY_INTENTS.catalog,
+      }).catch(error => {
+        if (ownsProjection()) throw error;
+        return null;
       });
-      if (!isCurrentContextEpoch(requestEpoch) || token !== this.token
-        || requestSequence !== this.productCapabilityCatalogRequestSequence) return null;
+      if (!ownsProjection()) return null;
       this.productCapabilityCatalog = result;
       return this.productCapabilityCatalog;
     },

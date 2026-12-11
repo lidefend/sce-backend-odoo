@@ -454,6 +454,8 @@ RULES = (
         "verify.frontend.route_query.unit",
     ), exact_paths=True),
     Rule((
+        "frontend/apps/web/src/api/intents.ts",
+        "frontend/apps/web/src/stores/navigationProjectionActions.ts",
         "frontend/apps/web/src/api/client.ts",
         "frontend/apps/web/src/api/configurationPreview.ts",
         "frontend/apps/web/src/api/intentRequestIdentity.ts",
