@@ -2097,6 +2097,24 @@ class ApiDataHandler(BaseIntentHandler):
             return group_sample_limit_error
         search_term = ""
 
+        relation_context = self._dig(p, "relation_context")
+        if relation_context is not None:
+            from ..core.native_relation_context import NativeRelationContextError, resolve_candidate_context
+            from ..core.project_context import record_in_business_scope
+
+            if context_raw or sudo:
+                return self._err(400, "RELATION_CONTEXT_CONFLICT")
+            try:
+                field_context = resolve_candidate_context(
+                    self.env, relation_context, model, p, ctx, record_in_business_scope,
+                )
+            except (AccessError, NativeRelationContextError):
+                return self._err(403, "RELATION_CONTEXT_DENIED")
+            ctx = {**ctx, **field_context}
+            # Native model ordering can depend on field context (e.g. partner rank).
+            if field_context:
+                order = ""
+
         if context_raw:
             parsed_ctx = self._safe_eval_with_runtime(context_raw)
             if not isinstance(parsed_ctx, dict):

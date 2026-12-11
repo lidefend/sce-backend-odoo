@@ -415,6 +415,41 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         native.assert_called_once_with({'name': '', 'parent_id': {}}, [], {'name': {}})
         self.assertEqual(result['data']['patch'], {'name': 'Native'})
 
+    def test_child_initialization_resolves_selected_native_context_and_defaults(self):
+        parent, child, params = self._child_initialization_case()
+        parent.env.context = {"allowed_company_ids": [1]}
+        parent.env.uid = 5
+        parent._fields["contract_id"] = _Field("many2one", "construction.contract")
+        params["values"] = {"contract_id": [34, "Contract"]}
+        params["child_initialization"].update(locator="/form[1]/field[2]", values={})
+        arch = """<form><field name="contract_id"/>
+            <field name="line_ids" context="{'default_contract_id': contract_id}"/>
+            <field name="line_ids" context="{'default_contract_id': context.get('active_id')}"/></form>"""
+        with patch.object(parent, "get_view", return_value={"arch": arch}), \
+                patch.object(child, "with_context", return_value=child) as with_context, \
+                patch.object(child, "default_get", create=True, return_value={"name": "Native default"}) as defaults, \
+                patch.object(child, "onchange", create=True, return_value={"value": {"name": "Native default"}}) as native:
+            result = self.module.ApiOnchangeHandler(env=_Env({"x.model": parent}), params=params).handle()
+        self.assertTrue(result["ok"], result)
+        with_context.assert_called_once_with(default_contract_id=34)
+        defaults.assert_called_once_with(["name"])
+        self.assertEqual(native.call_args.args[0]["name"], "Native default")
+
+    def test_child_initialization_refuses_ambiguous_context_and_scope_override(self):
+        parent, child, params = self._child_initialization_case()
+        parent.env.context = {"allowed_company_ids": [1]}
+        parent.env.uid = 5
+        for arch in (
+            """<form><field name="line_ids" context="{'default_name': 'First'}"/>
+                    <field name="line_ids" context="{'default_name': 'Second'}"/></form>""",
+            """<form><field name="line_ids" context="{'allowed_company_ids': [2]}"/></form>""",
+        ):
+            with self.subTest(arch=arch), patch.object(parent, "get_view", return_value={"arch": arch}), \
+                    patch.object(child, "onchange", create=True) as native:
+                result = self.module.ApiOnchangeHandler(env=_Env({"x.model": parent}), params=params).handle()
+                native.assert_not_called()
+                self.assertEqual(result["error"]["reason_code"], "ONCHANGE_SPEC_INVALID")
+
     def test_child_initialization_accepts_monetary_currency_wire_field(self):
         parent = _OnchangeModel()
         parent._name = 'x.model'

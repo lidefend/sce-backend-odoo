@@ -475,6 +475,56 @@ class TestScenarioDirectInitialization(TransactionCase):
             'access_mode': 'read', 'render_profile': 'readonly', 'relation_origin': origin,
         })
         self.assertTrue(result.ok, result.error)
+        source = node['fieldInfo']['relationContext']
+        self.assertEqual((source['model'], source['record_id'], source['field']),
+                         (project._name, project.id, 'partner_id'))
+        from odoo.addons.smart_core.core.native_relation_context import load_relation_view, occurrence_context
+        root = load_relation_view(project.with_user(actor), source['view_id'])
+        raw = occurrence_context(root, source['field'], source['locator'])
+        self.assertEqual(ast.literal_eval(raw), node['fieldInfo']['context'])
+        self.assertEqual(node['fieldInfo']['context'], {'res_partner_search_mode': 'customer'})
+
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        other = self.env['res.partner'].create({'name': 'Relation origin A', 'customer_rank': 0})
+        query = {
+            'op': 'list', 'model': 'res.partner', 'fields': ['id', 'name'],
+            'domain': [('id', 'in', [partner.id, other.id])],
+            'order': 'name asc', 'relation_context': source,
+        }
+        response = ApiDataHandler(actor_env).run(payload={'params': query})
+        self.assertIsInstance(response, tuple, response)
+        customer_rows, _ = response
+        self.assertEqual([row['id'] for row in customer_rows['records']], [partner.id, other.id])
+        outside = ApiDataHandler(actor_env).run(payload={
+            'params': {**query, 'current_project_id': project.id + 1},
+        })
+        self.assertEqual(outside['error']['message'], 'RELATION_CONTEXT_DENIED')
+
+        contract_view = self.env.ref('smart_construction_core.view_construction_contract_income_form')
+        income_model = self.env[contract_view.model]
+        result = UiContractV2Handler(self.env, su_env=self.env['ir.model'].sudo().env).handle({
+            'op': 'model', 'model': income_model._name, 'view_id': contract_view.id,
+            'view_type': 'form', 'render_profile': 'create',
+            'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        self.assertTrue(result.ok, result.error)
+        nodes = list(result.data['layoutContract']['containerTree'])
+        while nodes:
+            line_node = nodes.pop()
+            if line_node.get('type') == 'field' and line_node.get('name') == 'line_ids':
+                break
+            nodes.extend(line_node.get('children') or [])
+        else:
+            self.fail('installed income contract line field is absent from the generated contract')
+        line_info = line_node['fieldInfo']
+        line_source = line_info['relationContext']
+        root = load_relation_view(income_model, line_source['view_id'])
+        self.assertEqual(occurrence_context(root, 'line_ids', line_source['locator']),
+                         "{'default_contract_id': contract_id}")
+        self.assertEqual(line_info['context'], {'default_contract_id': False})
+
 
 
     def test_existing_identity_declarations_sync_from_xml_facts(self):

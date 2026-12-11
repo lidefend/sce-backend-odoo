@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
-import ast
 from typing import Any
 from enum import IntEnum
 from copy import deepcopy
 
 from .request_params import parse_positive_int
+from .native_relation_context import (
+    NativeRelationContextError, RELATION_TYPES, context_namespace, evaluate_field_context,
+)
 
 
 MODIFIER_DEPENDENCY_KINDS = {"field_compare", "field_truthy", "field_value"}
@@ -585,129 +587,102 @@ def hydrate_final_field_contexts(
             and not isinstance(value[0], bool)
         ):
             scope[key] = value[0]
-    source_context = meta.get("sourceContext") if isinstance(meta, dict) else None
-    route_context = source_context.get("context") if isinstance(source_context, dict) else None
-    if isinstance(route_context, dict):
-        scope.setdefault("context", dict(route_context))
-        for key, value in route_context.items():
-            scope.setdefault(key, value)
+    source_context = meta.get("sourceContext") or {}
+    route_context = source_context.get("context")
+    route_context = route_context if isinstance(route_context, dict) else {}
     positive_record_id, _error = parse_positive_int(record_id, allow_empty=True)
-    actual_id = getattr(record, "id", None) if record is not None else None
-    if not isinstance(actual_id, int) or isinstance(actual_id, bool) or actual_id <= 0:
-        actual_id = int(positive_record_id or 0)
-    known_model_fields = set(model_fields) if isinstance(model_fields, dict) else set()
-    scope.setdefault("id", actual_id or False)
-    scope.setdefault("active_id", actual_id or False)
-    scope.setdefault("active_ids", [actual_id] if actual_id else [])
-    if record is not None:
+    actual_id = getattr(record, "id", None) or int(positive_record_id or 0)
+    model = (contract_v2.get("pageInfo") or {}).get("model")
+    uid = getattr(getattr(record, "env", None), "uid", None)
+    known_model_fields = set(model_fields or {})
+    namespace = context_namespace(model, actual_id, route_context, scope, uid, fields=known_model_fields)
+
+    def load_fields(names):
+        if not names <= known_model_fields:
+            raise NativeRelationContextError("unknown field context dependency")
+        if not actual_id:
+            return dict.fromkeys(names, False)
+        if record is None:
+            return {}
         try:
-            scope.setdefault("uid", record.env.uid)
+            rows = record.read(sorted(names))
         except Exception:
-            pass
+            return {}
+        return {
+            name: value[0] if isinstance(value, (list, tuple)) and field_types.get(name) == "many2one" else value
+            for name, value in (rows[0] if rows else {}).items() if name in names
+        }
 
-    def literal_eval_with_scope(raw: str) -> Any:
-        """Evaluate literal containers with named record facts, without Python calls."""
+    resolved_by_widget = {}
+    resolved_by_name = {}
 
-        tree = ast.parse(raw, mode="eval")
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Name):
-                if node.id not in scope:
-                    raise NameError(node.id)
-        class ResolveNames(ast.NodeTransformer):
-            def visit_Name(self, node: ast.Name) -> ast.AST:
-                return ast.copy_location(ast.Constant(scope[node.id]), node)
-        return ast.literal_eval(ast.fix_missing_locations(ResolveNames().visit(tree)))
-
-    def resolve(raw: Any) -> dict[str, Any] | None:
+    def resolve(raw, *, relation=True):
         if not isinstance(raw, str) or not raw.strip():
             return None
         try:
-            tree = ast.parse(raw, mode="eval")
-            if not actual_id:
-                # New records have no persisted snapshot. Odoo evaluates a
-                # declared record field that has no value as False, so seed
-                # those known field names without inventing unknown symbols.
-                for node in ast.walk(tree):
-                    if (
-                        isinstance(node, ast.Name)
-                        and node.id not in scope
-                        and node.id in known_model_fields
-                    ):
-                        scope[node.id] = False
+            return evaluate_field_context(raw, namespace, load_fields)
+        except NativeRelationContextError:
+            if relation:
+                return None
             try:
                 from odoo.tools.safe_eval import safe_eval
-            except (ImportError, ModuleNotFoundError):
-                parsed = literal_eval_with_scope(raw)
-            else:
-                parsed = safe_eval(raw, scope)
-        except Exception:
-            return None
-        return deepcopy(parsed) if isinstance(parsed, dict) else None
+                value = safe_eval(raw, namespace)
+            except Exception:
+                return None
+            return value if isinstance(value, dict) else None
 
-    resolved_fields: dict[str, tuple[str, dict[str, Any]]] = {}
-
-    def visit(value: Any) -> None:
-        if isinstance(value, list):
-            for item in value:
-                visit(item)
-            return
-        if not isinstance(value, dict):
-            return
-        field_info = value.get("fieldInfo")
-        field_info = field_info if isinstance(field_info, dict) else {}
-        attributes = value.get("attributes")
-        attributes = attributes if isinstance(attributes, dict) else {}
-        raw = field_info.get("context")
-        if not isinstance(raw, str) or not raw.strip():
-            raw = value.get("context")
-        if not isinstance(raw, str) or not raw.strip():
-            raw = attributes.get("context")
-        parsed = resolve(raw)
-        if parsed is not None:
-            field_name = str(value.get("name") or field_info.get("name") or "").strip()
-            if field_name:
-                resolved_fields[field_name] = (raw, parsed)
-            field_info["contextRaw"] = raw
-            field_info["context"] = deepcopy(parsed)
-            if "context" in value:
-                value["contextRaw"] = raw
-                value["context"] = deepcopy(parsed)
-            for widget in value.get("widgetList") or []:
-                if not isinstance(widget, dict):
-                    continue
-                descriptor = widget.get("fieldDescriptor")
-                if not isinstance(descriptor, dict):
-                    continue
-                descriptor["context"] = deepcopy(parsed)
-        for key in ("children", "pages", "tabs", "nodes", "items"):
-            visit(value.get(key))
-
-    def visit_widgets(value: Any) -> None:
-        if isinstance(value, list):
-            for item in value:
-                visit_widgets(item)
-            return
-        if not isinstance(value, dict):
-            return
-        for widget in value.get("widgetList") or []:
-            if not isinstance(widget, dict):
+    def walk(nodes):
+        for node in nodes or []:
+            if not isinstance(node, dict):
                 continue
+            yield node
+            for key in ("children", "pages", "tabs", "nodes", "items"):
+                yield from walk(node.get(key))
+
+    layout = contract_v2.get("layoutContract") or {}
+    tree = list(walk(layout.get("containerTree")))
+    for node in tree:
+        if node.get("type") != "field":
+            continue
+        info = node.get("fieldInfo") or {}
+        attributes = node.get("attributes") or {}
+        raw = attributes.get("context") or info.get("context") or node.get("context")
+        parsed = resolve(raw, relation=info.get("type") in RELATION_TYPES)
+        identity = node.get("nativeIdentity") or {}
+        name = node.get("name") or info.get("name")
+        reference = None
+        if (isinstance(raw, str) and raw.strip() and info.get("type") in RELATION_TYPES
+                and identity.get("authoritative") is True and identity.get("model") == model
+                and identity.get("viewType") == "form" and identity.get("viewId") and identity.get("nativeLocator")):
+            reference = {
+                "model": model, "view_id": identity["viewId"], "record_id": actual_id,
+                "field": name, "locator": identity["nativeLocator"],
+            }
+            info["relationContext"] = reference
+        if parsed is not None:
+            info["contextRaw"] = raw
+            info["context"] = deepcopy(parsed)
+            if "context" in node:
+                node["contextRaw"] = raw
+                node["context"] = deepcopy(parsed)
+        if name:
+            resolved_by_name.setdefault(name, []).append(parsed)
+        if node.get("widgetId"):
+            resolved_by_widget[node["widgetId"]] = parsed
+        for widget in node.get("widgetList") or []:
+            if widget.get("widgetId"):
+                resolved_by_widget[widget["widgetId"]] = parsed
+
+    for node in tree:
+        for widget in node.get("widgetList") or []:
             descriptor = widget.get("fieldDescriptor")
             if not isinstance(descriptor, dict):
                 continue
-            field_name = str(widget.get("fieldCode") or descriptor.get("name") or "").strip()
-            resolved = resolved_fields.get(field_name)
-            if resolved:
-                raw, parsed = resolved
+            widget_id = widget.get("widgetId")
+            if widget_id in resolved_by_widget:
+                parsed = resolved_by_widget[widget_id]
             else:
-                raw = descriptor.get("context")
-                parsed = resolve(raw)
+                options = resolved_by_name.get(widget.get("fieldCode") or descriptor.get("name"), [])
+                parsed = options[0] if len(options) == 1 else resolve(descriptor.get("context"))
             if parsed is not None:
                 descriptor["context"] = deepcopy(parsed)
-        for key in ("children", "pages", "tabs", "nodes", "items"):
-            visit_widgets(value.get(key))
-
-    layout = contract_v2.get("layoutContract")
-    tree = layout.get("containerTree") if isinstance(layout, dict) else None
-    visit(tree)
-    visit_widgets(tree)
