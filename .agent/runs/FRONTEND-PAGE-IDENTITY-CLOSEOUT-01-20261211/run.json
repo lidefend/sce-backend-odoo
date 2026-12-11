@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "c9b3cc453b7635185d1308fa4149d67ac72db913",
+  "baseline_sha": "932aa3552f9daaebb51196a9374e6450b1b8b987",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
