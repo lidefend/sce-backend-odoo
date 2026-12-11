@@ -37,48 +37,76 @@ test('child projection uses subview occurrences and declared currency dependenci
   assert.deepEqual(relationChildFieldNames(subview, 'parent_id'), ['total', 'currency_id', 'qty', 'price']);
 });
 
-test('create uses default_get then native child initialization with the same bound context', async () => {
+test('initialization uses the native first-call response in one request and snapshots the draft', async () => {
   const requests: Dict[] = [];
   const liveParent = structuredClone(parent);
   const liveScope = structuredClone(scope);
   const liveProjection = structuredClone(projection);
-  const send = async (payload: Dict) => {
+  const initialized = await initializeRelationChild(async payload => {
     requests.push(payload);
-    if (requests.length === 1) {
-      liveParent.values.name = 'Changed after dispatch';
-      liveScope.context.allowed_company_ids.push(18);
-      liveProjection.fields.push('ignored');
-      return { data: { record: { qty: 2, ignored: 'not projected' } } };
-    }
-    return receipt({ total: 14 }, { modifiers_patch: { total: { readonly: true } }, warnings: [{ message: '核对合计' }] });
-  };
-  const initialized = await initializeRelationChild(send, liveProjection, liveParent, liveScope, () => true);
+    liveParent.values.name = 'Changed after dispatch';
+    liveScope.context.allowed_company_ids.push(18);
+    liveProjection.fields.push('ignored');
+    return receipt({ qty: 2, total: 14 }, { modifiers_patch: { total: { readonly: true } }, warnings: [{ message: '核对合计' }] });
+  }, liveProjection, liveParent, liveScope, () => true);
   assert.deepEqual(requests, [
-    { intent: 'api.data', params: { ...appliedScope, op: 'default_get', model: 'x.line', fields: projection.fields } },
     { intent: 'api.onchange', params: { ...appliedScope, ...parent, changed_fields: [],
-      child_initialization: { field: 'line_ids', fields: projection.fields, values: { qty: 2 } } } },
+      child_initialization: { field: 'line_ids', fields: projection.fields, values: {} } } },
   ]);
   assert.deepEqual(initialized, { patch: { qty: 2, total: 14 }, modifiers: { total: { readonly: true } }, warnings: ['核对合计'] });
 });
 
-test('leaving the editor between defaults and initialization retires the chained request', async () => {
-  const owner = createRelationRequestOwner();
-  const defaultRead = deferred<Dict>();
-  let calls = 0;
-  const running = initializeRelationChild(async () => { calls += 1; return defaultRead.promise; },
-    projection, parent, scope, owner.begin(() => true));
-  owner.invalidate();
-  defaultRead.resolve({ data: { record: { qty: 4 } } });
-  assert.equal(await running, null);
-  assert.equal(calls, 1);
+const reference = { model: parent.model, record_id: parent.res_id, view_id: parent.view_id,
+  field: projection.field, locator: '/form[1]/sheet[1]/field[2]' };
+
+test('bound child initialization and edits carry the exact occurrence and unmodified parent scope', async () => {
+  const requests: Dict[] = [];
+  const bound = { ...projection, contextSource: reference, fieldContext: "{'default_contract_id': contract_id}" };
+  const send = async (payload: Dict) => { requests.push(payload); return receipt({ qty: 4, total: 0 }); };
+  assert.deepEqual((await initializeRelationChild(send, bound, { model: parent.model, res_id: 7, values: parent.values },
+    scope, () => true))?.patch, { qty: 4, total: 0 });
+  await changeRelationChild(send, bound, parent, scope, { id: 12, values: { qty: 4 }, changed: ['qty'] }, () => true);
+  assert.deepEqual(requests, [
+    { intent: 'api.onchange', params: { ...scope, ...parent, changed_fields: [],
+      child_initialization: { field: 'line_ids', fields: projection.fields, locator: reference.locator, values: {} } } },
+    { intent: 'api.onchange', params: { ...scope, ...parent, changed_fields: [],
+      child_onchange: { field: 'line_ids', fields: projection.fields, locator: reference.locator,
+        values: { qty: 4 }, changed_fields: ['qty'], record_id: 12 } } },
+  ]);
+});
+
+test('an authoritative field occurrence without a context expression still selects the correct child node', async () => {
+  const occurrence = { authoritative: true, kind: 'field', viewType: 'form', name: projection.field,
+    model: parent.model, viewId: parent.view_id, nativeLocator: '/form[1]/sheet[1]/field[3]' };
+  const bound = { ...projection, nativeOccurrence: occurrence, fieldContext: { allowed_company_ids: [99] } };
+  const send = async (payload: Dict) => {
+    assert.deepEqual(payload.params, { ...scope, ...parent, changed_fields: [], child_initialization: {
+      field: 'line_ids', fields: projection.fields, locator: occurrence.nativeLocator, values: {},
+    } });
+    return receipt({ qty: false });
+  };
+  assert.deepEqual((await initializeRelationChild(send, bound, parent, scope, () => true))?.patch, { qty: false });
+  await assert.rejects(initializeRelationChild(async () => assert.fail('conflicting occurrence dispatched'),
+    { ...bound, contextSource: reference }, parent, scope, () => true), /当前表单不一致/);
+});
+
+test('child locator for a create draft is distinct from a stale parent, view or sibling field', async () => {
+  const send = async () => receipt({ qty: 0 });
+  const newParent = { model: parent.model, view_id: parent.view_id, values: {} };
+  const bound = { ...projection, contextSource: { ...reference, record_id: 0 } };
+  assert.deepEqual((await initializeRelationChild(send, bound, newParent, scope, () => true))?.patch, { qty: 0 });
+  for (const source of [null, reference, { ...bound.contextSource, field: 'other_ids' },
+    { ...bound.contextSource, view_id: 18 }]) {
+    await assert.rejects(initializeRelationChild(async () => assert.fail('stale binding dispatched'),
+      { ...bound, contextSource: source }, newParent, scope, () => true), /当前表单不一致/);
+  }
 });
 
 test('an initial receipt resolving after the draft changes never publishes', async () => {
   const init = deferred<Dict>();
   const began = deferred<void>();
   let ownsDraft = true;
-  const running = initializeRelationChild(async payload => {
-    if (payload.intent === 'api.data') return { data: { record: {} } };
+  const running = initializeRelationChild(async () => {
     began.resolve();
     return init.promise;
   }, projection, parent, scope, () => ownsDraft);
@@ -123,7 +151,7 @@ test('native child dispatch rejects wrong identity and unresolved view context b
     parent, scope, () => true), /上下文尚未解析/);
   assert.equal(calls, 0);
   const encoded = { ...projection, fieldContext: '{"default_kind":"normal"}' };
-  assert.ok(await initializeRelationChild(async payload => payload.intent === 'api.data' ? { data: { record: {} } } : receipt({}),
+  assert.ok(await initializeRelationChild(async () => receipt({}),
     encoded, parent, scope, () => true));
 });
 

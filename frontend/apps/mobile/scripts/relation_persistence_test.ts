@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   buildRelationWriteCommands, relationMembershipPage, relationTextEditColumns, relationWriteColumns, relationWriteReadbackIds,
 } from '../src/pages/contract/relationPersistence';
-import { applyRelationRowReceipts, relationRowIdentity } from '../src/pages/contract/relationRowPatch';
+import { applyRelationRowReceipts, readRelationRowReceipts, relationRowIdentity } from '../src/pages/contract/relationRowPatch';
 import { stageNativeRelation } from '../src/pages/contract/relationNativeCommands';
 
 const first = { id: 11, row_key: 'first', quantity: 1, label: 'First' };
@@ -53,10 +53,9 @@ test('normalized no-op values, missing input placeholders and non-business field
 
 test('server row removal records a tombstone only after unique reply identity is matched', () => {
   const recorded = new Map<string, Map<number, 2>>();
-  const draft = applyRelationRowReceipts(original, [
-    { field: 'line_ids', row_id: 11, row_key: 'second', row_state: 'remove' },
-    { field: 'line_ids', row_id: 12, row_key: 'second', row_state: 'remove' },
-  ], [binding], (key, row) => recorded.set(key, new Map([[relationRowIdentity(row).id, 2]])));
+  const draft = applyRelationRowReceipts(original, readRelationRowReceipts([
+    { field: 'line_ids', row_id: 12, row_key: '', row_state: 'remove' },
+  ]), [binding], (key, row) => recorded.set(key, new Map([[relationRowIdentity(row).id, 2]])));
   assert.deepEqual(buildRelationWriteCommands({ ...setup, draft, membership: recorded }), { line_ids: [[2, 12]] });
   assert.deepEqual(original.details, [first, second]);
 });

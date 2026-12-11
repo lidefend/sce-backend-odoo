@@ -109,7 +109,7 @@ def main() -> int:
     for token in ("intentError", "errorDiagnosticLabel", "appendErrorDiagnostic", "bodyError.reason_code || bodyError.reasonCode || bodyError.code", "bodyError.trace_id || bodyError.traceId || asDict(body.meta).trace_id", "normalizeError(err, '业务数据读取失败')", "normalizeError(err, '子表加载失败')", "(feedback?.message || normalizeError(err, '动作执行失败')).slice(0, 48)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must surface v2 diagnostic errors token: {token}")
-    for token in ("tableRowsPatch", "relationRowsPatch", "treeDataPatch", "ganttDataPatch", "dictDataPatch", "paginationPatch", "hasDataContractPatch", "dataContract: nextData"):
+    for token in ("tableRowsPatch", "relationSnapshots", "treeDataPatch", "ganttDataPatch", "dictDataPatch", "paginationPatch", "hasDataContractPatch", "dataContract: nextData"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must merge v2 dataPatch token: {token}")
     for token in ("mergeRowsByDataKey", "extractPatchRows", "isReplaceDataPatch", "syncRecordsFromDataPatch(nextData)", "patch.updateType === 'full'", "rowOperation === 'replace'", "mergeRowsById(asList(baseRowsByKey[key])"):
@@ -117,7 +117,7 @@ def main() -> int:
             _fail(errors, f"mobile terminal renderer must preserve v2 row patch merge semantics token: {token}")
     # Runtime row identity and patch precedence are exercised by
     # verify.frontend.mobile_relation_row_patch.unit. Check the page wiring here.
-    for token in ("from './relationRowPatch'", "line_patches: lineReceipts", "applyRelationRowReceipts(", "sidecar, relationBlocks.value"):
+    for token in ("from './relationRowPatch'", "line_patches: lineReceipts", "readRelationRowReceipts(lineReceipts)", "applyRelationRowReceipts(", "sidecar, relationBlocks.value"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must apply v2 relation line_patches token: {token}")
     for token in ("removeRelationRow", "confirmRelationRowRemove", "relation-block__remove", 'v-if="row.canRemove"', "captureRelationDraft(block, 'remove', row)", "!await confirmRelationRowRemove(block) || !ownsDraft()", "replaceRelationDraftRows(block.dataKey, relationRowsAt", "rememberRelationRemoval(block.dataKey, row.raw)"):
@@ -128,6 +128,7 @@ def main() -> int:
             _fail(errors, f"mobile terminal renderer must provide bounded v2 relation row add/edit token: {token}")
     # Transport ordering and acceptance are covered by the mobile child interaction tests.
     for token in ("from './relationChildInteraction'", "buildChildOnchangeParent(baseline, current)",
+                  "contextSource: widget.relationContextSource", "nativeOccurrence: widget.nativeOccurrence",
                   "childRequestOwner.invalidate()", "initializeRelationChild(send, projection, parent, scope, ownsRequest)",
                   "changeRelationChild(send, projection, parent, scope, { id, values, changed: editor.changed }, ownsRequest)",
                   "if (!result || !ownsRequest())", "if (phase !== 'ready') return;",

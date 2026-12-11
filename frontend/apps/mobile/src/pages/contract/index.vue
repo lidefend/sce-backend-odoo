@@ -397,7 +397,7 @@ import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './pri
 import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor, type NativeCommand } from './commandAuthority';
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from './followupDataSource';
 import {
-  applyRelationRowReceipts, createRelationRequestOwner, isRelationValueField, projectedRelationValues, readUnifiedPagePatch, relationRowIdentity,
+  applyRelationRowReceipts, createRelationRequestOwner, isRelationValueField, projectedRelationValues, readRelationRowReceipts, readUnifiedPagePatch, relationRowIdentity,
   relationRowsAt, resolveOnchangePagePatch, resolveRelationEditPolicy, uniqueRelationRow,
   type RelationRowIdentity, type RelationRowProjection,
 } from './relationRowPatch';
@@ -473,6 +473,7 @@ interface ContractWidget {
   relationInverse: string;
   relationContext: unknown;
   relationContextSource: unknown;
+  nativeOccurrence: Dict;
   nativeWidget: string;
   nativeSelection: SelectionOption[] | null;
   numericDigits: unknown;
@@ -1365,6 +1366,7 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           relationInverse: asText(descriptor.relationField || descriptor.relation_field || config.relationField),
           relationContext: descriptor.context ?? asDict(row.fieldInfo).context ?? config.context,
           relationContextSource: asDict(row.fieldInfo).relationContext,
+          nativeOccurrence: asDict(widget.nativeIdentity || row.nativeIdentity),
           nativeWidget: asText(config.nativeWidget || descriptor.widgetType),
           nativeSelection: nativeSelectionOptions(descriptor.selection),
           numericDigits: descriptor.digits,
@@ -1436,13 +1438,13 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
   const layoutPatch = asDict(patch.layoutPatch);
   const runtimePatch = asDict(patch.runtimePatch);
   const dataPatch = asDict(patch.dataPatch);
+  const { line_patches: lineReceipts, ...relationSnapshots } = asDict(dataPatch.relationRows);
+  const receipts = readRelationRowReceipts(lineReceipts);
   const mainData = native?.values ?? asDict(dataPatch.mainData);
   if (Object.keys(mainData).length && records.value.length) {
     records.value = records.value.map((record, index) => (index === 0 ? { ...record, ...mainData } : record));
   }
   const tableRowsPatch = asDict(dataPatch.tableRows);
-  const relationRowsPatch = asDict(dataPatch.relationRows);
-  const { line_patches: lineReceipts, ...relationSnapshots } = relationRowsPatch;
   const treeDataPatch = asDict(dataPatch.treeData);
   const ganttDataPatch = asDict(dataPatch.ganttData);
   const dictDataPatch = asDict(dataPatch.dictData);
@@ -1461,7 +1463,7 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
   const hasDataContractPatch = Boolean(
     native?.fields.size || Object.keys(mainData).length
     || Object.keys(tableRowsPatch).length
-    || Object.keys(relationRowsPatch).length
+    || receipts.length || Object.keys(relationSnapshots).length
     || Object.keys(treeDataPatch).length
     || Object.keys(ganttDataPatch).length
     || Object.keys(dictDataPatch).length
@@ -1488,12 +1490,11 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
     originalRelationRows.value = { ...originalRelationRows.value,
       ...Object.fromEntries(Object.keys(cleanSnapshots).map(key => [key, relationRows[key]])) };
   }
-  const sidecar = Array.isArray(lineReceipts) && native ? lineReceipts.flatMap(item => {
-    const line = asDict(item);
-    if (typeof line.field !== 'string' || !native.fields.has(line.field)) return [line];
+  const sidecar = native ? receipts.flatMap(line => {
+    if (!native.fields.has(line.field)) return [line];
     // Native commands own membership; the parallel carrier may only add values.
-    return line.row_state === 'remove' ? [] : [{ ...line, row_state: 'keep' }];
-  }) : lineReceipts;
+    return line.row_state === 'remove' ? [] : [{ ...line, row_state: 'keep' as const }];
+  }) : receipts;
   const patchedRelationRows = applyRelationRowReceipts(relationRows, sidecar, relationBlocks.value, rememberRelationRemoval);
   const nextData = {
     ...currentData,
@@ -1690,7 +1691,8 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
         ...summaryFields, ...editFields, ...Object.keys(asDict(widget.subview.fields)),
       ])];
       const childProjection = { field: widget.fieldCode, model: readModel,
-        fields: childFields, fieldContext: widget.relationContext };
+        fields: childFields, fieldContext: widget.relationContext, contextSource: widget.relationContextSource,
+        nativeOccurrence: widget.nativeOccurrence };
       const readBinding = { fieldCode: widget.fieldCode, dataKey, fieldType: widget.fieldType, readModel, pageSize };
       const memberIds = relationRowIds(persistenceBaseline.value?.row[widget.fieldCode]);
       return {
@@ -3057,6 +3059,7 @@ function buildChildOnchangeParent(baseline: MobilePersistenceBaseline, record: D
   const fields = [...new Set(widgets.value.filter(field => field.fieldType).map(field => field.fieldCode))];
   const values = projectedRelationValues(formOnchangeValues(baseline, record), fields);
   const id = currentRecordId();
+  if (id !== baseline.id || modelName.value !== baseline.model) throw new Error('明细所属父记录与当前读取范围不一致。');
   return { model: modelName.value, ...(id ? { res_id: id } : {}), ...(viewId ? { view_id: viewId } : {}), values };
 }
 

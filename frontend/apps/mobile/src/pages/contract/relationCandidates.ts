@@ -1,5 +1,6 @@
 import { evaluateRelationDomainExpression } from '../../../../../packages/schema/src/nativeRelationDomain';
 import { asDict } from './primaryRecordSource';
+import { nativeRelationContextReference } from './nativeRelationContext';
 
 type Dict = Record<string, unknown>;
 export type RelationOption = { id: number; label: string };
@@ -53,18 +54,6 @@ function effectiveDomain(raw: unknown): unknown[] {
   throw new Error('关系筛选缺少可执行的条件声明。');
 }
 
-function candidateContextReference(source: unknown, field: string, parent?: { model: unknown; id: number; viewId?: number }) {
-  const reference = asDict(source);
-  const { model, record_id, view_id, field: declaredField, locator } = reference;
-  if (Object.keys(reference).length !== 5 || !parent || typeof model !== 'string' || !model || model !== parent.model || record_id !== parent.id
-    || !Number.isSafeInteger(record_id) || parent.id < 0 || !isId(view_id)
-    || (parent.viewId !== undefined && view_id !== parent.viewId) || declaredField !== field
-    || typeof locator !== 'string' || !locator.trim()) {
-    throw new Error('关系候选上下文与当前表单字段不一致。');
-  }
-  return { model, record_id, view_id, field, locator };
-}
-
 function candidateContext(field: RelationCandidateField, scope: Dict) {
   let context = field.relationContext;
   if (typeof context === 'string') {
@@ -95,9 +84,9 @@ export function relationCandidateParams(
   if (!isId(limit) || !Number.isSafeInteger(offset) || offset < 0) throw new Error('关系候选缺少有效的分页声明。');
   const base = field.domainExpression === undefined ? effectiveDomain(field.descriptorDomain)
     : evaluateRelationDomainExpression(field.domainExpression, field.descriptorDomain, resolveDependency);
-  const fieldContext = field.relationContextSource === undefined
-    ? candidateContext(field, scope)
-    : { relation_context: candidateContextReference(field.relationContextSource, field.fieldCode, parent) };
+  const reference = nativeRelationContextReference(field.relationContextSource, field.fieldCode, parent);
+  if (field.relationContextSource !== undefined && !reference) throw new Error('关系候选上下文与当前表单字段不一致。');
+  const fieldContext = reference ? { relation_context: reference } : candidateContext(field, scope);
   const defaultType = asDict(entry.default_vals).type;
   const domain = [...entry.domain as unknown[], ...base, ...effectiveDomain(field.runtimeDomain)];
   if (typeof defaultType === 'string' && defaultType.trim()) domain.push(['type', '=', defaultType]);

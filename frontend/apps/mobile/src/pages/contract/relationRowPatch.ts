@@ -38,7 +38,7 @@ export function resolveOnchangePagePatch(response: Row) {
     patch: {
       dataPatch: {
         mainData: data.patch,
-        relationRows: Array.isArray(data.line_patches) ? { line_patches: data.line_patches } : {},
+        relationRows: data.line_patches === undefined ? {} : { line_patches: data.line_patches },
       },
     },
     domainsOnly: false,
@@ -81,32 +81,53 @@ export function projectedRelationValues(value: unknown, fields: readonly string[
     && Object.prototype.hasOwnProperty.call(source, name)).map(name => [name, source[name]]));
 }
 
+type RelationRowReceipt = {
+  field: string;
+  row_id: number;
+  row_key: string;
+  row_state: 'keep' | 'update' | 'create' | 'remove';
+  patch: unknown;
+};
+
+export function readRelationRowReceipts(input: unknown): RelationRowReceipt[] {
+  if (input === undefined) return [];
+  if (!Array.isArray(input)) throw new Error('明细联动回执缺少有效的行身份。');
+  const seen = new Map<string, Set<number | string>>();
+  return input.map(item => {
+    const { field, row_id, row_key, row_state, patch } = asDict(item);
+    if (typeof field !== 'string' || !field || field !== field.trim()
+      || typeof row_id !== 'number' || !Number.isSafeInteger(row_id) || row_id < 0
+      || typeof row_key !== 'string' || row_key !== row_key.trim() || Boolean(row_id) === Boolean(row_key)
+      || (row_state !== 'keep' && row_state !== 'update' && row_state !== 'create' && row_state !== 'remove')
+      || (row_id > 0 && row_state === 'create')) {
+      throw new Error('明细联动回执缺少有效的行身份。');
+    }
+    const identities = seen.get(field) ?? new Set<number | string>();
+    const id = row_id || row_key;
+    if (identities.has(id)) throw new Error('明细联动回执重复使用同一行身份。');
+    identities.add(id);
+    seen.set(field, identities);
+    return { field, row_id, row_key, row_state, patch };
+  });
+}
+
 export function applyRelationRowReceipts(
-  current: Row, input: unknown, projections: readonly RelationRowProjection[],
+  current: Row, receipts: readonly RelationRowReceipt[], projections: readonly RelationRowProjection[],
   onRemove?: (dataKey: string, row: Row) => void,
 ): Row {
-  if (!Array.isArray(input)) return current;
   let result = current;
-  for (const item of input) {
-    const receipt = asDict(item);
-    const field = keyText(receipt.field);
-    if (!field) continue;
+  for (const receipt of receipts) {
+    const { field, row_state: state } = receipt;
     const candidates = projections.filter(projection => projection.fieldCode === field && projection.dataKey);
     const keys = new Set(candidates.map(projection => projection.dataKey));
     if (keys.size !== 1) continue;
     const dataKey = candidates[0]!.dataKey;
-    const id = receipt.row_id ?? 0;
-    const key = receipt.row_key ?? '';
-    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 0 || typeof key !== 'string') continue;
-    const identity = { id, key: key.trim() };
-    const state = receipt.row_state;
-    if (state !== 'keep' && state !== 'update' && state !== 'create' && state !== 'remove') continue;
+    const identity = { id: receipt.row_id, key: receipt.row_key };
     const rows = relationRowsAt(result[dataKey]);
-    const target = uniqueRelationRow(rows, identity);
+    const target = uniqueRelationRow(identity.id ? rows : rows.filter(row => !relationRowIdentity(row).id), identity);
     const values = projectedRelationValues(receipt.patch, [...new Set(candidates.flatMap(projection => projection.patchFields))]);
     if (state === 'create') {
-      if (identity.id || !identity.key || rows.some(row => relationRowIdentity(row).key === identity.key)
-        || !Object.keys(values).length) continue;
+      if (rows.some(row => relationRowIdentity(row).key === identity.key)) continue;
       result = { ...result, [dataKey]: [...rows, { row_key: identity.key, ...values }] };
       continue;
     }

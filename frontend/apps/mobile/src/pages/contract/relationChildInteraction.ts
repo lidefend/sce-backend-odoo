@@ -1,9 +1,12 @@
 import { asDict } from './primaryRecordSource';
+import { nativeRelationContextReference } from './nativeRelationContext';
 import { isRelationValueField, projectedRelationValues } from './relationRowPatch';
 
 type Dict = Record<string, unknown>;
 type Transport = (payload: Dict) => Promise<Dict>;
-export type RelationChildProjection = { field: string; model: string; fields: string[]; fieldContext: unknown };
+export type RelationChildProjection = {
+  field: string; model: string; fields: string[]; fieldContext: unknown; contextSource?: unknown; nativeOccurrence?: Dict;
+};
 export type RelationChildParent = { model: string; res_id?: number; view_id?: number; values: Dict };
 
 export function relationChildFieldNames(subview: unknown, inverse: string) {
@@ -39,7 +42,6 @@ function isDict(value: unknown): value is Dict {
 }
 
 function requestScope(scope: Dict, projection: RelationChildProjection) {
-  if (!projection.model || !projection.field || !projection.fields.length) throw new Error('当前明细缺少联动字段声明。');
   let fieldContext = projection.fieldContext;
   if (typeof fieldContext === 'string') {
     try { fieldContext = JSON.parse(fieldContext); }
@@ -49,6 +51,25 @@ function requestScope(scope: Dict, projection: RelationChildProjection) {
     throw new Error('明细字段上下文尚未解析。');
   }
   return { ...scope, context: { ...asDict(scope.context), ...asDict(fieldContext) } };
+}
+
+function childRequestBinding(projection: RelationChildProjection, parent: RelationChildParent, scope: Dict) {
+  const { field, fields, contextSource, nativeOccurrence: occurrence } = projection;
+  if (!projection.model || !field || !fields.length) throw new Error('当前明细缺少联动字段声明。');
+  const declaredOccurrence = occurrence?.authoritative === true;
+  if (contextSource === undefined && !declaredOccurrence) {
+    return { params: { ...requestScope(scope, projection), ...parent }, child: { field, fields } };
+  }
+  const source = contextSource === undefined && declaredOccurrence
+    ? { model: occurrence.model, field: occurrence.name, view_id: occurrence.viewId,
+        locator: occurrence.nativeLocator, record_id: parent.res_id ?? 0 }
+    : contextSource;
+  const reference = nativeRelationContextReference(source, field,
+    { model: parent.model, id: parent.res_id ?? 0, viewId: parent.view_id });
+  if (!reference || (declaredOccurrence && (occurrence.kind !== 'field' || occurrence.viewType !== 'form'
+    || occurrence.name !== field || occurrence.model !== reference.model || occurrence.viewId !== reference.view_id
+    || occurrence.nativeLocator !== reference.locator))) throw new Error('明细字段上下文与当前表单不一致。');
+  return { params: { ...scope, ...parent, view_id: reference.view_id }, child: { field, fields, locator: reference.locator } };
 }
 
 function wireSnapshot<T>(value: T): T {
@@ -77,20 +98,11 @@ export async function initializeRelationChild(
   send: Transport, projection: RelationChildProjection, parent: RelationChildParent, scope: Dict, isCurrent: () => boolean,
 ) {
   if (!isCurrent()) return null;
-  const params = wireSnapshot(requestScope(scope, projection));
-  const parentDraft = wireSnapshot(parent);
-  const { fields, field, model } = wireSnapshot(projection);
-  const defaults = await send({ intent: 'api.data', params: { ...params, op: 'default_get', model, fields } });
-  if (!isCurrent()) return null;
-  const record = asDict(defaults.data).record;
-  if (!isDict(record)) throw new Error('未能取得明细默认值，请重试。');
-  const values = projectedRelationValues(record, fields);
+  const { params, child } = wireSnapshot(childRequestBinding(projection, parent, scope));
   const response = await send({ intent: 'api.onchange', params: {
-    ...params, ...parentDraft, changed_fields: [], child_initialization: { field, fields, values },
+    ...params, changed_fields: [], child_initialization: { ...child, values: {} },
   } });
-  if (!isCurrent()) return null;
-  const result = decodeReceipt(response, fields);
-  return { ...result, patch: { ...values, ...result.patch } };
+  return isCurrent() ? decodeReceipt(response, child.fields) : null;
 }
 
 export async function changeRelationChild(
@@ -98,19 +110,18 @@ export async function changeRelationChild(
   row: { id: number; values: Dict; changed: string[] }, isCurrent: () => boolean,
 ) {
   if (!isCurrent()) return null;
-  const params = wireSnapshot(requestScope(scope, projection));
-  const { field, fields } = wireSnapshot(projection);
-  const values = wireSnapshot(projectedRelationValues(row.values, fields));
+  const { params, child } = wireSnapshot(childRequestBinding(projection, parent, scope));
+  const values = wireSnapshot(projectedRelationValues(row.values, child.fields));
   const changed = [...new Set(row.changed)];
   if (!Number.isSafeInteger(row.id) || row.id < 0 || (row.id > 0 && !parent.res_id) || !changed.length
     || changed.some(name => !Object.prototype.hasOwnProperty.call(values, name) || values[name] === undefined)) {
     throw new Error('缺少有效的明细身份或修改字段。');
   }
   const response = await send({ intent: 'api.onchange', params: {
-    ...params, ...wireSnapshot(parent), changed_fields: [],
-    child_onchange: { field, fields, values, changed_fields: changed, record_id: row.id },
+    ...params, changed_fields: [],
+    child_onchange: { ...child, values, changed_fields: changed, record_id: row.id },
   } });
-  return isCurrent() ? decodeReceipt(response, fields) : null;
+  return isCurrent() ? decodeReceipt(response, child.fields) : null;
 }
 
 export function childModifierAllows(modifiers: Dict, field: string, rule: 'readonly' | 'invisible') {
