@@ -46,7 +46,6 @@ export type RelationRemovalLabels = {
 
 export type RelationFieldAdapter = {
   readContext?: Record<string, unknown>;
-  actionMeta?: Record<string, unknown>;
   busy: boolean;
   showOne2manyErrors: boolean;
   relationKeyword: (name: string) => string;

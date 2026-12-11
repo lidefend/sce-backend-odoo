@@ -136,7 +136,7 @@
         "TDesignAlert"
       ],
       "officialComponent": "alert",
-      "productionConsumerCount": 122,
+      "productionConsumerCount": 123,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -830,7 +830,7 @@
         "TDesignLoading"
       ],
       "officialComponent": "loading",
-      "productionConsumerCount": 116,
+      "productionConsumerCount": 117,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,8 +1498,17 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "0f1c01446e9ad87cedde0765304c20bb1dd599a5d390f70efcca493782211e89",
-  "rawBehaviorSurfaces": [],
+  "inputDigest": "31799f62df2d8fada67140076dedb615418eef7b0191c7d4ffed1dc6fe2fbc0c",
+  "rawBehaviorSurfaces": [
+    {
+      "assessment": "unassessed",
+      "productLayer": "P0-P2/P4",
+      "rawBehaviorTags": [
+        "window.prompt"
+      ],
+      "source": "frontend/apps/web/src/app/contract/recordFieldActions.ts"
+    }
+  ],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",
   "scopeExclusions": [
@@ -1519,7 +1528,7 @@
     "not_required": 38,
     "officialComponents": 71,
     "requiredDrivers": 33,
-    "unassessedRawBehaviorSurfaces": 0,
+    "unassessedRawBehaviorSurfaces": 1,
     "unassessedRequiredTakeovers": 0
   }
 }

@@ -689,6 +689,8 @@ import { useFieldVisibilityDraftRuntime } from './contractForm/useFieldVisibilit
 import { useInlineFieldPolicyRuntime } from './contractForm/useInlineFieldPolicyRuntime';
 import { useContractModeActionRuntime } from './contractForm/useContractModeActionRuntime';
 import { provideActionExecutionIdentity } from './contractForm/actionInteractionState';
+import { createRecordFieldActions, recordFieldActions } from '../app/contract/recordFieldActions';
+import { relationActionOrigin, workItemActionOrigin } from './contractForm/relationActionOrigin';
 import { useActionResponseNavigation } from './contractForm/useActionResponseNavigation';
 import { usePrimaryFormActionRuntime } from './contractForm/usePrimaryFormActionRuntime';
 import { submissionRequirementErrors } from './contractForm/submissionRequirements';
@@ -1267,6 +1269,30 @@ const actionFeedback = useNativeActionFeedback({
   active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
   show: showNativeActionNotification,
 });
+provide(recordFieldActions, createRecordFieldActions({
+  identity: () => isComponentActive.value ? formRouteOwnerIdentity() : '',
+  getContext: () => {
+    const snapshot = v2ContractStore.value?.snapshot;
+    if (!snapshot || !recordId.value || route.query.preview_token
+      || !isComponentActive.value || !isFormPageRouteOwner(route.name)) return null;
+    return {
+      snapshot, recordId: recordId.value,
+      context: resolveContractFormReadContext(v2ContractStore.value),
+      meta: {
+        action_id: snapshot.sceneEnvelope?.nativeTarget?.actionId || actionId.value || undefined,
+        menu_id: snapshot.sceneEnvelope?.nativeTarget?.menuId || menuId.value || undefined,
+        scene_key: snapshot.sceneEnvelope?.identity?.key || formSceneKey.value || undefined,
+        relation_origin: relationActionOrigin(route.query),
+        work_item_origin: workItemActionOrigin(route.query),
+      },
+    };
+  },
+  confirm: (prompt) => intentConfirmationRef.value?.confirm(prompt) ?? Promise.resolve(false),
+  requestReason: (prompt) => actionReasonDialogRef.value?.request(prompt) ?? Promise.resolve(null),
+  dismissConfirmation: () => intentConfirmationRef.value?.cancel(),
+  dismissReason: () => actionReasonDialogRef.value?.dismiss(),
+  refresh: (policy, ownsOperation) => applyProjectionRefreshPolicy(policy, ownsOperation),
+}));
 const collectContractActionParams = (action: ContractAction) => collectActionParamsFromPlan(
     action,
     (failure) => applyPageStatusEvent({

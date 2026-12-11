@@ -47,6 +47,7 @@
     "frontend/apps/web/scripts/native_modifier_test.ts",
     "frontend/apps/web/scripts/p0_c_fix01_action_id_chain_test.ts",
     "frontend/apps/web/scripts/p0_contract_producer_p0c_test.ts",
+    "frontend/apps/web/scripts/payment_settlement_introduce_dialog_amount_test.mjs",
     "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
     "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
     "frontend/apps/web/scripts/relation_heading_component_test.mjs",
@@ -83,6 +84,7 @@
     "frontend/apps/web/src/app/assemblers/action/actionPageVm.ts",
     "frontend/apps/web/src/app/contract/actionFeedback.ts",
     "frontend/apps/web/src/app/contract/actionPrompt.ts",
+    "frontend/apps/web/src/app/contract/recordFieldActions.ts",
     "frontend/apps/web/src/app/contracts/actionViewSurfaceContract.ts",
     "frontend/apps/web/src/app/contracts/v2/client.ts",
     "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
@@ -135,6 +137,9 @@
     "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.css",
     "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.vue",
     "frontend/apps/web/src/components/product-list/CollectionPaginationFooter.vue",
+    "frontend/apps/web/src/components/professional-fields/PaymentSettlementDetailCollectionControl.vue",
+    "frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue",
+    "frontend/apps/web/src/components/template/relationField.types.ts",
     "frontend/apps/web/src/extensions/industryRenderers.ts",
     "frontend/apps/web/src/layouts/AppShell.vue",
     "frontend/apps/web/src/layouts/loadAppShell.ts",
@@ -154,6 +159,7 @@
     "frontend/apps/web/src/pages/contractForm/useFormActionRuntime.ts",
     "frontend/apps/web/src/pages/contractForm/useFormNavigationActionsRuntime.ts",
     "frontend/apps/web/src/pages/contractForm/usePrimaryFormActionRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
     "frontend/apps/web/src/pages/listPage/listGroupPagination.ts",
@@ -502,10 +508,28 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "settlement-field-action-consumption": {
+      "target": "verify.frontend.payment_settlement_introduce.amount.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/payment_settlement_introduce_dialog_amount_test.mjs",
+        "frontend/apps/web/src/app/contract",
+        "frontend/apps/web/src/api",
+        "frontend/apps/web/src/components/business",
+        "frontend/apps/web/src/components/design-system",
+        "frontend/apps/web/src/components/professional-fields",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "scripts/verify/playwright_runtime.mjs",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit the payment settlement introduce dialog, the remaining Web caller of executeModelAction, for action admission, prompts and settlement.",
+  "next_exact_step": "Audit the BOQ quantity patch and My Work action gateways that share executeModelAction, keeping contextual reads separate from operation dispatch.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
