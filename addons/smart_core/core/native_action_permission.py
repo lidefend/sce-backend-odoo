@@ -117,6 +117,33 @@ def _record_rule_allows(model, record_id: int, access_mode: str) -> tuple[bool, 
     return True, ""
 
 
+def row_record_entry_available(row: dict[str, Any], status: dict[str, Any]) -> bool:
+    if row.get("sourceWidgetId") != "page.row":
+        return False
+    target = _dict(row.get("target"))
+    entry = _dict(_dict(target.get("entry_target")).get("record_entry") or target.get("record_entry"))
+    if not (_text(entry.get("model")) and entry.get("record_id") and entry.get("entry_intent")):
+        return False
+    if (row.get("disabled") is True or any(row.get(key) is False for key in
+            ("allowed", "enabled", "visible", "authorizationAllowed", "businessAvailable"))):
+        return False
+    action_id = _text(row.get("actionId"))
+    action_key = _text(row.get("actionKey"))
+    aliases = {value for key in (action_id, action_key) if key for value in (key, f"btn.{key}")}
+    backend_id = row.get("backendIdentity")
+    buttons = status.get("buttonStatus")
+    if not isinstance(buttons, list):
+        buttons = []
+    return not any(
+        (button.get("visible") is False or button.get("disabled") is True)
+        for button in buttons
+        if isinstance(button, dict) and (
+            (button.get("btnId") or button.get("buttonId") or button.get("actionId")) in aliases
+            or (backend_id and button.get("backendIdentity") == backend_id)
+        )
+    )
+
+
 def _is_native_row_open(contract: dict[str, Any], row: dict[str, Any], model: str) -> bool:
     """Recognize the published row link back into its current native action."""
     if row.get("sourceWidgetId") != "page.row" or row.get("intent") != "open" or _dict(row.get("button")):
@@ -124,8 +151,7 @@ def _is_native_row_open(contract: dict[str, Any], row: dict[str, Any], model: st
     channel = _text(row.get("sourceChannel"))
     if not (channel.startswith("contract_") and channel.endswith("_row_action")):
         return False
-    if (row.get("disabled") is True or row.get("allowed") is False or row.get("enabled") is False
-            or row.get("visible") is False or row.get("businessAvailable") is False or row.get("permissionConstraints")):
+    if row.get("permissionConstraints"):
         return False
     target = _dict(row.get("target"))
     entry = _dict(target.get("record_entry"))
@@ -184,6 +210,8 @@ def apply_native_action_permission_verdicts(
             or _dict(row.get("target")).get("method")
         )
         row_open = _is_native_row_open(contract, row, model)
+        if row_open and not row_record_entry_available(row, _dict(contract.get("statusContract"))):
+            continue
         if not method_name and not row_open:
             row.update(
                 authorizationAllowed=False,

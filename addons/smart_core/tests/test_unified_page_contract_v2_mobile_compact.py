@@ -195,7 +195,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             },
         }
         model = mock.Mock()
-        for case in ("read", "denied_acl", "other_action", "denied_projection", "disabled"):
+        for case in ("read", "denied_acl", "other_action", "denied_projection", "disabled", "denied_status"):
             with self.subTest(case=case):
                 candidate = deepcopy(template)
                 command = candidate["actionContract"]["actionRuleList"][0]
@@ -205,10 +205,17 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
                     candidate["nativeActionContract"]["projectionAvailability"]["status"] = "unavailable"
                 elif case == "disabled":
                     command["enabled"] = False
+                elif case == "denied_status":
+                    candidate["statusContract"]["buttonStatus"].append({
+                        "btnId": "btn.open_form", "visible": True, "disabled": True, "reasonCode": "EXPLICIT_DENIAL",
+                    })
                 model.reset_mock()
                 model.check_access_rights.return_value = case != "denied_acl"
                 permission.apply_native_action_permission_verdicts({"x.document": model}, candidate, model="x.document")
-                self.assertIs(command["enabled"], case == "read")
+                self.assertIs(command.get("enabled", False), case == "read")
+                if case == "denied_status":
+                    self.assertEqual(candidate["statusContract"]["buttonStatus"][0]["reasonCode"], "EXPLICIT_DENIAL")
+                    self.assertTrue(candidate["statusContract"]["buttonStatus"][0]["disabled"])
                 self.assertIs(command["target"]["record_entry"]["model_write_authority"], False)
                 if case in {"read", "denied_acl"}:
                     model.check_access_rights.assert_called_once_with("read", raise_exception=False)

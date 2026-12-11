@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from .native_action_permission import row_record_entry_available
 from .source_authority import build_source_authority_contract
 
 STABLE_CLIENT_TYPES = ("web_pc", "wx_mini", "harmony_h5")
@@ -275,30 +276,6 @@ def _trim_status_contract(status: dict[str, Any], widget_ids: set[str]) -> dict[
     return out
 
 
-def _row_record_entry_available(row: dict[str, Any], status: dict[str, Any]) -> bool:
-    if row.get("sourceWidgetId") != "page.row":
-        return False
-    target = _dict(row.get("target"))
-    entry = _dict(_dict(target.get("entry_target")).get("record_entry") or target.get("record_entry"))
-    if not (_text(entry.get("model")) and entry.get("record_id") and entry.get("entry_intent")):
-        return False
-    if (row.get("disabled") is True or any(row.get(key) is False for key in
-            ("allowed", "enabled", "visible", "authorizationAllowed", "businessAvailable"))):
-        return False
-    action_id = _text(row.get("actionId"))
-    action_key = _text(row.get("actionKey"))
-    aliases = {value for key in (action_id, action_key) if key for value in (key, f"btn.{key}")}
-    backend_id = row.get("backendIdentity")
-    return not any(
-        (button.get("visible") is False or button.get("disabled") is True)
-        for button in _list(status.get("buttonStatus"))
-        if isinstance(button, dict) and (
-            (button.get("btnId") or button.get("buttonId") or button.get("actionId")) in aliases
-            or (backend_id and button.get("backendIdentity") == backend_id)
-        )
-    )
-
-
 def _trim_action_contract(
     action: dict[str, Any], action_limit: int, status: dict[str, Any], *, trim_meta: dict[str, Any],
 ) -> dict[str, Any]:
@@ -307,8 +284,8 @@ def _trim_action_contract(
     delivered = rows[:action_limit]
     page_status = _dict(status.get("globalStatus"))
     if (len(rows) > action_limit and page_status.get("pageVisible") is not False and page_status.get("pageAuth") != "none"
-            and not any(_row_record_entry_available(row, status) for row in delivered)):
-        record_entry = next((row for row in rows[action_limit:] if _row_record_entry_available(row, status)), None)
+            and not any(row_record_entry_available(row, status) for row in delivered)):
+        record_entry = next((row for row in rows[action_limit:] if row_record_entry_available(row, status)), None)
         if record_entry is not None:
             delivered[-1] = record_entry
     delivered_ids = {_text(row.get("actionId")) for row in delivered if _text(row.get("actionId"))}
