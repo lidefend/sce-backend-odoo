@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FORM-AND-RELATION-CONTRACT-CLOSURE-P0E2-20261211",
+    "status": "active",
+    "title": "Verify relation navigation origins and field occurrences",
+    "formal_product_layer": "P0",
+    "layer_target": "Relation navigation and execution origin",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Verify relation source publication, exact occurrence and current record authority, then publish the backend candidate.",
+    "why_here": "P0 owns contract assembly and runtime route authorization.",
+    "why_not_elsewhere": [
+      "Published entry and native record facts retain their existing owners."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/core/relation_action_authority.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/route_authority_validate.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_entry_publication_authority.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py"
+      ],
+      "product_behavior": "Read-only navigation from a delivered form relation and revalidation before child actions."
+    },
+    "exclusions": [
+      "Frontend source and deployment",
+      "P0-E3 quick-create",
+      "Additional ORM selectors",
+      "Persistent data writes"
+    ],
+    "run": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0E2-20261211/run.json"
+  }
+}

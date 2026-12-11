@@ -109,6 +109,10 @@ class ExecuteButtonHandler(BaseIntentHandler):
             params.update(source_type="scene_contract", scene_key=normalized_scene_key)
         else:
             params.update(op="model", model=model, action_id=action_id, menu_id=menu_id)
+            if action_id:
+                from .ui_contract_v2_authority import native_relation_scene_key
+
+                params["scene_key"] = native_relation_scene_key(self.env, action_id, menu_id)
         result = self.execute_intent(
             UiContractV2Handler.INTENT_TYPE,
             payload={"params": params},
@@ -187,25 +191,16 @@ class ExecuteButtonHandler(BaseIntentHandler):
             from ..core.relation_action_authority import validate_relation_action_origin
             from .route_authority_validate import RouteAuthorityValidateHandler
 
-            def validate_entry(parent_action_id, parent_menu_id, parent_model):
-                result = self.execute_intent(RouteAuthorityValidateHandler.INTENT_TYPE, payload={"params": {"action_id": parent_action_id}}, context=self.context)
-                envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
-                data = envelope.get("data", {}) if isinstance(envelope, dict) else {}
-                return not (envelope.get("ok") is True and data.get("allowed") is True
-                            and data.get("action_id") == parent_action_id
-                            and data.get("menu_id") == parent_menu_id and data.get("model") == parent_model)
-
             try:
-                validate_relation_action_origin(
+                action_id, menu_id = validate_relation_action_origin(
                     self.env, origin, model=model, record_id=record_id,
                     load_contract=self._load_current_action_contract,
-                    validate_entry=validate_entry,
+                    validate_entry=lambda source, parent: RouteAuthorityValidateHandler._validate_relation_parent_entry(
+                        self, source, parent,
+                    ),
                 )
             except ValueError as error:
                 raise AccessError(str(error)) from error
-            # The validated parent proves navigation only. The child's fresh
-            # contract and existing execution ACL/state checks remain authoritative.
-            action_id = menu_id = 0
             scene_key = ""
         elif not action_id:
             raise AccessError("ACTION_CONTRACT_AUTHORITY_MISSING")

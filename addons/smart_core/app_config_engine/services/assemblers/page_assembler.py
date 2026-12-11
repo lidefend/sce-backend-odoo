@@ -3657,7 +3657,7 @@ class PageAssembler:
             or bool(getattr(native_model_field, "readonly", False))
         ):
             can_create = False
-        has_page = bool(entry.get("action_id"))
+        has_page = bool(entry.get("action_id") and entry.get("menu_id"))
         default_vals = {}
         create_mode = "disabled"
         reason_code = str(entry.get("reason_code") or "").strip()
@@ -4203,7 +4203,7 @@ class PageAssembler:
         try:
             from odoo.addons.smart_core.delivery.runtime_route_authority import (
                 build_runtime_route_authority,
-                iter_published_pairs,
+                iter_published_entries,
             )
         except Exception:
             return published_pairs, published_open_by_model
@@ -4216,9 +4216,11 @@ class PageAssembler:
             else build_runtime_route_authority(self.env)
         )
         ordered_pairs = [
-            (menu_id, action_id)
-            for menu_id, action_id in iter_published_pairs(authority)
-            if menu_id and action_id
+            (int(row.get("menu_id") or 0), int(row["action_id"]))
+            for row in iter_published_entries(authority)
+            if row.get("action_id") and row.get("allowed") is not False
+            and row.get("allowed_operation") != "none"
+            and (row.get("menu_id") or not row.get("context_requirements"))
         ]
         published_pairs = set(ordered_pairs)
         if not ordered_pairs:
@@ -4226,9 +4228,11 @@ class PageAssembler:
         action_ids = sorted({action_id for _menu_id, action_id in ordered_pairs})
         actions = self.env["ir.actions.act_window"].sudo().browse(action_ids).exists()
         action_by_id = {int(action.id): action for action in actions}
-        for menu_id, action_id in ordered_pairs:
+        for menu_id, action_id in sorted(ordered_pairs, key=lambda pair: pair[0] == 0):
             action = action_by_id.get(int(action_id))
-            if not action:
+            if not action or not _relation_action_is_record_open_form(action):
+                continue
+            if not menu_id and "form" not in {mode for _view, mode in action.views}:
                 continue
             model_name = str(action.res_model or "").strip()
             if model_name not in wanted or model_name in published_open_by_model:
@@ -4357,15 +4361,8 @@ class PageAssembler:
 
         for relation in relation_models:
             act = action_by_model.get(relation)
-            if not act:
-                entry_map[relation] = _open_entry(
-                    relation,
-                    can_open=False,
-                    reason_code="NO_VISIBLE_ACTION",
-                )
-                continue
-            candidate_menu_id = int(menu_by_action.get(act.id) or 0)
-            if (candidate_menu_id, int(act.id)) in published_pairs:
+            candidate_menu_id = int(menu_by_action.get(act.id) or 0) if act else 0
+            if act and (candidate_menu_id, int(act.id)) in published_pairs:
                 entry_map[relation] = _open_entry(relation, action=act, menu_id=candidate_menu_id)
                 continue
             published = published_open_by_model.get(relation)
@@ -4378,7 +4375,7 @@ class PageAssembler:
             entry_map[relation] = _open_entry(
                 relation,
                 can_open=False,
-                reason_code="RELATION_ENTRY_NOT_PUBLISHED",
+                reason_code="RELATION_ENTRY_NOT_PUBLISHED" if act else "NO_VISIBLE_ACTION",
             )
         return entry_map
 

@@ -1,0 +1,138 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "9c96f7f8688a96a35e2438eee981e590c2c216df",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FORM-AND-RELATION-CONTRACT-CLOSURE-P0E2-20261211.yaml",
+    ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0E2-20261211/run.json",
+    "docs/ops/iterations/form_and_relation_contract_closure_p0e2_20261211.md",
+    "addons/smart_core/core/relation_action_authority.py",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/route_authority_validate.py",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/tests/test_entry_publication_authority.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_core/delivery/runtime_route_authority.py",
+    "addons/smart_core/handlers/ui_contract_v2_authority.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected API and contract checks and the sole governed product fact selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise backend PR HEAD against the current GitHub main base before considering integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/core/relation_action_authority.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/route_authority_validate.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_entry_publication_authority.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "scripts/dev/local_test_runner.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "contract": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/relation_action_authority.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/route_authority_validate.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py"
+      ]
+    },
+    "publication": {
+      "target": "verify.product.entry_publication.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/relation_action_authority.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/route_authority_validate.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_entry_publication_authority.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py"
+      ]
+    },
+    "execute_button": {
+      "target": "verify.execute_button.authority.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/relation_action_authority.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/route_authority_validate.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify relation source publication, exact occurrence and current record authority, then publish the backend candidate.",
+  "id": "FORM-AND-RELATION-CONTRACT-CLOSURE-P0E2-20261211",
+  "branch": "fix/form-relation-contract-p0e2-20261211",
+  "status": "active",
+  "goal": ".agent/goals/FORM-AND-RELATION-CONTRACT-CLOSURE-P0E2-20261211.yaml",
+  "record": "docs/ops/iterations/form_and_relation_contract_closure_p0e2_20261211.md"
+}
