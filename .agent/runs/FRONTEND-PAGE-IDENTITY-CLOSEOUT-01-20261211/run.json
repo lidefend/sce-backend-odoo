@@ -258,6 +258,7 @@
     "frontend/apps/web/src/pages/contractForm/useRecordFormLayout.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
     "frontend/apps/web/src/pages/contractForm/useRelationRuntime.ts",
@@ -1069,10 +1070,23 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "relation-hydration-ownership": {
+      "target": "verify.frontend.professional_relation_lifecycle.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+        "frontend/apps/web/src",
+        "scripts/verify/frontend_professional_relation_lifecycle_guard.py",
+        "scripts/verify/test_frontend_professional_relation_lifecycle_guard.py",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit inline collection selected-row hydration and remaining line patch consumers against their contract-declared identity and projection. Keep relation search, attachment version and accounting acceptance evidence on their separate tracks.",
+  "next_exact_step": "Close the reproduced Mobile line-patch identity defect. Bind server receipts and local relation edits to their declared collection and unique row, and verify conflicting row_key and row_id cannot delete multiple rows. Keep relation search, attachment version and accounting acceptance evidence on their separate tracks.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

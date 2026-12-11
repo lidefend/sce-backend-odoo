@@ -411,10 +411,12 @@ guarded.invalidateRelationRequests();
 equal(guarded.relationOptions.value.owner_id, [{ id: 2, label: 'Current' }], 'deactivation preserves settled labels');
 
 const requestedReadFields: string[][] = [];
+const requestedReadContexts: Record<string, unknown>[] = [];
 const reads: Array<ReturnType<typeof deferred<{ records: Array<Record<string, unknown>> }>>> = [];
 const formData = reactive({ owner_id: [2] });
-const rows = ref([{ id: 4, isNew: false }]);
+const rows = ref([{ id: 4, key: 'row-4', isNew: false, removed: false }]);
 const mergedChildren: unknown[] = [];
+let childReadAuthority: { canRead: boolean } | undefined = { canRead: true };
 const store = ref({
   widgetsByFieldCode: new Map([
     ['owner_id', { fieldDescriptor: { fieldCode: 'owner_id', fieldType: 'many2one', relation: 'x.owner' } }],
@@ -427,17 +429,24 @@ const childInitializationRequests: Array<Record<string, unknown>> = [];
 let childInitializationSideEffects: Record<string, unknown> = {};
 let childInitializationPatch: Record<string, unknown> = { name: 'Native name', internal_note: 'Native computed' };
 const fields = scope.run(() => useRecordRelationshipFields({
-  ...guarded, ApiError: Denied, formData, v2ContractStore: store,
+  ...guarded, formData, v2ContractStore: store,
   fetchCreateDefaults: async () => ({ record: { name: 'Default name' } }),
   initializeChild: async (request: unknown) => { assert(request && typeof request === 'object' && !Array.isArray(request)); childInitializationRequests.push(request as Record<string, unknown>); return { patch: childInitializationPatch, ...childInitializationSideEffects }; },
   one2manySubviewPolicies: () => ({}), one2manyCanCreateFromPolicies: () => true,
   relationFieldDescriptors: ref({ 'x.line': { name: { type: 'char' }, internal_note: { type: 'char' } } }),
 
   fieldType: (descriptor: { type: string }) => descriptor.type,
-  relationModel: (descriptor: { relation?: string }) => descriptor?.relation || 'x.owner', relationEntry: () => ({ canRead: true }),
+  relationModel: (name: string) => name === 'line_ids' ? 'x.line' : 'x.owner',
+  relationEntry: (descriptor: { name: string }) => descriptor.name === 'line_ids' ? childReadAuthority : { canRead: true },
   normalizeRelationIds: (value: unknown) => Array.isArray(value) ? value.map(Number) : [],
   relationReadFields: () => ['id', 'display_name'],
-  readContractFormRecord: (request: { fields: string[] }) => { requestedReadFields.push(request.fields); const read = deferred<{ records: Array<Record<string, unknown>> }>(); reads.push(read); return read.promise; },
+  readContractFormRecord: (request: { fields: string[]; context: Record<string, unknown> }) => {
+    requestedReadFields.push(request.fields);
+    requestedReadContexts.push(request.context);
+    const read = deferred<{ records: Array<Record<string, unknown>> }>();
+    reads.push(read);
+    return read.promise;
+  },
   relationOptionsFromRecords: (records: Array<{ id: number; display_name: string }>) => records.map(row => ({ id: row.id, label: row.display_name })),
   ensureOne2manyRows: () => rows.value, one2manyFieldRows: () => rows.value,
   mergeHydratedOne2manyRecords: (_name: string, records: unknown) => mergedChildren.push(records),
@@ -521,13 +530,47 @@ await changedContext;
 equal(guarded.deniedRelationModels.has('x.owner'), false, 'hydration old-context 403 cannot poison deny cache');
 const nestedContext = fields.hydrateSelectedRelationOptions();
 store.value.snapshot.dataContract.dataMeta.sourceContext.context.allowed_company_ids.push(9);
+equal(requestedReadContexts.at(-1)?.allowed_company_ids, [8], 'request context owns its nested snapshot');
 reads.at(-1)!.resolve({ records: [{ id: 3, display_name: 'Old nested context' }] });
 await nestedContext;
 equal(guarded.relationOptions.value, {}, 'nested context mutation cannot change the captured identity');
 const freshLabels = fields.hydrateSelectedRelationOptions();
-reads.at(-1)!.resolve({ records: [{ id: 3, display_name: 'Current owner' }] });
+reads.at(-1)!.resolve({ records: [{ id: 3, display_name: 'Current owner' }, { id: 9, display_name: 'Unrequested owner' }] });
 await freshLabels;
-equal(guarded.relationOptions.value.owner_id, [{ id: 3, label: 'Current owner' }], 'current selected labels publish');
+equal(guarded.relationOptions.value.owner_id, [{ id: 3, label: 'Current owner' }], 'only requested selected identities can publish');
+
+guarded.clearRelationRuntime();
+const replacedContractLabels = fields.hydrateSelectedRelationOptions();
+store.value = { ...store.value };
+reads.at(-1)!.resolve({ records: [{ id: 3, display_name: 'Old contract' }] });
+await replacedContractLabels;
+equal(guarded.relationOptions.value, {}, 'a contract replacement retires the previous projection even when IDs and context match');
+
+const selectedWhileEditing = fields.hydrateSelectedRelationOptions();
+guarded.upsertRelationOption('owner_id', { id: 3, label: 'Latest selection' });
+reads.at(-1)!.resolve({ records: [{ id: 3, display_name: 'Earlier label read' }] });
+await selectedWhileEditing;
+equal(guarded.relationOptions.value.owner_id, [{ id: 3, label: 'Latest selection' }], 'a label read fills missing labels and keeps a label acquired since dispatch');
+
+guarded.clearRelationRuntime();
+const deniedSelected = fields.hydrateSelectedRelationOptions();
+reads.at(-1)!.reject(new Denied());
+await deniedSelected;
+equal(guarded.deniedRelationModels.has('x.owner'), false, 'a selected record denial cannot suppress other records of the model');
+guarded.deniedRelationModels.add('x.owner');
+const selectedAfterCandidateDenial = fields.hydrateSelectedRelationOptions();
+reads.at(-1)!.resolve({ records: [{ id: 3, display_name: 'Selected record still readable' }] });
+await selectedAfterCandidateDenial;
+equal(guarded.relationOptions.value.owner_id, [{ id: 3, label: 'Selected record still readable' }], 'candidate denial cannot veto a selected projection');
+
+const beforeDeniedChild = reads.length;
+childReadAuthority = undefined;
+await fields.hydrateOne2manyRows('line_ids');
+childReadAuthority = { canRead: false };
+await fields.hydrateOne2manyRows('line_ids');
+equal(reads.length, beforeDeniedChild, 'child hydration needs explicit permission');
+equal(guarded.deniedRelationModels.has('x.line'), false, 'one field cannot deny the entire relation model');
+childReadAuthority = { canRead: true };
 
 const childrenOld = fields.hydrateVisibleOne2manyRows();
 const childOldRead = reads.at(-1)!;
@@ -545,33 +588,58 @@ await childrenNew;
 equal(mergedChildren, [[{ id: 4, name: 'Current child' }]], 'current child hydration merges once');
 equal(fields.isOne2manyHydrating('line_ids'), false, 'current finally settles loading');
 const changedRows = fields.hydrateOne2manyRows('line_ids');
-rows.value = [{ id: 5, isNew: false }];
+rows.value = [{ id: 5, key: 'row-5', isNew: false, removed: false }];
 reads.at(-1)!.resolve({ records: [{ id: 4, name: 'Removed child' }] });
 await changedRows;
 equal(mergedChildren.length, 1, 'removed child identities cannot merge');
+
+rows.value = [
+  { id: 4, key: 'row-4', isNew: false, removed: false },
+  { id: 5, key: 'row-5', isNew: false, removed: false },
+];
+const partialChildren = fields.hydrateOne2manyRows('line_ids');
+rows.value = [
+  { id: 4, key: 'replacement-row-4', isNew: false, removed: false },
+  { id: 5, key: 'row-5', isNew: false, removed: false },
+  { id: 6, key: 'row-6', isNew: false, removed: false },
+];
+reads.at(-1)!.resolve({ records: [
+  { id: 4, name: 'Replaced row' }, { id: 5, name: 'Still current' }, { id: 6, name: 'Unrequested row' },
+] });
+await partialChildren;
+equal(mergedChildren.at(-1), [{ id: 5, name: 'Still current' }], 'row changes preserve the owned sibling and exclude replacement and unrequested rows');
+
+const revokedChild = fields.hydrateOne2manyRows('line_ids');
+childReadAuthority = { canRead: false };
+reads.at(-1)!.resolve({ records: [{ id: 5, name: 'Formerly readable' }] });
+await revokedChild;
+equal(mergedChildren.length, 2, 'permission revoked during hydration prevents publication');
+childReadAuthority = { canRead: true };
+console.log('[relation-hydration-ownership] PASS checks=8');
 
 const auxiliaryReads: Array<ReturnType<typeof deferred<void>>> = [];
 const retainedActive = ref(true);
 let auxiliaryChildren = 0;
 const retainedLifecycle = useRecordPageLifecycle({
-  captureRelationRequest: guarded.captureRelationRequest,
   isComponentActive: retainedActive, renderProfile: ref('edit'), status: ref('ok'),
   formRouteIdentity: () => 'retained', retainedRouteIdentity: ref('retained'),
   hydrateSelectedRelationOptions: () => { const read = deferred<void>(); auxiliaryReads.push(read); return read.promise; },
   hydrateVisibleOne2manyRows: async () => { auxiliaryChildren += 1; },
 });
 const oldAuxiliary = retainedLifecycle.preloadFormAuxiliaryData(0);
+equal(auxiliaryChildren, 1, 'child hydration starts even while selected labels are pending');
 retainedActive.value = false;
 guarded.invalidateRelationRequests();
 retainedActive.value = true;
 retainedLifecycle.ensureFormInitialReload();
 equal(auxiliaryReads.length, 2, 'retained activation resumes auxiliary reads without resetting its draft');
+equal(auxiliaryChildren, 2, 'retained activation resumes child hydration immediately');
 auxiliaryReads[0].resolve();
 await oldAuxiliary;
-equal(auxiliaryChildren, 0, 'old auxiliary chain cannot start child work after reactivation');
+equal(auxiliaryChildren, 2, 'old selected labels cannot start new child work');
 auxiliaryReads[1].resolve();
 await Promise.resolve();
-equal(auxiliaryChildren, 1, 'only current resumed chain starts child hydration');
+equal(auxiliaryChildren, 2, 'settled labels do not trigger another child read');
 
 guarded.clearRelationRuntime();
 const deniedCurrent = deferred<Option[]>();

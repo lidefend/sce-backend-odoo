@@ -119,7 +119,7 @@ export function relationColorField(descriptor?: FieldDescriptor) {
 }
 
 export function relationReadFields(descriptor?: FieldDescriptor) {
-  const fields = new Set(['id', 'name', 'display_name']);
+  const fields = new Set(['id', 'display_name']);
   const entry = relationEntry(descriptor);
   if (entry?.displayField) fields.add(entry.displayField);
   const colorField = relationColorField(descriptor);

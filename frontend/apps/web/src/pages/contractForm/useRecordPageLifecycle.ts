@@ -592,22 +592,12 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
   }
 
   async function preloadFormAuxiliaryData(reloadToken: number) {
-    try {
-      if (!isComponentActive.value || reloadToken !== activeReloadToken) return;
-      const ownsAuxiliaryLoad = dependencies.captureRelationRequest('auxiliary');
-      // Relation candidates are interaction-time data. Eagerly enumerating all
-      // writable relations here leaves requests in flight across route/actor
-      // changes and probes models the user never opened. Both create defaults
-      // and existing records need their already-selected identities hydrated
-      // so labels render correctly (e.g. many2many tag fields).
-      if (renderProfile.value !== 'readonly') {
-        await hydrateSelectedRelationOptions();
-        if (!ownsAuxiliaryLoad() || !isComponentActive.value || reloadToken !== activeReloadToken) return;
-      }
-      await hydrateVisibleOne2manyRows();
-    } catch {
-      // Auxiliary data can be completed by explicit field interactions after the form renders.
-    }
+    if (!isComponentActive.value || reloadToken !== activeReloadToken) return;
+    // Each read owns its publication. Selected labels and child rows can load
+    // independently while the form renders.
+    const pending = [hydrateVisibleOne2manyRows()];
+    if (renderProfile.value !== 'readonly') pending.push(hydrateSelectedRelationOptions());
+    await Promise.allSettled(pending);
   }
 
   return {

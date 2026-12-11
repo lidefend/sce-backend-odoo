@@ -142,9 +142,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
   } = useRecordRelationshipFields({
     captureRelationRequest: dependencies.captureRelationRequest,
     relationRuntimeGeneration: dependencies.relationRuntimeGeneration,
-    ApiError,
     contractFieldLabel,
-    deniedRelationModels,
     ensureOne2manyRows,
     fieldType,
     findNativeFieldNodeInTree,

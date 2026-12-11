@@ -11,12 +11,19 @@ import type { NativeFormLayoutNode } from '../../components/template/NativeFormT
 import type { NativeLayoutLikeNode } from './nativeLayoutUtils';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
 import { normalizeOnchangeResponse } from './onchangeNormalization';
+import { relationColorField } from './relationDescriptor';
 import type { One2ManyColumn, One2ManyInlineRow, One2manyChildInteraction, RelationOption } from './types';
 
 type FieldDependencies = Record<string, any>;
 
+function requestedHydrationRecords(records: unknown, requested: Set<number>): Array<Record<string, unknown>> {
+  return Array.isArray(records)
+    ? records.filter(record => typeof record?.id === 'number' && requested.delete(record.id))
+    : [];
+}
+
 export function useRecordRelationshipFields(dependencies: FieldDependencies) {
-  const { ApiError, contractFieldLabel, deniedRelationModels, ensureOne2manyRows, fieldType, findNativeFieldNodeInTree, formData, isWritableFieldVisible, mergeHydratedOne2manyRecords, mergeRelationOptions, nativeFieldSubviewFromTree, nativeFormLayoutNodes, nativeNodeFieldDescriptorFromNode, normalizeRelationIds, one2manyCanCreateFromPolicies, one2manyCanInlineEditFromPolicies, one2manyCanUnlinkFromPolicies, one2manyColumnsFromSubview, one2manyCreateLabelFromPolicies, one2manyDraftSummary, one2manyFieldRows, one2manyPrimaryColumnFromColumns, one2manyRemovalLabelsFromPolicies, one2manyRowLabelFromPrimary, one2manySubviewPolicies, one2manyValidation, readContractFormRecord, relationEntry, relationModel, relationOptions, relationOptionsForFieldFromRuntime, relationOptionsFromRecords, relationReadFields, selectOne2manySubview, selectedRelationOptionsFromRuntime, v2ContractStore } = dependencies;
+  const { contractFieldLabel, ensureOne2manyRows, fieldType, findNativeFieldNodeInTree, formData, isWritableFieldVisible, mergeHydratedOne2manyRecords, mergeRelationOptions, nativeFieldSubviewFromTree, nativeFormLayoutNodes, nativeNodeFieldDescriptorFromNode, normalizeRelationIds, one2manyCanCreateFromPolicies, one2manyCanInlineEditFromPolicies, one2manyCanUnlinkFromPolicies, one2manyColumnsFromSubview, one2manyCreateLabelFromPolicies, one2manyDraftSummary, one2manyFieldRows, one2manyPrimaryColumnFromColumns, one2manyRemovalLabelsFromPolicies, one2manyRowLabelFromPrimary, one2manySubviewPolicies, one2manyValidation, readContractFormRecord, relationEntry, relationModel, relationOptions, relationOptionsForFieldFromRuntime, relationOptionsFromRecords, relationReadFields, selectOne2manySubview, selectedRelationOptionsFromRuntime, v2ContractStore } = dependencies;
   const { captureRelationRequest, relationRuntimeGeneration } = dependencies;
   // Cell renderers repeatedly resolve relation metadata. Reuse its projection
   // until the reactive contract changes, including in-place descriptor updates.
@@ -49,44 +56,62 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
     return relationOptionsForFieldFromRuntime(name, formData[name]);
   }
 
+  function captureHydrationScope(ownsRequest: () => boolean) {
+    const contract = v2ContractStore.value;
+    const contextIdentity = JSON.stringify(resolveContractFormReadContext(contract));
+    return {
+      context: JSON.parse(contextIdentity) as Record<string, unknown>,
+      isCurrent: () => Boolean(contract) && ownsRequest() && v2ContractStore.value === contract
+        && JSON.stringify(resolveContractFormReadContext(contract)) === contextIdentity,
+    };
+  }
+
+  function selectedLabelProjection(name: string) {
+    const descriptor = effectiveFieldDescriptor(name);
+    if (!descriptor || !['many2one', 'many2many'].includes(fieldType(descriptor))) return null;
+    const entry = relationEntry(descriptor);
+    if (entry?.canRead !== true) return null;
+    const relation = relationModel(name);
+    if (!relation) return null;
+    const fields: string[] = relationReadFields(descriptor);
+    return {
+      descriptor, relation, fields,
+      identity: JSON.stringify([relation, fields, entry.displayField, relationColorField(descriptor)]),
+    };
+  }
+
   async function hydrateSelectedRelationOptions() {
-    const fields = formFields();
-    await Promise.all(Object.entries(fields).map(async ([name, descriptor]) => {
+    await Promise.all(Object.entries(formFields()).map(async ([name, descriptor]) => {
       const type = fieldType(descriptor);
       if (!['many2one', 'many2many'].includes(type)) return;
-      const relation = relationModel(name);
-      const entry = relationEntry(descriptor);
-      if (entry?.canRead !== true) return;
-      if (!relation || deniedRelationModels.has(relation)) return;
       const ids = relationIds(name);
-      const ownsRequest = captureRelationRequest(`selected:${name}`);
-      const context = resolveContractFormReadContext(v2ContractStore.value);
-      const contextIdentity = JSON.stringify(context);
-      const isCurrent = () => ownsRequest() && relationModel(name) === relation
-        && JSON.stringify(resolveContractFormReadContext(v2ContractStore.value)) === contextIdentity
-        && JSON.stringify(relationIds(name)) === JSON.stringify(ids);
-      if (!isCurrent()) return;
       if (!ids.length) return;
-      const existingIds = new Set((relationOptions.value[name] || []).map((option) => option.id));
-      const missingIds = ids.filter((id) => !existingIds.has(id));
+      const labelledIds = () => new Set((relationOptions.value[name] || []).map((option: RelationOption) => option.id));
+      const existingIds = labelledIds();
+      const missingIds = [...new Set(ids.filter(id => !existingIds.has(id)))];
       if (!missingIds.length) return;
+      const projection = selectedLabelProjection(name);
+      if (!projection) return;
+      const scope = captureHydrationScope(captureRelationRequest(`selected:${name}`));
+      if (!scope.isCurrent()) return;
+      const isCurrent = () => scope.isCurrent() && selectedLabelProjection(name)?.identity === projection.identity
+        && JSON.stringify(relationIds(name)) === JSON.stringify(ids);
       try {
         const response = await readContractFormRecord({
-          model: relation,
+          model: projection.relation,
           ids: missingIds,
-          fields: relationReadFields(descriptor),
-          context,
+          fields: projection.fields,
+          context: scope.context,
         });
         if (!isCurrent()) return;
-        const options = relationOptionsFromRecords(response.records, descriptor);
+        const latestLabels = labelledIds();
+        const accepted = new Set(missingIds.filter(id => !latestLabels.has(id)));
+        const records = requestedHydrationRecords(response.records, accepted);
+        const options: RelationOption[] = relationOptionsFromRecords(records, projection.descriptor);
         if (options.length) mergeRelationOptions(name, options);
       } catch (err) {
         if (!isCurrent()) return;
         if (isContractGapError(err)) throw err;
-        if (err instanceof ApiError) {
-          const denied = err.status === 403 || String(err.reasonCode || '').toUpperCase() === 'PERMISSION_DENIED';
-          if (denied) deniedRelationModels.add(relation);
-        }
       }
     }));
   }
@@ -249,43 +274,35 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
   }
 
   async function hydrateOne2manyRows(name: string, ownsRequest = captureRelationRequest(`one2many:${name}`)) {
-    if (!ownsRequest()) return;
-    const relation = one2manyRelationModel(name);
-    if (!relation) return;
-    const entry = relationEntry(formFields()[name]);
-    if (entry?.canRead === false) {
-      deniedRelationModels.add(relation);
-      return;
-    }
-    if (deniedRelationModels.has(relation)) return;
-    const rows = ensureOne2manyRows(name).filter((row) => row.id && !row.isNew);
-    const rowIds = () => one2manyFieldRows(name).filter((row) => row.id && !row.isNew).map((row) => Number(row.id));
-    const ids = rows.map((row) => Number(row.id));
-    const context = resolveContractFormReadContext(v2ContractStore.value);
-    const contextIdentity = JSON.stringify(context);
-    const isCurrent = () => ownsRequest() && one2manyRelationModel(name) === relation
-      && JSON.stringify(resolveContractFormReadContext(v2ContractStore.value)) === contextIdentity
-      && JSON.stringify(rowIds()) === JSON.stringify(ids);
-    if (!rows.length) return;
-    const columns = one2manyDataColumns(name);
-    if (!columns.length) return;
-    // 注意：不请求 'name' —— 部分子模型（如 payment.request.line）无 name 字段，
-    // 请求会触发后端 ValueError 导致整行 hydrate 失败（catch 静默吞掉后列值全空）。
-    // display_name 已覆盖名称展示需求。
-    const fields = Array.from(new Set(['id', 'display_name', ...one2manyDataFieldNames(columns)]));
-    try {
-      const response = await readContractFormRecord({
-        model: relation,
-        ids: rows.map((row) => Number(row.id)).filter((id) => Number.isFinite(id) && id > 0),
-        fields,
-        context,
-      });
-      if (!isCurrent()) return;
-      const records = Array.isArray(response.records) ? response.records : [];
-      mergeHydratedOne2manyRecords(name, records as Array<Record<string, unknown>>);
-    } catch {
-      // Keep the id/display-name fallback when the child model is not readable.
-    }
+    const scope = captureHydrationScope(ownsRequest);
+    if (!scope.isCurrent()) return;
+    const readProjection = () => {
+      if (relationEntry(effectiveFieldDescriptor(name))?.canRead !== true) return null;
+      const relation = relationModel(name);
+      if (!relation) return null;
+      const columns = one2manyDataFieldNames(one2manyDataColumns(name));
+      if (!columns.length) return null;
+      const fields = [...new Set(['id', 'display_name', ...columns])];
+      return { relation, fields, identity: JSON.stringify([relation, fields]) };
+    };
+    const projection = readProjection();
+    if (!projection) return;
+    const persistedRows = (rows: One2ManyInlineRow[]) => rows.filter(row =>
+      !row.isNew && !row.removed && !row.dirty && Number.isSafeInteger(row.id) && Number(row.id) > 0);
+    const requestedRows = new Map(persistedRows(ensureOne2manyRows(name)).map(row => [Number(row.id), row.key]));
+    if (!requestedRows.size) return;
+    const response = await readContractFormRecord({
+      model: projection.relation,
+      ids: [...requestedRows.keys()],
+      fields: projection.fields,
+      context: scope.context,
+    }).catch(() => null);
+    if (!Array.isArray(response?.records) || !scope.isCurrent() || readProjection()?.identity !== projection.identity) return;
+    const accepted = new Set(persistedRows(one2manyFieldRows(name))
+      .filter(row => requestedRows.has(Number(row.id)) && requestedRows.get(Number(row.id)) === row.key)
+      .map(row => Number(row.id)));
+    const records = requestedHydrationRecords(response.records, accepted);
+    if (records.length) mergeHydratedOne2manyRecords(name, records);
   }
 
   function prepareVisibleOne2manyHydration() {

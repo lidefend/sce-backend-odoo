@@ -2201,7 +2201,7 @@ const {
   loadRecord, applyRecordWriteProjection, markRecordWriteUnavailable, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
 } = useRecordPageLifecycle({
   submissionFeedback,
-  clearRelationRuntime, captureRelationRequest, invalidateOne2manyRequests,
+  clearRelationRuntime, invalidateOne2manyRequests,
   resetPendingInlineRelationCreates,
   ApiError, ContractAccessPolicyError, ContractV2DecodeError,
   ErrorCodes, actionId, advancedExpanded,
