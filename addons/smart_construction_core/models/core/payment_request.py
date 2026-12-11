@@ -2333,8 +2333,6 @@ class PaymentRequest(models.Model):
             reasons=details.get("reasons"), hints=details.get("hints"),
         )
         if not advisory["force_block_enabled"] and advisory["reasons"]:
-            # A native refusal may be advisory under the effective payment
-            # policy. Present the underlying issue and remedy as a warning.
             advisory["message"] = _("风险提示：%s") % "；".join(advisory["reasons"] + advisory["hints"])
         return advisory
 

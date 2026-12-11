@@ -5,7 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 from xml.etree import ElementTree
 
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_core.core.contract_version_negotiation import (
@@ -327,6 +327,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_installed_tax_quick_create_contract()
         self._assert_attachment_upload_parent_receipt()
         self._assert_authorized_related_field_projections()
+        self._assert_payment_funding_advisory_projection()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
@@ -339,6 +340,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'attachment_timeline_paging': 'matched',
             'zero_decimal_monetary_descriptor': 'matched',
             'authorized_related_field_projections': 'matched',
+            'payment_funding_advisory_projection': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -501,6 +503,64 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'not_projected': 'readable_field_missing_from_projection',
             },
         })
+
+    def _assert_payment_funding_advisory_projection(self):
+        from ..services.baseline_readiness import build_readiness
+        from ..services.payment_request_action_projection import PaymentActionProjection
+
+        project = self.env['project.project'].create({
+            'name': 'Payment funding advisory fact', 'company_id': self.env.company.id,
+            'funding_enabled': False,
+        })
+        partner = self.env['res.partner'].create({'name': 'Payment advisory counterparty'})
+        contract = self.env['construction.contract'].create({
+            'subject': 'Payment advisory basis', 'type': 'in',
+            'project_id': project.id, 'partner_id': partner.id,
+        })
+        payment = self.env['payment.request'].create({
+            'name': 'Payment funding advisory fact', 'type': 'pay', 'project_id': project.id,
+            'partner_id': partner.id, 'amount': 100,
+        })
+        self.env['payment.request.line'].create({
+            'request_id': payment.id, 'legacy_line_id': 'funding-advisory-line',
+            'legacy_parent_id': 'funding-advisory-parent', 'contract_id': contract.id,
+            'amount': 100, 'current_pay_amount': 100,
+        })
+        payment.write({'contract_id': contract.id})
+        self.assertFalse(project.is_funding_ready())
+        reason_code = 'P0_PAYMENT_FUNDING_NOT_READY'
+        reason = '项目未满足资金承载条件'
+        hint = '请先完成项目资金承载设置后再提交付款申请'
+        config = self.env['ir.config_parameter'].sudo()
+        config.set_param('sc.payment.force_block_all', 'False')
+        policy_key = 'sc.payment.force_block.' + reason_code.lower()
+        spec = {'key': 'submit', 'method': 'action_submit', 'allowed_states': ['draft']}
+
+        for force_block in (False, True):
+            with self.subTest(force_block=force_block):
+                config.set_param(policy_key, str(force_block))
+                readiness = build_readiness(self.env, payment._name, payment.id)
+                [check] = [row for row in readiness['checks'] if row['reason_code'] == reason_code]
+                rule = PaymentActionProjection(self.env)._action_entry(payment, spec)
+                [advisory] = [row for row in rule['advisory_warnings'] if row['reason_code'] == reason_code]
+                self.assertEqual(check['status'], 'blocked' if force_block else 'warning')
+                self.assertEqual(check['next_step'], hint)
+                payment.invalidate_recordset(['submission_readiness_display'])
+                display = payment.submission_readiness_display
+                self.assertEqual(display.count(reason), 1, display)
+                self.assertEqual(display.count(hint), 1, display)
+                self.assertEqual(advisory['reasons'], [reason])
+                self.assertEqual(advisory['hints'], [hint])
+                self.assertEqual(advisory['force_block_enabled'], force_block)
+                self.assertEqual(rule['allowed'], not force_block)
+                if force_block:
+                    with self.assertRaisesRegex(UserError, reason_code):
+                        payment.action_submit()
+                    self.assertEqual(payment.state, 'draft')
+                else:
+                    self.assertIn(advisory['message'], rule['warning_message'])
+                    self.assertNotIn('被拒绝', advisory['message'])
+                    self.assertEqual(advisory['message'], check['message'])
 
     def _assert_authorized_related_field_projections(self):
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
