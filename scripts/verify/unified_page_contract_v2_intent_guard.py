@@ -124,12 +124,15 @@ def main() -> int:
     for token in ("RelationEditorState", "relationEditor", "relationEditorFields", "relation-block__add", "relation-block__edit", "openCreateRelationRow", "editRelationRow", "saveRelationEditor", "relationEditorInitialValues", "handleRelationEditorInput", "row_state: mode === 'create' ? 'create' : 'update'", "command_hint: [mode === 'create' ? 'create' : 'update']", "patch: { ...relationEditor.value.values }", "pushWarningMessages([`${block.label} 行已${mode === 'create' ? '新增' : '更新'}，保存后生效`])"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must provide bounded v2 relation row add/edit token: {token}")
-    for token in ("hydrateInlineRecords", "hasInlineData", "hasInlineRows", "firstInlineRows", "firstRecordList", "dataContract.mainData", "dataContract.tableRows", "dataContract.treeData"):
+    # The mobile primary source's inline and pagination behavior is covered by
+    # verify.frontend.mobile_primary_record_source.unit. Guard its page wiring here.
+    for token in (
+        "from './primaryRecordSource'",
+        "resolvePrimaryRecordPlan(nextContract)",
+        "readPrimaryRecordResult(plan,",
+    ):
         if token not in mobile_source:
-            _fail(errors, f"mobile terminal renderer must render v2 inline dataContract rows token: {token}")
-    for token in ("InlineRecordSet", "firstInlineRecordSet", "activeRecordDataKey", "dataSources[inlineSet.key]", "syncRecordDataContractRows", "requestParams.data_key = recordDataKey", "[rowSection]:", "pagination[inlineSet.key]"):
-        if token not in mobile_source:
-            _fail(errors, f"mobile terminal renderer must keep v2 tableRows/treeData pagination source aligned token: {token}")
+            _fail(errors, f"mobile terminal renderer must wire the v2 primary record consumer: {token}")
     for token in ("dictKey", "formatFieldValue", "resolveDictLabel", "dictData[dictKey]", "row.label || row.name || row.display_name"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must map v2 dictData labels token: {token}")
