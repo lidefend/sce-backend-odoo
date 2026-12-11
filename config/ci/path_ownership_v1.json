@@ -1217,6 +1217,22 @@
       "local_targeted": true
     },
     {
+      "id": "nginx_namespace_verification",
+      "patterns": [
+        "scripts/verify/nginx_proxy_db_authority_guard.py",
+        "scripts/verify/test_nginx_proxy_db_authority_guard.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.environment.topology.guard"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "daily_runtime_deployment",
       "patterns": [
         "config/ops/daily_runtime_duty_stack.yml",

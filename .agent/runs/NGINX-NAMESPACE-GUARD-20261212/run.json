@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "932aa3552f9daaebb51196a9374e6450b1b8b987",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/NGINX-NAMESPACE-GUARD-20261212/run.json",
+    ".agent/goals/NGINX-NAMESPACE-GUARD-20261212.yaml",
+    "docs/ops/iterations/nginx_namespace_guard_20261212.md",
+    "scripts/verify/nginx_proxy_db_authority_guard.py",
+    "scripts/verify/test_nginx_proxy_db_authority_guard.py",
+    "config/ci/path_ownership_v1.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run the topology guard and its mutation cases on the actual rendered route inputs."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise backend PR HEAD against the current GitHub main base before considering integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "nginx_namespace_guard": {
+      "kind": "offline",
+      "target": "verify.environment.topology.guard",
+      "inputs": [
+        "scripts/verify/nginx_proxy_db_authority_guard.py",
+        "scripts/verify/test_nginx_proxy_db_authority_guard.py",
+        "config/ci/path_ownership_v1.json",
+        "config/nginx/templates/default.conf.template",
+        "config/ops/daily_runtime_entry.v1.json",
+        "config/ops/daily_runtime_database_duties.v1.json",
+        "config/ops/daily_runtime_duty_stack.env",
+        "config/ops/daily_runtime_duty_stack.yml",
+        "docker-compose.yml",
+        "scripts/render_nginx_conf.sh",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/release/production_route_manifest.py",
+        "make/guards.mk"
+      ]
+    },
+    "path_owner": {
+      "kind": "offline",
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json"
+      ]
+    },
+    "workflow_contract": {
+      "kind": "offline",
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "config/ci/path_ownership_v1.json"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Check the rendered namespace maps and serving/private cookie paths in the gateway validation tool.",
+  "id": "NGINX-NAMESPACE-GUARD-20261212",
+  "branch": "fix/nginx-namespace-guard-20261212",
+  "status": "active",
+  "goal": ".agent/goals/NGINX-NAMESPACE-GUARD-20261212.yaml",
+  "record": "docs/ops/iterations/nginx_namespace_guard_20261212.md"
+}
