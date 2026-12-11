@@ -291,6 +291,52 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         )
         self.assertNotIn("__display_values", result[1])
 
+    def test_attachment_display_is_bound_to_readable_members_of_each_role_field(self):
+        attachment_field = types.SimpleNamespace(type="many2many", comodel_name="ir.attachment")
+        other_field = types.SimpleNamespace(type="many2many", comodel_name="x.other")
+        attachments = Mock()
+        attachments._rec_name = "name"
+
+        def browse(ids):
+            result = Mock()
+            rows = {11: "Technical attachment", 33: "Business attachment"}
+
+            def read(fields):
+                if 22 in ids:
+                    raise self.module.AccessError("Attachment is outside the caller's access")
+                return [{"id": item, "name": rows[item]} for item in ids]
+
+            result.exists.return_value.read.side_effect = read
+            return result
+
+        attachments.browse.side_effect = browse
+        model = Mock(_name="tender.bid", _fields={
+            "tech_attachment_ids": attachment_field, "biz_attachment_ids": attachment_field, "other_ids": other_field,
+        }, env={"ir.attachment": attachments})
+        self.handler._filter_readable_fields = lambda _model, _names: ["id", "name"]
+        rows = [{"id": 1, "tech_attachment_ids": [11, 22], "biz_attachment_ids": [33], "other_ids": [44]}]
+        self.handler._attach_relation_display_values(model, rows, attachment_fields=list(model._fields))
+        self.assertEqual(rows[0]["__display_values"], {
+            "tech_attachment_ids": [{"id": 11, "label": "Technical attachment"}],
+            "biz_attachment_ids": [{"id": 33, "label": "Business attachment"}],
+        })
+        attachments.assert_not_called()
+        self.assertEqual(rows[0]["tech_attachment_ids"], [11, 22])
+
+    def test_reference_model_companion_is_native_and_field_authorized(self):
+        model = Mock(_fields={
+            "source_id": types.SimpleNamespace(type="many2one_reference", model_field="source_model"),
+            "source_model": types.SimpleNamespace(type="char"),
+            "other_field": types.SimpleNamespace(type="char"),
+        })
+        model.check_field_access_rights.return_value = ["source_id", "source_model", "other_field"]
+        self.assertEqual(self.handler._read_fields_with_reference_models(model, ["source_id", "id"]),
+                         ["source_id", "id", "source_model"])
+        self.assertEqual(self.handler._read_fields_with_reference_models(model, ["source_id", "source_model"]),
+                         ["source_id", "source_model"])
+        model.check_field_access_rights.return_value = ["source_id", "other_field"]
+        self.assertEqual(self.handler._read_fields_with_reference_models(model, ["source_id"]), ["source_id"])
+
     def test_x2many_display_projection_requires_relation_tag_semantics(self):
         field = lambda field_type, comodel_name="": types.SimpleNamespace(
             type=field_type,

@@ -324,6 +324,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_installed_relation_origin_contract()
         self._assert_installed_tax_quick_create_contract()
         self._assert_attachment_upload_parent_receipt()
+        self._assert_authorized_related_field_projections()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
@@ -334,6 +335,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'attachment_upload_parent_receipt': 'matched',
             'attachment_timeline_paging': 'matched',
             'zero_decimal_monetary_descriptor': 'matched',
+            'authorized_related_field_projections': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -407,6 +409,51 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'not_projected': 'readable_field_missing_from_projection',
             },
         })
+
+    def _assert_authorized_related_field_projections(self):
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+
+        project = self.env['project.project'].create({'name': 'Related field projection project'})
+        bid = self.env['tender.bid'].with_context(tracking_disable=True).create({
+            'tender_name': 'Related field projection bid', 'project_id': project.id,
+        })
+        names = {'tech_attachment_ids': 'Technical bid file', 'biz_attachment_ids': 'Business bid file'}
+        attachments = self.env['ir.attachment'].create([
+            {'name': name, 'res_model': bid._name, 'res_id': bid.id} for name in names.values()
+        ])
+        bid.write({field: [(4, file.id)] for field, file in zip(names, attachments)})
+        expected = {field: [{'id': file.id, 'label': file.name}] for field, file in zip(names, attachments)}
+
+        def rows(**params):
+            response = ApiDataHandler(self.env).run(payload={'params': params})
+            self.assertIsInstance(response, tuple, response)
+            return response[0]['records']
+
+        for selector in (
+            {'op': 'read', 'ids': [bid.id]},
+            {'op': 'list', 'domain': [('id', '=', bid.id)]},
+        ):
+            [row] = rows(model=bid._name, fields=list(names), **selector)
+            self.assertEqual(row['__display_values'], expected)
+            [tech] = rows(model=bid._name, fields=['tech_attachment_ids'], **selector)
+            self.assertEqual(tech['__display_values'], {'tech_attachment_ids': expected['tech_attachment_ids']})
+
+        message = self.env['mail.message'].create({
+            'model': bid._name, 'res_id': bid.id, 'message_type': 'notification', 'body': 'Reference projection fact',
+        })
+        notification = self.env['mail.notification'].create({
+            'mail_message_id': message.id, 'res_partner_id': self.env.user.partner_id.id,
+            'notification_type': 'inbox', 'notification_status': 'sent',
+        })
+        reference = 'sc_source_res_id'
+        model_field = notification._fields[reference].model_field
+        self.assertEqual(model_field, 'sc_source_model')
+        for selector in (
+            {'op': 'read', 'ids': [notification.id]},
+            {'op': 'list', 'domain': [('id', '=', notification.id)]},
+        ):
+            [row] = rows(model=notification._name, fields=[reference], **selector)
+            self.assertEqual((row[reference], row[model_field]), (bid.id, bid._name))
 
     def _assert_attachment_upload_parent_receipt(self):
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
