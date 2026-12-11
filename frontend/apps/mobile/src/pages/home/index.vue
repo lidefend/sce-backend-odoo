@@ -308,25 +308,26 @@ async function openNavEntry(entry: NavEntry) {
       intent: 'app.open',
       params: {
         app: appId,
-        feature: entry.featureKey,
+        ...(entry.featureKey ? { feature: entry.featureKey } : entry.sceneKey ? { scene_key: entry.sceneKey } : {}),
         client_type: MOBILE_CLIENT_TYPE,
         delivery_profile: 'mobile_compact',
       },
     });
     if (!ownsNavigation(generation, session)) return;
     const data = asDict(response.data);
-    const query: string[] = [];
     const subject = asText(data.subject);
-    if (subject) query.push(`subject=${encodeURIComponent(subject)}`);
     const menuId = asText(data.menu_id || (subject === 'menu' ? data.id : ''));
-    if (menuId) query.push(`menu_id=${encodeURIComponent(menuId)}`);
     const actionId = asText(data.action_id || (subject === 'action' ? data.id : ''));
-    if (actionId) query.push(`action_id=${encodeURIComponent(actionId)}`);
-    const model = asText(data.model);
-    if (model) query.push(`model=${encodeURIComponent(model)}`);
-    const sceneKey = asText(data.scene_key || entry.sceneKey);
-    if (sceneKey) query.push(`scene_key=${encodeURIComponent(sceneKey)}`);
-    uni.navigateTo({ url: `/pages/contract/index${query.length ? `?${query.join('&')}` : ''}` });
+    const sceneKey = asText(data.scene_key);
+    if (!sceneKey && !actionId && !menuId) {
+      uni.showToast({ title: '入口未发布可打开的页面目标', icon: 'none' });
+      return;
+    }
+    const query = Object.entries({
+      scene_key: sceneKey, action_id: actionId, menu_id: menuId,
+      view_type: asText(data.view_type || data.viewType),
+    }).filter(([, value]) => value).map(([key, value]) => `${key}=${encodeURIComponent(value)}`);
+    uni.navigateTo({ url: `/pages/contract/index?${query.join('&')}` });
   } catch {
     if (ownsNavigation(generation, session)) uni.showToast({ title: '入口不可用', icon: 'none' });
   } finally {

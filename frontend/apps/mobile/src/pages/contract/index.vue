@@ -4,7 +4,7 @@
       <view>
         <view class="kicker">契约运行页</view>
         <view class="title">{{ pageTitle }}</view>
-        <view class="subtitle">{{ modelName }} · {{ viewTypeLabel }}</view>
+        <view class="subtitle">{{ modelName || '-' }} · {{ viewTypeLabel || '-' }}</view>
       </view>
       <button class="header__action" :disabled="loading || Boolean(runningActionId)" @click="loadContract()">刷新</button>
     </view>
@@ -672,8 +672,6 @@ interface SelectionEditorState {
   ownsDraft: () => boolean;
 }
 
-const TARGET_MODEL = 'construction.contract';
-const TARGET_VIEW_TYPE = 'tree';
 const DEFAULT_ONCHANGE_DEBOUNCE_MS = 300;
 const STANDARD_FORM_ACTIONS = ['form.save', 'form.validate', 'record.delete'];
 
@@ -761,8 +759,8 @@ const isPageReadonly = computed(() => {
 const submissionReadinessNotice = computed(() => !loading.value && !error.value && !dataError.value && isPageReadable.value
   ? readSubmissionReadinessNotice(contract.value) : null);
 const pageTitle = computed(() => asText(pageInfo.value.pageName, '契约运行'));
-const modelName = computed(() => asText(pageInfo.value.model, TARGET_MODEL));
-const viewTypeLabel = computed(() => asText(pageInfo.value.viewType, 'list'));
+const modelName = computed(() => asText(pageInfo.value.model));
+const viewTypeLabel = computed(() => asText(pageInfo.value.viewType));
 const contractVersion = computed(() => asText(pageInfo.value.contractVersion));
 const clientType = computed(() => asText(pageInfo.value.clientType, MOBILE_CLIENT_TYPE));
 const adaptMode = computed(() => asText(layoutContract.value.adaptMode));
@@ -996,6 +994,11 @@ async function loadContract(loadRelationPages = true) {
 
   const { endpoint, token } = session;
   const targetParams = buildTargetParams();
+  if (!targetParams) {
+    loading.value = false;
+    error.value = '当前入口缺少页面目标';
+    return;
+  }
   const targetKey = JSON.stringify(targetParams);
   const ownsLoad = () => pageActive && generation === contractGeneration
     && JSON.stringify(buildTargetParams()) === targetKey
@@ -1551,33 +1554,22 @@ function syncRecordDataContractRows(current: Dict, key: string, nextRows: Dict[]
   };
 }
 
-function buildTargetParams(): Dict {
+function buildTargetParams(): Dict | null {
   const query = routeQuery.value;
+  const viewType = asText(query.view_type || query.viewType);
+  const params = { ...(viewType ? { view_type: viewType } : {}), ...contractRouteParams(query) };
   const sceneKey = asText(query.scene_key || query.sceneKey);
-  if (sceneKey) {
-    const viewType = asText(query.view_type || query.viewType);
-    return { source_type: 'scene_contract', scene_key: sceneKey, ...(viewType ? { view_type: viewType } : {}), ...contractRouteParams(query) };
-  }
+  if (sceneKey) return { source_type: 'scene_contract', scene_key: sceneKey, ...params };
+
   const subject = asText(query.subject).toLowerCase();
+  const menuId = asText(query.menu_id || query.menuId || (subject === 'menu' ? query.id : ''));
   const actionId = asText(query.action_id || query.actionId || (subject === 'action' ? query.id : ''));
   if (actionId) {
-    return {
-      op: 'action_open',
-      action_id: actionId,
-      ...(query.menu_id || query.menuId ? { menu_id: asText(query.menu_id || query.menuId) } : {}),
-      view_type: asText(query.view_type || query.viewType, TARGET_VIEW_TYPE),
-      ...contractRouteParams(query),
-    };
+    return { op: 'action_open', action_id: actionId, ...(menuId ? { menu_id: menuId } : {}), ...params };
   }
-  const menuId = asText(query.menu_id || query.menuId || (subject === 'menu' ? query.id : ''));
-  if (menuId) {
-    return { op: 'menu', menu_id: menuId, ...contractRouteParams(query) };
-  }
+  if (menuId) return { op: 'menu', menu_id: menuId, ...params };
   const model = asText(query.model);
-  if (model) {
-    return { op: 'model', model, view_type: asText(query.view_type || query.viewType, TARGET_VIEW_TYPE), ...contractRouteParams(query) };
-  }
-  return { source_type: 'ui.contract', op: 'model', model: TARGET_MODEL, view_type: TARGET_VIEW_TYPE };
+  return model ? { op: 'model', model, ...params } : null;
 }
 
 function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
