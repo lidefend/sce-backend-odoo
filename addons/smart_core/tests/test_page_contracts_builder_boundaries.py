@@ -44,6 +44,11 @@ target = _load_module(
 
 
 class TestPageContractsBuilderBoundaries(unittest.TestCase):
+    def test_startup_page_contracts_do_not_publish_retired_scene_renderers(self):
+        pages = target.build_page_contracts({})["pages"]
+        self.assertTrue({"home", "my_work", "workbench", "action", "record"} <= set(pages))
+        self.assertFalse({"scene", "scene_contract_block_grid"} & set(pages))
+
     def test_public_auth_projection_is_bounded_and_canonical(self):
         public = target.build_public_auth_page_contracts()
         self.assertEqual(set(public), {"schema_version", "pages", "error_states"})

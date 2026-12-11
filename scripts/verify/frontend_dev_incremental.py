@@ -913,7 +913,7 @@ RULES = (
     Rule((
         "frontend/apps/web/src/app/routeQuery.ts",
         "frontend/apps/web/src/app/runtime/actionViewRoutePresetRuntime.ts",
-        "frontend/apps/web/src/views/SceneView.vue",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
         "frontend/apps/web/scripts/record_entry_contract_test.ts",
         "frontend/apps/web/scripts/route_query_normalization_test.ts",
     ), (
@@ -2240,7 +2240,7 @@ RULES = (
         "verify.frontend.page_pattern_reference_parity.unit",
     )),
     Rule((
-        "/views/SceneView.vue",
+        "/pages/ContractPageRoute.vue",
         "/app/sceneEntryContract.ts",
         "addons/smart_core/tests/test_scene_provider_target_identity_merge.py",
     ), (
@@ -3059,8 +3059,7 @@ RULES = (
         "frontend/apps/web/src/components/product-page-header/ProductPageHeader.vue",
         "frontend/apps/web/src/app/activityPageTitle.ts",
         "frontend/apps/web/src/router/index.ts",
-        "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
-        "frontend/apps/web/src/views/SceneView.vue",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
         "frontend/apps/web/src/views/MyWorkView.vue",
         "frontend/apps/web/scripts/product_page_header_adapter_contract_test.ts",
     ), (
@@ -3765,7 +3764,7 @@ RULES = (
     Rule((
         "frontend/apps/web/src/app/contracts/v2/client.ts",
         "frontend/apps/web/src/app/contracts/v2/pageRendererProjection.ts",
-        "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
         "frontend/apps/web/scripts/readonly_block_component_test.mjs",
         "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
         "frontend/apps/web/scripts/scene_entry_contract_test.ts",
@@ -4550,7 +4549,6 @@ RULES = (
     ), exact_paths=True, override=True),
     Rule((
         "frontend/apps/web/src/app/sceneEntryContract.ts",
-        "frontend/apps/web/src/views/SceneView.vue",
     ), (
         "verify.frontend.navigation_shell.unit",
         "verify.frontend.route_query.unit",

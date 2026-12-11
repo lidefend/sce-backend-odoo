@@ -13,6 +13,7 @@ PAGE_BUILDER = ROOT / "addons/smart_core/core/page_contracts_builder.py"
 HOME_BUILDER = ROOT / "addons/smart_core/core/workspace_home_contract_builder.py"
 HOME_VIEW = ROOT / "frontend/apps/web/src/views/HomeView.vue"
 WORKBENCH_VIEW = ROOT / "frontend/apps/web/src/views/WorkbenchView.vue"
+PAGE_ROUTE = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
 MY_WORK_VIEW = ROOT / "frontend/apps/web/src/views/MyWorkView.vue"
 REGISTRY = ROOT / "frontend/apps/web/src/app/pageBlockRegistry.ts"
 MAKEFILES = (ROOT / "Makefile", *sorted((ROOT / "make").glob("*.mk")))
@@ -44,6 +45,7 @@ def main() -> int:
         "home_builder": _read(HOME_BUILDER),
         "home_view": _read(HOME_VIEW),
         "workbench_view": _read(WORKBENCH_VIEW),
+        "page_route": _read(PAGE_ROUTE),
         "my_work_view": _read(MY_WORK_VIEW),
         "registry": _read(REGISTRY),
         "makefile": "\n".join(_read(path) for path in MAKEFILES),
@@ -116,14 +118,11 @@ def main() -> int:
         files["home_builder"],
         [
             '"page_orchestration": _build_page_orchestration(role_code, role_source_code=role_source_code)',
-            '"page_orchestration": _build_page_orchestration(role_code, role_source_code=role_source_code)',
             'fn = getattr(provider, "build_zones", None)',
             'fn = getattr(provider, "build_page_profile", None)',
             'fn = getattr(provider, "build_data_sources", None)',
             'fn = getattr(provider, "build_state_schema", None)',
             'fn = getattr(provider, "build_action_specs", None)',
-            'zones_fn = getattr(provider, "build_legacy_zones", None)',
-            'blocks_fn = getattr(provider, "build_legacy_blocks", None)',
         ],
         errors,
     )
@@ -171,8 +170,18 @@ def main() -> int:
         [
             "<PageRenderer",
             'v-if="useUnifiedWorkbenchRenderer"',
-            "route.query.legacy_workbench",
-            "return hasV1 && zones.length > 0;",
+            "return isCanonical && zones.length > 0;",
+            ":contract=\"workbenchOrchestrationContract\"",
+        ],
+        errors,
+    )
+    _expect(
+        "ContractPageRoute.vue",
+        files["page_route"],
+        [
+            "loadSceneContractV2(identity.sceneKey, {",
+            "resolveScenePageView(result.snapshot, identity.viewType)",
+            "providePageContractBootstrap(bootstrap)",
         ],
         errors,
     )

@@ -201,7 +201,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.smart_construction_core.module_baseline",
             ),
             "frontend_component": (
-                "frontend/apps/web/src/views/SceneView.vue",
+                "frontend/apps/web/src/pages/ContractPageRoute.vue",
                 "verify.frontend.navigation_shell.unit",
             ),
             "contract_producer": (
@@ -1733,7 +1733,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         for path in (
             "frontend/apps/web/src/app/routeQuery.ts",
             "frontend/apps/web/src/app/runtime/actionViewRoutePresetRuntime.ts",
-            "frontend/apps/web/src/views/SceneView.vue",
+            "frontend/apps/web/src/pages/ContractPageRoute.vue",
             "frontend/apps/web/scripts/record_entry_contract_test.ts",
             "frontend/apps/web/scripts/route_query_normalization_test.ts",
         ):
@@ -1781,14 +1781,17 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             },
         )
         self.assertEqual(
-            set(select_targets(["frontend/apps/web/src/views/SceneContractBlockGridView.vue"])),
+            set(select_targets(["frontend/apps/web/src/pages/ContractPageRoute.vue"])),
             {
                 "verify.frontend.contract_basis.unit",
                 "verify.frontend.contract_projection_authority.unit",
                 "verify.frontend.contract_v2_runtime_policy.unit",
                 "verify.frontend.lint.src",
+                "verify.frontend.navigation_shell.unit",
                 "verify.frontend.product_page_header.unit",
+                "verify.frontend.route_query.unit",
                 "verify.frontend.scene_entry_contract.unit",
+                "verify.frontend.style_system.guard",
                 "verify.frontend.systemic.convergence.static",
                 "verify.frontend.typecheck.strict",
             },
@@ -3575,22 +3578,20 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
     def test_scene_route_change_recommends_scene_entry_contract(self) -> None:
         # The scene runtime is cached by <KeepAlive> and its route ownership rule
         # must be re-verified whenever the view or the rule module changes.
-        for path in (
-            "frontend/apps/web/src/views/SceneView.vue",
-            "frontend/apps/web/src/app/sceneEntryContract.ts",
-        ):
-            expected = [
+        scene_route_targets = select_targets(["frontend/apps/web/src/pages/ContractPageRoute.vue"])
+        self.assertIn("verify.frontend.scene_entry_contract.unit", scene_route_targets)
+        self.assertIn("verify.frontend.route_query.unit", scene_route_targets)
+        self.assertEqual(
+            select_targets(["frontend/apps/web/src/app/sceneEntryContract.ts"]),
+            [
                 "verify.frontend.lint.src",
                 "verify.frontend.navigation_shell.unit",
                 "verify.frontend.route_query.unit",
                 "verify.frontend.scene_entry_contract.unit",
                 "verify.frontend.systemic.convergence.static",
                 "verify.frontend.typecheck.strict",
-            ]
-            self.assertEqual(
-                select_targets([path]),
-                expected,
-            )
+            ],
+        )
         self.assertEqual(
             select_targets([
                 "addons/smart_core/tests/test_scene_provider_target_identity_merge.py",

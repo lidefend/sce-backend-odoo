@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-from typing import Any, Dict, Iterable, List
+from typing import List
 import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / "addons" / "smart_scene" / "core" / "scene_provider_registry.py"
 WORKSPACE_BUILDER = ROOT / "addons" / "smart_core" / "core" / "workspace_home_contract_builder.py"
-PROJECT_DASHBOARD_SERVICE = ROOT / "addons" / "smart_construction_core" / "services" / "project_dashboard_service.py"
 SCENE_REGISTRY = ROOT / "addons" / "smart_construction_scene" / "scene_registry.py"
 
 
@@ -37,12 +36,6 @@ def _must_be_profile_path(path: Path, label: str, errors: List[str]) -> None:
         errors.append(f"{label} must resolve to profiles/* provider, got: {rel}")
 
 
-def _require_keys(payload: Dict[str, Any], keys: Iterable[str], label: str, errors: List[str]) -> None:
-    for key in keys:
-        if key not in payload:
-            errors.append(f"{label} missing key: {key}")
-
-
 def main() -> int:
     errors: List[str] = []
     if not REGISTRY.is_file():
@@ -54,24 +47,19 @@ def main() -> int:
         return _fail(["scene provider registry missing resolve_scene_provider_path"])
 
     workspace_provider_path = resolve_provider_path("workspace.home", WORKSPACE_BUILDER)
-    project_provider_path = resolve_provider_path("project.dashboard", PROJECT_DASHBOARD_SERVICE)
     registry_provider_path = resolve_provider_path("scene.registry", SCENE_REGISTRY)
 
     if not isinstance(workspace_provider_path, Path) or not workspace_provider_path.is_file():
         errors.append("workspace provider path not resolved")
-    if not isinstance(project_provider_path, Path) or not project_provider_path.is_file():
-        errors.append("project dashboard provider path not resolved")
     if not isinstance(registry_provider_path, Path) or not registry_provider_path.is_file():
         errors.append("scene registry provider path not resolved")
     if errors:
         return _fail(errors)
 
     _must_be_profile_path(workspace_provider_path, "workspace provider", errors)
-    _must_be_profile_path(project_provider_path, "project dashboard provider", errors)
     _must_be_profile_path(registry_provider_path, "scene registry provider", errors)
 
     workspace_module = _load_module(workspace_provider_path, "workspace_scene_content_guard")
-    project_module = _load_module(project_provider_path, "project_dashboard_scene_content_guard")
     registry_module = _load_module(registry_provider_path, "scene_registry_content_guard")
 
     workspace_symbols = (
@@ -80,29 +68,12 @@ def main() -> int:
         "build_role_focus_config",
         "build_focus_map",
         "build_page_profile",
-        "build_data_sources",
         "build_state_schema",
-        "build_action_specs",
         "build_zones",
-        "build_legacy_zones",
-        "build_legacy_blocks",
     )
     for symbol in workspace_symbols:
         if not callable(getattr(workspace_module, symbol, None)):
             errors.append(f"workspace provider missing callable: {symbol}")
-
-    project_builder = getattr(project_module, "build_project_dashboard_scene_content", None)
-    if not callable(project_builder):
-        errors.append("project dashboard provider missing callable: build_project_dashboard_scene_content")
-    else:
-        project_payload = project_builder()
-        if not isinstance(project_payload, dict):
-            errors.append("project dashboard scene content must return object")
-        else:
-            _require_keys(project_payload, ("scene", "page", "zone_blocks"), "project dashboard scene content", errors)
-            zone_blocks = project_payload.get("zone_blocks")
-            if not isinstance(zone_blocks, list) or not zone_blocks:
-                errors.append("project dashboard scene content zone_blocks must be non-empty list")
 
     registry_builder = getattr(registry_module, "list_scene_entries", None)
     if not callable(registry_builder):

@@ -54,9 +54,9 @@ def main() -> int:
         "fn = getattr(provider, \"build_state_schema\", None)",
         "fn = getattr(provider, \"build_action_specs\", None)",
         "fn = getattr(provider, \"build_zones\", None)",
-        "zones_fn = getattr(provider, \"build_legacy_zones\", None)",
-        "blocks_fn = getattr(provider, \"build_legacy_blocks\", None)",
     ]
+    if "build_legacy_zones" in builder_text or "build_legacy_blocks" in builder_text:
+        errors.append("builder restores a retired workspace layout provider")
     for token in required_builder_tokens:
         if token not in builder_text:
             errors.append(f"builder missing token: {token}")
@@ -75,18 +75,16 @@ def main() -> int:
                 if "/profiles/" not in f"/{rel}":
                     errors.append(f"workspace_home provider must resolve to profiles path, got: {rel}")
                 provider_module = _load_module(provider_path, "workspace_home_scene_content_guard")
+                # Data-source and action schemas are supplied by the platform
+                # builder when the profile declares no override.
                 required_provider_symbols = [
                     "build_today_actions",
                     "build_advice_items",
                     "build_role_focus_config",
                     "build_focus_map",
                     "build_page_profile",
-                    "build_data_sources",
                     "build_state_schema",
-                    "build_action_specs",
                     "build_zones",
-                    "build_legacy_zones",
-                    "build_legacy_blocks",
                 ]
                 for symbol in required_provider_symbols:
                     if not callable(getattr(provider_module, symbol, None)):

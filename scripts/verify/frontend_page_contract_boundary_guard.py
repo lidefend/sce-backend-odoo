@@ -525,7 +525,6 @@ def main() -> int:
                 '"key": "quick_actions"',
                 '"key": "status_loading"',
                 '"key": "status_error"',
-                '"key": "status_forbidden"',
                 '"key": "status_panel"',
                 '"key": "tables_top"',
                 '"key": "tables_role_user"',
@@ -540,6 +539,14 @@ def main() -> int:
             "page_contracts_builder.py",
             errors,
         )
+
+    scene_page = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
+    _check_required(
+        _read(scene_page),
+        ["loadSceneContractV2(identity.sceneKey, {", "<ScErrorState", "errorMessage.value = errorText(error);"],
+        scene_page.relative_to(ROOT).as_posix(),
+        errors,
+    )
 
     report = {
         "ok": len(errors) == 0,

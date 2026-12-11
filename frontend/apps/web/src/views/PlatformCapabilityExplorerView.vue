@@ -1,13 +1,13 @@
 <template>
   <ScPage
-    v-if="pageSectionEnabled('root', true)"
+    v-if="pageSectionEnabled('root', true) && pageSectionTagIs('root', 'section')"
     :style="pageSectionStyle('root')"
     class="capability-explorer"
     content-layout="data-grid"
     data-semantic-component="PlatformCapabilityExplorerView"
     :data-state="loading && !catalog ? 'loading' : error ? 'error' : rows.length ? 'ready' : 'empty'"
   >
-    <header v-if="pageSectionEnabled('header', true)" :style="pageSectionStyle('header')" class="capability-explorer__header">
+    <header v-if="pageSectionEnabled('header', true) && pageSectionTagIs('header', 'header')" :style="pageSectionStyle('header')" class="capability-explorer__header">
       <div>
         <p class="capability-explorer__eyebrow">{{ pageText('eyebrow', '') }}</p>
         <h1>{{ pageText('title', '') }}</h1>
@@ -42,7 +42,7 @@
     </ScInlineState>
 
     <section
-      v-if="pageSectionEnabled('metrics', true)" :style="pageSectionStyle('metrics')"
+      v-if="pageSectionEnabled('metrics', true) && pageSectionTagIs('metrics', 'section')" :style="pageSectionStyle('metrics')"
       class="capability-explorer__metrics"
       aria-label="当前能力目录概览"
     >
@@ -168,7 +168,7 @@
     </section>
 
     <section
-      v-if="pageSectionEnabled('filters', true)" :style="pageSectionStyle('filters')"
+      v-if="pageSectionEnabled('filters', true) && pageSectionTagIs('filters', 'section')" :style="pageSectionStyle('filters')"
       class="capability-explorer__toolbar"
       aria-label="能力入口筛选"
     >
@@ -189,7 +189,7 @@
     </section>
 
     <section
-      v-if="pageSectionEnabled('catalog', true)" :style="pageSectionStyle('catalog')"
+      v-if="pageSectionEnabled('catalog', true) && pageSectionTagIs('catalog', 'section')" :style="pageSectionStyle('catalog')"
       class="capability-explorer__workspace"
     >
       <aside class="capability-explorer__centers" aria-labelledby="capability-centers-title">
@@ -285,7 +285,7 @@
     </section>
 
     <ScDrawer
-      v-if="pageSectionEnabled('detail', true)" :style="pageSectionStyle('detail')"
+      v-if="pageSectionEnabled('detail', true) && pageSectionTagIs('detail', 'section')" :style="pageSectionStyle('detail')"
       :open="drawerOpen"
       :title="pageText('detail_title', '')"
       :description="pageText('detail_description', '')"
@@ -569,6 +569,7 @@ const router = useRouter();
 const pageText = pageContract.text;
 const pageSectionEnabled = pageContract.sectionEnabled;
 const pageSectionStyle = pageContract.sectionStyle;
+const pageSectionTagIs = pageContract.sectionTagIs;
 const catalog = ref<CapabilityExplorerListResponse | null>(null);
 const loading = ref(false);
 const { headerActions, headerActionDefect, headerActionBusy, executeHeaderAction } = usePublishedPageHeaderActions({

@@ -10,9 +10,9 @@ import { parse, compileScript, registerTS } from 'vue/compiler-sfc';
 const require = createRequire(import.meta.url);
 registerTS(() => require('typescript'));
 const kind = process.argv[process.argv.indexOf('--kind') + 1];
-assert.ok(['chart', 'boq', 'grid', 'attachment', 'form-header', 'native-layout'].includes(kind), '--kind chart|boq|grid|attachment|form-header required');
+assert.ok(['chart', 'boq', 'scene-entry', 'attachment', 'form-header', 'native-layout'].includes(kind), '--kind chart|boq|scene-entry|attachment|form-header required');
 const root = process.cwd();
-const component = { 'native-layout': 'components/template/NativeFormTreeRenderer.vue', 'form-header': 'pages/contractForm/ContractFormProductHeader.vue', attachment: 'components/template/X2ManyRelationRenderer.vue', chart: 'components/page/blocks/BlockChartDataset.vue', boq: 'components/page/blocks/BlockBoqImportPreview.vue', grid: 'views/SceneContractBlockGridView.vue' }[kind];
+const component = { 'native-layout': 'components/template/NativeFormTreeRenderer.vue', 'form-header': 'pages/contractForm/ContractFormProductHeader.vue', attachment: 'components/template/X2ManyRelationRenderer.vue', chart: 'components/page/blocks/BlockChartDataset.vue', boq: 'components/page/blocks/BlockBoqImportPreview.vue', 'scene-entry': 'pages/ContractPageRoute.vue' }[kind];
 const entry = `${root}/frontend/apps/web/src/${component}`;
 // This is a real relation renderer dependency, not an attachment presentation stub.
 const weightedRelationEntry = `${root}/frontend/apps/web/src/components/template/NativeWeightedRelationDisplay.vue`;
@@ -265,7 +265,7 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
     relationRuntimeGeneration: () => runtimeGeneration.value,
     relationIds: () => [], setRelationIds: (name, ids) => relationWrites.push({ name, ids }),
   } };
-  const props = ref(kind === 'attachment' ? attachmentProps : kind === 'grid' ? { sceneKey: 'scene.a' } : { block: { key: 'test', title: 'Test' }, zoneKey: 'main', dataset: {} });
+  const props = ref(kind === 'attachment' ? attachmentProps : kind === 'scene-entry' ? {} : { block: { key: 'test', title: 'Test' }, zoneKey: 'main', dataset: {} });
   const app = renderer.createApp({ setup: () => () => h(Component, props.value) });
   app.mount(rootNode); await tick();
   if (kind === 'attachment') {
@@ -402,9 +402,9 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
     return checks;
   }
 
-  const state = () => find(kind === 'grid' ? 'section' : 'article')?.props['data-state'];
+  const state = () => find('article')?.props['data-state'];
   const setProps = async patch => { props.value = { ...props.value, ...patch }; await tick(); };
-  if (kind !== 'grid') {
+  if (kind !== 'scene-entry') {
     const intent = kind === 'chart' ? 'project.dashboard.chart.fetch' : 'project.boq.import.preview.fetch';
     const declaration = (id, extra = {}) => ({ data: { fetch_intent: intent, fetch_params: kind === 'chart' ? { chart_key: 'declared.chart', project_id: id } : { batch_id: id }, ...extra } });
     const response = label => kind === 'chart'
@@ -447,119 +447,56 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
     calls[offset + 3].resolve(response('unmounted success')); calls[offset + 4].reject(new Error('unmounted failure')); await tick();
     equal([rootNode.children.length, calls.length], [0, offset + 5], 'unmount suppresses both response paths');
   } else {
-    const contract = (label, blockType = 'metric_card') => ({
-      pageInfo: {
-        pageId: 'fixture.composite', sceneKey: 'fixture.composite', pageName: label,
-        model: 'fixture.item', viewType: 'combine', layoutType: 'combine', renderMode: 'governed',
-        contractVersion: '2.7.0', clientType: 'web_pc',
-      },
-      layoutContract: {
-        pageId: 'fixture.composite', layoutType: 'combine', adaptMode: 'pc',
-        containerTree: [{
-          containerId: 'zone.primary', containerType: 'section', title: '', zone: 'detail_zone',
-          styleToken: 'stack', span: 24, children: [], widgetList: [{
-            widgetId: 'block.summary', widgetType: 'display', fieldCode: 'summary',
-            label: 'Fixture block', span: 12, semanticType: 'readable_value', capabilities: [],
-            ownerContainerId: 'zone.primary',
-            componentConfig: { blockType, dataSource: 'summary' },
-          }],
-        }],
-        layoutHints: {},
-      },
-      statusContract: {
-        globalStatus: { pageVisible: true, pageAuth: 'read' }, containerStatus: [], widgetStatus: [{
-          widgetId: 'block.summary', visible: true, readonly: true, required: false, disabled: false, auth: 'read',
-        }], buttonStatus: [], selectorStatus: [],
-      },
-      actionContract: {
-        actionRuleList: [{
-          actionId: 'action.open',
-          actionKey: 'open',
-          label: 'Open',
-          intent: 'ui.contract',
-          sourceWidgetId: 'block.summary',
-          target: { kind: 'route.path', path: '/a/41' },
-          triggerType: 'click',
-          targetIds: [],
-          dispatchMode: 'server',
-          targetScope: 'widget',
-          refreshMode: 'partial',
-        }],
-        dependencyGraph: {},
-      },
-      dataContract: {
-        mainData: {}, tableRows: {}, relationRows: {}, dictData: {}, pagination: {},
-        dataSource: { summary: { declared_value: 4 } }, dataMeta: {},
-      },
-      runtimeContract: {
-        patchStrategy: 'incremental', cachePolicy: 'none', optimistic: false,
-        lazyContainer: [], virtualization: {}, retryPolicy: { maxRetries: 1 },
-      },
-      sceneEnvelope: {
-        schemaVersion: '1.0.0',
-        admission: { mode: 'scene', reasonCode: 'SCENE_DECLARATION_VALID' },
-        identity: {
-          key: 'fixture.composite', organization: 'composite',
-          definitionSha256: 'a'.repeat(64), sourceAuthority: 'effective_scene_declaration',
-        },
-        nativeTarget: {
-          actionId: 11, menuId: 12, model: 'fixture.item', viewType: 'combine', route: '/s/fixture.composite',
-        },
-        context: { companyId: 1, allowedCompanyIds: [1] },
-        composition: { fingerprint: 'b'.repeat(64), providerRefs: [] },
-      },
-      meta: {
-        etag: `etag-${label}`, snapshotId: 'snapshot', traceId: 'trace', requestId: 'request', sourceType: 'page_orchestration',
-        lifecycle: {
-          lifecycleVersion: '1.0.0', stage: 'runtime_delivery',
-          definition: {
-            schemaId: 'smart_core.unified_page_contract_v2', schemaVersion: '2.7.0',
-            schemaSha256: 'c'.repeat(64), contractVersion: '2.7.0', normativeStatus: 'stable',
-          },
-          generation: { generator: 'test', generatorVersion: '2.7.0', sourceType: 'page_orchestration', sourceSha256: 'd'.repeat(64) },
-          runtime: { requestId: 'request', traceId: 'trace', clientType: 'web_pc', traceSource: 'request' },
-          integrity: { algorithm: 'sha256', contractSha256: 'e'.repeat(64) }, authority: {},
-        },
+    const response = (viewType, traceId) => ({
+      traceId,
+      store: { label: traceId },
+      snapshot: {
+        pageInfo: { model: 'fixture.item', viewType },
+        sceneEnvelope: { nativeTarget: { actionId: 11, menuId: 12, model: 'fixture.item' } },
       },
     });
-    const transportResponse = (label, blockType) => ({ data: contract(label, blockType), meta: {}, traceId: `trace-${label}`, rawBody: {} });
-    const displayed = () => find('test-page')?.props.contract?.page?.title;
     await waitCalls(1);
-    equal(calls[0].request.intent, 'ui.contract.v2', 'Composite scene uses the Contract V2 entry');
-    equal(calls[0].request.params.source_type, 'scene_contract');
-    equal(calls[0].request.params.scene_key, 'scene.a');
-    equal(calls[0].request.params.project_id, undefined, 'the shared runtime never invents project context');
-    equal(calls[0].request.params.context.contract_id, '77', 'the declared contextual key supplies record identity');
-    await setProps({ sceneKey: 'scene.b' }); await waitCalls(2);
-    calls[1].resolve(transportResponse('new contract')); await tick();
-    equal(
-      [state(), displayed()],
-      ['idle', 'new contract'],
-      `Contract V2 snapshot mounts: ${find('test-status')?.props.message || ''}`,
-    );
-    equal(find('test-page').props.contract.zones[0].blocks[0].block_type, 'metric_card');
-    equal(find('test-page').props.contract.zones[0].blocks[0].actions[0].key, 'open', 'declared widget action survives projection');
-    equal(find('test-page').props.datasets.summary, { declared_value: 4 }, 'contract dataSource is the only dataset authority');
-    calls[0].resolve(transportResponse('stale contract')); await tick();
-    equal([calls.length, displayed()], [2, 'new contract'], 'stale Contract V2 response never publishes');
-    const invalidStart = calls.length;
-    await setProps({ sceneKey: 'scene.invalid' }); await waitCalls(invalidStart + 1);
-    calls[invalidStart].resolve(transportResponse('invalid', '')); await tick();
-    equal([state(), Boolean(find('test-page'))], ['error', false], 'missing declared block type stops the page');
-    equal(find('test-status')?.props.contractDefect?.kind, 'contract_defect', 'missing block type is reported as a contract defect');
+    equal(calls[0].request.sceneKey, 'scene.a', 'canonical route params own the scene identity');
+    equal(calls[0].request.options.recordId, 77, 'record context uses the explicit record selector');
+    equal(calls[0].request.options.contextRaw, '{"department":4}', 'declared context is passed unchanged');
+
+    route.query.view_mode = 'form'; await tick(); await waitCalls(2);
+    equal(calls[1].request.options.viewType, 'form');
+    calls[1].resolve(response('form', 'current')); await tick();
+    const activeForm = find('test-form');
+    equal(activeForm?.props.sceneKey, 'scene.a');
+    equal(activeForm?.props.traceId, 'current');
+    equal(activeForm?.props.recordId, 77);
+    equal(activeForm?.props.actionId, 11, 'native identity comes from the loaded snapshot');
+    equal(Boolean(find('test-collection')), false);
+    calls[0].resolve(response('tree', 'stale')); await tick();
+    equal(find('test-form')?.props.traceId, 'current', 'late Scene response cannot replace the current projection');
+
+    route.query.view_mode = 'tree'; await tick(); await waitCalls(3);
+    calls[2].resolve(response('tree', 'collection')); await tick();
+    equal(find('test-collection')?.props.traceId, 'collection', 'the declared tree selects the collection renderer');
+    equal(Boolean(find('test-form')), false);
+
+    route.query.view_mode = 'form'; await tick(); await waitCalls(4);
+    calls[3].resolve(response('tree', 'mismatch')); await tick();
+    equal(Boolean(find('test-collection') || find('test-form')), false, 'a mismatched view cannot mount a renderer');
+    assert.match(find('test-status')?.props.description || '', /视图与当前入口请求不一致/); checks += 1;
+
+    route.name = 'menu'; await tick();
+    route.params.sceneKey = 'scene.b'; await tick();
+    equal(calls.length, 4, 'a retained Scene route cannot load a foreign activity');
     app.unmount(); await tick();
-    equal(calls.length, invalidStart + 1, 'no frontend runtime-block hydration requests were issued');
+
   }
   return checks;
 }
 
-const boundaryRouteQuery = kind === 'grid' ? { contract_id: '77' } : { project_id: '99', record_id: '5' };
-const boundaryRoutePath = kind === 'grid'
-  ? `/s/test?contract_id=${boundaryRouteQuery.contract_id}`
-  : `/s/test?project_id=${boundaryRouteQuery.project_id}&record_id=${boundaryRouteQuery.record_id}`;
+const boundaryRoute = kind === 'scene-entry'
+  ? { name: 'page', params: { sceneKey: 'scene.a' }, query: { scene_key: 'ignored', record_id: '77', context_raw: '{"department":4}' }, fullPath: '/p/scene.a' }
+  : { query: { project_id: '99', record_id: '5' }, fullPath: '/p/test?project_id=99&record_id=5' };
 const boundary = `import { reactive } from 'vue';
 export const calls = [];
-export const route = reactive({query:${JSON.stringify(boundaryRouteQuery)},fullPath:${JSON.stringify(boundaryRoutePath)}});
+export const route = reactive(${JSON.stringify(boundaryRoute)});
 export const intentRequestRaw = (...args) => intentRequest(...args);
 export function intentRequest(request) { return new Promise((resolve,reject)=>calls.push({request:JSON.parse(JSON.stringify(request)),resolve,reject})); }
 `;
@@ -577,11 +514,18 @@ try {
     alias: { vue: `${root}/frontend/apps/web/node_modules/vue/dist/vue.runtime.esm-bundler.js` },
     plugins: [{ name: 'actual-sfc-with-boundaries', setup(builder) {
       builder.onResolve({ filter: /(^|\/)intents$|^test-boundary$/ }, () => ({ path: 'transport', namespace: 'boundary' }));
+      if (kind === 'scene-entry') {
+        builder.onResolve({ filter: /\/contracts\/v2\/client$/ }, () => ({ path: 'scene-client', namespace: 'scene-client' }));
+        builder.onLoad({ filter: /.*/, namespace: 'scene-client' }, () => ({
+          contents: "import {intentRequest} from 'test-boundary'; export const loadSceneContractV2 = (sceneKey, options) => intentRequest({sceneKey, options});",
+          loader: 'js', resolveDir: `${root}/frontend/apps/web`,
+        }));
+      }
       builder.onLoad({ filter: /.*/, namespace: 'boundary' }, () => ({ contents: boundary, loader: 'js', resolveDir: `${root}/frontend/apps/web` }));
       builder.onResolve({ filter: /^vue-router$|\/stores\/session$|\/resolvers\/sceneRegistry$|\/app\/pageContract$/ }, args => ({ path: args.path, namespace: 'context' }));
       builder.onLoad({ filter: /.*/, namespace: 'context' }, args => ({ contents:
         args.path === 'vue-router' ? "import {route} from 'test-boundary'; export const useRoute=()=>route; export const useRouter=()=>({push:async()=>{}});"
-          : args.path.endsWith('/session') ? 'export const useSessionStore=()=>({menuTree:[]});'
+          : args.path.endsWith('/session') ? 'export const useSessionStore=()=>({menuTree:[],isReady:true});'
             : args.path.endsWith('/sceneRegistry') ? "export const getSceneByKey=()=>({target:{record_id_from:'contract_id'}});"
               : "export const usePageContract=()=>({sectionEnabled:()=>true,sectionStyle:()=>({}),sectionTagIs:()=>true});",
         loader: 'js', resolveDir: `${root}/frontend/apps/web` }));
@@ -607,6 +551,16 @@ try {
             return { contents: `import {h,defineComponent} from 'vue';export default defineComponent({props:['label'],setup:(props,{attrs,slots})=>()=>h('${tag}',{...attrs,...props},slots.default?.())});`, loader: 'js', resolveDir: path.dirname(args.path) };
           }
 
+          if (kind === 'scene-entry') {
+            const child = /\/(ActionView|ContractFormPage)\.vue$/.exec(args.path)?.[1];
+            if (child) return {
+              contents: `import {h,defineComponent} from 'vue'; import {usePageContractBootstrap} from '${root}/frontend/apps/web/src/app/contracts/v2/pageEntry';
+                export default defineComponent({setup:()=>{const bootstrap=usePageContractBootstrap(); return ()=>h('${child === 'ActionView' ? 'test-collection' : 'test-form'}', bootstrap?.value || {});}});`,
+              loader: 'js', resolveDir: path.dirname(args.path),
+            };
+            assert.ok(/\/(ProductFormLoadingSkeleton|ScButton|ScErrorState)\.vue$/.test(args.path), `unexpected scene entry stub ${args.path}`);
+            return { contents: `import {h} from 'vue';export default (_, {attrs})=>h('test-status',attrs);`, loader: 'js', resolveDir: path.dirname(args.path) };
+          }
           if (args.path.endsWith('/ScCard.vue')) return { contents: `import {h,defineComponent} from 'vue';export default defineComponent({setup:(_, {slots})=>()=>h('test-card',{},[slots.actions?.(),slots.default?.()])});`, loader: 'js', resolveDir: path.dirname(args.path) };
           assert.ok(/\/(ChartDatasetPanel|BoqImportPreviewPanel|PageRenderer|StatusPanel)\.vue$/.test(args.path), `unexpected stub ${args.path}`);
           const name = args.path.endsWith('/PageRenderer.vue') ? 'test-page' : args.path.endsWith('/StatusPanel.vue') ? 'test-status' : 'test-panel';
@@ -625,5 +579,5 @@ try {
   }
   const run = (await import(pathToFileURL(output).href)).default;
   const checks = await run();
-  console.log(`[readonly-block-component] PASS kind=${kind} checks=${checks} actual_sfc=true vue_mount=true transport=mocked presentation=stubbed card_driver=stubbed${kind === 'grid' ? ' grid_child_renderer=stubbed' : ''}`);
+  console.log(`[readonly-block-component] PASS kind=${kind} checks=${checks} actual_sfc=true vue_mount=true transport=mocked presentation=stubbed card_driver=stubbed`);
 } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
