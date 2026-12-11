@@ -1324,6 +1324,27 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         self.assertNotIn("contextRaw", group["widgetList"][0]["fieldDescriptor"])
         self.assertEqual(node["attributes"]["context"], raw)
 
+    def test_final_relation_context_keeps_duplicate_occurrences_distinct(self):
+        def field(index, expression):
+            return {"type": "field", "name": "partner_id", "widgetId": f"field.{index}",
+                    "fieldInfo": {"type": "many2one", "context": expression},
+                    "nativeIdentity": {"authoritative": True, "model": "project.project", "viewType": "form",
+                                       "viewId": 19, "nativeLocator": f"/form[1]/field[{index}]"}}
+        nodes = [
+            field(1, "{'res_partner_search_mode': 'customer'}"),
+            field(2, "{'default_contract_id': context.get('active_id')}"),
+        ]
+        widgets = [{"widgetId": f"field.{i}", "fieldCode": "partner_id",
+                    "fieldDescriptor": {"context": "unresolved"}} for i in (1, 2)]
+        contract = {"pageInfo": {"model": "project.project"},
+                    "layoutContract": {"containerTree": [{"type": "group", "children": nodes, "widgetList": widgets}]}}
+        self.module.hydrate_final_field_contexts(contract, record_id=42)
+        first, second = [widget["fieldDescriptor"] for widget in widgets]
+        self.assertEqual(first["context"], {"res_partner_search_mode": "customer"})
+        self.assertEqual(second["context"], {"default_contract_id": 42})
+        self.assertEqual(nodes[0]["fieldInfo"]["relationContext"]["locator"], "/form[1]/field[1]")
+        self.assertEqual(nodes[1]["fieldInfo"]["relationContext"]["locator"], "/form[1]/field[2]")
+
     def test_final_field_context_leaves_unresolved_declaration_fail_closed(self):
         raw = "{'default_project_id': missing_project_id}"
         contract = {
@@ -1356,7 +1377,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                     "widgetList": [{"fieldDescriptor": {"context": raw}}],
                 }],
             },
-            "dataContract": {"mainData": {}, "dataMeta": {}},
+            "dataContract": {"mainData": {}, "dataMeta": {"sourceContext": {"context": {"contract_id": 999}}}},
         }
 
         self.module.hydrate_final_field_contexts(

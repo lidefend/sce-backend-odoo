@@ -523,18 +523,23 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 if not env_model:
                     return self._err(404, "record not found")
                 native_operation.require_record_access(env_model, "read")
-            fields_spec = build_native_onchange_spec(env_model, view_id=view_id or None)
+            child_request = "child_initialization" in params or "child_onchange" in params
+            native_view = None
+            if child_request:
+                fields_spec, native_view = build_native_onchange_spec(env_model, view_id=view_id or None, include_root=True)
+            else:
+                fields_spec = build_native_onchange_spec(env_model, view_id=view_id or None)
             if any(name not in fields_spec or name not in values for name in changed_fields):
                 raise NativeOnchangeSpecError("changed field absent from view or values")
             env_model.check_field_access_rights("read", list(values))
-            if "child_initialization" in params or "child_onchange" in params:
+            if child_request:
                 if "child_initialization" in params and "child_onchange" in params:
                     raise NativeOnchangeSpecError("ambiguous child operation")
                 if params.get("changed_fields") != [] or params.get("changed") or type(params.get("values")) is not dict or set(params["values"]) != set(values):
                     raise NativeOnchangeSpecError("invalid parent initialization values")
                 operation = initialize_native_child if "child_initialization" in params else onchange_native_child
                 block = params["child_initialization"] if "child_initialization" in params else params["child_onchange"]
-                env_model, onchange_result = operation(env_model, values, fields_spec, block, record_id)
+                env_model, onchange_result = operation(env_model, values, fields_spec, block, record_id, view=native_view)
             else:
                 onchange_result = env_model.onchange(values, changed_fields, fields_spec)
         except NativeOnchangeSpecError:
