@@ -59,7 +59,7 @@ type UseActionViewRoutePresetRuntimeOptions = {
   resolveActionViewRouteSnapshot: (query: Record<string, unknown>) => RouteSnapshot;
   resolveRoutePresetSearchTerm: (input: Dict) => string;
   resolveRoutePresetAppliedLabel: (input: Dict) => string;
-  resolveRoutePresetActiveFilterValue: (routeActiveFilter: string) => 'all' | 'active' | 'archived' | '';
+  resolveRoutePresetActiveFilterValue: (routeActiveFilter: string) => 'all' | 'active' | 'archived';
   resolveRoutePresetSavedFilterValue: (savedFilter: string) => string;
   resolveRoutePresetGroupWindowState: (input: Dict) => {
     activeGroupByField: string;
@@ -132,11 +132,8 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
       text: options.pageText,
     });
     setIfDiff(options.searchTerm, routeSearchTerm);
-    if (routeOrder) {
-      setIfDiff(options.sortValue, routeOrder);
-    }
-    const routeActiveFilterValue = options.resolveRoutePresetActiveFilterValue(routeActiveFilter);
-    if (routeActiveFilterValue) setIfDiff(options.filterValue, routeActiveFilterValue);
+    setIfDiff(options.sortValue, routeOrder);
+    setIfDiff(options.filterValue, options.resolveRoutePresetActiveFilterValue(routeActiveFilter));
     if (savedFilter) {
       setIfDiff(options.activeSavedFilterKey, options.resolveRoutePresetSavedFilterValue(savedFilter));
     } else {

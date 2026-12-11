@@ -681,7 +681,6 @@ import {
   resolveDeclaredSelectionCapability,
   type CollectionCapabilities,
 } from '../app/runtime/actionViewCollectionCapabilityRuntime';
-import { useActionViewTriggerRuntime } from '../app/action_runtime/useActionViewTriggerRuntime';
 import { useActionViewGroupedRowsRuntime } from '../app/action_runtime/useActionViewGroupedRowsRuntime';
 import { useActionViewRoutePresetRuntime } from '../app/action_runtime/useActionViewRoutePresetRuntime';
 import { useActionViewFilterGroupRuntime } from '../app/action_runtime/useActionViewFilterGroupRuntime';
@@ -804,7 +803,6 @@ import {
   resolveLoadFinalizeSummaryKeyState,
   resolveLoadFinalizeTraceTimingState,
 } from '../app/runtime/actionViewLoadFinalizeRuntime';
-import { resolveReloadTriggerPlan } from '../app/runtime/actionViewLoadTriggerRuntime';
 import {
   buildContractActionRouteTarget,
   buildContractActionButtonRequest,
@@ -864,6 +862,7 @@ import {
 } from '../app/runtime/actionViewNavigationApplyRuntime';
 import {
   buildActionViewClearedPresetQuery,
+  buildActionViewListControlPatch,
   buildActionViewPatchedRouteQuery,
   buildActionActivityRouteKey,
   isActionPageIdentityOwner,
@@ -2022,20 +2021,12 @@ function clearGroupBy() {
 }
 
 function applyCustomFilter(payload: ActionViewFieldFilterPayload) {
-  activeCustomFilter.value = buildActionViewFieldFilter(payload);
-  listOffset.value = 0;
-  groupWindowOffset.value = 0;
-  clearSelection();
-  syncRouteStateAndReload();
+  applyListControl({ field_filter: serializeActionViewFieldFilter(buildActionViewFieldFilter(payload)) });
 }
 
 function clearCustomFilter() {
   if (!activeCustomFilter.value) return;
-  activeCustomFilter.value = null;
-  listOffset.value = 0;
-  groupWindowOffset.value = 0;
-  clearSelection();
-  syncRouteStateAndReload();
+  applyListControl({ field_filter: undefined });
 }
 
 function clearAllListConditions() {
@@ -2124,9 +2115,7 @@ const {
 } = useActionViewHeaderRuntime({
   batchMessage,
   pageText,
-  syncRouteListState,
   load: requestLoadPage,
-  resolveReloadTriggerPlan,
   resolveFocusActionPushState,
   resolveWorkspaceContextQuery,
   routerPush: (target) => router.push(target as never),
@@ -2709,20 +2698,21 @@ const {
 });
 loadPageInvoker = loadPage;
 
-const {
-  handleSearch,
-  handleSort,
-  handleFilter,
-} = useActionViewTriggerRuntime({
-  searchTerm,
-  sortValue,
-  filterValue,
-  listOffset,
-  groupWindowOffset,
-  syncRouteListState,
-  load: requestLoadPage,
-  clearSelection,
-});
+function applyListControl(patch: Record<string, unknown>): void {
+  void applyRoutePatchAndReload(buildActionViewListControlPatch(patch));
+}
+
+function handleSearch(value: string): void {
+  applyListControl({ search: value.trim() || undefined });
+}
+
+function handleSort(value: string): void {
+  applyListControl({ order: value.trim() || undefined });
+}
+
+function handleFilter(value: 'all' | 'active' | 'archived'): void {
+  applyListControl({ active_filter: value === 'all' ? undefined : value });
+}
 
 function onToolbarSearchInput(value: string): void {
   toolbarSearchDraft.value = String(value || '');

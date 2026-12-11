@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
+const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -31,7 +32,7 @@ function loadRuntime(sourcePath = SOURCE) {
     require: (name) => {
       if (name === 'vue-router') return vueRouter;
       if (name.endsWith('navigationContext')) {
-        return { pickContractNavQuery: (_current, patch) => ({ ...patch }) };
+        return loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/navigationContext.ts'));
       }
       if (name.endsWith('workspaceContext')) {
         return { stripWorkspaceContext: (query) => ({ ...(query || {}) }) };
@@ -61,6 +62,37 @@ function assertDeepEqual(actual, expected, label) {
   if (actualJson !== expectedJson) {
     throw new Error(`${label}: expected ${expectedJson}, got ${actualJson}`);
   }
+}
+
+function verifyListControlQuery(runtime) {
+  const { resolveRoutePresetActiveFilterValue } = loadRuntime(
+    path.join(ROOT, 'frontend/apps/web/src/app/runtime/actionViewRoutePresetRuntime.ts'),
+  );
+  const current = {
+    order: 'name asc',
+    search: 'old',
+    list_offset: '40',
+    group_offset: '2',
+    group_by: 'project_id',
+    saved_filter: 'mine',
+  };
+  const searchQuery = runtime.buildActionViewPatchedRouteQuery(current, runtime.buildActionViewListControlPatch({ search: 'new' }));
+  assert.deepEqual({ ...searchQuery }, {
+    search: 'new',
+    order: 'name asc',
+    group_by: 'project_id',
+    saved_filter: 'mine',
+  }, 'a search resets pagination without dropping the current sort, group and saved filter');
+  const legacyQuery = runtime.buildActionViewPatchedRouteQuery({ sort: 'name desc', search: 'old' }, runtime.buildActionViewListControlPatch({
+    search: undefined,
+    field_filter: 'encoded-filter',
+  }));
+  assert.deepEqual({ ...legacyQuery }, {
+    order: 'name desc',
+    field_filter: 'encoded-filter',
+  }, 'legacy sort is carried into the canonical order key and clearing search removes it');
+  assertDeepEqual(['active', 'archived', '', 'invalid'].map(resolveRoutePresetActiveFilterValue),
+    ['active', 'archived', 'all', 'all'], 'active-state selection follows the committed query, including its absence');
 }
 
 async function verifyListQueryNavigation() {
@@ -111,6 +143,7 @@ async function verifyListQueryNavigation() {
 
 async function main() {
   const runtime = loadRuntime();
+  verifyListControlQuery(runtime);
   const activityQuery = loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/activityRuntimeQuery.ts'));
   const normalize = activityQuery.normalizeActivityRuntimeRouteQuery;
   if (typeof normalize !== 'function') {

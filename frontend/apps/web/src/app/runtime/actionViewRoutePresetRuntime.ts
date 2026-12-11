@@ -149,11 +149,11 @@ export function resolveRoutePresetSavedFilterValue(savedFilter: string): string 
   return savedFilter || '';
 }
 
-export function resolveRoutePresetActiveFilterValue(routeActiveFilter: string): 'all' | 'active' | 'archived' | null {
-  if (routeActiveFilter === 'all' || routeActiveFilter === 'active' || routeActiveFilter === 'archived') {
+export function resolveRoutePresetActiveFilterValue(routeActiveFilter: string): 'all' | 'active' | 'archived' {
+  if (routeActiveFilter === 'active' || routeActiveFilter === 'archived') {
     return routeActiveFilter;
   }
-  return null;
+  return 'all';
 }
 
 export function resolveRoutePresetGroupSummaryResetState(groupValue: string): {

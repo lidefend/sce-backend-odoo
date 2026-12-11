@@ -150,7 +150,11 @@ export function buildActionViewSyncedRouteQuery(currentQuery: Dict, options: Syn
 }
 
 export function buildActionViewPatchedRouteQuery(currentQuery: Dict, patch: Dict): Dict {
-  return pickContractNavQuery(currentQuery, patch);
+  return pickContractNavQuery({ ...currentQuery, order: currentQuery.order || currentQuery.sort }, patch);
+}
+
+export function buildActionViewListControlPatch(patch: Dict): Dict {
+  return { list_offset: undefined, group_offset: undefined, ...patch };
 }
 
 export function buildActionViewClearedPresetQuery(currentQuery: Dict): Dict {
