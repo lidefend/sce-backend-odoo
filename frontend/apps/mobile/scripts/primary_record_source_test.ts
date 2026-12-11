@@ -13,6 +13,26 @@ import { readPrimaryRecordResult, resolvePrimaryRecordPlan } from '../src/pages/
 import { hiddenLayoutContainerIds } from '../src/pages/contract/layoutVisibility';
 import { readSubmissionReadinessNotice } from '../../../packages/schema/src/submissionReadinessWire';
 
+import { readMobileIntentSession, sameMobileIntentSession } from '../src/runtime/intentSession';
+
+test('mobile requests bind the normalized service, database and credential', () => {
+  const session = (baseUrl: string, db: string, token: string) => readMobileIntentSession((key) => ({
+    sc_mobile_base_url: baseUrl, sc_mobile_db: db, sc_mobile_token: token,
+  }[key] ?? ''));
+  const current = session(' https://example.test/// ', ' db & test ', ' token ');
+  assert.deepEqual(current, {
+    baseUrl: 'https://example.test', dbName: 'db & test', token: 'token',
+    endpoint: 'https://example.test/api/v1/intent?db=db%20%26%20test',
+  });
+  assert.equal(sameMobileIntentSession(current, session('https://example.test', 'db & test', 'token')), true);
+  assert.equal(sameMobileIntentSession(current, session('https://example.test', 'db & test', 'new')), false);
+  assert.equal(sameMobileIntentSession(current, session('https://example.test', 'other', 'token')), false);
+  assert.equal(sameMobileIntentSession(current, session('https://other.test', 'db & test', 'token')), false);
+  assert.equal(sameMobileIntentSession(current, session('', 'db & test', 'token')), false);
+  assert.equal(session('https://example.test', '', 'token'), null);
+  assert.equal(session('https://example.test', 'db & test', ''), null);
+});
+
 const model = 'project.project';
 const pagination = { mode: 'offset', offsetParam: 'offset', nextOffsetField: 'next_offset', totalField: 'total' };
 const listParams = { model, op: 'list', fields: ['name'], domain: [['active', '=', true]], limit: 2, offset: 8, need_total: true };

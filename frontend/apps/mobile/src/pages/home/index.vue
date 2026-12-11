@@ -43,14 +43,16 @@
       >
         {{ entry.label }}
       </button>
-      <view v-if="!navEntries.length" class="empty">当前契约未返回移动端可用入口</view>
+      <view v-if="navigationLoading && !navEntries.length" class="empty" role="status">正在加载入口…</view>
+      <view v-else-if="!navEntries.length" class="empty">当前契约未返回移动端可用入口</view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { onShow } from '@dcloudio/uni-app';
+import { onHide, onShow, onUnload } from '@dcloudio/uni-app';
 import { ref } from 'vue';
+import { readMobileIntentSession, sameMobileIntentSession, type MobileIntentSession } from '../../runtime/intentSession';
 
 const baseUrl = ref('');
 const dbName = ref('');
@@ -60,6 +62,10 @@ const companyName = ref('');
 const apps = ref<AppEntry[]>([]);
 const activeAppId = ref('');
 const navEntries = ref<NavEntry[]>([]);
+const navigationLoading = ref(false);
+let pageActive = false;
+let navigationGeneration = 0;
+let workspaceSession: MobileIntentSession | null = null;
 
 interface AppEntry {
   id: string;
@@ -104,21 +110,16 @@ function asText(value: unknown, fallback = ''): string {
   return text || fallback;
 }
 
-function endpoint(): string {
-  return `${baseUrl.value}/api/v1/intent?db=${encodeURIComponent(dbName.value)}`;
-}
-
-function requestIntent(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const token = readStorage('sc_mobile_token');
+function requestIntent(session: MobileIntentSession, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     uni.request({
-      url: endpoint(),
+      url: session.endpoint,
       method: 'POST',
       data: payload,
       timeout: 15000,
       header: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${session.token}`,
         'X-SC-Client-Type': 'harmony_h5',
       },
       success: (response) => {
@@ -139,14 +140,14 @@ function requestIntent(payload: Record<string, unknown>): Promise<Record<string,
   });
 }
 
-function collectNavEntries(data: Record<string, unknown>): NavEntry[] {
+function collectNavEntries(data: Record<string, unknown>, fallbackAppId: string): NavEntry[] {
   const entries: NavEntry[] = [];
   function walk(rows: unknown[]) {
     rows.forEach((item) => {
       const row = asDict(item);
       const meta = asDict(row.meta);
       const open = asDict(meta.open);
-      const appId = asText(meta.app, activeAppId.value);
+      const appId = asText(meta.app, fallbackAppId);
       const featureKey = asText(meta.feature);
       const sceneKey = asText(open.scene_key || meta.scene_key || row.scene_key);
       const children = asList(row.children);
@@ -201,10 +202,33 @@ function collectShell(data: Record<string, unknown>): ShellContract {
   };
 }
 
-async function loadAppsAndNav() {
-  if (!baseUrl.value || !dbName.value) return;
+function ownsNavigation(generation: number, session: MobileIntentSession): boolean {
+  return pageActive && generation === navigationGeneration
+    && sameMobileIntentSession(session, readMobileIntentSession(readStorage));
+}
+
+function beginNavigation(): number {
+  navigationLoading.value = true;
+  return ++navigationGeneration;
+}
+
+function finishNavigation(generation: number, session: MobileIntentSession) {
+  if (!pageActive || generation !== navigationGeneration) return;
+  if (ownsNavigation(generation, session)) navigationLoading.value = false;
+  else loadSession();
+}
+
+function currentWorkspaceSession(): MobileIntentSession | null {
+  if (!pageActive) return null;
+  if (sameMobileIntentSession(workspaceSession, readMobileIntentSession(readStorage))) return workspaceSession;
+  loadSession();
+  return null;
+}
+
+async function loadAppsAndNav(session: MobileIntentSession) {
+  const generation = beginNavigation();
   try {
-    const response = await requestIntent({
+    const response = await requestIntent(session, {
       intent: 'terminal.shell.v2',
       params: {
         client_type: 'harmony_h5',
@@ -213,22 +237,23 @@ async function loadAppsAndNav() {
         max_depth: 2,
       },
     });
+    if (!ownsNavigation(generation, session)) return;
     const shell = collectShell(asDict(response.data));
     apps.value = shell.apps;
     activeAppId.value = shell.activeAppId || shell.apps[0]?.id || 'workspace';
-    const entries = collectNavEntries(shell.navigation);
+    const entries = collectNavEntries(shell.navigation, activeAppId.value);
     navEntries.value = entries.length ? entries : (shell.defaultEntry ? [shell.defaultEntry] : []);
   } catch {
-    apps.value = [];
-    activeAppId.value = '';
-    navEntries.value = [];
+    if (ownsNavigation(generation, session)) navEntries.value = [];
+  } finally {
+    finishNavigation(generation, session);
   }
 }
 
-async function loadMobileNav(appId: string) {
-  if (!baseUrl.value || !dbName.value || !appId) return;
+async function loadMobileNav(session: MobileIntentSession, appId: string) {
+  const generation = beginNavigation();
   try {
-    const response = await requestIntent({
+    const response = await requestIntent(session, {
       intent: 'app.nav',
       params: {
         app: appId,
@@ -238,43 +263,58 @@ async function loadMobileNav(appId: string) {
         max_depth: 2,
       },
     });
-    navEntries.value = collectNavEntries(asDict(response.data));
+    if (ownsNavigation(generation, session)) navEntries.value = collectNavEntries(asDict(response.data), appId);
   } catch {
-    navEntries.value = [];
+    if (ownsNavigation(generation, session)) navEntries.value = [];
+  } finally {
+    finishNavigation(generation, session);
   }
 }
 
 function selectApp(appId: string) {
-  if (!appId || appId === activeAppId.value) return;
+  const session = currentWorkspaceSession();
+  if (!session || !appId || appId === activeAppId.value) return;
   activeAppId.value = appId;
-  void loadMobileNav(appId);
+  navEntries.value = [];
+  void loadMobileNav(session, appId);
 }
 
 function loadSession() {
-  const token = readStorage('sc_mobile_token');
-  if (!token) {
+  const session = readMobileIntentSession(readStorage);
+  ++navigationGeneration;
+  navigationLoading.value = false;
+  workspaceSession = session;
+  apps.value = [];
+  activeAppId.value = '';
+  navEntries.value = [];
+  baseUrl.value = session?.baseUrl || '';
+  dbName.value = session?.dbName || '';
+  login.value = session ? readStorage('sc_mobile_login') : '';
+  userName.value = session ? readStorage('sc_mobile_user_name') : '';
+  companyName.value = session ? readStorage('sc_mobile_company_name') : '';
+  if (!session) {
     uni.reLaunch({ url: '/pages/login/index' });
     return;
   }
-  baseUrl.value = readStorage('sc_mobile_base_url');
-  dbName.value = readStorage('sc_mobile_db');
-  login.value = readStorage('sc_mobile_login');
-  userName.value = readStorage('sc_mobile_user_name');
-  companyName.value = readStorage('sc_mobile_company_name');
-  void loadAppsAndNav();
+  void loadAppsAndNav(session);
 }
 
 async function openNavEntry(entry: NavEntry) {
+  const session = currentWorkspaceSession();
+  if (!session || !navEntries.value.includes(entry)) return;
+  const appId = entry.appId || activeAppId.value;
+  const generation = beginNavigation();
   try {
-    const response = await requestIntent({
+    const response = await requestIntent(session, {
       intent: 'app.open',
       params: {
-        app: entry.appId || activeAppId.value,
+        app: appId,
         feature: entry.featureKey,
         client_type: 'harmony_h5',
         delivery_profile: 'mobile_compact',
       },
     });
+    if (!ownsNavigation(generation, session)) return;
     const data = asDict(response.data);
     const query: string[] = [];
     const subject = asText(data.subject);
@@ -289,11 +329,20 @@ async function openNavEntry(entry: NavEntry) {
     if (sceneKey) query.push(`scene_key=${encodeURIComponent(sceneKey)}`);
     uni.navigateTo({ url: `/pages/contract/index${query.length ? `?${query.join('&')}` : ''}` });
   } catch {
-    uni.showToast({ title: '入口不可用', icon: 'none' });
+    if (ownsNavigation(generation, session)) uni.showToast({ title: '入口不可用', icon: 'none' });
+  } finally {
+    finishNavigation(generation, session);
   }
 }
 
+function leaveWorkspace() {
+  pageActive = false;
+  ++navigationGeneration;
+  navigationLoading.value = false;
+}
+
 function logout() {
+  leaveWorkspace();
   uni.removeStorageSync('sc_mobile_token');
   uni.removeStorageSync('sc_mobile_user_timezone');
   uni.removeStorageSync('sc_mobile_login');
@@ -302,7 +351,12 @@ function logout() {
   uni.reLaunch({ url: '/pages/login/index' });
 }
 
-onShow(loadSession);
+onShow(() => {
+  pageActive = true;
+  loadSession();
+});
+onHide(leaveWorkspace);
+onUnload(leaveWorkspace);
 </script>
 
 <style scoped>

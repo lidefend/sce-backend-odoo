@@ -444,6 +444,10 @@ RULES = (
         ), (f"verify.frontend.mobile_{name}.unit",), exact_paths=True)
         for name, modules in MOBILE_CONTRACT_RULES.items()
     ),
+    Rule(("frontend/apps/mobile/src/runtime/intentSession.ts",), (
+        "verify.frontend.mobile_primary_record_source.unit",
+        "verify.frontend.mobile_viewport.unit",
+    ), exact_paths=True),
     Rule(("frontend/apps/mobile/scripts/record_field_results_fixture.ts",), (
         "verify.frontend.mobile_record_persistence.unit",
         "verify.frontend.mobile_many2many_members.unit",

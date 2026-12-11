@@ -452,6 +452,7 @@ import {
   emptyRelationSearchSelection, type RelationSearchControls, type RelationSearchResult, type RelationSearchSelection,
 } from '../../../../../packages/schema/src/nativeRelationSearch';
 import RelationPickerSearchControls from './RelationPickerSearchControls.vue';
+import { readMobileIntentSession, sameMobileIntentSession, type MobileIntentSession } from '../../runtime/intentSession';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
 import {
   mobileIntentTransportFailure, normalizeMobileIntentError as normalizeError, readMobileIntentResponse, shouldRetryMobileIntentError,
@@ -685,6 +686,7 @@ const records = ref<Dict[]>([]);
 const recordTotal = ref<number | null>(null);
 const nextOffset = ref<number | null>(null);
 let contractGeneration = 0;
+let contractSession: MobileIntentSession | null = null;
 let recordReadGeneration = 0;
 let commandGeneration = 0;
 let onchangeGeneration = 0;
@@ -726,7 +728,7 @@ const editedRelationFields = new Map<string, ContractWidget>();
 const temporalDrafts = shallowRef(new Map<string, TemporalParts & { error: string }>());
 const sessionTimeZone = ref('');
 const loadingSessionTimeZone = ref(false);
-let attemptedTimeZoneCredential = '';
+let attemptedTimeZoneSession: { endpoint: string; token: string } | null = null;
 let timeZoneRequest: { endpoint: string; token: string } | null = null;
 const selectionRequestOwner = createRelationRequestOwner();
 const selectionEditorCurrent = computed(() => Boolean(selectionEditor.value && currentSelectionOptions(selectionEditor.value)));
@@ -879,23 +881,25 @@ function parseMaybeJsonRecord(value: unknown): Dict {
   }
 }
 
-function normalizeBaseUrl(value: string): string {
-  return value.trim().replace(/\/+$/, '');
-}
-
 function requestIntent(endpoint: string, token: string, payload: Dict): Promise<Dict> {
-  return requestIntentWithRetry(endpoint, token, payload, currentRuntimeRetryPolicy());
+  const generation = contractGeneration;
+  return requestIntentWithRetry(endpoint, token, payload, currentRuntimeRetryPolicy(), () => (
+    pageActive && generation === contractGeneration && sameMobileIntentSession({ endpoint, token }, resolveRuntimeEndpoint())
+  ));
 }
 
-async function requestIntentWithRetry(endpoint: string, token: string, payload: Dict, retryPolicy: Dict): Promise<Dict> {
+async function requestIntentWithRetry(
+  endpoint: string, token: string, payload: Dict, retryPolicy: Dict, ownsRequest: () => boolean = () => true,
+): Promise<Dict> {
   const maxRetries = Math.max(0, Math.min(3, Math.trunc(Number(retryPolicy.maxRetries ?? retryPolicy.max_retries) || 0)));
   const timeoutMs = intentTimeoutMs(retryPolicy);
   for (let attempt = 0; ; attempt += 1) {
     try {
       return await requestIntentOnce(endpoint, token, payload, timeoutMs);
     } catch (err) {
-      if (!shouldRetryMobileIntentError(err) || attempt >= maxRetries) throw err;
+      if (!ownsRequest() || !shouldRetryMobileIntentError(err) || attempt >= maxRetries) throw err;
       await delay(retryDelayMs(retryPolicy, attempt));
+      if (!ownsRequest()) throw err;
     }
   }
 }
@@ -945,6 +949,12 @@ function delay(ms: number): Promise<void> {
 }
 
 async function loadContract(loadRelationPages = true) {
+  const generation = ++contractGeneration;
+  const session = readMobileIntentSession(readStorage);
+  const retryPolicy = sameMobileIntentSession(contractSession, session) ? currentRuntimeRetryPolicy() : {};
+  contractSession = null;
+  contract.value = null;
+  persistenceBaseline.value = null;
   invalidateCommand();
   clearScheduledFieldAction();
   clearRelationEditor();
@@ -964,16 +974,7 @@ async function loadContract(loadRelationPages = true) {
   originalRelationRows.value = {};
   relationMembership.value = new Map();
   pendingFieldActions.clear();
-  const baseUrl = normalizeBaseUrl(readStorage('sc_mobile_base_url'));
-  const dbName = readStorage('sc_mobile_db');
-  const token = readStorage('sc_mobile_token');
   sessionTimeZone.value = readUserTimeZone(readStorage('sc_mobile_user_timezone'));
-  if (!baseUrl || !dbName || !token) {
-    uni.reLaunch({ url: '/pages/login/index' });
-    return;
-  }
-
-  const generation = ++contractGeneration;
   loading.value = true;
   dataLoading.value = false;
   dataError.value = '';
@@ -987,10 +988,20 @@ async function loadContract(loadRelationPages = true) {
   remoteSelectionLoadingKey.value = '';
   error.value = '';
   clearWarningMessages();
+  if (!session) {
+    loading.value = false;
+    uni.reLaunch({ url: '/pages/login/index' });
+    return;
+  }
+
+  const { endpoint, token } = session;
+  const targetParams = buildTargetParams();
+  const targetKey = JSON.stringify(targetParams);
+  const ownsLoad = () => pageActive && generation === contractGeneration
+    && JSON.stringify(buildTargetParams()) === targetKey
+    && sameMobileIntentSession(session, readMobileIntentSession(readStorage));
   try {
-    const endpoint = `${baseUrl}/api/v1/intent?db=${encodeURIComponent(dbName)}`;
-    const targetParams = buildTargetParams();
-    const response = await requestIntent(endpoint, token, {
+    const response = await requestIntentWithRetry(endpoint, token, {
       intent: 'ui.contract.v2',
       params: {
         client_type: CLIENT_TYPE,
@@ -998,9 +1009,10 @@ async function loadContract(loadRelationPages = true) {
         ...targetParams,
         limit: 20,
       },
-    });
-    if (generation !== contractGeneration) return;
+    }, retryPolicy, ownsLoad);
+    if (!ownsLoad()) return;
     const nextContract = asDict(response.data);
+    contractSession = session;
     const nextGlobalStatus = collectGlobalStatus(asDict(nextContract.statusContract));
     if (nextGlobalStatus.pageVisible === false || asText(nextGlobalStatus.pageAuth).toLowerCase() === 'none') {
       contract.value = nextContract;
@@ -1013,31 +1025,35 @@ async function loadContract(loadRelationPages = true) {
     }
     originalRelationRows.value = asDict(asDict(nextContract.dataContract).relationRows);
     await loadRecords(endpoint, token, nextContract, false);
-    if (loadRelationPages && generation === contractGeneration) await loadInitialRelationRows();
+    if (loadRelationPages && ownsLoad()) await loadInitialRelationRows();
   } catch (err) {
-    if (generation !== contractGeneration) return;
+    if (!ownsLoad()) return;
     error.value = normalizeError(err);
+    contractSession = null;
     contract.value = null;
     records.value = [];
     recordTotal.value = null;
   } finally {
-    if (generation === contractGeneration) loading.value = false;
+    if (pageActive && generation === contractGeneration) {
+      if (ownsLoad()) loading.value = false;
+      else await loadContract(loadRelationPages);
+    }
   }
 }
 
 async function loadSessionTimeZone(endpoint: string, token: string, retry = false) {
-  if (timeZoneRequest?.endpoint === endpoint && timeZoneRequest.token === token) return;
-  if (!retry && attemptedTimeZoneCredential === token) return;
   const request = { endpoint, token };
+  if (sameMobileIntentSession(timeZoneRequest, request)) return;
+  if (!retry && sameMobileIntentSession(attemptedTimeZoneSession, request)) return;
   timeZoneRequest = request;
-  attemptedTimeZoneCredential = token;
+  attemptedTimeZoneSession = request;
   loadingSessionTimeZone.value = true;
   try {
     const response = await requestIntent(endpoint, token, {
       intent: 'system.init', params: { with: [], with_preload: false, client_type: CLIENT_TYPE, delivery_profile: 'mobile_compact' },
     });
     const runtime = resolveRuntimeEndpoint();
-    if (timeZoneRequest !== request || runtime?.endpoint !== endpoint || runtime.token !== token) return;
+    if (timeZoneRequest !== request || !pageActive || !sameMobileIntentSession(request, runtime)) return;
     const timezone = readUserTimeZone(asDict(asDict(response.data).user).tz);
     if (timezone) {
       uni.setStorageSync('sc_mobile_user_timezone', timezone);
@@ -1060,13 +1076,12 @@ function retrySessionTimeZone() {
 
 async function loadRecords(endpoint: string, token: string, nextContract: Dict, append: boolean) {
   if (append && (dataLoading.value || nextOffset.value === null)) return;
+  const session = { endpoint, token };
+  if (!pageActive || !sameMobileIntentSession(session, resolveRuntimeEndpoint())) return;
   const generation = contractGeneration;
   const readGeneration = ++recordReadGeneration;
-  const isCurrent = () => {
-    const runtime = resolveRuntimeEndpoint();
-    return generation === contractGeneration && readGeneration === recordReadGeneration
-      && runtime?.endpoint === endpoint && runtime.token === token;
-  };
+  const isCurrent = () => pageActive && generation === contractGeneration && readGeneration === recordReadGeneration
+    && sameMobileIntentSession(session, resolveRuntimeEndpoint());
   const plan = resolvePrimaryRecordPlan(nextContract);
   dataError.value = '';
   if (!append) {
@@ -1096,7 +1111,8 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
     const runtimePolicy = asDict(nextContract.runtimeContract);
     const params = { ...recordPersistenceReadParams(plan.params, runtimePolicy), ...contractTraceParams(nextContract) };
     if (append && plan.pagination) params[plan.pagination.offsetParam] = offset;
-    const response = await requestIntent(endpoint, token, { intent: plan.intent, params });
+    const response = await requestIntentWithRetry(endpoint, token, { intent: plan.intent, params },
+      currentRuntimeRetryPolicy(), isCurrent);
     if (!isCurrent()) return;
     const current = contract.value || nextContract;
     const currentData = asDict(current.dataContract);
@@ -1137,6 +1153,9 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
     if (isCurrent()) dataError.value = normalizeError(err, '业务数据读取失败');
   } finally {
     if (isCurrent()) dataLoading.value = false;
+    else if (append && pageActive && generation === contractGeneration && readGeneration === recordReadGeneration) {
+      await loadContract();
+    }
   }
 }
 
@@ -1374,8 +1393,12 @@ async function confirmTimelineAttachmentDeletion(entry: AttachmentEntry) {
 }
 
 async function loadMoreRecords() {
+  if (!contract.value || loading.value) return;
   const runtime = resolveRuntimeEndpoint();
-  if (!runtime || !contract.value || loading.value) return;
+  if (!runtime) {
+    await loadContract();
+    return;
+  }
   await loadRecords(runtime.endpoint, runtime.token, contract.value, true);
 }
 
@@ -3669,7 +3692,10 @@ async function selectAction(action: ContractAction) {
   if (!pageActive || loading.value || dataLoading.value || runningActionId.value || relationPicker.value || selectionEditor.value || structuredInspector.value || action.disabled || !contract.value) return;
   commandFailure.value = '';
   const runtime = resolveRuntimeEndpoint();
-  if (!runtime) return;
+  if (!runtime) {
+    await loadContract();
+    return;
+  }
   const { endpoint, token } = runtime;
   if (action.actionKey === 'form.save' || action.intent === 'form.save' || action.semantics.executor === 'record.save') {
     await saveMobileRecord(action, endpoint, token);
@@ -4139,15 +4165,9 @@ function normalizeRefreshMode(value: unknown): string {
   return ['none', 'partial', 'full'].includes(mode) ? mode : 'partial';
 }
 
-function resolveRuntimeEndpoint(): { endpoint: string; token: string } | null {
-  const baseUrl = normalizeBaseUrl(readStorage('sc_mobile_base_url'));
-  const dbName = readStorage('sc_mobile_db');
-  const token = readStorage('sc_mobile_token');
-  if (!baseUrl || !dbName || !token) return null;
-  return {
-    endpoint: `${baseUrl}/api/v1/intent?db=${encodeURIComponent(dbName)}`,
-    token,
-  };
+function resolveRuntimeEndpoint() {
+  const session = readMobileIntentSession(readStorage);
+  return sameMobileIntentSession(contractSession, session) ? session : null;
 }
 
 function currentRecordId(): number {
