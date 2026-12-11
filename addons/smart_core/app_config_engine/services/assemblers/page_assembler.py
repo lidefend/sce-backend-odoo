@@ -4042,7 +4042,7 @@ class PageAssembler:
         columns = []
         read_fields = ["id", "display_name", "name"]
         order = "id desc"
-        search = {"filters": [], "group_by": [], "facets": {"enabled": True}}
+        search = {"filters": [], "group_by": [], "facets": {"enabled": False}}
         governance = {}
         source_trace = {}
         if relation and relation == model_name:
@@ -4111,7 +4111,7 @@ class PageAssembler:
             ).strip() or order
             parsed_search = view_contract.get("search") if isinstance(view_contract.get("search"), dict) else {}
             if parsed_search:
-                search = parsed_search
+                search = {**parsed_search, "facets": {"enabled": False}}
             governance = view_contract.get("governance") if isinstance(view_contract.get("governance"), dict) else {}
             source_trace = view_contract.get("source_trace") if isinstance(view_contract.get("source_trace"), dict) else {}
         except Exception:

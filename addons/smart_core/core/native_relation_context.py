@@ -150,7 +150,7 @@ def record_context(parent, record_id, raw, values=None):
     return resolved
 
 
-def resolve_candidate_context(env, source, target_model, params, context, in_scope):
+def candidate_source(env, source, target_model, params, context, in_scope):
     keys = {"model", "record_id", "view_id", "field", "locator"}
     if not isinstance(source, dict) or set(source) != keys:
         raise NativeRelationContextError("invalid relation context reference")
@@ -172,5 +172,26 @@ def resolve_candidate_context(env, source, target_model, params, context, in_sco
     if field is None or field.type not in RELATION_TYPES or field.comodel_name != target_model:
         raise NativeRelationContextError("relation context target mismatch")
     parent.check_field_access_rights("read", [field_name])
-    raw = occurrence_context(load_relation_view(parent, view_id), field_name, source["locator"])
-    return record_context(parent, record_id, raw)
+    nodes = [node for path, node in relation_fields(load_relation_view(parent, view_id))
+             if path == source["locator"] and node.get("name") == field_name]
+    if len(nodes) != 1:
+        raise NativeRelationContextError("missing native relation occurrence")
+    return parent, nodes[0]
+
+
+def resolve_candidate_context(env, source, target_model, params, context, in_scope):
+    parent, node = candidate_source(env, source, target_model, params, context, in_scope)
+    return record_context(parent, source["record_id"], node.get("context") or "{}")
+
+
+def resolve_candidate_domain(parent, field_name, node):
+    raw = node.get("domain")
+    if not raw:
+        raw = parent.fields_get([field_name], attributes=["domain"]).get(field_name, {}).get("domain")
+    if isinstance(raw, str):
+        raw = record_context(parent, parent.id if parent else 0, "{'domain': " + raw + "}")["domain"]
+    if raw is None or raw is False:
+        return []
+    if not isinstance(raw, list):
+        raise NativeRelationContextError("invalid native relation domain")
+    return raw

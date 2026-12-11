@@ -601,12 +601,13 @@ class ApiDataHandler(BaseIntentHandler):
         field_name = self._primary_group_by_field(group_by)
         if not field_name:
             return []
-        if field_name not in env_model._fields:
+        name = field_name.split(":", 1)[0]
+        if name not in env_model._fields:
             return []
         limit = max(1, min(int(limit or 20), 50))
         offset = max(0, int(offset or 0))
         try:
-            rows = env_model.read_group(domain or [], [field_name], [field_name], offset=offset, limit=limit, lazy=False)
+            rows = env_model.read_group(domain or [], ([field_name] if name == field_name else []), [field_name], offset=offset, limit=limit, lazy=False)
         except Exception:
             _logger.exception("read_group failed model=%s group_by=%s", env_model._name, field_name)
             return []
@@ -631,10 +632,11 @@ class ApiDataHandler(BaseIntentHandler):
         field_name = self._primary_group_by_field(group_by)
         if not field_name:
             return None
-        if field_name not in env_model._fields:
+        name = field_name.split(":", 1)[0]
+        if name not in env_model._fields:
             return None
         try:
-            rows = env_model.read_group(domain or [], [field_name], [field_name], lazy=False)
+            rows = env_model.read_group(domain or [], ([field_name] if name == field_name else []), [field_name], lazy=False)
         except Exception:
             _logger.exception("read_group total failed model=%s group_by=%s", env_model._name, field_name)
             return None
@@ -2107,8 +2109,30 @@ class ApiDataHandler(BaseIntentHandler):
             return group_sample_limit_error
         search_term = ""
 
+        relation_search = self._dig(p, "relation_search")
         relation_context = self._dig(p, "relation_context")
-        if relation_context is not None:
+        facets = []
+        if relation_search is not None:
+            from odoo.osv.expression import AND
+            from ..core.native_relation_context import NativeRelationContextError, NativeRelationDraftContextRequired
+            from ..core.native_relation_search import RelationSearchError, prepare_relation_search
+
+            if sudo or relation_context is not None or context_raw or domain_raw or group_by is not None:
+                return self._err(400, "RELATION_SEARCH_CONFLICT", "RELATION_SEARCH_CONFLICT")
+            try:
+                target, preset_domain, group, facets = prepare_relation_search(self, model, relation_search, p, ctx)
+            except NativeRelationDraftContextRequired:
+                return self._err(422, "关系候选需要新建父记录的草稿字段", "RELATION_DRAFT_CONTEXT_REQUIRED")
+            except (AccessError, NativeRelationContextError):
+                return self._err(403, "RELATION_SEARCH_SOURCE_DENIED", "RELATION_SEARCH_SOURCE_DENIED")
+            except RelationSearchError as exc:
+                reason = str(exc)
+                return self._err(409 if reason == "RELATION_SEARCH_CHANGED" else 422, reason, reason)
+            ctx = dict(target.env.context)
+            domain = AND([preset_domain, domain])
+            group_by = group
+            order = ""
+        elif relation_context is not None:
             from ..core.native_relation_context import (
                 NativeRelationContextError, NativeRelationDraftContextRequired, resolve_candidate_context,
             )
@@ -2302,6 +2326,14 @@ class ApiDataHandler(BaseIntentHandler):
                 "has_group_page_offsets": bool(group_page_offsets),
             },
         }
+        if relation_search is not None:
+            from ..core.native_relation_search import facet_results
+
+            data["relation_facets"] = facet_results(env_model, facets, domain)
+            # Group paging is requested by window and group key. The ORM domains
+            # used for samples can contain nonpublic scope and policy operands.
+            for group in group_summary + grouped_rows:
+                group.pop("domain", None)
         if group_total is not None and isinstance(data.get("group_paging"), dict):
             data["group_paging"]["group_total"] = int(group_total)
         if need_total:
