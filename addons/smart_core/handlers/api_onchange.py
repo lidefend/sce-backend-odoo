@@ -608,10 +608,14 @@ class ApiOnchangeHandler(BaseIntentHandler):
                     authority = self._read_onchange_authorization(env_model, params, view_id)
                     form, source, write_fields = authority
                     _, editable = project_onchange_widget_status(form, source, (), values, write_fields)
-                    baseline = (form.get("dataContract") or {}).get("mainData") or {}
-                    native_input = {name: baseline[name] for name in (values.keys() & baseline.keys()) - editable}
-                    native_input.update({name: value for name, value in values.items() if name in editable})
+                    native_input = {name: value for name, value in values.items() if name in editable}
                     applied_fields = [name for name in changed_fields if name in editable]
+                    if not record_id and applied_fields:
+                        # An existing native onchange initializes its untouched
+                        # fields from its origin. An unsaved record has no
+                        # origin, and a non-first call does not fetch defaults.
+                        untouched = fields_spec.keys() - native_input.keys()
+                        native_input.update(env_model.default_get(sorted(untouched)))
             if child_request:
                 if "child_initialization" in params and "child_onchange" in params:
                     raise NativeOnchangeSpecError("ambiguous child operation")

@@ -220,6 +220,7 @@ Generated from repository source files. This report is informational during the 
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 938 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 932 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
+| 924 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
@@ -232,7 +233,6 @@ Generated from repository source files. This report is informational during the 
 | 897 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 892 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
-| 879 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 879 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 878 | Python source | `scripts/release/test_production_release_contract.py` |
