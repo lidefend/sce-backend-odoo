@@ -12,6 +12,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from scripts.ci.contract_mechanism_impact import (
+    assert_product_fact_closure_selectors,
+    product_fact_closure_scope,
+)
 from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
 
 
@@ -39,6 +43,27 @@ def build_plan(*, base: str, head: str, channel: str, root: Path = ROOT) -> dict
         raise ValueError("planned head differs from checked-out HEAD")
     baseline = load_baseline()
     target_list = baseline_targets(channel)
+    product_closure = None
+    if base and channel == "backend":
+        changed = subprocess.run(
+            ["git", "-C", str(root), "diff", "--name-only", "--no-renames", "-z", f"{base}...{head}", "--"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.split("\0")
+        product_closure = product_fact_closure_scope(changed, root=root, base=base, head=head)
+
+    if product_closure:
+        assert_product_fact_closure_selectors(product_closure, product_closure["selectors"])
+        # The product backend impact suite owns the installation and reconciliation
+        # proofs. This plan owns the offline baseline for that same candidate.
+        target_list = [
+            target for target in target_list
+            if baseline["target_contracts"][target]["kind"] != "runtime"
+        ]
+        if not target_list or any(target.endswith(".orm") for target in target_list):
+            raise ValueError("invalid owned-logic target selection for product fact closure")
+
     semantic = {
         "schema_version": "owned-logic-validation-plan/v1",
         "baseline_id": baseline["id"],
@@ -47,6 +72,8 @@ def build_plan(*, base: str, head: str, channel: str, root: Path = ROOT) -> dict
         "channel": channel,
         "targets": target_list,
     }
+    if product_closure:
+        semantic["product_fact_closure"] = product_closure
     encoded = json.dumps(semantic, sort_keys=True, separators=(",", ":")).encode()
     semantic["plan_sha256"] = hashlib.sha256(encoded).hexdigest()
     return semantic

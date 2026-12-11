@@ -12,6 +12,7 @@ from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
 from ..core.http_result_policy import result_http_status
+from ..core.record_write_version import TOKEN_FIELD
 from ..handlers.api_data import ApiDataHandler
 
 MUTATION_TEST_TAG = "api_data_mutation_failure_atomicity"
@@ -56,9 +57,15 @@ class TestApiDataMutationFailureAtomicityOrm(TransactionCase):
         return self.env.cr.fetchone()[0]
 
     def _write(self, partner_id, values):
-        return self.handler._op_write(
-            "res.partner", {"ids": [partner_id], "vals": values}, {}, False
+        read, _meta = self.handler._op_read(
+            "res.partner", {"ids": [partner_id], "fields": ["name", TOKEN_FIELD]}, {}, False
         )
+        return self.handler._op_write("res.partner", {
+            "ids": [partner_id],
+            "vals": values,
+            "if_match": read["records"][0][TOKEN_FIELD],
+            "return_fields": ["name"],
+        }, {}, False)
 
     def _create(self, values):
         return self.handler._op_create("res.partner", {"vals": values}, {}, False)

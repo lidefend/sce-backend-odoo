@@ -86,7 +86,7 @@
       "assertion": "Baseline targets, recipes, responsibilities and plan identity remain closed."
     },
     "verify.p0_contract_producer.p0a.descriptor_conformance": {
-      "kind": "contract",
+      "kind": "runtime",
       "assertion": "Production Contract V2 descriptors match installed facts and runtime decoding."
     },
     "verify.scene.provider.registry.guard": {
