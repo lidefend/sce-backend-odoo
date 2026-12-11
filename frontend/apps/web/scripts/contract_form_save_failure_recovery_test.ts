@@ -15,7 +15,7 @@ import type { BusinessFieldError } from '../src/app/businessValidationError';
 // draft, must not report success, must not refresh the draft away, and must
 // stay retryable without duplicating the write.
 
-type WriteCall = { model: string; ids: number[]; vals: Record<string, unknown> };
+type WriteCall = { model: string; ids: number[]; vals: Record<string, unknown>; ifMatch?: string };
 type CreateCall = { model: string; vals: Record<string, unknown> };
 type Feedback = { kind: string; message: string };
 
@@ -32,6 +32,7 @@ type Harness = {
     writes: WriteCall[];
     creates: CreateCall[];
     reloads: number;
+    relationCreatePrechecks: number;
     created: number[];
     clearedIntakes: Array<{ key: string; policyVersion: number; scope: string; draftToken: string } | null>;
     redirects: unknown[];
@@ -50,9 +51,10 @@ function buildHarness(options: {
   originalValues: Record<string, unknown>;
   dirty: string[];
   uploadFails?: boolean;
+  versionToken?: string;
 }): Harness {
   const calls: Harness['calls'] = {
-    writes: [], creates: [], reloads: 0, created: [], clearedIntakes: [], redirects: [],
+    writes: [], creates: [], reloads: 0, relationCreatePrechecks: 0, created: [], clearedIntakes: [], redirects: [],
     completedActivities: [], completionRedirectCounts: [],
   };
 
@@ -119,10 +121,13 @@ function buildHarness(options: {
     originalValues,
     recordId: ref(options.recordId),
     route: { fullPath: '/action/1', path: '/action/1', query: {} },
-    recordVersionPolicy: () => false,
-    recordVersionToken: ref(''),
+    recordVersionPolicy: () => options.versionToken === undefined ? null : { tokenField: 'write_date' },
+    recordVersionToken: ref(options.versionToken ?? ''),
     reload: async () => { calls.reloads += 1; },
-    resolvePendingInlineRelationCreates: async () => [] as string[],
+    resolvePendingInlineRelationCreates: async () => {
+      calls.relationCreatePrechecks += 1;
+      return [] as string[];
+    },
     resolvePendingMany2manyTagCreates: async () => [] as string[],
     router,
     sanitizeUiErrorMessage,
@@ -304,3 +309,20 @@ console.log('[contract-form-save-failure-recovery] create submit handoff defers 
   assert.equal(harness.calls.reloads, 0, 'never reload the empty new route');
 }
 console.log('[contract-form-save-failure-recovery] post-create upload failure opens generated record PASS count=1');
+
+{
+  const draft = { recordId: 7, formData: { title: 'New title' }, originalValues: { title: 'Old title' }, dirty: ['title'] };
+  const missing = buildHarness({ ...draft, versionToken: '' });
+  assert.equal(await missing.actions.saveRecord(), false);
+  assert.equal(missing.calls.writes.length, 0);
+  assert.equal(missing.calls.reloads, 0);
+  assert.equal(missing.calls.relationCreatePrechecks, 0);
+  assert.deepEqual([...missing.refs.dirtyFieldSet], ['title']);
+  assert.match(missing.refs.submissionFeedback.value?.message ?? '', /记录版本/);
+
+  const versioned = buildHarness({ ...draft, versionToken: 'scoped-read-version' });
+  assert.equal(await versioned.actions.saveRecord(), true);
+  assert.equal(versioned.calls.writes.length, 1);
+  assert.equal(versioned.calls.writes[0].ifMatch, 'scoped-read-version');
+}
+console.log('[contract-form-save-failure-recovery] declared record version PASS count=2');

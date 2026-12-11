@@ -1394,9 +1394,14 @@ function recordVersionPolicy() {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const policy = raw as Record<string, unknown>;
   if (policy.enabled !== true) return null;
-  const tokenField = String(policy.token_field || '').trim();
-  const requestParam = String(policy.request_param || '').trim();
-  if (!tokenField || requestParam !== 'if_match') return null;
+  const tokenField = typeof policy.token_field === 'string' ? policy.token_field.trim() : '';
+  if (!tokenField || policy.request_param !== 'if_match') {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: `runtimeContract.recordVersionPolicy.${tokenField ? 'request_param' : 'token_field'}`,
+      requiredDeclarationLayer: 'P0:smart_core:page_assembler',
+    }, '记录版本策略不完整，表单无法安全保存。');
+  }
   return { tokenField };
 }
 const isConfigurationPreview = computed(() => Boolean(route.query.preview_token));
@@ -2193,7 +2198,7 @@ const {
   recordIdDisplay, recordMissing, recordVersionPolicy,
   recordVersionToken, relationKeywords, relationOptions,
   renderErrorDefect, renderErrorMessage, renderProfile: requestedRenderProfile, requestedSourceMode,
-  requestedSurface, resolveContractV2MainData, resolveCreateDefaultsFromState,
+  requestedSurface, resolveCreateDefaultsFromState,
   resolveNavigationUrlFromOrigin,
   restoreIntakeAutosave, retainedRouteIdentity, rights,
   route, router, session,

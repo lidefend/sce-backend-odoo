@@ -17,6 +17,7 @@ import {
   consumerComponentTrace,
   consumerErrorDefect,
   consumerDefectFromError,
+  isContractGapError,
 } from '../../app/contract/contractGap';
 import { resolveStandardFormComposition } from '../../app/presentation/standardFormComposition';
 import type { StandardPageTypeDecision } from '../../app/presentation/standardPageType';
@@ -446,6 +447,21 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     validationErrors.value = [];
     validationFieldErrors.value = {};
     formConflict.value = false;
+    let ifMatch: string | undefined;
+    try {
+      if (operation.recordId && recordVersionPolicy()) {
+        const token = recordVersionToken.value;
+        if (typeof token !== 'string' || !token.trim()) {
+          submissionFeedback.value = { kind: 'error', message: '缺少记录版本，请重新加载表单后再保存。' };
+          return false;
+        }
+        ifMatch = token;
+      }
+    } catch (error) {
+      if (!isContractGapError(error)) throw error;
+      submissionFeedback.value = { kind: 'error', message: error.message };
+      return false;
+    }
     // The draft as it stands before the official engine looks at it. If it
     // changes while the engine is deciding, the value about to be written was
     // never validated: keep the draft, stop this save, and let the user save
@@ -519,13 +535,18 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
         return true;
       }
       if (operation.recordId) {
+        const currentVersionPolicy = recordVersionPolicy();
+        if ((currentVersionPolicy ? recordVersionToken.value : undefined) !== ifMatch) {
+          submissionFeedback.value = { kind: 'warn', message: '表单记录版本已变化，请核对后重新保存。' };
+          return false;
+        }
         // The write targets the record this operation started for, never
         // whatever the page happens to show by the time the request is built.
         await writeContractFormRecord({
           model: operation.model,
           ids: [operation.recordId],
           vals: values,
-          ifMatch: recordVersionPolicy() ? recordVersionToken.value : undefined,
+          ifMatch,
         });
         // The write has already been sent. A response for a surface the user
         // has left is dropped as-is: it is not a rollback, it is not retried,

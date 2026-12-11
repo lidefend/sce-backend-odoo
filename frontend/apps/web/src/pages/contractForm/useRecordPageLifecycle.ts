@@ -2,10 +2,10 @@
 import { computed, nextTick, ref } from 'vue';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
 import type { FormRecordHydrationTarget } from './recordHydration';
-import { readonlyMainDataCoversFields } from './readonlyMainDataCoverage';
 import { contractLoadProfileOptions } from './contractRenderProfile';
 import {
   consumerDefectFromError,
+  contractGapError,
   type ContractConsumerDefectRef,
 } from '../../app/contract/contractGap';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
@@ -84,7 +84,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     runOnchangeRoundtrip,
     requestedSourceMode,
     requestedSurface,
-    resolveContractV2MainData,
     resolveCreateDefaultsFromState,
     resolveNavigationUrlFromOrigin,
     restoreIntakeAutosave,
@@ -299,18 +298,19 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
   }
 
   async function loadRecord(isCurrent = () => true) {
+    if (!isCurrent()) return;
     const versionPolicy = recordVersionPolicy();
-    const fieldNames = formDataFieldNames();
-    if (!fieldNames.includes('display_name')) fieldNames.push('display_name');
-    if (versionPolicy?.tokenField && !fieldNames.includes(versionPolicy.tokenField)) {
-      fieldNames.push(versionPolicy.tokenField);
-    }
+    const fieldNames = [...new Set([
+      ...formDataFieldNames(), 'display_name', ...(versionPolicy ? [versionPolicy.tokenField] : []),
+    ])];
+    const currentRecordId = recordId.value;
+    const fields = formFields();
     recordVersionToken.value = '';
     closeNativeChatterComposer();
     clearNativeChatterForRecordLoad();
     nativeChatterAutoLoadKey.value = '';
     clearNativeAttachmentError();
-    if (!recordId.value) {
+    if (!currentRecordId) {
       clearPendingNativeAttachments();
     }
     Object.keys(formData).forEach((key) => {
@@ -340,7 +340,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       upsertRelationOption,
       initOne2manyRows,
     };
-    if (shouldHydrateCreateDefaults(recordId.value, renderProfile.value)) {
+    if (shouldHydrateCreateDefaults(currentRecordId, renderProfile.value)) {
       const baseDefaults = resolveCreateDefaultsFromState({
         routeQuery: route.query as Record<string, unknown>,
         v2ContractStore: v2ContractStore.value,
@@ -351,7 +351,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         fieldNames,
         baseDefaults,
         fieldTypes: Object.fromEntries(fieldNames.map((name) => {
-          const field = formFields()[name];
+          const field = fields[name];
           return [name, String(field?.type || field?.ttype || '')];
         })),
         fetchDefaults: defaultContractFormRecord,
@@ -359,7 +359,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       if (!isCurrent()) return;
       const presentFields = new Set<string>();
       fieldNames.forEach((name) => {
-        const descriptor = formFields()[name];
+        const descriptor = fields[name];
         if (Object.prototype.hasOwnProperty.call(defaults, name)) presentFields.add(name);
         applyIncomingFormFieldValue({
           fieldName: name,
@@ -394,49 +394,49 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       await restoreIntakeAutosave();
       return;
     }
-    const storeMainData = resolveContractV2MainData(v2ContractStore.value);
-    const contractMainData = storeMainData;
-    const canUseReadonlyMainData = readonlyMainDataCoversFields({
-      renderProfile: renderProfile.value,
-      fieldNames,
-      mainData: contractMainData,
+    // Persisted values come from the record read, which enforces business scope.
+    const read = await readContractFormRecord({
+      model: model.value,
+      ids: [currentRecordId],
+      fields: [...new Set(['id', ...fieldNames])],
+      context: resolveContractFormReadContext(v2ContractStore.value),
     });
-    let row: Record<string, unknown> | undefined;
-    if (canUseReadonlyMainData) {
-      row = contractMainData;
-    } else {
-      const read = await readContractFormRecord({
-        model: model.value,
-        ids: [recordId.value],
-        fields: fieldNames.length ? fieldNames : '*',
-        context: resolveContractFormReadContext(v2ContractStore.value),
-      });
-      if (!isCurrent()) return;
-      row = read.records?.[0];
+    if (!isCurrent()) return;
+    const records = read.records ?? [];
+    const row = records[0];
+    if (records.length && (records.length !== 1 || row?.id !== currentRecordId)) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        failureClass: 'contract_mismatch',
+        missing: 'api.data.read.records[].id',
+        requiredDeclarationLayer: 'P0:smart_core:api.data',
+      }, '记录读取结果与当前表单的记录标识不一致。');
     }
     if (!row) {
       recordMissing.value = true;
       return;
     }
     recordMissing.value = false;
-    if (versionPolicy?.tokenField) {
-      recordVersionToken.value = String(
-        (row as Record<string, unknown>)[versionPolicy.tokenField] || '',
-      ).trim();
+    if (versionPolicy) {
+      const token = row[versionPolicy.tokenField];
+      if (typeof token !== 'string' || !token.trim()) {
+        throw contractGapError({
+          kind: 'contract_defect',
+          missing: `api.data.read.records[].${versionPolicy.tokenField}`,
+          requiredDeclarationLayer: 'P0:smart_core:api.data',
+        }, '读取结果缺少记录版本，请重新加载表单。');
+      }
+      recordVersionToken.value = token;
     }
     const presentFields = new Set<string>();
     fieldNames.forEach((name) => {
-      if (name === versionPolicy?.tokenField && !formFields()[name]) return;
-      const rowHasField = Object.prototype.hasOwnProperty.call(row, name);
-      const contractHasField = Object.prototype.hasOwnProperty.call(contractMainData, name);
-      if (rowHasField || contractHasField) presentFields.add(name);
-      const incoming = rowHasField
-        ? (row as Record<string, unknown>)[name]
-        : (contractMainData[name] ?? '');
+      if (name === versionPolicy?.tokenField && !fields[name]) return;
+      if (!Object.prototype.hasOwnProperty.call(row, name)) return;
+      presentFields.add(name);
       applyIncomingFormFieldValue({
         fieldName: name,
-        descriptor: formFields()[name],
-        incoming,
+        descriptor: fields[name],
+        incoming: row[name],
         target: hydrationTarget,
       });
     });

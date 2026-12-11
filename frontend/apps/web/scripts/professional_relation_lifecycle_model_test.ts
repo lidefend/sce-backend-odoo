@@ -401,7 +401,8 @@ console.log(`[professional_relation_lifecycle_model_test] PASS shared-record-lif
     clearOne2manyRows: noOp, onchangeModifiersPatch: ref({}), onchangeWarnings: ref([]), onchangeLinePatches: ref([]),
     changedFieldSet: new Set(), dirtyFieldSet: new Set(), resetPendingInlineRelationCreates: noOp,
     getOnchangeTimer: () => null, renderProfile: ref('readonly'), v2ContractStore: ref(null),
-    resolveContractV2MainData: () => ({line_ids: [7], display_name: 'Existing'}),
+    model: ref('x.document'),
+    readContractFormRecord: async () => ({ records: [{ id: 42, line_ids: [7], display_name: 'Existing' }] }),
     recordMissing: ref(false), originalValues: ref({}), nativeLayoutVisibilityRevision: ref(0),
     applyIncomingFormFieldValue: ({fieldName, incoming}: {fieldName: string; incoming: unknown}) => {
       formData[fieldName] = incoming;

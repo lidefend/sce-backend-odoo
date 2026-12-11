@@ -2319,6 +2319,11 @@ RULES = (
         "verify.frontend.contract_basis.unit",
     )),
     Rule((
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+        "frontend/apps/web/scripts/record_form_hydration_test.ts",
+    ), ("verify.frontend.record_form_hydration.unit",)),
+    Rule((
         "addons/smart_construction_core/services/contract_governance_overrides.py",
         "addons/smart_construction_core/tests/test_project_intake_contract_governance.py",
     ), (
