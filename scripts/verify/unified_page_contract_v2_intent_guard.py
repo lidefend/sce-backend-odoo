@@ -106,7 +106,7 @@ def main() -> int:
     for token in ("contractTraceParams", "contractTraceContext", "...contractTraceParams(nextContract)", "...contractTraceParams(contract.value)", "...contractTraceContext(contract.value)", "out.trace_id = traceId", "out.request_id = requestId", "out.contract_etag = meta.etag", "out.snapshot_id = meta.snapshotId || meta.snapshot_id"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must propagate v2 trace context token: {token}")
-    for token in ("intentError", "errorDiagnosticLabel", "appendErrorDiagnostic", "bodyError.reason_code || bodyError.reasonCode || bodyError.code", "bodyError.trace_id || bodyError.traceId || asDict(body.meta).trace_id", "normalizeError(err, '业务数据读取失败')", "normalizeError(err, '子表加载失败')", "normalizeError(err, '动作执行失败').slice(0, 48)"):
+    for token in ("intentError", "errorDiagnosticLabel", "appendErrorDiagnostic", "bodyError.reason_code || bodyError.reasonCode || bodyError.code", "bodyError.trace_id || bodyError.traceId || asDict(body.meta).trace_id", "normalizeError(err, '业务数据读取失败')", "normalizeError(err, '子表加载失败')", "(feedback?.message || normalizeError(err, '动作执行失败')).slice(0, 48)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must surface v2 diagnostic errors token: {token}")
     for token in ("tableRowsPatch", "relationRowsPatch", "treeDataPatch", "ganttDataPatch", "dictDataPatch", "paginationPatch", "hasDataContractPatch", "dataContract: nextData"):
@@ -115,13 +115,15 @@ def main() -> int:
     for token in ("mergeRowsByDataKey", "extractPatchRows", "isReplaceDataPatch", "syncRecordsFromDataPatch(nextData)", "patch.updateType === 'full'", "rowOperation === 'replace'", "mergeRowsById(asList(baseRowsByKey[key])"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must preserve v2 row patch merge semantics token: {token}")
-    for token in ("key === 'line_patches'", "applyLinePatches", "applyLinePatchRows", "linePatch.dataKey || linePatch.data_key || linePatch.field", "row_state || linePatch.state", "command_hint || linePatch.command", "baseRows.filter((row) => !matches(row))"):
+    # Runtime row identity and patch precedence are exercised by
+    # verify.frontend.mobile_relation_row_patch.unit. Check the page wiring here.
+    for token in ("from './relationRowPatch'", "line_patches: lineReceipts", "applyRelationRowReceipts(", "lineReceipts, relationBlocks.value"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must apply v2 relation line_patches token: {token}")
-    for token in ("removeRelationRow", "confirmRelationRowRemove", "relation-block__remove", "row_state: 'delete'", "command_hint: ['unlink']", "pushWarningMessages([`${block.label} 行已标记移除，保存后生效`])", "currentRelationRows", "params.relationRows = currentRelationRows()", "params.relation_rows = currentRelationRows()", "relationRowKey"):
+    for token in ("removeRelationRow", "confirmRelationRowRemove", "relation-block__remove", "block.editPolicy.remove && row.addressable", "captureRelationDraft(block, 'remove', row)", "!await confirmRelationRowRemove(block) || !ownsDraft()", "replaceRelationDraftRows(block.dataKey, relationRowsAt", "params.relationRows = currentRelationRows()", "params.relation_rows = currentRelationRows()"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must provide bounded v2 relation row removal token: {token}")
-    for token in ("RelationEditorState", "relationEditor", "relationEditorFields", "relation-block__add", "relation-block__edit", "openCreateRelationRow", "editRelationRow", "saveRelationEditor", "relationEditorInitialValues", "handleRelationEditorInput", "row_state: mode === 'create' ? 'create' : 'update'", "command_hint: [mode === 'create' ? 'create' : 'update']", "patch: { ...relationEditor.value.values }", "pushWarningMessages([`${block.label} 行已${mode === 'create' ? '新增' : '更新'}，保存后生效`])"):
+    for token in ("RelationEditorState", "relationEditor", "relationEditorFields", "relation-block__add", "relation-block__edit", "openCreateRelationRow", "editRelationRow", "saveRelationEditor", "handleRelationEditorInput", "block.editPolicy.create", "block.editPolicy.edit && row.addressable", "captureRelationDraft(block, mode", "if (!block || !ownsDraft?.())", "projectedRelationValues(values, block.editFields)", "replaceRelationDraftRows(block.dataKey, row"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must provide bounded v2 relation row add/edit token: {token}")
     # The mobile primary source's inline and pagination behavior is covered by
@@ -157,7 +159,7 @@ def main() -> int:
     for token in ("refreshMode", "normalizeRefreshMode", "applyActionRefreshMode", "mode === 'none'", "mode === 'full'", "loadRecords(endpoint, token, contract.value, false)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must honor v2 action refreshMode token: {token}")
-    for token in ("targetIds", "dependencyTargets", "collectActionDependencyTargets", "action.dependencyGraph", "actionRefreshTargets", "needsFullContractRefresh", "target.startsWith('relationrows.')", "applyActionRefreshMode(action.refreshMode, runtime.endpoint, runtime.token, action)", "applyActionRefreshMode(action.refreshMode, endpoint, token, action)"):
+    for token in ("targetIds", "dependencyTargets", "collectActionDependencyTargets", "action.dependencyGraph", "actionRefreshTargets", "needsFullContractRefresh", "target.startsWith('relationrows.')", "applyActionRefreshMode(action.refreshMode, endpoint, token, action)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must honor v2 action target dependencies token: {token}")
     for token in ("targetScope", "normalizeActionTargetScope", "row.targetScope || row.target_scope", "targetScope === 'runtime' || targetScope === 'contract'", "targetScope === 'dataSource' || targetScope === 'data_source'", "await loadContract()", "await loadRecords(endpoint, token, contract.value, false)", "scope === 'datasource'"):
@@ -193,33 +195,40 @@ def main() -> int:
     for token in ("isExecutableCommandAction", "hasContractTarget", "action.intent === 'execute_button'", "action.intent === 'api.data'", "action.intent === 'ui.contract'", "Boolean(asText(action.button.name || action.actionKey))", "target.scene_key || target.sceneKey"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must filter executable v2 command actions token: {token}")
-    for token in ("STANDARD_FORM_ACTIONS", "'form.save', 'form.validate', 'record.delete'", "isStandardFormAction", "executeStandardFormAction", "standardFormActionParams", "currentRecordValues", "confirmDestructiveAction", "intent: action.intent", "params.values = currentRecordValues()", "params.record_id = resId", "action.intent === 'record.delete'"):
+    for token in ("STANDARD_FORM_ACTIONS", "'form.save', 'form.validate', 'record.delete'", "isStandardFormAction", "standardFormActionParams", "currentRecordValues", "await prepareCommand(action, ownsCommand)", "await requestCommandDialog(", "intent: action.intent", "params.values = currentRecordValues()", "params.record_id = resId", "action.intent === 'record.delete'"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must dispatch standard v2 form commands token: {token}")
     for token in ("tracePolicy", "onchangeRequestId", "action.tracePolicy.required === true", "`mobile.${action.actionId}.${Date.now()}`", "action_id: action.actionId", "source_widget_id: action.sourceWidgetId", "trigger_type: action.triggerType", "request_id: requestId"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must honor v2 onchange tracePolicy token: {token}")
-    for token in ("applyOnchangeModifiersPatch", "data.modifiers_patch || data.modifiersPatch", "Object.entries(asDict(raw))", "widgetId: `field.${fieldCode}`", "status.readonly = Boolean(row.readonly)", "status.required = Boolean(row.required)", "status.visible = !row.invisible", "applyUnifiedPagePatchV2({ statusPatch: { widgetStatus: rows } })"):
+    for token in ("applyOnchangeModifiersPatch(asDict(response.data).modifiers_patch, domainsOnly)", "Object.entries(asDict(raw))", "widgetId: `field.${fieldCode}`", "status.readonly = Boolean(row.readonly)", "status.required = Boolean(row.required)", "status.visible = !row.invisible", "applyUnifiedPagePatchV2({ statusPatch: { widgetStatus: rows } })"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must fallback onchange modifiers_patch token: {token}")
-    for token in ("applyOnchangeLinePatches", "data.line_patches || data.linePatches", "asList(raw).map((item) => asDict(item))", "applyUnifiedPagePatchV2({ dataPatch: { relationRows: { line_patches: rows } } })"):
+    for token in ("resolveOnchangePagePatch(response)", "if (!ownsDraft()) return;\n    applyOnchangeDataPatch(response);", "applyUnifiedPagePatchV2(patch)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must fallback onchange line_patches token: {token}")
-    for token in ("applyResponseUnifiedPagePatch", "response.unified_page_patch_v2", "data.unified_page_patch_v2 || data.unifiedPagePatchV2", "applyUnifiedPagePatchV2(patch)", "appliedPatch && normalizeRefreshMode(action.refreshMode) === 'none'"):
+    for token in ("applyResponseUnifiedPagePatch(response)", "readUnifiedPagePatch(response)", "applyUnifiedPagePatchV2(patch)", "await applyActionEffect(asDict(asDict(response.data).effect)", "if (mode === 'none') return;"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must consume v2 action response patch token: {token}")
-    for token in ("showActionResponseFeedback", "firstResponseWarning", "response.warnings", "data.warnings", "effect.message || result.message || data.message", "type === 'toast'", "uni.showToast({ title: message.slice(0, 48)"):
+    for token in ("showActionResponseFeedback", "firstResponseWarning", "response.warnings", "data.warnings", "effect.message || result.message || data.message", "uni.showToast({ title: message.slice(0, 48)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must expose v2 action feedback token: {token}")
     for token in ("warningMessages", "warningTimer", "warning-stack", "collectResponseWarnings", "pushWarningMessages", "clearWarningMessages", "warningMessages.value = next", "setTimeout(() => {", "warningMessages.value = []", "slice(0, 4)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must keep durable v2 warning feedback token: {token}")
-    for token in ("parseMaybeJsonRecord", "actionTargetModel", "actionExecutionContext", "target.target_model", "target.view_mode", "context,"):
+    for token in ("parseMaybeJsonRecord", "actionTargetModel", "actionExecutionContext", "target.target_model", "target.view_mode", "...actionExecutionContext(action)", "...contractTraceContext(snapshot)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must preserve v2 action target/button metadata token: {token}")
 
     assembler = _load(ASSEMBLER_PATH, "odoo.addons.smart_core.core.upc_v2_intent_guard_assembler")
     client = _load(CLIENT_PATH, "odoo.addons.smart_core.core.upc_v2_intent_guard_client")
+    relation_receipt = {
+        "field": "line_ids", "row_key": "row-12", "row_id": 12,
+        "row_state": "remove", "command_hint": [2, 3], "patch": {},
+    }
+    produced_patch = assembler.assemble_unified_page_patch_v2({"line_patches": [relation_receipt]})
+    if produced_patch.get("dataPatch", {}).get("relationRows") != {"line_patches": [relation_receipt]}:
+        _fail(errors, "v2 onchange patches must retain the relation field, row identities and state")
     sample = {
         "title": "契约运行",
         "model": "construction.contract",

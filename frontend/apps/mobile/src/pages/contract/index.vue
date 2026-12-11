@@ -187,7 +187,7 @@
             <view class="relation-block__head-actions">
               <text class="relation-block__count">{{ block.rowCount }} 行</text>
               <button
-                v-if="!isPageReadonly"
+                v-if="block.editPolicy.create"
                 class="relation-block__add"
                 @click="openCreateRelationRow(block)"
               >
@@ -198,14 +198,14 @@
           <view v-for="row in block.rows" :key="row.key" class="relation-block__row">
             <text class="relation-block__summary">{{ row.summary }}</text>
             <button
-              v-if="!isPageReadonly"
+              v-if="block.editPolicy.edit && row.addressable"
               class="relation-block__edit"
               @click="editRelationRow(block, row)"
             >
               编辑
             </button>
             <button
-              v-if="!isPageReadonly"
+              v-if="block.editPolicy.remove && row.addressable"
               class="relation-block__remove"
               @click="removeRelationRow(block, row)"
             >
@@ -307,6 +307,11 @@ import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
 import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor, type NativeCommand } from './commandAuthority';
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from './followupDataSource';
+import {
+  applyRelationRowReceipts, isRelationValueField, projectedRelationValues, readUnifiedPagePatch, relationRowIdentity,
+  relationRowsAt, resolveOnchangePagePatch, resolveRelationEditPolicy, uniqueRelationRow,
+  type RelationRowIdentity, type RelationRowProjection,
+} from './relationRowPatch';
 
 type Dict = Record<string, unknown>;
 
@@ -320,6 +325,7 @@ interface ContractWidget {
   dictKey: string;
   summaryFields: string[];
   editFields: string[];
+  subview: Dict;
   blockType: string;
   valueType: string;
   optionDomain: unknown;
@@ -357,23 +363,21 @@ interface RecordRow {
   value: string;
 }
 
-interface RelationBlock {
+interface RelationBlock extends RelationRowProjection {
   widgetId: string;
-  fieldCode: string;
-  dataKey: string;
   label: string;
   rowCount: number;
   total: number;
   moreCount: number;
   canLoadMore: boolean;
   editFields: string[];
+  editPolicy: ReturnType<typeof resolveRelationEditPolicy>;
   rows: RelationDisplayRow[];
 }
 
 interface RelationDisplayRow {
   key: string;
-  rowId: string;
-  rowKey: string;
+  addressable: boolean;
   summary: string;
   raw: Dict;
 }
@@ -383,6 +387,7 @@ interface RelationEditorState {
   mode: 'create' | 'edit';
   block: RelationBlock | null;
   row: RelationDisplayRow | null;
+  ownsDraft: (() => boolean) | null;
   values: Dict;
 }
 
@@ -409,6 +414,8 @@ const nextOffset = ref<number | null>(null);
 let contractGeneration = 0;
 let recordReadGeneration = 0;
 let commandGeneration = 0;
+let onchangeGeneration = 0;
+let draftRowSequence = 0;
 let pageActive = false;
 const activeRecordDataKey = ref('');
 const runningActionId = ref('');
@@ -423,6 +430,7 @@ const relationEditor = ref<RelationEditorState>({
   mode: 'create',
   block: null,
   row: null,
+  ownsDraft: null,
   values: {},
 });
 let fieldActionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -475,12 +483,7 @@ const recordRows = computed<RecordRow[]>(() => {
   }));
 });
 const relationBlocks = computed<RelationBlock[]>(() => collectRelationBlocks(widgets.value, dataContract.value));
-const relationEditorFields = computed(() => {
-  const block = relationEditor.value.block;
-  if (!block) return [];
-  const fields = block.editFields.length ? block.editFields : Object.keys(relationEditor.value.values);
-  return fields.filter((field) => field && !field.startsWith('__') && !['id', 'row_key', 'key', 'virtual_id'].includes(field));
-});
+const relationEditorFields = computed(() => relationEditor.value.block?.editFields ?? []);
 const recordCountLabel = computed(() => {
   if (recordTotal.value !== null) return `${recordTotal.value} 条`;
   return `${records.value.length} 条`;
@@ -643,6 +646,8 @@ function delay(ms: number): Promise<void> {
 
 async function loadContract() {
   invalidateCommand();
+  clearScheduledFieldAction();
+  closeRelationEditor();
   const baseUrl = normalizeBaseUrl(readStorage('sc_mobile_base_url'));
   const dbName = readStorage('sc_mobile_db');
   const token = readStorage('sc_mobile_token');
@@ -919,6 +924,7 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
         const widgetSelectorState = resolveSelectorStatus(selectorStatus, [widgetId, fieldCode, `${containerId}.${fieldCode}`, `${containerId}.${widgetId}`]);
         const widgetState = { ...widgetSelectorState, ...asDict(widgetStatus[widgetId]) };
         const config = asDict(widget.componentConfig);
+        const descriptor = asDict(widget.fieldDescriptor);
         rows.push({
           widgetId,
           widgetType: asText(widget.widgetType),
@@ -929,13 +935,14 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           dictKey: asText(config.dictKey),
           summaryFields: collectSummaryFields(config),
           editFields: collectRelationEditFields(config),
+          subview: asDict(descriptor.subview || asDict(row.fieldInfo).subview),
           blockType: asText(config.blockType),
           valueType: asText(config.valueType || config.type || widget.valueType || widget.value_type),
           optionDomain: widgetState.domain || widgetState.domain_raw || config.domain || config.domain_raw || widget.domain || widget.domain_raw,
           optionDomainRaw: asText(widgetState.domain_raw || widgetState.domainRaw || config.domain_raw || config.domainRaw || widget.domain_raw || widget.domainRaw),
           optionContextRaw: asText(widgetState.context_raw || widgetState.contextRaw || config.context_raw || config.contextRaw || widget.context_raw || widget.contextRaw),
           visible: widgetState.visible !== false && nextState.visible !== false,
-          readonly: widgetState.readonly === true || nextState.disabled === true,
+          readonly: widgetState.readonly === true || config.readonly === true || descriptor.readonly === true || nextState.disabled === true,
           required: widgetState.required === true,
           disabled: widgetState.disabled === true || nextState.disabled === true,
         });
@@ -1000,6 +1007,7 @@ function applyUnifiedPagePatchV2(patchRaw: unknown) {
   }
   const tableRowsPatch = asDict(dataPatch.tableRows);
   const relationRowsPatch = asDict(dataPatch.relationRows);
+  const { line_patches: lineReceipts, ...relationSnapshots } = relationRowsPatch;
   const treeDataPatch = asDict(dataPatch.treeData);
   const ganttDataPatch = asDict(dataPatch.ganttData);
   const dictDataPatch = asDict(dataPatch.dictData);
@@ -1033,7 +1041,10 @@ function applyUnifiedPagePatchV2(patchRaw: unknown) {
     ...currentData,
     mainData: { ...asDict(currentData.mainData), ...mainData },
     tableRows: mergeRowsByDataKey(asDict(currentData.tableRows), tableRowsPatch, replaceRows),
-    relationRows: mergeRowsByDataKey(asDict(currentData.relationRows), relationRowsPatch, replaceRows),
+    relationRows: applyRelationRowReceipts(
+      mergeRowsByDataKey(asDict(currentData.relationRows), relationSnapshots, replaceRows),
+      lineReceipts, relationBlocks.value,
+    ),
     treeData: mergeRowsByDataKey(asDict(currentData.treeData), treeDataPatch, replaceRows),
     ganttData: { ...asDict(currentData.ganttData), ...ganttDataPatch },
     dictData: { ...asDict(currentData.dictData), ...dictDataPatch },
@@ -1066,12 +1077,9 @@ function isReplaceDataPatch(patch: Dict, dataPatch: Dict): boolean {
 }
 
 function mergeRowsByDataKey(baseRowsByKey: Dict, patchRowsByKey: Dict, replaceRows: boolean): Dict {
+  if (!Object.keys(patchRowsByKey).length) return baseRowsByKey;
   const out = { ...baseRowsByKey };
   Object.entries(patchRowsByKey).forEach(([key, patchValue]) => {
-    if (key === 'line_patches') {
-      applyLinePatches(out, patchValue);
-      return;
-    }
     const patchRows = extractPatchRows(patchValue);
     if (!patchRows) {
       out[key] = patchValue;
@@ -1083,38 +1091,6 @@ function mergeRowsByDataKey(baseRowsByKey: Dict, patchRowsByKey: Dict, replaceRo
       : mergeRowsById(asList(baseRowsByKey[key]).map((item) => asDict(item)), patchRows);
   });
   return out;
-}
-
-function applyLinePatches(rowsByKey: Dict, patchValue: unknown) {
-  asList(patchValue).map((item) => asDict(item)).forEach((linePatch) => {
-    const fieldName = asText(linePatch.dataKey || linePatch.data_key || linePatch.field || linePatch.relation_field || linePatch.fieldCode);
-    if (!fieldName) return;
-    const baseRows = asList(rowsByKey[fieldName]).map((item) => asDict(item)).filter((item) => Object.keys(item).length);
-    rowsByKey[fieldName] = applyLinePatchRows(baseRows, linePatch);
-  });
-}
-
-function applyLinePatchRows(baseRows: Dict[], linePatch: Dict): Dict[] {
-  const rowState = asText(linePatch.row_state || linePatch.state).toLowerCase();
-  const command = asList(linePatch.command_hint || linePatch.command).map((item) => asText(item).toLowerCase());
-  const removeRow = rowState === 'delete' || rowState === 'deleted' || command.includes('unlink') || command.includes('delete') || command.includes('remove');
-  const rowKey = asText(linePatch.row_key || linePatch.key || linePatch.virtual_id);
-  const rowId = asText(linePatch.row_id || linePatch.id);
-  const patch = asDict(linePatch.patch || linePatch.values || linePatch.value);
-  const matches = (row: Dict) => Boolean(
-    (rowId && asText(row.id) === rowId)
-    || (rowKey && asText(row.row_key || row.key || row.virtual_id || row.__row_key) === rowKey)
-  );
-  if (removeRow) return baseRows.filter((row) => !matches(row));
-  const index = baseRows.findIndex(matches);
-  if (index >= 0) {
-    return baseRows.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row));
-  }
-  return baseRows.concat({
-    ...(rowId ? { id: Number(rowId) || rowId } : {}),
-    ...(rowKey ? { row_key: rowKey } : {}),
-    ...patch,
-  });
 }
 
 function extractPatchRows(value: unknown): Dict[] | null {
@@ -1221,20 +1197,29 @@ function collectActionDependencyTargets(graph: Dict, actionId: string, actionKey
 }
 
 function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContract: Dict): RelationBlock[] {
+  if (isListSurface.value) return [];
+  const pageCanEdit = isPageReadable.value && ['edit', 'admin'].includes(asText(globalStatus.value.pageAuth));
   const relationRows = asDict(currentDataContract.relationRows);
   const pagination = asDict(currentDataContract.pagination);
   const dataMeta = asDict(currentDataContract.dataMeta);
   return sourceWidgets
-    .filter((widget) => widget.visible && isRelationWidget(widget))
+    .filter((widget) => widget.visible && widget.fieldCode && isRelationWidget(widget))
     .map((widget) => {
       const dataKey = asText(widget.dataKey, widget.fieldCode);
-      const rows = asList(relationRows[dataKey]).map((item) => asDict(item)).filter((item) => Object.keys(item).length);
+      const rows = relationRowsAt(relationRows[dataKey]);
+      const meta = asDict(dataMeta[dataKey] || dataMeta[widget.fieldCode] || dataMeta[widget.widgetId]);
       const summaryFields = resolveRelationSummaryFields(widget, dataKey, dataMeta);
       const page = asDict(pagination[dataKey] || pagination[widget.fieldCode] || pagination[widget.widgetId]);
       const totalRaw = Number(page.total);
       const total = Number.isFinite(totalRaw) ? totalRaw : rows.length;
       const source = resolveRelationPage(currentDataContract, [dataKey, widget.fieldCode, widget.widgetId]);
-      const editFields = resolveRelationEditFields(widget, dataKey, dataMeta, rows);
+      const editFields = [...new Set([...widget.editFields, ...collectRelationEditFields(meta)])].slice(0, 8);
+      const editPolicy = resolveRelationEditPolicy(
+        pageCanEdit && !widget.readonly && !widget.disabled ? widget.subview : null, editFields,
+      );
+      const patchFields = [...new Set([
+        ...summaryFields, ...editFields, ...Object.keys(asDict(widget.subview.fields)),
+      ])];
       return {
         widgetId: widget.widgetId,
         fieldCode: widget.fieldCode,
@@ -1245,13 +1230,17 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
         moreCount: Math.max(0, total - rows.length),
         canLoadMore: Boolean(source),
         editFields,
-        rows: rows.map((row, index) => ({
-          key: relationRowKey(row, widget.widgetId, index),
-          rowId: asText(row.id),
-          rowKey: asText(row.row_key || row.key || row.virtual_id || row.__row_key),
-          summary: formatRelationRow(row, summaryFields),
-          raw: row,
-        })),
+        editPolicy,
+        patchFields,
+        rows: rows.map((row, index) => {
+          const identity = relationRowIdentity(row);
+          return {
+            key: identity.key || (identity.id ? String(identity.id) : `${widget.widgetId}.${index}`),
+            addressable: Boolean(identity.key || identity.id),
+            summary: formatRelationRow(row, summaryFields),
+            raw: row,
+          };
+        }),
       };
     })
     .filter((block) => block.rowCount > 0 || block.editFields.length > 0 || !isPageReadonly.value);
@@ -1276,8 +1265,7 @@ function collectRelationEditFields(config: Dict): string[] {
     ...fieldNamesFromList(config.editFields || config.edit_fields),
     ...fieldNamesFromList(config.formFields || config.form_fields),
     ...fieldNamesFromList(config.inlineFields || config.inline_fields),
-    ...fieldNamesFromList(config.columns),
-  ].filter((field, index, all) => field && all.indexOf(field) === index);
+  ].filter((field, index, all) => isRelationValueField(field) && all.indexOf(field) === index);
 }
 
 function resolveRelationSummaryFields(widget: ContractWidget, dataKey: string, dataMeta: Dict): string[] {
@@ -1288,23 +1276,6 @@ function resolveRelationSummaryFields(widget: ContractWidget, dataKey: string, d
     ...fieldNamesFromList(meta.displayFields || meta.display_fields),
     ...fieldNamesFromList(meta.columns || meta.fields),
   ].filter((field, index, all) => field && all.indexOf(field) === index);
-}
-
-function resolveRelationEditFields(widget: ContractWidget, dataKey: string, dataMeta: Dict, rows: Dict[]): string[] {
-  const meta = asDict(dataMeta[dataKey] || dataMeta[widget.fieldCode] || dataMeta[widget.widgetId]);
-  const fromMeta = [
-    ...fieldNamesFromList(meta.editFields || meta.edit_fields),
-    ...fieldNamesFromList(meta.formFields || meta.form_fields),
-    ...fieldNamesFromList(meta.columns || meta.fields),
-  ];
-  const fromRows = rows.flatMap((row) => Object.keys(row))
-    .filter((field) => field && !field.startsWith('__') && !['id', 'row_key', 'key', 'virtual_id'].includes(field));
-  return [
-    ...widget.editFields,
-    ...fromMeta,
-    ...widget.summaryFields,
-    ...fromRows,
-  ].filter((field, index, all) => field && all.indexOf(field) === index).slice(0, 8);
 }
 
 function fieldNamesFromList(value: unknown): string[] {
@@ -1329,51 +1300,54 @@ function formatRelationRow(row: Dict, summaryFields: string[]): string {
   return parts.join(' · ') || asText(row.id, '-');
 }
 
-function relationRowKey(row: Dict, widgetId: string, index: number): string {
-  return asText(row.id || row.row_key || row.key || row.virtual_id || row.__row_key, `${widgetId}.${index}`);
+function captureRelationDraft(block: RelationBlock, operation: keyof RelationBlock['editPolicy'], row?: RelationDisplayRow) {
+  const generation = contractGeneration;
+  const recordId = currentRecordId();
+  const runtime = resolveRuntimeEndpoint();
+  const identity = row && relationRowIdentity(row.raw);
+  return () => {
+    const current = resolveRuntimeEndpoint();
+    if (!pageActive || loading.value || generation !== contractGeneration || recordId !== currentRecordId()
+      || !runtime || current?.endpoint !== runtime.endpoint || current.token !== runtime.token) return false;
+    const live = relationBlocks.value.find(item => item.widgetId === block.widgetId
+      && item.fieldCode === block.fieldCode && item.dataKey === block.dataKey);
+    if (!live?.editPolicy[operation] || live.editFields.join('\0') !== block.editFields.join('\0')) return false;
+    return !row || Boolean(identity && liveRelationDraftRow(block.dataKey, identity) === row.raw);
+  };
+}
+
+function liveRelationDraftRow(dataKey: string, identity: RelationRowIdentity) {
+  return uniqueRelationRow(relationRowsAt(currentRelationRows()[dataKey]), identity);
+}
+
+function replaceRelationDraftRows(dataKey: string, rows: Dict[]) {
+  const current = contract.value;
+  if (!current) return;
+  const data = asDict(current.dataContract);
+  contract.value = { ...current, dataContract: { ...data, relationRows: { ...currentRelationRows(), [dataKey]: rows } } };
 }
 
 async function removeRelationRow(block: RelationBlock, row: RelationDisplayRow) {
-  const confirmed = await confirmRelationRowRemove(block);
-  if (!confirmed) return;
-  applyUnifiedPagePatchV2({
-    updateType: 'partial',
-    dataPatch: {
-      relationRows: {
-        line_patches: [{
-          field: block.fieldCode,
-          dataKey: block.dataKey,
-          row_id: row.rowId || undefined,
-          row_key: row.rowKey || row.key,
-          row_state: 'delete',
-          command_hint: ['unlink'],
-        }],
-      },
-    },
-  });
-  pushWarningMessages([`${block.label} 行已标记移除，保存后生效`]);
+  const ownsDraft = captureRelationDraft(block, 'remove', row);
+  if (!ownsDraft() || !await confirmRelationRowRemove(block) || !ownsDraft()) return;
+  replaceRelationDraftRows(block.dataKey, relationRowsAt(currentRelationRows()[block.dataKey]).filter(item => item !== row.raw));
+  pushWarningMessages([`已从${block.label}草稿移除该行`]);
 }
 
 function openCreateRelationRow(block: RelationBlock) {
-  const values = relationEditorInitialValues(block, null);
-  relationEditor.value = {
-    visible: true,
-    mode: 'create',
-    block,
-    row: null,
-    values,
-  };
+  openRelationEditor(block, null);
 }
 
 function editRelationRow(block: RelationBlock, row: RelationDisplayRow) {
-  const values = relationEditorInitialValues(block, row);
-  relationEditor.value = {
-    visible: true,
-    mode: 'edit',
-    block,
-    row,
-    values,
-  };
+  openRelationEditor(block, row);
+}
+
+function openRelationEditor(block: RelationBlock, row: RelationDisplayRow | null) {
+  const mode = row ? 'edit' : 'create';
+  const ownsDraft = captureRelationDraft(block, mode, row ?? undefined);
+  if (!ownsDraft()) return;
+  const values = Object.fromEntries(block.editFields.map(name => [name, row?.raw[name] ?? '']));
+  relationEditor.value = { visible: true, mode, block, row, values, ownsDraft };
 }
 
 function closeRelationEditor() {
@@ -1382,21 +1356,9 @@ function closeRelationEditor() {
     mode: 'create',
     block: null,
     row: null,
+    ownsDraft: null,
     values: {},
   };
-}
-
-function relationEditorInitialValues(block: RelationBlock, row: RelationDisplayRow | null): Dict {
-  const raw = row ? asDict(row.raw) : {};
-  const fields = (block.editFields.length ? block.editFields : Object.keys(raw)).length
-    ? (block.editFields.length ? block.editFields : Object.keys(raw))
-    : ['name'];
-  return fields
-    .filter((field) => field && !field.startsWith('__') && !['id', 'row_key', 'key', 'virtual_id'].includes(field))
-    .reduce<Dict>((acc, field) => {
-      acc[field] = raw[field] ?? '';
-      return acc;
-    }, {});
 }
 
 function handleRelationEditorInput(field: string, event: unknown) {
@@ -1411,28 +1373,17 @@ function handleRelationEditorInput(field: string, event: unknown) {
 }
 
 function saveRelationEditor() {
-  const block = relationEditor.value.block;
-  if (!block) return;
-  const row = relationEditor.value.row;
-  const mode = relationEditor.value.mode;
-  const rowKey = row?.rowKey || row?.key || `mobile-new-${Date.now()}`;
-  applyUnifiedPagePatchV2({
-    updateType: 'partial',
-    dataPatch: {
-      relationRows: {
-        line_patches: [{
-          field: block.fieldCode,
-          dataKey: block.dataKey,
-          row_id: mode === 'edit' ? row?.rowId || undefined : undefined,
-          row_key: rowKey,
-          row_state: mode === 'create' ? 'create' : 'update',
-          command_hint: [mode === 'create' ? 'create' : 'update'],
-          patch: { ...relationEditor.value.values },
-        }],
-      },
-    },
-  });
-  pushWarningMessages([`${block.label} 行已${mode === 'create' ? '新增' : '更新'}，保存后生效`]);
+  const { block, row, values, ownsDraft } = relationEditor.value;
+  if (!block || !ownsDraft?.()) {
+    closeRelationEditor();
+    pushWarningMessages(['明细已变化，请重新打开后编辑']);
+    return;
+  }
+  const rows = relationRowsAt(currentRelationRows()[block.dataKey]);
+  const fields = projectedRelationValues(values, block.editFields);
+  replaceRelationDraftRows(block.dataKey, row
+    ? rows.map(item => item === row.raw ? { ...item, ...fields } : item)
+    : [...rows, { row_key: `mobile-new-${Date.now()}-${++draftRowSequence}`, ...fields }]);
   closeRelationEditor();
 }
 
@@ -1779,10 +1730,15 @@ function clearFieldOptionsByFieldCodes(fieldCodes: string[]) {
   };
 }
 
+function clearScheduledFieldAction() {
+  if (fieldActionTimer) clearTimeout(fieldActionTimer);
+  fieldActionTimer = null;
+}
+
 function scheduleFieldAction(field: ContractWidget, triggerType: string) {
   const action = resolveFieldAction(field, triggerType);
   if (!action) return;
-  if (fieldActionTimer) clearTimeout(fieldActionTimer);
+  clearScheduledFieldAction();
   const delay = resolveActionDebounceMs(action);
   fieldActionTimer = setTimeout(() => {
     fieldActionTimer = null;
@@ -1800,9 +1756,18 @@ function resolveActionDebounceMs(action: ContractAction): number {
 async function runFieldAction(field: ContractWidget, triggerType: string) {
   const action = resolveFieldAction(field, triggerType);
   const runtime = resolveRuntimeEndpoint();
-  if (!action || !runtime || !records.value.length || !contract.value) return;
+  if (!action || !runtime || !records.value.length || !contract.value || !pageActive || loading.value) return;
   const currentRecord = records.value[0];
+  const relationDraft = dataContract.value.relationRows;
+  const recordId = currentRecordId();
   const generation = contractGeneration;
+  const ticket = ++onchangeGeneration;
+  const ownsDraft = () => {
+    const current = resolveRuntimeEndpoint();
+    return pageActive && generation === contractGeneration && ticket === onchangeGeneration
+      && current?.endpoint === runtime.endpoint && current.token === runtime.token && recordId === currentRecordId()
+      && records.value[0] === currentRecord && dataContract.value.relationRows === relationDraft;
+  };
   const requestId = onchangeRequestId(action);
   try {
     const response = await requestIntent(runtime.endpoint, runtime.token, {
@@ -1812,7 +1777,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
         source_widget_id: action.sourceWidgetId,
         trigger_type: action.triggerType,
         model: modelName.value,
-        res_id: currentRecordId() || undefined,
+        res_id: recordId || undefined,
         values: { ...currentRecord },
         changed_fields: [field.fieldCode],
         include_v2_patch: true,
@@ -1822,15 +1787,14 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
         ...contractTraceParams(contract.value),
       },
     });
-    if (generation !== contractGeneration || !pageActive) return;
-    applyResponseUnifiedPagePatch(response);
+    if (!ownsDraft()) return;
     applyOnchangeDataPatch(response);
     showActionResponseFeedback(response);
     if (normalizeRefreshMode(action.refreshMode) === 'full' || needsFullContractRefresh(actionRefreshTargets(action))) {
       await loadContract();
     }
   } catch (err) {
-    if (generation === contractGeneration && pageActive) {
+    if (ownsDraft()) {
       uni.showToast({ title: normalizeError(err, '字段联动失败').slice(0, 48), icon: 'none' });
     }
   }
@@ -1849,24 +1813,22 @@ function resolveFieldAction(field: ContractWidget, triggerType: string): Contrac
 }
 
 function applyOnchangeDataPatch(response: Dict) {
-  const data = asDict(response.data);
-  const patch = asDict(data.patch);
-  if (Object.keys(patch).length && records.value.length) {
-    records.value = [{ ...records.value[0], ...patch }, ...records.value.slice(1)];
-  }
-  applyOnchangeModifiersPatch(data.modifiers_patch || data.modifiersPatch);
-  applyOnchangeLinePatches(data.line_patches || data.linePatches);
+  const { patch, domainsOnly } = resolveOnchangePagePatch(response);
+  applyUnifiedPagePatchV2(patch);
+  applyOnchangeModifiersPatch(asDict(response.data).modifiers_patch, domainsOnly);
 }
 
-function applyOnchangeModifiersPatch(raw: unknown) {
+function applyOnchangeModifiersPatch(raw: unknown, domainsOnly: boolean) {
   const domainChangedFields: string[] = [];
   const rows = Object.entries(asDict(raw))
     .map(([fieldCode, modifiers]) => {
       const row = asDict(modifiers);
       const status: Dict = { widgetId: `field.${fieldCode}` };
-      if ('readonly' in row) status.readonly = Boolean(row.readonly);
-      if ('required' in row) status.required = Boolean(row.required);
-      if ('invisible' in row) status.visible = !row.invisible;
+      if (!domainsOnly) {
+        if ('readonly' in row) status.readonly = Boolean(row.readonly);
+        if ('required' in row) status.required = Boolean(row.required);
+        if ('invisible' in row) status.visible = !row.invisible;
+      }
       if ('domain' in row) {
         status.domain = row.domain;
         domainChangedFields.push(fieldCode);
@@ -1880,11 +1842,6 @@ function applyOnchangeModifiersPatch(raw: unknown) {
     .filter((row) => Object.keys(row).length > 1);
   if (rows.length) applyUnifiedPagePatchV2({ statusPatch: { widgetStatus: rows } });
   clearFieldOptionsByFieldCodes(domainChangedFields);
-}
-
-function applyOnchangeLinePatches(raw: unknown) {
-  const rows = asList(raw).map((item) => asDict(item)).filter((row) => Object.keys(row).length);
-  if (rows.length) applyUnifiedPagePatchV2({ dataPatch: { relationRows: { line_patches: rows } } });
 }
 
 function isExecutableCommandAction(action: ContractAction): boolean {
@@ -1968,9 +1925,11 @@ async function selectAction(action: ContractAction) {
   }
 
   const generation = ++commandGeneration;
+  const pageGeneration = contractGeneration;
   const ownsCommand = () => {
     const current = resolveRuntimeEndpoint();
-    return pageActive && generation === commandGeneration && current?.endpoint === endpoint && current.token === token;
+    return pageActive && pageGeneration === contractGeneration && generation === commandGeneration
+      && current?.endpoint === endpoint && current.token === token && currentRecordId() === resId;
   };
   runningActionId.value = action.actionId;
   try {
@@ -2092,9 +2051,8 @@ function actionExecutionContext(action: ContractAction): Dict {
 }
 
 function applyResponseUnifiedPagePatch(response: Dict): boolean {
-  const data = asDict(response.data);
-  const patch = asDict(response.unified_page_patch_v2 || data.unified_page_patch_v2 || data.unifiedPagePatchV2);
-  if (!Object.keys(patch).length) return false;
+  const patch = readUnifiedPagePatch(response);
+  if (!patch) return false;
   applyUnifiedPagePatchV2(patch);
   return true;
 }
@@ -2352,6 +2310,8 @@ onShow(() => {
 function leavePage() {
   pageActive = false;
   invalidateCommand();
+  closeRelationEditor();
+  clearScheduledFieldAction();
   contractGeneration += 1;
 }
 onHide(leavePage);
