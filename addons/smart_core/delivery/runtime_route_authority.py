@@ -83,12 +83,14 @@ def iter_published_pairs(authority: dict):
     own bucket order, so a consumer that must pick one published entry per
     target model resolves it deterministically from the publication surface.
     """
-    if not isinstance(authority, dict):
-        return
-    for bucket in ROUTE_AUTHORITY_BUCKETS:
-        for row in authority.get(bucket) or []:
-            if isinstance(row, dict):
-                yield (_positive_int(row.get("menu_id")), _positive_int(row.get("action_id")))
+    for row in iter_published_entries(authority):
+        yield (_positive_int(row.get("menu_id")), _positive_int(row.get("action_id")))
+
+
+def iter_published_entries(authority: dict):
+    if isinstance(authority, dict):
+        for bucket in ROUTE_AUTHORITY_BUCKETS:
+            yield from (row for row in authority.get(bucket) or [] if isinstance(row, dict))
 
 
 def published_pairs(authority: dict) -> set:

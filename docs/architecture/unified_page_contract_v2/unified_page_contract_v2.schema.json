@@ -68,6 +68,150 @@
     }
   },
   "$defs": {
+    "relationOrigin": {
+      "type": "object",
+      "required": [
+        "model",
+        "record_id",
+        "field",
+        "occurrence_key",
+        "source",
+        "context",
+        "target"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "occurrence_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "action_id",
+                "menu_id"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "menu"
+                },
+                "action_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "menu_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "action_id",
+                "menu_id"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "action"
+                },
+                "action_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "menu_id": {
+                  "const": 0
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "action_id",
+                "menu_id",
+                "scene_key"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "scene"
+                },
+                "action_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "menu_id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "scene_key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          ]
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "target": {
+          "type": "object",
+          "required": [
+            "model",
+            "action_id",
+            "menu_id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "action_id": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "menu_id": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      }
+    },
     "sceneEnvelope": {
       "type": "object",
       "additionalProperties": false,
@@ -3036,7 +3180,12 @@
           "type": "object"
         },
         "fieldInfo": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "relation_origin": {
+              "$ref": "#/$defs/relationOrigin"
+            }
+          }
         },
         "filename": {
           "type": "string"
