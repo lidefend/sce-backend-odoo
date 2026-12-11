@@ -67,11 +67,19 @@ def resolve_file_upload_policy(env, model_name: str) -> dict[str, Any]:
     }
 
 
-def attachment_upload_parent_write_policy(model) -> dict[str, Any]:
+def _attachment_parent_write_policy(model, intent) -> dict[str, Any]:
     field = model._fields.get("attachment_ids")
-    policy = {"intent": "file.upload", "effect": "attachment_only", "receipt_field": "parent_record"}
+    policy = {"intent": intent, "effect": "attachment_only", "receipt_field": "parent_record"}
     if field and field.type == "many2many" and field.comodel_name == "ir.attachment":
         policy.update(effect="parent_link", field="attachment_ids")
         if supports_record_version(model):
             policy.update(effect="versioned_parent_link", version_policy="recordVersionPolicy")
     return policy
+
+
+def attachment_upload_parent_write_policy(model) -> dict[str, Any]:
+    return _attachment_parent_write_policy(model, "file.upload")
+
+
+def attachment_delete_parent_write_policy(model) -> dict[str, Any]:
+    return _attachment_parent_write_policy(model, "chatter.attachment.delete")

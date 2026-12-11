@@ -3,6 +3,8 @@ import importlib.util
 import sys
 import types
 import unittest
+from contextlib import contextmanager
+from unittest.mock import MagicMock, Mock, patch
 from pathlib import Path
 
 
@@ -67,6 +69,87 @@ class TestChatterAttachmentDeleteBoundaries(unittest.TestCase):
         ).handle()
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], 400)
+
+    def _linked_case(self):
+        module = _load_handler()
+        Model = MagicMock()
+        Model._auto = True
+        Model._log_access = True
+        Model._fields = {"attachment_ids": Mock(type="many2many", comodel_name="ir.attachment"), "write_date": Mock()}
+        Model.with_context.return_value = Model
+        record = Model.browse.return_value.exists.return_value
+        record.id = 7
+        record.__getitem__.return_value.ids = [8]
+        attachment = record.env["ir.attachment"].search.return_value
+        attachment.id = 8
+        attachment.create_uid.id = 6
+        user = Mock(id=6)
+        user._is_admin.return_value = False
+        env = MagicMock(user=user)
+        env.__contains__.return_value = True
+        env.__getitem__.return_value = Model
+        events = []
+
+        @contextmanager
+        def savepoint():
+            events.append("begin")
+            try:
+                yield
+            except Exception:
+                events.append("rollback")
+                raise
+            else:
+                events.append("commit")
+
+        record.env.cr.savepoint = savepoint
+        attachment.unlink.side_effect = lambda: events.append("delete_attachment")
+        api_data = types.ModuleType("odoo.addons.smart_core.handlers.api_data")
+        api_data.ApiDataHandler = Mock()
+        api = api_data.ApiDataHandler.return_value
+        api._request_context.return_value = {}
+        api._write_record_projection.return_value = {
+            "record_status": "available", "record": {"attachment_ids": []}, "field_results": [{"status": "available"}],
+        }
+        api._record_version_conflict.return_value = {"ok": False, "reason": "RECORD_VERSION_CONFLICT"}
+        native = types.ModuleType("odoo.addons.smart_core.core.native_operation_proxy")
+        native.NativeOperationProxy = Mock()
+        native.NativeOperationProxy.return_value.write.side_effect = lambda *args: events.append("unlink_parent")
+        for stub in (api_data, native):
+            sys.modules[stub.__name__] = stub
+        params = {
+            "model": "x.parent", "res_id": 7, "attachment_id": 8,
+            "if_match": "row:current", "return_fields": ["attachment_ids"],
+        }
+        handler = module.ChatterAttachmentDeleteHandler(env=env, params=params)
+        return module, handler, record, attachment, events, api
+
+    def test_linked_delete_checks_version_before_parent_and_attachment_mutations(self):
+        module, handler, record, _, events, api = self._linked_case()
+
+        def revision(rec, scope, lock=False):
+            self.assertIs(rec, record)
+            events.append("locked_version" if lock else "new_version")
+            return "row:current" if lock else "row:next"
+
+        with patch.object(module, "read_row_version", side_effect=revision):
+            result, _ = handler.handle()
+        self.assertEqual(events, ["begin", "locked_version", "unlink_parent", "delete_attachment", "new_version", "commit"])
+        self.assertEqual(result["parent_record"]["record_version"], "row:next")
+        self.assertEqual(result["parent_record"]["record"], {"attachment_ids": []})
+        api._write_record_projection.assert_called_once()
+
+    def test_stale_delete_does_not_write_and_receipt_failure_rolls_back(self):
+        module, handler, _, attachment, events, api = self._linked_case()
+        with patch.object(module, "read_row_version", return_value="row:stale"):
+            self.assertEqual(handler.handle()["reason"], "RECORD_VERSION_CONFLICT")
+        self.assertEqual(events, ["begin", "commit"])
+        attachment.unlink.assert_not_called()
+        events.clear()
+        api._write_record_projection.side_effect = RuntimeError("failed receipt")
+        with patch.object(module, "read_row_version", return_value="row:current"), patch.object(module._logger, "exception"):
+            response = handler.handle()
+        self.assertEqual(response["code"], 500)
+        self.assertEqual(events, ["begin", "unlink_parent", "delete_attachment", "rollback"])
 
     def test_source_authority_is_an_explicit_write_proxy(self):
         module = _load_handler()

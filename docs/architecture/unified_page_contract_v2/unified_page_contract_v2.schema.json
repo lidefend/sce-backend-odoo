@@ -4727,6 +4727,7 @@
           "properties": {
             "batch_failure_results": { "$ref": "#/$defs/batchFailureResultPolicy" },
             "attachment_upload_parent_write": { "$ref": "#/$defs/attachmentUploadParentWritePolicy" },
+            "attachment_delete_parent_write": { "$ref": "#/$defs/attachmentDeleteParentWritePolicy" },
             "attachment_timeline_paging": { "$ref": "#/$defs/attachmentTimelinePagingPolicy" },
             "import_idempotency": { "$ref": "#/$defs/importIdempotencyPolicy" },
             "collection_field_actions": {
@@ -5950,6 +5951,31 @@
       "required": ["intent", "effect", "receipt_field"],
       "properties": {
         "intent": { "const": "file.upload" },
+        "effect": { "enum": ["attachment_only", "parent_link", "versioned_parent_link"] },
+        "receipt_field": { "const": "parent_record" },
+        "field": { "const": "attachment_ids" },
+        "version_policy": { "const": "recordVersionPolicy" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "effect": { "const": "attachment_only" } } },
+          "then": { "not": { "required": ["field"] } },
+          "else": { "required": ["field"] }
+        },
+        {
+          "if": { "properties": { "effect": { "const": "versioned_parent_link" } } },
+          "then": { "required": ["version_policy"] },
+          "else": { "not": { "required": ["version_policy"] } }
+        }
+      ]
+    },
+    "attachmentDeleteParentWritePolicy": {
+      "description": "Parent record effect of file.upload. A versioned link takes the request parameters and receipt fields from recordVersionPolicy, with receipt fields nested in data.parent_record.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intent", "effect", "receipt_field"],
+      "properties": {
+        "intent": { "const": "chatter.attachment.delete" },
         "effect": { "enum": ["attachment_only", "parent_link", "versioned_parent_link"] },
         "receipt_field": { "const": "parent_record" },
         "field": { "const": "attachment_ids" },

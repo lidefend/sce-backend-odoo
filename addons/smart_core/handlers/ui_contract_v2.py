@@ -88,7 +88,7 @@ from .ui_contract_v2_constants import (
 from . import ui_contract_v2_projection as _projection
 from . import ui_contract_v2_form_structure as _form_structure
 from ..core.form_structure_authority import TECHNICAL_FIELD_CODES, resolve_form_structure_governance
-from ..core.file_transfer_policy import attachment_upload_parent_write_policy, resolve_file_upload_policy
+from ..core.file_transfer_policy import resolve_file_upload_policy
 from ..core.native_view_projection import build_native_form_structure_contract, project_native_view
 from ..core.native_view_parsed_cache import RequestScopedCarrier
 from ..core import native_projection_shadow as _shadow
@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v242"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v243"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1761,20 +1761,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     published_entries=(_runtime_route_authority.iter_published_entries(
                         published_route_authority(self.env)) if action_id else ()),
                 )
-        collaboration = (contract_v2.get("runtimeContract") or {}).get("collaboration") or {}
-        timeline = collaboration.get("timeline") or {}
-        if timeline.get("enabled") is True and "attachments" in (timeline.get("scopes") or []):
-            from .chatter_timeline import attachment_timeline_paging_policy
-
-            contract_v2["actionContract"]["surfacePolicies"]["attachment_timeline_paging"] = (
-                attachment_timeline_paging_policy()
-            )
-        if (contract_v2.get("pageInfo") or {}).get("viewType") == "form":
-            upload = collaboration.get("attachments") or {}
-            if (upload.get("upload") or {}).get("enabled") is True:
-                contract_v2["actionContract"]["surfacePolicies"]["attachment_upload_parent_write"] = (
-                    attachment_upload_parent_write_policy(self.env[model])
-                )
+        _projection.project_v2_collaboration_policies(contract_v2, self.env, model=model)
         modifier_status_at = time.monotonic()
         from odoo.addons.smart_core.core.node_component_validation import validate_final_nodes, validate_delivered_references
         node_validation_contract = (

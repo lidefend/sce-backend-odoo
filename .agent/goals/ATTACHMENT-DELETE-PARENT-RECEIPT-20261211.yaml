@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ATTACHMENT-DELETE-PARENT-RECEIPT-20261211",
+    "status": "active",
+    "title": "Return the parent revision after attachment deletion",
+    "formal_product_layer": "P0",
+    "layer_target": "P0 collaboration attachment write and receipt",
+    "module": [
+      "smart_core",
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Bind deletion of an owned linked attachment to its parent record version and authorized post-write projection.",
+    "why_here": "The platform owns authorized attachment relationship writes and versioned receipts.",
+    "why_not_elsewhere": [
+      "Industry configuration owns the installed payment field and frontend consumes the emitted policy."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/core/file_transfer_policy.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/handlers/chatter_attachment_delete.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_chatter_attachment_delete_boundaries.py",
+        "addons/smart_core/tests/test_node_component_validation.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py"
+      ],
+      "product_behavior": "Bind deletion of an owned linked attachment to its parent record version and authorized post-write projection."
+    },
+    "exclusions": [
+      "Frontend edits",
+      "Additional ORM selectors",
+      "Deployment and persistent data writes"
+    ],
+    "run": ".agent/runs/ATTACHMENT-DELETE-PARENT-RECEIPT-20261211/run.json"
+  }
+}
