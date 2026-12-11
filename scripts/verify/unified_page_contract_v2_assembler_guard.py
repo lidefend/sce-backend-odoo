@@ -31,10 +31,12 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v225"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v233"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
+    "addons/smart_core/core/relation_action_authority.py",
+    "addons/smart_core/delivery/runtime_route_authority.py",
     ASSEMBLED_CACHE_HANDLER,
     "addons/smart_core/core/contract_content_extensions.py",
     "addons/smart_core/core/contract_source_extensions.py",
@@ -46,6 +48,11 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/handlers/ui_contract_v2_authority.py",
     "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
     "addons/smart_core/core/record_write_version.py",
+    "addons/smart_core/core/collection_field_action.py",
+    "addons/smart_core/core/batch_result_protocol.py",
+    "addons/smart_core/core/import_idempotency_protocol.py",
+    "addons/smart_core/utils/reason_codes.py",
+    "addons/smart_core/utils/contract_governance_registry.py",
     "addons/smart_core/core/form_structure_authority.py",
     "addons/smart_core/core/native_view_projection.py",
     "addons/smart_core/core/native_widget_profile.py",
@@ -98,6 +105,7 @@ ASSEMBLED_CACHE_INPUTS = (
     # single capability rule.  All of them are runtime inputs of the assembled
     # contract, so a change to any of them must invalidate the served cache.
     "addons/smart_core/core/native_relation_domain.py",
+    "addons/smart_core/core/native_relation_context.py",
     "addons/smart_core/core/native_qweb_semantics.py",
     "addons/smart_core/app_config_engine/services/view_Parser/base.py",
     "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
@@ -110,7 +118,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/contract_governance_field_semantics.py",
     "addons/smart_core/utils/native_field_descriptor.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = 'f562c982de519f8961b72e79afdf0102873e5a3f4ed1ae515376c7ba7cfdc813'
+ASSEMBLED_CACHE_INPUTS_SHA256 = '1db8835174a262b19c81071ce8958f032e88a623c088895a1e7ada5e69b5bcd2'
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and
@@ -933,6 +941,22 @@ def main() -> int:
     if list(schema_validator.iter_errors(identity_contract)):
         fail(errors, "native record identity projection must satisfy the formal schema")
     onchange_patch = target.assemble_unified_page_patch_v2(onchange_source, action_id="project.name.change")
+    virtual_line = {"field": "line_ids", "row_id": 0, "row_key": "draft-a", "row_state": "create",
+                    "patch": {"name": "Example line"}, "command_hint": [0]}
+    projected_lines = target.assemble_unified_page_patch_v2({"line_patches": [virtual_line]})
+    projected_rows = projected_lines["dataPatch"]["relationRows"]["line_patches"]
+    if projected_rows != [virtual_line]:
+        fail(errors, "onchange V2 projection changed an authorized virtual row identity")
+    row_validator = schema_validator.evolve(schema=schema_validator.schema["$defs"]["onchangeRelationLinePatch"])
+    valid_rows = [virtual_line, {**virtual_line, "row_id": 9, "row_key": "", "row_state": "update"}]
+    invalid_rows = [{**virtual_line, **change} for change in (
+        {"row_key": ""}, {"row_key": " "}, {"row_id": 9}, {"row_key": "", "row_id": 9},
+    )]
+    if not all(row_validator.is_valid(row) for row in valid_rows) or any(
+        row_validator.is_valid(row) for row in invalid_rows
+    ):
+        fail(errors, "onchange line schema must require one virtual or persisted identity")
+
 
     widget_projection_cases = (
         ({"name": "state", "type": "selection", "widget": "selection", "widget_source": "native_explicit"}, "select", "choice"),

@@ -25,3 +25,4 @@ from . import ir_http
 from . import res_users_group_authority
 from . import group_authority_reconciliation
 from . import workflow_contract
+from . import api_data_batch_result

@@ -68,6 +68,189 @@
     }
   },
   "$defs": {
+    "onchangeRelationLinePatch": {
+      "description": "An explicit native onchange line patch. A producer-supplied virtual row key is stable within its parent draft and relation field. A persisted row uses its record ID.",
+      "type": "object",
+      "required": ["field", "row_id", "row_key", "row_state"],
+      "properties": {
+        "field": {"type": "string", "minLength": 1},
+        "row_id": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "row_key": {"type": "string"},
+        "row_state": {"enum": ["create", "update", "remove", "keep"]}
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "row_id": {"const": 0},
+            "row_key": {"pattern": "^\\S(?:[\\s\\S]*\\S)?$"}
+          }
+        },
+        {
+          "properties": {
+            "row_id": {"minimum": 1},
+            "row_key": {"const": ""},
+            "row_state": {"enum": ["update", "remove", "keep"]}
+          }
+        }
+      ]
+    },
+    "relationContext": {
+      "description": "The native form field occurrence used to resolve candidate or child context under current record authority.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "record_id", "view_id", "field", "locator"],
+      "properties": {
+        "model": {"type": "string", "minLength": 1},
+        "record_id": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "view_id": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+        "field": {"type": "string", "minLength": 1},
+        "locator": {"type": "string", "minLength": 1}
+      }
+    },
+    "relationOrigin": {
+      "type": "object",
+      "required": [
+        "model",
+        "record_id",
+        "field",
+        "occurrence_key",
+        "source",
+        "context",
+        "target"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "occurrence_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "action_id",
+                "menu_id"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "menu"
+                },
+                "action_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "menu_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "action_id",
+                "menu_id"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "action"
+                },
+                "action_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "menu_id": {
+                  "const": 0
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "action_id",
+                "menu_id",
+                "scene_key"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "const": "scene"
+                },
+                "action_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "menu_id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "scene_key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          ]
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "target": {
+          "type": "object",
+          "required": [
+            "model",
+            "action_id",
+            "menu_id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "action_id": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "menu_id": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      }
+    },
     "sceneEnvelope": {
       "type": "object",
       "additionalProperties": false,
@@ -3036,7 +3219,13 @@
           "type": "object"
         },
         "fieldInfo": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "relationContext": {"$ref": "#/$defs/relationContext"},
+            "relation_origin": {
+              "$ref": "#/$defs/relationOrigin"
+            }
+          }
         },
         "filename": {
           "type": "string"
@@ -4123,7 +4312,17 @@
           "type": "object"
         },
         "surfacePolicies": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "batch_failure_results": { "$ref": "#/$defs/batchFailureResultPolicy" },
+            "import_idempotency": { "$ref": "#/$defs/importIdempotencyPolicy" },
+            "collection_field_actions": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": { "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" },
+              "additionalProperties": { "$ref": "#/$defs/collectionFieldAction" }
+            }
+          }
         },
         "identityPolicy": {
           "type": "object"
@@ -4598,7 +4797,13 @@
           "type": "object"
         },
         "relationRows": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "line_patches": {
+              "type": "array",
+              "items": {"$ref": "#/$defs/onchangeRelationLinePatch"}
+            }
+          }
         },
         "treeData": {
           "type": "object"
@@ -5757,42 +5962,210 @@
           "type": "object"
         },
         "recordVersionPolicy": {
+          "$ref": "#/$defs/recordVersionPolicy"
+        }
+      }
+    },
+    "recordVersionPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "strategy", "token_field", "request_param", "request_required",
+                   "scope", "write_intent", "write_operation", "atomic_compare_and_write",
+                   "receipt", "conflict_reason_code", "conflict_message", "reload_action"],
+      "properties": {
+        "enabled": { "const": true },
+        "strategy": { "const": "row_version_if_match" },
+        "token_field": { "const": "_sc_record_version" },
+        "request_param": { "const": "if_match" },
+        "request_required": { "const": true },
+        "scope": { "const": "same_as_record_read" },
+        "write_intent": { "const": "api.data" },
+        "write_operation": { "const": "write" },
+        "atomic_compare_and_write": { "const": true },
+        "receipt": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["enabled", "strategy", "token_field", "request_param", "request_required",
-                       "scope", "write_intent", "write_operation", "atomic_compare_and_write",
-                       "receipt", "conflict_reason_code", "conflict_message", "reload_action"],
+          "required": ["version_field", "version_required", "fields_param", "fields_required",
+                       "record_field", "status_field", "available_status", "unavailable_status", "field_results"],
           "properties": {
-            "enabled": { "const": true },
-            "strategy": { "const": "row_version_if_match" },
-            "token_field": { "const": "_sc_record_version" },
-            "request_param": { "const": "if_match" },
-            "request_required": { "const": true },
-            "scope": { "const": "same_as_record_read" },
-            "write_intent": { "const": "api.data" },
-            "write_operation": { "const": "write" },
-            "atomic_compare_and_write": { "const": true },
-            "receipt": {
+            "version_field": { "const": "record_version" },
+            "version_required": { "const": true },
+            "fields_param": { "const": "return_fields" },
+            "fields_required": { "const": true },
+            "record_field": { "const": "record" },
+            "status_field": { "const": "record_status" },
+            "available_status": { "const": "available" },
+            "unavailable_status": { "const": "unavailable" },
+            "field_results": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["version_field", "version_required", "fields_param", "fields_required",
-                           "record_field", "status_field", "available_status", "unavailable_status"],
+              "description": "One name-free result per requested field in request order, including repeated fields. Only present for an available record. A reason is required for omitted results and absent for available results.",
+              "required": ["response_field", "mapping", "included_when_record_status", "status_field",
+                           "available_status", "omitted_status", "reason_field", "reasons"],
               "properties": {
-                "version_field": { "const": "record_version" },
-                "version_required": { "const": true },
-                "fields_param": { "const": "return_fields" },
-                "fields_required": { "const": true },
-                "record_field": { "const": "record" },
-                "status_field": { "const": "record_status" },
+                "response_field": { "const": "field_results" },
+                "mapping": { "const": "return_fields_order" },
+                "included_when_record_status": { "const": "available" },
+                "status_field": { "const": "status" },
                 "available_status": { "const": "available" },
-                "unavailable_status": { "const": "unavailable" }
+                "omitted_status": { "const": "omitted" },
+                "reason_field": { "const": "reason" },
+                "reasons": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["unavailable", "not_projected"],
+                  "properties": {
+                    "unavailable": { "const": "field_identity_or_read_access_unavailable" },
+                    "not_projected": { "const": "readable_field_missing_from_projection" }
+                  }
+                }
               }
-            },
-            "conflict_reason_code": { "const": "RECORD_VERSION_CONFLICT" },
-            "conflict_message": { "type": "string", "minLength": 1 },
-            "reload_action": { "const": "reload_record" }
+            }
+          }
+        },
+        "conflict_reason_code": { "const": "RECORD_VERSION_CONFLICT" },
+        "conflict_message": { "type": "string", "minLength": 1 },
+        "reload_action": { "const": "reload_record" }
+      }
+    },
+    "importIdempotencyPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "intent", "phase", "key_param", "key_prefix", "key_scope", "identity", "claim",
+                   "same_identity", "conflict_reason", "in_flight_reason", "failed_execution",
+                   "noncommitting_phases", "receipt"],
+      "properties": {
+        "schema": { "const": "native_import_idempotency.v2" },
+        "intent": { "const": "api.data.import" },
+        "phase": { "const": "execute" },
+        "key_param": { "const": "idempotency_key" },
+        "key_prefix": { "const": "import:v2:" },
+        "key_scope": { "const": ["actor", "effective_company"] },
+        "identity": {
+          "const": ["actor", "effective_company", "business_scope", "native_context", "model",
+                    "operation", "file_sha256", "file_format", "column_mapping", "effective_parser_options"]
+        },
+        "claim": { "const": "database_unique_commit_with_import" },
+        "same_identity": { "const": "replay_committed_receipt" },
+        "conflict_reason": { "const": "IDEMPOTENCY_CONFLICT" },
+        "in_flight_reason": { "const": "IDEMPOTENCY_IN_FLIGHT" },
+        "failed_execution": { "const": "rollback_and_release_claim" },
+        "noncommitting_phases": { "const": ["describe", "inspect", "validate"] },
+        "receipt": {
+          "type": "object",
+          "description": "The imported count describes the original commit. IDs include only records currently readable in the bound business scope.",
+          "additionalProperties": false,
+          "required": ["replay_field", "status_field", "available_status", "restricted_status",
+                       "ids_field", "count_field", "scope"],
+          "properties": {
+            "replay_field": { "const": "idempotent_replay" },
+            "status_field": { "const": "receipt_status" },
+            "available_status": { "const": "available" },
+            "restricted_status": { "const": "restricted" },
+            "ids_field": { "const": "ids" },
+            "count_field": { "const": "imported_count" },
+            "scope": { "const": "current_model_read_access_and_business_scope" }
           }
         }
+      }
+    },
+    "batchFailureResultPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["execution_intent", "batch_id_field", "summary_fields", "expires_at_field",
+                   "retention_seconds", "authorization", "unavailable_reason", "query", "export"],
+      "properties": {
+        "execution_intent": { "const": "api.data.batch" },
+        "batch_id_field": { "const": "batch_id" },
+        "summary_fields": { "const": ["succeeded", "failed"] },
+        "expires_at_field": { "const": "expires_at" },
+        "retention_seconds": { "type": "integer", "minimum": 1 },
+        "authorization": { "const": "owner_company_business_scope_and_current_record_read" },
+        "unavailable_reason": { "const": "BATCH_RESULT_UNAVAILABLE" },
+        "query": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["intent", "operation", "model_param", "batch_id_param", "cursor_param", "limit_param",
+                       "page_size_default", "page_size_max", "ordering", "rows_field", "total_field",
+                       "next_cursor_field", "row"],
+          "properties": {
+            "intent": { "const": "batch.result.query" },
+            "operation": { "const": "read" },
+            "model_param": { "const": "model" },
+            "batch_id_param": { "const": "batch_id" },
+            "cursor_param": { "const": "cursor" },
+            "limit_param": { "const": "limit" },
+            "page_size_default": { "type": "integer", "minimum": 1 },
+            "page_size_max": { "type": "integer", "minimum": 1 },
+            "ordering": { "const": "snapshot_request_order" },
+            "rows_field": { "const": "failures" },
+            "total_field": { "const": "total" },
+            "next_cursor_field": { "const": "next_cursor" },
+            "row": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id_field", "reason_field", "retryable_field", "message_field", "reason_codes",
+                           "unavailable_reason", "unavailable_id"],
+              "properties": {
+                "id_field": { "const": "id" },
+                "reason_field": { "const": "reason_code" },
+                "retryable_field": { "const": "retryable" },
+                "message_field": { "const": "message" },
+                "reason_codes": { "const": ["CONFLICT", "NOT_FOUND", "PERMISSION_DENIED", "WRITE_FAILED", "BATCH_ROW_UNAVAILABLE"] },
+                "unavailable_reason": { "const": "BATCH_ROW_UNAVAILABLE" },
+                "unavailable_id": { "const": null }
+              }
+            }
+          }
+        },
+        "export": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["operation", "file_field"],
+          "properties": {
+            "operation": { "const": "export_csv" },
+            "file_field": { "const": "file" }
+          }
+        }
+      }
+    },
+    "collectionFieldAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "field", "value_type", "read", "action_param", "return_fields", "version_policy"],
+      "properties": {
+        "type": { "const": "field_toggle" },
+        "field": { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" },
+        "value_type": { "const": "boolean" },
+        "read": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["intent", "operation", "fields", "records_field"],
+          "properties": {
+            "intent": { "const": "api.data" },
+            "operation": { "const": "read" },
+            "fields": {
+              "type": "array",
+              "minItems": 3,
+              "items": false,
+              "uniqueItems": true,
+              "prefixItems": [
+                { "const": "id" },
+                { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" },
+                { "const": "_sc_record_version" }
+              ]
+            },
+            "records_field": { "const": "records" }
+          }
+        },
+        "action_param": { "const": "field_action" },
+        "return_fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" }
+        },
+        "version_policy": { "$ref": "#/$defs/recordVersionPolicy" }
       }
     },
     "meta": {

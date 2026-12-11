@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FORM-AND-RELATION-CONTRACT-CLOSURE-P0C-20261211",
+    "status": "active",
+    "title": "Declare and report field-level write projection outcomes",
+    "formal_product_layer": "P0",
+    "layer_target": "Versioned write receipt projection and disclosure",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Return per-request field results without disclosing unauthorized field identities or values.",
+    "why_here": "P0 owns the versioned API receipt and the contract that describes it.",
+    "why_not_elsewhere": [
+      "The model remains responsible for business writes and native access decisions."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/core/record_write_version.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json"
+      ],
+      "product_behavior": "Versioned form and collection write receipts."
+    },
+    "exclusions": [
+      "Frontend implementation and deployment",
+      "P0-D through P0-E",
+      "Additional ORM selectors",
+      "Persistent data writes"
+    ],
+    "run": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0C-20261211/run.json"
+  }
+}

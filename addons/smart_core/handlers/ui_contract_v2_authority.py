@@ -144,6 +144,14 @@ def _external_id(env, model_name: str, record_id: int) -> str:
         return ""
 
 
+def native_relation_scene_key(env, action_id, menu_id):
+    return native_delegate_scene_key(
+        menu_id=menu_id, action_id=action_id,
+        menu_xmlid=_external_id(env, "ir.ui.menu", menu_id),
+        action_xmlid=_external_id(env, "ir.actions.act_window", action_id),
+    )
+
+
 def _scene_context(env) -> dict[str, Any]:
     company = getattr(env, "company", None)
     company_id = _positive_int(getattr(company, "id", 0))

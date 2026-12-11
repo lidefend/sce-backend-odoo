@@ -236,7 +236,7 @@ class EntryPublicationTest(unittest.TestCase):
             INTENT_TYPE = "ui.contract.v2"
             def handle(self):
                 tests.contract_reads.append(self.params)
-                return {"ok": True, "data": contracts[self.params["model"]]}
+                return {"ok": True, "data": contracts[self.params.get("model") or self.params["scene_key"]]}
         tests.contract_reads = []
         # The validator must consume the one published authority instead of
         # deriving its own projection.  This double *is* that authority:
@@ -258,10 +258,12 @@ class EntryPublicationTest(unittest.TestCase):
             negotiation_scope,
         )
         scope = {"BaseIntentHandler": Base, "UiContractV2Handler": ContractReader,
-            "positive_relation_id": relation_scope["positive_relation_id"],
-            "validate_relation_action_origin": relation_scope["validate_relation_action_origin"],
+            **relation_scope,
+            "iter_published_entries": lambda authority: (row for key, rows in authority.items()
+                if key in ("primary_actions", "role_home_actions", "contextual_actions", "admin_actions") for row in rows),
             "WEB_CLIENT_CONTRACT_CAPABILITIES": negotiation_scope["WEB_CLIENT_CONTRACT_CAPABILITIES"],
             "IntentExecutionResult": Result,
+            "native_relation_scene_key": lambda env, action_id, menu_id: f"entry.native.{menu_id}.{action_id}",
             "build_runtime_route_authority": build_runtime_route_authority}
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), scope)
         handler = scope["RouteAuthorityValidateHandler"]()
@@ -703,7 +705,8 @@ class RelationReadRouteTest(unittest.TestCase):
         calls = self.calls
         class Record:
             def __init__(self, model, record_id):
-                self.model, self.id = model, record_id
+                self._name, self.id = model, record_id
+                self.model = model
                 self._fields = {'partner': SimpleNamespace(type='many2one', comodel_name='partner')}
                 self.link_ids = [56]
                 self.denied = ''
@@ -721,21 +724,35 @@ class RelationReadRouteTest(unittest.TestCase):
             def check_field_access_rights(self, mode, fields):
                 calls.append((self.model, 'fields', mode, fields))
                 if self.denied == 'fields': raise PermissionError('denied')
+                return fields
             def __getitem__(self, name): return SimpleNamespace(ids=self.link_ids)
         class Env(dict):
             user = object()
         self.parent, self.child = Record('payment', 1813), Record('partner', 56)
         self.env = Env(payment=self.parent, partner=self.child)
-        self.origin = dict(model='payment', record_id=1813, field='partner', action_id=775, menu_id=545)
+        self.origin = dict(model="payment", record_id=1813, field="partner", occurrence_key="partner-1",
+            source={"kind": "menu", "action_id": 775, "menu_id": 545}, context={},
+            target={"model": "partner", "action_id": 324, "menu_id": 164})
         self.params = dict(model='partner', record_id=56, action_id=324, menu_id=164,
             route_path='/r/partner/56', access_mode='read', render_profile='readonly', relation_origin=self.origin)
         self.entry = dict(model='partner', action_id=324, menu_id=164, can_read=True, can_open=True)
         status = {'globalStatus': {'effectiveRecordCapabilities': {'read': True}}}
-        self.contracts = {'payment': {'statusContract': deepcopy(status), 'layoutContract': {'children': [
-            {'type':'field', 'name':'partner', 'fieldInfo':{'relation_entry':self.entry}}]}},
-            'partner': {'statusContract':deepcopy(status)}}
+        self.node = {'type': 'field', 'name': 'partner', 'nativeIdentity': {'occurrenceKey': 'partner-1'},
+                     'fieldInfo': {'relation_entry': self.entry}}
+        self.parent_contract = {'pageInfo': {'viewType': 'form', 'model': 'payment'},
+            'statusContract': deepcopy(status), 'layoutContract': {'containerTree': [self.node]}}
+        self.contracts = {'payment': self.parent_contract, 'partner': {'statusContract': deepcopy(status)}}
+        import runpy
+        self.project_origins = runpy.run_path(str(ROOT / 'core/relation_action_authority.py'))['project_relation_origins']
+
+    def project_origin(self, menu_id=545):
+        self.node['fieldInfo'].pop('relation_origin', None)
+        self.project_origins(self.parent_contract, parent=self.parent, action_id=775, menu_id=menu_id,
+                             published_entries=self.authority['primary_actions'])
+        return self.node['fieldInfo'].get('relation_origin')
 
     def validate(self):
+        self.project_origin(self.origin["source"]["menu_id"])
         return self.handler(324, params=self.params, env=self.env, contracts=self.contracts)[0]
 
     def test_exact_unpublished_child_read_uses_fresh_published_parent_and_child_checks(self):
@@ -799,6 +816,46 @@ class RelationReadRouteTest(unittest.TestCase):
         self.params['project_id'] = 10
         self.assertFalse(self.validate().ok)
         self.assertEqual(self.contract_reads, [])
+
+    def test_action_source_requires_a_published_menuless_entry(self):
+        self.origin["source"].update(kind="action", menu_id=0)
+        self.assertFalse(self.validate().ok)
+        self.authority["primary_actions"][1]["menu_id"] = 0
+        self.assertEqual(self.project_origin(0), self.origin)
+        self.assertTrue(self.validate().ok)
+        self.entry["menu_id"] = None
+        self.origin["target"]["menu_id"] = self.params["menu_id"] = 0
+        self.assertTrue(self.validate().ok)
+
+    def test_scene_source_reloads_through_scene_admission_and_checks_exact_identity(self):
+        self.origin["source"].update(kind="scene", scene_key="entry.payment")
+        self.parent_contract["sceneEnvelope"] = {"identity": {"key": "entry.payment", "sourceAuthority": "effective_scene_declaration"},
+            "nativeTarget": {"model": "payment", "menuId": 545, "actionId": 775}}
+        self.contracts["entry.payment"] = self.parent_contract
+        self.assertFalse(self.validate().ok)
+        self.authority["primary_actions"][1]["scene_key"] = "entry.payment"
+        self.assertTrue(self.validate().ok)
+        self.assertEqual(self.contract_reads[0]["scene_key"], "entry.payment")
+        self.contracts["entry.other"] = self.parent_contract
+        self.origin["source"]["scene_key"] = "entry.other"
+        self.assertFalse(self.validate().ok)
+
+    def test_same_name_at_another_occurrence_does_not_authorize(self):
+        duplicate = deepcopy(self.node)
+        duplicate["nativeIdentity"]["occurrenceKey"] = "partner-2"
+        duplicate["fieldInfo"]["relation_entry"]["can_open"] = False
+        self.parent_contract["layoutContract"]["containerTree"].append(duplicate)
+        self.origin["occurrence_key"] = "partner-2"
+        self.assertFalse(self.validate().ok)
+
+    def test_source_context_is_bound_to_current_parent(self):
+        self.authority["primary_actions"][1]["context_requirements"] = {
+            "required_query": ["payment_id"], "record_query": "payment_id", "record_model": "payment",
+        }
+        self.origin["context"] = {"payment_id": self.parent.id}
+        self.assertTrue(self.validate().ok)
+        self.origin["context"] = {"payment_id": 999}
+        self.assertFalse(self.validate().ok)
 
 
 if __name__ == "__main__":

@@ -39,7 +39,11 @@ from odoo.http import request
 from ..core.base_handler import BaseIntentHandler
 from ..core.intent_operation_policy import ExecutionPolicyParameterError
 from ..core.native_operation_proxy import NativeOperationProxy
+from ..core.collection_field_action import FIELD_ACTION_PARAM, mutation_policy, supports_field_action
 from ..core.record_write_version import (
+    FIELD_NOT_PROJECTED,
+    FIELD_OMITTED,
+    FIELD_RESULTS,
     RECORD_AVAILABLE,
     RECORD_UNAVAILABLE,
     RETURN_FIELDS_PARAM,
@@ -76,7 +80,6 @@ from ..utils.reason_codes import (
     REASON_INTERNAL_ERROR,
     REASON_MULTI_CURRENCY_AGGREGATION_PROHIBITED,
     REASON_NOT_FOUND,
-    REASON_OK,
     REASON_PERMISSION_DENIED,
     REASON_PROJECT_SCOPE_DENIED,
     REASON_READONLY_PROJECTION_MUTATION_DENIED,
@@ -1858,16 +1861,7 @@ class ApiDataHandler(BaseIntentHandler):
         return None
 
     def _mutation_policy(self, model: str, op: str) -> Dict[str, Any]:
-        payload = call_extension_hook_first(
-            self.env,
-            "smart_core_api_data_mutation_policy",
-            self.env,
-            model,
-            op,
-        )
-        if isinstance(payload, dict):
-            return payload
-        return {"allowed": True, "reason_code": REASON_OK, "source": "smart_core_default"}
+        return mutation_policy(self.env, model, op)
 
     def _check_mutation_policy(self, model: str, op: str):
         policy = self._mutation_policy(model, op)
@@ -2103,6 +2097,28 @@ class ApiDataHandler(BaseIntentHandler):
             return group_sample_limit_error
         search_term = ""
 
+        relation_context = self._dig(p, "relation_context")
+        if relation_context is not None:
+            from ..core.native_relation_context import (
+                NativeRelationContextError, NativeRelationDraftContextRequired, resolve_candidate_context,
+            )
+            from ..core.project_context import record_in_business_scope
+
+            if context_raw or sudo:
+                return self._err(400, "RELATION_CONTEXT_CONFLICT")
+            try:
+                field_context = resolve_candidate_context(
+                    self.env, relation_context, model, p, ctx, record_in_business_scope,
+                )
+            except NativeRelationDraftContextRequired:
+                return self._err(422, "关系候选需要新建父记录的草稿字段", reason_code="RELATION_DRAFT_CONTEXT_REQUIRED")
+            except (AccessError, NativeRelationContextError):
+                return self._err(403, "RELATION_CONTEXT_DENIED")
+            ctx = {**ctx, **field_context}
+            # Native model ordering can depend on field context (e.g. partner rank).
+            if field_context:
+                order = ""
+
         if context_raw:
             parsed_ctx = self._safe_eval_with_runtime(context_raw)
             if not isinstance(parsed_ctx, dict):
@@ -2331,9 +2347,21 @@ class ApiDataHandler(BaseIntentHandler):
         if sudo:
             env_model = env_model.sudo()
 
+        field_action = self._dig(p, FIELD_ACTION_PARAM)
+        if field_action is not None:
+            if not isinstance(field_action, str) or fields != ["id", field_action, TOKEN_FIELD]:
+                return self._err(400, "字段动作必须读取声明中的字段和记录版本。")
+            denied = self._check_mutation_policy(model, "write")
+            if denied:
+                return denied
+            if not supports_field_action(env_model, field_action):
+                return self._err(403, "当前字段动作不可用。", reason_code=REASON_PERMISSION_DENIED)
+
         fields_safe = self._filter_readable_fields(env_model, fields)
         if TOKEN_FIELD in fields and supports_record_version(env_model):
-            rows, project_scope_meta, error = self._read_versioned_rows(env_model, ids, fields_safe, p, ctx)
+            rows, project_scope_meta, error = self._read_versioned_rows(
+                env_model, ids, fields_safe, p, ctx, write_access=field_action is not None,
+            )
             if error:
                 return error
         else:
@@ -2361,7 +2389,7 @@ class ApiDataHandler(BaseIntentHandler):
         }
         return data, meta
 
-    def _read_versioned_rows(self, env_model, ids, fields, params, context):
+    def _read_versioned_rows(self, env_model, ids, fields, params, context, *, write_access=False):
         for attempt in range(2):
             if attempt:
                 env_model.env.invalidate_all()
@@ -2384,6 +2412,8 @@ class ApiDataHandler(BaseIntentHandler):
                 scoped_error = self._ensure_records_in_record_scope(env_model, ids, params, context)
                 if scoped_error:
                     return [], {}, scoped_error
+                if write_access:
+                    recs.check_access_rule("write")
                 rows = recs.read(fields)
                 after = {record.id: read_row_version(record, scope) for record in recs}
             except AccessError:
@@ -2611,6 +2641,17 @@ class ApiDataHandler(BaseIntentHandler):
         env_model = self.env[model].with_context(ctx)
         if sudo:
             env_model = env_model.sudo()
+        field_action = self._dig(p, FIELD_ACTION_PARAM)
+        if field_action is not None:
+            if (
+                not isinstance(field_action, str)
+                or list(vals) != [field_action]
+                or type(vals[field_action]) is not bool
+                or return_fields != [field_action]
+            ):
+                return self._err(400, "字段动作必须写入并回读声明中的布尔字段。")
+            if not supports_field_action(env_model, field_action):
+                return self._err(403, "当前字段动作不可用。", reason_code=REASON_PERMISSION_DENIED)
         versioned = supports_record_version(env_model)
         if versioned and len(ids) != 1:
             return self._err(400, "版本化写入仅支持单条记录")
@@ -2689,19 +2730,32 @@ class ApiDataHandler(BaseIntentHandler):
         )
 
     def _write_record_projection(self, recs, fields, params, context):
-        # Re-evaluate the same scope after writing, since the change can move
-        # the record outside the caller's readable scope.
-        if self._ensure_records_in_record_scope(recs, recs.ids, params, context):
-            return {"record_status": RECORD_UNAVAILABLE}
-        fields = self._filter_readable_fields(recs, list(dict.fromkeys(fields)))
+        unavailable = {"record_status": RECORD_UNAVAILABLE}
         try:
-            rows = recs.read(fields)
+            # A write can move the record outside the caller's readable scope.
+            if self._ensure_records_in_record_scope(recs, recs.ids, params, context):
+                return unavailable
+            readable = self._filter_readable_fields(recs, list(dict.fromkeys(fields)))
+            rows = recs.read(readable)
         except (AccessError, AccessDenied, MissingError):
-            return {"record_status": RECORD_UNAVAILABLE}
-        rows = self._normalize_display_rows(recs, rows)
-        if not rows:
-            return {"record_status": RECORD_UNAVAILABLE}
-        return {"record_status": RECORD_AVAILABLE, "record": rows[0]}
+            return unavailable
+        if len(rows) != 1 or rows[0].get("id") != recs.ids[0]:
+            return unavailable
+
+        # Even a native read override cannot return fields outside this projection.
+        readable_fields = set(readable)
+        row = {field: value for field, value in rows[0].items() if field in readable_fields}
+        [row] = self._normalize_display_rows(recs, [row])
+        results = []
+        for field in fields:
+            if field in row:
+                results.append({"status": RECORD_AVAILABLE})
+            else:
+                results.append({
+                    "status": FIELD_OMITTED,
+                    "reason": FIELD_NOT_PROJECTED if field in readable_fields else RECORD_UNAVAILABLE,
+                })
+        return {"record_status": RECORD_AVAILABLE, "record": row, FIELD_RESULTS: results}
 
     def _format_csv_value(self, value: Any) -> str:
         if value is None:

@@ -48,7 +48,9 @@ class _OnchangeModel(_Model):
             "line_patches": [
                 {
                     "field": "line_ids",
-                    "row_id": "bad",
+                    "row_id": 0,
+                    "row_key": "draft-a",
+                    "row_state": "create",
                     "patch": {"name": "A"},
                 }
             ]
@@ -179,23 +181,61 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertNotIn("unified_page_patch_v2", result)
 
-    def test_invalid_backend_line_row_id_does_not_break_normalization(self):
+    def test_invalid_native_line_identity_rejects_the_whole_response(self):
+        model = _OnchangeModel()
+        model.env = _Env({"x.line": _LineModel()})
+        handler = self.module.ApiOnchangeHandler(
+            env=_Env({"x.model": model, **model.env}),
+            params={"model": "x.model", "changed_fields": ["line_ids"], "values": {"line_ids": []},
+                    "include_v2_patch": True},
+        )
+        row = {"field": "line_ids", "row_id": 0, "row_key": "draft-a", "row_state": "create",
+               "patch": {"name": "A"}}
+        invalid_patches = [
+            {"row_id": "bad"}, {"row_id": True}, {"row_id": 9007199254740992},
+            {"row_key": ""}, {"row_key": " "}, {"row_key": 42}, {"row_id": 9},
+            {"row_state": None}, {"row_state": "delete"}, {"field": "other_ids"},
+        ]
+        invalid_batches = [[{**row, **changes}] for changes in invalid_patches]
+        invalid_batches.append([row, {**row, "patch": {"name": "B"}}])
+        for rows in invalid_batches:
+            with self.subTest(rows=rows), \
+                    patch.object(model, "onchange", return_value={"value": {"line_ids": []}, "line_patches": rows}), \
+                    patch.object(self.module, "assemble_unified_page_patch_v2") as assemble:
+                result = handler.handle()
+                self.assertFalse(result["ok"], result)
+                self.assertEqual(result["error"]["reason_code"], "ONCHANGE_RESPONSE_INVALID")
+                self.assertNotIn("data", result)
+                assemble.assert_not_called()
+
+    def test_native_virtual_keys_survive_replay_and_v2_projection_input(self):
         model = _OnchangeModel()
         line = _LineModel()
+        model._fields = {
+            "line_ids": _Field("one2many", "x.line"),
+            "other_ids": _Field("one2many", "x.line"),
+        }
         model.env = _Env({"x.line": line})
-        env = _Env({"x.model": model, "x.line": line})
         handler = self.module.ApiOnchangeHandler(
-            env=env,
-            params={"model": "x.model", "changed_fields": ["line_ids"], "values": {"line_ids": []}},
+            env=_Env({"x.model": model, "x.line": line}),
+            params={"model": "x.model", "changed_fields": ["line_ids"], "values": {"line_ids": []},
+                    "include_v2_patch": True},
         )
-
-        result = handler.handle()
-
-        self.assertTrue(result["ok"])
-        line_patch = result["data"]["line_patches"][0]
-        self.assertEqual(line_patch["row_id"], 0)
-        self.assertEqual(line_patch["row_state"], "create")
-        self.assertEqual(line_patch["command_hint"], [0])
+        row = {"field": "line_ids", "row_id": 0, "row_key": "draft-a", "row_state": "create",
+               "patch": {"name": "A"}}
+        rows = [row, {**row, "row_key": "draft-b"}, {**row, "field": "other_ids"}]
+        with patch.object(model, "onchange", return_value={"line_patches": rows}), \
+                patch.object(self.module, "assemble_unified_page_patch_v2",
+                             return_value={"meta": {"contractVersion": "2.0"}}) as assemble:
+            first = handler.handle()
+            second = handler.handle()
+        self.assertTrue(first["ok"], first)
+        self.assertEqual(first, second)
+        normalized = first["data"]["line_patches"]
+        self.assertEqual([(item["field"], item["row_key"]) for item in normalized],
+                         [("line_ids", "draft-a"), ("line_ids", "draft-b"), ("other_ids", "draft-a")])
+        self.assertEqual(normalized, assemble.call_args.args[0]["line_patches"])
+        self.assertTrue(all(item["command_hint"] == [0] for item in normalized))
 
     def test_line_patch_relation_values_normalize_to_public_wire(self):
         model = _OnchangeModel()
@@ -414,6 +454,69 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         self.assertTrue(result['ok'], result)
         native.assert_called_once_with({'name': '', 'parent_id': {}}, [], {'name': {}})
         self.assertEqual(result['data']['patch'], {'name': 'Native'})
+
+    def test_child_initialization_resolves_selected_native_context_and_defaults(self):
+        parent, child, params = self._child_initialization_case()
+        parent.env.context = {"allowed_company_ids": [1]}
+        parent.env.uid = 5
+        parent._fields["contract_id"] = _Field("many2one", "construction.contract")
+        params["values"] = {"contract_id": [34, "Contract"]}
+        params["child_initialization"].update(locator="/form[1]/field[2]", values={})
+        arch = """<form><field name="contract_id"/>
+            <field name="line_ids" context="{'default_contract_id': contract_id}"/>
+            <field name="line_ids" context="{'default_contract_id': context.get('active_id')}"/></form>"""
+        with patch.object(parent, "get_view", return_value={"arch": arch}), \
+                patch.object(child, "with_context", return_value=child) as with_context, \
+                patch.object(child, "default_get", create=True, return_value={"name": "Native default"}) as defaults, \
+                patch.object(child, "onchange", create=True, return_value={"value": {"name": "Native default"}}) as native:
+            result = self.module.ApiOnchangeHandler(env=_Env({"x.model": parent}), params=params).handle()
+        self.assertTrue(result["ok"], result)
+        with_context.assert_called_once_with(default_contract_id=34)
+        defaults.assert_called_once_with(["name"])
+        self.assertEqual(native.call_args.args[0]["name"], "Native default")
+
+    def test_new_parent_requires_explicit_draft_dependencies(self):
+        from xml.etree import ElementTree
+        from odoo.addons.smart_core.core import native_relation_context
+
+        parent, child, params = self._child_initialization_case()
+        parent.env.context = {}
+        parent.env.uid = 5
+        parent._fields["contract_id"] = _Field("many2one", "construction.contract")
+        arch = """<form><field name="contract_id"/>
+            <field name="line_ids" context="{'default_contract_id': contract_id}"/></form>"""
+        reference = {"model": "x.model", "record_id": 0, "view_id": 7,
+                     "field": "line_ids", "locator": "/form[1]/field[2]"}
+        env = _Env({"x.model": parent})
+        with patch.object(native_relation_context, "load_relation_view", return_value=ElementTree.fromstring(arch)):
+            with self.assertRaises(native_relation_context.NativeRelationDraftContextRequired):
+                native_relation_context.resolve_candidate_context(env, reference, "x.line", {}, {}, None)
+
+        with patch.object(parent, "get_view", return_value={"arch": arch}), \
+                patch.object(child, "onchange", create=True) as native:
+            result = self.module.ApiOnchangeHandler(env=env, params=params).handle()
+            self.assertEqual(result["error"]["reason_code"], "ONCHANGE_SPEC_INVALID")
+            native.assert_not_called()
+
+        resolved = native_relation_context.record_context(
+            parent, 0, "{'default_contract_id': contract_id}", {"contract_id": False},
+        )
+        self.assertEqual(resolved, {"default_contract_id": False})
+
+    def test_child_initialization_refuses_ambiguous_context_and_scope_override(self):
+        parent, child, params = self._child_initialization_case()
+        parent.env.context = {"allowed_company_ids": [1]}
+        parent.env.uid = 5
+        for arch in (
+            """<form><field name="line_ids" context="{'default_name': 'First'}"/>
+                    <field name="line_ids" context="{'default_name': 'Second'}"/></form>""",
+            """<form><field name="line_ids" context="{'allowed_company_ids': [2]}"/></form>""",
+        ):
+            with self.subTest(arch=arch), patch.object(parent, "get_view", return_value={"arch": arch}), \
+                    patch.object(child, "onchange", create=True) as native:
+                result = self.module.ApiOnchangeHandler(env=_Env({"x.model": parent}), params=params).handle()
+                native.assert_not_called()
+                self.assertEqual(result["error"]["reason_code"], "ONCHANGE_SPEC_INVALID")
 
     def test_child_initialization_accepts_monetary_currency_wire_field(self):
         parent = _OnchangeModel()

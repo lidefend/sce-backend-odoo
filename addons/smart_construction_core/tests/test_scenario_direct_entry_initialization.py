@@ -34,7 +34,7 @@ from odoo.addons.smart_construction_scene.services.business_scene_enablement imp
 
 @tagged('post_install', '-at_install', 'sc_gate', 'scenario_direct_initialization')
 class TestScenarioDirectInitialization(TransactionCase):
-    """Run in local.test from a freshly installed module, with no fixture grants."""
+    """Run in local.test against installed declarations and isolated test records."""
 
     def test_installed_database_facts_match_contract(self):
         """Acceptance only: installed facts -> actual draft/published contracts."""
@@ -322,6 +322,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(actual_catalog['role_precedence'], tuple(row['role_code'] for row in roles if row['role_code'] not in catalog.get('capability_role_codes', [])))
         expected_landings = {key: row['landing_scene_candidates'] for key, row in policy['role_surface']['roles'].items()}
         self.assertEqual(load_role_surface_contract(self.env)['roles'], expected_landings)
+        self._assert_installed_collection_favorite_contract()
+        self._assert_installed_relation_origin_contract()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
@@ -420,6 +422,202 @@ class TestScenarioDirectInitialization(TransactionCase):
                 status = matches[0]
                 self.assertEqual((status['visible'], status['disabled']), (True, False), status)
         return len(installed_commands)
+
+    def _assert_installed_collection_favorite_contract(self):
+        menu = self.env.ref('smart_construction_core.menu_sc_project_project')
+        action = menu.action
+        view_id = next(view_id for view_id, mode in action.views if mode == 'tree')
+        native_view = self.env['ir.ui.view'].browse(view_id)
+        favorite = native_view._get_combined_arch().xpath(
+            './field[@widget="boolean_favorite"]'
+        )
+        self.assertEqual(len(favorite), 1)
+        field = favorite[0].get('name')
+        native_field = self.env[action.res_model].fields_get([field])[field]
+        self.assertFalse(native_field['readonly'])
+        result = UiContractV2Handler(
+            self.env, su_env=self.env['ir.model'].sudo().env,
+        ).handle({
+            'op': 'action_open',
+            'model': action.res_model,
+            'action_id': action.id,
+            'menu_id': menu.id,
+            'scene_key': 'entry.smart_construction_core.menu_sc_project_project',
+            'view_type': 'tree',
+            'client_type': 'web_pc',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            'delivery_profile': 'full',
+            'context': {'company_id': self.env.company.id},
+        })
+        if hasattr(result, 'to_legacy_dict'):
+            result = result.to_legacy_dict()
+        self.assertTrue(result.get('ok', True), result.get('error'))
+        policies = result['data']['actionContract']['surfacePolicies']
+        import_policy = policies['import_idempotency']
+        self.assertEqual(import_policy['phase'], 'execute')
+        self.assertEqual(import_policy['key_param'], 'idempotency_key')
+        self.assertEqual(import_policy['key_prefix'], 'import:v2:')
+        self.assertEqual(import_policy['claim'], 'database_unique_commit_with_import')
+        self.assertEqual(
+            self.env['sc.idempotency.record']._fields['private_result_json'].groups,
+            'base.group_system',
+        )
+        action_results = policies['batch_failure_results']
+        self.assertEqual(action_results['execution_intent'], 'api.data.batch')
+        self.assertEqual(action_results['query']['intent'], 'batch.result.query')
+        self.assertEqual(action_results['query']['ordering'], 'snapshot_request_order')
+        from odoo.addons.smart_core.core.extension_loader import handlers_for_env
+        handler = handlers_for_env(self.env)[action_results['query']['intent']]
+        self.assertEqual(handler.EXECUTION_POLICIES, ('read',))
+        self.assertEqual(action_results['retention_seconds'], 86400)
+        self.assertIn('sc.api.data.batch.result', self.env)
+        actions = policies['collection_field_actions']
+        self.assertEqual(set(actions), {field})
+        declared = actions[field]
+        self.assertEqual(declared['value_type'], native_field['type'])
+        self.assertEqual(declared['read']['fields'], ['id', field, '_sc_record_version'])
+        self.assertEqual(declared['return_fields'], [field])
+        self.assertEqual(declared['version_policy']['request_param'], 'if_match')
+        self.assertEqual(declared['version_policy']['receipt']['version_field'], 'record_version')
+        self.assertEqual(declared['version_policy']['receipt']['field_results'], {
+            'response_field': 'field_results',
+            'mapping': 'return_fields_order',
+            'included_when_record_status': 'available',
+            'status_field': 'status',
+            'available_status': 'available',
+            'omitted_status': 'omitted',
+            'reason_field': 'reason',
+            'reasons': {
+                'unavailable': 'field_identity_or_read_access_unavailable',
+                'not_projected': 'readable_field_missing_from_projection',
+            },
+        })
+
+    def _assert_installed_relation_origin_contract(self):
+        menu = self.env.ref('smart_construction_core.menu_sc_project_project')
+        action = menu.action
+        role = self.env.ref('smart_construction_core.group_sc_role_operation_user')
+        actor = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Relation origin fact', 'login': 'relation-origin-fact',
+            'company_id': self.env.company.id, 'company_ids': [(6, 0, self.env.company.ids)],
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id, role.id])],
+        })
+        partner = self.env['res.partner'].create({'name': 'Relation origin fact', 'customer_rank': 1})
+        project = self.env[action.res_model].with_context(tracking_disable=True).create({
+            'name': 'Relation origin fact', 'partner_id': partner.id, 'user_id': actor.id,
+            'company_id': actor.company_id.id, 'operation_strategy': 'direct',
+            'privacy_visibility': 'employees',
+        })
+        self.assertEqual(project._fields['partner_id'].comodel_name, partner._name)
+        scene_key = 'entry.smart_construction_core.menu_sc_project_project'
+        actor_env = project.with_user(actor).env
+        result = UiContractV2Handler(actor_env, su_env=actor_env['ir.model'].sudo().env).handle({
+            'op': 'action_open', 'model': action.res_model, 'action_id': action.id, 'menu_id': menu.id,
+            'scene_key': scene_key, 'view_type': 'form', 'render_profile': 'readonly',
+            'record_id': project.id, 'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        if hasattr(result, 'to_legacy_dict'):
+            result = result.to_legacy_dict()
+        self.assertTrue(result.get('ok', True), result.get('error'))
+        contract = result['data']
+        nodes = list(contract['layoutContract']['containerTree'])
+        occurrences = []
+        candidates = []
+        while nodes:
+            node = nodes.pop()
+            if node.get('type') == 'field':
+                if node.get('name') == 'partner_id':
+                    info = node.get('fieldInfo') or {}
+                    entry = info.get('relation_entry') or info.get('relationEntry') or {}
+                    candidates.append({
+                        'identity': (node.get('nativeIdentity') or {}).get('occurrenceKey'),
+                        'can_open': entry.get('can_open'), 'action': entry.get('action_id'),
+                        'invisible': node.get('invisible'), 'modifiers': node.get('modifiers'),
+                    })
+                    if info.get('relation_origin'):
+                        occurrences.append(node)
+            else:
+                nodes.extend(node.get('children') or [])
+        self.assertTrue(occurrences, {
+            'field': 'partner_id', 'occurrences': candidates, 'view': contract['pageInfo'].get('viewType'),
+            'read': contract['statusContract']['globalStatus'].get('effectiveRecordCapabilities'),
+            'scene_target': (contract.get('sceneEnvelope') or {}).get('nativeTarget'),
+        })
+        for node in occurrences:
+            origin = node['fieldInfo']['relation_origin']
+            self.assertEqual(origin['source'], {
+                'kind': 'menu', 'action_id': action.id, 'menu_id': menu.id,
+            })
+            self.assertEqual((origin['model'], origin['record_id'], origin['field']),
+                             (project._name, project.id, 'partner_id'))
+            self.assertEqual(origin['occurrence_key'], node['nativeIdentity']['occurrenceKey'])
+            target = origin['target']
+            target_action = self.env['ir.actions.act_window'].browse(target['action_id']).exists()
+            self.assertEqual((target['model'], target_action.res_model), (partner._name, partner._name))
+            if target['menu_id']:
+                self.assertEqual(self.env['ir.ui.menu'].browse(target['menu_id']).action, target_action)
+
+        from odoo.addons.smart_core.handlers.route_authority_validate import RouteAuthorityValidateHandler
+        result = RouteAuthorityValidateHandler(actor_env, su_env=actor_env['ir.model'].sudo().env).handle({
+            'model': partner._name, 'record_id': partner.id, 'action_id': target['action_id'],
+            'menu_id': target['menu_id'], 'route_path': f'/r/{partner._name}/{partner.id}',
+            'access_mode': 'read', 'render_profile': 'readonly', 'relation_origin': origin,
+        })
+        self.assertTrue(result.ok, result.error)
+        source = node['fieldInfo']['relationContext']
+        self.assertEqual((source['model'], source['record_id'], source['field']),
+                         (project._name, project.id, 'partner_id'))
+        from odoo.addons.smart_core.core.native_relation_context import load_relation_view, occurrence_context
+        root = load_relation_view(project.with_user(actor), source['view_id'])
+        raw = occurrence_context(root, source['field'], source['locator'])
+        self.assertEqual(ast.literal_eval(raw), node['fieldInfo']['context'])
+        self.assertEqual(node['fieldInfo']['context'], {'res_partner_search_mode': 'customer'})
+
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        other = self.env['res.partner'].create({'name': 'Relation origin A', 'customer_rank': 0})
+        query = {
+            'op': 'list', 'model': 'res.partner', 'fields': ['id', 'name'],
+            'domain': [('id', 'in', [partner.id, other.id])],
+            'order': 'name asc', 'relation_context': source,
+        }
+        response = ApiDataHandler(actor_env).run(payload={'params': query})
+        self.assertIsInstance(response, tuple, response)
+        customer_rows, _ = response
+        self.assertEqual([row['id'] for row in customer_rows['records']], [partner.id, other.id])
+        outside = ApiDataHandler(actor_env).run(payload={
+            'params': {**query, 'current_project_id': project.id + 1},
+        })
+        self.assertEqual(outside['error']['message'], 'RELATION_CONTEXT_DENIED')
+
+        contract_view = self.env.ref('smart_construction_core.view_construction_contract_income_form')
+        income_model = self.env[contract_view.model]
+        result = UiContractV2Handler(self.env, su_env=self.env['ir.model'].sudo().env).handle({
+            'op': 'model', 'model': income_model._name, 'view_id': contract_view.id,
+            'view_type': 'form', 'render_profile': 'create',
+            'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        self.assertTrue(result.ok, result.error)
+        nodes = list(result.data['layoutContract']['containerTree'])
+        while nodes:
+            line_node = nodes.pop()
+            if line_node.get('type') == 'field' and line_node.get('name') == 'line_ids':
+                break
+            nodes.extend(line_node.get('children') or [])
+        else:
+            self.fail('installed income contract line field is absent from the generated contract')
+        line_info = line_node['fieldInfo']
+        line_source = line_info['relationContext']
+        root = load_relation_view(income_model, line_source['view_id'])
+        self.assertEqual(occurrence_context(root, 'line_ids', line_source['locator']),
+                         "{'default_contract_id': contract_id}")
+        self.assertEqual(line_info['context'], {'default_contract_id': False})
+
+
 
     def test_existing_identity_declarations_sync_from_xml_facts(self):
         from ..services.product_default_roles import load_product_default_roles

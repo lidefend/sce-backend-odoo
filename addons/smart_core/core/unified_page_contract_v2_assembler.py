@@ -2790,6 +2790,18 @@ def _assemble_ui_contract(
     _append_ui_contract_row_actions(contract, ui, source=source)
     _append_registered_kanban_row_action(contract, model=model, view_type=view_type)
     _ensure_native_surface_policies(contract, source)
+    surface_policies = contract["actionContract"].get("surfacePolicies", {})
+    surface_policies.pop("collection_field_actions", None)
+    if view_type == "tree":
+        from .collection_field_action import collection_field_actions
+
+        column_names = [
+            name for row in _list(collection_view.get("columns"))
+            if (name := _text(row.get("name") if isinstance(row, dict) else row)) in fields_by_name
+        ]
+        field_actions = collection_field_actions(fact_env, model, column_names)
+        if field_actions:
+            surface_policies["collection_field_actions"] = field_actions
     reconcile_form_persistence_action(contract)
     return contract
 
@@ -8045,6 +8057,11 @@ def _ensure_native_surface_policies(
         )
         if capabilities.get("actions"):
             surface_policies["collection_capabilities"] = capabilities
+    from .batch_result_protocol import batch_result_policy
+    from .import_idempotency_protocol import import_idempotency_policy
+
+    surface_policies["batch_failure_results"] = batch_result_policy()
+    surface_policies["import_idempotency"] = import_idempotency_policy()
     action_contract["surfacePolicies"] = surface_policies
     contract["actionContract"] = action_contract
 

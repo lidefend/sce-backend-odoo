@@ -6,7 +6,7 @@ class NativeOnchangeSpecError(ValueError):
     pass
 
 
-def build_native_onchange_spec(model, view_id=None):
+def build_native_onchange_spec(model, view_id=None, *, include_root=False):
     # get_view applies the current user's group restrictions and inherited views.
     view = model.get_view(view_id=view_id, view_type="form")
     if view.get("id"):
@@ -106,7 +106,8 @@ def build_native_onchange_spec(model, view_id=None):
         walk(container)
         return result
 
-    return collect(model, root)
+    spec = collect(model, root)
+    return (spec, root) if include_root else spec
 
 
 def normalize_native_onchange_values(model, values):
@@ -137,12 +138,12 @@ def normalize_native_onchange_values(model, values):
     return output
 
 
-def initialize_native_child(parent, parent_values, parent_spec, block, parent_id=0):
-    return _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id, initialize=True)
+def initialize_native_child(parent, parent_values, parent_spec, block, parent_id=0, *, view=None):
+    return _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id, initialize=True, view=view)
 
 
-def onchange_native_child(parent, parent_values, parent_spec, block, parent_id=0):
-    return _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id, initialize=False)
+def onchange_native_child(parent, parent_values, parent_spec, block, parent_id=0, *, view=None):
+    return _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id, initialize=False, view=view)
 
 
 def _native_child_inverse_name(parent, child, relation_field):
@@ -217,12 +218,15 @@ def _native_related_child_binding(parent, child, relation_field):
     }
 
 
-def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id, *, initialize):
+def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id, *, initialize, view):
     """Run child ORM semantics with the authorized parent view and inverse."""
     keys = {'field', 'fields', 'values'} if initialize else {'field', 'fields', 'values', 'changed_fields', 'record_id'}
-    if type(block) is not dict or set(block) != keys:
+    if type(block) is not dict or set(block) - {"locator"} != keys:
         raise NativeOnchangeSpecError('invalid child initialization request')
     name, names, values = block['field'], block['fields'], block['values']
+    locator = block.get('locator')
+    if locator is not None and (not isinstance(locator, str) or not locator):
+        raise NativeOnchangeSpecError('invalid child field occurrence')
     if type(name) is not str or type(names) is not list or not names or any(type(n) is not str for n in names):
         raise NativeOnchangeSpecError('invalid child field selection')
     field = parent._fields.get(name)
@@ -298,6 +302,19 @@ def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id,
     }
     if parent_id:
         parent_draft['id'] = parent_id
+    field_context = {}
+    if view is not None:
+        from .native_relation_context import NativeRelationContextError, occurrence_context, record_context
+
+        try:
+            raw = occurrence_context(view, name, locator)
+            field_context = record_context(parent, parent_id, raw, parent_values)
+        except NativeRelationContextError as exc:
+            raise NativeOnchangeSpecError(str(exc)) from exc
+    if field_context:
+        child = child.with_context(**field_context)
+        if initialize:
+            values = {**child.default_get(names), **values}
     child_values = {
         **values,
         inverse: owner_id if related_binding else parent_draft,

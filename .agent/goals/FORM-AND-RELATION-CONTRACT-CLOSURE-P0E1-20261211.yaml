@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FORM-AND-RELATION-CONTRACT-CLOSURE-P0E1-20261211",
+    "status": "active",
+    "title": "Bind and commit native import idempotency atomically",
+    "formal_product_layer": "P0",
+    "layer_target": "Native import request identity and authorized replay",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Bind normalized import inputs and caller scope to the durable claim and commit a protected receipt with the original business writes.",
+    "why_here": "P0 owns native intent execution, standardized idempotency, and schema.",
+    "why_not_elsewhere": [
+      "Native models and the Odoo import kernel keep business validation, parser behavior and native ACLs."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/core/import_idempotency_protocol.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/api_data_import.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/models/idempotency_record.py",
+        "addons/smart_core/utils/idempotency.py",
+        "addons/smart_core/tests/test_api_data_import_mapping.py",
+        "addons/smart_core/tests/test_write_idempotency_claim.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json"
+      ],
+      "product_behavior": "Collection import execution and replay; preview keeps native diagnostics."
+    },
+    "exclusions": [
+      "Frontend source and deployment",
+      "P0-E2 and P0-E3",
+      "Additional ORM selectors",
+      "Persistent data writes"
+    ],
+    "run": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0E1-20261211/run.json"
+  }
+}

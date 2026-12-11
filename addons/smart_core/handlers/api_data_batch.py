@@ -1,57 +1,115 @@
 # -*- coding: utf-8 -*-
 
 import logging
+import re
 import base64
 import csv
+from hashlib import sha256
 import io
-from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Any, Dict, List
+from secrets import token_hex
 from uuid import uuid4
 
 from odoo.exceptions import AccessError
 
 from ..core.base_handler import BaseIntentHandler
-try:
-    from ..core.project_context import apply_business_scope_domain
-except ImportError:  # pragma: no cover - compatibility for lightweight boundary tests
-    from ..core.project_context import apply_project_scope_domain
-    try:
-        from ..core.project_context import selected_record_context_id_from_context
-    except ImportError:  # pragma: no cover - compatibility for older lightweight boundary tests
-        from ..core.project_context import selected_project_id_from_context as selected_record_context_id_from_context
-
-    def apply_business_scope_domain(env_model, domain, params=None, context=None):
-        return apply_project_scope_domain(env_model, domain, selected_record_context_id_from_context(params, context))
-from ..core.request_params import parse_bool, parse_non_negative_int, parse_positive_int
+from ..core.batch_result_protocol import (
+    BATCH_DEFAULT_PAGE_SIZE,
+    BATCH_FAILURE_MESSAGES,
+    BATCH_MAX_PAGE_SIZE,
+    BATCH_RESULT_MODEL,
+    BATCH_RESULT_UNAVAILABLE,
+    BATCH_ROW_UNAVAILABLE,
+    batch_scope,
+    decode_cursor,
+    encode_cursor,
+)
+from ..core.project_context import apply_business_scope_domain
+from ..core.request_params import parse_positive_int
 from ..core.native_operation_proxy import NativeOperationProxy
 from .reason_codes import (
     REASON_CONFLICT,
-    REASON_REPLAY_WINDOW_EXPIRED,
     REASON_NOT_FOUND,
-    REASON_OK,
     REASON_PERMISSION_DENIED,
     REASON_WRITE_FAILED,
     batch_failure_meta,
 )
 from ..utils.idempotency import (
-    apply_idempotency_identity,
-    build_idempotency_fingerprint,
     build_idempotency_conflict_response,
-    enrich_replay_contract,
+    build_idempotency_fingerprint,
+    build_idempotency_in_flight_response,
+    claim_write_idempotency,
+    complete_write_idempotency,
     normalize_request_id,
-    resolve_idempotency_decision,
-    replay_window_seconds,
 )
 
 _logger = logging.getLogger(__name__)
+_BATCH_EVENT = "API_DATA_BATCH"
+
+
+def _collect_batch_params(handler, payload: Dict[str, Any]) -> Dict[str, Any]:
+    params = {}
+    if isinstance(payload, dict):
+        if isinstance(payload.get("context"), dict):
+            params.setdefault("context", {}).update(payload.get("context") or {})
+        params.update(payload.get("params") or {})
+        params.update(payload.get("payload") or {})
+    if isinstance(handler.params, dict):
+        params.update(handler.params)
+    return params
+
+
+def _batch_request_context(params: Dict[str, Any]) -> Dict[str, Any]:
+    ctx = dict(params.get("context") or {}) if isinstance(params.get("context"), dict) else {}
+    company_id, company_error = parse_positive_int(params.get("company_id"), allow_empty=True)
+    if not company_error and company_id:
+        ctx["allowed_company_ids"] = [company_id]
+        ctx["company_id"] = company_id
+    project_id, project_error = parse_positive_int(
+        params.get("current_project_id") or params.get("project_id"),
+        allow_empty=True,
+    )
+    if not project_error and project_id:
+        ctx["current_project_id"] = project_id
+        ctx.setdefault("default_project_id", project_id)
+    operation_strategy = str(params.get("operation_strategy") or params.get("operationStrategy") or "").strip()
+    if operation_strategy:
+        ctx["operation_strategy"] = operation_strategy
+    return ctx
+
+
+def _build_failed_csv(model: str, action: str, failed_rows: List[Dict[str, Any]]):
+    if not failed_rows:
+        return {"file_name": "", "content_b64": "", "count": 0}
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["model", "action", "id", "reason_code", "retryable", "error_category", "message"])
+    for row in failed_rows:
+        writer.writerow([
+            model,
+            action,
+            row.get("id") or "",
+            row.get("reason_code") or "",
+            bool(row.get("retryable")),
+            row.get("error_category") or "",
+            row.get("message") or "",
+        ])
+    raw = buf.getvalue().encode("utf-8-sig")
+    b64 = base64.b64encode(raw).decode("ascii")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    return {
+        "file_name": f"{model.replace('.', '_')}_{action}_failed_{stamp}.csv",
+        "content_b64": b64,
+        "count": len(failed_rows),
+    }
 
 
 class ApiDataBatchHandler(BaseIntentHandler):
     EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "native_crud"
     INTENT_TYPE = "api.data.batch"
-    DESCRIPTION = "Batch update with per-record result details"
+    DESCRIPTION = "Batch update with a stored failure result receipt"
     VERSION = "0.1.0"
     ETAG_ENABLED = False
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]
@@ -64,7 +122,6 @@ class ApiDataBatchHandler(BaseIntentHandler):
         "archive": {"active": False},
         "activate": {"active": True},
     }
-    IDEMPOTENCY_WINDOW_SECONDS = 30
 
     def _err(self, code: int, message: str):
         return {"ok": False, "error": {"code": code, "message": message}, "code": code}
@@ -94,17 +151,6 @@ class ApiDataBatchHandler(BaseIntentHandler):
             "proxy_only": True,
         }
 
-    def _collect_params(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        params = {}
-        if isinstance(payload, dict):
-            if isinstance(payload.get("context"), dict):
-                params.setdefault("context", {}).update(payload.get("context") or {})
-            params.update(payload.get("params") or {})
-            params.update(payload.get("payload") or {})
-        if isinstance(self.params, dict):
-            params.update(self.params)
-        return params
-
     def _get_ids(self, params: Dict[str, Any]) -> List[int]:
         ids, _error = self._read_ids(params)
         return ids
@@ -121,7 +167,7 @@ class ApiDataBatchHandler(BaseIntentHandler):
                 if value <= 0:
                     return [], self._err(400, "ids 无效")
                 values.append(value)
-            return values, None
+            return list(dict.fromkeys(values)), None
         try:
             value = int(ids)
         except Exception:
@@ -141,38 +187,8 @@ class ApiDataBatchHandler(BaseIntentHandler):
             return action, {"user_id": uid}, None
         vals = params.get("vals") or params.get("values") or {}
         if isinstance(vals, dict) and vals:
-            return action or "write", vals, None
+            return "write", vals, None
         return action, {}, None
-
-    def _read_positive_param(self, params: Dict[str, Any], key: str, default: int):
-        value, error = parse_positive_int(params.get(key), allow_empty=True)
-        if error:
-            return 0, self._err(400, f"{key} 无效")
-        return value or default, None
-
-    def _read_non_negative_param(self, params: Dict[str, Any], key: str, default: int):
-        value, error = parse_non_negative_int(params.get(key), allow_empty=True)
-        if error:
-            return 0, self._err(400, f"{key} 无效")
-        return default if value is None else value, None
-
-    def _request_context(self, params: Dict[str, Any]) -> Dict[str, Any]:
-        ctx = dict(params.get("context") or {}) if isinstance(params.get("context"), dict) else {}
-        company_id, company_error = parse_positive_int(params.get("company_id"), allow_empty=True)
-        if not company_error and company_id:
-            ctx["allowed_company_ids"] = [company_id]
-            ctx["company_id"] = company_id
-        project_id, project_error = parse_positive_int(
-            params.get("current_project_id") or params.get("project_id"),
-            allow_empty=True,
-        )
-        if not project_error and project_id:
-            ctx["current_project_id"] = project_id
-            ctx.setdefault("default_project_id", project_id)
-        operation_strategy = str(params.get("operation_strategy") or params.get("operationStrategy") or "").strip()
-        if operation_strategy:
-            ctx["operation_strategy"] = operation_strategy
-        return ctx
 
     def _normalize_if_match_map(self, params: Dict[str, Any]):
         raw = params.get("if_match_map") or {}
@@ -189,371 +205,241 @@ class ApiDataBatchHandler(BaseIntentHandler):
             normalized[rid] = val
         return normalized, None
 
-    def _idempotency_fingerprint(self, *, model: str, action: str, ids: List[int], vals: Dict[str, Any], idem_key: str) -> str:
-        payload = {
-            "model": model,
-            "action": action,
-            "ids": ids,
-            "vals": vals,
-            "idempotency_key": idem_key,
-        }
-        return build_idempotency_fingerprint(payload, normalize_id_keys=["ids"])
-
-    def _idempotency_window_seconds(self):
-        return replay_window_seconds(
-            self.IDEMPOTENCY_WINDOW_SECONDS,
-            env_key="API_DATA_BATCH_REPLAY_WINDOW_SEC",
-        )
-
-    def _idempotency_conflict_response(self, *, request_id, idempotency_key, trace_id):
-        return build_idempotency_conflict_response(
-            intent_type=self.INTENT_TYPE,
-            request_id=request_id,
-            idempotency_key=idempotency_key,
-            trace_id=trace_id,
-            include_replay_evidence=True,
-        )
-
-    def _write_batch_audit(self, *, trace_id: str, model: str, action: str, ids: List[int], vals: Dict[str, Any], idem_key: str, idem_fingerprint: str, result: Dict[str, Any]):
+    def _write_batch_audit(self, *, trace_id: str, model: str, action: str, ids: List[int], vals: Dict[str, Any], idem_key: str, idem_fingerprint: str, result: Dict[str, Any], company_id: int):
         Audit = self.env.get("sc.audit.log")
         if Audit is None:
             return
         try:
-            Audit.write_event(
-                event_code="API_DATA_BATCH",
-                model=model,
-                res_id=0,
-                action=action or "write",
-                after={
-                    "ids": ids,
-                    "vals": vals,
-                    "idempotency_key": idem_key,
-                    "idempotency_fingerprint": idem_fingerprint,
-                    "result": result,
-                },
-                reason="batch update",
-                trace_id=trace_id or "",
-                company_id=self.env.user.company_id.id if self.env.user and self.env.user.company_id else None,
-            )
-        except Exception:
-            return
-
-    def _build_failed_csv(self, model: str, action: str, failed_rows: List[Dict[str, Any]]):
-        if not failed_rows:
-            return {"file_name": "", "content_b64": "", "count": 0}
-        buf = io.StringIO()
-        writer = csv.writer(buf)
-        writer.writerow(["model", "action", "id", "reason_code", "retryable", "error_category", "message"])
-        for row in failed_rows:
-            writer.writerow([
-                model,
-                action,
-                row.get("id") or "",
-                row.get("reason_code") or "",
-                bool(row.get("retryable")),
-                row.get("error_category") or "",
-                row.get("message") or "",
-            ])
-        raw = buf.getvalue().encode("utf-8-sig")
-        b64 = base64.b64encode(raw).decode("ascii")
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        return {
-            "file_name": f"{model.replace('.', '_')}_{action}_failed_{stamp}.csv",
-            "content_b64": b64,
-            "count": len(failed_rows),
-        }
-
-    def _apply_failed_page(self, result: Dict[str, Any], *, offset: int, limit: int):
-        all_rows = [item for item in (result.get("results") or []) if not item.get("ok")]
-        total = len(all_rows)
-        start = max(0, min(offset, total))
-        page = all_rows[start:start + limit]
-        enriched = dict(result)
-        enriched["failed_total"] = total
-        enriched["failed_page_offset"] = start
-        enriched["failed_page_limit"] = limit
-        enriched["failed_preview"] = page
-        enriched["failed_truncated"] = max(0, total - (start + len(page)))
-        enriched["failed_has_more"] = (start + len(page)) < total
-        return enriched
-
-    def _failed_reason_summary(self, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        counts = defaultdict(int)
-        for row in rows or []:
-            if row.get("ok"):
-                continue
-            code = str(row.get("reason_code") or "").strip() or "UNKNOWN"
-            counts[code] += 1
-        out = [{"reason_code": key, "count": int(value)} for key, value in counts.items()]
-        out.sort(key=lambda item: item["count"], reverse=True)
-        return out
-
-    def _failed_retryable_summary(self, rows: List[Dict[str, Any]]) -> Dict[str, int]:
-        retryable = 0
-        non_retryable = 0
-        for row in rows or []:
-            if row.get("ok"):
-                continue
-            if bool(row.get("retryable")):
-                retryable += 1
-            else:
-                non_retryable += 1
-        return {"retryable": retryable, "non_retryable": non_retryable}
-
-    def _normalize_result_rows(self, rows: List[Dict[str, Any]], *, trace_id: str) -> List[Dict[str, Any]]:
-        normalized = []
-        for raw in rows or []:
-            row = dict(raw or {})
-            reason_code = str(row.get("reason_code") or "").strip()
-            ok = bool(row.get("ok"))
-            if not ok and reason_code:
-                row.update(batch_failure_meta(reason_code))
-            row.setdefault("retryable", False)
-            row.setdefault("error_category", "")
-            row.setdefault("suggested_action", "")
-            row["trace_id"] = str(row.get("trace_id") or trace_id)
-            normalized.append(row)
-        return normalized
-
-    def _ensure_result_contract(self, result: Dict[str, Any], *, request_id: str, trace_id: str) -> Dict[str, Any]:
-        data = dict(result or {})
-        rows = self._normalize_result_rows(data.get("results") or [], trace_id=trace_id)
-        data["results"] = rows
-        data["request_id"] = str(data.get("request_id") or request_id)
-        data["trace_id"] = str(data.get("trace_id") or trace_id)
-        data["failed_retry_ids"] = [
-            int(item.get("id") or 0)
-            for item in rows
-            if not item.get("ok") and bool(item.get("retryable")) and int(item.get("id") or 0) > 0
-        ]
-        data["failed_reason_summary"] = data.get("failed_reason_summary") or self._failed_reason_summary(rows)
-        data["failed_retryable_summary"] = data.get("failed_retryable_summary") or self._failed_retryable_summary(rows)
-        return data
+            with self.env.cr.savepoint():
+                Audit.write_event(
+                    event_code=_BATCH_EVENT,
+                    model=model,
+                    res_id=0,
+                    action=action or "write",
+                    after={
+                        "ids": ids,
+                        "vals": vals,
+                        "idempotency_key": idem_key,
+                        "idempotency_fingerprint": idem_fingerprint,
+                        "result": result,
+                    },
+                    reason="batch update",
+                    trace_id=trace_id or "",
+                    company_id=company_id,
+                )
+        except Exception as exc:
+            if getattr(exc, "pgcode", None) in {"40001", "40P01"}:
+                raise
+            _logger.warning("Could not record the batch audit trail", exc_info=True)
 
     def handle(self, payload=None, ctx=None):
-        payload = payload or {}
-        params = self._collect_params(payload)
+        params = _collect_batch_params(self, payload or {})
         model = str(params.get("model") or "").strip()
-        ids, ids_error = self._read_ids(params)
-        if ids_error:
-            return ids_error
-        action, vals, vals_error = self._resolve_vals(params)
-        if vals_error:
-            return vals_error
-        request_id = normalize_request_id(params.get("request_id"), prefix="adb_req")
-        idempotency_key = str(params.get("idempotency_key") or "").strip() or request_id
-        if_match_map, if_match_map_error = self._normalize_if_match_map(params)
-        if if_match_map_error:
-            return if_match_map_error
-        preview_limit, preview_limit_error = self._read_positive_param(params, "failed_preview_limit", 10)
-        if preview_limit_error:
-            return preview_limit_error
-        page_limit, page_limit_error = self._read_positive_param(params, "failed_limit", preview_limit)
-        if page_limit_error:
-            return page_limit_error
-        page_limit = max(1, min(page_limit, 200))
-        page_offset, page_offset_error = self._read_non_negative_param(params, "failed_offset", 0)
-        if page_offset_error:
-            return page_offset_error
-        export_failed_csv = parse_bool(params.get("export_failed_csv"), False)
-        context = self._request_context(params)
-
-        if not model:
-            return self._err(400, "缺少参数 model")
+        ids, error = self._read_ids(params)
+        if error:
+            return error
+        action, vals, error = self._resolve_vals(params)
+        if error:
+            return error
+        if_match, error = self._normalize_if_match_map(params)
+        if error:
+            return error
+        if any(key in params for key in ("failed_preview_limit", "failed_limit", "failed_offset", "export_failed_csv", "cursor", "batch_id")):
+            return self._err(400, "请通过批量结果查询接口读取失败明细")
+        if not model or not ids:
+            return self._err(400, "缺少参数 model 或 ids")
         if model not in self.env:
-            return self._err(404, f"未知模型: {model}")
-        if not ids:
-            return self._err(400, "缺少参数 ids")
-        if not vals:
-            return self._err(400, "缺少有效的 action/vals")
+            return self._err(404, "模型不存在")
 
+        context = _batch_request_context(params)
+        try:
+            with self.env.cr.savepoint():
+                return self._execute_batch(params, model, ids, action, vals, if_match, context)
+        except AccessError:
+            return self._err(403, "无权执行当前批量操作")
+
+    def _execute_batch(self, params, model, ids, action, vals, if_match, context):
         env_model = self.env[model].with_context(context)
-        scoped_domain, project_scope_meta = apply_business_scope_domain(env_model, [("id", "in", ids)], params, context)
-        if project_scope_meta.get("applied"):
-            allowed_count = env_model.search_count(scoped_domain)
-            if int(allowed_count or 0) != len(set(ids)):
-                return self._record_scope_denied("当前记录上下文不允许批量修改其他记录的数据", project_scope_meta)
-        trace_id = ""
-        if isinstance(self.context, dict):
-            trace_id = str(self.context.get("trace_id") or "")
-        if not trace_id:
-            trace_id = f"adb_{uuid4().hex[:12]}"
-
-        safe_vals = {k: v for k, v in vals.items() if k in env_model._fields}
+        native = NativeOperationProxy(self.env)
+        native.require_model_access(env_model, "write")
+        scoped_domain, scope_meta = apply_business_scope_domain(
+            env_model, [("id", "in", ids)], params, context,
+        )
+        scope = batch_scope(env_model, scope_meta)
+        if scope_meta.get("applied") and env_model.with_context(active_test=False).search_count(scoped_domain) != len(ids):
+            return self._record_scope_denied("当前记录上下文不允许批量修改其他记录的数据", scope_meta)
+        safe_vals = {field: value for field, value in vals.items() if field in env_model._fields}
         if not safe_vals:
             return self._err(400, "vals 中无可写字段")
-
-        idempotency_fingerprint = self._idempotency_fingerprint(
-            model=model,
-            action=action or "write",
-            ids=ids,
-            vals=safe_vals,
-            idem_key=idempotency_key,
-        )
-        decision = resolve_idempotency_decision(
-            self.env,
-            event_code="API_DATA_BATCH",
-            idempotency_key=idempotency_key,
-            fingerprint=idempotency_fingerprint,
-            window_seconds=self._idempotency_window_seconds(),
-            replay_payload_key="result",
-            limit=20,
-            recent_extra_domain=[("model", "=", model)],
-        )
-        if decision.get("conflict"):
-            return self._idempotency_conflict_response(
-                request_id=request_id,
-                idempotency_key=idempotency_key,
-                trace_id=trace_id,
-            )
-        replay_payload = decision.get("replay_payload") or {}
-        replay_entry = decision.get("replay_entry") or {}
-        if replay_payload:
-            replay_data = self._ensure_result_contract(dict(replay_payload), request_id=request_id, trace_id=trace_id)
-            replay_data = self._apply_failed_page(replay_data, offset=page_offset, limit=page_limit)
-            replay_data = apply_idempotency_identity(
-                replay_data,
-                request_id=request_id,
-                idempotency_key=idempotency_key,
-                idempotency_fingerprint=idempotency_fingerprint,
-                trace_id=trace_id,
-            )
-            replay_data = enrich_replay_contract(
-                replay_data,
-                idempotent_replay=True,
-                replay_window_expired=False,
-                replay_reason_code="",
-                replay_entry=replay_entry,
-                include_replay_evidence=True,
-            )
-            if export_failed_csv and replay_data.get("failed_total", 0) > 0 and not replay_data.get("failed_csv_content_b64"):
-                failed_csv = self._build_failed_csv(model, action or "write", [item for item in replay_data.get("results") or [] if not item.get("ok")])
-                replay_data["failed_csv_file_name"] = failed_csv.get("file_name")
-                replay_data["failed_csv_content_b64"] = failed_csv.get("content_b64")
-                replay_data["failed_csv_count"] = failed_csv.get("count")
-            replay_data.setdefault("project_scope", project_scope_meta)
-            replay_data.setdefault("record_scope", project_scope_meta)
-            return {
-                "ok": True,
-                "data": replay_data,
-                "meta": {
-                    "trace_id": str(replay_data.get("trace_id") or trace_id),
-                    "write_mode": "batch",
-                    "source": "portal-shell",
-                    "source_authority": self._source_authority_contract(model, action or "write"),
-                    "project_scope": project_scope_meta,
-                    "record_scope": project_scope_meta,
-                },
+        request_id = normalize_request_id(params.get("request_id"), prefix="adb_req")
+        key = str(params.get("idempotency_key") or "").strip() or request_id
+        trace_id = str((self.context or {}).get("trace_id") or "") or f"adb_{uuid4().hex}"
+        fingerprint = build_idempotency_fingerprint({
+            "model": model, "action": action, "ids": ids, "vals": safe_vals,
+            "if_match": if_match, "scope": scope,
+        }, normalize_id_keys=["ids"])
+        stored_key = f"{_BATCH_EVENT}:{sha256(key.encode()).hexdigest()}"
+        identity = {
+            "event_code": _BATCH_EVENT, "idempotency_key": stored_key, "fingerprint": fingerprint,
+            "model": model, "company_id": scope["company_id"],
         }
-
-        replay_window_expired = bool(decision.get("replay_window_expired"))
-        native_operation = NativeOperationProxy(self.env)
-        try:
-            native_operation.require_model_access(env_model, "write")
-        except AccessError:
-            return self._err(403, "无写入权限")
-
-        results = []
-        success = 0
-        failed = 0
-        for rec_id in ids:
-            item = {
-                "id": rec_id,
-                "ok": False,
-                "reason_code": "",
-                "message": "",
-                "retryable": False,
-                "error_category": "",
-                "suggested_action": "",
-                "trace_id": trace_id,
-            }
-            rec = env_model.browse(rec_id).exists()
-            if not rec:
-                item["reason_code"] = REASON_NOT_FOUND
-                item["message"] = "记录不存在"
-                item.update(batch_failure_meta(REASON_NOT_FOUND))
-                failed += 1
-                results.append(item)
-                continue
-            try:
-                if rec_id in if_match_map:
-                    expected = if_match_map.get(rec_id, "")
-                    current = rec.write_date and rec.write_date.strftime("%Y-%m-%d %H:%M:%S") or ""
-                    if current and expected and current != expected:
-                        item["reason_code"] = REASON_CONFLICT
-                        item["message"] = "Record changed"
-                        item.update(batch_failure_meta(REASON_CONFLICT))
-                        failed += 1
-                        results.append(item)
-                        continue
-                native_operation.write(rec, safe_vals, check_model=False)
-                item["ok"] = True
-                item["reason_code"] = REASON_OK
-                item["message"] = "updated"
-                item.update(batch_failure_meta(REASON_OK))
-                success += 1
-            except AccessError:
-                item["reason_code"] = REASON_PERMISSION_DENIED
-                item["message"] = "无写入权限"
-                item.update(batch_failure_meta(REASON_PERMISSION_DENIED))
-                failed += 1
-            except Exception as exc:
-                _logger.warning("api.data.batch failed model=%s id=%s err=%s", model, rec_id, exc)
-                item["reason_code"] = REASON_WRITE_FAILED
-                item["message"] = str(exc)
-                item.update(batch_failure_meta(REASON_WRITE_FAILED))
-                failed += 1
-            results.append(item)
-
-        failed_retry_ids = [int(item.get("id") or 0) for item in results if not item.get("ok") and bool(item.get("retryable")) and int(item.get("id") or 0) > 0]
-        data = apply_idempotency_identity(
-            {
-                "model": model,
-                "action": action or "write",
-                "values": safe_vals,
-                "requested_ids": ids,
-                "succeeded": success,
-                "failed": failed,
-                "results": results,
-                "failed_retry_ids": failed_retry_ids,
-                "failed_reason_summary": self._failed_reason_summary(results),
-                "failed_retryable_summary": self._failed_retryable_summary(results),
-                "project_scope": project_scope_meta,
-                "record_scope": project_scope_meta,
-            },
-            request_id=request_id,
-            idempotency_key=idempotency_key,
-            idempotency_fingerprint=idempotency_fingerprint,
-            trace_id=trace_id,
+        claim = claim_write_idempotency(self.env, **identity, trace_id=trace_id, fallback_to_audit=False)
+        store = self.env[BATCH_RESULT_MODEL]
+        if claim["mode"] == "replay":
+            summary = store._replay_receipt(
+                receipt_id=claim["replay_payload"].get("receipt_id"), model=model, scope=scope,
+            )
+            if not summary:
+                return _result_unavailable()
+            return self._receipt(summary, request_id, replayed=True)
+        if claim["mode"] in {"conflict", "in_flight"}:
+            error = build_idempotency_conflict_response if claim["mode"] == "conflict" else build_idempotency_in_flight_response
+            return error(intent_type=self.INTENT_TYPE, request_id=request_id, idempotency_key=key, trace_id=trace_id)
+        if not claim.get("record_id") or claim["mode"] not in {"claimed", "takeover"}:
+            raise RuntimeError("Batch execution could not acquire a persisted idempotency claim")
+        failures = self._write_rows(native, env_model, ids, safe_vals, if_match)
+        receipt_id, summary = store._store_snapshot(
+            batch_id=uuid4().hex, cursor_secret=token_hex(32), model=model, scope=scope,
+            action=action, failures=failures, succeeded=len(ids) - len(failures), trace_id=trace_id,
         )
-        data = enrich_replay_contract(data,
-            idempotent_replay=False,
-            replay_window_expired=bool(replay_window_expired),
-            replay_reason_code=REASON_REPLAY_WINDOW_EXPIRED if replay_window_expired else "",
-            include_replay_evidence=True,
+        completed = complete_write_idempotency(
+            self.env, **identity, result={"receipt_id": receipt_id}, trace_id=trace_id,
         )
-        data = self._apply_failed_page(data, offset=page_offset, limit=page_limit)
-        if export_failed_csv and failed > 0:
-            failed_csv = self._build_failed_csv(model, action or "write", [item for item in results if not item.get("ok")])
-            data["failed_csv_file_name"] = failed_csv.get("file_name")
-            data["failed_csv_content_b64"] = failed_csv.get("content_b64")
-            data["failed_csv_count"] = failed_csv.get("count")
+        if not completed.get("recorded") or completed.get("record_id") != claim["record_id"]:
+            raise RuntimeError("Batch receipt could not be committed with the business writes")
         self._write_batch_audit(
-            trace_id=trace_id,
-            model=model,
-            action=action or "write",
-            ids=ids,
-            vals=safe_vals,
-            idem_key=idempotency_key,
-            idem_fingerprint=idempotency_fingerprint,
-            result=data,
+            trace_id=trace_id, model=model, action=action, ids=ids, vals=safe_vals,
+            idem_key=key, idem_fingerprint=fingerprint, result=summary, company_id=scope["company_id"],
         )
-        meta = {
-            "trace_id": trace_id,
-            "write_mode": "batch",
-            "source": "portal-shell",
-            "source_authority": self._source_authority_contract(model, action or "write"),
-            "project_scope": project_scope_meta,
-            "record_scope": project_scope_meta,
+        return self._receipt(summary, request_id, replayed=False)
+
+    def _write_rows(self, native, model, ids, vals, if_match):
+        failures = []
+        for record_id in ids:
+            try:
+                with self.env.cr.savepoint():
+                    reason = self._write_row(native, model, record_id, vals, if_match.get(record_id))
+            except AccessError:
+                reason = REASON_PERMISSION_DENIED
+            except Exception as exc:
+                if getattr(exc, "pgcode", None) in {"40001", "40P01"}:
+                    raise
+                _logger.warning("Batch record write failed on %s/%s", model._name, record_id, exc_info=True)
+                reason = REASON_WRITE_FAILED
+            if reason:
+                failures.append({"id": record_id, "reason_code": reason})
+        return failures
+
+    def _write_row(self, native, model, record_id, vals, expected):
+        record = model.browse(record_id).exists()
+        if not record:
+            return REASON_NOT_FOUND
+        native.require_record_access(record, "write")
+        if expected and record.write_date and record.write_date.strftime("%Y-%m-%d %H:%M:%S") != expected:
+            return REASON_CONFLICT
+        native.write(record, vals, check_model=False)
+        return None
+
+    def _receipt(self, summary, request_id, *, replayed):
+        return {
+            "ok": True,
+            "data": {**summary, "request_id": request_id, "idempotent_replay": replayed},
+            "meta": {
+                "trace_id": summary["trace_id"], "write_mode": "batch",
+                "source_authority": self._source_authority_contract(summary["model"], summary["action"]),
+            },
         }
-        return {"ok": True, "data": data, "meta": meta}
+
+
+class ApiDataBatchResultHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ("read",)
+    EXECUTION_FAMILY = "projection_read"
+    INTENT_TYPE = "batch.result.query"
+    DESCRIPTION = "Read authorized failures from a completed batch"
+    VERSION = "0.1.0"
+    ETAG_ENABLED = False
+    REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]
+    MACHINE_ACCESS = "read"
+    ACL_MODE = "explicit_check"
+    SOURCE_KIND = "retained_batch_failure_projection"
+    SOURCE_AUTHORITIES = ("sc.api.data.batch.result", "ir.model.access", "ir.rule", "business_scope")
+
+    def handle(self, payload=None, ctx=None):
+        params = _collect_batch_params(self, payload or {})
+        op = params.get("op") or "read"
+        if op not in ("read", "export_csv"):
+            return self._error(400, "批量结果仅支持分页读取和导出")
+        model_name = str(params.get("model") or "").strip()
+        batch_id = params.get("batch_id")
+        if not model_name or not isinstance(batch_id, str) or not re.fullmatch(r"[0-9a-f]{32}", batch_id):
+            return self._error(400, "缺少有效的 model 或 batch_id")
+        cursor = params.get("cursor")
+        limit, error = parse_positive_int(params.get("limit"), allow_empty=True)
+        if error or (limit is not None and limit > BATCH_MAX_PAGE_SIZE) or (op == "export_csv" and (cursor is not None or limit is not None)):
+            return self._error(400, "无效的批量结果分页参数")
+        if model_name not in self.env:
+            return _result_unavailable()
+        context = {**_batch_request_context(params), "active_test": False}
+        model = self.env[model_name].with_context(context)
+        try:
+            NativeOperationProxy(self.env).require_model_access(model, "read")
+            _, scope_meta = apply_business_scope_domain(model, [], params, context)
+            snapshot = self.env[BATCH_RESULT_MODEL]._open_snapshot(
+                batch_id=batch_id, model=model_name, scope=batch_scope(model, scope_meta),
+            )
+            if not snapshot:
+                return _result_unavailable()
+            return self._read_snapshot(snapshot, model, params, context, op, cursor, limit or BATCH_DEFAULT_PAGE_SIZE)
+        except AccessError:
+            return _result_unavailable()
+
+    def _read_snapshot(self, snapshot, model, params, context, op, cursor, limit):
+        failures = snapshot.failures or []
+        offset = 0
+        if cursor is not None:
+            offset = decode_cursor(snapshot.batch_id, snapshot.cursor_secret, cursor, limit)
+            if offset is None or offset >= len(failures):
+                return self._error(400, "无效的批量结果游标")
+        if op == "export_csv":
+            rows = self._project_failures(model, failures, params, context)
+            return {"ok": True, "data": {
+                "batch_id": snapshot.batch_id,
+                "file": _build_failed_csv(snapshot.subject_model, snapshot.action, rows),
+            }}
+        rows = self._project_failures(model, failures[offset:offset + limit], params, context)
+        end = offset + len(rows)
+        next_cursor = encode_cursor(snapshot.batch_id, snapshot.cursor_secret, end, limit) if end < len(failures) else None
+        return {"ok": True, "data": {
+            "batch_id": snapshot.batch_id, "total": len(failures), "failures": rows, "next_cursor": next_cursor,
+        }}
+
+    def _project_failures(self, model, failures, params, context):
+        if not failures:
+            return []
+        domain, _ = apply_business_scope_domain(
+            model, [("id", "in", [row["id"] for row in failures])], params, context,
+        )
+        readable_ids = set(model.search(domain).ids)
+        rows = []
+        for row in failures:
+            record_id = row["id"]
+            if record_id not in readable_ids:
+                rows.append({"id": None, "reason_code": BATCH_ROW_UNAVAILABLE, "retryable": False})
+                continue
+            reason = row["reason_code"]
+            rows.append({
+                "id": record_id, "reason_code": reason, "message": BATCH_FAILURE_MESSAGES[reason],
+                **batch_failure_meta(reason),
+            })
+        return rows
+
+    def _error(self, code, message, reason=None):
+        error = {"code": code, "message": message}
+        if reason:
+            error["reason_code"] = reason
+        return {"ok": False, "code": code, "error": error}
+
+def _result_unavailable():
+    return {"ok": False, "code": 404, "error": {
+        "code": 404, "message": "批量结果不可用", "reason_code": BATCH_RESULT_UNAVAILABLE,
+    }}

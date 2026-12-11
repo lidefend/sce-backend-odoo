@@ -648,6 +648,97 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertEqual(result["error"]["code"], 400)
         self.assertEqual(result["error"]["message"], "ids 无效")
 
+    def _collection_action_fixture(self):
+        from odoo.addons.smart_core.utils.contract_governance_registry import (
+            register_legacy_field_presentation,
+            _LEGACY_FIELD_PRESENTATION_REGISTRY,
+        )
+
+        field = "is_favorite"
+        model_name = "x.model"
+        handler, records = self._versioned_read_fixture()
+        model = handler.env[model_name]
+        model._name = model_name
+        model._fields[field] = object()
+        model.fields_get.return_value = {field: {"type": "boolean", "readonly": False}}
+        records.ids = [1]
+        records.__len__.return_value = 1
+        records.read.return_value = [{"id": 1, field: False}]
+        handler._filter_readable_fields.return_value = ["id", field]
+        self.enterContext(patch.dict(_LEGACY_FIELD_PRESENTATION_REGISTRY))
+        register_legacy_field_presentation(model_name, field, {
+            "mutation": {
+                "type": "field_toggle",
+                "operation": "record_write",
+                "field": field,
+                "value_type": "boolean",
+            },
+        })
+        return handler, model, records, field
+
+    def test_collection_action_uses_declared_read_write_and_receipt(self):
+        from odoo.addons.smart_core.core.collection_field_action import collection_field_actions
+
+        handler, model, records, field = self._collection_action_fixture()
+        [action] = collection_field_actions(handler.env, model._name, [field, "secret"]).values()
+        binding = {action["action_param"]: field, "ids": [1]}
+        version_field = action["version_policy"]["token_field"]
+        context = {"current_project_id": 4}
+        with patch.object(self.module, "read_row_version", return_value="row:old"):
+            data, _ = handler._op_read(
+                model._name, {**binding, "fields": action["read"]["fields"]}, context, False,
+            )
+        self.assertEqual(data["records"], [{"id": 1, field: False, version_field: "row:old"}])
+        records.check_access_rule.assert_any_call("write")
+
+        records.read.return_value = [{"id": 1, field: True}]
+        params = {
+            **binding, "vals": {field: True}, "if_match": data["records"][0][version_field],
+            "return_fields": action["return_fields"],
+        }
+        with (
+            patch.object(self.module, "read_row_version", side_effect=["row:old", "row:new"]) as revision,
+            patch.object(self.module, "NativeOperationProxy") as proxy,
+        ):
+            receipt, meta = handler._op_write(model._name, params, context, False)
+        self.assertEqual(receipt, {
+            "ids": [1], "record": {"id": 1, field: True}, "record_status": "available",
+            "record_version": "row:new", "field_results": [{"status": "available"}],
+        })
+        self.assertEqual(revision.call_args_list[0].kwargs, {"lock": True})
+        self.assertEqual(meta["record_scope"]["project_id"], 4)
+        proxy.return_value.write.assert_called_once_with(records, {field: True})
+        with (
+            patch.object(self.module, "read_row_version", return_value="row:new"),
+            patch.object(self.module, "NativeOperationProxy") as proxy,
+        ):
+            self.assertEqual(handler._op_write(model._name, params, context, False)["error"]["code"], 409)
+            proxy.return_value.write.assert_not_called()
+
+    def test_collection_action_denies_unwritable_records_before_reading(self):
+        handler, model, records, field = self._collection_action_fixture()
+        records.check_access_rule.side_effect = [None, self.module.AccessError("denied")]
+        with patch.object(self.module, "read_row_version", return_value="row:old"):
+            result = handler._op_read(model._name, {
+                "ids": [1], "field_action": field, "fields": ["id", field, self.module.TOKEN_FIELD],
+            }, {}, False)
+        self.assertEqual(result["error"]["code"], 403)
+        records.read.assert_not_called()
+
+    def test_collection_action_rejects_other_fields_and_non_boolean_values(self):
+        handler, model, records, field = self._collection_action_fixture()
+        params = {"ids": [1], "field_action": field, "if_match": "row:old", "return_fields": [field]}
+        with patch.object(self.module, "NativeOperationProxy") as proxy:
+            for vals in ({field: 1}, {field: False, "secret": "extra"}, {"secret": False}):
+                with self.subTest(vals=vals):
+                    self.assertEqual(handler._op_write(model._name, {**params, "vals": vals}, {}, False)["error"]["code"], 400)
+
+            result = handler._op_write(model._name, {
+                **params, "field_action": "secret", "vals": {"secret": False}, "return_fields": ["secret"],
+            }, {}, False)
+            self.assertEqual(result["error"]["code"], 403)
+            proxy.return_value.write.assert_not_called()
+
     def test_versioned_write_returns_scoped_rows_and_new_version(self):
         model = MagicMock(_auto=True, _log_access=True, _fields={"write_date": object()})
         recs = model.browse.return_value.exists.return_value
@@ -688,6 +779,10 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertEqual(data, {
             "ids": [1], "record_version": "row:x.model:1:11", "record_status": "available",
             "record": {"id": 1, "line_ids": [17, 23], "total": 12},
+            "field_results": [
+                {"status": "available"}, {"status": "available"},
+                {"status": "omitted", "reason": "unavailable"},
+            ],
         })
         self.assertEqual(handler._ensure_records_in_record_scope.call_count, 5)
         recs.read.assert_called_once_with(["id", "line_ids", "total"])
@@ -726,6 +821,55 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             record.env.uid = 2
             record.env.cr.fetchone.return_value = ("11", "2026-08-27 10:00:00")
             self.assertNotEqual(self.module.read_row_version(record, scope), baseline)
+
+    def test_field_projection_reports_requested_positions_without_exposing_hidden_fields(self):
+        handler = self.handler
+        handler._ensure_records_in_record_scope = Mock(return_value=None)
+        handler._normalize_display_rows = Mock(side_effect=lambda model, rows: rows)
+        records = Mock(ids=[1])
+        records._fields = {
+            "name": Mock(groups=""),
+            "missing": Mock(groups=""),
+            "restricted": Mock(groups="test.secret_group"),
+            "unrequested": Mock(groups=""),
+        }
+        records.env.user.has_group.return_value = False
+        records.read.return_value = [{
+            "id": 1, "name": False, "restricted": "private", "unrequested": "outside request",
+        }]
+        fields = ["restricted", "name", "unknown", "missing", "name"]
+        self.assertEqual(handler._write_record_projection(records, fields, {}, {}), {
+            "record_status": "available",
+            "record": {"id": 1, "name": False},
+            "field_results": [
+                {"status": "omitted", "reason": "unavailable"},
+                {"status": "available"},
+                {"status": "omitted", "reason": "unavailable"},
+                {"status": "omitted", "reason": "not_projected"},
+                {"status": "available"},
+            ],
+        })
+        records.read.assert_called_once_with(["id", "name", "missing"])
+        handler._normalize_display_rows.assert_called_once_with(records, [{"id": 1, "name": False}])
+
+    def test_field_projection_omits_metadata_when_native_read_cannot_return_requested_record(self):
+        handler = self.handler
+        handler._ensure_records_in_record_scope = Mock(return_value=None)
+        handler._filter_readable_fields = Mock(return_value=["id", "name"])
+        for rows in ([], [{"id": 2, "name": "outside scope"}]):
+            with self.subTest(rows=rows):
+                records = Mock(ids=[1])
+                records.read.return_value = rows
+                self.assertEqual(
+                    handler._write_record_projection(records, ["name"], {}, {}),
+                    {"record_status": "unavailable"},
+                )
+        records = Mock(ids=[1])
+        records.read.side_effect = self.module.AccessError("denied")
+        self.assertEqual(
+            handler._write_record_projection(records, ["name"], {}, {}),
+            {"record_status": "unavailable"},
+        )
 
     def test_record_projection_never_reads_a_record_that_left_scope(self):
         handler = self.handler

@@ -1048,6 +1048,7 @@ class RelationActionOriginTest(unittest.TestCase):
         self.calls = []
         calls = self.calls
         class Parent:
+            _name = 'x.parent'
             _fields = {'lines': types.SimpleNamespace(type='one2many', comodel_name='x.child')}
             ids = [3]
             def browse(self, record_id):
@@ -1059,22 +1060,26 @@ class RelationActionOriginTest(unittest.TestCase):
             def check_field_access_rights(self, mode, names): calls.append(('fields', mode, names))
             def __getitem__(self, name): return types.SimpleNamespace(ids=self.ids)
         self.parent = Parent()
-        self.origin = dict(model='x.parent', record_id=2, field='lines', action_id=41, menu_id=51)
+        self.origin = dict(model='x.parent', record_id=2, field='lines', occurrence_key='lines-1',
+            source={'kind': 'menu', 'action_id': 41, 'menu_id': 51}, context={},
+            target={'model': 'x.child', 'action_id': 42, 'menu_id': 52})
+        from copy import deepcopy
+        self.proof = deepcopy(self.origin)
         self.entry = dict(model='x.child', can_read=True, can_open=True)
         self.contract = {'statusContract': {'globalStatus': {'effectiveRecordCapabilities': {'read': True}}},
-                         'layoutContract': {'children': [{'type': 'field', 'name': 'lines', 'fieldInfo': {'relation_entry': self.entry}}]}}
+                         'layoutContract': {'containerTree': [{'type': 'field', 'name': 'lines', 'fieldInfo': {'relation_origin': self.proof}}]}}
 
     def run_origin(self, origin=None, entry_error=''):
         return self.validate({'x.parent': self.parent}, self.origin if origin is None else origin,
                              model='x.child', record_id=3, load_contract=lambda **kw: self.contract,
-                             validate_entry=lambda action, menu, model: entry_error)
+                             validate_entry=lambda source, parent: not entry_error)
 
     def test_current_parent_and_field_access_checked(self):
         self.run_origin()
         self.assertEqual(self.calls, [('browse', 2), ('acl', 'read'), ('rule', 'read'), ('fields', 'read', ['lines'])])
 
     def test_incomplete_or_mismatched_origin_is_denied(self):
-        for patch in ({'record_id': 0}, {'record_id': True}, {'menu_id': 0}, {'field': 'other'}):
+        for patch in ({'record_id': 0}, {'record_id': True}, {'source': {'kind': 'menu', 'action_id': 41, 'menu_id': 0}}, {'field': 'other'}):
             with self.subTest(patch=patch), self.assertRaises(ValueError): self.run_origin({**self.origin, **patch})
         with self.assertRaisesRegex(ValueError, 'ENTRY_DENIED'): self.run_origin(entry_error='DENIED')
         self.parent._fields = {'lines': types.SimpleNamespace(type='char', comodel_name='x.child')}
@@ -1085,18 +1090,19 @@ class RelationActionOriginTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'RECORD_MISMATCH'): self.run_origin()
 
     def test_revoked_acl_or_open_contract_is_denied(self):
-        self.entry['can_open'] = False
+        field_info = self.contract['layoutContract']['containerTree'][0]['fieldInfo']
+        field_info.pop('relation_origin')
         with self.assertRaisesRegex(ValueError, 'OPEN_NOT_AUTHORIZED'): self.run_origin()
-        self.entry['can_open'] = True
+        field_info['relation_origin'] = self.proof
         self.parent.check_access_rule = lambda _mode: (_ for _ in ()).throw(PermissionError('revoked'))
         with self.assertRaises(PermissionError): self.run_origin()
 
     def test_hidden_or_nested_occurrence_does_not_grant_access(self):
-        node = self.contract['layoutContract']['children'][0]
+        node = self.contract['layoutContract']['containerTree'][0]
         node['modifiers'] = {'invisible': True}
         with self.assertRaisesRegex(ValueError, 'OPEN_NOT_AUTHORIZED'): self.run_origin()
         node.pop('modifiers')
-        self.contract['layoutContract'] = {'type': 'field', 'name': 'other', 'children': [node]}
+        self.contract['layoutContract'] = {'containerTree': [{'type': 'field', 'name': 'other', 'children': [node]}]}
         with self.assertRaisesRegex(ValueError, 'OPEN_NOT_AUTHORIZED'): self.run_origin()
 
 
@@ -1110,8 +1116,12 @@ class RelationActionOriginTest(unittest.TestCase):
         handler._load_current_action_contract = lambda **kw: self.contract if kw['model'] == 'x.parent' else child_contract
         result = {'ok': True, 'data': {'allowed': True, 'action_id': 41, 'menu_id': 51, 'model': 'x.parent'}}
         route_module = types.ModuleType('odoo.addons.smart_core.handlers.route_authority_validate')
-        route_module.RouteAuthorityValidateHandler = lambda *args, **kwargs: types.SimpleNamespace(handle=lambda: result)
-        route_module.RouteAuthorityValidateHandler.INTENT_TYPE = 'route.authority.validate'
+        def validate_entry(handler, source, parent):
+            return result['ok'] and result['data'] == {
+                'allowed': True, 'action_id': source['action_id'], 'menu_id': source['menu_id'],
+                'model': parent._name,
+            }
+        route_module.RouteAuthorityValidateHandler = types.SimpleNamespace(_validate_relation_parent_entry=validate_entry)
         def authorize():
             return handler._authorize_contract_action(_authority_button(), model='x.child', record_id=3,
                                                       method_name='action_confirm', button_type='object')
