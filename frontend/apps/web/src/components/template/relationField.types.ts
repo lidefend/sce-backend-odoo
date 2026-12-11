@@ -60,17 +60,17 @@ export type RelationFieldAdapter = {
   currentRecordId?: number;
   /** Resolve the target model of a relation field (e.g. 'ir.attachment'). */
   relationModelOf?: (name: string) => string;
-  relationCreateMode: (name: string) => 'none' | 'quick' | 'page' | 'dialog';
-  relationInlineCreate: (name: string) => FormSectionFieldSchema['relationInlineCreate'];
+  relationCreateMode: (name: string, occurrenceKey?: string) => 'none' | 'quick' | 'page' | 'dialog';
+  relationInlineCreate: (name: string, occurrenceKey?: string) => FormSectionFieldSchema['relationInlineCreate'];
   relationCreateLabel: (name: string) => string;
   relationInlineCreateLabel: (name: string) => string;
   canOpenRelationRecord: (name: string) => boolean;
   relationOpenLabel: (name: string) => string;
   relationSearchLabel: (name: string) => string;
-  canInlineCreateRelation: (name: string) => boolean;
-  openRelationCreate: (name: string) => void;
+  canInlineCreateRelation: (name: string, occurrenceKey?: string) => boolean;
+  openRelationCreate: (name: string, occurrenceKey?: string) => void;
   /** 级联维护：按当前关键词创建目标字典记录并勾选关联（many2many）。 */
-  quickCreateRelationMany: (name: string, keyword: string) => Promise<void>;
+  quickCreateRelationMany: (name: string, keyword: string, occurrenceKey?: string) => Promise<void>;
   one2manyCanCreate: (name: string) => boolean;
   one2manyCanInlineEdit: (name: string) => boolean;
   one2manyCanUnlink: (name: string) => boolean;

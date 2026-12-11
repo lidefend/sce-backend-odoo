@@ -518,7 +518,6 @@ const saveParams = (values: Record<string, unknown>) => ({
   model: 'project.project',
   recordId: null,
   resolvePendingInlineRelationCreates: async () => [],
-  resolvePendingMany2manyTagCreates: async () => [],
 });
 const rejectedSave = await validateBeforeSaveRecord(saveParams({ ...draft }));
 check(rejectedSave.ok, false, 'the save gate refuses a payload with a missing required value');

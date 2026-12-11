@@ -124,15 +124,15 @@ let selectedExactRelationId = 0;
 await relationRuntime.createRelationFromSearchDialog({
   resolveDescriptor: () => ({ type: 'many2one', relation: 'project.project' } as never),
   resolveMode: () => 'quick',
-  selectOption: (option) => { selectedExactRelationId = option.id; },
-  quickCreate: async () => { throw new Error('exact option must not quick-create'); },
+  quickCreate: async () => { selectedExactRelationId = 41; return true; },
   readValidationErrors: () => [],
   clearValidationErrors: () => {},
   openCreateForm: async () => { throw new Error('exact option must not open create form'); },
 });
-assert.equal(selectedExactRelationId, 41, 'an exact governed option must be selected without creating a duplicate');
+assert.equal(selectedExactRelationId, 41, 'quick creation delegates matching to the atomic operation even when results show an exact label');
 
 relationRuntime.relationSearchDialog.open = true;
+relationRuntime.relationSearchDialog.fieldName = 'project_id';
 relationRuntime.relationSearchDialog.keyword = '新项目';
 relationRuntime.relationSearchDialog.rows = [];
 let openedCreateField = '';
@@ -140,7 +140,6 @@ let openedCreateModel = '';
 await relationRuntime.createRelationFromSearchDialog({
   resolveDescriptor: () => ({ type: 'many2one', relation: 'project.project' } as never),
   resolveMode: () => 'dialog',
-  selectOption: () => { throw new Error('missing option must not be selected'); },
   quickCreate: async () => { throw new Error('dialog mode must not quick-create'); },
   readValidationErrors: () => [],
   clearValidationErrors: () => {},

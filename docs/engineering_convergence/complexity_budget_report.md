@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5479`
+- Scanned files: `5480`
 - Files requiring split plan: `95`
 - Files above warning threshold: `180`
 
@@ -43,7 +43,7 @@ Generated from repository source files. This report is informational during the 
 | 2734 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2650 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
-| 2368 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2386 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2300 | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2251 | YAML workflow | `scripts/verify/registry.yaml` |
@@ -245,9 +245,9 @@ Generated from repository source files. This report is informational during the 
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |
 | 866 | Python source | `addons/smart_core/core/system_init_payload_builder.py` |
 | 866 | JavaScript source | `scripts/verify/frontend_performance_decision.mjs` |
-| 864 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts` |
 | 862 | Python source | `addons/smart_core/tests/test_entry_publication_authority.py` |
 | 862 | Python source | `scripts/release/release_candidate.py` |
+| 859 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts` |
 | 859 | JavaScript source | `scripts/verify/record_relation_roundtrip_acceptance.js` |
 | 858 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
 | 854 | Python source | `scripts/ops/test_daily_runtime_duty_operator_grant.py` |
@@ -328,7 +328,7 @@ Generated from repository source files. This report is informational during the 
 | 2734 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
 | 2650 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
-| 2368 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2386 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2300 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2251 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |

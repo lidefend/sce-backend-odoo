@@ -195,7 +195,6 @@ function buildHarness(options: {
       options.onInlineRelationsPrepared?.();
       return [] as string[];
     },
-    resolvePendingMany2manyTagCreates: async () => [] as string[],
     router,
     sanitizeUiErrorMessage,
     session: {

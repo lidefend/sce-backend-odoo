@@ -399,7 +399,13 @@
     "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
     "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
     "frontend/apps/web/src/pages/contractForm/nativeAttachmentUpload.ts",
-    "frontend/packages/schema/src/index.ts"
+    "frontend/packages/schema/src/index.ts",
+    "frontend/apps/web/scripts/relation_quick_create_test.ts",
+    "frontend/apps/web/src/components/template/formSection.mapper.ts",
+    "frontend/apps/web/src/pages/contractForm/canonicalFormRenderer.ts",
+    "frontend/apps/web/src/pages/contractForm/relationQuickCreate.ts",
+    "frontend/apps/web/src/pages/contractForm/saveRecordHelpers.ts",
+    "frontend/apps/web/scripts/contract_error_business_ownership_test.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -1411,10 +1417,38 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "relation-quick-create": {
+      "target": "verify.frontend.relation_quick_create.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/relation_quick_create_test.ts",
+        "frontend/apps/web/src/api/data.ts",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue",
+        "frontend/apps/web/src/components/template/formSection.adapter.ts",
+        "frontend/apps/web/src/components/template/formSection.mapper.ts",
+        "frontend/apps/web/src/components/template/relationField.types.ts",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/canonicalFormRenderer.ts",
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+        "frontend/apps/web/src/pages/contractForm/relationQuickCreate.ts",
+        "frontend/apps/web/src/pages/contractForm/saveRecordHelpers.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormFieldSchemas.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+        "frontend/apps/web/src/pages/contractForm/useRelationRuntime.ts",
+        "addons/smart_core/core/relation_quick_create.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Consume the mainline relationQuickCreate native occurrence contract and remove the Web read-then-create execution fallback once the atomic receipt is wired.",
+  "next_exact_step": "Reconcile the relation dialog search declaration with the published target filters, grouping and facets. Consume only the capabilities explicitly published for that field occurrence and record any producer gap.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

@@ -1578,6 +1578,14 @@ verify.frontend.create_record_user_journey.unit: guard.prod.forbid
 	@node /tmp/create-record-user-journey-test.mjs
 	@node --test frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs
 
+.PHONY: verify.frontend.relation_quick_create.unit
+verify.frontend.relation_quick_create.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/relation-quick-create.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/relation_quick_create_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile="$$bundle" >/dev/null; \
+		node --test --test-reporter=tap "$$bundle"
+
+verify.frontend.pr.unit: verify.frontend.relation_quick_create.unit
+
 .PHONY: verify.frontend.contract_field_occurrence_identity.unit
 verify.frontend.contract_field_occurrence_identity.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/contract_field_occurrence_identity_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/contract-field-occurrence-identity-test.mjs >/dev/null

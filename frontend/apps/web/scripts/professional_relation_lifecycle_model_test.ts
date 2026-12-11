@@ -156,11 +156,11 @@ function deferred<T>() {
   let lookupCount = 0;
   const create = () => dialog.createRelationFromSearchDialog({
     resolveDescriptor: () => undefined, resolveMode: () => 'quick',
-    selectOption: () => assert.fail('no current exact match'),
     quickCreate: async (_field, _descriptor, _label, ownsDialog) => {
       lookupCount += 1;
       await checked.promise;
       assert.equal(ownsDialog(), false, 'replaced dialog relinquishes pending creation');
+      return false;
     },
     readValidationErrors: () => errors,
     clearValidationErrors: () => { errors = []; },
@@ -226,18 +226,14 @@ function deferred<T>() {
   parent.value = 30;
   assert.deepEqual(runtime.relationOptionsForField(name, draft.owner_id), [{ id: 7, label: 'Selected' }]);
 
-  const incomplete = relationships.fetchRelationOptions(name, 'Alpha');
-  assert.equal(requests[3].input.need_total, true);
-  requests[3].response.resolve({ records: [{ id: 4, name: 'Alpha page' }], total: 9 });
-  await assert.rejects(incomplete, /未覆盖完整结果/);
-  const superseded = relationships.fetchRelationOptions(name, 'Alpha');
+  const superseded = relationships.queryRelationOptions(name, 'Alpha');
   read.value = false;
-  requests[4].response.resolve({ records: [], total: 0 });
-  assert.equal(await superseded, null);
-  assert.equal(await relationships.fetchRelationOptions(name, 'Alpha'), null);
-  assert.equal(requests.length, 5);
+  requests[3].response.resolve({ records: [], total: 0 });
+  assert.deepEqual(await superseded, []);
+  assert.deepEqual(await relationships.queryRelationOptions(name, 'Alpha'), []);
+  assert.equal(requests.length, 4);
   runtime.clearRelationRuntime();
-  console.log('[professional_relation_lifecycle_model_test] PASS candidate-debounce-domain-and-completeness=5');
+  console.log('[professional_relation_lifecycle_model_test] PASS candidate-debounce-and-domain=5');
 }
 
 {
@@ -269,6 +265,7 @@ function deferred<T>() {
     dynamicRelationDomainFromDescriptor: () => [['company_id', '=', company.value]],
     runtimeRelationDomainFromModifiers: () => [],
     openRelationSearchFromRuntime: runtime.openRelationSearch,
+    bindRelationQuickCreate: () => true,
     runRelationSearchFromRuntime: runtime.runRelationSearch,
     selectRelationSearchOptionFromRuntime: runtime.selectRelationSearchOption,
     confirmRelationSearchSelectionFromRuntime: runtime.confirmRelationSearchSelection,

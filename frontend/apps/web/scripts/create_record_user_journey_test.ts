@@ -104,7 +104,7 @@ const relationState = useRecordFormState({
   clearDynamicRelationDependents: () => {},
   queryRelationOptions: async () => [],
   quickCreateRelation: async (_name: string, _descriptor: unknown, label: string) => {
-    createCalls.push(label); relationDraft.owner_id = 28;
+    createCalls.push(label); relationDraft.owner_id = 28; return true;
   },
   relationUiLabel: (_descriptor: unknown, _key: string, fallback: string) => fallback,
 } as never);
@@ -174,7 +174,7 @@ const stagedState = useRecordFormState({
   relationOptionsForField: () => [{ id: 17, label: 'Selected' }, { id: 31, label: 'Replacement' }],
   queryRelationOptions: async () => [],
   quickCreateRelation: async (_name: string, _descriptor: unknown, label: string) => {
-    stagedCreateCalls.push(label); stagedDraft.owner_id = 28;
+    stagedCreateCalls.push(label); stagedDraft.owner_id = 28; return true;
   },
   relationUiLabel: (_descriptor: unknown, _key: string, fallback: string) => fallback,
 } as never);
@@ -203,120 +203,32 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
   const formData = reactive<Record<string, unknown>>({ owner_id: false });
   const validationErrors = ref<string[]>([]);
   const selected: Array<{ id: number; label: string }> = [];
-  let createCalls = 0;
-  let resolveListing!: (rows: Array<{ id: number; label: string }>) => void;
-  const listing = new Promise<Array<{ id: number; label: string }>>((resolve) => { resolveListing = resolve; });
+  const related = Promise.withResolvers<{ id: number; label: string }>();
+  const writes: string[] = [];
   const navigation = useRecordRelationshipNavigation({
-    actionId: ref(1),
-    captureRelationRequest: relationRuntime.captureRelationRequest,
-    createContractFormRecord: async () => { createCalls += 1; return { id: 41 }; },
-    effectiveFieldDescriptor: () => descriptor,
-    fetchRelationOptions: async () => ({ options: await listing, isCurrent: () => true }),
     formData,
-    loadModelContractV2: async () => ({ store: {} }),
-    model: ref('x.main'),
-    normalizeFieldValue: (value: unknown) => value,
-    one2manyRelationModel: () => '',
-    openRelationCreateDialog: () => undefined,
-    pickContractNavQuery: (_query: unknown, next: unknown) => next,
-    queryRelationOptions: async () => [],
-    relationCreateMode: () => 'quick',
-    relationEntry: (row: typeof descriptor | undefined) => row ? {
-      canRead: true,
-      canCreate: true,
-      canOpen: true,
-    } : undefined,
-    relationFieldDescriptors: ref({}),
-    relationIds: (name: string) => [Number(formData[name] || 0)],
-    relationInlineCreate: () => ({
-      enabled: true,
-      createOnNoMatch: true,
-      nameField: 'name',
-    }),
-    relationKeyword: () => '',
-    relationModel: () => 'x.related',
-    relationUiLabel: (_descriptor: unknown, _key: string, fallback: string) => fallback,
-    route: { query: {} },
-    router: {
-      push: async () => undefined,
-      replace: async () => undefined,
-      resolve: () => ({ href: '/x' }),
+    executeRelationQuickCreate: async (_field: string, widget: string, keyword: string) => {
+      assert.equal(widget, 'owner.edit');
+      writes.push(keyword);
+      return related.promise;
     },
-    sanitizeUiErrorMessage: (error: unknown, fallback: string) => String(error || fallback),
-    setMany2oneOption: (name: string, option: { id: number; label: string }) => {
-      selected.push(option);
-      formData[name] = option.id;
+    setMany2oneOption: (field: string, option: { id: number; label: string }) => {
+      selected.push(option); formData[field] = option.id;
     },
     validationErrors,
   });
-
-  const staleListing = navigation.quickCreateRelation('owner_id', descriptor as never, 'Stale listing');
-  relationRuntime.invalidateRelationRequests();
-  resolveListing([]);
-  await staleListing;
-  assert.equal(createCalls, 0, 'a relation create superseded by page or context invalidation must not start');
+  let owns = true;
+  const pending = navigation.quickCreateRelation('owner_id', descriptor as never, 'New owner',
+    { occurrenceKey: 'owner.edit', ownsOperation: () => owns });
+  owns = false;
+  related.resolve({ id: 41, label: 'Canonical name' });
+  assert.equal(await pending, false);
+  assert.deepEqual(writes, ['New owner']);
   assert.deepEqual(selected, []);
   assert.deepEqual(validationErrors.value, []);
-
-  let resolveCreate!: (value: { id: number }) => void;
-  const creating = new Promise<{ id: number }>((resolve) => { resolveCreate = resolve; });
-  let markCreateStarted!: () => void;
-  const createStarted = new Promise<void>((resolve) => { markCreateStarted = resolve; });
-  const createRelationRuntime = useRelationRuntime();
-  const navigationWithCreate = useRecordRelationshipNavigation({
-    actionId: ref(1),
-    captureRelationRequest: createRelationRuntime.captureRelationRequest,
-    createContractFormRecord: () => {
-      createCalls += 1;
-      markCreateStarted();
-      return creating;
-    },
-    effectiveFieldDescriptor: () => descriptor,
-    fetchRelationOptions: async () => ({ options: [], isCurrent: () => true }),
-    formData,
-    loadModelContractV2: async () => ({ store: {} }),
-    model: ref('x.main'),
-    normalizeFieldValue: (value: unknown) => value,
-    one2manyRelationModel: () => '',
-    openRelationCreateDialog: () => undefined,
-    pickContractNavQuery: (_query: unknown, next: unknown) => next,
-    queryRelationOptions: async () => [],
-    relationCreateMode: () => 'quick',
-    relationEntry: (row: typeof descriptor | undefined) => row ? {
-      canRead: true,
-      canCreate: true,
-      canOpen: true,
-    } : undefined,
-    relationFieldDescriptors: ref({}),
-    relationIds: (name: string) => [Number(formData[name] || 0)],
-    relationInlineCreate: () => ({
-      enabled: true,
-      createOnNoMatch: true,
-      nameField: 'name',
-    }),
-    relationKeyword: () => '',
-    relationModel: () => 'x.related',
-    relationUiLabel: (_descriptor: unknown, _key: string, fallback: string) => fallback,
-    route: { query: {} },
-    router: {
-      push: async () => undefined,
-      replace: async () => undefined,
-      resolve: () => ({ href: '/x' }),
-    },
-    sanitizeUiErrorMessage: (error: unknown, fallback: string) => String(error || fallback),
-    setMany2oneOption: (name: string, option: { id: number; label: string }) => {
-      selected.push(option);
-      formData[name] = option.id;
-    },
-    validationErrors,
-  });
-  const staleCreate = navigationWithCreate.quickCreateRelation('owner_id', descriptor as never, 'Stale create');
-  await createStarted;
-  createRelationRuntime.invalidateRelationRequests();
-  resolveCreate({ id: 42 });
-  await staleCreate;
-  assert.equal(createCalls, 1);
-  assert.deepEqual(selected, [], 'a late create response must not bind to the stale page');
+  assert.equal(await navigation.quickCreateRelation('owner_id', descriptor as never, 'Same',
+    { occurrenceKey: 'owner.edit' }), true);
+  assert.deepEqual(selected, [{ id: 41, label: 'Canonical name' }]);
 }
 
 {
@@ -388,9 +300,9 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     openRelationSearchDialog: async () => undefined,
     openRelationRecordForm: async () => undefined,
     relationOptionsForField: () => [],
-    fetchRelationOptions: async () => {
+    executeRelationQuickCreate: async () => {
       markQueryStarted();
-      return { options: await rows, isCurrent: () => true };
+      return (await rows)[0];
     },
     setRelationKeyword: () => {},
     mergeRelationOptions: () => {},
@@ -407,14 +319,16 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     applyOnchangeLinePatches: () => {},
     isWritableFieldVisible: () => true,
     canonicalFieldWritable: () => true,
+    fieldOccurrenceDecision: () => 'writable',
     captureRelationRequest: relationRuntime.captureRelationRequest,
   } as never);
-  const pendingResolution = state.resolvePendingMany2manyTagCreates();
+  const pendingResolution = state.quickCreateMany2manyTag('tags', { keyword: 'New tag', occurrenceKey: 'tags.edit' });
   await queryStarted;
   relationRuntime.invalidateRelationRequests();
+  relationKeywords.tags = 'Different draft';
   resolveRows([{ id: 2, label: 'New tag' }]);
-  assert.deepEqual(await pendingResolution, []);
-  assert.deepEqual(formData.tags, [1], 'a superseded many2many lookup must not add its late match');
+  await pendingResolution;
+  assert.deepEqual(formData.tags, [1], 'a superseded many2many execution must not add its late match');
   assert.deepEqual(validationErrors.value, []);
 }
 
@@ -445,7 +359,6 @@ async function validateEdit(values: Record<string, unknown>, visible = true) {
     normalizeFieldValue: (_name, value) => value,
     one2manyFieldErrors: {}, one2manyIssues: [],
     resolvePendingInlineRelationCreates: async () => [],
-    resolvePendingMany2manyTagCreates: async () => [],
   });
 }
 for (const empty of ['', '  ', false, null, undefined]) {

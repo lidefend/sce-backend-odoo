@@ -578,6 +578,7 @@ export function closedRelationSearchDialogState() {
   return {
     open: false,
     fieldName: '',
+    occurrenceKey: undefined as string | undefined,
     title: '',
     keyword: '',
     loading: false,
@@ -593,6 +594,7 @@ export function closedRelationSearchDialogState() {
 
 export function openRelationSearchDialogState(params: {
   fieldName: string;
+  occurrenceKey?: string;
   descriptor?: FieldDescriptor;
   labels: RelationUiLabels;
   keyword: string;
@@ -606,6 +608,7 @@ export function openRelationSearchDialogState(params: {
   return {
     open: true,
     fieldName: params.fieldName,
+    occurrenceKey: params.occurrenceKey,
     labels: params.labels,
     title: params.labels.dialog_title || `${descriptorLabel}：搜索更多`,
     keyword: String(params.keyword || ''),

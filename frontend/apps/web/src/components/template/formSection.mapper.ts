@@ -39,8 +39,8 @@ export type BuildFormSectionFieldSchemasOptions = {
   resolveSelectionOptions: (descriptor?: FieldDescriptor) => TemplateSelectOption[];
   resolveRelationOptions: (fieldName: string) => TemplateSelectOption[];
   resolveOne2manyPageSize: (fieldName: string, descriptor?: FieldDescriptor) => unknown;
-  resolveRelationCreateMode: (fieldName: string, descriptor?: FieldDescriptor) => 'none' | 'quick' | 'page' | 'dialog';
-  resolveRelationInlineCreate: (fieldName: string, descriptor?: FieldDescriptor) => FormSectionFieldSchema['relationInlineCreate'];
+  resolveRelationCreateMode: (fieldName: string, descriptor?: FieldDescriptor, occurrenceKey?: string) => 'none' | 'quick' | 'page' | 'dialog';
+  resolveRelationInlineCreate: (fieldName: string, descriptor?: FieldDescriptor, occurrenceKey?: string) => FormSectionFieldSchema['relationInlineCreate'];
   resolveRelationTextValue: (fieldName: string) => string;
   resolveRelationQueryKeyword: (fieldName: string) => string;
   resolveCanOpenRelationRecord: (fieldName: string, descriptor?: FieldDescriptor) => boolean;
@@ -148,8 +148,8 @@ export function buildFormSectionFieldSchemas(
       ? projectMany2oneCapabilities({
         fieldName: field.name,
         descriptor: field.descriptor,
-        resolveRelationCreateMode: options.resolveRelationCreateMode,
-        resolveRelationInlineCreate: options.resolveRelationInlineCreate,
+        resolveRelationCreateMode: (name, descriptor) => options.resolveRelationCreateMode(name, descriptor, field.key),
+        resolveRelationInlineCreate: (name, descriptor) => options.resolveRelationInlineCreate(name, descriptor, field.key),
         resolveCanOpenRelationRecord: options.resolveCanOpenRelationRecord,
         resolveRelationRecordOpenLabel: options.resolveRelationRecordOpenLabel,
         resolveRelationSearchLabel: options.resolveRelationSearchLabel,
@@ -165,8 +165,8 @@ export function buildFormSectionFieldSchemas(
       ? {
           componentRenderer: 'ProfessionalRelationFieldControl' as const,
           componentKey: 'sc.select.tags',
-          relationCreateMode: options.resolveRelationCreateMode(field.name, field.descriptor),
-          relationInlineCreate: options.resolveRelationInlineCreate(field.name, field.descriptor),
+          relationCreateMode: options.resolveRelationCreateMode(field.name, field.descriptor, field.key),
+          relationInlineCreate: options.resolveRelationInlineCreate(field.name, field.descriptor, field.key),
         }
       : {};
     return {

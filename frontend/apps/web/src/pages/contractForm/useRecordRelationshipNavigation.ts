@@ -1,14 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FieldDescriptor } from '@sc/schema';
 import { contractGapError } from '../../app/contract/contractGap';
-import { currentContextEpoch } from '../../app/contextEpoch';
+import type { ExecuteRelationQuickCreate } from './relationQuickCreate';
 import { resolveRecordOpenTarget } from '../../app/runtime/recordEntryContract';
 import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
 
 type NavigationDependencies = Record<string, any>;
 
 export function useRecordRelationshipNavigation(dependencies: NavigationDependencies) {
-  const { actionId, captureRelationRequest, createContractFormRecord, effectiveFieldDescriptor, fetchRelationOptions, formData, menuId: parentMenuId, nativeFieldSubview, selectOne2manySubview, model, normalizeFieldValue, one2manyRelationModel, openRelationCreateDialog, pickContractNavQuery, queryRelationOptions, recordId: parentRecordId, relationCreateMode, relationEntry, relationIds, relationInlineCreate, relationKeyword, relationModel, relationUiLabel, route, router, sanitizeUiErrorMessage, setMany2oneOption, validationErrors } = dependencies;
+  const { actionId, captureRelationRequest, effectiveFieldDescriptor, executeRelationQuickCreate, formData, menuId: parentMenuId, nativeFieldSubview, selectOne2manySubview, model, normalizeFieldValue, one2manyRelationModel, openRelationCreateDialog, pickContractNavQuery, recordId: parentRecordId, relationCreateMode, relationEntry, relationIds, relationKeyword, relationModel, relationUiLabel, route, router, sanitizeUiErrorMessage, setMany2oneOption, validationErrors } = dependencies;
   async function ensureRelationFieldDescriptors(name: string) {
     const relation = one2manyRelationModel(name);
     if (!relation) return;
@@ -25,7 +25,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
   async function openRelationCreateForm(
     fieldName: string,
     descriptor?: FieldDescriptor,
-    options: { restoreSearchOnCancel?: boolean; ownsSelection?: () => boolean } = {},
+    options: { restoreSearchOnCancel?: boolean; ownsSelection?: () => boolean; occurrenceKey?: string } = {},
   ) {
     const relation = String((descriptor as Record<string, unknown> | undefined)?.relation || '').trim();
     if (!relation) return;
@@ -40,7 +40,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
         validationErrors.value = [relationUiLabel(descriptor, 'missing_name', relationUiLabel(descriptor, 'quick_create_prompt', '请先输入要新增的名称'))];
         return;
       }
-      await quickCreateRelation(fieldName, descriptor, currentKeyword);
+      await quickCreateRelation(fieldName, descriptor, currentKeyword, { occurrenceKey: options.occurrenceKey, ownsOperation: options.ownsSelection });
       return;
     }
     const entry = relationEntry(descriptor);
@@ -177,50 +177,20 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
     fieldName: string,
     descriptor: FieldDescriptor | undefined,
     label: string,
-    options: { stayInDialog?: boolean; ownsDialog?: () => boolean } = {},
-  ) {
-    const relation = String((descriptor as Record<string, unknown> | undefined)?.relation || '').trim();
-    if (!relation) return;
-    const entry = relationEntry(descriptor);
-    const inline = relationInlineCreate(descriptor);
-    if (entry?.canCreate !== true || !inline.enabled || !inline.createOnNoMatch) return;
-    const ownsRequest = captureRelationRequest(`quick-create:${fieldName}`);
-    const contextEpoch = currentContextEpoch();
-    const isCurrent = () => ownsRequest()
-      && currentContextEpoch() === contextEpoch
-      && relationModel(fieldName) === relation
-      && (options.ownsDialog?.() ?? true);
-    if (!isCurrent()) return;
+    options: { occurrenceKey?: string; ownsOperation?: () => boolean } = {},
+  ): Promise<boolean> {
+    const startingValue = formData[fieldName];
+    const owns = () => formData[fieldName] === startingValue && (options.ownsOperation?.() ?? true);
     try {
-      const lookup = await fetchRelationOptions(fieldName, label);
-      if (!isCurrent()) return;
-      if (!lookup?.isCurrent()) {
-        validationErrors.value = [relationUiLabel(descriptor, 'quick_create_failed', '当前候选查询未完成，请重试')];
-        return;
-      }
-      const existing: import('./types').RelationOption[] = lookup.options;
-      const currentDescriptor = effectiveFieldDescriptor(fieldName);
-      const currentEntry = relationEntry(currentDescriptor);
-      const currentInline = relationInlineCreate(currentDescriptor);
-      if (currentEntry?.canCreate !== true || !currentInline.enabled || !currentInline.createOnNoMatch) return;
-      const exact = existing.find((item) => item.label.trim().toLowerCase() === label.trim().toLowerCase());
-      if (exact) {
-        setMany2oneOption(fieldName, exact);
-        return;
-      }
-      const vals: Record<string, unknown> = { ...currentEntry.defaultVals, [currentInline.nameField]: label };
-      const created = await createContractFormRecord({ model: relation, vals });
-      if (!isCurrent() || !lookup.isCurrent()) return;
-      const id = Number(created?.id || 0);
-      if (Number.isFinite(id) && id > 0) {
-        const option = { id: Math.trunc(id), label };
-        setMany2oneOption(fieldName, option);
-        if (!options.stayInDialog) await queryRelationOptions(fieldName, label);
-      }
+      const execute: ExecuteRelationQuickCreate = executeRelationQuickCreate;
+      const option = await execute(fieldName, options.occurrenceKey, label, owns);
+      if (!option || !owns()) return false;
+      setMany2oneOption(fieldName, option, options.occurrenceKey);
+      return true;
     } catch (err) {
-      if (!isCurrent()) return;
-      const message = sanitizeUiErrorMessage(err instanceof Error ? err.message : err, relationUiLabel(descriptor, 'quick_create_failed'));
-      validationErrors.value = [message];
+      if (owns()) validationErrors.value = [sanitizeUiErrorMessage(err instanceof Error ? err.message : err,
+        relationUiLabel(descriptor, 'quick_create_failed'))];
+      return false;
     }
   }
 

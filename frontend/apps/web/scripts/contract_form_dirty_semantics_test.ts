@@ -447,50 +447,30 @@ console.log('[contract-form-dirty-semantics] favorite draft and occurrence PASS 
     fields: { tag_ids: field }, formData: { tag_ids: [1] }, originalValues: { tag_ids: [1] },
   });
   const name = 'tag_ids';
+  const occurrenceKey = 'tag_ids.edit';
+  context.fieldOccurrenceDecision = () => 'writable';
   context.relationKeyword = () => context.relationKeywords[name] || '';
-  let creates = 0;
-  let finishCreate!: (value: { id: number }) => void;
-  let refreshes = 0;
-  context.createRelationRecord = ((request) => {
-    assert.deepEqual(request, { model: 'res.partner', vals: { name: 'New tag' } });
-    creates += 1;
-    return new Promise((resolve) => { finishCreate = resolve; });
-  }) as NonNullable<typeof context.createRelationRecord>;
-  context.queryRelationOptions = async () => { refreshes += 1; return []; };
-  context.relationKeywords[name] = 'New tag';
-  const old = api.quickCreateMany2manyTag(name);
-  await api.quickCreateMany2manyTag(name);
-  assert.equal(creates, 1, 'only one live creation from the same record and field');
-  context.recordId.value = 582;
-  context.formData[name] = [2];
-  context.relationKeywords[name] = 'Current input';
-  finishCreate({ id: 27 });
-  await old;
-  assert.deepEqual([context.formData[name], context.relationKeywords[name], refreshes], [[2], 'Current input', 0]);
+  const keywords: string[] = [];
+  context.executeRelationQuickCreate = async (_field, key, label) => {
+    assert.equal(key, occurrenceKey);
+    keywords.push(label);
+    if (label === 'Failed') throw new Error('candidate transport unavailable');
+    return { id: 27, label: 'Canonical tag' };
+  };
+  context.relationKeywords[name] = 'Typed only';
+  assert.deepEqual(await api.resolvePendingInlineRelationCreates(), []);
+  assert.deepEqual(keywords, [], 'typing a tag does not initiate a write during save');
+  await api.quickCreateMany2manyTag(name, { keyword: 'Typed only' });
+  assert.deepEqual(keywords, [], 'a tag action must identify its field occurrence');
+  await api.quickCreateMany2manyTag(name, { keyword: 'Typed only', occurrenceKey });
+  assert.deepEqual([context.formData[name], context.relationKeywords[name]], [[1, 27], '']);
+  context.relationKeywords[name] = 'Failed';
+  await api.quickCreateMany2manyTag(name, { keyword: 'Failed', occurrenceKey });
+  assert.deepEqual(context.formData[name], [1, 27]);
+  assert.match(context.validationErrors.value[0], /candidate transport unavailable/);
+  assert.deepEqual(keywords, ['Typed only', 'Failed']);
+  console.log('[contract-form-dirty-semantics] PASS explicit tag creation');
 
-  context.relationKeywords[name] = 'North';
-  context.fetchRelationOptions = async () => ({ options: [{ id: 3, label: 'North site' }], isCurrent: () => true });
-  await api.quickCreateMany2manyTag(name);
-  assert.deepEqual([context.formData[name], context.relationKeywords[name], creates], [[2, 3], '', 1]);
-
-  context.fetchRelationOptions = async () => ({ options: [], isCurrent: () => true });
-  context.relationKeywords[name] = 'New tag';
-  const current = api.quickCreateMany2manyTag(name, { keyword: 'New tag' });
-  await Promise.resolve();
-  context.relationKeywords[name] = '';
-  finishCreate({ id: 28 });
-  await current;
-  assert.deepEqual([context.formData[name], context.relationKeywords[name], refreshes], [[2, 3, 28], '', 1]);
-  context.relationKeywords[name] = 'Failed lookup';
-  context.fetchRelationOptions = async () => { throw new Error('candidate transport unavailable'); };
-  assert.equal((await api.resolvePendingMany2manyTagCreates()).length, 1);
-  assert.deepEqual([context.formData[name], context.relationKeywords[name], creates], [[2, 3, 28], 'Failed lookup', 2]);
-
-  context.relationKeywords[name] = 'Stale lookup';
-  context.fetchRelationOptions = async () => null;
-  assert.equal((await api.resolvePendingMany2manyTagCreates()).length, 1);
-  assert.equal(creates, 2);
-  console.log('[contract-form-dirty-semantics] PASS shared-tag-creation-ownership=6');
 }
 
 
@@ -512,6 +492,7 @@ console.log('[contract-form-dirty-semantics] favorite draft and occurrence PASS 
   context.relationOptionsForField = (fieldName) => relation.relationOptionsForField(fieldName, context.formData[fieldName]);
   const { confirmRelationSearchSelection } = useRecordRelationships({
     relationRuntimeGeneration: relation.relationRuntimeGeneration,
+    relationSearchDialog: relation.relationSearchDialog,
     confirmRelationSearchSelectionFromRuntime: relation.confirmRelationSearchSelection,
     selectRelationSearchOptionFromRuntime: relation.selectRelationSearchOption,
     setMany2oneOption: api.setMany2oneOption,

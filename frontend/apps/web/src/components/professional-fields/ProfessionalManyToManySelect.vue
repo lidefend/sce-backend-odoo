@@ -97,7 +97,7 @@ const filteredOptions = computed<RelationOption[]>(() =>
 );
 
 const canInlineCreate = computed(() =>
-  Boolean(props.adapter.canInlineCreateRelation?.(props.field.name)),
+  Boolean(props.adapter.canInlineCreateRelation?.(props.field.name, props.field.key)),
 );
 
 // The official panel is at least as wide as its content (`useOverlayInnerStyle`
@@ -187,7 +187,7 @@ function onChange(value: (string | number)[], context?: { trigger?: string }) {
     const normalIds = value.filter((v) => !String(v).startsWith('__create__'));
     selectedIds.value = normalIds;
     if (keyword && canInlineCreate.value) {
-      props.adapter.quickCreateRelationMany?.(props.field.name, keyword);
+      props.adapter.quickCreateRelationMany?.(props.field.name, keyword, props.field.key);
     }
     return;
   }

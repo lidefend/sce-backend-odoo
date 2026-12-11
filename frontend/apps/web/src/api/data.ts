@@ -484,3 +484,23 @@ export function queryBatchResult(input: {
     },
   });
 }
+
+export type RelationQuickCreateSource = {
+  model: string;
+  record_id: number;
+  field: string;
+  occurrence_key: string;
+  kind: 'menu' | 'action' | 'scene';
+  action_id: number;
+  menu_id: number;
+  scene_key?: string;
+};
+
+export function quickCreateRecordRelation(input: {
+  model: string; source: RelationQuickCreateSource; keyword: string; context: Record<string, unknown>;
+}) {
+  return intentRequest<{ id: number; label: string; outcome: 'matched' | 'created' }>({
+    intent: 'api.data',
+    params: { op: 'relation_quick_create', ...input },
+  });
+}

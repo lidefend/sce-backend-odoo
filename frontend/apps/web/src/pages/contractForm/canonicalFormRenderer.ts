@@ -147,8 +147,8 @@ export function canonicalFieldToFormSection(
     ? projectMany2oneCapabilities({
       fieldName: field.fieldCode,
       descriptor,
-      resolveRelationCreateMode: (name) => relationProjection.relationCreateMode(name),
-      resolveRelationInlineCreate: (name) => relationProjection.relationInlineCreate(name),
+      resolveRelationCreateMode: (name) => relationProjection.relationCreateMode(name, field.widgetId),
+      resolveRelationInlineCreate: (name) => relationProjection.relationInlineCreate(name, field.widgetId),
       resolveCanOpenRelationRecord: (name) => relationProjection.canOpenRelationRecord(name),
       resolveRelationRecordOpenLabel: (name) => relationProjection.relationOpenLabel(name),
       resolveRelationSearchLabel: (name) => relationProjection.relationSearchLabel(name),

@@ -718,6 +718,7 @@ import { useRecordCollaborationPresentation } from './contractForm/useRecordColl
 import { useRecordContractSemantics } from './contractForm/useRecordContractSemantics';
 import { useRecordFormLayout } from './contractForm/useRecordFormLayout';
 import { useRecordFormFieldSchemas } from './contractForm/useRecordFormFieldSchemas';
+import { createRelationQuickCreateRuntime, resolveRelationQuickCreate } from './contractForm/relationQuickCreate';
 import { useRecordFormState } from './contractForm/useRecordFormState';
 import { useDraftFeedbackEvaluation } from './contractForm/useDraftFeedbackEvaluation';
 import {
@@ -929,7 +930,6 @@ const {
   selectedRelationOptions: selectedRelationOptionsFromRuntime,
   scheduleRelationOptions,
   invalidateRelationCandidates,
-  hasCurrentRelationCandidates,
   filteredRelationOptions: filteredRelationOptionsFromRuntime,
   upsertRelationOption,
   mergeRelationOptions,
@@ -1942,6 +1942,22 @@ const actionPlaceholderGate = computed(() => resolveFormActionPlaceholderGate({
   workflowTransitionActionKeys: workflowTransitions.value.map((item) => item.action?.key),
   bodyActionKeys: bodyActions.value.map((action) => action.key),
 }));
+function bindRelationQuickCreate(field: string, widgetId: string) {
+  if (onchangeSurfaceIdentity() === null || fieldOccurrenceDecision(field, widgetId) !== 'writable') return null;
+  const descriptor = effectiveFieldDescriptor(field);
+  const entry = relationEntry(descriptor);
+  const dependencies = [...dynamicDomainDependencyFields(descriptor), ...Object.values(entry?.defaultFromFields ?? {})];
+  if (dependencies.some(name => typeof name === 'string'
+    && comparableFieldValue(name, formData[name]) !== comparableFieldValue(name, originalValues.value[name]))) return null;
+  return resolveRelationQuickCreate(v2ContractStore.value, {
+    model: model.value, recordId: recordId.value, field, widgetId, target: relationModel(field),
+  });
+}
+const executeRelationQuickCreate = createRelationQuickCreateRuntime({
+  bind: bindRelationQuickCreate,
+  readScope: () => resolveContractFormReadContext(v2ContractStore.value),
+  capture: captureRelationRequest,
+});
 const {
   relationIds, selectedRelationOptions, many2oneValue, relationOptionsForField, hydrateSelectedRelationOptions,
   loadOne2manyCreateDefaults, loadOne2manyRowChange, one2manyRelationModel, one2manyRelationFieldDescriptor, nativeNodeFieldDescriptor, findNativeFieldNode, effectiveFieldDescriptor,
@@ -1949,16 +1965,16 @@ const {
   one2manyCreateLabel, one2manyRemovalLabels, one2manyPrimaryColumn, one2manyRowLabel, one2manySummary, hydrateOne2manyRows,
   prepareVisibleOne2manyHydration, hydrateVisibleOne2manyRows, isOne2manyHydrating, one2manyRowErrors, one2manyCellError, one2manyColumnQueryScope, queryOne2manyColumnOptions, setRelationKeyword, filteredRelationOptions, relationModel,
   formUiLabels, formUiLabel, dynamicDomainFromDescriptor, resolveDynamicDomainDependencyValue, clearDynamicRelationDependents,
-  relationDomain, runtimeRelationDomain, mergedRelationDomain, queryRelationOptions, fetchRelationOptions,
+  relationDomain, runtimeRelationDomain, mergedRelationDomain, queryRelationOptions,
   onRelationDialogDocumentKeydown, openRelationSearchDialog, runRelationSearch,
   confirmRelationSearchSelection, selectRelationSearchOption, createRelationFromSearchDialog,
   ensureRelationFieldDescriptors, openRelationCreateForm, currentRelationRecordId, canOpenRelationRecord, canOpenRelationRecordForm, openRelationRecord, openRelationRecordForm,
   quickCreateRelation,
 } = useRecordRelationships({
-  captureRelationRequest, relationRuntimeGeneration,
+  captureRelationRequest, relationRuntimeGeneration, bindRelationQuickCreate, executeRelationQuickCreate,
   ApiError, actionId, clearedDynamicRelationFields,
   closeRelationSearchDialog, confirmRelationSearchSelectionFromRuntime, contract,
-  contractFieldLabel: (...args: [string]) => contractFieldLabel(...args), createContractFormRecord, deniedRelationModels,
+  contractFieldLabel: (...args: [string]) => contractFieldLabel(...args), deniedRelationModels,
   dynamicDomainDependencyFields, dynamicRelationDomainFromDescriptor, ensureOne2manyRows,
   fallbackRelationSearchColumns, fetchRelationOptionsFromRuntime, fieldModifierMap: computed(() => fieldModifierMap.value),
   fieldType, filteredRelationOptionsFromRuntime, findNativeFieldNodeInTree,
@@ -2032,13 +2048,14 @@ const {
   followers, followerCount, isFollowing, canFollow, canUnfollow, followersLoading, followerError, updateNativeFollower,
   closeNativeChatterComposer, collaborationUserChoices, collaborationUserOptions,
   collaborationUserQuery, collaborationUsersLoading, collectContractV2ButtonStatusById,
+  canQuickCreateRelation: (field: string, key: string | undefined) => Boolean(key && bindRelationQuickCreate(field, key)),
   collectSceneValidationPrecheckErrorsFromRules, commitMany2oneInline: (...args: Parameters<typeof commitMany2oneInline>) => commitMany2oneInline(...args),
   confirmActionSafety: (action: ContractAction) => confirmActionSafety(action), contract, detectObjectMethodFromActionKey,
   dispatchTemplateFieldChange, effectiveFieldSize, effectiveGroupVisible,
   ensureSavedBeforeRecordAction: () => ensureSavedBeforeRecordAction(), executeButton, fieldGroupBase,
   fieldGroupDraft, fieldInputType, fieldMoveTargetDraft,
   fieldOrderDraft, fieldOrderPreviewActive, fieldVisibilityDraft,
-  filteredRelationOptions, hasCurrentRelationCandidates, focusProductFormValidationError, formConflict,
+  filteredRelationOptions, focusProductFormValidationError, formConflict,
   formData, formLayoutColumnsDraft, inputFieldValue,
   intentConfirmationRef, isContractFieldOrderEditable, isMissingRequiredValue,
   isIntakeCreateMode, isQuickIntakeMode,
@@ -2179,7 +2196,8 @@ recordFormStateRuntime = useRecordFormState({
   setOnchangeTimer: (timer) => { onchangeTimer = timer; }, contractV2ActionRules, layoutNodes,
   nativeStatusbar, route, clearDynamicRelationDependents,
   openRelationCreateForm, openRelationSearchDialog, openRelationRecordForm, relationOptionsForField,
-  queryRelationOptions, fetchRelationOptions, setRelationKeyword, mergeRelationOptions,
+  queryRelationOptions, setRelationKeyword, mergeRelationOptions,
+  executeRelationQuickCreate, canQuickCreateRelation: (field, key) => Boolean(bindRelationQuickCreate(field, key)),
   relationKeyword, quickCreateRelation, relationUiLabel, relationModel, relationIds, upsertRelationOption,
   buildOne2manyCommandValue, one2manyFieldRows, initOne2manyRows, prepareOne2manyOnchange, applyOnchangeLinePatches,
   isWritableFieldVisible,
@@ -2191,7 +2209,7 @@ recordFormStateRuntime = useRecordFormState({
 const {
   addRelationId, collectWritableValues, commitMany2oneInline, comparableFieldValue, isFieldWritable,
   normalizeFieldValue, queryMany2oneInline, quickCreateMany2manyTag, resetPendingInlineRelationCreates, resolvePendingInlineRelationCreates,
-  resolvePendingMany2manyTagCreates, setBooleanField, setMany2oneField, setRelationIds,
+  setBooleanField, setMany2oneField, setRelationIds,
   setRelationMultiField, setSelectionField, setTechnicalCompanionTextField, setTextField,
 } = recordFormStateRuntime;
 watch([onchangeSurfaceIdentity, v2ContractStore], ([surface]) => {
@@ -2296,7 +2314,7 @@ const {
   recordId, recordReadRevision, recordVersionPolicy, recordWriteBaseline,
   applyRecordWriteProjection, markRecordWriteUnavailable,
   reload, rememberFormConfigFieldLabel, renderErrorDefect, renderErrorMessage,
-  resolvePendingInlineRelationCreates, resolvePendingMany2manyTagCreates, retainedRouteIdentity,
+  resolvePendingInlineRelationCreates, retainedRouteIdentity,
   route, routeQueryText: designerRouteQueryText, router, runContractRuleAction,
   sanitizeUiErrorMessage, saveContractFieldOrder,
   snapshotOriginalFormValues,

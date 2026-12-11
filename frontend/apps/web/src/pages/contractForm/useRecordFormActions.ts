@@ -109,7 +109,6 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     renderErrorDefect,
     renderErrorMessage,
     resolvePendingInlineRelationCreates,
-    resolvePendingMany2manyTagCreates,
     retainedRouteIdentity,
     route,
     routeQueryText,
@@ -549,12 +548,8 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
         saveLabel: declaredSaveLabel(),
         resolvePendingInlineRelationCreates: async () => {
           if (!ownsSave()) return ['保存上下文已变化'];
-          return resolveRelations ? resolvePendingInlineRelationCreates() : [];
-        },
-        resolvePendingMany2manyTagCreates: async () => {
-          if (!ownsSave()) return ['保存上下文已变化'];
           if (!resolveRelations) return [];
-          const issues = await resolvePendingMany2manyTagCreates();
+          const issues = await resolvePendingInlineRelationCreates(ownsSave);
           relationsPrepared = issues.length === 0;
           return issues;
         },

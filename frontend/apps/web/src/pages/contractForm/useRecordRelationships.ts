@@ -23,7 +23,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     confirmRelationSearchSelectionFromRuntime,
     createRelationFromSearchDialogFromRuntime,
     contractFieldLabel,
-    createContractFormRecord,
     deniedRelationModels,
     dynamicDomainDependencyFields,
     dynamicRelationDomainFromDescriptor,
@@ -72,7 +71,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     relationDomainFromDescriptor,
     relationEntry,
     relationFieldDescriptors,
-    relationInlineCreate,
     relationKeyword,
     relationKeywords,
     relationModelFromDescriptor,
@@ -344,20 +342,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     });
   }
 
-  async function fetchRelationOptions(name: string, keyword: string) {
-    const scope = relationCandidateScope(name);
-    if (!scope || deniedRelationModels.has(scope.model)) return null;
-    const ownsLookup = dependencies.captureRelationRequest(`candidate-lookup:${name}`);
-    const isCurrent = () => ownsLookup() && scope.ownsScope();
-    const search = keyword.trim();
-    try {
-      const options = await scope.fetchOptions(search, search ? scope.optionsSearchLimit : scope.optionsLimit, true);
-      return isCurrent() ? { options, isCurrent } : null;
-    } catch (error) {
-      if (!isCurrent()) return null;
-      throw error;
-    }
-  }
+
 
   function relationSearchSource(name: string) {
     const descriptor = effectiveFieldDescriptor(name);
@@ -419,21 +404,26 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     closeRelationSearchDialog();
   }
 
-  async function openRelationSearchDialog(fieldName: string, descriptor?: FieldDescriptor) {
+  async function openRelationSearchDialog(fieldName: string, descriptor?: FieldDescriptor, occurrenceKey?: string) {
     const relation = relationModel(fieldName);
     if (!relation) return;
     const labels = relationUiLabels(descriptor);
-    const resolvedDescriptor = effectiveFieldDescriptor(fieldName);
+    const resolvedDescriptor = descriptor ?? effectiveFieldDescriptor(fieldName);
     if (relationEntry(resolvedDescriptor)?.canRead !== true) return;
+    function searchCreateMode() {
+      const mode = relationCreateMode(effectiveFieldDescriptor(fieldName));
+      return mode === 'quick' && !dependencies.bindRelationQuickCreate(fieldName, occurrenceKey ?? '') ? 'none' : mode;
+    }
     await openRelationSearchFromRuntime({
       fieldName,
       descriptor,
+      occurrenceKey,
       labels,
       keyword: relationKeyword(fieldName),
       columns: [],
-      createMode: relationCreateMode(resolvedDescriptor),
+      createMode: searchCreateMode(),
       readScope: () => relationSearchScope(fieldName),
-      readCreateMode: () => relationCreateMode(effectiveFieldDescriptor(fieldName)),
+      readCreateMode: searchCreateMode,
       loadColumns: () => loadRelationSearchColumns(fieldName),
       runSearch: runRelationSearch,
     });
@@ -452,16 +442,18 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
   }
 
   function selectRelationSearchOption(option: RelationOption) {
-    selectRelationSearchOptionFromRuntime(option, setMany2oneOption);
+    selectRelationSearchOptionFromRuntime(option, (field: string, item: RelationOption) => setMany2oneOption(field, item, relationSearchDialog.occurrenceKey));
   }
 
   async function createRelationFromSearchDialog() {
     await createRelationFromSearchDialogFromRuntime({
       resolveDescriptor: effectiveFieldDescriptor,
-      resolveMode: relationCreateMode,
-      selectOption: selectRelationSearchOption,
+      resolveMode: (descriptor: FieldDescriptor | undefined) => {
+        const currentMode = relationCreateMode(descriptor);
+        return currentMode === relationSearchDialog.createMode ? currentMode : 'none';
+      },
       quickCreate: (fieldName: string, descriptor: FieldDescriptor | undefined, label: string, ownsDialog: () => boolean) =>
-        quickCreateRelation(fieldName, descriptor, label, { stayInDialog: true, ownsDialog }),
+        quickCreateRelation(fieldName, descriptor, label, { occurrenceKey: relationSearchDialog.occurrenceKey, ownsOperation: ownsDialog }),
       readValidationErrors: () => validationErrors.value,
       clearValidationErrors: () => { validationErrors.value = []; },
       openCreateForm: (fieldName: string, descriptor: FieldDescriptor | undefined, ownsSelection: () => boolean) =>
@@ -481,9 +473,8 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
   } = useRecordRelationshipNavigation({
     actionId,
     captureRelationRequest: dependencies.captureRelationRequest,
-    createContractFormRecord,
+    executeRelationQuickCreate: dependencies.executeRelationQuickCreate,
     effectiveFieldDescriptor,
-    fetchRelationOptions,
     formData,
     menuId,
     nativeFieldSubview,
@@ -493,12 +484,10 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     one2manyRelationModel,
     openRelationCreateDialog,
     pickContractNavQuery,
-    queryRelationOptions,
     recordId,
     relationCreateMode,
     relationEntry,
     relationIds,
-    relationInlineCreate,
     relationKeyword,
     relationModel,
     relationUiLabel,
@@ -564,7 +553,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     runtimeRelationDomain,
     mergedRelationDomain,
     queryRelationOptions,
-    fetchRelationOptions,
     onRelationDialogDocumentKeydown,
     openRelationSearchDialog,
     runRelationSearch,

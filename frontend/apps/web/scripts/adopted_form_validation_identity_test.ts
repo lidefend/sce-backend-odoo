@@ -185,7 +185,6 @@ let logoutCalls = 0;
 let navigationCalls = 0;
 let focusCalls = 0;
 let inlineGate: ReturnType<typeof deferred<string[]>> | null = null;
-let tagCalls = 0;
 const route = reactive({ query: {} as Record<string, string>, params: { model: 'project.project', id: '10' }, path: '/f/project.project/10', name: 'model-form', meta: {} });
 let nativeRequiredFields: string[] | null = null;
 const deps: Record<string, unknown> = {
@@ -249,7 +248,6 @@ const deps: Record<string, unknown> = {
     retainedRouteIdentity.value = identity.value;
   },
   resolvePendingInlineRelationCreates: async () => inlineGate ? inlineGate.promise : [],
-  resolvePendingMany2manyTagCreates: async () => { tagCalls += 1; return []; },
   sanitizeUiErrorMessage: (message: unknown, fallback: string) => String(message || fallback),
   retainedRouteIdentity,
   route,
@@ -601,13 +599,12 @@ for (const [label, transition] of [
 // Losing owner between inline-create and tag-create stops the next mutation.
 immediateSection();
 inlineGate = deferred();
-const oldTags = tagCalls, oldWrites = writes.length;
+const oldWrites = writes.length;
 const creatingRelations = saveRecord();
 await drain();
 isComponentActive.value = false;
 inlineGate.resolve([]);
 check(await creatingRelations, false, '8: abandoned relation precheck stops');
-check(tagCalls, oldTags, '8: no subsequent tag create');
 check(writes.length, oldWrites, '8: no final record write');
 inlineGate = null;
 isComponentActive.value = true;

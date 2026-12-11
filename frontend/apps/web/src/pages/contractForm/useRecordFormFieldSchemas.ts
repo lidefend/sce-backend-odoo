@@ -54,6 +54,7 @@ export function useRecordFormFieldSchemas(context: {
   runtimeFieldStates:ComputedRef<Record<string,{invisible:boolean;readonly:boolean;required:boolean}>>;
   validationErrors:Ref<string[]>;
   validationFieldErrors:Ref<Record<string,BusinessFieldError>>; model:ComputedRef<string>;
+  canQuickCreateRelation?:(name:string,key:string|undefined)=>boolean;
   relationOptionsForField:(name:string)=>RelationOption[]; relationCreateMode:(descriptor?:FieldDescriptor)=>'none'|'quick'|'page'|'dialog';
   relationInlineCreate:(descriptor?:FieldDescriptor)=>{enabled:boolean;createOnNoMatch:boolean;nameField:string;match?:string};
   relationKeyword:(name:string)=>string; canOpenRelationRecordForm:(name:string,descriptor?:FieldDescriptor)=>boolean;
@@ -146,8 +147,15 @@ export function useRecordFormFieldSchemas(context: {
     resolveErrorText:(field)=>selectFieldErrorsForTarget(context.validationFieldErrors.value,{model:context.model.value,recordId:context.recordId.value,fieldCode:(field as LayoutNode).name})[0]?.message||'',
     resolveSelectionOptions:mapDescriptorSelectionOptions,resolveRelationOptions:(name)=>mapRelationOptions(context.relationOptionsForField(name)),
     resolveOne2manyPageSize:(_name,descriptor)=>relationEntry(descriptor)?.pageSize,
-    resolveRelationCreateMode:(_name,descriptor)=>context.relationCreateMode(descriptor),
-    resolveRelationInlineCreate:(_name,descriptor)=>context.relationInlineCreate(descriptor),resolveRelationTextValue:context.relationKeyword,
+    resolveRelationCreateMode:(name,descriptor,key)=>{
+      const mode = context.relationCreateMode(descriptor);
+      return mode === 'quick' && context.canQuickCreateRelation?.(name,key) !== true ? 'none' : mode;
+    },
+    resolveRelationInlineCreate:(name,descriptor,key)=>{
+      const inline = context.relationInlineCreate(descriptor);
+      return !inline.enabled || context.canQuickCreateRelation?.(name,key) === true ? inline : {...inline, enabled:false};
+    },
+    resolveRelationTextValue:context.relationKeyword,
     resolveRelationQueryKeyword:context.relationKeyword,
     resolveCanOpenRelationRecord:context.canOpenRelationRecordForm,
     resolveRelationRecordOpenLabel:(_name,descriptor)=>context.relationUiLabel(descriptor,'open_existing','维护当前项'),

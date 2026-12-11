@@ -205,6 +205,7 @@ export function useRelationRuntime() {
 
   async function openRelationSearch(params: {
     fieldName: string;
+    occurrenceKey?: string;
     descriptor?: FieldDescriptor;
     labels: RelationUiLabels;
     keyword: string;
@@ -225,6 +226,7 @@ export function useRelationRuntime() {
     }
     Object.assign(relationSearchDialog, openRelationSearchDialogState({
       fieldName: params.fieldName,
+      occurrenceKey: params.occurrenceKey,
       descriptor: params.descriptor,
       labels: params.labels,
       keyword: params.keyword,
@@ -295,8 +297,7 @@ export function useRelationRuntime() {
   async function createRelationFromSearchDialog(params: {
     resolveDescriptor: (fieldName: string) => FieldDescriptor | undefined;
     resolveMode: (descriptor?: FieldDescriptor) => 'none' | 'quick' | 'page' | 'dialog';
-    selectOption: (option: RelationOption) => void;
-    quickCreate: (fieldName: string, descriptor: FieldDescriptor | undefined, label: string, ownsDialog: () => boolean) => Promise<void>;
+    quickCreate: (fieldName: string, descriptor: FieldDescriptor | undefined, label: string, ownsDialog: () => boolean) => Promise<boolean>;
     readValidationErrors: () => string[];
     clearValidationErrors: () => void;
     openCreateForm: (fieldName: string, descriptor: FieldDescriptor | undefined, ownsSelection: () => boolean) => Promise<void>;
@@ -308,10 +309,6 @@ export function useRelationRuntime() {
     const label = relationSearchDialog.keyword.trim();
     const mode = params.resolveMode(descriptor);
     if (mode === 'none') return;
-    const exact = !relationSearchDialog.error && label
-      ? relationSearchDialog.rows.find((item) => item.label.trim().toLowerCase() === label.toLowerCase())
-      : null;
-    if (exact && mode === 'quick') return params.selectOption({ id: exact.id, label: exact.label });
     const generation = searchGeneration;
     const ownsSelection = () => generation === searchGeneration && ownsSearchScope();
     if (mode === 'quick') {
@@ -324,11 +321,11 @@ export function useRelationRuntime() {
       const ownsDialog = () => pendingSearchCreate === owner && ownsSelection();
       try {
         params.clearValidationErrors();
-        await params.quickCreate(fieldName, descriptor, label, ownsDialog);
+        const applied = await params.quickCreate(fieldName, descriptor, label, ownsDialog);
         if (!ownsDialog()) return;
         const errors = params.readValidationErrors();
-        if (!errors.length) closeRelationSearchDialog();
-        else relationSearchDialog.error = errors.join('；');
+        if (applied) closeRelationSearchDialog();
+        else if (errors.length) relationSearchDialog.error = errors.join('；');
         params.clearValidationErrors();
       } finally {
         if (pendingSearchCreate === owner) pendingSearchCreate = undefined;

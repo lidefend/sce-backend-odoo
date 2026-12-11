@@ -11,7 +11,6 @@ import type { ContractAction } from './types';
 import { resolveNativeContractActionState, isUnifiedSubmitAction, isUnifiedSubmitMethod, resolveAuthorizedWindowActionTarget, resolveContractActionForNativeOccurrence } from './contractActionPresentation';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
 import { fieldType } from './fieldUtils';
-import { hasAmbiguousRelationMatches, resolveRelationQuickFillOption } from './relationDescriptor';
 
 type PresentationDependencies = Record<string, any> & {
   contractSaveAction: ComputedRef<ContractAction | null>;
@@ -194,7 +193,7 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     rememberFormConfigFieldLabel, fieldOrderPreviewActive, fieldOrderDraft, formData, isFieldVisible,
     contractVisibleFields, coreFieldNames, advancedFieldNames, evaluatePolicyContext: policyContext,
     runtimeFieldStates, validationErrors, validationFieldErrors, model,
-    relationOptionsForField, relationCreateMode, relationInlineCreate, relationKeyword,
+    relationOptionsForField, relationCreateMode, relationInlineCreate, relationKeyword, canQuickCreateRelation: dependencies.canQuickCreateRelation,
     canOpenRelationRecordForm, relationUiLabel, inputFieldValue, many2oneValue,
     toDateInputValue, toDatetimeInputValue, evaluateNativeModifierValue, runtimeOccurrenceState,
   });
@@ -255,8 +254,14 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     filteredRelationOptions,
     setRelationMultiField,
     setRelationIds,
-    relationCreateMode: (fieldName: string) => relationCreateMode(formFields.value[fieldName]),
-    relationInlineCreate: (fieldName: string) => relationInlineCreate(formFields.value[fieldName]),
+    relationCreateMode: (fieldName: string, occurrenceKey?: string) => {
+      const mode = relationCreateMode(formFields.value[fieldName]);
+      return mode === 'quick' && !dependencies.canQuickCreateRelation(fieldName, occurrenceKey) ? 'none' : mode;
+    },
+    relationInlineCreate: (fieldName: string, occurrenceKey?: string) => {
+      const inline = relationInlineCreate(formFields.value[fieldName]);
+      return !inline.enabled || dependencies.canQuickCreateRelation(fieldName, occurrenceKey) ? inline : { ...inline, enabled: false };
+    },
     relationCreateLabel: (fieldName: string) => {
       const descriptor = formFields.value[fieldName];
       const mode = relationCreateMode(descriptor);
@@ -273,21 +278,15 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     canOpenRelationRecord: (fieldName: string) => canOpenRelationRecordForm(fieldName, formFields.value[fieldName]),
     relationOpenLabel: (fieldName: string) => relationUiLabel(formFields.value[fieldName], 'open_existing', '维护当前项'),
     relationSearchLabel: (fieldName: string) => relationUiLabel(formFields.value[fieldName], 'search_more'),
-    canInlineCreateRelation: (fieldName: string) => {
-      const descriptor = formFields.value[fieldName];
-      const inline = relationInlineCreate(descriptor);
-      const keyword = relationKeyword(fieldName).trim();
-      if (!keyword || !inline.enabled || !inline.createOnNoMatch || !dependencies.hasCurrentRelationCandidates(fieldName)) return false;
-      const options = relationOptionsForField(fieldName);
-      return !resolveRelationQuickFillOption(options, keyword, inline.match)
-        && !hasAmbiguousRelationMatches(options, keyword, inline.match);
-    },
-    openRelationCreate: (fieldName: string) => {
+    canInlineCreateRelation: (fieldName: string, occurrenceKey?: string) =>
+      Boolean(relationKeyword(fieldName).trim() && dependencies.canQuickCreateRelation(fieldName, occurrenceKey)),
+    openRelationCreate: (fieldName: string, occurrenceKey?: string) => {
       const descriptor = formFields.value[fieldName];
       if (!descriptor) return;
-      void openRelationCreateForm(fieldName, descriptor);
+      void openRelationCreateForm(fieldName, descriptor, { occurrenceKey });
     },
-    quickCreateRelationMany: (fieldName: string, keyword: string) => dependencies.quickCreateMany2manyTag(fieldName, keyword),
+    quickCreateRelationMany: (fieldName: string, keyword: string, occurrenceKey?: string) =>
+      dependencies.quickCreateMany2manyTag(fieldName, { keyword, occurrenceKey }),
     one2manyCanCreate,
     one2manyCanInlineEdit,
     one2manyCanUnlink,
