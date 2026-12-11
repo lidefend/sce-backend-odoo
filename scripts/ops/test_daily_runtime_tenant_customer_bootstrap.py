@@ -238,6 +238,117 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 self.assertEqual(bootstrap.main(argv), 2)
                 execute.assert_not_called()
 
+    def test_reset_confirmation_precedes_remote_execution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entry = root / "entry.json"
+            entry.write_text("{}", encoding="utf-8")
+            argv = [
+                "--ssh-host", "sc-root",
+                "--declaration", str(ROOT / "config/ops/daily_runtime_database_duties.v1.json"),
+                "--duty", "customer_tenant_dev",
+                "--manifest", str(root / "manifest.json"),
+                "--signature", str(root / "signature"),
+                "--public-key", str(root / "public.pem"),
+                "--operation", "reset",
+                "--entry", str(entry),
+                "--expected-sha", "a" * 40,
+                "--evidence", str(root / "evidence.json"),
+            ]
+            environment = {
+                bootstrap.CONFIRM_ENV: bootstrap.CONFIRM_VALUE,
+                bootstrap.RESET_CONFIRM_ENV: "",
+            }
+            with mock.patch.dict(os.environ, environment, clear=False), \
+                 mock.patch.object(bootstrap, "execute") as execute, \
+                 mock.patch("sys.stderr"):
+                self.assertEqual(bootstrap.main(argv), 2)
+                execute.assert_not_called()
+
+    def test_no_backup_reset_requires_its_own_confirmation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entry = root / "entry.json"
+            entry.write_text("{}", encoding="utf-8")
+            argv = [
+                "--ssh-host", "sc-root",
+                "--declaration", str(ROOT / "config/ops/daily_runtime_database_duties.v1.json"),
+                "--duty", "customer_tenant_dev",
+                "--manifest", str(root / "manifest.json"),
+                "--signature", str(root / "signature"),
+                "--public-key", str(root / "public.pem"),
+                "--operation", "reset",
+                "--entry", str(entry),
+                "--expected-sha", "a" * 40,
+                "--skip-recovery-point",
+                "--reset-reason", "synthetic tenant",
+                "--evidence", str(root / "evidence.json"),
+            ]
+            environment = {
+                bootstrap.CONFIRM_ENV: bootstrap.CONFIRM_VALUE,
+                bootstrap.RESET_CONFIRM_ENV: bootstrap.RESET_CONFIRM_VALUE,
+                bootstrap.RESET_SKIP_RECOVERY_CONFIRM_ENV: "",
+            }
+            with mock.patch.dict(os.environ, environment, clear=False), \
+                 mock.patch.object(bootstrap, "execute") as execute, \
+                 mock.patch("sys.stderr"):
+                self.assertEqual(bootstrap.main(argv), 2)
+                execute.assert_not_called()
+
+    def test_database_reset_derives_reviewed_digests_before_the_drop(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entry = root / "entry.json"
+            entry.write_text("{}", encoding="utf-8")
+            evidence = root / "reset-evidence.json"
+            calls = []
+
+            def fake_make(target, *, variables, environment):
+                calls.append((target, variables, environment))
+                if target == "daily.runtime.database.duty.plan":
+                    report = Path(variables["DAILY_RUNTIME_DATABASE_DUTY_PLAN_REPORT"])
+                    report.write_text(json.dumps({
+                        "declaration_digest": "b" * 64,
+                        "entry_digest": "c" * 64,
+                    }), encoding="utf-8")
+                elif target == "daily.runtime.database.duty.reset":
+                    report = Path(variables["DAILY_RUNTIME_DATABASE_DUTY_RESET_REPORT"])
+                    report.write_text(
+                        json.dumps({"status": "PASS"}),
+                        encoding="utf-8",
+                    )
+                return subprocess.CompletedProcess([], 0, "", "")
+
+            with mock.patch.object(bootstrap, "_run_make", side_effect=fake_make):
+                report = bootstrap.database_reset(
+                    ssh_host="sc-root",
+                    declaration_path=ROOT / "config/ops/daily_runtime_database_duties.v1.json",
+                    entry_path=entry,
+                    duty_name="customer_tenant_dev",
+                    expected_sha="d" * 40,
+                    evidence=evidence,
+                    skip_recovery_point=True,
+                    reset_reason="synthetic tenant reset",
+                )
+            self.assertEqual(
+                [row[0] for row in calls],
+                [
+                    "daily.runtime.database.duty.plan",
+                    "daily.runtime.database.duty.reset",
+                ],
+            )
+            reset = calls[1]
+            self.assertEqual(
+                reset[1]["DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST"],
+                "b" * 64,
+            )
+            self.assertEqual(
+                reset[1]["DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST"],
+                "c" * 64,
+            )
+            self.assertEqual(reset[1]["DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT"], "1")
+            self.assertEqual(report["status"], "PASS")
+
     def test_real_file_can_be_executed_as_script(self):
         environment = os.environ.copy()
         environment.pop("PYTHONPATH", None)

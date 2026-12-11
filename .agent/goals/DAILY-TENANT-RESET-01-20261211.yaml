@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "DAILY-TENANT-RESET-01-20261211",
+    "title": "Add governed reset for declared customer development tenants",
+    "status": "verification_pending",
+    "formal_product_layer": "P4",
+    "layer_target": "daily customer tenant lifecycle and signed first-business bootstrap",
+    "module": [
+      "scripts/ops/daily_runtime_database_duty.py",
+      "scripts/ops/daily_runtime_tenant_customer_bootstrap.py"
+    ],
+    "standard_vs_user_specific": "generic_customer_dev_tenant_lifecycle",
+    "objective": "Reset any declared customer development duty through one governed sequence, verify its signed bootstrap before destructive work, apply that bootstrap after the database rebuild, and default all tenants to a verified recovery point.",
+    "why_here": "Database recreation, signed tenant bootstrap and recovery policy are P4 operations controls. Product pages and tenant-specific customer modules must not implement their own reset path.",
+    "why_not_elsewhere": [
+      "P0-P3 declarations do not own database custody or destructive lifecycle operations.",
+      "A tenant-specific script would duplicate the same hazardous behavior and could bypass carrier checks.",
+      "Manual DROP DATABASE or direct Odoo shell provisioning would escape the governed confirmation and identity chain."
+    ],
+    "blast_radius": {
+      "paths": [
+        "make/codex.mk",
+        "scripts/audit/verification_lane_baseline.json",
+        "scripts/audit/verification_lane_dispositions.json",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+      ],
+      "product_behavior": "No product behavior changes. The new P4 entry can reset one declared customer dev duty, install its declared modules and reapply its signed first-business bootstrap."
+    },
+    "acceptance": [
+      "Only declared customer *_dev duties may reset.",
+      "Protected carriers and non-customer duties fail closed.",
+      "The signed manifest and tenant binding are verified before the database drop.",
+      "A verified recovery point is required by default.",
+      "A no-backup reset requires the reset token, the reset-without-recovery token and an explicit recorded reason.",
+      "The exact reviewed declaration and entry digests are derived from a read-only plan before reset.",
+      "After reset, signed bootstrap apply recreates the first business company, administrator, registration and product-default roles.",
+      "Focused nonzero tests pass, then exact-head PR CI and protected merge."
+    ],
+    "exclusions": [
+      "P0-P3 product behavior",
+      "production or platform-control databases",
+      "customer modules and tenant-specific business data",
+      "deployment other than the selected customer dev duty reset"
+    ],
+    "rollback": "Revert the P4 candidate. If a reset was already applied, restore the selected duty from its verified recovery point or recreate it through the signed bootstrap.",
+    "run": ".agent/runs/DAILY-TENANT-RESET-01-20261211/run.json"
+  }
+}

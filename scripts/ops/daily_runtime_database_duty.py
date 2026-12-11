@@ -92,11 +92,17 @@ SEED_CONFIRM_ENV = "SC_CONFIRM_DAILY_RUNTIME_DUTY_SEED"
 #: of that carrier -- not of a database name two carriers may share.
 RECREATE_CONFIRMATION = "RECREATE_DAILY_RUNTIME_DUTY_FROM_DECLARED_SEED"
 RECREATE_CONFIRM_ENV = "SC_CONFIRM_DAILY_RUNTIME_DUTY_RECREATE"
+#: Resetting a customer tenant drops its database and recreates the declared
+#: module face. Unlike demo recreate, it installs no demo seed and requires the
+#: signed customer bootstrap to recreate the first business administrator.
+RESET_CONFIRMATION = "RESET_DAILY_RUNTIME_CUSTOMER_TENANT_FROM_SIGNED_BOOTSTRAP"
+RESET_CONFIRM_ENV = "SC_CONFIRM_DAILY_RUNTIME_DUTY_RESET"
 PHASE_CONFIRMATIONS = {
     "refresh": (REFRESH_CONFIRM_ENV, REFRESH_CONFIRMATION),
     "upgrade": (UPGRADE_CONFIRM_ENV, UPGRADE_CONFIRMATION),
     "seed": (SEED_CONFIRM_ENV, SEED_CONFIRMATION),
     "recreate": (RECREATE_CONFIRM_ENV, RECREATE_CONFIRMATION),
+    "reset": (RESET_CONFIRM_ENV, RESET_CONFIRMATION),
 }
 POSTGRES_DATA_DESTINATION = "/var/lib/postgresql/data"
 #: ``initialize`` brings up the declared services and installs the declared
@@ -110,7 +116,7 @@ POSTGRES_DATA_DESTINATION = "/var/lib/postgresql/data"
 #: verifying a pre-upgrade recovery point, and installs nothing that the
 #: declaration does not already name.
 PHASES = ("plan", "stack", "database", "initialize", "refresh", "upgrade", "seed",
-          "recreate", "all")
+          "recreate", "reset", "all")
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 SSH_HOST = re.compile(r"^[A-Za-z0-9._-]+$")
 #: Every value the declaration must supply before a duty stack can be rendered.
@@ -1483,6 +1489,7 @@ __DEMO_SEED_PROGRAM__
 __REFRESH_REFUSAL__
 __UPGRADE_REFUSAL__
 __RECREATE_REFUSAL__
+__RESET_REFUSAL__
 def recreate_database(duty):
     """Drop and recreate one demo duty's database from the declaration.
 
@@ -2914,6 +2921,56 @@ def duty_entry(duty):
                     entry["initialize"] = install_modules(duty)
                     entry["seed"] = seed_demo(duty)
                     entry["route"] = start_route(duty)
+    if MODE == "apply" and PHASE == "reset":
+        # Customer reset owns only the database/application face. The signed
+        # first-business bootstrap is applied by the caller after this entry
+        # returns; this phase must never invent a demo seed or business data.
+        reason = reset_refusal(duty, PAYLOAD.get("protected_historic_sources") or [])
+        if reason:
+            entry["recreate"] = {"error": reason}
+        else:
+            skip_recovery = bool(PAYLOAD.get("skip_recovery_point"))
+            skip_reason = str(PAYLOAD.get("skip_recovery_point_reason") or "").strip()
+            if skip_recovery and not skip_reason:
+                entry["recreate"] = {
+                    "error": "recovery-point skip requires an explicit recorded reason",
+                }
+            else:
+                if skip_recovery:
+                    entry["recovery_point"] = {
+                        "skipped": True,
+                        "reason": skip_reason,
+                    }
+                else:
+                    entry["recovery_point"] = capture_duty_recovery_point(duty)
+                point_ready = (
+                    skip_recovery
+                    or entry["recovery_point"].get("verified") is True
+                )
+                if not point_ready:
+                    entry["recreate"] = {
+                        "error": "no verified recovery point precedes the customer reset",
+                        "recovery_point": entry["recovery_point"],
+                    }
+                else:
+                    entry["recreate"] = recreate_database(duty)
+                    if not entry["recreate"].get("error"):
+                        entry["stack"] = materialise_stack_files(duty)
+                        entry["stack"]["start"] = start_services(duty)
+                        container = service_container(duty, "odoo")
+                        restarted = run(
+                            ["docker", "restart", container],
+                            cwd=OPS_ROOT,
+                            timeout=300,
+                        )
+                        entry["recreate"]["restart"] = {
+                            "command": "docker restart %s" % (container,),
+                            "returncode": restarted.returncode,
+                        }
+                        entry["bootstrap"] = await_base_bootstrap(duty)
+                        entry["privileges"] = ensure_privileges(duty)
+                        entry["initialize"] = install_modules(duty)
+                        entry["route"] = start_route(duty)
     if MODE == "apply" and PHASE in ("stack", "all"):
         if wants_creation:
             entry["stack"] = materialise_stack_files(duty)
@@ -3250,6 +3307,47 @@ def recreate_refusal(duty, protected_sources):
     return ""
 
 
+def reset_refusal(duty, protected_sources):
+    """Why a customer tenant reset must not run, or an empty string.
+
+    A reset is narrower than a generic customer-data operation: it is allowed
+    only for a declared, serving development customer duty and must be followed
+    by the signed first-business bootstrap. The carrier check is the same one
+    used by demo rebuild so a preserved source can never be selected by name.
+    """
+    if str(duty.get("data_purpose") or "") != "customer":
+        return (
+            "the duty declares data_purpose=%r; customer reset accepts only a "
+            "customer dev duty" % (duty.get("data_purpose") or "",)
+        )
+    if not str(duty.get("database") or "").endswith("_dev"):
+        return "customer reset is limited to a *_dev development tenant database"
+    if "-dev" not in str(duty.get("environment_id") or ""):
+        return "customer reset requires a declared development environment_id"
+    if str((duty.get("custody") or {}).get("service_face") or "") != "initialized":
+        return "customer reset requires an initialized serving duty"
+    if not [str(item) for item in ((duty.get("stack") or {}).get("modules") or [])]:
+        return "the declaration names no module to install on the reset duty"
+    carrier = duty.get("cluster") or {}
+    for source in protected_sources or []:
+        if not isinstance(source, dict):
+            continue
+        cluster = source.get("cluster") or {}
+        if (
+            (cluster.get("compose_project")
+             and cluster.get("compose_project") == carrier.get("compose_project"))
+            or (cluster.get("container")
+                and cluster.get("container") == carrier.get("container"))
+            or (cluster.get("data_volume")
+                and cluster.get("data_volume") == carrier.get("data_volume"))
+        ):
+            return (
+                "the duty's carrier is a preserved historic source (%s); it is "
+                "never reset" % (source.get("source_id") or source.get("database") or "unnamed")
+            )
+    return ""
+
+
 def prune_superseded_stack_files(ops_root, current_path):
     """Delete rendered duty stacks the reviewed definition has replaced.
 
@@ -3314,6 +3412,8 @@ def render_remote_program(payload):
     ).replace(
         "__RECREATE_REFUSAL__", textwrap.dedent(inspect.getsource(recreate_refusal)),
     ).replace(
+        "__RESET_REFUSAL__", textwrap.dedent(inspect.getsource(reset_refusal)),
+    ).replace(
         "__PRUNE_SUPERSEDED_STACKS__",
         textwrap.dedent(inspect.getsource(prune_superseded_stack_files)),
     ).replace(
@@ -3368,7 +3468,7 @@ def start_reached_every_declared_service(start):
 
 
 def evaluate(duty, observation, declaration, *, phase="plan", initialize=False, upgrade=False,
-             seed=False, recreate=False):
+             seed=False, recreate=False, reset=False):
     """Return the per-duty assertions that decide the verdict.
 
     The two phases ask different questions about the same observation. A plan
@@ -3653,6 +3753,23 @@ def evaluate(duty, observation, declaration, *, phase="plan", initialize=False, 
             {"database": rebuilt.get("database"), "drop_returncode": rebuilt.get("drop_returncode"),
              "create_steps": [step.get("returncode") for step in (rebuilt.get("create") or [])],
              "restart": rebuilt.get("restart"), "error": rebuilt.get("error", "")})
+    if reset:
+        point = observation.get("recovery_point") or {}
+        rebuilt = observation.get("recreate") or {}
+        skipped = point.get("skipped") is True and bool(str(point.get("reason") or "").strip())
+        add("a_verified_recovery_point_or_explicit_authorized_skip_precedes_the_reset",
+            skipped or (bool(point.get("path")) and point.get("verified") is True),
+            {"path": point.get("path"), "sha256": point.get("sha256"),
+             "bytes": point.get("bytes"), "restore_entries": point.get("restore_entries"),
+             "skipped": point.get("skipped"), "reason": point.get("reason"),
+             "error": point.get("error", "")})
+        add("the_customer_database_was_recreated_from_the_declared_custody",
+            rebuilt.get("drop_returncode") == 0
+            and bool(rebuilt.get("create"))
+            and not rebuilt.get("error"),
+            {"database": rebuilt.get("database"), "drop_returncode": rebuilt.get("drop_returncode"),
+             "create_steps": [step.get("returncode") for step in (rebuilt.get("create") or [])],
+             "restart": rebuilt.get("restart"), "error": rebuilt.get("error", "")})
     application = observation.get("application_config") or {}
     declared_runtime_env = str(duty["stack"]["runtime_env"])
     if "odoo" in declared_services and application.get("container"):
@@ -3724,13 +3841,13 @@ def deployment_binding(declaration, frontend_build):
 
 
 def plan_verdict(declaration, selected, observations, *, phase="plan", initialize=False,
-                 upgrade=False, seed=False, recreate=False):
+                 upgrade=False, seed=False, recreate=False, reset=False):
     failures = validate_declaration(declaration)
     rows = []
     for duty in selected:
         observation = observations.get(duty["duty"]) or {}
         assertions = evaluate(duty, observation, declaration, phase=phase, initialize=initialize,
-                              upgrade=upgrade, seed=seed, recreate=recreate)
+                              upgrade=upgrade, seed=seed, recreate=recreate, reset=reset)
         rows.append({
             "duty": duty["duty"],
             "database": duty["database"],
@@ -3778,6 +3895,8 @@ def main(argv=None):
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--expect-declaration-digest", default="")
     parser.add_argument("--expect-entry-digest", default="")
+    parser.add_argument("--skip-recovery-point", action="store_true")
+    parser.add_argument("--skip-recovery-point-reason", default="")
     parser.add_argument("--report", required=True)
     options = parser.parse_args(argv)
 
@@ -3863,6 +3982,8 @@ def main(argv=None):
             "bootstrap_timeout": BASE_BOOTSTRAP_TIMEOUT,
             "bootstrap_poll": BASE_BOOTSTRAP_POLL,
             "protected_historic_sources": declaration.get("protected_historic_sources") or [],
+            "skip_recovery_point": bool(options.skip_recovery_point),
+            "skip_recovery_point_reason": str(options.skip_recovery_point_reason or "").strip(),
             "duties": selected,
             "managed_instances": dict(managed, text=document["text"]),
         }
@@ -3883,6 +4004,7 @@ def main(argv=None):
             upgrade=bool(options.apply) and options.phase == "upgrade",
             seed=bool(options.apply) and options.phase in ("seed", "recreate"),
             recreate=bool(options.apply) and options.phase == "recreate",
+            reset=bool(options.apply) and options.phase == "reset",
         )
     except DutyError as error:
         print("[daily.runtime.database.duty] BLOCKED %s" % (error,), file=sys.stderr)
