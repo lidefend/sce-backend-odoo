@@ -178,6 +178,11 @@ def main() -> int:
                   "readAttachmentTimelinePage(response.data, offset, access.policy.limit, panel.result)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must bind record attachments to their live read owner: {token}")
+    for token in ("relationContextSource: asDict(row.fieldInfo).relationContext",
+                  "active.relationContextSource === field.relationContextSource",
+                  "relationCandidateLabelParams(params, baseline.scope, missingIds)"):
+        if token not in mobile_source:
+            _fail(errors, f"mobile relation candidates must carry the published field occurrence: {token}")
     for token in ("RelationBlock", "relationBlocks", "collectRelationBlocks", "isRelationWidget", "formatRelationRow", "currentDataContract.relationRows", "widget.dataKey"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must render v2 relationRows token: {token}")

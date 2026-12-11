@@ -8,6 +8,7 @@ export type RelationCandidateField = {
   relationModel: string;
   relationEntry: Dict;
   relationContext: unknown;
+  relationContextSource?: unknown;
   descriptorDomain: unknown;
   domainExpression: unknown;
   runtimeDomain: unknown;
@@ -52,16 +53,19 @@ function effectiveDomain(raw: unknown): unknown[] {
   throw new Error('关系筛选缺少可执行的条件声明。');
 }
 
-export function relationCandidateParams(
-  field: RelationCandidateField, scope: Dict, resolveDependency: (field: string) => unknown,
-  keyword: string, offset: number,
-) {
-  if (!hasRelationCandidateAuthority(field)) throw new Error('当前字段缺少有效的关系候选契约。');
-  const entry = field.relationEntry;
-  const limit = keyword ? entry.options_search_limit : entry.options_limit;
-  if (!isId(limit) || !Number.isSafeInteger(offset) || offset < 0) throw new Error('关系候选缺少有效的分页声明。');
-  const base = field.domainExpression === undefined ? effectiveDomain(field.descriptorDomain)
-    : evaluateRelationDomainExpression(field.domainExpression, field.descriptorDomain, resolveDependency);
+function candidateContextReference(source: unknown, field: string, parent?: { model: unknown; id: number; viewId?: number }) {
+  const reference = asDict(source);
+  const { model, record_id, view_id, field: declaredField, locator } = reference;
+  if (Object.keys(reference).length !== 5 || !parent || typeof model !== 'string' || !model || model !== parent.model || record_id !== parent.id
+    || !Number.isSafeInteger(record_id) || parent.id < 0 || !isId(view_id)
+    || (parent.viewId !== undefined && view_id !== parent.viewId) || declaredField !== field
+    || typeof locator !== 'string' || !locator.trim()) {
+    throw new Error('关系候选上下文与当前表单字段不一致。');
+  }
+  return { model, record_id, view_id, field, locator };
+}
+
+function candidateContext(field: RelationCandidateField, scope: Dict) {
   let context = field.relationContext;
   if (typeof context === 'string') {
     try { context = JSON.parse(context); } catch { throw new Error('关系候选缺少结构化字段上下文。'); }
@@ -78,15 +82,38 @@ export function relationCandidateParams(
       throw new Error('关系候选字段上下文与当前记录范围不一致。');
     }
   }
+  return { context: { ...parentContext, ...candidateContext } };
+}
+
+export function relationCandidateParams(
+  field: RelationCandidateField, scope: Dict, resolveDependency: (field: string) => unknown,
+  keyword: string, offset: number, parent?: { model: unknown; id: number; viewId?: number },
+) {
+  if (!hasRelationCandidateAuthority(field)) throw new Error('当前字段缺少有效的关系候选契约。');
+  const entry = field.relationEntry;
+  const limit = keyword ? entry.options_search_limit : entry.options_limit;
+  if (!isId(limit) || !Number.isSafeInteger(offset) || offset < 0) throw new Error('关系候选缺少有效的分页声明。');
+  const base = field.domainExpression === undefined ? effectiveDomain(field.descriptorDomain)
+    : evaluateRelationDomainExpression(field.domainExpression, field.descriptorDomain, resolveDependency);
+  const fieldContext = field.relationContextSource === undefined
+    ? candidateContext(field, scope)
+    : { relation_context: candidateContextReference(field.relationContextSource, field.fieldCode, parent) };
   const defaultType = asDict(entry.default_vals).type;
   const domain = [...entry.domain as unknown[], ...base, ...effectiveDomain(field.runtimeDomain)];
   if (typeof defaultType === 'string' && defaultType.trim()) domain.push(['type', '=', defaultType]);
   return {
-    ...scope, context: { ...parentContext, ...candidateContext },
+    ...scope, ...fieldContext,
     op: 'list', model: field.relationModel, fields: [...new Set(['id', 'display_name', entry.display_field])],
     domain,
     order: entry.order, limit, offset, ...(keyword ? { search_term: keyword } : {}),
   };
+}
+
+export function relationCandidateLabelParams(params: ReturnType<typeof relationCandidateParams>, scope: Dict, ids: number[]) {
+  if ('relation_context' in params) {
+    return { ...params, domain: [...params.domain, ['id', 'in', ids]], offset: 0 };
+  }
+  return { ...scope, context: params.context, op: 'read', model: params.model, fields: params.fields, ids };
 }
 
 export function readRelationOption(raw: unknown, displayField: string): RelationOption | null {

@@ -436,7 +436,7 @@ import {
 } from './fieldSelection';
 import { applyMemberValue, memberWriteCommands, toggleMemberSelection } from './many2manyMembers';
 import {
-  commitMany2oneSelection, hasRelationCandidateAuthority, relationCandidateParams, readMany2oneIdentity, readRelationOption,
+  commitMany2oneSelection, hasRelationCandidateAuthority, relationCandidateLabelParams, relationCandidateParams, readMany2oneIdentity, readRelationOption,
   readRelationCandidatePage, type RelationOption,
 } from './relationCandidates';
 import {
@@ -472,6 +472,7 @@ interface ContractWidget {
   relationEntry: Dict;
   relationInverse: string;
   relationContext: unknown;
+  relationContextSource: unknown;
   nativeWidget: string;
   nativeSelection: SelectionOption[] | null;
   numericDigits: unknown;
@@ -1363,6 +1364,7 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           relationEntry: asDict(descriptor.relationEntry || config.relationEntry),
           relationInverse: asText(descriptor.relationField || descriptor.relation_field || config.relationField),
           relationContext: descriptor.context ?? asDict(row.fieldInfo).context ?? config.context,
+          relationContextSource: asDict(row.fieldInfo).relationContext,
           nativeWidget: asText(config.nativeWidget || descriptor.widgetType),
           nativeSelection: nativeSelectionOptions(descriptor.selection),
           numericDigits: descriptor.digits,
@@ -2172,6 +2174,7 @@ async function openRelationPicker(requestedField: ContractWidget) {
   if (!pageActive || !runtime || !baseline || !selected || relationPicker.value || relationEditor.value.visible
     || runningActionId.value || relationLoadingKey.value
     || runtime.endpoint !== baseline.endpoint || runtime.token !== baseline.credential) return;
+  const viewId = formOnchangeViewId();
   const ownsDraft = () => {
     const current = resolveRuntimeEndpoint();
     const active = editableRelationPickerFields.value.get(field.fieldCode);
@@ -2179,11 +2182,13 @@ async function openRelationPicker(requestedField: ContractWidget) {
       && current?.endpoint === runtime.endpoint && current.token === runtime.token
       && active?.widgetId === field.widgetId && active.fieldType === field.fieldType && active.required === field.required
       && active.relationModel === field.relationModel && active.relationEntry === field.relationEntry
+      && viewId === formOnchangeViewId() && active.relationContextSource === field.relationContextSource
       && active.relationContext === field.relationContext && active.descriptorDomain === field.descriptorDomain
       && active.domainExpression === field.domainExpression && active.runtimeDomain === field.runtimeDomain;
   };
   try {
-    relationCandidateParams(field, baseline.scope, name => relationDomainDependency(draft, name), '', 0);
+    relationCandidateParams(field, baseline.scope, name => relationDomainDependency(draft, name), '', 0,
+      { model: baseline.model, id: baseline.id, viewId });
   } catch (error) {
     pushWarningMessages([normalizeError(error, '无法读取关系候选。')]);
     return;
@@ -2233,7 +2238,8 @@ async function loadRelationCandidates(append: boolean) {
   const displayField = asText(field.relationEntry.display_field);
   const trace = contractTraceParams(contract.value);
   try {
-    const params = relationCandidateParams(field, baseline.scope, name => relationDomainDependency(draft, name), search, offset);
+    const params = relationCandidateParams(field, baseline.scope, name => relationDomainDependency(draft, name), search, offset,
+      { model: baseline.model, id: baseline.id, viewId: formOnchangeViewId() });
     const response = await requestIntent(runtime.endpoint, runtime.token, { intent: 'api.data', params: { ...params, ...trace } });
     if (!ownsRead() || !relationPicker.value) return;
     const page = readRelationCandidatePage(response.data, displayField, offset, params.limit);
@@ -2249,7 +2255,7 @@ async function loadRelationCandidates(append: boolean) {
     const missingIds = [...live.selected].filter(id => !labels.has(id)).slice(0, params.limit);
     if (!missingIds.length) return;
     const existing = await requestIntent(runtime.endpoint, runtime.token, { intent: 'api.data',
-      params: { ...baseline.scope, context: params.context, ...trace, op: 'read', model: params.model, fields: params.fields, ids: missingIds } });
+      params: { ...relationCandidateLabelParams(params, baseline.scope, missingIds), ...trace } });
     if (!ownsRead() || !relationPicker.value) return;
     const allowed = new Set(missingIds);
     const currentLabels = new Map(relationPicker.value.labels);

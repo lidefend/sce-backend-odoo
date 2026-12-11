@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  commitMany2oneSelection, hasRelationCandidateAuthority, readMany2oneIdentity, relationCandidateParams,
+  commitMany2oneSelection, hasRelationCandidateAuthority, readMany2oneIdentity, relationCandidateLabelParams, relationCandidateParams,
   type RelationCandidateField,
 } from '../src/pages/contract/relationCandidates';
 import { buildMobilePersistence, captureRecordPersistence } from '../src/pages/contract/recordPersistence';
@@ -41,6 +41,55 @@ test('denies a mismatched or unreadable candidate binding before transport', () 
 test('rejects raw project form context instead of discarding its customer filter', () => {
   const rawContext = { ...field, relationContext: "{'res_partner_search_mode': 'customer'}" };
   assert.throws(() => relationCandidateParams(rawContext, scope, () => undefined, '', 0), /结构化字段上下文/);
+});
+
+const parent = { model: 'project.project', id: 7, viewId: 81 };
+const reference = { model: parent.model, record_id: parent.id, view_id: parent.viewId, field: field.fieldCode,
+  locator: '/form[1]/sheet[1]/group[1]/field[2]' };
+
+test('uses the published field occurrence on candidate search and does not resend field context values', () => {
+  const bound = { ...field, relationContextSource: reference,
+    relationContext: { allowed_company_ids: [99], res_partner_search_mode: 'customer' } };
+  const params = relationCandidateParams(bound, scope, () => undefined, '客户', 40, parent);
+  assert.deepEqual(params, {
+    ...scope, relation_context: reference, op: 'list', model: 'res.partner', fields: ['id', 'display_name', 'name'],
+    limit: 40, offset: 40, order: 'name asc', search_term: '客户',
+    domain: [['active', '=', true], ['is_company', '=', true], ['company_id', '=', 10]],
+  });
+});
+
+test('separately binds duplicate field occurrences and accepts the explicit zero identity for a new parent', () => {
+  for (const id of [0, 7]) {
+    const source = { ...reference, record_id: id, locator: '/form[1]/sheet[1]/group[2]/field[1]' };
+    const params = relationCandidateParams({ ...field, relationContextSource: source }, scope, () => undefined, '', 0,
+      { ...parent, id });
+    assert.deepEqual(params.relation_context, source);
+  }
+});
+
+test('blocks malformed, stale or cross-field occurrence references before transport', () => {
+  for (const invalid of [
+    null, {}, { ...reference, record_id: 0 }, { ...reference, record_id: '7' },
+    { ...reference, model: 'project.task' }, { ...reference, view_id: 82 },
+    { ...reference, field: 'company_id' }, { ...reference, locator: '' }, { ...reference, other: true },
+  ]) {
+    assert.throws(() => relationCandidateParams({ ...field, relationContextSource: invalid }, scope,
+      () => undefined, '', 0, parent), /当前表单字段不一致/);
+  }
+  assert.throws(() => relationCandidateParams({ ...field, relationContextSource: reference }, scope, () => undefined, '', 0),
+    /当前表单字段不一致/);
+});
+
+test('resolves selected labels with the same candidate reference, domain and selected identities', () => {
+  const bound = relationCandidateParams({ ...field, relationContextSource: reference }, scope, () => undefined, '', 0, parent);
+  const ids = [17, 19];
+  assert.deepEqual(relationCandidateLabelParams(bound, scope, ids), {
+    ...bound, domain: [...bound.domain, ['id', 'in', ids]], offset: 0,
+  });
+  const unbound = relationCandidateParams(field, scope, () => undefined, '', 0);
+  assert.deepEqual(relationCandidateLabelParams(unbound, scope, ids), {
+    ...scope, context: unbound.context, op: 'read', model: 'res.partner', fields: unbound.fields, ids,
+  });
 });
 
 test('consumes native read tuples and numeric defaults without coercing strings or inventing a missing baseline', () => {

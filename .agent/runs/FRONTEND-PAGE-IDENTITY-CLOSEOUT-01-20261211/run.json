@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "de217703fa2061f218c3c772bdd8b251a23b0780",
+  "baseline_sha": "db2cdbd8e72a6c70afcf32b32d2d503a9c3bc840",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
@@ -1325,7 +1325,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit record-scoped Mobile attachment downloads against the published download intent, per-entry grant, and authorized business subject. Verify compatible H5 and Weixin file delivery, and record any gaps in producer authority separately.",
+  "next_exact_step": "Adopt the mainline child initialization and child onchange occurrence locator. Verify defaults returned by the authorized ORM context and explicit row identity across child patches. Resume record attachment downloads after this mainline alignment.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
