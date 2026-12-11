@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, MissingError, UserError
 
 from ..core.base_handler import BaseIntentHandler
 try:
@@ -78,7 +78,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
         out["meta"] = meta
         return out
 
-    def _read_onchange_authorization(self, record, params, view_id, field_names, draft_values):
+    def _read_onchange_authorization(self, record, params, view_id):
         from ..security.intent_permission import check_intent_target_permission
         from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
         from .ui_contract_v2 import UiContractV2Handler
@@ -107,11 +107,11 @@ class ApiOnchangeHandler(BaseIntentHandler):
             from ..security.credential_service import assert_principal_scope
 
             assert_principal_scope(
-                principal, intent_name=UiContractV2Handler.INTENT_TYPE, params=request, env=record.env,
+                principal, intent_name=UiContractV2Handler.INTENT_TYPE, params=request, env=self.env,
             )
-        check_intent_target_permission(record.env, UiContractV2Handler.INTENT_TYPE, request)
-        handler = UiContractV2Handler(record.env, context=scope)
-        return handler.project_onchange_authorization(request, record, field_names, draft_values)
+        check_intent_target_permission(self.env, UiContractV2Handler.INTENT_TYPE, request)
+        handler = UiContractV2Handler(self.env, context=scope)
+        return handler.project_onchange_authorization(request, record)
 
     def _err(self, code: int, message: str):
         return {"ok": False, "error": {"code": code, "message": message}, "code": code}
@@ -464,7 +464,13 @@ class ApiOnchangeHandler(BaseIntentHandler):
         return 0, None
 
     def _request_context(self, params: Dict[str, Any]) -> Dict[str, Any]:
-        ctx = dict(params.get("context") or {}) if isinstance(params.get("context"), dict) else {}
+        raw_context = params.get("context")
+        trusted_context = getattr(self.env, "context", {}) or {}
+        ctx = {
+            key: value for key, value in raw_context.items()
+            if isinstance(key, str)
+            and (not key.startswith("sc.") and key not in {"uid", "su"} or trusted_context.get(key) == value)
+        } if isinstance(raw_context, dict) else {}
         company_id, company_error = parse_positive_int(params.get("company_id"), allow_empty=True)
         if not company_error and company_id:
             ctx["allowed_company_ids"] = [company_id]
@@ -583,6 +589,29 @@ class ApiOnchangeHandler(BaseIntentHandler):
             if any(name not in fields_spec or name not in values for name in changed_fields):
                 raise NativeOnchangeSpecError("changed field absent from view or values")
             env_model.check_field_access_rights("read", list(values))
+            authority = None
+            applied_fields = changed_fields
+            fields_with_modifiers = set()
+            if report_authorization:
+                from ..core.native_relation_context import relation_fields
+                from .ui_contract_v2_projection import project_onchange_widget_status
+
+                fields_with_modifiers = {
+                    node.get("name")
+                    for _, node in relation_fields(native_view)
+                    if any(
+                        (node.get(marker) or "").strip().lower() not in {"", "true", "false", "0", "1"}
+                        for marker in ("readonly", "invisible", "required")
+                    )
+                } & fields_spec.keys()
+                if fields_with_modifiers:
+                    authority = self._read_onchange_authorization(env_model, params, view_id)
+                    form, source, write_fields = authority
+                    _, editable = project_onchange_widget_status(form, source, (), values, write_fields)
+                    baseline = (form.get("dataContract") or {}).get("mainData") or {}
+                    native_input = {name: baseline[name] for name in (values.keys() & baseline.keys()) - editable}
+                    native_input.update({name: value for name, value in values.items() if name in editable})
+                    applied_fields = [name for name in changed_fields if name in editable]
             if child_request:
                 if "child_initialization" in params and "child_onchange" in params:
                     raise NativeOnchangeSpecError("ambiguous child operation")
@@ -591,11 +620,15 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 operation = initialize_native_child if "child_initialization" in params else onchange_native_child
                 block = params["child_initialization"] if "child_initialization" in params else params["child_onchange"]
                 env_model, onchange_result = operation(env_model, values, fields_spec, block, record_id, view=native_view)
+            elif authority and changed_fields and not applied_fields:
+                onchange_result = {}
             else:
-                onchange_result = env_model.onchange(values, changed_fields, fields_spec)
+                onchange_result = env_model.onchange(
+                    native_input if authority else values, applied_fields, fields_spec,
+                )
         except NativeOnchangeSpecError:
             return self._onchange_error(422, "ONCHANGE_SPEC_INVALID", "字段联动声明不完整或无效")
-        except AccessError:
+        except (AccessError, MissingError):
             return self._onchange_error(403, "ONCHANGE_ACCESS_DENIED", "无权执行字段联动")
         except UserError as exc:
             return self._onchange_error(400, "ONCHANGE_VALIDATION_FAILED", str(exc))
@@ -627,29 +660,23 @@ class ApiOnchangeHandler(BaseIntentHandler):
 
         authorized_status = None
         if report_authorization:
-            from ..core.native_relation_context import relation_fields
-
             modifiers_patch = {name: markers for name, markers in modifiers_patch.items() if name in fields_spec}
-
-            fields_with_modifiers = {
-                node.get("name")
-                for _, node in relation_fields(native_view)
-                if any(
-                    (node.get(marker) or "").strip().lower() not in {"", "true", "false", "0", "1"}
-                    for marker in ("readonly", "invisible", "required")
-                )
-            }
             fields_with_modifiers.update(
                 name for name, markers in modifiers_patch.items()
                 if any(marker in markers for marker in ("readonly", "invisible", "required"))
             )
-            fields_with_modifiers.intersection_update(fields_spec)
             if fields_with_modifiers:
                 try:
-                    authorized_status = self._read_onchange_authorization(
-                        env_model, params, view_id, fields_with_modifiers, {**values, **patch},
+                    form, source, write_fields = authority or self._read_onchange_authorization(
+                        env_model, params, view_id,
                     )
-                except AccessError:
+                    verified_facts = {
+                        name: value for name, value in patch.items() if name in fields_spec and name != "id"
+                    } if authority else None
+                    authorized_status, _ = project_onchange_widget_status(
+                        form, source, fields_with_modifiers, values, write_fields, verified_facts,
+                    )
+                except (AccessError, MissingError):
                     return self._onchange_error(403, "ONCHANGE_FORM_AUTHORITY_UNAVAILABLE", "当前表单授权已不可用，请重新加载")
 
         response = {
@@ -660,7 +687,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 "modifiers_patch": modifiers_patch,
                 "line_patches": line_patches,
                 "warnings": warnings,
-                "applied_fields": changed_fields,
+                "applied_fields": applied_fields,
             },
             "meta": {"model": model, "intent": self.INTENT_TYPE, "version": self.VERSION, "source_authority": self._source_authority_contract(model)},
         }

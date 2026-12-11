@@ -433,7 +433,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                 response = ApiOnchangeHandler(self.env).run(payload={'params': {
                     'model': model._name, 'res_id': record.id, 'view_id': view.id,
                     'values': {'description': 'Presentation change', 'state': draft},
-                    'changed_fields': ['description'], 'include_v2_patch': True,
+                    'changed_fields': ['description', 'state'], 'include_v2_patch': True,
                 }})
                 self.assertTrue(response.get('ok'), response)
                 [row] = [
@@ -441,6 +441,8 @@ class TestScenarioDirectInitialization(TransactionCase):
                     if row['widgetId'].startswith('field.description.occ.')
                 ]
                 self.assertEqual((row['readonly'], row['auth']), expected)
+                self.assertEqual(response['data']['applied_fields'], [] if expected[0] else ['description'])
+                self.assertNotIn('state', response['data']['patch'])
 
     def _assert_payment_funding_advisory_projection(self):
         from ..services.baseline_readiness import build_readiness

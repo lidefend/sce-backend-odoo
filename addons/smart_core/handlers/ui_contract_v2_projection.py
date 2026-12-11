@@ -726,71 +726,86 @@ def sync_v2_list_widget_status_from_profile(
     set_v2_widget_status(contract, widget_status)
 
 
-def project_onchange_widget_status(contract, source_contract, field_names, draft_values, write_fields):
-    """Evaluate exact native widget positions under the published form authority."""
+def project_onchange_widget_status(
+    contract, source_contract, field_names, draft_values, write_fields, native_values=None,
+):
+    """Resolve draft input rights before applying verified native output."""
     source_status = contract.get("statusContract") or {}
-    baseline = {row["widgetId"]: row for row in source_status.get("widgetStatus") or []}
-    ids_by_field = {}
-    visible_ids = set()
-    hidden_containers = {
-        row["containerId"] for row in source_status.get("containerStatus") or []
-        if row.get("visible") is False
-    }
+    layout = contract.get("layoutContract") or {}
+    widgets_by_id = {row["widgetId"]: row for row in source_status.get("widgetStatus") or []}
+    occurrences = {}
 
-    def visit(nodes, visible=True):
+    def visit(nodes, ancestors=()):
         for node in nodes or []:
             if not isinstance(node, dict):
                 continue
-            node_visible = visible and node.get("containerId") not in hidden_containers
+            path = (*ancestors, node.get("containerId"))
             if node.get("type") == "field" or node.get("containerType") == "field":
-                name = node.get("fieldCode") or node.get("name")
-                widget_id = node.get("widgetId")
-                if name and widget_id in baseline:
-                    ids_by_field.setdefault(name, []).append(widget_id)
-                    if node_visible:
-                        visible_ids.add(widget_id)
+                name, widget_id = node.get("fieldCode") or node.get("name"), node.get("widgetId")
+                if name and widget_id in widgets_by_id:
+                    occurrences.setdefault(name, {})[widget_id] = path
             for key in _CONTAINER_CHILD_KEYS:
-                visit(node.get(key), node_visible)
+                visit(node.get(key), path)
 
-    layout = contract.get("layoutContract") or {}
     visit(layout.get("containerTree"))
-    editable = {
-        name for name in write_fields
-        if any(
-            widget_id in visible_ids and baseline[widget_id].get("auth") in {"edit", "admin"}
-            and baseline[widget_id].get("visible") is True
-            and baseline[widget_id].get("readonly") is False
-            and baseline[widget_id].get("disabled") is not True
-            for widget_id in ids_by_field.get(name, ())
-        )
-    }
     data = contract.get("dataContract") or {}
-    projection = {
-        "layoutContract": layout,
-        "statusContract": deepcopy(source_status),
-        "dataContract": {**data, "mainData": {
-            **(data.get("mainData") or {}),
-            **{name: value for name, value in draft_values.items() if name in editable},
-        }},
-    }
-    hydrate_final_layout_modifier_status(projection)
-    apply_field_policies_to_v2_status(projection, source_contract, tighten_only=True)
-    projected = {
-        row["widgetId"]: row
-        for row in projection["statusContract"].get("widgetStatus") or []
-    }
+    values = dict(data.get("mainData") or {})
+
+    def evaluate():
+        projection = {
+            "layoutContract": layout,
+            "statusContract": deepcopy(source_status),
+            "dataContract": {**data, "mainData": values},
+        }
+        hydrate_final_layout_modifier_status(projection)
+        apply_field_policies_to_v2_status(projection, source_contract, tighten_only=True)
+        return projection["statusContract"]
+
+    pending = draft_values.keys() & write_fields & occurrences.keys()
+    accepted = set()
+    status = source_status
+    while pending:
+        projected = {row["widgetId"]: row for row in status.get("widgetStatus") or []}
+        hidden = {row["containerId"] for row in status.get("containerStatus") or []
+                  if row.get("visible") is False or row.get("disabled") is True}
+        permitted = {
+            name for name in pending
+            if any(
+                not hidden.intersection(path)
+                and projected[widget_id].get("auth") in {"edit", "admin"}
+                and projected[widget_id].get("visible") is True
+                and projected[widget_id].get("readonly") is False
+                and projected[widget_id].get("disabled") is not True
+                for widget_id, path in occurrences[name].items() if widget_id in projected
+            )
+        }
+        if not permitted:
+            break
+        pending -= permitted
+        accepted |= permitted
+        changed = {name: draft_values[name] for name in permitted
+                   if name not in values or type(values[name]) is not type(draft_values[name])
+                   or values[name] != draft_values[name]}
+        if changed:
+            values.update(changed)
+            status = evaluate()
+
+    if native_values:
+        values.update(native_values)
+        status = evaluate()
+    projected = {row["widgetId"]: row for row in status.get("widgetStatus") or []}
     selected = {}
     for name in sorted(field_names):
         rows = []
-        for widget_id in ids_by_field.get(name, ()):
+        for widget_id in occurrences.get(name, ()):
             if widget_id not in projected:
                 continue
-            row = projected[widget_id]
+            row = {**projected[widget_id]}
             if name not in write_fields and row.get("auth") in {"edit", "admin"}:
                 row.update(auth="read", readonly=True)
             rows.append({**row, "reasonCode": row.get("reasonCode") or ""})
         selected[name] = rows
-    return selected
+    return selected, accepted
 
 
 def apply_field_policies_to_v2_status(

@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v239"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v240"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -802,12 +802,12 @@ class UiContractV2Handler(BaseIntentHandler):
                 carrier.close()
                 self._request_carrier = None
 
-    def project_onchange_authorization(self, params, record, field_names, draft_values):
+    def project_onchange_authorization(self, params, record):
         """Re-enter ordinary contract authorization and capture its status for onchange."""
         from odoo.exceptions import AccessError
 
         self._onchange_authorization_result = None
-        self._onchange_authorization_request = (record, params["view_id"], field_names, draft_values)
+        self._onchange_authorization_request = (record, params["view_id"])
         try:
             result = self.run(payload={"params": params})
             if getattr(result, "ok", False) is not True or self._onchange_authorization_result is None:
@@ -820,7 +820,7 @@ class UiContractV2Handler(BaseIntentHandler):
     def _capture_onchange_authorization(self, contract, source_contract):
         from odoo.exceptions import AccessError
 
-        record, view_id, field_names, draft_values = self._onchange_authorization_request
+        record, view_id = self._onchange_authorization_request
         self._onchange_authorization_result = None
         data = contract.get("dataContract") or {}
         context = (data.get("dataMeta") or {}).get("sourceContext") or {}
@@ -850,9 +850,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 }
             except AccessError:
                 pass
-        self._onchange_authorization_result = _projection.project_onchange_widget_status(
-            contract, source_contract, field_names, draft_values, write_fields,
-        )
+        self._onchange_authorization_result = contract, source_contract, write_fields
 
     def _validate_form_record(self, model, params):
         view_type = str(params.get("view_type") or params.get("viewType") or "form").lower()

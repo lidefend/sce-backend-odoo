@@ -3428,6 +3428,50 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertFalse(status["visible"])
         self.assertTrue(status["readonly"])
 
+    def test_onchange_draft_reaches_authorized_dependents_without_self_unlock(self):
+        handlers = types.ModuleType("odoo.addons.smart_core.handlers")
+        handlers.__path__ = [str(CORE_DIR.parent / "handlers")]
+        sys.modules.setdefault("odoo.addons.smart_core.handlers", handlers)
+        projection = _load_module(
+            "odoo.addons.smart_core.handlers.ui_contract_v2_projection",
+            CORE_DIR.parent / "handlers/ui_contract_v2_projection.py",
+        )
+
+        def widget(name, dependency=None):
+            readonly = False if dependency is None else {
+                "kind": "field_compare", "field": dependency, "operator": "!=", "value": "yes",
+            }
+            return {"type": "field", "name": name, "widgetId": f"field.{name}.occ.test",
+                    "modifiers": {"readonly": readonly}}
+
+        nodes = [widget("category"), widget("detail", "category"), widget("summary", "detail"),
+                 widget("self_locked", "self_locked"), widget("computed"), widget("final", "computed")]
+        contract = {
+            "layoutContract": {"layoutType": "form", "containerTree": nodes},
+            "statusContract": {"widgetStatus": [{"widgetId": node["widgetId"]} for node in nodes]},
+            "dataContract": {"mainData": {"category": "no", "detail": "no", "self_locked": "no", "computed": "no"}},
+        }
+        assembler.hydrate_final_layout_modifier_status(contract)
+        fields = {"detail", "summary", "self_locked", "final"}
+        writes = {"category", "detail", "summary", "self_locked", "final"}
+        draft = {"category": "yes", "detail": "yes", "self_locked": "yes", "computed": "yes"}
+        states, accepted = projection.project_onchange_widget_status(contract, {}, fields, draft, writes)
+        self.assertEqual(accepted, {"category", "detail"})
+        self.assertEqual({key: rows[0]["auth"] for key, rows in states.items()},
+                         {"detail": "edit", "summary": "edit", "self_locked": "read", "final": "read"})
+
+        policy = {"field_policies": {"detail": {"readonly": True}}}
+        states, accepted = projection.project_onchange_widget_status(contract, policy, fields, draft, writes)
+        self.assertEqual(accepted, {"category"})
+        self.assertEqual(states["summary"][0]["auth"], "read")
+
+        states, accepted = projection.project_onchange_widget_status(
+            contract, {}, fields, draft, writes, native_values={"computed": "yes"},
+        )
+        self.assertEqual(accepted, {"category", "detail"})
+        self.assertEqual(states["final"][0]["auth"], "edit")
+        self.assertEqual(contract["dataContract"]["mainData"]["computed"], "no")
+
     def test_onchange_patch_uses_authorized_occurrences_and_preserves_revocation(self):
         unlocked = {"widgetId": "field.description.occ.first", "visible": True, "readonly": False, "auth": "edit"}
         read_only = {"widgetId": "field.description.occ.second", "visible": True, "readonly": True, "auth": "read"}
