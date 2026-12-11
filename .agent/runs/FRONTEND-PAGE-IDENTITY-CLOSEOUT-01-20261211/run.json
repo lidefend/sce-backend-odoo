@@ -2,6 +2,8 @@
   "schema_version": 2,
   "baseline_sha": "18941b83632e4f325034ccdf757b683fb1c22c50",
   "scope": [
+    "scripts/verify/frontend_delivery_hardening_guard.py",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
     "addons/smart_core/handlers/api_data_import.py",
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",

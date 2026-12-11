@@ -1829,6 +1829,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.frontend.contract_basis.unit",
                 "verify.frontend.contract_projection_authority.unit",
                 "verify.frontend.contract_v2_runtime_policy.unit",
+                "verify.frontend.delivery_hardening.guard",
                 "verify.frontend.lint.src",
                 "verify.frontend.navigation_shell.unit",
                 "verify.frontend.product_page_header.unit",

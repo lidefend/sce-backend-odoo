@@ -84,7 +84,11 @@ require(
     "<ScDialog",
     '@close="settle(false)"',
     'data-professional-workflow-component="confirm-dialog"',
-    "trigger?.focus()",
+    "const focusTarget = trigger",
+    "return focusTarget",
+    "const focusTarget = complete(confirmed)",
+    "await nextTick()",
+    "focusTarget?.focus()",
 )
 require(
     "frontend/apps/web/src/components/design-system/ScDialog.vue",
@@ -356,8 +360,9 @@ require(
 require(
     "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
     "if (!isComponentActive.value || reloadToken !== activeReloadToken) return;",
-    "if (!recordId.value) {",
-    "await hydrateSelectedRelationOptions();",
+    "shouldHydrateCreateDefaults(currentRecordId, renderProfile.value)",
+    "if (renderProfile.value !== 'readonly') pending.push(hydrateSelectedRelationOptions());",
+    "await Promise.allSettled(pending);",
 )
 forbid(
     "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
@@ -365,9 +370,10 @@ forbid(
 )
 require(
     "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
-    "const entry = relationEntry(formFields()[name]);",
-    "if (entry?.canRead === false)",
-    "if (deniedRelationModels.has(relation)) return;",
+    "const entry = relationEntry(descriptor);",
+    "if (entry?.canRead !== true) return null;",
+    "if (relationEntry(effectiveFieldDescriptor(name))?.canRead !== true) return null;",
+    "selectedLabelProjection(name)?.identity === projection.identity",
 )
 require(
     "frontend/apps/web/src/views/ActionView.vue",
@@ -451,7 +457,8 @@ require(
     "const ownSceneKey = resolveScenePageKey(route.params.sceneKey);",
     "route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey",
     "const loadedIdentity = ref('');",
-    "identityKey === loadedIdentity.value",
+    "if (identityKey !== loadedIdentity.value || !bootstrap.value) reload();",
+    "if (!revalidate && reusable && loadedIdentity.value === identity.key && bootstrap.value)",
 )
 forbid(
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
