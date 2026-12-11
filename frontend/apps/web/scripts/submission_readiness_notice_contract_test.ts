@@ -12,6 +12,8 @@
 import assert from 'node:assert/strict';
 import { ContractV2DecodeError, decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 
+import { readSubmissionReadinessNotice } from '../../../packages/schema/src/submissionReadinessWire';
+
 const READINESS_FIELD_ID = 'field.submission_readiness_display.occ.1';
 const READINESS_GROUP_ID = 'group.sc_project_submission_readiness';
 const LOCATOR = '/form[1]/sheet[1]/group[1]/field[1]';
@@ -182,6 +184,11 @@ assert.equal(decoded.noticeContract?.submissionReadiness?.visible, true);
 assert.equal(decoded.noticeContract?.submissionReadiness?.statusLabel, '待处理');
 assert.equal(decoded.noticeContract?.submissionReadiness?.state, 'info');
 assert.equal(decoded.noticeContract?.submissionReadiness?.nextStep, '处理阻塞原因');
+
+assert.deepEqual(readSubmissionReadinessNotice(decoded), {
+  status: 'blocked', state: 'info', statusLabel: '待处理',
+  message: '请先补齐项目资料。', nextStep: '处理阻塞原因',
+}, 'the shared notice renderer uses the declared visual state and next-step text');
 
 const group = decoded.layoutContract.containerTree[0];
 assert.equal(group.containerId, READINESS_GROUP_ID);

@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "032b3d1c195f53d6bc3cbf84cf128eae223acf8df04d0a2a62cf545bf0e5203f",
+  "inputDigest": "46e8cd63bbcdb5e6d5c050cc9c1a2fb9335a86d6c65c15a7bdac1b13fc109d1c",
   "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",

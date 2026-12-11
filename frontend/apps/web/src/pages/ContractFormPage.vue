@@ -52,8 +52,8 @@
           <span v-for="message in recordActionDenialMessages" :key="message">{{ message }}</span>
         </ScInlineState>
         <ScInlineState
-          v-if="!isConfigurationPreview && submissionReadinessNotice?.visible === true"
-          :state="submissionReadinessState"
+          v-if="!isConfigurationPreview && submissionReadinessNotice"
+          :state="submissionReadinessNotice.state"
           data-submission-readiness
           :data-submission-status="submissionReadinessNotice.status"
         >
@@ -312,6 +312,7 @@
   </LayoutShell>
 </template>
 <script setup lang="ts">
+import { readSubmissionReadinessNotice } from '../../../../packages/schema/src/submissionReadinessWire';
 import { resolveContractV2SourceContext, resolveContractV2SurfacePolicies } from '../app/contracts/v2/store';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
@@ -1507,21 +1508,7 @@ const standardDetailComposition = createStandardDetailCompositionRuntime(() => c
 const recordActionStates = computed(() => resolveContractV2RecordActionStates(v2ContractStore.value));
 const recordActionDenialMessages = computed(() => describeRecordActionDenials(recordActionStates.value));
 
-const submissionReadinessNotice = computed(() => {
-  const notice = (contract.value as { noticeContract?: Record<string, unknown> } | undefined)?.noticeContract;
-  const readiness = notice?.submissionReadiness;
-  if (!readiness || typeof readiness !== 'object') return null;
-  return readiness as Record<string, unknown>;
-});
-
-const submissionReadinessState = computed(() => {
-  // The visual state is declared by the contract; the terminal must not derive
-  // product semantics from the business ``status`` value on its own.
-  const state = submissionReadinessNotice.value?.state;
-  return state === 'success' || state === 'empty' || state === 'error' || state === 'loading'
-    ? state
-    : 'info';
-});
+const submissionReadinessNotice = computed(() => readSubmissionReadinessNotice(contract.value));
 const formAccessBlocked = computed(() => resolveContractV2PageAccessVerdict(v2ContractStore.value).blocked);
 const declaredFormCapabilities = computed(() => resolveContractV2EffectiveFormCapabilities(v2ContractStore.value));
 const rights = computed(() => {

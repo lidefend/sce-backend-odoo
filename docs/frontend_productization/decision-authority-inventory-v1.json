@@ -1170,30 +1170,15 @@
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
-      "decisionKey": "R4_business_state_literal|empty|frontend/apps/web/src/pages/ContractFormPage.vue",
-      "rule": "R4_business_state_literal",
-      "literal": "empty",
-      "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
-      "lines": [
-        1521
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "declared UI state-machine value",
-      "declaredClass": "ui_state_machine",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
       "decisionKey": "R4_business_state_literal|error|frontend/apps/web/src/pages/ContractFormPage.vue",
       "rule": "R4_business_state_literal",
       "literal": "error",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
         84,
-        90,
-        1521
+        90
       ],
-      "occurrences": 3,
+      "occurrences": 2,
       "classification": "excluded-render-interaction",
       "reason": "declared UI state-machine value",
       "declaredClass": "ui_state_machine",
@@ -1207,24 +1192,9 @@
       "lines": [
         42,
         92,
-        94,
-        1521
+        94
       ],
-      "occurrences": 4,
-      "classification": "excluded-render-interaction",
-      "reason": "declared UI state-machine value",
-      "declaredClass": "ui_state_machine",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
-      "decisionKey": "R4_business_state_literal|success|frontend/apps/web/src/pages/ContractFormPage.vue",
-      "rule": "R4_business_state_literal",
-      "literal": "success",
-      "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
-      "lines": [
-        1521
-      ],
-      "occurrences": 1,
+      "occurrences": 3,
       "classification": "excluded-render-interaction",
       "reason": "declared UI state-machine value",
       "declaredClass": "ui_state_machine",
@@ -1925,21 +1895,21 @@
     }
   ],
   "summary": {
-    "totalFindings": 166,
-    "distinctDecisions": 132,
+    "totalFindings": 162,
+    "distinctDecisions": 130,
     "byRule": {
       "R2_intent_literal": 23,
       "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 132
+      "R4_business_state_literal": 128
     },
     "byClassification": {
       "contract-derived": 81,
-      "excluded-render-interaction": 85
+      "excluded-render-interaction": 81
     },
     "unclassified": 0,
     "contractDerived": 81,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
-    "excludedRenderInteraction": 85
+    "excludedRenderInteraction": 81
   }
 }

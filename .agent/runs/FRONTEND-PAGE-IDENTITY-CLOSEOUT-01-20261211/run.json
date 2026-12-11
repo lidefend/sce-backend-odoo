@@ -50,6 +50,9 @@
     "frontend/apps/mobile/src/pages/contract/numericField.ts",
     "frontend/apps/mobile/src/pages/contract/plainScalarField.ts",
     "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
+    "frontend/apps/mobile/src/pages/contract/layoutVisibility.ts",
+    "frontend/apps/web/scripts/submission_readiness_notice_contract_test.ts",
+    "frontend/packages/schema/src/submissionReadinessWire.ts",
     "frontend/apps/mobile/src/pages/contract/intentFailure.ts",
     "frontend/apps/mobile/src/pages/contract/structuredField.ts",
     "frontend/apps/mobile/src/pages/contract/temporalField.ts",
@@ -551,6 +554,8 @@
       "target": "verify.frontend.mobile_primary_record_source.unit",
       "kind": "offline",
       "inputs": [
+        "frontend/apps/mobile/src/pages/contract/layoutVisibility.ts",
+        "frontend/packages/schema/src/submissionReadinessWire.ts",
         "frontend/packages/schema/src/actionConfirmationWire.ts",
         "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
         "frontend/apps/mobile/src/pages/contract/intentFailure.ts",

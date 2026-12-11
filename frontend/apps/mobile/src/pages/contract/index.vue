@@ -32,6 +32,13 @@
       </view>
     </view>
 
+    <view v-if="submissionReadinessNotice" class="readiness-notice" :class="`readiness-notice--${submissionReadinessNotice.state}`"
+      :data-submission-status="submissionReadinessNotice.status" role="status" aria-live="polite">
+      <text v-if="submissionReadinessNotice.statusLabel" class="readiness-notice__label">{{ submissionReadinessNotice.statusLabel }}</text>
+      <text v-if="submissionReadinessNotice.message">{{ submissionReadinessNotice.message }}</text>
+      <text v-if="submissionReadinessNotice.nextStep">{{ submissionReadinessNotice.nextStep }}</text>
+    </view>
+
     <view v-if="warningMessages.length" class="warning-stack">
       <view v-for="message in warningMessages" :key="message" class="warning-stack__item">
         {{ message }}
@@ -477,6 +484,8 @@ import {
   resolveAttachmentTimeline, timelineAttachmentDownloadEnabled, type AttachmentEntry,
   type AttachmentTimelinePage,
 } from './attachmentTimeline';
+import { readSubmissionReadinessNotice } from '../../../../../packages/schema/src/submissionReadinessWire';
+import { hiddenLayoutContainerIds } from './layoutVisibility';
 import { canUploadFormAttachment } from '../../../../../packages/schema/src/attachmentUploadWire';
 import { readAttachmentDeletePolicy, type AttachmentDeletePolicy } from '../../../../../packages/schema/src/attachmentDeleteWire';
 import {
@@ -746,6 +755,8 @@ const isPageReadonly = computed(() => {
   const auth = asText(globalStatus.value.pageAuth).toLowerCase();
   return auth === 'read';
 });
+const submissionReadinessNotice = computed(() => !loading.value && !error.value && !dataError.value && isPageReadable.value
+  ? readSubmissionReadinessNotice(contract.value) : null);
 const pageTitle = computed(() => asText(pageInfo.value.pageName, '契约运行'));
 const modelName = computed(() => asText(pageInfo.value.model, TARGET_MODEL));
 const viewTypeLabel = computed(() => asText(pageInfo.value.viewType, 'list'));
@@ -1548,13 +1559,14 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
   const widgetStatus = collectWidgetStatus(status);
   const containerStatus = collectContainerStatus(status);
   const selectorStatus = collectSelectorStatus(status);
+  const hiddenOwners = hiddenLayoutContainerIds(layout.containerTree);
   function walkContainers(containers: unknown[], inherited: Dict = {}) {
     containers.forEach((container) => {
       const row = asDict(container);
       const containerId = asText(row.containerId);
       const containerSelectorState = resolveSelectorStatus(selectorStatus, [containerId]);
       const state = { ...containerSelectorState, ...asDict(containerStatus[containerId]) };
-      const containerVisible = inherited.visible === false || state.visible === false ? false : state.visible;
+      const containerVisible = inherited.visible === false || row.visible === false || state.visible === false ? false : state.visible;
       const containerDisabled = inherited.disabled === true || state.disabled === true ? true : state.disabled;
       const nextState: Dict = {
         visible: containerVisible,
@@ -1617,7 +1629,8 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           optionDomain: widgetState.domain || widgetState.domain_raw || config.domain || config.domain_raw || widget.domain || widget.domain_raw,
           optionDomainRaw: asText(widgetState.domain_raw || widgetState.domainRaw || config.domain_raw || config.domainRaw || widget.domain_raw || widget.domainRaw),
           optionContextRaw: asText(widgetState.context_raw || widgetState.contextRaw || config.context_raw || config.contextRaw || widget.context_raw || widget.contextRaw),
-          visible: widgetState.visible !== false && nextState.visible !== false,
+          visible: widgetState.visible !== false && nextState.visible !== false && widget.visible !== false
+            && occurrence?.visible !== false && !hiddenOwners.has(asText(widget.ownerContainerId)),
           readonly: widgetState.readonly === true || config.readonly === true || descriptor.readonly === true || nextState.disabled === true,
           required: widgetState.required === true || descriptor.required === true || config.required === true,
           disabled: widgetState.disabled === true || nextState.disabled === true,
@@ -4480,6 +4493,34 @@ onUnload(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.readiness-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  margin-bottom: 20rpx;
+  padding: 20rpx 24rpx;
+  border: 1rpx solid #cbd6e2;
+  border-radius: 10rpx;
+  background: #f2f6fa;
+  color: #23364b;
+  font-size: 25rpx;
+  line-height: 1.5;
+}
+
+.readiness-notice--success {
+  border-color: #b8d8c9;
+  background: #edf7f1;
+}
+
+.readiness-notice--error {
+  border-color: #e7bfbf;
+  background: #fff3f3;
+}
+
+.readiness-notice__label {
+  font-weight: 600;
 }
 
 .warning-stack {

@@ -396,7 +396,7 @@ RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS = (
 )
 
 MOBILE_CONTRACT_RULES = {
-    "primary_record_source": ("primaryRecordSource.ts", "commandAuthority.ts", "followupDataSource.ts", "intentFailure.ts"),
+    "primary_record_source": ("primaryRecordSource.ts", "commandAuthority.ts", "followupDataSource.ts", "intentFailure.ts", "layoutVisibility.ts"),
     "relation_row_patch": ("relationRowPatch.ts",),
     "record_persistence": ("recordPersistence.ts",),
     "relation_persistence": ("relationPersistence.ts", "relationNativeCommands.ts"),
@@ -504,6 +504,13 @@ RULES = (
         "frontend/apps/web/src/pages/contractForm/useRecordCollaborationPresentation.ts",
         "frontend/packages/schema/src/attachmentUploadWire.ts",
     ), ("verify.frontend.native_collaboration_presentation.unit",), exact_paths=True),
+    Rule(("frontend/packages/schema/src/submissionReadinessWire.ts",), (
+        "verify.frontend.mobile_primary_record_source.unit",
+        "verify.frontend.submission_readiness_notice_contract.unit",
+    ), exact_paths=True),
+    Rule(("frontend/apps/web/scripts/submission_readiness_notice_contract_test.ts",), (
+        "verify.frontend.submission_readiness_notice_contract.unit",
+    ), exact_paths=True),
     Rule(("frontend/packages/schema/src/actionConfirmationWire.ts",), (
         "verify.frontend.mobile_primary_record_source.unit",
         "verify.frontend.canonical_form_presenter.unit",

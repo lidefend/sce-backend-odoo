@@ -10,6 +10,9 @@ import {
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from '../src/pages/contract/followupDataSource';
 import { readPrimaryRecordResult, resolvePrimaryRecordPlan } from '../src/pages/contract/primaryRecordSource';
 
+import { hiddenLayoutContainerIds } from '../src/pages/contract/layoutVisibility';
+import { readSubmissionReadinessNotice } from '../../../packages/schema/src/submissionReadinessWire';
+
 const model = 'project.project';
 const pagination = { mode: 'offset', offsetParam: 'offset', nextOffsetField: 'next_offset', totalField: 'total' };
 const listParams = { model, op: 'list', fields: ['name'], domain: [['active', '=', true]], limit: 2, offset: 8, need_total: true };
@@ -276,4 +279,32 @@ test('disabled action feedback uses its button status before the underlying acti
   assert.equal(commandDenialMessage({ reasonCode: 'ACTION_DENIED' }, { reasonCode: 'OK' }), 'ACTION_DENIED');
   assert.equal(commandDenialMessage({ blocked_message: '业务阻断' }, {}), '业务阻断');
   assert.equal(commandDenialMessage({ reasonCode: 'OK' }, {}), '');
+});
+
+
+test('a submission notice independently projects only published display content', () => {
+  const raw = { noticeContract: { submissionReadiness: {
+    visible: true, status: 'blocked', state: 'info', statusLabel: '待处理',
+    message: '请先补齐项目资料。', nextStep: '处理阻塞原因', nextStepAction: 'review_record',
+  } } };
+  assert.deepEqual(readSubmissionReadinessNotice(raw), {
+    status: 'blocked', state: 'info', statusLabel: '待处理', message: '请先补齐项目资料。', nextStep: '处理阻塞原因',
+  });
+  raw.noticeContract.submissionReadiness.state = 'future';
+  assert.equal(readSubmissionReadinessNotice(raw)?.state, 'info');
+  raw.noticeContract.submissionReadiness.visible = false;
+  assert.equal(readSubmissionReadinessNotice(raw), null);
+  assert.equal(readSubmissionReadinessNotice({ noticeContract: { submissionReadiness: { visible: true, status: ' ' } } }), null);
+});
+
+test('flattened widgets retain their exact native owner layout visibility', () => {
+  const ids = hiddenLayoutContainerIds([
+    { containerId: 'main', children: [
+      { containerId: 'hidden-branch', visible: false, children: [{ containerId: 'hidden-owner', visible: true }] },
+      { containerId: 'visible-owner', visible: true, children: [{ containerId: 'hidden-field', visible: false }] },
+    ] },
+  ]);
+  assert.deepEqual([...ids], ['hidden-branch', 'hidden-owner', 'hidden-field']);
+  assert.equal(ids.has('main'), false);
+  assert.equal(ids.has('visible-owner'), false);
 });
