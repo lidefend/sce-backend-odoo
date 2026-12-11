@@ -401,6 +401,15 @@ AUTHORITY: dict[str, dict] = {
         "classification": "contract-derived",
         "evidence": "addons/smart_core/core/system_init_payload_builder.py:204",
     },
+    # --- R4: native relation search receipts and parent dependency declarations ---
+    (
+        "R4_business_state_literal|unavailable|"
+        "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue"
+    ): _derived("addons/smart_core/core/native_relation_search.py:467"),
+    (
+        "R4_business_state_literal|requires_draft_values|"
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts"
+    ): _derived("docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json:539"),
     # --- R4: chatter activity status consumed from the contract ---
     (
         "R4_business_state_literal|pending|"

@@ -88,6 +88,7 @@
     "frontend/apps/web/scripts/native_action_notification_test.ts",
     "frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs",
     "frontend/apps/web/scripts/native_chatter_ownership_test.mjs",
+    "frontend/apps/web/scripts/native_collaboration_presentation_test.ts",
     "frontend/apps/web/scripts/native_import_lifecycle_test.ts",
     "frontend/apps/web/scripts/native_modifier_test.ts",
     "frontend/apps/web/scripts/onchange_roundtrip_race_test.mjs",
@@ -254,6 +255,7 @@
     "frontend/apps/web/src/pages/ContractFormPage.vue",
     "frontend/apps/web/src/pages/contractForm/useNativeAttachmentRuntime.ts",
     "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordCollaborationPresentation.ts",
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "frontend/apps/web/src/pages/KanbanPage.vue",
     "frontend/apps/web/src/pages/ListPage.vue",
@@ -1090,6 +1092,7 @@
         "frontend/packages/schema",
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk",
+        "frontend/packages/schema/src/attachmentUploadWire.ts",
         "frontend/packages/schema/src/attachmentTimelineWire.ts",
         "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
         "addons/smart_core/handlers/chatter_timeline.py"

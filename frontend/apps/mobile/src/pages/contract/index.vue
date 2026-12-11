@@ -469,6 +469,7 @@ import {
   resolveAttachmentTimeline, timelineAttachmentDownloadEnabled, type AttachmentEntry,
   type AttachmentTimelinePage,
 } from './attachmentTimeline';
+import { canUploadFormAttachment } from '../../../../../packages/schema/src/attachmentUploadWire';
 import { readAttachmentDeletePolicy, type AttachmentDeletePolicy } from '../../../../../packages/schema/src/attachmentDeleteWire';
 import {
   attachmentFileActionLabel, attachmentFileOpensNativeViewer, chooseAttachmentFile, clearAttachmentFilePreview, deliverAttachmentFile,
@@ -772,7 +773,8 @@ const attachmentTimelineAccess = computed(() => {
 const attachmentUploadAccess = computed(() => {
   const access = attachmentRecordAccess.value;
   const policy = resolveMobileAttachmentUpload(runtimeContract.value, asDict(actionContract.value.surfacePolicies).attachment_upload_parent_write);
-  return access && policy && ['edit', 'admin'].includes(asText(globalStatus.value.pageAuth)) ? { ...access, policy } : null;
+  return access && policy && canUploadFormAttachment(globalStatus.value.effectiveRecordCapabilities, 'write')
+    ? { ...access, policy } : null;
 });
 const attachmentUploadVersions = new WeakMap<MobilePersistenceBaseline, string | null>();
 const attachmentUploadStatus = ref('');

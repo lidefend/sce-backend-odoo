@@ -29,7 +29,6 @@ import {
   nativeAttachmentLabelsFromContract,
   nativeAttachmentMaxBytes,
   nativeAttachmentMimetypeAllowed,
-  nativeAttachmentUploadEnabled,
   type NativeFollowerContract,
   type NativeTimelineContract,
 } from './collaborationContract';
@@ -97,6 +96,7 @@ export function useNativeChatterRuntime(params: {
   eventsContract: () => NativeCollaborationEventsContract | null;
   userSearchIntent: () => 'collaboration.users.search' | null;
   attachmentContract: () => Record<string, unknown> | null;
+  canUploadMessageAttachment: () => boolean;
   attachmentPagingDeclaration?: () => unknown;
   attachmentReadContext?: () => Record<string, unknown>;
   uploadAttachment: UploadParentAttachment;
@@ -647,12 +647,12 @@ export function useNativeChatterRuntime(params: {
   }
 
   function validateMessageAttachment(file: File) {
-    const attachment = params.attachmentContract();
-    const labels = nativeAttachmentLabelsFromContract(attachment);
-    if (!nativeAttachmentUploadEnabled(attachment)) {
-      error.value = '附件上传契约不完整';
+    if (!params.canUploadMessageAttachment()) {
+      error.value = '当前页面未授权上传附件';
       return false;
     }
+    const attachment = params.attachmentContract();
+    const labels = nativeAttachmentLabelsFromContract(attachment);
     if (file.size > nativeAttachmentMaxBytes(attachment)) {
       error.value = nativeAttachmentLabel(labels, 'size_exceeded', '文件过大');
       return false;
@@ -779,6 +779,7 @@ export function useNativeChatterRuntime(params: {
       for (const item of attachments) {
         let uploadedId = Number(item.uploadedId || 0);
         if (!uploadedId) {
+          if (!validateMessageAttachment(item.file)) return;
           const { data, mimetype } = await fileToBase64(item.file);
           if (!ownsDraft()) return;
           checkPostAuthority();

@@ -497,6 +497,13 @@ RULES = (
         "verify.frontend.mobile_attachment_timeline.unit",
         "verify.frontend.create_record_user_journey.unit",
     ), exact_paths=True),
+    Rule((
+        "frontend/apps/web/scripts/native_chatter_ownership_test.mjs",
+        "frontend/apps/web/scripts/native_collaboration_presentation_test.ts",
+        "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordCollaborationPresentation.ts",
+        "frontend/packages/schema/src/attachmentUploadWire.ts",
+    ), ("verify.frontend.native_collaboration_presentation.unit",), exact_paths=True),
     Rule(("frontend/packages/schema/src/nativeRelationQuickCreate.ts",), (
         "verify.frontend.mobile_many2one_candidates.unit",
         "verify.frontend.relation_quick_create.unit",

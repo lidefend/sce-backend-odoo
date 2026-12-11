@@ -68,6 +68,7 @@ function fixture(t, { events = null, dismissConfirmation, attachmentPaging } = {
   const recordId = ref(7);
   const surface = ref('initial');
   const active = ref(true);
+  const attachmentUploadAllowed = ref(true);
   const currentAction = ref(action('message'));
   let chatter;
   const app = renderer.createApp({
@@ -91,6 +92,7 @@ function fixture(t, { events = null, dismissConfirmation, attachmentPaging } = {
         userSearchIntent: () => 'collaboration.users.search',
         attachmentPagingDeclaration: attachmentPaging?.declaration,
         attachmentReadContext: attachmentPaging?.scope,
+        canUploadMessageAttachment: () => attachmentUploadAllowed.value,
         attachmentContract: () => ({
           upload: { enabled: true, intent: 'file.upload', max_bytes: 20, accepted_types: ['text/plain'] },
         }),
@@ -101,7 +103,7 @@ function fixture(t, { events = null, dismissConfirmation, attachmentPaging } = {
   app.mount({});
   t.after(() => { app.unmount(); delete globalThis.__chatterGateway; });
   return {
-    chatter, recordId, surface, active, currentAction, handlers,
+    chatter, recordId, surface, active, currentAction, attachmentUploadAllowed, handlers,
     requests: (name) => calls.filter(([kind]) => kind === name).map(([, input]) => input),
   };
 }
@@ -443,4 +445,25 @@ test('anchored attachments never append without a valid continuation and other s
   await chatter.selectTimelineScope('activity');
   assert.deepEqual(requests('fetchChatterTimeline').map(({ scope, attachment_page_anchor }) => [scope, attachment_page_anchor]),
     [['attachments', undefined], ['activity', undefined]]);
+});
+
+
+test('attachments respect revoked record upload authority before reading or writing', async (t) => {
+  const { chatter, attachmentUploadAllowed, requests } = fixture(t);
+  draftMessage(chatter, '消息正文');
+  const file = new File(['draft'], 'source.txt', { type: 'text/plain' });
+  attachmentUploadAllowed.value = false;
+  chatter.selectMessageAttachment(file);
+  assert.equal(chatter.messageAttachmentFiles.value.length, 0);
+  assert.match(chatter.error.value, /未授权上传附件/);
+  attachmentUploadAllowed.value = true;
+  chatter.selectMessageAttachment(file);
+  assert.equal(chatter.messageAttachmentFiles.value.length, 1);
+  attachmentUploadAllowed.value = false;
+  await chatter.send();
+  assert.equal(requests('fileToBase64').length, 0);
+  assert.equal(requests('uploadFile').length, 0);
+  assert.equal(requests('postChatterMessage').length, 0);
+  assert.equal(chatter.messageAttachmentFiles.value.length, 1);
+  assert.match(chatter.error.value, /未授权上传附件/);
 });
