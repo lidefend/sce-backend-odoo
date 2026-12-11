@@ -11,7 +11,7 @@
       "scripts/ops/daily_runtime_tenant_customer_bootstrap.py"
     ],
     "standard_vs_user_specific": "generic_customer_dev_tenant_lifecycle",
-    "objective": "Reset any declared customer development duty through one governed sequence, verify its signed bootstrap before destructive work, apply that bootstrap after the database rebuild, and default all tenants to a verified recovery point.",
+    "objective": "Reset one reviewed customer development duty or every declared customer development duty through one governed sequence, verify every selected tenant's signed bootstrap before destructive work, apply each bootstrap after its database rebuild, and default all tenants to a verified recovery point.",
     "why_here": "Database recreation, signed tenant bootstrap and recovery policy are P4 operations controls. Product pages and tenant-specific customer modules must not implement their own reset path.",
     "why_not_elsewhere": [
       "P0-P3 declarations do not own database custody or destructive lifecycle operations.",
@@ -20,6 +20,8 @@
     ],
     "blast_radius": {
       "paths": [
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/ops/iterations/daily_tenant_reset_01_20261211.md",
         "make/codex.mk",
         "scripts/audit/verification_lane_baseline.json",
         "scripts/audit/verification_lane_dispositions.json",
@@ -28,7 +30,7 @@
         "scripts/ops/test_daily_runtime_database_duty.py",
         "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
       ],
-      "product_behavior": "No product behavior changes. The new P4 entry can reset one declared customer dev duty, install its declared modules and reapply its signed first-business bootstrap."
+      "product_behavior": "No product behavior changes. The new P4 entry can reset one reviewed customer dev duty or every declared customer dev duty, install each duty's declared modules and reapply its independently signed first-business bootstrap."
     },
     "acceptance": [
       "Only declared customer *_dev duties may reset.",
@@ -37,7 +39,9 @@
       "A verified recovery point is required by default.",
       "A no-backup reset requires the reset token, the reset-without-recovery token and an explicit recorded reason.",
       "The exact reviewed declaration and entry digests are derived from a read-only plan before reset.",
-      "A fresh signed apply establishes an empty tenant key exactly once and never overwrites a conflicting binding.",
+      "One all-customer-dev invocation discovers the complete current customer development duty set; every tenant has its own signed carrier and runtime entry and no tenant identity is hardcoded.",
+      "Batch mode signature-verifies every selected tenant before the first database mutation, then writes separate per-tenant evidence and stops at the first failure.",
+      "Reset reconverges the existing platform namespace projection before signed business bootstrap; projection alone owns the namespace, environment role and tenant-key binding.",
       "After reset, signed bootstrap apply recreates the first business company, administrator, registration and product-default roles.",
       "Focused nonzero tests pass, then exact-head PR CI and protected merge."
     ],

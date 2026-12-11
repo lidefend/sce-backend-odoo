@@ -16,6 +16,17 @@
 
 该入口不按租户写死。Practice 只是本轮首个调用者；其他 customer dev duty 使用相同入口和各自签名 manifest。
 
+批量模式会从当前 managed duty declaration 发现全部 `data_purpose=customer` 的
+development duty。每个租户在 carrier root 下以自己的 tenant key 命名目录，并分别提供：
+
+- `manifest.json`；
+- `signature`；
+- `public.pem`；
+- `runtime-entry.generated.json`（reset 模式）。
+
+任何目录、签名、tenant key 或 runtime entry 缺失都会在第一次数据库变更前阻断；
+全部租户预检通过后按 duty 顺序执行，每个租户写独立证据，首个失败即停止。
+
 ## 安全边界
 
 - 只接受 `data_purpose=customer`、数据库名以 `_dev` 结尾、`environment_id` 含 `-dev` 且已初始化的 duty。
@@ -38,6 +49,19 @@ make daily.runtime.tenant.customer_reset \
   DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY=<public-key> \
   DAILY_RUNTIME_EXPECTED_SHA=<served-full-sha>
 ```
+
+全部已声明 customer dev duty 使用同一受管入口：
+
+```bash
+CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_BOOTSTRAP=CREATE_FIRST_BUSINESS_ADMIN_IN_CUSTOMER_DEV_TENANT \
+CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET=RESET_CUSTOMER_TENANT_TO_SIGNED_BOOTSTRAP \
+make daily.runtime.tenant.customer_reset \
+  DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL=1 \
+  DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT=<secure-carrier-root> \
+  DAILY_RUNTIME_EXPECTED_SHA=<served-full-sha>
+```
+
+单租户调用仍保留为同一实现的 reviewed-subset 模式，不另建租户专用脚本。
 
 无恢复点模式另需：
 
@@ -64,6 +88,8 @@ DAILY_RUNTIME_TENANT_RESET_REASON='<owner-authorized reason>'
 
 - PR 合并前不重置任何真实 tenant。
 - PR 合并后才执行 Practice reset 和从管理员首次登录开始的完整用户启用验收。
+- 全部租户批量入口已实现，但本轮只执行练习数据重建；宝盛 `_dev` 属于真实业务数据，
+  在缺少其独立签名 carrier 和明确重建授权时不得由批量工具顺带删除。
 
 ## 首次真实重置发现与修复
 
@@ -73,15 +99,26 @@ PR #1207 合并后的首次 Practice reset 已完成数据库删除/重建、基
 
 修复边界：
 
-- 只有签名校验通过的 `apply` 可以在该值为空时写入一次 manifest tenant key；
-- `readback` 仍不得写入或发明 tenant key；
-- 数据库已绑定其他 tenant key 时继续 fail-closed；
-- bootstrap receipt 必须回读同一个 bound tenant key。
+- reset 完成后必须先调用现有受管 `daily.runtime.tenant.namespace.projection`；
+- projection 负责重建 platform namespace、path alias、environment role 和
+  `sc.tenant.bound_tenant_key`；
+- 只有 projection 回读 PASS 后才执行签名业务 bootstrap；
+- business bootstrap 仍只读取已绑定的 tenant key，不自行发明或覆盖事实；
+- namespace 或 tenant key 不一致时继续 fail-closed。
 
 该失败发生在业务公司、管理员或任何业务数据创建之前。修复集成后必须从头重跑同一 reset。
 
 修复验证：`make ci.local.iteration` PASS，执行 2 个受影响目标；receipt
 `.runtime/frontend-dev-validation/executions/20261211T020325Z-2499567-156653927/receipt.json`。
+
+全租户入口验证：
+
+- `verify.daily.runtime.tenant.customer_bootstrap.unit`: 19 tests passed；
+- `ci.local.iteration`: PASS，2 个最终受影响目标实际执行、16 个未变目标复用既有通过证据，
+  receipt `.runtime/frontend-dev-validation/executions/20261211T023923Z-2838486-269157730/receipt.json`；
+- 现网只读 discovery/preflight: 识别 `customer_tenant_dev` 与
+  `customer_tenant_practice`，在缺失宝盛签名载体时于任何数据库写入前阻断，evidence
+  `.runtime/daily-tenant-reset/all-customer-preflight.json`。
 
 ## 回滚
 
