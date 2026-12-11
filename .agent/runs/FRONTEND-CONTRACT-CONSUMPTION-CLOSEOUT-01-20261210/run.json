@@ -201,10 +201,57 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Review the refreshed generated evidence, commit the frozen candidate, push the exact HEAD and require current-base PR CI.",
+  "completion_status_dimensions": {
+    "batch": "passed",
+    "mainline": "merged",
+    "deployment": "passed",
+    "user_acceptance": "not_run",
+    "pull_request": 1205,
+    "pull_request_head": "2e0d2e9aa8c2ef8313e2c567586f373e9d4df40d",
+    "merge_commit": "2b5cc55fe41c518eaea16576f1cd1af5042729b3",
+    "deployed_source_revision": "2b5cc55fe41c518eaea16576f1cd1af5042729b3",
+    "deployment_target": "sc-root:/opt/projects/repos/sce-product-odoo daily demo/sc_demo"
+  },
+  "completion_evidence": {
+    "pull_request": {
+      "number": 1205,
+      "state": "MERGED",
+      "head": "2e0d2e9aa8c2ef8313e2c567586f373e9d4df40d",
+      "merge_commit": "2b5cc55fe41c518eaea16576f1cd1af5042729b3",
+      "merged_at": "2026-12-10T16:12:02Z",
+      "required_checks": [
+        "public_guard",
+        "merge_policy_gate",
+        "professional_quality_gate",
+        "frontend_release_gate"
+      ]
+    },
+    "frontend_contract": {
+      "declaration_bindings": 48,
+      "open_contract_defects": 0,
+      "scene_implementation_sites": 0,
+      "schema_fields": 447,
+      "unclassified_contract_fields": 0
+    },
+    "daily_deployment": {
+      "status": "PASS",
+      "release_report": ".runtime/final-acceptance/daily-deployed/release/main/2b5cc55fe41c518eaea16576f1cd1af5042729b3/release.json",
+      "product_version": "1.0.0-rc.99",
+      "database": "sc_demo",
+      "duty": "demo",
+      "source_revision": "2b5cc55fe41c518eaea16576f1cd1af5042729b3",
+      "frontend_build_sha256": "36c597a40bd39a17d155a880a82a733ad17d08d80e541197e54a56d7b6e64fc4",
+      "deployed_at": "2026-12-10T16:21:36.267Z",
+      "live_readback": "PASS",
+      "entry_verification": "PASS",
+      "runtime_build_identity_verification": "PASS",
+      "customer_mount_guard": "PASS: /mnt/customer-addons read-only; daily demo installs no customer module"
+    }
+  },
+  "next_exact_step": "Closed: PR #1205 is merged as 2b5cc55fe41c and that exact source is deployed to the daily development runtime. Real-user acceptance remains a separate product-delivery status.",
   "id": "FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210",
-  "branch": "refactor/frontend-contract-consumption-closeout-20261210",
-  "status": "verification_pending",
+  "branch": "fix/frontend-contract-consumption-closeout-02-20261211",
+  "status": "completed",
   "goal": ".agent/goals/FRONTEND-CONTRACT-CONSUMPTION-CLOSEOUT-01-20261210.yaml",
   "record": "docs/ops/iterations/frontend_contract_consumption_closeout_01_20261210.md"
 }

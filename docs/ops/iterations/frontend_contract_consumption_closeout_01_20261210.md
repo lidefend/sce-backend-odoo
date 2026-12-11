@@ -22,7 +22,8 @@ SceneReady 页面实现、`native_delegate` / `designed_scene` 实现标签或�
 - branch：`refactor/frontend-contract-consumption-closeout-20261210`
 - baseline：`967618442bda0cc2bfb6fefb102c14fb225742b6`
 
-批次实现已完成，正在执行冻结前验证。
+批次实现、受保护主线集成和日常开发部署均已完成。独立真实租户用户验收不在本 run
+的完成范围内。
 
 ## 消费边界
 
@@ -129,10 +130,29 @@ SceneReady 页面实现、`native_delegate` / `designed_scene` 实现标签或�
   `.runtime/frontend-dev-validation/executions/20261210T155558Z-1688407-412388949/receipt.json`。
 - `make ci.delivery.freeze.prepare`：PASS；生成证据已刷新并通过 preflight，当前候选等待提交冻结。
 
+## 收口与部署
+
+- PR #1205 的精确 HEAD `2e0d2e9aa8c2ef8313e2c567586f373e9d4df40d` 通过
+  `public_guard`、`merge_policy_gate`、`professional_quality_gate` 和
+  `frontend_release_gate` 后合并；合并提交为
+  `2b5cc55fe41c518eaea16576f1cd1af5042729b3`，合并时间
+  `2026-12-10T16:12:02Z`。
+- 日常开发运行时发布报告
+  `.runtime/final-acceptance/daily-deployed/release/main/2b5cc55fe41c518eaea16576f1cd1af5042729b3/release.json`
+  为 `PASS`，覆盖 bundle 同步、产品版本准备、前端构建、duty refresh/upgrade、
+  demo/platform 服务身份对齐、发布产品面收敛、入口校验和构建身份回读。
+- 日常开发环境 `demo/sc_demo` 已服务源版本
+  `2b5cc55fe41c518eaea16576f1cd1af5042729b3`、产品版本 `1.0.0-rc.99`，
+  前端构建指纹为
+  `36c597a40bd39a17d155a880a82a733ad17d08d80e541197e54a56d7b6e64fc4`。
+  部署回执记录 `deployed_at=2026-12-10T16:21:36.267Z`，demo 与
+  platform-control 服务均为 healthy，运行版本 API 回读一致。
+- 日常 duty 的只读客户扩展挂载守卫为 `PASS`：`/mnt/customer-addons` 以只读方式
+  挂载，daily demo 明确不安装客户模块。运行入口守卫和构建身份回读复跑均通过。
+
 ## 未执行
 
-- 精确 HEAD 远端 PR CI 尚未执行。
-- PR 合并、主线部署和真实租户用户验收尚未执行。
+- 真实租户用户验收尚未执行；该状态与批次、主线集成和日常开发部署分开报告。
 
 ## 回滚
 

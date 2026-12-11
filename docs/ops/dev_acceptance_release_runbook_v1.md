@@ -93,7 +93,7 @@ filestore.
    `role_code` drifts from the declared principal role, so a delivered/contract
    or role-identity disagreement cannot silently pass. For the current principal
    role (`business_config_admin`) this resolves to
-   `ACCEPTANCE_NAV_MIN_ACTIONS=89`, `ACCEPTANCE_NAV_MAX_ACTIONS=89`, and
+   `ACCEPTANCE_NAV_MIN_ACTIONS=142`, `ACCEPTANCE_NAV_MAX_ACTIONS=142`, and
    `ACCEPTANCE_NAV_FORBIDDEN_LABELS=用户核对菜单,用户数据验收,用户验收,直营项目系统菜单`.
    It also requires `ACCEPTANCE_NAV_REQUIRED_PATHS` to include the locked daily
    product path sample for customer, supplier, project ledger, general contract,
