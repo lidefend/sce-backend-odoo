@@ -74,7 +74,6 @@ type ListColumnOption = {
   cellRole?: string;
   relation?: string;
   attachmentRole?: string;
-  mutation?: Record<string, unknown>;
   selection?: Array<{ value: string; label: string }>;
   displayField?: string;
   valueField?: string;
@@ -351,9 +350,6 @@ export function useActionViewContractShapeRuntime(options: UseActionViewContract
           cellRole: String(schema.cell_role || schema.cellRole || '').trim() || undefined,
           relation: String(field?.relation || '').trim() || undefined,
           attachmentRole: String(field?.attachmentRole || '').trim() || undefined,
-          mutation: schema.mutation && typeof schema.mutation === 'object'
-            ? schema.mutation as Record<string, unknown>
-            : undefined,
           selection: Array.isArray(rawSelection)
             ? rawSelection
                 .map((item) => {

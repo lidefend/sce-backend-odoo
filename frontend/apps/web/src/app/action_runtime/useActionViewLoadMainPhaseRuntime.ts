@@ -15,6 +15,7 @@ type RequestResult = {
   baseDomain?: unknown[];
   requestContext?: Dict;
   requestContextRaw?: string;
+  requestPayload?: Dict;
 };
 
 type ExecuteLoadMainPhaseOptions = {
@@ -59,6 +60,7 @@ type ExecuteLoadMainPhaseOptions = {
   executeLoadCatchPhase: (input: { input: Dict }) => void;
   buildLoadSuccessDynamicInput: (input: Dict) => Dict;
   buildLoadSuccessPhaseInput: (input: Dict) => Dict;
+  captureListReadScope?: (payload: Dict, generation: number) => void;
 };
 
 export function useActionViewLoadMainPhaseRuntime() {
@@ -118,6 +120,7 @@ export function useActionViewLoadMainPhaseRuntime() {
         return { stopped: true };
       }
 
+      options.captureListReadScope?.(loadRequestPhaseResult.requestPayload || {}, options.loadGeneration);
       await options.executeLoadSuccessPhase({
         input: options.buildLoadSuccessDynamicInput({
           ...options.buildLoadSuccessPhaseInput({

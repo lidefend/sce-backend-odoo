@@ -6,7 +6,9 @@
     appearance="favorite-toggle"
     :class="{ active: favoriteActive }"
     :label="favoriteDescription"
-    disabled
+    :disabled="!favoriteWritable"
+    :aria-pressed="favoriteActive"
+    @click.stop="$emit('toggle-favorite')"
   >
     <ScIcon class="favorite-star" :name="favoriteActive ? 'star' : 'star-outline'" :size="16" />
   </ScIconButton>
@@ -71,6 +73,7 @@ const props = withDefaults(defineProps<{
   label?: string;
   favoriteActive?: boolean;
   favoriteHint?: string;
+  favoriteWritable?: boolean;
   secondaryText?: string;
   links?: CollectionAttachmentLink[];
   relationItems?: CollectionRelationDisplayItem[];
@@ -79,6 +82,7 @@ const props = withDefaults(defineProps<{
   label: '',
   favoriteActive: false,
   favoriteHint: '',
+  favoriteWritable: false,
   secondaryText: '',
   links: () => [],
   relationItems: () => [],
@@ -90,6 +94,7 @@ const favoriteDescription = computed(() => (
 
 defineEmits<{
   'open-record': [];
+  'toggle-favorite': [];
   'open-attachment': [link: CollectionAttachmentLink];
   'open-attachment-count': [];
 }>();

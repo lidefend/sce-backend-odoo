@@ -358,6 +358,9 @@
       :selection-enabled="selectionEnabled"
       :selection-actions="selectionActions"
       :batch-message="batchMessage"
+      :favorite-message="collectionFieldRuntime.message.value"
+      :favorite-disabled-reason="collectionFavoriteDisabledReason"
+      :on-toggle-favorite="collectionFieldRuntime.toggle"
       :list-profile="listProfile"
       :contract-page-type="contractPageType"
       :ui-labels="toolbarUiLabels"
@@ -598,7 +601,7 @@
 import { collectColumnSelections } from '../app/presentation/collectionStatusPresentation';
 import { listColumnVisibilityBlockReason } from '../pages/listPage/listColumnVisibility';
 import { FIELD_VALUE_FALSE_TEXT, FIELD_VALUE_TRUE_TEXT } from '../utils/fieldSemantics.ts';
-import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, onErrorCaptured, onMounted, provide, ref, watch, type Ref } from 'vue';
+import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, onErrorCaptured, onMounted, provide, ref, shallowRef, watch, type Ref } from 'vue';
 import { logger } from '../utils/logger';
 import {
   buildActionViewFieldFilter,
@@ -637,6 +640,8 @@ import { createScopedPreferenceRuntime, enqueuePreferenceWrite } from '../app/ru
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
 import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import { executeButton } from '../api/executeButton';
+import { readRecord, writeRecord } from '../api/data';
+import { collectionFieldReadScope, resolveCollectionFieldAction, useActionViewCollectionFieldRuntime } from '../app/action_runtime/useActionViewCollectionFieldRuntime';
 import { trackUsageEvent } from '../api/usage';
 import { resolveAction, resolveActionFromContract } from '../app/resolvers/actionResolver';
 import { resolveMenuAction } from '../app/resolvers/menuResolver';
@@ -2074,6 +2079,86 @@ function captureCollectionQueryOperation() {
     && contextKey === JSON.stringify(canonicalIntentRequestValue(resolveEffectiveRequestContext()));
 }
 
+const collectionFieldRead = shallowRef<{
+  generation: number;
+  actor: number | null;
+  scopeKey: string;
+  scope: NonNullable<ReturnType<typeof collectionFieldReadScope>>;
+} | null>(null);
+
+function collectionSessionScopeKey() {
+  return JSON.stringify(canonicalIntentRequestValue(session.recordContext?.request_context ?? {}));
+}
+
+function captureListReadScope(payload: Record<string, unknown>, generation: number) {
+  const scope = collectionFieldReadScope(payload);
+  collectionFieldRead.value = scope ? {
+    generation, actor: session.user?.id ?? null, scopeKey: collectionSessionScopeKey(), scope,
+  } : null;
+}
+
+function currentCollectionFieldRead(modelName: string) {
+  const read = collectionFieldRead.value;
+  return read && isListLoadCurrent(read.generation) && read.scope.model === modelName
+    && read.actor === (session.user?.id ?? null) && read.scopeKey === collectionSessionScopeKey() ? read : null;
+}
+
+function collectionFavoriteRowIsVisible(row: Record<string, unknown>) {
+  return currentPageGroupedRows.value.length
+    ? currentPageGroupedRows.value.some(group => !group.loading && group.sampleRows.includes(row))
+    : records.value.includes(row);
+}
+
+const collectionFavoriteActions = computed(() => {
+  const policies = resolveContractV2SurfacePolicies(actionContract.value);
+  return new Map(listColumnOptions.value.flatMap(column => {
+    if (column.widget !== 'boolean_favorite') return [];
+    const action = resolveCollectionFieldAction(policies, column.name);
+    return action ? [[column.name, action] as const] : [];
+  }));
+});
+
+function collectionFavoriteDisabledReason(row: Record<string, unknown>, field: string) {
+  if (!collectionFavoriteActions.value.has(field)) {
+    return '当前列表未发布收藏写入所需的协议';
+  }
+  if (routeQueryMap.value.preview_token || routeQueryMap.value.preview_role_key) return '预览模式下不可修改收藏';
+  if (typeof row[field] !== 'boolean') return '当前记录缺少收藏状态';
+  if (collectionFieldRuntime.busy.value) return '正在更新收藏';
+  if (isUiBusy.value || status.value !== 'ok' || !collectionOperationOwner.value || !collectionFavoriteRowIsVisible(row)) {
+    return '等待列表读取完成';
+  }
+  return currentCollectionFieldRead(resolvedModelRef.value || model.value) ? '' : '当前列表缺少可用于收藏的读取范围';
+}
+
+const collectionFieldRuntime = useActionViewCollectionFieldRuntime({
+  bind: (row, field) => {
+    if (collectionFavoriteDisabledReason(row, field)) return null;
+    const id = row.id;
+    const value = row[field];
+    const read = currentCollectionFieldRead(resolvedModelRef.value || model.value);
+    const action = collectionFavoriteActions.value.get(field);
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0 || typeof value !== 'boolean' || !read || !action) return null;
+    const queryOwner = captureCollectionQueryOperation();
+    const actor = session.user?.id;
+    const ownsSurface = () => queryOwner() && session.user?.id === actor && read.scopeKey === collectionSessionScopeKey();
+    const ownsDispatch = () => ownsSurface() && !isUiBusy.value && status.value === 'ok'
+      && currentCollectionFieldRead(resolvedModelRef.value || model.value) === read
+      && row[field] === value && collectionFavoriteRowIsVisible(row)
+      && collectionFavoriteActions.value.get(field) === action;
+    return { scope: read.scope, action, id, value, ownsSurface, ownsDispatch };
+  },
+  read: readRecord,
+  write: writeRecord,
+  refresh: async () => {
+    const pending = requestLoadPage(false);
+    const generation = latestLoadGeneration;
+    await pending;
+    return isListLoadCurrent(generation) && (status.value === 'ok' || status.value === 'empty');
+  },
+});
+watch([() => route.fullPath, collectionOperationOwner], collectionFieldRuntime.clearMessage, { flush: 'sync' });
+
 function captureFavoriteRefresh() {
   const ownsRefresh = captureCollectionOperation();
 
@@ -2136,6 +2221,8 @@ const {
   syncRoutePatch,
   isPageActive: () => isComponentActive.value && !routeContextNavigationPending.value && isCurrentContextEpoch(latestLoadContextEpoch),
   loadGeneration: () => latestLoadGeneration,
+  collectionReadScope: (modelName) => collectionFavoriteActions.value.size
+    ? currentCollectionFieldRead(modelName)?.scope ?? null : null,
   listRecordsRaw: listActionViewRecordsRaw,
 });
 
@@ -2643,6 +2730,7 @@ const {
     executeLoadCatchPhase,
     buildLoadSuccessDynamicInput,
     buildLoadSuccessPhaseInput,
+    captureListReadScope,
   }),
 });
 

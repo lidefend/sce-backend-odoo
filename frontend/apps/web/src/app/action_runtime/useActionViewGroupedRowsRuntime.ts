@@ -38,6 +38,7 @@ type UseActionViewGroupedRowsRuntimeOptions = {
   syncRoutePatch: (patch: Dict) => Promise<ActionViewQueryNavigationResult>;
   isPageActive: () => boolean;
   loadGeneration: () => number;
+  collectionReadScope?: (model: string) => { context: Dict } | null;
   listRecordsRaw: (payload: Dict) => Promise<{ data?: unknown }>;
 };
 
@@ -64,6 +65,7 @@ export function useActionViewGroupedRowsRuntime(options: UseActionViewGroupedRow
       && findGroup(row.key) === row
       && (options.groupPageOffsets.value[row.key] || 0) === offset;
     try {
+      const sharedScope = options.collectionReadScope?.(model);
       const result = await options.listRecordsRaw(buildGroupedRowsListRequest({
         model,
         fields: resolveGroupedPageFields({
@@ -72,8 +74,8 @@ export function useActionViewGroupedRowsRuntime(options: UseActionViewGroupedRow
           fallbackColumns: options.columns.value,
         }),
         domain: row.domain,
-        context: options.mergeContext(options.actionMetaContext(), options.resolveEffectiveRequestContext()),
-        contextRaw: options.resolveEffectiveRequestContextRaw(),
+        context: sharedScope?.context ?? options.mergeContext(options.actionMetaContext(), options.resolveEffectiveRequestContext()),
+        contextRaw: sharedScope ? '' : options.resolveEffectiveRequestContextRaw(),
         limit,
         offset,
         order: options.sortValue.value,

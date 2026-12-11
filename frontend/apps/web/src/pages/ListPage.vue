@@ -7,6 +7,7 @@
     :aria-busy="loading || undefined"
   >
     <ScInlineState v-if="batchMessage" :label="batchMessage" />
+    <ScInlineState v-if="favoriteMessage" :label="favoriteMessage" />
     <ProductLoadingSkeleton
       v-if="loading && !hasRetainedContent"
       :title="title"
@@ -372,7 +373,6 @@ type ColumnOption = {
   type?: string;
   widget?: string;
   cellRole?: string;
-  mutation?: Record<string, unknown>;
   displayField?: string;
   valueField?: string;
   aggregationField?: string;
@@ -456,6 +456,9 @@ const props = defineProps<{
   onRunSelectionAction?: (key: string) => void;
   onClearSelection?: () => void;
   batchMessage?: string;
+  favoriteMessage?: string;
+  favoriteDisabledReason?: (row: Record<string, unknown>, field: string) => string;
+  onToggleFavorite?: (row: Record<string, unknown>, field: string) => void;
   groupedRows?: Array<{
     key: string;
     label: string;
@@ -857,13 +860,16 @@ function collectionRowCellProps(row: Record<string, unknown>, field: string) {
   else if (links.length) kind = 'attachments';
   else if (isAttachmentCountCell(field)) kind = 'attachment-count';
   else if (relationItems.length) kind = 'relation-tags';
+  const favoriteHint = kind === 'favorite'
+    ? props.favoriteDisabledReason?.(row, field) ?? '当前列表未发布收藏写入所需的版本协议' : '';
   return {
     kind,
     text: presentation.text,
     tone: presentation.tone,
     label: favoriteTitle(field),
     favoriteActive: isFavoriteValue(value),
-    favoriteHint: kind === 'favorite' ? '当前列表未发布收藏写入所需的版本协议' : '',
+    favoriteHint,
+    favoriteWritable: kind === 'favorite' && Boolean(props.onToggleFavorite) && !favoriteHint,
     secondaryText: shouldRenderRowSecondary(field, row)
       ? semanticCell(rowSecondary.value, columnValue(row, rowSecondary.value)).text
       : '',
@@ -1559,7 +1565,8 @@ function collectionCell(row: Record<string, unknown>, field: string) {
     return h(ScMoney, { display: cellProps.text, label: columnLabel(field) });
   }
   return h(CollectionRowCell, {
-    ...collectionRowCellProps(row, field),
+    ...cellProps,
+    onToggleFavorite: () => props.onToggleFavorite?.(row, field),
     onOpenRecord: () => handleRow(row),
     onOpenAttachment: (link: { name: string; url: string }) => previewAttachmentLink(link, row),
     onOpenAttachmentCount: () => previewRecordAttachmentCount(row, field),

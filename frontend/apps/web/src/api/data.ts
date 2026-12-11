@@ -117,6 +117,7 @@ export async function readRecord(params: {
   ids: number[];
   fields?: string[] | '*';
   context?: Record<string, unknown>;
+  fieldAction?: string;
 }) {
   const payload: ApiDataReadRequest = {
     op: 'read',
@@ -124,6 +125,7 @@ export async function readRecord(params: {
     ids: params.ids,
     fields: params.fields ?? ['id', 'name'],
     context: params.context ?? {},
+    ...(params.fieldAction !== undefined ? { field_action: params.fieldAction } : {}),
   };
   return intentRequest<ApiDataReadResult>({
     intent: 'api.data',
@@ -185,8 +187,8 @@ export async function createRecord(params: {
 }
 
 type RecordWriteVersionRequest =
-  | { ifMatch: string; returnFields: readonly [string, ...string[]] }
-  | { ifMatch?: never; returnFields?: never };
+  | { ifMatch: string; returnFields: readonly [string, ...string[]]; fieldAction?: string }
+  | { ifMatch?: never; returnFields?: never; fieldAction?: never };
 
 export async function writeRecord(params: {
   model: string;
@@ -209,6 +211,7 @@ export async function writeRecord(params: {
       vals: params.vals,
       context: params.context ?? {},
       ...(params.ifMatch !== undefined ? { if_match: params.ifMatch, return_fields: params.returnFields } : {}),
+      ...(params.fieldAction !== undefined ? { field_action: params.fieldAction } : {}),
     },
   });
 }

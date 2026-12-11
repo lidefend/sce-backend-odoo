@@ -1239,7 +1239,7 @@
       "literal": "empty",
       "path": "frontend/apps/web/src/pages/ListPage.vue",
       "lines": [
-        31
+        32
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1253,7 +1253,7 @@
       "literal": "error",
       "path": "frontend/apps/web/src/pages/ListPage.vue",
       "lines": [
-        16
+        17
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1462,7 +1462,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1292
+        1297
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1489,7 +1489,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2893
+        2981
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

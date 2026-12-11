@@ -386,7 +386,11 @@
     "frontend/apps/mobile/scripts/attachment_timeline_test.ts",
     "frontend/apps/mobile/src/pages/contract/attachmentTimeline.ts",
     "frontend/apps/mobile/src/pages/contract/nativeRelationContext.ts",
-    "frontend/apps/mobile/scripts/record_field_results_fixture.ts"
+    "frontend/apps/mobile/scripts/record_field_results_fixture.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewContractShapeRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewLoadMainPhaseRuntime.ts",
+    "frontend/apps/web/scripts/collection_field_action_test.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewCollectionFieldRuntime.ts"
   ],
   "environment": {
     "kind": "offline",
@@ -1336,10 +1340,29 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "collection-field-action": {
+      "target": "verify.frontend.collection_field_action.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/collection_field_action_test.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewCollectionFieldRuntime.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewLoadMainPhaseRuntime.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewGroupedRowsRuntime.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/pages/ListPage.vue",
+        "frontend/apps/web/src/components/product-list/CollectionRowCell.vue",
+        "frontend/apps/web/src/api/data.ts",
+        "frontend/apps/web/src/api/intentRequestIdentity.ts",
+        "frontend/packages/schema/src/recordWriteWire.ts",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Adopt the mainline collection field action and its versioned receipt before enabling immediate list favorite writes. Keep unconfirmed attachment producer gaps in the backend recheck record.",
+  "next_exact_step": "Consume the published batch_failure_results policy in the Web collection batch result surface. Use the scoped read-only batch.result.query for details and export, retain the original write receipt and retire any repeated write path for pagination.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
