@@ -3616,6 +3616,24 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn("verify.frontend.style_system.guard", select_targets([path]))
 
+    def test_live_scene_and_readonly_block_paths_select_their_authority_checks(self) -> None:
+        scene_targets = select_targets(["frontend/apps/web/src/app/contracts/v2/pageEntry.ts"])
+        self.assertIn("verify.frontend.scene_entry_contract.unit", scene_targets)
+        self.assertIn("verify.frontend.contract_projection_authority.unit", scene_targets)
+        chart = "verify.frontend.chart_dataset.unit"
+        boq = "verify.frontend.boq_import_preview.unit"
+        for path, expected in (
+            ("app/readonlyBlockRequest.ts", {chart, boq}),
+            ("api/chartFetch.ts", {chart}),
+            ("api/boqImportPreview.ts", {boq}),
+            ("components/page/blocks/BlockChartDataset.vue", {chart}),
+            ("components/page/blocks/BlockBoqImportPreview.vue", {boq}),
+        ):
+            with self.subTest(path=path):
+                targets = select_targets([f"frontend/apps/web/src/{path}"])
+                self.assertIn("verify.frontend.contract_projection_authority.unit", targets)
+                self.assertEqual({chart, boq}.intersection(targets), expected)
+
     def test_contract_basis_ledger_and_guard_changes_route_to_the_contract_gate(self) -> None:
         # The ledger and its guard are the direct inputs of the contract-basis
         # behavioural lock. A change to either one that falls through as

@@ -1,19 +1,53 @@
 #!/usr/bin/env python3
-"""Keep shared frontend composite-page tests and runtime free of product facts."""
+"""Verify that the Scene entry and readonly blocks consume their current carriers."""
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-PROJECTION = ROOT / "frontend/apps/web/src/app/contracts/v2/pageRendererProjection.ts"
-COMPOSITE_VIEW = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
-RUNTIME_SOURCES = (
-    ROOT / "frontend/apps/web/src/app/contracts/v2/client.ts",
-    PROJECTION,
-    COMPOSITE_VIEW,
+PAGE_ROUTE = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
+CLIENT = ROOT / "frontend/apps/web/src/app/contracts/v2/client.ts"
+PAGE_ENTRY = ROOT / "frontend/apps/web/src/app/contracts/v2/pageEntry.ts"
+RUNTIME_SOURCES = (CLIENT, PAGE_ENTRY, PAGE_ROUTE)
+REQUIRED_SCENE_TOKENS = {
+    CLIENT: (
+        "source_type: 'scene_contract'",
+        "envelope.identity.key !== key",
+        "decodeContractV2Snapshot(response.data)",
+    ),
+    PAGE_ENTRY: (
+        "normalizeScenePageViewType(snapshot.pageInfo.viewType)",
+        "resolvePageContractRenderKind(viewType)",
+        "throw frontendCapabilityGap({",
+    ),
+    PAGE_ROUTE: (
+        "resolveScenePageKey(route.params.sceneKey)",
+        "loadSceneContractV2(identity.sceneKey, {",
+        "resolveScenePageView(result.snapshot, identity.viewType)",
+        "providePageContractBootstrap(bootstrap)",
+        "if (!requestOwnsPage()) return;",
+    ),
+}
+BLOCKS = {
+    ROOT / "frontend/apps/web/src/components/page/blocks/BlockChartDataset.vue": (
+        "resolveChartBlockRequest(blockData.value)",
+        "fetchChartDataset(resolved.request)",
+    ),
+    ROOT / "frontend/apps/web/src/components/page/blocks/BlockBoqImportPreview.vue": (
+        "resolveBoqBlockRequest(blockData.value)",
+        "fetchBoqImportPreview(resolved.request)",
+    ),
+}
+REQUIRED_BLOCK_TOKENS = (
+    "readonlyBlockData(props.dataset)",
+    "createReadonlyBlockLoader",
+    "onUnmounted(() => loader.dispose())",
+)
+RETIRED_MODULES = (
+    ROOT / "frontend/apps/web/src/app/contracts/v2/pageRendererProjection.ts",
+    ROOT / "frontend/apps/web/src/app/sceneRuntimeFetchContract.ts",
 )
 SHARED_RUNTIME_TESTS = (
     ROOT / "frontend/apps/web/scripts/readonly_block_component_test.mjs",
@@ -31,30 +65,19 @@ PRODUCT_CONTEXT_TOKENS = (
     "project_id",
     "projectId",
 )
-REQUIRED_PROJECTION_TOKENS = (
-    "widget.componentConfig?.blockType",
-    "widget.componentConfig?.dataSource",
-    "container.zone",
-    "container.styleToken",
-    "snapshot.pageInfo.viewType",
-    "snapshot.pageInfo.layoutType",
-    "rule.sourceWidgetId",
-    "rule.actionKey",
-    "global_actions",
-)
-LITERAL_PAGE_SEMANTICS = (
-    re.compile(r"\bpage_type\s*:\s*['\"][^'\"]+['\"]"),
-    re.compile(r"\blayout_mode\s*:\s*['\"][^'\"]+['\"]"),
-    re.compile(r"\bzone_type\s*:\s*['\"][^'\"]+['\"]"),
-    re.compile(r"\bdisplay_mode\s*:\s*['\"][^'\"]+['\"]"),
-    re.compile(r"\bpriority\s*:"),
-)
-FRONTEND_SEMANTIC_FALLBACK = re.compile(r"\?\?|\|\|")
-REMOVED_COMPOSITE_PATHS = (
+FORBIDDEN_SCENE_ROUTE_TOKENS = (
     "runtime_fetch_hints",
     "hydrateDeferredBlocks",
     "intentRequest",
-    "Synthesize a v2 page orchestration",
+    "PageRenderer",
+    "pageRendererProjection",
+    "sceneRuntimeFetchContract",
+)
+FORBIDDEN_BLOCK_TOKENS = (
+    "runtime_fetch_hints",
+    "sceneRuntimeFetchContract",
+    "useRoute",
+    "intentRequest(",
 )
 
 
@@ -64,28 +87,30 @@ def read(path: Path) -> str:
 
 def validate(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
-    projection = read(root / PROJECTION.relative_to(ROOT))
-    composite = read(root / COMPOSITE_VIEW.relative_to(ROOT))
-    if not projection:
-        errors.append(f"missing projection: {PROJECTION.relative_to(ROOT)}")
-    for token in REQUIRED_PROJECTION_TOKENS:
-        if token not in projection:
-            errors.append(f"projection must consume backend declaration: {token}")
-    for pattern in LITERAL_PAGE_SEMANTICS:
-        if pattern.search(projection):
-            errors.append(f"projection hardcodes page semantics: {pattern.pattern}")
-    if FRONTEND_SEMANTIC_FALLBACK.search(projection):
-        errors.append("projection supplies frontend fallback semantics instead of failing closed")
-    if not composite:
-        errors.append(f"missing composite consumer: {COMPOSITE_VIEW.relative_to(ROOT)}")
-    for token in REMOVED_COMPOSITE_PATHS:
-        if token in composite:
-            errors.append(f"composite consumer restores forbidden frontend production: {token}")
+    for path in RETIRED_MODULES:
+        if (root / path.relative_to(ROOT)).exists():
+            errors.append(f"retired Scene runtime module is present: {path.relative_to(ROOT)}")
+    page_route = read(root / PAGE_ROUTE.relative_to(ROOT))
+    for token in FORBIDDEN_SCENE_ROUTE_TOKENS:
+        if token in page_route:
+            errors.append(f"Scene page restores a parallel contract path: {token}")
+    for path, tokens in BLOCKS.items():
+        relative = path.relative_to(ROOT)
+        source = read(root / relative)
+        for token in (*REQUIRED_BLOCK_TOKENS, *tokens):
+            if token not in source:
+                errors.append(f"{relative} must consume its declared readonly request: {token}")
+        for token in FORBIDDEN_BLOCK_TOKENS:
+            if token in source:
+                errors.append(f"{relative} bypasses the readonly request boundary: {token}")
     for path in RUNTIME_SOURCES:
         source = read(root / path.relative_to(ROOT))
         if not source:
             errors.append(f"missing shared runtime source: {path.relative_to(ROOT)}")
             continue
+        for token in REQUIRED_SCENE_TOKENS[path]:
+            if token not in source:
+                errors.append(f"{path.relative_to(ROOT)} must consume the Scene contract: {token}")
         for token in PRODUCT_FACT_TOKENS:
             if token in source:
                 errors.append(f"{path.relative_to(ROOT)} hardcodes product fact literal: {token}")

@@ -3763,7 +3763,7 @@ RULES = (
     )),
     Rule((
         "frontend/apps/web/src/app/contracts/v2/client.ts",
-        "frontend/apps/web/src/app/contracts/v2/pageRendererProjection.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
         "frontend/apps/web/src/pages/ContractPageRoute.vue",
         "frontend/apps/web/scripts/readonly_block_component_test.mjs",
         "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
@@ -3775,6 +3775,22 @@ RULES = (
         "verify.frontend.contract_projection_authority.unit",
         "verify.frontend.contract_v2_runtime_policy.unit",
         "verify.frontend.scene_entry_contract.unit",
+    )),
+    Rule((
+        "frontend/apps/web/src/app/readonlyBlockRequest.ts",
+        "frontend/apps/web/src/api/chartFetch.ts",
+        "frontend/apps/web/src/components/page/blocks/BlockChartDataset.vue",
+    ), (
+        "verify.frontend.contract_projection_authority.unit",
+        "verify.frontend.chart_dataset.unit",
+    )),
+    Rule((
+        "frontend/apps/web/src/app/readonlyBlockRequest.ts",
+        "frontend/apps/web/src/api/boqImportPreview.ts",
+        "frontend/apps/web/src/components/page/blocks/BlockBoqImportPreview.vue",
+    ), (
+        "verify.frontend.contract_projection_authority.unit",
+        "verify.frontend.boq_import_preview.unit",
     )),
     Rule((
         "addons/smart_core/tests/test_saved_search_capability_projection.py",

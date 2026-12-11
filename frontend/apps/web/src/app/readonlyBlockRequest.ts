@@ -6,7 +6,7 @@ export type ReadonlyBlockResolution =
 
 type ParameterRule = { kind: 'id' | 'string'; required?: boolean };
 
-export function isPlainRecord(value: unknown): value is Record<string, unknown> {
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value)
     && [Object.prototype, null].includes(Object.getPrototypeOf(value)));
 }
@@ -62,13 +62,13 @@ export function createReadonlyBlockLoader<T>(hooks: {
   let generation = 0;
   let disposed = false;
   return {
-    async load(fetcher: ((isCurrent: () => boolean) => Promise<T>) | null): Promise<void> {
+    async load(fetcher: (() => Promise<T>) | null): Promise<void> {
       const current = ++generation;
       if (disposed) return;
       hooks.reset(Boolean(fetcher));
       if (!fetcher) return;
       try {
-        const value = await fetcher(() => !disposed && generation === current);
+        const value = await fetcher();
         if (!disposed && generation === current) hooks.success(value);
       } catch (error) {
         if (!disposed && generation === current) hooks.error(error);
