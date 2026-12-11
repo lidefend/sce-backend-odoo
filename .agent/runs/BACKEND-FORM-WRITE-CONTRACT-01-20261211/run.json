@@ -1,0 +1,101 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "bb8d18e36a94fbd037fb798f608ad4b6b68768d6",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BACKEND-FORM-WRITE-CONTRACT-01-20261211.yaml",
+    ".agent/runs/BACKEND-FORM-WRITE-CONTRACT-01-20261211/run.json",
+    "docs/ops/iterations/backend_form_write_contract_01_20261211.md",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/core/record_write_version.py",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "docs/contract/frontend_mainline_contract_integration_v2.md",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_core/tests/test_api_data_mutation_failure_atomicity_orm.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Verify the backend write protocol and contract schema, then run the sole product-fact selector in the isolated local.test runner."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Check the exact GitHub PR HEAD against current origin/main before protected merge. PR pending."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "api_data": {
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/core/record_write_version.py"
+      ]
+    },
+    "schema": {
+      "target": "verify.unified_page_contract.v2.schema",
+      "kind": "offline",
+      "inputs": [
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/architecture/unified_page_contract_v2/examples",
+        "docs/architecture/unified_page_contract_v2/enum_registry.json",
+        "scripts/verify/unified_page_contract_v2_schema_guard.py",
+        "scripts/verify/test_unified_page_contract_v2_schema_guard.py"
+      ]
+    },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/core/record_write_version.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "scripts/dev/local_test_runner.py",
+        "addons/smart_core/handlers/ui_contract_v2.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run make ci.local.iteration at the clean candidate HEAD, then publish the protected GitHub PR and wait for exact-head integration checks.",
+  "id": "BACKEND-FORM-WRITE-CONTRACT-01-20261211",
+  "branch": "fix/backend-form-write-contract-20261211",
+  "status": "verification_pending",
+  "goal": ".agent/goals/BACKEND-FORM-WRITE-CONTRACT-01-20261211.yaml",
+  "record": "docs/ops/iterations/backend_form_write_contract_01_20261211.md"
+}

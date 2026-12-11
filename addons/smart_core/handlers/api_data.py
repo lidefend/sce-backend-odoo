@@ -39,6 +39,15 @@ from odoo.http import request
 from ..core.base_handler import BaseIntentHandler
 from ..core.intent_operation_policy import ExecutionPolicyParameterError
 from ..core.native_operation_proxy import NativeOperationProxy
+from ..core.record_write_version import (
+    RECORD_AVAILABLE,
+    RECORD_UNAVAILABLE,
+    RETURN_FIELDS_PARAM,
+    TOKEN_FIELD,
+    TOKEN_PREFIX,
+    read_row_version,
+    supports_record_version,
+)
 from ..core.api_data_execution_policy import (
     authoritative_context_default_fields,
     client_requested_sudo,
@@ -165,24 +174,6 @@ class ApiDataHandler(BaseIntentHandler):
             return str((request.httprequest.headers.get("If-None-Match") or "")).strip().strip('"')
         except Exception:
             return ""
-
-    def _read_if_match(self, p: Dict[str, Any]) -> str:
-        return str(
-            self._dig(p, "if_match", "")
-            or self._dig(p, "ifMatch", "")
-            or self._dig(p, "record_version", "")
-            or self._dig(p, "recordVersion", "")
-            or ""
-        ).strip().strip('"')
-
-    @staticmethod
-    def _format_write_date(value) -> str:
-        if not value:
-            return ""
-        try:
-            return value.strftime("%Y-%m-%d %H:%M:%S")
-        except Exception:
-            return str(value or "").strip()
 
     def _build_etag(self, *, model: str, op: str, ctx: Dict[str, Any], data: Dict[str, Any], meta: Dict[str, Any]) -> str:
         src = {
@@ -2345,15 +2336,21 @@ class ApiDataHandler(BaseIntentHandler):
         if scoped_error:
             return scoped_error
         recs = env_model.browse(ids).exists()
+        include_version = TOKEN_FIELD in fields and supports_record_version(env_model)
         try:
             rows = recs.read(fields_safe or ["id", "name"])
         except AccessError as ae:
             _logger.warning("read() AccessError on %s(read), fallback. err=%s", model, ae)
             rows = recs.read(["id", "name", "display_name"] if "display_name" in env_model._fields else ["id", "name"])
         rows = self._normalize_display_rows(env_model, rows)
+        _, project_scope_meta = self._apply_record_scope(env_model, [], p, ctx)
+        if include_version:
+            for row in rows:
+                version = read_row_version(env_model.browse(row["id"]), project_scope_meta)
+                if version:
+                    row[TOKEN_FIELD] = version
 
         data = {"records": rows}
-        _, project_scope_meta = self._apply_record_scope(env_model, [], p, ctx)
         meta = {
             "op": "read",
             "model": model,
@@ -2567,7 +2564,8 @@ class ApiDataHandler(BaseIntentHandler):
         if ids_error:
             return ids_error
         vals = self._dig(p, "vals") or self._dig(p, "values") or {}
-        if_match = self._read_if_match(p)
+        if_match = self._dig(p, "if_match")
+        return_fields = self._dig(p, RETURN_FIELDS_PARAM)
         if not isinstance(vals, dict) or not vals:
             return self._err(400, "缺少参数 vals")
 
@@ -2578,6 +2576,9 @@ class ApiDataHandler(BaseIntentHandler):
         env_model = self.env[model].with_context(ctx)
         if sudo:
             env_model = env_model.sudo()
+        versioned = supports_record_version(env_model)
+        if versioned and len(ids) != 1:
+            return self._err(400, "版本化写入仅支持单条记录")
         scoped_error = self._ensure_records_in_record_scope(env_model, ids, p, ctx)
         if scoped_error:
             return scoped_error
@@ -2595,30 +2596,46 @@ class ApiDataHandler(BaseIntentHandler):
         if not recs:
             return self._err(404, "记录不存在")
 
-        safe_vals = self._prepare_write_vals(env_model, recs, vals)
-        if not safe_vals:
-            return self._err(400, "vals 中无可写字段")
-
+        data = {"ids": recs.ids}
         try:
-            if if_match and len(recs) == 1 and "write_date" in env_model._fields:
-                current = self._format_write_date(recs.write_date)
-                if current and current != if_match:
-                    return self._err(
-                        409,
-                        "数据已被其他操作更新，请重新加载后再保存。",
-                        reason_code=REASON_RECORD_VERSION_CONFLICT,
-                    )
             with self._mutation_savepoint():
+                if versioned:
+                    recs.check_access_rights("write")
+                    recs.check_access_rule("write")
+                    if not isinstance(if_match, str) or not if_match.startswith(TOKEN_PREFIX):
+                        return self._err(400, "缺少有效的记录版本，请重新加载后再保存。")
+                    if not isinstance(return_fields, list) or not return_fields or not all(
+                        isinstance(field, str) and field.isidentifier() for field in return_fields
+                    ):
+                        return self._err(400, "return_fields 必须是非空的字段名称列表")
+                    current_version = read_row_version(recs, project_scope_meta, lock=True)
+                    if current_version != if_match:
+                        return self._record_version_conflict()
+                elif if_match is not None or return_fields is not None:
+                    return self._err(400, "当前记录不支持版本化写入")
+
+                safe_vals = self._prepare_write_vals(env_model, recs, vals)
+                if not safe_vals:
+                    return self._err(400, "vals 中无可写字段")
                 NativeOperationProxy(self.env).write(recs, safe_vals)
+
+                if versioned:
+                    data.update(self._write_record_projection(recs, return_fields, p, ctx))
+                    recs.env.flush_all()
+                    version = read_row_version(recs, project_scope_meta)
+                    if not version or version == if_match:
+                        raise RuntimeError("Versioned write did not produce a new row revision")
+                    data["record_version"] = version
         except (AccessError, AccessDenied, MissingError, UserError) as e:
             return self._mutation_exception_response(model, "write", e)
-        except Exception:
+        except Exception as e:
+            # Both an active writer and a row changed since the Odoo transaction
+            # snapshot make this baseline stale. The savepoint has rolled back.
+            if versioned and getattr(e, "pgcode", None) in {"55P03", "40001"}:
+                return self._record_version_conflict()
             _logger.exception("write failed on %s", model)
             return self._system_failure("write")
 
-        data = {"ids": recs.ids}
-        if len(recs) == 1 and "write_date" in env_model._fields:
-            data["record_version"] = self._format_write_date(recs.write_date)
         meta = {
             "op": "write",
             "model": model,
@@ -2628,6 +2645,28 @@ class ApiDataHandler(BaseIntentHandler):
             "record_scope": project_scope_meta,
         }
         return data, meta
+
+    def _record_version_conflict(self):
+        return self._err(
+            409,
+            "数据已被其他操作更新，请重新加载后再保存。",
+            reason_code=REASON_RECORD_VERSION_CONFLICT,
+        )
+
+    def _write_record_projection(self, recs, fields, params, context):
+        # Re-evaluate the same scope after writing, since the change can move
+        # the record outside the caller's readable scope.
+        if self._ensure_records_in_record_scope(recs, recs.ids, params, context):
+            return {"record_status": RECORD_UNAVAILABLE}
+        fields = self._filter_readable_fields(recs, list(dict.fromkeys(fields)))
+        try:
+            rows = recs.read(fields)
+        except (AccessError, AccessDenied, MissingError):
+            return {"record_status": RECORD_UNAVAILABLE}
+        rows = self._normalize_display_rows(recs, rows)
+        if not rows:
+            return {"record_status": RECORD_UNAVAILABLE}
+        return {"record_status": RECORD_AVAILABLE, "record": rows[0]}
 
     def _format_csv_value(self, value: Any) -> str:
         if value is None:

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "BACKEND-FORM-WRITE-CONTRACT-01-20261211",
+    "title": "Close the backend form write contract gaps",
+    "status": "verification_pending",
+    "formal_product_layer": "P0",
+    "layer_target": "Form write protocol and generated version policy",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Provide authoritative scoped write receipts and atomic version checks for existing forms. Reconcile the native favorite write with the supported backend contract.",
+    "why_here": "P0 owns write protocol, versioning, and contract execution.",
+    "why_not_elsewhere": [
+      "The change applies to existing native fields and models across industries."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/core/record_write_version.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/contract/frontend_mainline_contract_integration_v2.md",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "addons/smart_core/tests/test_api_data_mutation_failure_atomicity_orm.py"
+      ],
+      "product_behavior": "Existing record form saves and native favorite field edits."
+    },
+    "exclusions": [
+      "Persistent database writes",
+      "Deployment",
+      "Odoo native mechanism validation",
+      "Frontend source and the separate frontend convergence branch"
+    ],
+    "run": ".agent/runs/BACKEND-FORM-WRITE-CONTRACT-01-20261211/run.json"
+  }
+}

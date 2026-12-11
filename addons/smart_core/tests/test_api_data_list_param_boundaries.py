@@ -3,6 +3,7 @@ import importlib.util
 import sys
 import types
 import unittest
+from unittest.mock import MagicMock, Mock, patch
 from pathlib import Path
 
 
@@ -557,6 +558,95 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["error"]["code"], 400)
         self.assertEqual(result["error"]["message"], "ids 无效")
+
+    def test_versioned_write_returns_scoped_rows_and_new_version(self):
+        model = MagicMock(_auto=True, _log_access=True, _fields={"write_date": object()})
+        recs = model.browse.return_value.exists.return_value
+        recs.ids = [1]
+        recs.__len__.return_value = 1
+        recs.read.return_value = [{"id": 1, "line_ids": [17, 23], "total": 12}]
+        handler = self.module.ApiDataHandler(env={"x.model": model})
+        model.with_context.return_value = model
+        handler._check_mutation_policy = Mock(return_value=None)
+        handler._ensure_records_in_record_scope = Mock(return_value=None)
+        handler._apply_record_scope = Mock(return_value=([], {}))
+        handler._prepare_write_vals = Mock(return_value={"name": "A"})
+        handler._filter_readable_fields = Mock(return_value=["id", "line_ids", "total"])
+        handler._normalize_display_rows = Mock(side_effect=lambda model, rows: rows)
+        params = {
+            "ids": [1], "vals": {"name": "A"}, "if_match": "row:x.model:1:10",
+            "return_fields": ["line_ids", "total", "secret"],
+        }
+        invalid_requests = [
+            {key: value for key, value in params.items() if key != "if_match"},
+            {**params, "if_match": "2026-08-27 10:00:00"},
+            {**params, "return_fields": []},
+            {**params, "ids": [1, 2]},
+        ]
+        for invalid in invalid_requests:
+            with self.subTest(invalid=invalid):
+                result = handler._op_write("x.model", invalid, {}, False)
+                self.assertEqual(result["error"]["code"], 400)
+
+        recs.check_access_rule.reset_mock()
+        with (
+            patch.object(self.module, "read_row_version", side_effect=[
+                "row:x.model:1:10", "row:x.model:1:11",
+            ]) as versions,
+            patch.object(self.module, "NativeOperationProxy") as proxy,
+        ):
+            data, _meta = handler._op_write("x.model", params, {}, False)
+        self.assertEqual(data, {
+            "ids": [1], "record_version": "row:x.model:1:11", "record_status": "available",
+            "record": {"id": 1, "line_ids": [17, 23], "total": 12},
+        })
+        self.assertEqual(handler._ensure_records_in_record_scope.call_count, 5)
+        recs.read.assert_called_once_with(["id", "line_ids", "total"])
+        recs.check_access_rule.assert_called_once_with("write")
+        self.assertEqual(versions.call_args_list[0].kwargs, {"lock": True})
+        proxy.return_value.write.assert_called_once_with(recs, {"name": "A"})
+
+        for lock_result in [
+            {"return_value": "row:x.model:1:11"},
+            {"side_effect": type("ConcurrentWrite", (Exception,), {"pgcode": "40001"})()},
+        ]:
+            with (
+                patch.object(self.module, "read_row_version", **lock_result),
+                patch.object(self.module, "NativeOperationProxy") as proxy,
+            ):
+                result = handler._op_write("x.model", params, {}, False)
+            self.assertEqual(result["error"]["code"], 409)
+            proxy.return_value.write.assert_not_called()
+
+    def test_row_version_binds_scope_and_uses_a_lock_for_comparison(self):
+        record = Mock(_table="x_model", _name="x.model", id=1)
+        record.env.uid = 2
+        record.env.company.id = 3
+        record.env.companies.ids = [3, 5]
+        record.env.cr.fetchone.return_value = ("10", "2026-08-27 10:00:00")
+        scope = {"company_id": 3, "project_id": 4, "operation_strategy": "general"}
+
+        with patch("odoo.tools.SQL", create=True) as sql:
+            baseline = self.module.read_row_version(record, scope)
+            locked = self.module.read_row_version(record, scope, lock=True)
+            self.assertIn("FOR UPDATE NOWAIT", sql.call_args.args[0])
+            self.assertEqual(locked, baseline)
+            self.assertNotEqual(self.module.read_row_version(record, {**scope, "project_id": 9}), baseline)
+            record.env.uid = 8
+            self.assertNotEqual(self.module.read_row_version(record, scope), baseline)
+            record.env.uid = 2
+            record.env.cr.fetchone.return_value = ("11", "2026-08-27 10:00:00")
+            self.assertNotEqual(self.module.read_row_version(record, scope), baseline)
+
+    def test_record_projection_never_reads_a_record_that_left_scope(self):
+        handler = self.handler
+        handler._ensure_records_in_record_scope = Mock(return_value={"ok": False})
+        records = Mock(ids=[1])
+        self.assertEqual(
+            handler._write_record_projection(records, ["name"], {}, {}),
+            {"record_status": "unavailable"},
+        )
+        records.read.assert_not_called()
 
     def test_export_rejects_invalid_limit(self):
         result = self.handler._op_export_csv("x.model", {"limit": "bad"}, {}, False)
