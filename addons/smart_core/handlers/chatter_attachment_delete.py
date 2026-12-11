@@ -4,7 +4,11 @@ import logging
 from odoo.exceptions import AccessError, UserError
 
 from ..core.base_handler import BaseIntentHandler
-from ..core.file_transfer_policy import attachment_delete_parent_write_policy
+from ..core.file_transfer_policy import (
+    attachment_delete_parent_write_policy, attachment_parent_fields_writable,
+    attachment_parent_links, attachments_with_external_references,
+)
+from ..core.native_relation_context import SCOPE_KEYS
 from ..core.record_write_version import RETURN_FIELDS_PARAM, RECORD_AVAILABLE, TOKEN_PREFIX, read_row_version
 from ..core.request_params import parse_positive_int
 try:
@@ -22,6 +26,7 @@ except ImportError:  # pragma: no cover
 
 
 _logger = logging.getLogger(__name__)
+_ATTACHMENT_SCOPE_KEYS = (SCOPE_KEYS - {"context", "uid", "su", "force_company"}) | {"lang", "tz"}
 
 
 class ChatterAttachmentDeleteHandler(BaseIntentHandler):
@@ -80,9 +85,10 @@ class ChatterAttachmentDeleteHandler(BaseIntentHandler):
                 return self._err(400, "return_fields 必须是非空的字段名称列表")
             api_data = ApiDataHandler(self.env, context=context)
             context = api_data._request_context({**params, "op": "write"})
-            Model = Model.with_context(context)
         elif if_match is not None or return_fields is not None:
             return self._err(400, "当前附件删除不支持版本化父记录回执。")
+        context = {key: value for key, value in context.items() if key in _ATTACHMENT_SCOPE_KEYS}
+        Model = Model.with_context(context)
 
         try:
             Model.check_access_rights("write")
@@ -120,15 +126,16 @@ class ChatterAttachmentDeleteHandler(BaseIntentHandler):
             with record.env.cr.savepoint():
                 if versioned and read_row_version(record, scope_meta, lock=True) != if_match:
                     return api_data._record_version_conflict()
-                field = policy.get("field")
-                linked = False
-                if field:
-                    record.check_field_access_rights("read", [field])
-                    linked = deleted_id in record[field].ids
+                record.env.cr.execute("SELECT id FROM ir_attachment WHERE id = %s FOR UPDATE NOWAIT", [deleted_id])
+                linked = attachment_parent_links(record, {deleted_id}).get(deleted_id, [])
+                if not attachment_parent_fields_writable(record, linked):
+                    return self._err(403, "当前父记录不允许移除关联附件")
+                if attachments_with_external_references(record, {deleted_id}):
+                    return self._err(409, "附件仍有其他用途，当前操作无法删除。", "ATTACHMENT_IN_USE")
                 if linked:
                     from ..core.native_operation_proxy import NativeOperationProxy
 
-                    NativeOperationProxy(self.env).write(record, {field: [(3, deleted_id)]})
+                    NativeOperationProxy(self.env).write(record, {field: [(3, deleted_id)] for field in linked})
                     parent_receipt["effect"] = policy["effect"]
                 attachment.unlink()
                 if versioned and linked:
@@ -150,15 +157,20 @@ class ChatterAttachmentDeleteHandler(BaseIntentHandler):
         except UserError as exc:
             return self._err(400, str(exc) or "业务规则不允许")
         except Exception as exc:
-            if versioned and getattr(exc, "pgcode", None) in {"55P03", "40001"}:
-                return api_data._record_version_conflict()
+            if getattr(exc, "pgcode", None) in {"55P03", "40001"}:
+                if versioned:
+                    return api_data._record_version_conflict()
+                return self._err(409, "附件正在变化，请重新加载。", "ATTACHMENT_CHANGED")
             _logger.exception("Attachment delete failed for %s", model)
             return self._err(500, "删除附件失败")
 
-    def _err(self, code: int, message: str):
+    def _err(self, code: int, message: str, reason_code: str | None = None):
+        error = {"code": code, "message": message}
+        if reason_code:
+            error["reason_code"] = reason_code
         return {
             "ok": False,
-            "error": {"code": code, "message": message},
+            "error": error,
             "code": code,
             "meta": {"source_authority": self.source_authority_contract()},
         }

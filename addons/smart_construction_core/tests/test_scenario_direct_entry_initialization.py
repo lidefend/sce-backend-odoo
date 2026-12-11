@@ -2,7 +2,9 @@ import json
 import runpy
 import ast
 from copy import deepcopy
+from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
 from xml.etree import ElementTree
 
 from odoo.exceptions import UserError, ValidationError
@@ -539,6 +541,7 @@ class TestScenarioDirectInitialization(TransactionCase):
 
     def _assert_authorized_related_field_projections(self):
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.handlers.chatter_attachment_delete import ChatterAttachmentDeleteHandler
 
         project = self.env['project.project'].create({'name': 'Related field projection project'})
         bid = self.env['tender.bid'].with_context(tracking_disable=True).create({
@@ -564,6 +567,33 @@ class TestScenarioDirectInitialization(TransactionCase):
             self.assertEqual(row['__display_values'], expected)
             [tech] = rows(model=bid._name, fields=['tech_attachment_ids'], **selector)
             self.assertEqual(tech['__display_values'], {'tech_attachment_ids': expected['tech_attachment_ids']})
+
+        technical, business = attachments
+        bid.write({'award_source_attachment_id': business.id})
+        [before] = rows(model=bid._name, fields=['_sc_record_version'], op='read', ids=[bid.id])
+        params = {
+            'model': bid._name, 'res_id': bid.id, 'return_fields': list(names),
+            'if_match': before['_sc_record_version'],
+        }
+        rejected = ChatterAttachmentDeleteHandler(self.env).run(payload={'params': {
+            **params, 'attachment_id': business.id,
+        }})
+        self.assertEqual(rejected['error']['reason_code'], 'ATTACHMENT_IN_USE')
+        self.assertEqual(bid.award_source_attachment_id, business)
+        # A second request has a separate transaction clock in Odoo.
+        # This isolated selector retains one TransactionCase transaction.
+        next_request_time = self.env.cr.now() + timedelta(seconds=1)
+        with patch.object(self.env.cr, 'now', return_value=next_request_time):
+            deleted = ChatterAttachmentDeleteHandler(self.env).run(payload={'params': {
+                **params, 'attachment_id': technical.id,
+            }})
+        self.assertIsInstance(deleted, tuple, deleted)
+        receipt = deleted[0]['parent_record']
+        self.assertEqual(receipt['effect'], 'versioned_parent_link')
+        self.assertEqual(receipt['record']['tech_attachment_ids'], [])
+        self.assertEqual(receipt['record']['biz_attachment_ids'], [business.id])
+        self.assertNotEqual(receipt['record_version'], params['if_match'])
+        self.assertFalse(technical.exists())
 
         message = self.env['mail.message'].create({
             'model': bid._name, 'res_id': bid.id, 'message_type': 'notification', 'body': 'Reference projection fact',
@@ -676,11 +706,31 @@ class TestScenarioDirectInitialization(TransactionCase):
         delete_policy = contract['data']['actionContract']['surfacePolicies']['attachment_delete_parent_write']
         self.assertEqual(delete_policy, {
             'intent': ChatterAttachmentDeleteHandler.INTENT_TYPE, 'effect': 'versioned_parent_link',
-            'field': 'attachment_ids', 'receipt_field': 'parent_record', 'version_policy': 'recordVersionPolicy',
+            'relation_scope': 'native_parent_attachment_relations', 'receipt_field': 'parent_record',
+            'reference_conflict_reason_code': 'ATTACHMENT_IN_USE',
+            'version_check': {key: version_policy[key] for key in (
+                'token_field', 'request_param', 'scope', 'conflict_reason_code', 'receipt',
+            )},
         })
+        readonly = UiContractV2Handler(self.env).handle({
+            'op': 'model', 'model': payment._name, 'action_id': action.id, 'menu_id': menu.id,
+            'scene_key': 'entry.smart_construction_core.menu_sc_user_payment_apply',
+            'view_type': 'form', 'record_id': payment.id, 'render_profile': 'readonly',
+            'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        if hasattr(readonly, 'to_legacy_dict'):
+            readonly = readonly.to_legacy_dict()
+        self.assertTrue(readonly.get('ok', True), readonly.get('error'))
+        self.assertNotIn('recordVersionPolicy', readonly['data']['runtimeContract'])
+        self.assertEqual(
+            readonly['data']['actionContract']['surfacePolicies']['attachment_delete_parent_write'], delete_policy,
+        )
         attachment_id = result['data']['id']
         attachment_model = self.env['ir.attachment']
-        token_param = version_policy['request_param']
+        delete_version = delete_policy['version_check']
+        token_param = delete_version['request_param']
         # Distinct requests commit in separate transactions. This selector uses
         # one TransactionCase, so give the delete a genuinely older baseline.
         payment.flush_recordset(['write_date'])
@@ -692,7 +742,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         delete_baseline = read_version()
         params = {
             'model': payment._name, 'res_id': payment.id, 'attachment_id': attachment_id,
-            version_policy['receipt']['fields_param']: [delete_policy['field']],
+            delete_version['receipt']['fields_param']: [policy['field']],
             token_param: receipt['record_version'],
         }
 
@@ -723,6 +773,29 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(standalone_receipt[0]['parent_record'], {'effect': 'attachment_only'})
         self.assertEqual(read_version(), parent['record_version'])
         self.assertFalse(standalone.exists())
+
+        from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
+
+        locked = attachment_model.create({
+            'name': 'Submitted payment attachment', 'res_model': payment._name, 'res_id': payment.id,
+        })
+        payment.write({'attachment_ids': [(4, locked.id)]})
+        # This isolated fixture establishes the already-submitted record fact
+        # without exercising the unrelated payment approval workflow.
+        payment.flush_recordset(['state'])
+        self.env.cr.execute("UPDATE payment_request SET state = 'submit' WHERE id = %s", (payment.id,))
+        payment.invalidate_recordset(['state'], flush=False)
+        timeline = ChatterTimelineHandler(self.env).run(payload={'params': {
+            'model': payment._name, 'res_id': payment.id, 'scope': 'attachments', 'limit': 40,
+        }})
+        self.assertIsInstance(timeline, tuple, timeline)
+        [item] = [row for row in timeline[0]['items'] if row['id'] == locked.id]
+        self.assertFalse(item['attachment']['can_delete'])
+        denial = delete(attachment_id=locked.id, context={'allow_payment_business_fact_write': True},
+                        **{token_param: read_version()})
+        self.assertEqual(denial['error']['code'], 403)
+        self.assertEqual(payment.attachment_ids, locked)
+
 
     def _assert_attachment_timeline_paging(self, payment, uploaded_id, contract):
         from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler

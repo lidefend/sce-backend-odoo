@@ -81,5 +81,89 @@ def attachment_upload_parent_write_policy(model) -> dict[str, Any]:
     return _attachment_parent_write_policy(model, "file.upload")
 
 
+def attachment_parent_relation_fields(model):
+    return {
+        name: field for name, field in model._fields.items()
+        if field.type == "many2many" and field.comodel_name == "ir.attachment" and field.store
+    }
+
+
 def attachment_delete_parent_write_policy(model) -> dict[str, Any]:
-    return _attachment_parent_write_policy(model, "chatter.attachment.delete")
+    from .record_write_version import record_version_policy
+
+    policy = {
+        "intent": "chatter.attachment.delete", "effect": "attachment_only", "receipt_field": "parent_record",
+        "reference_conflict_reason_code": "ATTACHMENT_IN_USE",
+    }
+    if attachment_parent_relation_fields(model):
+        policy.update(effect="parent_link", relation_scope="native_parent_attachment_relations")
+        if supports_record_version(model):
+            version = record_version_policy()
+            policy.update(effect="versioned_parent_link", version_check={
+                "token_field": version["token_field"], "request_param": version["request_param"],
+                "scope": version["scope"], "conflict_reason_code": version["conflict_reason_code"],
+                "receipt": version["receipt"],
+            })
+    return policy
+
+
+def attachment_parent_links(record, attachment_ids):
+    """Identify stored parent links without publishing unreadable field names."""
+    linked = {}
+    if attachment_ids:
+        parent = record.sudo()
+        for field in attachment_parent_relation_fields(record):
+            for attachment_id in set(parent[field].ids).intersection(attachment_ids):
+                linked.setdefault(attachment_id, []).append(field)
+    return linked
+
+
+def attachment_parent_fields_writable(record, field_names):
+    record.check_access_rights("write")
+    record.check_access_rule("write")
+    if not field_names:
+        return True
+    record.check_field_access_rights("read", field_names)
+    record.check_field_access_rights("write", field_names)
+    allows_write = getattr(record, "_sc_attachment_parent_write_allowed", None)
+    return allows_write(field_names) is True if callable(allows_write) else True
+
+
+def attachments_with_external_references(record, attachment_ids):
+    """Find native references the current parent deletion cannot remove."""
+    from odoo.tools import SQL
+
+    if not attachment_ids:
+        return set()
+    cr = record.env.cr
+    cr.execute("""
+        SELECT namespace.nspname, source.relname, field.attname, namespace.nspname = current_schema()
+          FROM pg_constraint AS key
+          JOIN pg_class AS source ON source.oid = key.conrelid
+          JOIN pg_namespace AS namespace ON namespace.oid = source.relnamespace
+          JOIN pg_attribute AS field ON field.attrelid = source.oid AND field.attnum = key.conkey[1]
+         WHERE key.contype = 'f' AND key.confrelid = to_regclass('ir_attachment')
+           AND cardinality(key.conkey) = 1
+    """)
+    refs = cr.fetchall()
+    permitted = {(field.relation, field.column2): field.column1
+                 for field in attachment_parent_relation_fields(record).values()}
+    messages = record.env["mail.message"]
+    message_links = messages._fields["attachment_ids"]
+    parts = []
+    for schema, table, name, local in refs:
+        column = SQL.identifier(name)
+        outside = SQL("")
+        owner = permitted.get((table, name)) if local else None
+        if owner:
+            outside = SQL("AND %s IS DISTINCT FROM %s", SQL.identifier(owner), record.id)
+        elif local and (table, name) == (message_links.relation, message_links.column2):
+            outside = SQL("AND %s NOT IN (SELECT id FROM %s WHERE model = %s AND res_id = %s)",
+                          SQL.identifier(message_links.column1), SQL.identifier(messages._table),
+                          record._name, record.id)
+        parts.append(SQL("SELECT %s FROM %s WHERE %s = ANY(%s) %s", column,
+                         SQL.identifier(schema, table), column, list(attachment_ids), outside))
+    if not parts:
+        return set()
+    cr.execute(SQL(" UNION ALL ").join(parts))
+    return {value for value, in cr.fetchall()}

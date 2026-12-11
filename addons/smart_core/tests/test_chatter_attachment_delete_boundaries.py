@@ -75,11 +75,15 @@ class TestChatterAttachmentDeleteBoundaries(unittest.TestCase):
         Model = MagicMock()
         Model._auto = True
         Model._log_access = True
-        Model._fields = {"attachment_ids": Mock(type="many2many", comodel_name="ir.attachment"), "write_date": Mock()}
+        Model._fields = {"attachment_ids": Mock(type="many2many", comodel_name="ir.attachment", store=True), "write_date": Mock()}
         Model.with_context.return_value = Model
         record = Model.browse.return_value.exists.return_value
         record.id = 7
         record.__getitem__.return_value.ids = [8]
+        record.sudo.return_value = record
+        record._fields = Model._fields
+        record._sc_attachment_parent_write_allowed = None
+        module.attachments_with_external_references = Mock(return_value=set())
         attachment = record.env["ir.attachment"].search.return_value
         attachment.id = 8
         attachment.create_uid.id = 6
@@ -137,6 +141,30 @@ class TestChatterAttachmentDeleteBoundaries(unittest.TestCase):
         self.assertEqual(result["parent_record"]["record_version"], "row:next")
         self.assertEqual(result["parent_record"]["record"], {"attachment_ids": []})
         api._write_record_projection.assert_called_once()
+
+    def test_role_attachment_cannot_delete_protected_evidence(self):
+        module, handler, record, attachment, events, _ = self._linked_case()
+        role = record._fields.pop("attachment_ids")
+        record._fields.update(tech_attachment_ids=role, biz_attachment_ids=role)
+        module.attachments_with_external_references.return_value = {8}
+        with patch.object(module, "read_row_version", return_value="row:current") as revision:
+            response = handler.handle()
+        self.assertEqual(response["error"]["reason_code"], "ATTACHMENT_IN_USE")
+        revision.assert_called_once()
+        attachment.unlink.assert_not_called()
+        self.assertEqual(events, ["begin", "commit"])
+
+    def test_multiple_role_links_require_permission_for_every_parent_field(self):
+        module, handler, record, attachment, events, _ = self._linked_case()
+        role = record._fields.pop("attachment_ids")
+        record._fields.update(tech_attachment_ids=role, biz_attachment_ids=role)
+        record.check_field_access_rights.side_effect = module.AccessError("hidden role")
+        with patch.object(module, "read_row_version", return_value="row:current"):
+            response = handler.handle()
+        self.assertEqual(response["code"], 403)
+        record.check_field_access_rights.assert_called_once_with("read", ["tech_attachment_ids", "biz_attachment_ids"])
+        attachment.unlink.assert_not_called()
+        self.assertEqual(events, ["begin", "rollback"])
 
     def test_stale_delete_does_not_write_and_receipt_failure_rolls_back(self):
         module, handler, _, attachment, events, api = self._linked_case()

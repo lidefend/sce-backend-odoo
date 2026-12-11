@@ -20,7 +20,10 @@
     "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
-    "addons/smart_core/handlers/ui_contract_v2_projection.py"
+    "addons/smart_core/handlers/ui_contract_v2_projection.py",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "addons/smart_core/handlers/chatter_timeline.py",
+    "addons/smart_core/tests/test_chatter_timeline_boundaries.py"
   ],
   "environment": {
     "kind": "offline",
@@ -70,7 +73,10 @@
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "scripts/dev/local_test_runner.py",
-        "addons/smart_core/handlers/ui_contract_v2_projection.py"
+        "addons/smart_core/handlers/ui_contract_v2_projection.py",
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_core/tests/test_chatter_timeline_boundaries.py"
       ],
       "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
       "evidence_obligations": [
