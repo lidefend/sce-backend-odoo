@@ -77,6 +77,7 @@ function verifyListControlQuery(runtime) {
     search: 'old',
     list_offset: '40',
     group_offset: '2',
+    list_limit: '50',
     group_by: 'project_id',
     saved_filter: 'mine',
   };
@@ -84,6 +85,7 @@ function verifyListControlQuery(runtime) {
   assert.deepEqual({ ...searchQuery }, {
     search: 'new',
     order: 'name asc',
+    list_limit: '50',
     group_by: 'project_id',
     saved_filter: 'mine',
   }, 'a search resets pagination without dropping the current sort, group and saved filter');
@@ -128,15 +130,12 @@ function verifyGroupedListControls(runtime) {
 
   const key = { value: 'old-group' };
   const domain = { value: [['name', '=', 'Old']] };
-  const limit = { value: 20 };
   let commit;
   const patches = [];
   const displayPatches = [];
   const controls = useActionViewGroupRuntime({
     activeGroupSummaryKey: key,
     activeGroupSummaryDomain: domain,
-    contractLimit: { value: 20 },
-    listLimitOverride: limit,
     groupWindowPrevOffset: { value: null },
     groupWindowNextOffset: { value: 8 },
     listProfile: { value: { grouping: { sample_limits: [3, 6], default_sample_limit: 3 } } },
@@ -148,11 +147,9 @@ function verifyGroupedListControls(runtime) {
   });
   controls.handleOpenGroupedRows({ key: 'new-group', label: 'New', count: 50, domain: [['name', '=', 'New']] });
   assert.equal(key.value, 'old-group', 'group drilldown only replaces the domain after commitment');
-  assert.equal(limit.value, 20);
   commit();
   assert.equal(key.value, 'new-group');
   assert.deepEqual(domain.value, [['name', '=', 'New']]);
-  assert.equal(limit.value, 50);
   controls.handleGroupWindowNext();
   controls.handleGroupSampleLimitChange(6);
   controls.handleGroupSortChange('asc');

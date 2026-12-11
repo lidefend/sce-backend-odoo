@@ -9,6 +9,7 @@ const RUNTIME_QUERY_KEYS = [
   'saved_filter',
   'saved_filter_cleared',
   'list_offset',
+  'list_limit',
   'group_by',
   'group_by_cleared',
   'group_value',

@@ -34,8 +34,9 @@ def validate(
         '<ScButton',
         '<ScPagination',
         ':total-content="false"',
-        '@update:current=',
-        '@update:page-size=',
+        '@change="handlePaginationChange"',
+        "if (pageSize !== props.listLimit) emit('page-limit-select', pageSize);",
+        "else if (current !== props.currentPage) emit('page-select', current);",
         "mode === 'grouped'",
         "mode === 'paged'",
     )
@@ -46,8 +47,8 @@ def validate(
         '<CollectionPaginationFooter',
         'resolveCollectionPaginationMode({',
         'resolveCollectionPageOffset({',
-        'resolveCollectionPageJump({',
-        'resolveCollectionPageLimit(raw, listLimit.value, declaredPageSizeRange.value)',
+        'requireDeclaredNumber(props.listLimit,',
+        'props.onPageLimitChange?.(value)',
     )
     for marker in list_required:
         if marker not in list_page:

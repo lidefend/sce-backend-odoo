@@ -18,8 +18,6 @@ type SyncRouteFn = (patch: Record<string, unknown>) => void;
 export function useActionViewGroupRuntime(options: {
   activeGroupSummaryKey: Ref<string>;
   activeGroupSummaryDomain: Ref<unknown[]>;
-  listLimitOverride: Ref<number>;
-  contractLimit: Ref<number>;
   groupWindowPrevOffset: Ref<number | null>;
   groupWindowNextOffset: Ref<number | null>;
   listProfile: Ref<SceneListProfile | null>;
@@ -46,12 +44,9 @@ export function useActionViewGroupRuntime(options: {
 
   const handleOpenGroupedRows = (group: { key: string; label: string; count: number; domain?: unknown[] }) => {
     const nextState = buildGroupSummaryPickState(group);
-    const drilldownLimit = Math.min(200, Math.max(20, Math.trunc(Number(group.count || 0))));
     options.applyRoutePatchAndReload(buildOpenGroupedRowsPatch(group.label), () => {
       options.activeGroupSummaryKey.value = nextState.activeGroupSummaryKey;
       options.activeGroupSummaryDomain.value = nextState.activeGroupSummaryDomain;
-      options.listLimitOverride.value = drilldownLimit;
-      options.contractLimit.value = drilldownLimit;
     });
   };
 

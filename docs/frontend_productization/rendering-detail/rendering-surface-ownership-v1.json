@@ -106,7 +106,6 @@
         "frontend/apps/web/src/components/product-page-header/ProductPageHeader.vue",
         "frontend/apps/web/src/components/product-shell/ProductIdentity.vue",
         "frontend/apps/web/src/components/role-home/WorkspaceHome.vue",
-        "frontend/apps/web/src/components/scene/SceneBlocksRenderer.vue",
         "frontend/apps/web/src/views/AccessDeniedView.vue",
         "frontend/apps/web/src/views/AccountActivationView.vue",
         "frontend/apps/web/src/views/ApiKeyManagementView.vue",

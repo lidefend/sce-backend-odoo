@@ -29,6 +29,7 @@ export const CONTRACT_NAV_QUERY_KEYS = [
   'group_wik',
   'view_mode',
   'list_offset',
+  'list_limit',
   'ctx_source',
   'entry_context',
   'group_by_cleared',

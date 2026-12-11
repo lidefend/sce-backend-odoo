@@ -228,7 +228,6 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/components/product-page-header/ProductPageHeader.vue": {"header": {"attrs": {"data-semantic-component": "ProductPageHeader"}}},
         "frontend/apps/web/src/components/product-shell/ProductIdentity.vue": {"div": {"attrs": {"data-semantic-component": "ProductIdentity"}}},
         "frontend/apps/web/src/components/role-home/WorkspaceHome.vue": {"productworkspacesurface": {"import": "ProductWorkspaceSurface", "import_path": "../product-page-patterns/ProductWorkspaceSurface.vue", "attrs": {"data-semantic-component": "WorkspaceHome", ":aria-busy": "loading || undefined", ":data-state": "loading ? 'loading' : error ? 'error' : 'ready'"}}, "scinlinestate": {"states": {"loading", "empty", "error"}, "minimum": 3}},
-        "frontend/apps/web/src/components/scene/SceneBlocksRenderer.vue": {"section": {"attrs": {"data-semantic-component": "SceneBlocksRenderer"}}},
         "frontend/apps/web/src/views/AccessDeniedView.vue": {"scpage": {"attrs": {"data-semantic-component": "AccessDeniedView", "data-state": "error"}}},
         "frontend/apps/web/src/views/AccountActivationView.vue": {"main": {"attrs": {"data-semantic-component": "AccountActivationView"}}},
         "frontend/apps/web/src/views/ApiKeyManagementView.vue": {"scpage": {"attrs": {"data-semantic-component": "ApiKeyManagementView", ":aria-busy": "loading || undefined"}}},

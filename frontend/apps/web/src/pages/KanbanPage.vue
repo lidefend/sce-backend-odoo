@@ -74,22 +74,11 @@
         :mode="showPagination ? 'paged' : 'count'"
         :record-count-text="paginationTotalText"
         :loading="loading"
-        :can-previous="canPagePrev"
-        :can-next="canPageNext"
-        :page-text="`第 ${currentPage} / ${totalPages} 页`"
-        :page-jump-value="pageJumpInput"
-        page-limit-value=""
         :list-limit="listLimit"
-        :total-pages="totalPages"
         :current-page="currentPage"
         :total-records="listTotal ?? records.length"
-        :page-limit-options="[]"
         :show-page-size="false"
         :labels="paginationLabels"
-        @previous="pagePrev"
-        @next="pageNext"
-        @page-jump-input="pageJumpInput = $event"
-        @page-jump="jumpPage"
         @page-select="selectPage"
       />
     </template>
@@ -97,7 +86,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
+import { requireDeclaredNumber } from '../app/contract/contractGap';
+import { resolveCollectionPageOffset } from '../app/presentation/collectionPaginationPresentation';
 import StatusPanel from '../components/StatusPanel.vue';
 import PageHeader from '../components/page/PageHeader.vue';
 import ProductLoadingSkeleton from '../components/product-list/ProductLoadingSkeleton.vue';
@@ -205,17 +196,11 @@ const secondaryMetaFields = computed(() => {
     .slice(0, 3);
 });
 
-const paginationLabels = {
-  region: '卡片分页', previous: '上一页', next: '下一页', groupPrevious: '上一组', groupNext: '下一组',
-  pageInput: '输入页码', jump: '跳转', pageSize: '每页', pageSizeInput: '输入每页条数', pageSizeSelect: '选择每页条数',
-};
-const pageJumpInput = ref('');
-const observedListLimit = ref(0);
-const listLimit = computed(() => {
-  if (observedListLimit.value > 0) return observedListLimit.value;
-  const limit = Number(props.listLimit || 40);
-  return Number.isFinite(limit) && limit > 0 ? Math.trunc(limit) : 40;
-});
+const paginationLabels = { region: '卡片分页' };
+const listLimit = computed(() => requireDeclaredNumber(props.listLimit, {
+  missing: 'search.defaults.limit',
+  requiredDeclarationLayer: 'P0:smart_core:app_search_config.get_search_contract',
+}));
 const listTotal = computed(() => {
   if (props.listTotalCount === null || typeof props.listTotalCount === 'undefined') return null;
   const raw = Number(props.listTotalCount);
@@ -233,11 +218,6 @@ const totalPages = computed(() => {
 });
 const currentPage = computed(() => Math.min(totalPages.value, Math.floor(listOffset.value / listLimit.value) + 1));
 const showPagination = computed(() => listTotal.value !== null && props.status !== 'empty');
-const canPagePrev = computed(() => listOffset.value > 0);
-const canPageNext = computed(() => {
-  const total = listTotal.value || 0;
-  return listOffset.value + listLimit.value < total;
-});
 const paginationTotalText = computed(() => `共 ${listTotal.value ?? props.records.length} 条`);
 function semanticCell(field: string, value: unknown, row: Record<string, unknown> = {}) {
   const presentation = presentCollectionKanbanCell({
@@ -290,57 +270,13 @@ function handleCard(row: Record<string, unknown>) {
   props.onCardClick(row);
 }
 
-function emitPageOffset(offset: number) {
-  if (!props.onPageChange) return;
-  const total = listTotal.value || 0;
-  const maxOffset = total > 0 ? Math.floor((total - 1) / listLimit.value) * listLimit.value : 0;
-  const normalized = Math.min(Math.max(Math.trunc(offset || 0), 0), maxOffset);
-  props.onPageChange(normalized);
-}
-
-function pagePrev() {
-  emitPageOffset(listOffset.value - listLimit.value);
-}
-
-function pageNext() {
-  emitPageOffset(listOffset.value + listLimit.value);
-}
-
-function jumpPage() {
-  const page = Number(pageJumpInput.value || currentPage.value);
-  if (!Number.isFinite(page)) return;
-  const normalizedPage = Math.min(Math.max(Math.trunc(page), 1), totalPages.value);
-  pageJumpInput.value = String(normalizedPage);
-  emitPageOffset((normalizedPage - 1) * listLimit.value);
-}
 function selectPage(page: number) {
-  const normalizedPage = Math.min(Math.max(Math.trunc(page), 1), totalPages.value);
-  emitPageOffset((normalizedPage - 1) * listLimit.value);
+  props.onPageChange?.(resolveCollectionPageOffset({
+    requestedOffset: (page - 1) * listLimit.value,
+    total: listTotal.value,
+    limit: listLimit.value,
+  }));
 }
-
-watch(
-  currentPage,
-  (page) => {
-    pageJumpInput.value = String(page);
-  },
-  { immediate: true },
-);
-
-watch(
-  [() => props.records.length, listTotal],
-  ([length, totalRaw]) => {
-    const total = totalRaw || 0;
-    if (length <= 0 || total <= 0) return;
-    if (length > observedListLimit.value) {
-      observedListLimit.value = length;
-      return;
-    }
-    if (listOffset.value === 0) {
-      observedListLimit.value = length;
-    }
-  },
-  { immediate: true },
-);
 
 </script>
 

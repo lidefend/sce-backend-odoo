@@ -53,11 +53,6 @@ export function useCollectionViewContextRuntime(options: {
     persistRoute({ viewMode: mode, listOffset: options.listOffset.value });
   }
 
-  function persistOffset(offset: number): void {
-    options.listOffset.value = Math.max(0, Math.trunc(Number(offset || 0)));
-    persistRoute({ listOffset: options.listOffset.value });
-  }
-
   function handleRowClick(row: Dict): void {
     if (typeof window !== 'undefined') {
       const anchorId = resolveCollectionAnchorId(row);
@@ -94,5 +89,5 @@ export function useCollectionViewContextRuntime(options: {
     });
   }
 
-  return { handleRowClick, persistMode, persistOffset, restoreScroll };
+  return { handleRowClick, persistMode, restoreScroll };
 }

@@ -14,7 +14,7 @@
     "task/workspace authority",
     "P3 low-code designer styling"
   ],
-  "inputDigest": "d3fe661d692bcdb91193a785c5df636126aeac91e736953bb9904889a4a81105",
+  "inputDigest": "55bdea5202cc70c006eb0810c095bf3c4f55baba2f57fe5fb349b8da1ac6c23b",
   "internalVendorSelectorGaps": [],
   "productAppearanceVariants": [
     {
@@ -346,7 +346,6 @@
         "frontend/apps/web/src/components/design-system/ScCard.vue",
         "frontend/apps/web/src/components/page/blocks/BlockMetricRow.vue",
         "frontend/apps/web/src/pages/ListPage.vue",
-        "frontend/apps/web/src/views/ActionView.vue",
         "frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue",
         "frontend/apps/web/src/views/ReleaseOperatorView.vue",
         "frontend/apps/web/src/views/SceneHealthView.vue",
@@ -402,7 +401,6 @@
         "frontend/apps/web/src/components/product-list/ListSurfaceHeader.vue",
         "frontend/apps/web/src/components/product-shell/ProductIdentity.vue",
         "frontend/apps/web/src/components/product-shell/ProductShellSidebarFooter.vue",
-        "frontend/apps/web/src/components/scene/SceneBlocksRenderer.vue",
         "frontend/apps/web/src/layouts/AppShell.vue",
         "frontend/apps/web/src/views/LoginView.vue",
         "frontend/apps/web/src/views/MenuView.vue",
@@ -549,8 +547,7 @@
     {
       "appearance": "status-chip",
       "consumers": [
-        "frontend/apps/web/src/components/design-system/ScButton.vue",
-        "frontend/apps/web/src/components/scene/SceneBlocksRenderer.vue"
+        "frontend/apps/web/src/components/design-system/ScButton.vue"
       ],
       "selectors": [
         ".sc-btn[data-appearance='status-chip']"
@@ -603,7 +600,6 @@
         "frontend/apps/web/src/components/design-system/ScButton.vue",
         "frontend/apps/web/src/components/product-list/CollectionFilterChip.vue",
         "frontend/apps/web/src/components/product-list/CollectionGroupHeader.vue",
-        "frontend/apps/web/src/components/scene/SceneBlocksRenderer.vue",
         "frontend/apps/web/src/views/ActionView.vue"
       ],
       "selectors": [
@@ -703,7 +699,7 @@
   "schemaVersion": "frontend.official-design-alignment.inventory.v1",
   "scope": "formal P0/P1 frontend TDesign driver and product adapter styling",
   "summary": {
-    "formalStyleSourceCount": 235,
+    "formalStyleSourceCount": 234,
     "internalVendorSelectorGapCount": 0,
     "officialPublicTokenCount": 240,
     "orphanedProductAppearanceVariantCount": 0,

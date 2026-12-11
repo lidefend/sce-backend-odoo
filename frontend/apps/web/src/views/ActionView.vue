@@ -304,7 +304,7 @@
       :page-mode="vm.page.pageMode"
       :list-total-count="listTotalCount"
       :list-offset="listOffset"
-      :list-limit="contractLimit"
+      :list-limit="effectiveListLimit"
       :on-reload="reload"
       :on-card-click="handleCollectionRowClick"
       :on-page-change="handleListPageChange"
@@ -336,7 +336,7 @@
       :records="records"
       :list-total-count="listTotalCount"
       :list-offset="listOffset"
-      :list-limit="contractLimit"
+      :list-limit="effectiveListLimit"
       :list-aggregates="listAggregates"
       :column-labels="contractColumnLabels"
       :column-options="listColumnOptions"
@@ -397,7 +397,6 @@
       :on-page-change="handleListPageChange"
       :on-page-limit-change="handleListPageLimitChange"
       :page-size-options="listPageSizeOptions"
-      :page-size-range="listPageSizeRange"
       :on-create="openCreateRecord"
       @column-visibility-change="handleListColumnVisibilityChange"
       @column-order-change="handleListColumnOrderChange"
@@ -754,7 +753,7 @@ import {
   uniqueFields,
 } from '../app/runtime/actionViewRequestRuntime';
 import { resolvePreferredActionViewMode, resolveRouteSelectionState } from '../app/runtime/actionViewContractLoadRuntime';
-import { resolveActionViewPageSizeOptions, resolveActionViewPageSizeRange } from '../app/runtime/actionViewListPageSizeRuntime';
+import { resolveActionViewPageSizeOptions, resolveActionViewSelectedPageSize } from '../app/runtime/actionViewListPageSizeRuntime';
 import { resolveActionViewSurfaceDisplayState } from '../app/runtime/actionViewSurfaceGateRuntime';
 import {
   resolveActionViewResolvedModel,
@@ -1012,7 +1011,6 @@ const analysisSurfaceModel = computed(() => resolveAnalysisSurfaceModel(
 ));
 const listTotalCount = ref<number | null>(null);
 const listOffset = ref(readActivityListOffset(route.query.list_offset));
-const listLimitOverride = ref(0);
 const listAggregates = ref<Record<string, Record<string, unknown>>>({});
 const searchTerm = ref('');
 const toolbarSearchDraft = ref('');
@@ -1850,7 +1848,7 @@ const {
   routerPush: (target) => router.push(target as never),
 });
 const { handleRowClick: handleCollectionRowClick, persistMode: persistCollectionMode,
-  persistOffset: persistCollectionOffset, restoreScroll: restoreCollectionScroll } = useCollectionViewContextRuntime({
+  restoreScroll: restoreCollectionScroll } = useCollectionViewContextRuntime({
   actionId, menuId, listOffset, currentPath: () => route.path,
   currentQuery: () => route.query as Record<string, unknown>,
   replaceRoute: (target) => { void router.replace(target as never); }, openRow: handleRowClick,
@@ -1964,8 +1962,6 @@ const {
 } = useActionViewGroupRuntime({
   activeGroupSummaryKey,
   activeGroupSummaryDomain,
-  listLimitOverride,
-  contractLimit,
   groupWindowPrevOffset,
   groupWindowNextOffset,
   listProfile,
@@ -2596,7 +2592,7 @@ const {
       listOffset: listOffset.value,
       groupWindowOffset: groupWindowOffset.value,
       groupSampleLimit: groupSampleLimit.value,
-      contractLimit: listLimitOverride.value > 0 ? listLimitOverride.value : contractLimit.value,
+      contractLimit: effectiveListLimit.value,
       groupPageOffsets: groupPageOffsets.value,
     }),
     applyLoadRequestBlocked,
@@ -2831,22 +2827,20 @@ watch(
 );
 
 function handleListPageChange(offset: number): void {
-  persistCollectionOffset(offset);
-  clearSelection();
+  const nextOffset = readActivityListOffset(offset);
+  if (nextOffset === listOffset.value) return;
+  void applyRoutePatchAndReload({ list_offset: nextOffset || undefined });
 }
 
 const listPageSizeOptions = computed(() => resolveActionViewPageSizeOptions(actionContract.value));
-const listPageSizeRange = computed(() => resolveActionViewPageSizeRange(actionContract.value));
+const effectiveListLimit = computed(() =>
+  resolveActionViewSelectedPageSize(actionContract.value, routeQueryMap.value.list_limit) ?? contractLimit.value,
+);
 
 function handleListPageLimitChange(limit: number): void {
-  const normalized = Math.trunc(Number(limit));
-  // 可选集合由契约声明；前端只接受声明内的值，不自造范围或夹取。
-  if (!Number.isFinite(normalized) || !listPageSizeOptions.value.includes(normalized)) return;
-  listLimitOverride.value = normalized;
-  contractLimit.value = normalized;
-  listOffset.value = 0;
-  clearSelection();
-  void requestLoadPage();
+  const size = resolveActionViewSelectedPageSize(actionContract.value, limit);
+  if (size === undefined || size === effectiveListLimit.value) return;
+  applyListControl({ list_limit: size });
 }
 
 let listColumnSaveSeq = 0;
