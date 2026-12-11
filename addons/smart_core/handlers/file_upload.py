@@ -26,7 +26,9 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
     def record_in_business_scope(env_model, record_id, params=None, context=None):
         return record_in_project_scope(env_model, record_id, selected_record_context_id_from_context(params, context))
 from ..core.request_params import parse_positive_int
+from ..core.record_write_version import RETURN_FIELDS_PARAM, TOKEN_PREFIX, read_row_version
 from ..core.file_transfer_policy import (
+    attachment_upload_parent_write_policy,
     mimetype_is_accepted,
     normalize_mimetype,
     resolve_file_upload_policy,
@@ -125,24 +127,45 @@ class FileUploadHandler(BaseIntentHandler):
         trace_id = ""
         if isinstance(self.context, dict):
             trace_id = self.context.get("trace_id") or ""
+        env_model = self.env[model]
+        parent_policy = attachment_upload_parent_write_policy(env_model)
+        versioned = parent_policy["effect"] == "versioned_parent_link"
+        parent_receipt = {"effect": parent_policy["effect"]}
+        context = self.context if isinstance(self.context, dict) else {}
+        if versioned:
+            from .api_data import ApiDataHandler
+
+            if_match = params.get("if_match")
+            return_fields = params.get(RETURN_FIELDS_PARAM)
+            if not isinstance(if_match, str) or not if_match.startswith(TOKEN_PREFIX):
+                return self._err(400, "缺少有效的父记录版本，请重新加载后再上传。")
+            if not isinstance(return_fields, list) or not return_fields or not all(
+                isinstance(field, str) and field.isidentifier() for field in return_fields
+            ):
+                return self._err(400, "return_fields 必须是非空的字段名称列表")
+            api_data = ApiDataHandler(self.env, context=context)
+            context = api_data._request_context({**params, "op": "write"})
+            env_model = env_model.with_context(context)
         native_operation = NativeOperationProxy(self.env)
 
         try:
-            native_operation.require_model_access(self.env[model], "write")
-            record = self.env[model].browse(res_id).exists()
+            native_operation.require_model_access(env_model, "write")
+            record = env_model.browse(res_id).exists()
             if not record:
                 return self._err(404, "记录不存在")
             in_scope, scope_meta = record_in_business_scope(
-                self.env[model],
-                int(record.id),
-                params,
-                self.context if isinstance(self.context, dict) else {},
+                env_model, int(record.id), params, context,
             )
             if not in_scope:
                 return record_scope_denied_response(scope_meta)
             native_operation.require_record_access(record, "write")
             with self.env.cr.savepoint():
-                attachment = self.env["ir.attachment"].create(
+                if versioned and read_row_version(record, scope_meta, lock=True) != if_match:
+                    return api_data._record_version_conflict()
+                attachment_model = self.env["ir.attachment"]
+                if versioned:
+                    attachment_model = attachment_model.with_context(context)
+                attachment = attachment_model.create(
                     {
                         "name": name,
                         "datas": data,
@@ -151,21 +174,26 @@ class FileUploadHandler(BaseIntentHandler):
                         "res_id": res_id,
                     }
                 )
-                attachment_field = getattr(record, "_fields", {}).get("attachment_ids")
-                if (
-                    attachment_field
-                    and attachment_field.type == "many2many"
-                    and attachment_field.comodel_name == "ir.attachment"
-                ):
-                    record.write({"attachment_ids": [(4, attachment.id)]})
+                if "field" in parent_policy:
+                    native_operation.write(record, {parent_policy["field"]: [(4, attachment.id)]})
+                if versioned:
+                    parent_receipt.update(api_data._write_record_projection(record, return_fields, params, context))
+                    record.env.flush_all()
+                    version = read_row_version(record, scope_meta)
+                    if not version or version == if_match:
+                        raise RuntimeError("Attachment link did not produce a new parent revision")
+                    parent_receipt["record_version"] = version
         except AccessError as ae:
             _logger.warning("file.upload AccessError on %s: %s", model, ae)
             return self._err(403, "无上传权限")
         except Exception as e:
+            if versioned and getattr(e, "pgcode", None) in {"55P03", "40001"}:
+                return api_data._record_version_conflict()
             _logger.exception("file.upload failed on %s", model)
             return self._err(500, str(e))
 
-        data = {"id": attachment.id, "name": attachment.name, "model": model, "res_id": res_id}
+        data = {"id": attachment.id, "name": attachment.name, "model": model, "res_id": res_id,
+                "parent_record": parent_receipt}
         meta = {
             "trace_id": trace_id,
             "write_mode": "upload",

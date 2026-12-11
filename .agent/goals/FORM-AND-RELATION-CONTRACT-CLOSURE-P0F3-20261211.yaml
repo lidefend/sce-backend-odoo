@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FORM-AND-RELATION-CONTRACT-CLOSURE-P0F3-20261211",
+    "status": "active",
+    "title": "Version parent record writes during attachment upload",
+    "formal_product_layer": "P0",
+    "layer_target": "P0 attachment upload write receipt",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Publish parent write effects and return a scoped versioned receipt for attachment uploads.",
+    "why_here": "P0 owns contract assembly and runtime route authorization.",
+    "why_not_elsewhere": [
+      "Published entry and native record facts retain their existing owners."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/core/file_transfer_policy.py",
+        "addons/smart_core/handlers/file_upload.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/tests/test_file_upload_boundaries.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ],
+      "product_behavior": "Publish parent write effects and return a scoped versioned receipt for attachment uploads."
+    },
+    "exclusions": [
+      "Frontend code changes",
+      "Additional ORM selectors",
+      "Deployment and persistent data writes"
+    ],
+    "run": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0F3-20261211/run.json"
+  }
+}
