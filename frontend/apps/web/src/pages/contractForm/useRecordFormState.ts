@@ -41,9 +41,9 @@ export function useRecordFormState(context: {
   route:any;
   clearDynamicRelationDependents:(name:string)=>void;
   openRelationCreateForm:(name:string,descriptor?:FieldDescriptor,options?:{occurrenceKey?:string})=>Promise<unknown>; openRelationSearchDialog:(name:string,occurrenceKey?:string)=>Promise<unknown>;
-  openRelationRecordForm:(name:string,descriptor?:FieldDescriptor)=>Promise<unknown>; relationOptionsForField:(name:string)=>RelationOption[];
-  queryRelationOptions:(name:string,keyword:string)=>Promise<RelationOption[]>;
-  setRelationKeyword:(name:string,keyword:string)=>void;
+  openRelationRecordForm:(name:string,descriptor?:FieldDescriptor)=>Promise<unknown>; relationOptionsForField:(name:string,occurrenceKey?:string)=>RelationOption[];
+  queryRelationOptions:(name:string,keyword:string,occurrenceKey?:string)=>Promise<RelationOption[]>;
+  setRelationKeyword:(name:string,keyword:string,occurrenceKey?:string)=>void;
   mergeRelationOptions:(name:string,options:RelationOption[])=>void;
   relationKeyword:(name:string)=>string; quickCreateRelation:(name:string,descriptor:FieldDescriptor|undefined,label:string,options?:{occurrenceKey?:string;ownsOperation?:()=>boolean})=>Promise<boolean>;
   relationUiLabel:(descriptor:FieldDescriptor|undefined,key:string,fallback?:string)=>string; relationModel:(name:string)=>string;
@@ -207,7 +207,7 @@ export function useRecordFormState(context: {
       applyMany2oneSelection(name, false, '');
       return;
     }
-    const option = context.relationOptionsForField(name).find((candidate) => candidate.id === id);
+    const option = context.relationOptionsForField(name, occurrenceKey).find((candidate) => candidate.id === id);
     applyMany2oneSelection(name, id, option?.label);
   }
   // The search keyword is the controlled value of the official Select's input, so
@@ -222,8 +222,8 @@ export function useRecordFormState(context: {
     if(keyword&&context.invalidatedRelationKeywords[name]===keyword&&!context.formData[name]){context.relationKeywords[name]='';return;}
     if(keyword&&context.invalidatedRelationKeywords[name]&&context.invalidatedRelationKeywords[name]!==keyword)delete context.invalidatedRelationKeywords[name];
     context.relationKeywords[name]=typedKeyword;
-    if(!keyword){void context.queryRelationOptions(name,'');return;}
-    context.setRelationKeyword(name,typedKeyword);
+    if(!keyword&&!occurrenceKey){void context.queryRelationOptions(name,'');return;}
+    context.setRelationKeyword(name,typedKeyword,occurrenceKey);
   };
   // A search keyword is never a create request. Only the explicit create
   // action stages an intent, bound to this record and reset by the authoritative draft lifecycle.

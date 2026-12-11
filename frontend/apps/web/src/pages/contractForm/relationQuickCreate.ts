@@ -1,7 +1,8 @@
-import type { ContractV2Container, ContractV2NormalizedStore } from '../../app/contracts/v2';
+import type { ContractV2NormalizedStore } from '../../app/contracts/v2';
 import { quickCreateRecordRelation, type RelationQuickCreateSource } from '../../api/data';
 import { canonicalIntentRequestValue } from '../../api/intentRequestIdentity';
 import type { RelationOption } from './types';
+import { resolveNativeRelationField } from './nativeRelationField';
 
 type Declaration = { model: string; source: RelationQuickCreateSource };
 
@@ -17,17 +18,8 @@ export function resolveRelationQuickCreate(store: ContractV2NormalizedStore | nu
   model: string; recordId: number | null; field: string; widgetId: string; target: string;
 }): Declaration | null {
   if (!store || !input.widgetId || store.snapshot.pageInfo.model !== input.model || store.snapshot.pageInfo.viewType !== 'form') return null;
-  const nodes: ContractV2Container[] = [];
-  function collect(branch: ContractV2Container[]) {
-    for (const node of branch) {
-      if (node.type === 'field') {
-        if (node.widgetId === input.widgetId && node.name === input.field) nodes.push(node);
-      } else collect(node.children);
-    }
-  }
-  collect(store.snapshot.layoutContract.containerTree);
-  if (nodes.length !== 1) return null;
-  const [node] = nodes;
+  const node = resolveNativeRelationField(store, input.field, input.widgetId);
+  if (!node) return null;
   const identity = node.nativeIdentity;
   const status = store.widgetStatusById.get(input.widgetId);
   if (!identity?.authoritative || !identity.occurrenceKey || status?.auth !== 'edit' || status.visible === false || status.disabled === true) return null;

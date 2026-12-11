@@ -242,6 +242,7 @@ function deferred<T>() {
   const canRead = ref(true);
   const writable = ref(true);
   const recordId = ref(1);
+  const badLocator = ref(false);
   const lines = [{ name: 'name', label: 'Supplier name' }, { name: 'vat', label: 'VAT' }];
   const publishColumns = ref(true);
   const readFields = ref(['id', 'display_name', 'name', 'vat']);
@@ -250,15 +251,31 @@ function deferred<T>() {
     name: 'partner_id', type: 'many2one', relation: 'x.partner',
     relationEntry: {
       model: 'x.partner', can_read: canRead.value, can_create: true, create_mode: createMode.value,
+      options_limit: 8, options_search_limit: 4, display_field: 'name',
       action_id: 21, menu_id: 11, scene_key: 'entry.partner',
       search_dialog: { columns: publishColumns.value ? lines : undefined, read_fields: readFields.value, order: 'name', limit: 9 },
     },
   });
+  function relationContextNode(widgetId: string, locator: string) {
+    return {
+      type: 'field', fieldCode: 'partner_id', widgetId, children: [],
+      nativeIdentity: { authoritative: true, kind: 'field', name: 'partner_id', model: 'x.parent',
+        viewType: 'form', viewId: 6, nativeLocator: locator },
+      fieldInfo: {
+        relationContext: { model: 'x.parent', record_id: recordId.value, view_id: 6, field: 'partner_id',
+          locator: badLocator.value ? '/form[1]/field[9]' : locator },
+      },
+    };
+  }
   const store = computed(() => {
     const { relationEntry } = descriptor();
     const fieldDescriptor = { fieldCode: 'partner_id', fieldType: 'many2one', label: 'Supplier', relation: 'x.partner', relationEntry };
     return {
-      snapshot: { pageInfo: { pageId: 'parent-form' }, dataContract: { dataMeta: {} } },
+      snapshot: {
+        pageInfo: { pageId: 'parent-form', model: 'x.parent' }, dataContract: { dataMeta: {} },
+        layoutContract: { containerTree: [relationContextNode('first-partner', '/form[1]/field[1]'),
+          relationContextNode('second-partner', '/form[1]/field[2]')] },
+      },
       widgetsById: new Map([
         ['first-partner', { fieldCode: 'partner_id', fieldDescriptor: { ...fieldDescriptor, relationEntry: {
           ...relationEntry, can_read: true, domain: [['supplier_rank', '=', 0]],
@@ -268,7 +285,7 @@ function deferred<T>() {
       ]),
     };
   });
-  const requests: Array<{ params: { model: string; domain: unknown[]; fields: string[]; search_term?: string };
+  const requests: Array<{ params: { model: string; domain: unknown[]; fields: string[]; search_term?: string; relation_context?: unknown };
     complete: ReturnType<typeof deferred<{ records: Record<string, unknown>[] }>> }> = [];
   const selected: Array<[number, string | undefined]> = [];
   const dialogs: Array<{ ownsSelection: () => boolean; occurrenceKey?: string }> = [];
@@ -282,6 +299,8 @@ function deferred<T>() {
     dynamicRelationDomainFromDescriptor: () => [['company_id', '=', company.value]],
     runtimeRelationDomainFromModifiers: () => [],
     openRelationSearchFromRuntime: runtime.openRelationSearch,
+    queryRelationOptionsFromRuntime: runtime.queryRelationOptions,
+    relationOptionsForFieldFromRuntime: runtime.relationOptionsForField,
     bindRelationQuickCreate: () => true,
     runRelationSearchFromRuntime: runtime.runRelationSearch,
     selectRelationSearchOptionFromRuntime: runtime.selectRelationSearchOption,
@@ -306,6 +325,9 @@ function deferred<T>() {
   await Promise.resolve();
   assert.deepEqual(requests[0].params.domain, [['company_id', '=', 11]]);
   assert.deepEqual(requests[0].params.fields, readFields.value);
+  assert.deepEqual(requests[0].params.relation_context, {
+    model: 'x.parent', record_id: 1, view_id: 6, field: 'partner_id', locator: '/form[1]/field[2]',
+  });
   assert.deepEqual(runtime.relationSearchDialog.columns, lines, 'preserve the published labels regardless of language');
   company.value = 12;
   requests[0].complete.resolve({ records: [{ id: 7, name: 'Alpha', vat: 'old' }] });
@@ -391,6 +413,9 @@ function deferred<T>() {
   const firstOccurrence = relationships.openRelationSearchDialog('partner_id', 'first-partner');
   await Promise.resolve();
   assert.deepEqual(requests[5].params.fields, ['id', 'name']);
+  assert.deepEqual(requests[5].params.relation_context, {
+    model: 'x.parent', record_id: 1, view_id: 6, field: 'partner_id', locator: '/form[1]/field[1]',
+  });
   assert.deepEqual(requests[5].params.domain, [['supplier_rank', '=', 0], ['company_id', '=', 14]]);
   recordId.value = 2;
   requests[5].complete.resolve({ records: [{ id: 11, name: 'Old parent' }] });
@@ -407,7 +432,32 @@ function deferred<T>() {
   assert.equal(runtime.relationSearchDialog.open, false);
   assert.deepEqual(runtime.relationSearchDialog.rows, []);
   assert.deepEqual(selected, [[9, 'second-partner']]);
-  console.log('[professional_relation_lifecycle_model_test] PASS modal-candidate-scope=10');
+  writable.value = true;
+  badLocator.value = true;
+  await relationships.openRelationSearchDialog('partner_id', 'second-partner');
+  assert.match(runtime.relationSearchDialog.error, /上下文与当前字段位置不一致/);
+  assert.equal(requests.length, 7, 'native field context from a different occurrence cannot reach api.data/list');
+  runtime.closeRelationSearchDialog();
+  badLocator.value = false;
+  runtime.relationKeywords.partner_id = 'Alpha';
+  const leftCandidate = relationships.queryRelationOptions('partner_id', 'Alpha', 'first-partner');
+  const rightCandidate = relationships.queryRelationOptions('partner_id', 'Alpha', 'second-partner');
+  assert.deepEqual(requests[7].params.relation_context, {
+    model: 'x.parent', record_id: 2, view_id: 6, field: 'partner_id', locator: '/form[1]/field[1]',
+  });
+  assert.deepEqual(requests[8].params.relation_context, {
+    model: 'x.parent', record_id: 2, view_id: 6, field: 'partner_id', locator: '/form[1]/field[2]',
+  });
+  requests[8].complete.resolve({ records: [{ id: 13, name: 'Alpha Supplier' }] });
+  requests[7].complete.resolve({ records: [{ id: 14, name: 'Alpha Customer' }] });
+  await Promise.all([leftCandidate, rightCandidate]);
+  assert.deepEqual(relationships.relationOptionsForField('partner_id', 'first-partner'), [{ id: 14, label: 'Alpha Customer' }]);
+  assert.deepEqual(relationships.relationOptionsForField('partner_id', 'second-partner'), [{ id: 13, label: 'Alpha Supplier' }]);
+  writable.value = false;
+  assert.deepEqual(relationships.relationOptionsForField('partner_id', 'second-partner'), []);
+  assert.deepEqual(relationships.relationOptionsForField('partner_id', 'first-partner'), [{ id: 14, label: 'Alpha Customer' }]);
+  console.log('[professional_relation_lifecycle_model_test] PASS inline-candidate-occurrence-and-context=1');
+  console.log('[professional_relation_lifecycle_model_test] PASS modal-candidate-scope=11');
 }
 
 type Option = { id: number; label: string };

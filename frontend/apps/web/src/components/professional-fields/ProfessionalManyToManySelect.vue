@@ -84,7 +84,7 @@ const selectedIds = computed<(string | number)[]>({
   get: () => props.adapter.relationIds(props.field.name).map(String),
   set: (ids) => {
     const numericIds = ids.map((id) => Number(id)).filter((id) => Number.isFinite(id));
-    props.adapter.setRelationIds(props.field.name, numericIds);
+    props.adapter.setRelationIds(props.field.name, numericIds, props.field.key);
   },
 });
 
@@ -93,7 +93,7 @@ const selectedOptions = computed<RelationOption[]>(() =>
 );
 
 const filteredOptions = computed<RelationOption[]>(() =>
-  props.adapter.filteredRelationOptions(props.field.name) || [],
+  props.adapter.filteredRelationOptions(props.field.name, props.field.key) || [],
 );
 
 const canInlineCreate = computed(() =>
@@ -160,7 +160,7 @@ const selectOptions = computed<SelectOption[]>(() => {
 // keyword (see the official-enter-keyword note above for the one TagInput
 // configuration this control has to set).
 function onSearch(keyword: string) {
-  props.adapter.setRelationKeyword(props.field.name, keyword || '');
+  props.adapter.setRelationKeyword(props.field.name, keyword || '', props.field.key);
 }
 
 // The installed official Select (tdesign-vue-next 1.20.5) resets its own keyword
@@ -171,7 +171,7 @@ function onSearch(keyword: string) {
 // signals are the reset sources the runtime keyword follows; without them the
 // candidate list stays filtered by a keyword the input no longer shows.
 function resetKeyword() {
-  props.adapter.setRelationKeyword(props.field.name, '');
+  props.adapter.setRelationKeyword(props.field.name, '', props.field.key);
 }
 
 function onPopupVisibleChange(visible: boolean) {
@@ -193,14 +193,14 @@ function onChange(value: (string | number)[], context?: { trigger?: string }) {
   }
   // 普通选择：同步到 adapter
   const numericIds = value.map((id) => Number(id)).filter((id) => Number.isFinite(id));
-  props.adapter.setRelationIds(props.field.name, numericIds);
+  props.adapter.setRelationIds(props.field.name, numericIds, props.field.key);
   if (String(context?.trigger || '') === 'check') resetKeyword();
 }
 
 // 组件挂载时预加载选项数据（空状态字段不会在 hydrate 时加载）
 onMounted(() => {
   if (!props.field.readonly) {
-    props.adapter.setRelationKeyword(props.field.name, '');
+    props.adapter.setRelationKeyword(props.field.name, '', props.field.key);
   }
 });
 

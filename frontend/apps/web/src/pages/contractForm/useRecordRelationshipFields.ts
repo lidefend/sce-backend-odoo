@@ -1,3 +1,4 @@
+import { relationCandidateKey } from './nativeRelationField';
 import { triggerOnchange } from '../../api/onchange';
 import { requireEmbeddedFieldDescriptor, one2manyDataColumnsFromSubview, one2manyDataFieldNames } from './one2manyUtils';
 import { isContractGapError } from '../../app/contract/contractGap';
@@ -52,8 +53,8 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
     return String(ids[0]);
   }
 
-  function relationOptionsForField(name: string) {
-    return relationOptionsForFieldFromRuntime(name, formData[name]);
+  function relationOptionsForField(name: string, widgetId?: string) {
+    return relationOptionsForFieldFromRuntime(name, formData[name], relationCandidateKey(name, widgetId));
   }
 
   function captureHydrationScope(ownsRequest: () => boolean) {

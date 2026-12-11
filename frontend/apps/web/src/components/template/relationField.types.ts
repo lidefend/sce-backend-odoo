@@ -49,12 +49,12 @@ export type RelationFieldAdapter = {
   busy: boolean;
   showOne2manyErrors: boolean;
   relationKeyword: (name: string) => string;
-  setRelationKeyword: (name: string, value: string) => void;
+  setRelationKeyword: (name: string, value: string, occurrenceKey?: string) => void;
   relationIds: (name: string) => number[];
   selectedRelationOptions: (name: string) => RelationFieldOption[];
-  filteredRelationOptions: (name: string) => RelationFieldOption[];
+  filteredRelationOptions: (name: string, occurrenceKey?: string) => RelationFieldOption[];
   setRelationMultiField: (name: string, target: HTMLSelectElement) => void;
-  setRelationIds: (name: string, ids: number[]) => void;
+  setRelationIds: (name: string, ids: number[], occurrenceKey?: string) => void;
   /** Current record context (model + res_id) for attachment-field uploads. */
   currentModel?: string;
   currentRecordId?: number;

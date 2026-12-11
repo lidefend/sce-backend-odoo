@@ -55,7 +55,7 @@ export function useRecordFormFieldSchemas(context: {
   validationErrors:Ref<string[]>;
   validationFieldErrors:Ref<Record<string,BusinessFieldError>>; model:ComputedRef<string>;
   canQuickCreateRelation?:(name:string,key:string|undefined)=>boolean;
-  relationOptionsForField:(name:string)=>RelationOption[]; relationCreateMode:(descriptor?:FieldDescriptor)=>'none'|'quick'|'page'|'dialog';
+  relationOptionsForField:(name:string,occurrenceKey?:string)=>RelationOption[]; relationCreateMode:(descriptor?:FieldDescriptor)=>'none'|'quick'|'page'|'dialog';
   relationInlineCreate:(descriptor?:FieldDescriptor)=>{enabled:boolean;createOnNoMatch:boolean;nameField:string;match?:string};
   relationKeyword:(name:string)=>string; canOpenRelationRecordForm:(name:string,descriptor?:FieldDescriptor)=>boolean;
   relationUiLabel:(descriptor:FieldDescriptor|undefined,key:string,fallback?:string)=>string;
@@ -145,7 +145,7 @@ export function useRecordFormFieldSchemas(context: {
     // A field error is presented from the business ownership the rule reported.
     // It is never recovered by looking for the field label inside a message.
     resolveErrorText:(field)=>selectFieldErrorsForTarget(context.validationFieldErrors.value,{model:context.model.value,recordId:context.recordId.value,fieldCode:(field as LayoutNode).name})[0]?.message||'',
-    resolveSelectionOptions:mapDescriptorSelectionOptions,resolveRelationOptions:(name)=>mapRelationOptions(context.relationOptionsForField(name)),
+    resolveSelectionOptions:mapDescriptorSelectionOptions,resolveRelationOptions:(name,key)=>mapRelationOptions(context.relationOptionsForField(name,key)),
     resolveOne2manyPageSize:(_name,descriptor)=>relationEntry(descriptor)?.pageSize,
     resolveRelationCreateMode:(name,descriptor,key)=>{
       const mode = context.relationCreateMode(descriptor);

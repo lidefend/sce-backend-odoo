@@ -1,4 +1,6 @@
 export * from './actionSemantics';
+export { nativeRelationContextReference, type NativeRelationContextReference } from './nativeRelationContext';
+import type { NativeRelationContextReference } from './nativeRelationContext';
 export * from './systemInitContract.generated';
 export interface IntentEnvelope<T> {
   ok?: boolean;
@@ -582,6 +584,7 @@ export interface ApiDataListRequest {
   order?: string;
   context?: Record<string, unknown>;
   context_raw?: string;
+  relation_context?: NativeRelationContextReference;
 }
 
 export interface ApiDataReadResult {

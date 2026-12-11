@@ -31,6 +31,7 @@ export async function listRecords(params: {
   fieldSemantics?: Array<Record<string, unknown>>;
   columnLabels?: Record<string, string>;
   context_raw?: string;
+  relation_context?: ApiDataListRequest['relation_context'];
   silentErrors?: boolean;
 }) {
   const payload: ApiDataListRequest = {
@@ -54,6 +55,7 @@ export async function listRecords(params: {
     search_term: params.search_term,
     context: params.context ?? {},
     context_raw: params.context_raw ?? '',
+    ...(params.relation_context ? { relation_context: params.relation_context } : {}),
   };
   return intentRequest<ApiDataListResult>({
     intent: 'api.data',

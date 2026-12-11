@@ -11,6 +11,8 @@ import { createOne2manyColumnOptionsRuntime, type One2manyColumnOptionsDependenc
 import { useRecordRelationshipFields } from './useRecordRelationshipFields';
 import { useRecordRelationshipNavigation } from './useRecordRelationshipNavigation';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
+import { contractGapError } from '../../app/contract/contractGap';
+import { relationCandidateKey, resolveNativeRelationField, resolveWebRelationContext } from './nativeRelationField';
 
 type RelationshipDependencies = Record<string, any>
   & Omit<One2manyColumnOptionsDependencies, 'ensureRelationFieldDescriptors' | 'one2manyRelationFieldDescriptor'>
@@ -184,12 +186,12 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
   });
   const formFields = () =>
     resolveContractV2FormFieldMap(v2ContractStore.value) as Record<string, FieldDescriptor>;
-  function setRelationKeyword(name: string, keyword: string) {
-    scheduleRelationOptions(name, keyword, (search: string) => queryRelationOptions(name, search));
+  function setRelationKeyword(name: string, keyword: string, widgetId?: string) {
+    scheduleRelationOptions(name, keyword, (search: string) => queryRelationOptions(name, search, widgetId), relationCandidateKey(name, widgetId));
   }
 
-  function filteredRelationOptions(name: string) {
-    return filteredRelationOptionsFromRuntime(name, formData[name]);
+  function filteredRelationOptions(name: string, widgetId?: string) {
+    return filteredRelationOptionsFromRuntime(name, formData[name], relationCandidateKey(name, widgetId));
   }
 
   function relationModel(name: string) {
@@ -252,13 +254,11 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
         formData[name] = false;
       }
       invalidateRelationCandidates(name);
-      dependencies.captureRelationRequest(`candidate-lookup:${name}`);
       relationKeywords[name] = '';
       relationOptions.value = {
         ...relationOptions.value,
         [name]: [],
       };
-      void queryRelationOptions(name, '');
     });
   }
 
@@ -282,29 +282,33 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     return mergeRelationDomains(relationDomain(descriptor), runtimeRelationDomain(name));
   }
 
-  function relationCandidateRequest(name: string) {
-    const descriptor = effectiveFieldDescriptor(name);
+  function relationCandidateRequest(name: string, widgetId?: string) {
+    const descriptor = widgetId ? relationOccurrenceDescriptor(name, widgetId) : effectiveFieldDescriptor(name);
     const entry = relationEntry(descriptor);
     const model = relationModelFromDescriptor(descriptor);
     if (!model || entry?.canRead !== true) return null;
+    const nativeContext = widgetId ? relationContextForOccurrence(name, widgetId, descriptor) : undefined;
+    if (nativeContext === null) return null;
     const request = {
       model, fields: relationReadFields(descriptor), order: relationOrder(descriptor),
       domain: mergedRelationDomain(name, descriptor),
-      context: pickContractNavQuery(route.query as Record<string, unknown>),
+      context: widgetId ? resolveContractFormReadContext(v2ContractStore.value) : pickContractNavQuery(route.query as Record<string, unknown>),
+      relation_context: nativeContext,
       optionsLimit: relationOptionsLimit(entry),
       optionsSearchLimit: relationOptionsSearchLimit(entry),
     };
-    return { descriptor, request };
+    return { descriptor, request, owner: widgetId ? relationOccurrenceOwner(name, widgetId) : undefined };
   }
 
-  function relationCandidateScope(name: string) {
-    const candidate = relationCandidateRequest(name);
+  function relationCandidateScope(name: string, widgetId?: string) {
+    const candidate = relationCandidateRequest(name, widgetId);
     if (!candidate) return null;
-    const { descriptor, request } = candidate;
-    const identity = JSON.stringify(request);
+    const { descriptor, request, owner } = candidate;
+    const identity = JSON.stringify([owner, request]);
     const ownsScope = () => {
       try {
-        return JSON.stringify(relationCandidateRequest(name)?.request) === identity;
+        const current = relationCandidateRequest(name, widgetId);
+        return JSON.stringify([current?.owner, current?.request]) === identity;
       } catch {
         return false;
       }
@@ -322,23 +326,25 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       }
       return options;
     };
-    return { model: request.model, optionsLimit, optionsSearchLimit, ownsScope, fetchOptions };
+    return { model: request.model, descriptor, optionsLimit, optionsSearchLimit, ownsScope, fetchOptions };
   }
 
-  async function queryRelationOptions(name: string, keyword: string): Promise<RelationOption[]> {
-    const scope = relationCandidateScope(name);
+  async function queryRelationOptions(name: string, keyword: string, widgetId?: string): Promise<RelationOption[]> {
+    const candidateKey = relationCandidateKey(name, widgetId);
+    const scope = relationCandidateScope(name, widgetId);
     if (!scope) {
-      invalidateRelationCandidates(name);
+      invalidateRelationCandidates(candidateKey);
       return [];
     }
     return queryRelationOptionsFromRuntime({
       ...scope,
       fieldName: name,
+      candidateKey,
       keyword,
       relation: scope.model,
       canRead: true,
       hasDynamicFallback: Boolean(
-        dynamicDomainDependencyFields(effectiveFieldDescriptor(name)).length || runtimeRelationDomain(name).length,
+        dynamicDomainDependencyFields(scope.descriptor).length || runtimeRelationDomain(name).length,
       ),
       currentValue: formData[name],
       readCurrentValue: () => formData[name],
@@ -349,7 +355,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
   }
 
 
-
   function relationOccurrenceDescriptor(name: string, widgetId: string | undefined): FieldDescriptor | undefined {
     if (!widgetId || fieldOccurrenceDecision(name, widgetId) !== 'writable') return undefined;
     const widget = v2ContractStore.value?.widgetsById.get(widgetId);
@@ -358,15 +363,28 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     return toContractV2FormFieldDescriptor(descriptor);
   }
 
+  function relationContextForOccurrence(name: string, widgetId: string, descriptor?: FieldDescriptor) {
+    const store = v2ContractStore.value;
+    const node = resolveNativeRelationField(store, name, widgetId);
+    return resolveWebRelationContext(node, name, store.snapshot.pageInfo.model, recordId.value ?? 0, descriptor?.context);
+  }
+
+  function relationOccurrenceOwner(name: string, widgetId: string) {
+    return { pageId: v2ContractStore.value?.snapshot.pageInfo.pageId, recordId: recordId.value, name, widgetId };
+  }
+
   function relationSearchSource(name: string, widgetId: string | undefined) {
+    if (!widgetId) return null;
     const descriptor = relationOccurrenceDescriptor(name, widgetId);
     const model = relationModelFromDescriptor(descriptor);
     const entry = relationEntry(descriptor);
     if (!model || entry?.canRead !== true) return null;
+    const nativeContext = relationContextForOccurrence(name, widgetId, descriptor);
     return {
-      owner: { pageId: v2ContractStore.value?.snapshot.pageInfo.pageId, recordId: recordId.value, name, widgetId },
+      owner: relationOccurrenceOwner(name, widgetId),
       model,
       dialog: relationSearchDialogContract(descriptor),
+      nativeContext,
       domain: mergedRelationDomain(name, descriptor),
       context: resolveContractFormReadContext(v2ContractStore.value),
       createMode: relationCreateMode(descriptor),
@@ -389,7 +407,15 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
   async function fetchRelationSearchRows(name: string, keyword: string): Promise<RelationSearchRow[]> {
     const source = relationSearchSource(name, relationSearchDialog.occurrenceKey);
     if (!source) return [];
-    const { dialog, model, domain, context } = source;
+    const { dialog, model, domain, context, nativeContext } = source;
+    if (nativeContext === null) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        failureClass: 'contract_mismatch',
+        missing: 'fieldInfo.relationContext',
+        requiredDeclarationLayer: 'P0:smart_core:hydrate_final_field_contexts',
+      }, '关系候选上下文与当前字段位置不一致，请重新加载。');
+    }
     const { columns } = relationSearchDialog;
     const listed = await listContractFormRecords({
       model,
@@ -398,6 +424,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       order: relationSearchOrder(dialog),
       domain,
       context,
+      relation_context: nativeContext,
       search_term: keyword.trim() || undefined,
       silentErrors: true,
     });

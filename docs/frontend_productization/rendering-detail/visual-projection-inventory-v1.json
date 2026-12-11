@@ -1980,7 +1980,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "544a967a88d6ef8dd0169c79c14f8d355d7ab4c1c7c721b15225b111fc45e21a",
+      "digest": "a52085c7341f0afa07d007af1c551ecdb52ecb0aaf053939bc32ad446356210b",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/ProfessionalMany2oneFieldControl.vue",
       "referenceNativeStyleSelectors": [],
@@ -1993,7 +1993,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "0a6a4d375a006651d5a590d95a8895754a603aba95487b35779f8cfb27e7f5c6",
+      "digest": "f9992c20ca9d9dab7488e2ae2d94631b599e144888f98d07a757f1da042a5a3b",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/ProfessionalManyToManySelect.vue",
       "referenceNativeStyleSelectors": [],
@@ -3387,7 +3387,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "75e7e295767d4dbf6c30cb0c1d7c2319dc2dd265a4f9c20cf68256c0da90cac2",
+  "currentInputDigest": "3549754d60d9dd2737cd8b1f1bda3cfbcee3cb2ec0698dfb114df2c9b9416011",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

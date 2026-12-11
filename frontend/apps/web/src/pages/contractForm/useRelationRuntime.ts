@@ -22,7 +22,7 @@ export function useRelationRuntime() {
   const deniedRelationModels = new Set<string>();
   const relationQueryTimers: Record<string, ReturnType<typeof setTimeout>> = {};
 
-  const candidateScopes = reactive(new Map<string, { keyword: string; isCurrent: () => boolean; ready: boolean }>());
+  const candidateScopes = reactive(new Map<string, { keyword: string; isCurrent: () => boolean; rows: RelationOption[] | null }>());
   const relationRuntimeGeneration = ref(0);
   const requestOwners = new Map<string, object>();
   let disposed = false;
@@ -41,12 +41,18 @@ export function useRelationRuntime() {
     return String(relationKeywords[name] || '');
   }
 
-  function hasCurrentRelationCandidates(name: string) {
-    const scope = candidateScopes.get(name);
-    return Boolean(scope?.ready && scope.isCurrent() && scope.keyword === relationKeyword(name).trim());
+  function hasCurrentRelationCandidates(name: string, candidateKey = name) {
+    const scope = candidateScopes.get(candidateKey);
+    return Boolean(scope?.rows && scope.isCurrent() && scope.keyword === relationKeyword(name).trim());
   }
 
-  function relationOptionsForField(name: string, value: unknown) {
+  function relationOptionsForField(name: string, value: unknown, candidateKey = name) {
+    if (candidateKey !== name) {
+      const selected = selectedRelationOptions(name, value);
+      return hasCurrentRelationCandidates(name, candidateKey)
+        ? mergeRelationOptionRows(selected, candidateScopes.get(candidateKey)?.rows ?? [])
+        : selected;
+    }
     if (candidateScopes.has(name) && !hasCurrentRelationCandidates(name)) return selectedRelationOptions(name, value);
     return relationOptionsWithSelectedFallback(relationOptions.value[name]);
   }
@@ -63,24 +69,24 @@ export function useRelationRuntime() {
   function invalidateRelationCandidates(name: string) {
     clearCandidateTimer(name);
     captureRelationRequest(`query:${name}`);
-    candidateScopes.set(name, { keyword: '', isCurrent: () => false, ready: false });
+    candidateScopes.set(name, { keyword: '', isCurrent: () => false, rows: null });
   }
 
-  function scheduleRelationOptions(name: string, keyword: string, query: (keyword: string) => Promise<unknown>) {
+  function scheduleRelationOptions(name: string, keyword: string, query: (keyword: string) => Promise<unknown>, candidateKey = name) {
     const previous = relationKeyword(name).trim();
     relationKeywords[name] = keyword;
     const requested = keyword.trim();
-    if (requested === previous && (relationQueryTimers[name] || hasCurrentRelationCandidates(name))) return;
-    invalidateRelationCandidates(name);
-    const ownsTimer = captureRelationRequest(`query:${name}`);
-    relationQueryTimers[name] = setTimeout(() => {
-      delete relationQueryTimers[name];
+    if (requested === previous && (relationQueryTimers[candidateKey] || hasCurrentRelationCandidates(name, candidateKey))) return;
+    invalidateRelationCandidates(candidateKey);
+    const ownsTimer = captureRelationRequest(`query:${candidateKey}`);
+    relationQueryTimers[candidateKey] = setTimeout(() => {
+      delete relationQueryTimers[candidateKey];
       if (ownsTimer() && relationKeyword(name).trim() === requested) void query(requested);
     }, 260);
   }
 
-  function filteredRelationOptions(name: string, value: unknown) {
-    const rows = relationOptionsForField(name, value);
+  function filteredRelationOptions(name: string, value: unknown, candidateKey = name) {
+    const rows = relationOptionsForField(name, value, candidateKey);
     const kw = relationKeyword(name).trim().toLowerCase();
     if (!kw) return rows;
     return rows.filter((row) => row.label.toLowerCase().includes(kw) || String(row.id).includes(kw));
@@ -338,6 +344,7 @@ export function useRelationRuntime() {
 
   async function queryRelationOptions(params: {
     fieldName: string;
+    candidateKey?: string;
     keyword: string;
     relation: string;
     canRead: boolean;
@@ -350,8 +357,9 @@ export function useRelationRuntime() {
     fetchOptions: (keyword: string, limit: number) => Promise<RelationOption[]>;
     isDeniedError: (error: unknown) => boolean;
   }): Promise<RelationOption[]> {
-    clearCandidateTimer(params.fieldName);
-    const ownsQuery = captureRelationRequest(`query:${params.fieldName}`);
+    const candidateKey = params.candidateKey ?? params.fieldName;
+    clearCandidateTimer(candidateKey);
+    const ownsQuery = captureRelationRequest(`query:${candidateKey}`);
     const ownsScope = params.ownsScope ?? (() => true);
     const isCurrent = () => ownsQuery() && ownsScope();
     const relation = String(params.relation || '').trim();
@@ -360,30 +368,32 @@ export function useRelationRuntime() {
       search = '';
       relationKeywords[params.fieldName] = '';
     }
-    const recordCandidateScope = (ready: boolean) => {
-      candidateScopes.set(params.fieldName, { keyword: search, isCurrent: ownsScope, ready });
+    const recordCandidateScope = (rows: RelationOption[] | null) => {
+      candidateScopes.set(candidateKey, { keyword: search, isCurrent: ownsScope, rows });
     };
     if (!isCurrent()) return [];
-    recordCandidateScope(false);
-    if (!relation || !params.canRead || deniedRelationModels.has(relation)) return [];
+    recordCandidateScope(null);
+    if (!relation || !params.canRead || (candidateKey === params.fieldName && deniedRelationModels.has(relation))) return [];
     try {
       const matched = await params.fetchOptions(search, search ? params.optionsSearchLimit : params.optionsLimit);
       if (!isCurrent()) return [];
       const useUnfiltered = Boolean(search && !matched.length && params.hasDynamicFallback);
       const mapped = useUnfiltered ? await params.fetchOptions('', params.optionsLimit) : matched;
       if (!isCurrent()) return [];
-      const current = relationOptions.value[params.fieldName];
-      const selected = selectedRelationOptionsFromValue(current, params.readCurrentValue ? params.readCurrentValue() : params.currentValue);
-      relationOptions.value = {
-        ...relationOptions.value,
-        [params.fieldName]: mergeRelationOptionRows(selected, mapped),
-      };
-      recordCandidateScope(true);
+      if (candidateKey === params.fieldName) {
+        const current = relationOptions.value[params.fieldName];
+        const selected = selectedRelationOptionsFromValue(current, params.readCurrentValue ? params.readCurrentValue() : params.currentValue);
+        relationOptions.value = {
+          ...relationOptions.value,
+          [params.fieldName]: mergeRelationOptionRows(selected, mapped),
+        };
+      }
+      recordCandidateScope(mapped);
       return matched;
     } catch (err) {
       if (!isCurrent()) return [];
       if (isContractGapError(err)) throw err;
-      if (params.isDeniedError(err)) deniedRelationModels.add(relation);
+      if (candidateKey === params.fieldName && params.isDeniedError(err)) deniedRelationModels.add(relation);
       return [];
     }
   }

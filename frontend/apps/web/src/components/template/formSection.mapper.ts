@@ -37,7 +37,7 @@ export type BuildFormSectionFieldSchemasOptions = {
   resolveHelpText?: (field: FormSectionMapperFieldNode) => string;
   resolveErrorText?: (field: FormSectionMapperFieldNode) => string;
   resolveSelectionOptions: (descriptor?: FieldDescriptor) => TemplateSelectOption[];
-  resolveRelationOptions: (fieldName: string) => TemplateSelectOption[];
+  resolveRelationOptions: (fieldName: string, occurrenceKey?: string) => TemplateSelectOption[];
   resolveOne2manyPageSize: (fieldName: string, descriptor?: FieldDescriptor) => unknown;
   resolveRelationCreateMode: (fieldName: string, descriptor?: FieldDescriptor, occurrenceKey?: string) => 'none' | 'quick' | 'page' | 'dialog';
   resolveRelationInlineCreate: (fieldName: string, descriptor?: FieldDescriptor, occurrenceKey?: string) => FormSectionFieldSchema['relationInlineCreate'];
@@ -131,7 +131,7 @@ export function buildFormSectionFieldSchemas(
     const errorText = options.resolveErrorText?.(field) || '';
     const relationTextValue = type === 'many2one' ? options.resolveRelationTextValue(field.name) : '';
     const relationQueryKeyword = type === 'many2one' ? options.resolveRelationQueryKeyword(field.name) : '';
-    const relationOptions = options.resolveRelationOptions(field.name);
+    const relationOptions = options.resolveRelationOptions(field.name, field.key);
     const relationDisplayValue = type === 'many2one'
       ? String(options.resolveInputValue(field.name, type) ?? '').trim()
       : '';

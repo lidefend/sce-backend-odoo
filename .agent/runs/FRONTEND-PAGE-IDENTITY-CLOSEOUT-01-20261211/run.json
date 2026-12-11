@@ -408,6 +408,9 @@
     "frontend/apps/web/scripts/contract_error_business_ownership_test.ts",
     "frontend/packages/schema/src/attachmentTimelineWire.ts",
     "frontend/apps/web/src/api/chatter.ts",
+    "frontend/apps/web/src/components/professional-fields/ProfessionalMany2oneFieldControl.vue",
+    "frontend/apps/web/src/pages/contractForm/nativeRelationField.ts",
+    "frontend/packages/schema/src/nativeRelationContext.ts",
     ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {
@@ -1457,7 +1460,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Wire the native field occurrence relationContext into Web candidate and dialog reads using the published api.data list protocol. Recheck context and draft dependency behavior and re-verify the remaining registered producer gaps on current main.",
+  "next_exact_step": "Re-verify registered field unlock and reference model gaps on current main. Pin the remaining mobile and control-plane paths to registered iteration checks and address any confirmed consumer differences.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
