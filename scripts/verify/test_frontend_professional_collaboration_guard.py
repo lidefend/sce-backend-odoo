@@ -121,6 +121,14 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
                 return value.replace(" || !canDeleteCollaborationAttachment(entry)", "")
             return value
         self.assertTrue(any("delete handler" in item for item in validate(read_text)))
+    def test_attachment_delete_requires_live_authority_at_dispatch(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("nativeAttachmentDelete.ts"):
+                return value.replace("if (!ownsWrite() || !canDispatch() || (version && !previous)) return null;",
+                                     "if (!ownsWrite() || (version && !previous)) return null;")
+            return value
+        self.assertTrue(any("delete handler" in item for item in validate(read_text)))
     def test_deletion_cannot_bypass_owned_professional_confirmation(self):
         for filename, marker in (
             ("ContractFormPage.vue", "deleteNativeAttachment(entry, (owner) => intentConfirmationRef.value?.confirm"),

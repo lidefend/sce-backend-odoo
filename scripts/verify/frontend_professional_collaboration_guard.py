@@ -13,6 +13,7 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     followers = read_text("frontend/apps/web/src/pages/contractForm/ProfessionalFollowerManager.vue")
     model = read_text("frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts")
     attachment_runtime = read_text("frontend/apps/web/src/pages/contractForm/useNativeAttachmentRuntime.ts")
+    attachment_delete = read_text("frontend/apps/web/src/pages/contractForm/nativeAttachmentDelete.ts")
     chatter_runtime = read_text("frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts")
     collaboration_contract = read_text("frontend/apps/web/src/pages/contractForm/collaborationContract.ts")
     collaboration_realtime = read_text("frontend/apps/web/src/pages/contractForm/collaborationRealtime.ts")
@@ -96,14 +97,20 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("attachment deletion presentation must consume explicit backend authority")
     if "entry.attachment?.can_delete === true" not in model or "entry.attachment.delete_intent === 'chatter.attachment.delete'" not in model:
         failures.append("attachment deletion authority must require the exact backend intent")
-    if "!canDeleteCollaborationAttachment(entry)" not in attachment_runtime or "deleteChatterAttachment" not in attachment_runtime:
+    if (
+        "!canDeleteCollaborationAttachment(entry)" not in attachment_runtime
+        or "!params.canDelete(attachmentId)" not in attachment_runtime
+        or "await execute(ownsDelete, () => params.canDelete(attachmentId))" not in attachment_runtime
+        or "const write = options.write ?? deleteChatterAttachment" not in attachment_delete
+        or "if (!ownsWrite() || !canDispatch() || (version && !previous)) return null;" not in attachment_delete
+    ):
         failures.append("attachment delete handler must independently reject missing or denied authority")
     attachment_confirmation = re.search(
         r"await deleteNativeAttachment\(entry, \(owner\) => intentConfirmationRef\.value\?\.confirm\(\{[\s\S]*?\}, owner\)",
         contract_page,
     )
     if not attachment_confirmation or not re.search(
-        r"if \(!await requestConfirmation\(request\) \|\| !ownsDelete\(\)\) return;\s+} finally \{[^}]*}\s+await deleteChatterAttachment",
+        r"if \(!await requestConfirmation\(request\) \|\| !ownsDelete\(\)\) return;\s+} finally \{[^}]*}\s+const result = await execute\(",
         attachment_runtime,
     ):
         failures.append("attachment deletion must settle through the professional confirmation component")

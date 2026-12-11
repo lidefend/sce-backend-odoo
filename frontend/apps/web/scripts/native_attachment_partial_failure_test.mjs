@@ -334,6 +334,20 @@ test('versioned delete checks malformed linked receipts and accepts direct delet
   await assert.rejects(execute(), /结果待核对/);
 });
 
+test('versioned delete cannot dispatch if attachment authority is lost during the version read', async () => {
+  const reading = Promise.withResolvers();
+  let allowed = true;
+  const prepare = createNativeAttachmentDelete({
+    declaration: () => versionedDelete, readContext: () => ({}), surface: () => 'form',
+    read: () => reading.promise,
+    write: () => assert.fail('a revoked attachment must not be deleted'),
+  });
+  const deleting = prepare(deleteTarget)(() => true, () => allowed);
+  allowed = false;
+  reading.resolve({ records: [{ id: 7, _sc_record_version: 'row:one' }] });
+  assert.equal(await deleting, null);
+});
+
 test('an issued preview closes when its record changes and its late error stays hidden', async (t) => {
   const r = runtime(t, { initialRecordId: 7 });
   const preview = Promise.withResolvers();

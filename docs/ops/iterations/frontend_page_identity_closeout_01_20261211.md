@@ -875,3 +875,5 @@ P0 前端消费层。移动端以控件身份定位同一容器的正式原生�
 P0 前端消费层同步主线 `ee7e22777`。Web 从 `actionContract.surfacePolicies.attachment_delete_parent_write` 读取删除和版本声明，包含只读表单独立携带的版本声明。打开确认前校验策略，发请求前复核当前范围和附件授权。版本化删除按同一业务范围读取父记录并提交 `if_match` 与 `return_fields: ["id"]`。
 
 冲突时重读父记录并要求重新确认。成功回执仅有 `attachment_only` 时刷新附件列表，有父记录写入时沿用表单刷新和未保存草稿保护。已确认删除但父记录回执不一致时提示用户核对。定向验证覆盖回执身份、版本冲突、仅删除附件及确认时策略变化，远端集成和定时主线发布资格仍由精确版本门禁负责。
+
+隔离数据库在 `351f865ee` 的产品事实验证报告 `attachment_delete_parent_receipt=matched`，回执记录安装和已安装事实对账，验证期间源文件未变。只读正式 Scene 浏览器路径用合成 API 回执确认版本参数、确认后单次请求和仅刷新附件列表，原始证据为 `.runtime/closeout-attachment-delete-browser-r7.log`。协作守卫沿新的删除入口检查执行前权限与确认顺序。
