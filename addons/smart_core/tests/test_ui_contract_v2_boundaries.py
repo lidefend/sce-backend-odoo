@@ -515,15 +515,17 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                    and "CONTRACT_PROJECTION_HOT_CACHE.put_generated" in ast.unparse(handle.body[i]))
         segment = [n for n in handle.body[start:end] if not isinstance(n, (ast.Import, ast.ImportFrom))]
         program = compile(ast.Module(body=segment, type_ignores=[]), str(path), "exec")
-        for record, create, key, token, copies in [
-            (7, False, "key", "token", 0), (0, True, "key", "token", 0),
-            (0, False, None, "token", 0), (0, False, "key", None, 0),
-            (0, False, "key", "token", 1),
+        for record, create, key, token, copies, onchange in [
+            (7, False, "key", "token", 0, False), (0, True, "key", "token", 0, False),
+            (0, False, None, "token", 0, False), (0, False, "key", None, 0, False),
+            (0, False, "key", "token", 1, False),
+            (7, False, "key", "token", 0, True), (0, True, "key", "token", 0, True),
         ]:
             for rejected in (None, "nodes", "capabilities", "references", "delivery"):
-                with self.subTest(record=record, create=create, key=key, token=token, rejected=rejected):
+                with self.subTest(record=record, create=create, key=key, token=token, rejected=rejected, onchange=onchange):
                     events = []
                     source = {"nested": {"value": "before"}}
+                    source_contract = {"model": "x.form"}
                     def copy(value):
                         events.append("copy")
                         return deepcopy(value)
@@ -535,8 +537,15 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                     def trim(value, **kwargs):
                         events.append("trim")
                         return value
+                    def capture_onchange(value, original):
+                        self.assertIs(original, source_contract)
+                        self.assertEqual(value["nested"]["value"], "delivery")
+                        events.append("onchange")
+
                     ns = dict(runtime_record_id=record, is_create_request=create, cache_key=key, source_token=token,
-                              contract_v2=source, deepcopy=copy, self=types.SimpleNamespace(env=object()),
+                              contract_v2=source, source_contract=source_contract, deepcopy=copy,
+                              onchange_authorization=onchange,
+                              self=types.SimpleNamespace(env=object(), _capture_onchange_authorization=capture_onchange),
                               node_validation_native_tree={}, draft_feedback_proof=None, params={},
                               client_type="web", delivery_profile="full", limit_params={},
                               time=types.SimpleNamespace(monotonic=lambda: 0), trim_unified_page_contract_v2=trim,
@@ -550,7 +559,7 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                     else:
                         exec(program, ns)
                     order = ["nodes", "capabilities", "trim", "references", "delivery"]
-                    expected = order[:order.index(rejected)+1] if rejected else order
+                    expected = order[:order.index(rejected)+1] if rejected else order + (["onchange"] if onchange else [])
                     self.assertEqual(events, (["copy"] if copies else []) + expected)
                     self.assertEqual(ns["node_validation_contract"], {"nested": {"value": "before"}} if copies else None)
 

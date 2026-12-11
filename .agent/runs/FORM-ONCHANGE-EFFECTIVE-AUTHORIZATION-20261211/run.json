@@ -1,0 +1,107 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "5c46398eefdff5dc756d03a8c8118fce2ba34784",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/FORM-ONCHANGE-EFFECTIVE-AUTHORIZATION-20261211/run.json",
+    ".agent/goals/FORM-ONCHANGE-EFFECTIVE-AUTHORIZATION-20261211.yaml",
+    "docs/ops/iterations/form_onchange_effective_authorization_20261211.md",
+    "addons/smart_core/handlers/api_onchange.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/ui_contract_v2_projection.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected API and contract checks and the sole governed product fact selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise backend PR HEAD against the current GitHub main base before considering integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/handlers/api_onchange.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "onchange_api": {
+      "kind": "offline",
+      "target": "verify.onchange.feedback_evaluation.unit",
+      "inputs": [
+        "addons/smart_core/handlers/api_onchange.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py"
+      ]
+    },
+    "assembler": {
+      "kind": "offline",
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py"
+      ]
+    },
+    "node_validation": {
+      "kind": "offline",
+      "target": "verify.node_component_validation.unit",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Project onchange status using the effective native form occurrence and authorization.",
+  "id": "FORM-ONCHANGE-EFFECTIVE-AUTHORIZATION-20261211",
+  "branch": "fix/form-onchange-effective-authorization-20261211",
+  "status": "active",
+  "goal": ".agent/goals/FORM-ONCHANGE-EFFECTIVE-AUTHORIZATION-20261211.yaml",
+  "record": "docs/ops/iterations/form_onchange_effective_authorization_20261211.md"
+}

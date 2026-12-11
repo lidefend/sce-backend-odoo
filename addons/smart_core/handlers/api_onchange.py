@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, MissingError, UserError
 
 from ..core.base_handler import BaseIntentHandler
 try:
@@ -48,9 +48,8 @@ class ApiOnchangeHandler(BaseIntentHandler):
     SOURCE_AUTHORITIES = ("odoo.onchange", "ir.model.fields", "ir.ui.view")
     FEEDBACK_MESSAGE_CAPABILITY = "form.feedback.message.v1"
 
-    def _with_v2_patch_if_requested(self, response: Dict[str, Any], params: Dict[str, Any]) -> Dict[str, Any]:
-        if not isinstance(response, dict) or not isinstance(params, dict):
-            return response
+    @staticmethod
+    def _wants_v2_patch(params: Dict[str, Any]) -> bool:
         contract_version = str(
             params.get("contract_version")
             or params.get("contractVersion")
@@ -59,9 +58,14 @@ class ApiOnchangeHandler(BaseIntentHandler):
             or ""
         ).strip()
         include_v2 = parse_bool(params.get("include_v2_patch"), False) or parse_bool(params.get("includeV2Patch"), False)
-        if not include_v2 and not contract_version.startswith("2."):
+        return include_v2 or contract_version.startswith("2.")
+
+    def _with_v2_patch_if_requested(self, response, params, authorized_status=None):
+        if not isinstance(response, dict) or not isinstance(params, dict) or not self._wants_v2_patch(params):
             return response
         data = response.get("data") if isinstance(response.get("data"), dict) else {}
+        if authorized_status:
+            data = {**data, "authorized_widget_status": authorized_status}
         patch = assemble_unified_page_patch_v2(
             data,
             action_id="api.onchange.patch",
@@ -73,6 +77,41 @@ class ApiOnchangeHandler(BaseIntentHandler):
         meta["unified_page_patch_version"] = (patch.get("meta") or {}).get("contractVersion")
         out["meta"] = meta
         return out
+
+    def _read_onchange_authorization(self, record, params, view_id):
+        from ..security.intent_permission import check_intent_target_permission
+        from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from .ui_contract_v2 import UiContractV2Handler
+
+        scope = self._request_context(params)
+        request = {
+            "op": "model",
+            "model": record._name,
+            "view_type": "form",
+            "view_id": view_id,
+            "record_id": record.id or "new",
+            "render_profile": "edit" if record else "create",
+            "client_type": "web_pc",
+            "delivery_profile": "full",
+            "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            "context": scope,
+        }
+        # The field onchange action_id is a contract rule ID. Its native
+        # form entry authority comes from the established page context.
+        for key, context_key in (("action_id", "active_action_id"), ("menu_id", "active_menu_id")):
+            if scope.get(context_key):
+                request[key] = scope[context_key]
+        principal = getattr(self, "_execution_principal", None)
+        if principal:
+            from ..security.credential_service import assert_principal_scope
+
+            assert_principal_scope(
+                principal, intent_name=UiContractV2Handler.INTENT_TYPE, params=request, env=self.env,
+            )
+        check_intent_target_permission(self.env, UiContractV2Handler.INTENT_TYPE, request)
+        handler = UiContractV2Handler(self.env, context=scope)
+        return handler.project_onchange_authorization(request, record)
 
     def _err(self, code: int, message: str):
         return {"ok": False, "error": {"code": code, "message": message}, "code": code}
@@ -425,7 +464,13 @@ class ApiOnchangeHandler(BaseIntentHandler):
         return 0, None
 
     def _request_context(self, params: Dict[str, Any]) -> Dict[str, Any]:
-        ctx = dict(params.get("context") or {}) if isinstance(params.get("context"), dict) else {}
+        raw_context = params.get("context")
+        trusted_context = getattr(self.env, "context", {}) or {}
+        ctx = {
+            key: value for key, value in raw_context.items()
+            if isinstance(key, str)
+            and (not key.startswith("sc.") and key not in {"uid", "su"} or trusted_context.get(key) == value)
+        } if isinstance(raw_context, dict) else {}
         company_id, company_error = parse_positive_int(params.get("company_id"), allow_empty=True)
         if not company_error and company_id:
             ctx["allowed_company_ids"] = [company_id]
@@ -536,13 +581,41 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 native_operation.require_record_access(env_model, "read")
             child_request = "child_initialization" in params or "child_onchange" in params
             native_view = None
-            if child_request:
+            report_authorization = bool(view_id and not child_request and self._wants_v2_patch(params))
+            if child_request or report_authorization:
                 fields_spec, native_view = build_native_onchange_spec(env_model, view_id=view_id or None, include_root=True)
             else:
                 fields_spec = build_native_onchange_spec(env_model, view_id=view_id or None)
             if any(name not in fields_spec or name not in values for name in changed_fields):
                 raise NativeOnchangeSpecError("changed field absent from view or values")
             env_model.check_field_access_rights("read", list(values))
+            authority = None
+            applied_fields = changed_fields
+            fields_with_modifiers = set()
+            if report_authorization:
+                from ..core.native_relation_context import relation_fields
+                from .ui_contract_v2_projection import project_onchange_widget_status
+
+                fields_with_modifiers = {
+                    node.get("name")
+                    for _, node in relation_fields(native_view)
+                    if any(
+                        (node.get(marker) or "").strip().lower() not in {"", "true", "false", "0", "1"}
+                        for marker in ("readonly", "invisible", "required")
+                    )
+                } & fields_spec.keys()
+                if fields_with_modifiers:
+                    authority = self._read_onchange_authorization(env_model, params, view_id)
+                    form, source, write_fields = authority
+                    _, editable = project_onchange_widget_status(form, source, (), values, write_fields)
+                    native_input = {name: value for name, value in values.items() if name in editable}
+                    applied_fields = [name for name in changed_fields if name in editable]
+                    if not record_id and applied_fields:
+                        # An existing native onchange initializes its untouched
+                        # fields from its origin. An unsaved record has no
+                        # origin, and a non-first call does not fetch defaults.
+                        untouched = fields_spec.keys() - native_input.keys()
+                        native_input.update(env_model.default_get(sorted(untouched)))
             if child_request:
                 if "child_initialization" in params and "child_onchange" in params:
                     raise NativeOnchangeSpecError("ambiguous child operation")
@@ -551,11 +624,15 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 operation = initialize_native_child if "child_initialization" in params else onchange_native_child
                 block = params["child_initialization"] if "child_initialization" in params else params["child_onchange"]
                 env_model, onchange_result = operation(env_model, values, fields_spec, block, record_id, view=native_view)
+            elif authority and changed_fields and not applied_fields:
+                onchange_result = {}
             else:
-                onchange_result = env_model.onchange(values, changed_fields, fields_spec)
+                onchange_result = env_model.onchange(
+                    native_input if authority else values, applied_fields, fields_spec,
+                )
         except NativeOnchangeSpecError:
             return self._onchange_error(422, "ONCHANGE_SPEC_INVALID", "字段联动声明不完整或无效")
-        except AccessError:
+        except (AccessError, MissingError):
             return self._onchange_error(403, "ONCHANGE_ACCESS_DENIED", "无权执行字段联动")
         except UserError as exc:
             return self._onchange_error(400, "ONCHANGE_VALIDATION_FAILED", str(exc))
@@ -585,6 +662,27 @@ class ApiOnchangeHandler(BaseIntentHandler):
             prev["domain"] = field_domain
             modifiers_patch[field_name] = prev
 
+        authorized_status = None
+        if report_authorization:
+            modifiers_patch = {name: markers for name, markers in modifiers_patch.items() if name in fields_spec}
+            fields_with_modifiers.update(
+                name for name, markers in modifiers_patch.items()
+                if any(marker in markers for marker in ("readonly", "invisible", "required"))
+            )
+            if fields_with_modifiers:
+                try:
+                    form, source, write_fields = authority or self._read_onchange_authorization(
+                        env_model, params, view_id,
+                    )
+                    verified_facts = {
+                        name: value for name, value in patch.items() if name in fields_spec and name != "id"
+                    } if authority else None
+                    authorized_status, _ = project_onchange_widget_status(
+                        form, source, fields_with_modifiers, values, write_fields, verified_facts,
+                    )
+                except (AccessError, MissingError):
+                    return self._onchange_error(403, "ONCHANGE_FORM_AUTHORITY_UNAVAILABLE", "当前表单授权已不可用，请重新加载")
+
         response = {
             "ok": True,
             "data": {
@@ -593,9 +691,9 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 "modifiers_patch": modifiers_patch,
                 "line_patches": line_patches,
                 "warnings": warnings,
-                "applied_fields": changed_fields,
+                "applied_fields": applied_fields,
             },
             "meta": {"model": model, "intent": self.INTENT_TYPE, "version": self.VERSION, "source_authority": self._source_authority_contract(model)},
         }
-        response = self._with_v2_patch_if_requested(response, params)
+        response = self._with_v2_patch_if_requested(response, params, authorized_status)
         return with_lite_preview_if_requested(response, params, "api_onchange")
