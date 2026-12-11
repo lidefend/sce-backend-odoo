@@ -859,3 +859,5 @@ P0 前端消费层。移动端以控件身份定位同一容器的正式原生�
 本地精准验证负责双端类型检查、关系查询生命周期及移动端候选测试、H5 和微信小程序构建及受影响的浏览器路径。H5 浏览器使用合成 API 回执，小程序覆盖编译。服务端搜索协议和安装验证输入沿用 `7fecbdd5a`，本批没有后端产品源码变更。远端集成和定时主线发布资格仍由各自的精确版本门禁负责。
 
 紧凑投影复现记录为 `.runtime/closeout-mobile-relation-owner-main-repro.log`。H5 浏览器证据为 `.runtime/closeout-mobile-relation-browser-final.log`，Web 正式 Scene 回归日志为 `.runtime/closeout-mobile-native-relation-web-browser.log`。
+
+增量选测已为新移动控件登记现有候选检查，并为共享解析器登记两端消费者的检查。选测回归同时验证无关文档改动保持原范围。

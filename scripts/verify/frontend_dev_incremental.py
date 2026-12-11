@@ -402,7 +402,7 @@ MOBILE_CONTRACT_RULES = {
     "relation_persistence": ("relationPersistence.ts", "relationNativeCommands.ts"),
     "relation_child_interaction": ("relationChildInteraction.ts", "nativeRelationContext.ts"),
     "many2many_members": ("many2manyMembers.ts",),
-    "many2one_candidates": ("relationCandidates.ts", "nativeRelationContext.ts"),
+    "many2one_candidates": ("relationCandidates.ts", "nativeRelationContext.ts", "RelationPickerSearchControls.vue"),
     "native_selection": ("fieldSelection.ts",),
     "numeric_field": ("numericField.ts",),
     "temporal_field": ("temporalField.ts",),
@@ -479,6 +479,10 @@ RULES = (
     Rule(("frontend/packages/schema/src/nativeRelationContext.ts",), (
         "verify.frontend.mobile_many2one_candidates.unit",
         "verify.frontend.mobile_relation_child_interaction.unit",
+        "verify.frontend.professional_relation_lifecycle.unit",
+    ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/nativeRelationSearch.ts",), (
+        "verify.frontend.mobile_many2one_candidates.unit",
         "verify.frontend.professional_relation_lifecycle.unit",
     ), exact_paths=True),
     Rule(("scripts/verify/ci_artifact_host_write_guard.py", "scripts/verify/test_ci_artifact_host_write_guard.py"), ("verify.ci.scheduled_gates",)),
@@ -617,7 +621,9 @@ RULES = (
     ), ("verify.frontend.contract_v2_occurrence_authority.unit",)),
     Rule((
         "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue",
         "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "frontend/apps/web/src/pages/contractForm/relationSearchControls.ts",
         "frontend/apps/web/src/pages/contractForm/relationCreateDialogRuntime.ts",
         "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",

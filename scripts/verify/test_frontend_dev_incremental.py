@@ -441,6 +441,14 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "verify.frontend.mobile_relation_child_interaction.unit",
         })
 
+    def test_relation_search_selects_each_affected_consumer(self):
+        mobile = "verify.frontend.mobile_many2one_candidates.unit"
+        web = "verify.frontend.professional_relation_lifecycle.unit"
+        self.assertEqual(set(select_targets(["frontend/apps/mobile/src/pages/contract/RelationPickerSearchControls.vue"])), {mobile})
+        self.assertIn(web, select_targets(["frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue"]))
+        self.assertTrue({mobile, web}.issubset(select_targets(["frontend/packages/schema/src/nativeRelationSearch.ts"])))
+        self.assertTrue({mobile, web}.isdisjoint(select_targets(["docs/unrelated.md"])))
+
     def test_guard_sources_select_their_executable_make_targets(self):
         cases = {
             "scripts/verify/contract_form_action_plan_builder_guard.py": "verify.contract_form.action_plan.guard",
