@@ -1685,7 +1685,7 @@ function collectGlobalStatus(status: Dict): Dict {
   return asDict(status.globalStatus);
 }
 
-function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage, exactOnchangeStatus = false) {
+function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage) {
   const patch = asDict(patchRaw);
   const layoutPatch = asDict(patch.layoutPatch);
   const runtimePatch = asDict(patch.runtimePatch);
@@ -1705,14 +1705,13 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
   const globalPatch = asDict(statusPatch.globalStatus);
   const containerPatchRows = asList(statusPatch.containerStatus).map((item) => asDict(item));
   const selectorPatchRows = asList(statusPatch.selectorStatus).map((item) => asDict(item));
-  const widgetPatchRows = exactOnchangeStatus
-    ? readOnchangeWidgetStatus(statusPatch.widgetStatus).filter(({ widgetId }) => widgets.value.some(field => field.widgetId === widgetId))
-    : asList(statusPatch.widgetStatus).map((item) => asDict(item));
-  const fieldStatusRows = exactOnchangeStatus ? [] : widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection' || isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType) || isPlainScalarType(field.fieldType)).flatMap(field => {
-    if (field.widgetId === `field.${field.fieldCode}`) return [];
-    const patch = widgetPatchRows.find(row => row.widgetId === `field.${field.fieldCode}`);
-    return patch ? [{ ...patch, widgetId: field.widgetId }] : [];
-  });
+  const declaredWidgetRows = asList(statusPatch.widgetStatus);
+  const nextWidgets = declaredWidgetRows.length && Object.prototype.hasOwnProperty.call(layoutPatch, 'containerTree')
+    ? collectWidgets({ ...layoutContract.value, ...layoutPatch }, statusContract.value)
+    : null;
+  const widgetPatchRows = declaredWidgetRows.length
+    ? readOnchangeWidgetStatus(declaredWidgetRows, new Set((nextWidgets ?? widgets.value).map(field => field.widgetId)))
+    : [];
   const buttonPatchRows = asList(statusPatch.buttonStatus).map((item) => asDict(item));
   const hasDataContractPatch = Boolean(
     native?.fields.size || Object.keys(mainData).length
@@ -1725,51 +1724,56 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
   );
   const hasLayoutPatch = Object.keys(layoutPatch).length > 0;
   const hasRuntimePatch = Object.keys(runtimePatch).length > 0;
-  if (!hasLayoutPatch && !hasRuntimePatch && !hasDataContractPatch && !Object.keys(globalPatch).length && !containerPatchRows.length && !selectorPatchRows.length && !widgetPatchRows.length && !buttonPatchRows.length) return;
+  const hasStatusPatch = Boolean(Object.keys(globalPatch).length || containerPatchRows.length
+    || selectorPatchRows.length || widgetPatchRows.length || buttonPatchRows.length);
+  if (!hasLayoutPatch && !hasRuntimePatch && !hasDataContractPatch && !hasStatusPatch) return;
   const current = asDict(contract.value);
   const currentLayout = asDict(current.layoutContract);
   const currentData = asDict(current.dataContract);
   const currentRuntime = asDict(current.runtimeContract);
   const currentStatus = asDict(current.statusContract);
   const nextLayout = hasLayoutPatch ? { ...currentLayout, ...layoutPatch } : currentLayout;
-  const replaceRows = isReplaceDataPatch(patch, dataPatch);
-  const cleanSnapshots = Object.fromEntries(Object.entries(relationSnapshots)
-    .filter(([key]) => !native?.keys.has(key) && !isRelationDraftDirty(key)));
-  const relationRows = mergeRowsByDataKey(native?.rows ?? asDict(currentData.relationRows), cleanSnapshots, replaceRows);
-  if (native) {
-    originalRelationRows.value = native.original;
-    relationMembership.value = native.membership;
+  let nextData = currentData;
+  if (hasDataContractPatch) {
+    const replaceRows = isReplaceDataPatch(patch, dataPatch);
+    const cleanSnapshots = Object.fromEntries(Object.entries(relationSnapshots)
+      .filter(([key]) => !native?.keys.has(key) && !isRelationDraftDirty(key)));
+    const relationRows = mergeRowsByDataKey(native?.rows ?? asDict(currentData.relationRows), cleanSnapshots, replaceRows);
+    if (native) {
+      originalRelationRows.value = native.original;
+      relationMembership.value = native.membership;
+    }
+    if (Object.keys(cleanSnapshots).length) {
+      originalRelationRows.value = { ...originalRelationRows.value,
+        ...Object.fromEntries(Object.keys(cleanSnapshots).map(key => [key, relationRows[key]])) };
+    }
+    const sidecar = native ? receipts.flatMap(line => {
+      if (!native.fields.has(line.field)) return [line];
+      // Native commands own membership; the parallel carrier may only add values.
+      return line.row_state === 'remove' ? [] : [{ ...line, row_state: 'keep' as const }];
+    }) : receipts;
+    const patchedRelationRows = applyRelationRowReceipts(relationRows, sidecar, relationBlocks.value, rememberRelationRemoval);
+    nextData = {
+      ...currentData,
+      mainData: { ...asDict(currentData.mainData), ...mainData },
+      tableRows: mergeRowsByDataKey(asDict(currentData.tableRows), tableRowsPatch, replaceRows),
+      relationRows: patchedRelationRows,
+      treeData: mergeRowsByDataKey(asDict(currentData.treeData), treeDataPatch, replaceRows),
+      ganttData: { ...asDict(currentData.ganttData), ...ganttDataPatch },
+      dictData: { ...asDict(currentData.dictData), ...dictDataPatch },
+      pagination: { ...asDict(currentData.pagination), ...paginationPatch },
+    };
   }
-  if (Object.keys(cleanSnapshots).length) {
-    originalRelationRows.value = { ...originalRelationRows.value,
-      ...Object.fromEntries(Object.keys(cleanSnapshots).map(key => [key, relationRows[key]])) };
-  }
-  const sidecar = native ? receipts.flatMap(line => {
-    if (!native.fields.has(line.field)) return [line];
-    // Native commands own membership; the parallel carrier may only add values.
-    return line.row_state === 'remove' ? [] : [{ ...line, row_state: 'keep' as const }];
-  }) : receipts;
-  const patchedRelationRows = applyRelationRowReceipts(relationRows, sidecar, relationBlocks.value, rememberRelationRemoval);
-  const nextData = {
-    ...currentData,
-    mainData: { ...asDict(currentData.mainData), ...mainData },
-    tableRows: mergeRowsByDataKey(asDict(currentData.tableRows), tableRowsPatch, replaceRows),
-    relationRows: patchedRelationRows,
-    treeData: mergeRowsByDataKey(asDict(currentData.treeData), treeDataPatch, replaceRows),
-    ganttData: { ...asDict(currentData.ganttData), ...ganttDataPatch },
-    dictData: { ...asDict(currentData.dictData), ...dictDataPatch },
-    pagination: { ...asDict(currentData.pagination), ...paginationPatch },
-  };
-  const nextStatus = {
+  const nextStatus = hasStatusPatch ? {
     ...currentStatus,
     globalStatus: Object.keys(globalPatch).length
       ? { ...asDict(currentStatus.globalStatus), ...globalPatch }
       : asDict(currentStatus.globalStatus),
     containerStatus: mergeStatusRows(asList(currentStatus.containerStatus), containerPatchRows, 'containerId'),
     selectorStatus: mergeStatusRows(asList(currentStatus.selectorStatus), selectorPatchRows, 'selector'),
-    widgetStatus: mergeStatusRows(asList(currentStatus.widgetStatus), [...fieldStatusRows, ...widgetPatchRows], 'widgetId'),
+    widgetStatus: mergeStatusRows(asList(currentStatus.widgetStatus), widgetPatchRows, 'widgetId'),
     buttonStatus: mergeStatusRows(asList(currentStatus.buttonStatus), buttonPatchRows, 'btnId'),
-  };
+  } : currentStatus;
   const nextRuntime = hasRuntimePatch ? { ...currentRuntime, ...runtimePatch } : currentRuntime;
   contract.value = {
     ...current,
@@ -1778,7 +1782,7 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
     runtimeContract: nextRuntime,
     statusContract: nextStatus,
   };
-  syncRecordsFromDataPatch(nextData);
+  syncRecordsFromDataPatch(nextData, tableRowsPatch, treeDataPatch);
 }
 
 function isReplaceDataPatch(patch: Dict, dataPatch: Dict): boolean {
@@ -1813,16 +1817,18 @@ function extractPatchRows(value: unknown): Dict[] | null {
   return rows.map((item) => asDict(item)).filter((item) => Object.keys(item).length);
 }
 
-function syncRecordsFromDataPatch(nextData: Dict) {
+function syncRecordsFromDataPatch(nextData: Dict, tablePatch: Dict, treePatch: Dict) {
   const key = activeRecordDataKey.value;
   if (!key || !isListSurface.value) return;
-  const tableRows = asList(asDict(nextData.tableRows)[key]).map((item) => asDict(item)).filter((item) => Object.keys(item).length);
-  const treeRows = asList(asDict(nextData.treeData)[key]).map((item) => asDict(item)).filter((item) => Object.keys(item).length);
-  const patchedRows = tableRows.length ? tableRows : treeRows;
-  if (patchedRows.length) records.value = patchedRows;
+  if (Object.prototype.hasOwnProperty.call(tablePatch, key)) {
+    records.value = asList(asDict(nextData.tableRows)[key]).map(asDict);
+  } else if (Object.prototype.hasOwnProperty.call(treePatch, key)) {
+    records.value = asList(asDict(nextData.treeData)[key]).map(asDict);
+  }
 }
 
-function mergeStatusRows(baseRows: unknown[], patchRows: Dict[], keyName: string): Dict[] {
+function mergeStatusRows(baseRows: unknown[], patchRows: Dict[], keyName: string): unknown[] {
+  if (!patchRows.length) return baseRows;
   const byKey = new Map<string, Dict>();
   baseRows.map((item) => asDict(item)).forEach((row) => {
     const key = asText(row[keyName]);
@@ -3531,7 +3537,7 @@ async function applyOnchangeDataPatch(
     native = result;
   }
   if (!ownsDraft()) return false;
-  applyUnifiedPagePatchV2(projectedPatch, native, domainsOnly);
+  applyUnifiedPagePatchV2(projectedPatch, native);
   applyOnchangeModifiersPatch(asDict(response.data).modifiers_patch, domainsOnly);
   return true;
 }
@@ -3562,7 +3568,23 @@ function applyOnchangeModifiersPatch(raw: unknown, domainsOnly: boolean) {
       return status;
     })
     .filter((row) => Object.keys(row).length > 1);
-  if (rows.length) applyUnifiedPagePatchV2({ statusPatch: { widgetStatus: rows } });
+  const current = contract.value;
+  if (current && rows.length) {
+    const modifiersByField = new Map(rows.map(row => [row.widgetId, row]));
+    const widgetRows = widgets.value.flatMap(field => {
+      const patch = modifiersByField.get(`field.${field.fieldCode}`);
+      if (!patch) return [];
+      const supportsLegacyModifiers = isRelationPickerField(field) || field.fieldType === 'selection'
+        || isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType) || isPlainScalarType(field.fieldType);
+      return field.widgetId === patch.widgetId || supportsLegacyModifiers ? [{ ...patch, widgetId: field.widgetId }] : [];
+    });
+    if (widgetRows.length) {
+      const status = asDict(current.statusContract);
+      contract.value = { ...current, statusContract: {
+        ...status, widgetStatus: mergeStatusRows(asList(status.widgetStatus), widgetRows, 'widgetId'),
+      } };
+    }
+  }
   clearFieldOptionsByFieldCodes(domainChangedFields);
 }
 

@@ -1191,6 +1191,7 @@
       "target": "verify.frontend.mobile_relation_row_patch.unit",
       "kind": "offline",
       "inputs": [
+        "frontend/packages/schema/src/onchangeWidgetStatus.ts",
         "frontend/apps/mobile/scripts/relation_row_patch_test.ts",
         "frontend/apps/mobile/src/pages/contract/index.vue",
         "frontend/apps/mobile/src/pages/contract/relationRowPatch.ts",

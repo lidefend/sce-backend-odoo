@@ -89,6 +89,8 @@ test('only complete and unique widget authorization rows can change a field occu
   assert.deepEqual(readOnchangeWidgetStatus([unlocked, sibling, { widgetId: 'field.note', readonly: false }]),
     [unlocked, sibling]);
   assert.deepEqual(readOnchangeWidgetStatus([unlocked, { widgetId: unlocked.widgetId, readonly: true }, sibling]), [sibling]);
+  assert.deepEqual(readOnchangeWidgetStatus([unlocked, sibling], new Set([sibling.widgetId])), [sibling]);
+  assert.deepEqual(readOnchangeWidgetStatus([unlocked, { ...unlocked, readonly: true }], new Set([unlocked.widgetId])), []);
 });
 
 test('local relation actions require their own permission, and input requires declared edit fields', () => {
