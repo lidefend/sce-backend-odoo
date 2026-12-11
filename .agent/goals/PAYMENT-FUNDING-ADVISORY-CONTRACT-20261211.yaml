@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PAYMENT-FUNDING-ADVISORY-CONTRACT-20261211",
+    "status": "active",
+    "title": "Align payment funding warnings and blocking results",
+    "formal_product_layer": "P1",
+    "layer_target": "P1 payment policy projection",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "standard_industry_product",
+    "objective": "Publish the same native funding details in payment preparation, confirmation and submission.",
+    "why_here": "The effective funding policy and payment reasons belong to P1.",
+    "why_not_elsewhere": [
+      "P0 and the frontend consume the published action semantics."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/models/support/state_guard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ],
+      "product_behavior": "Publish the same native funding details in payment preparation, confirmation and submission."
+    },
+    "exclusions": [
+      "Frontend edits",
+      "Additional ORM selectors",
+      "Deployment and persistent data writes"
+    ],
+    "run": ".agent/runs/PAYMENT-FUNDING-ADVISORY-CONTRACT-20261211/run.json"
+  }
+}

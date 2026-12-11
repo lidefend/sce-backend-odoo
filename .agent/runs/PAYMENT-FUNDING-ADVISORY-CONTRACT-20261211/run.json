@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "499baf289a342cd154ef308b547dcf7c2da7df02",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/PAYMENT-FUNDING-ADVISORY-CONTRACT-20261211/run.json",
+    ".agent/goals/PAYMENT-FUNDING-ADVISORY-CONTRACT-20261211.yaml",
+    "docs/ops/iterations/payment_funding_advisory_contract_20261211.md",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "addons/smart_construction_core/models/support/state_guard.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected API and contract checks and the sole governed product fact selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise backend PR HEAD against the current GitHub main base before considering integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/models/support/state_guard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "native_workflow": {
+      "kind": "offline",
+      "target": "verify.native_view.workflow_action_coverage",
+      "inputs": [
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/models/support/state_guard.py",
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the same native funding details in payment preparation, confirmation and submission.",
+  "id": "PAYMENT-FUNDING-ADVISORY-CONTRACT-20261211",
+  "branch": "fix/payment-funding-advisory-contract-20261211",
+  "status": "active",
+  "goal": ".agent/goals/PAYMENT-FUNDING-ADVISORY-CONTRACT-20261211.yaml",
+  "record": "docs/ops/iterations/payment_funding_advisory_contract_20261211.md"
+}
