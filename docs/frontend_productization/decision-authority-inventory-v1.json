@@ -1482,6 +1482,19 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
+      "decisionKey": "R4_business_state_literal|requires_draft_values|frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "requires_draft_values",
+      "path": "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+      "lines": [
+        298
+      ],
+      "occurrences": 1,
+      "classification": "unclassified",
+      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
+      "ownerLayer": "unresolved"
+    },
+    {
       "decisionKey": "R4_business_state_literal|error|frontend/apps/web/src/views/ActionView.vue",
       "rule": "R4_business_state_literal",
       "literal": "error",
@@ -1912,19 +1925,19 @@
     }
   ],
   "summary": {
-    "totalFindings": 165,
-    "distinctDecisions": 131,
+    "totalFindings": 166,
+    "distinctDecisions": 132,
     "byRule": {
       "R2_intent_literal": 23,
       "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 131
+      "R4_business_state_literal": 132
     },
     "byClassification": {
       "contract-derived": 79,
       "excluded-render-interaction": 85,
-      "unclassified": 1
+      "unclassified": 2
     },
-    "unclassified": 1,
+    "unclassified": 2,
     "contractDerived": 79,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,

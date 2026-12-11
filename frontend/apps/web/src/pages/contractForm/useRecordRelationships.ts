@@ -1,5 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FieldDescriptor } from '@sc/schema';
+import {
+  bindRelationDraftCandidate, readRelationDraftPolicy, relationDraftRequired, relationSavedParentMessage,
+} from '../../../../../packages/schema/src/nativeRelationDraft';
 import type { ContractV2FieldDescriptor } from '../../app/contracts/v2';
 import type { FieldOccurrenceDecision } from './fieldOccurrenceWritability';
 import {
@@ -285,32 +288,48 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     if (!model || entry?.canRead !== true) return null;
     const nativeContext = widgetId ? relationContextForOccurrence(name, widgetId, descriptor) : undefined;
     if (nativeContext === null) return null;
+    let domain = mergedRelationDomain(name, descriptor);
+    let dependencyError = '';
+    if (widgetId) {
+      const info = resolveNativeRelationField(v2ContractStore.value, name, widgetId)?.fieldInfo;
+      try {
+        const policy = readRelationDraftPolicy(info?.relationDraftPolicy, 'candidate_query');
+        domain = bindRelationDraftCandidate(policy, domain,
+          policy?.status === 'requires_draft_values' ? formData[policy.parentField] : undefined);
+      } catch (error) {
+        dependencyError = error instanceof Error ? error.message : '关系候选依赖暂不可用。';
+      }
+    }
     const request = {
       model, fields: relationReadFields(descriptor), order: relationOrder(descriptor),
-      domain: mergedRelationDomain(name, descriptor),
+      domain,
       context: widgetId ? resolveContractFormReadContext(v2ContractStore.value) : pickContractNavQuery(route.query as Record<string, unknown>),
       relation_context: nativeContext,
       optionsLimit: relationOptionsLimit(entry),
       optionsSearchLimit: relationOptionsSearchLimit(entry),
     };
-    return { descriptor, request, owner: widgetId ? relationOccurrenceOwner(name, widgetId) : undefined };
+    return { descriptor, request, dependencyError, owner: widgetId ? relationOccurrenceOwner(name, widgetId) : undefined };
   }
 
   function relationCandidateScope(name: string, widgetId?: string) {
     const candidate = relationCandidateRequest(name, widgetId);
     if (!candidate) return null;
-    const { descriptor, request, owner } = candidate;
-    const identity = JSON.stringify([owner, request]);
+    const { descriptor, request, owner, dependencyError } = candidate;
+    const identity = JSON.stringify([owner, request, dependencyError]);
     const ownsScope = () => {
       try {
         const current = relationCandidateRequest(name, widgetId);
-        return JSON.stringify([current?.owner, current?.request]) === identity;
+        return JSON.stringify([current?.owner, current?.request, current?.dependencyError]) === identity;
       } catch {
         return false;
       }
     };
     const { optionsLimit, optionsSearchLimit, ...input } = request;
     const fetchOptions = async (search: string, limit: number) => {
+      if (dependencyError) {
+        if (ownsScope() && !validationErrors.value.includes(dependencyError)) validationErrors.value = [...validationErrors.value, dependencyError];
+        return [];
+      }
       const listed = await listContractFormRecords({
         ...input, limit, search_term: search || undefined, silentErrors: true,
       });
@@ -410,6 +429,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     const { columns, selection } = relationSearchDialog;
     const controls = readRelationSearchControls(fieldInfo, nativeContext);
     relationSearchDialog.controls = controls;
+    if (controls?.reasonCode === relationDraftRequired) throw new Error(relationSavedParentMessage);
     const request = controls && buildRelationSearchRequest(controls, selection);
     const limit = relationSearchLimit(dialog);
     const listed = await listContractFormRecords({

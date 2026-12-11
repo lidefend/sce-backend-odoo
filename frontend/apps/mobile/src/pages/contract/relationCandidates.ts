@@ -1,4 +1,5 @@
 import { evaluateRelationDomainExpression } from '../../../../../packages/schema/src/nativeRelationDomain';
+import { bindRelationDraftCandidate, readRelationDraftPolicy } from '../../../../../packages/schema/src/nativeRelationDraft';
 import type { ApiDataListRequest, ApiDataListResult } from '../../../../../packages/schema/src/index';
 import {
   buildRelationSearchRequest, readNativeRelationSearchControls, readNativeRelationSearchResult,
@@ -15,6 +16,7 @@ export type RelationCandidateField = {
   relationEntry: Dict;
   relationContext: unknown;
   relationContextSource?: unknown;
+  relationDraftPolicy?: unknown;
   descriptorDomain: unknown;
   domainExpression: unknown;
   runtimeDomain: unknown;
@@ -159,10 +161,13 @@ export function relationCandidateParams(
   const defaultType = asDict(entry.default_vals).type;
   const domain = [...entry.domain as unknown[], ...base, ...effectiveDomain(field.runtimeDomain)];
   if (typeof defaultType === 'string' && defaultType.trim()) domain.push(['type', '=', defaultType]);
+  const draft = readRelationDraftPolicy(field.relationDraftPolicy, 'candidate_query');
+  const candidateDomain = bindRelationDraftCandidate(draft, domain,
+    draft?.status === 'requires_draft_values' ? resolveDependency(draft.parentField) : undefined) ?? domain;
   return {
     ...scope, ...fieldContext,
     op: 'list', model: field.relationModel, fields: [...new Set(['id', 'display_name', entry.display_field])],
-    domain,
+    domain: candidateDomain,
     order: entry.order, limit, offset, ...(keyword ? { search_term: keyword } : {}),
   };
 }

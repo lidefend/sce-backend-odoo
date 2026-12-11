@@ -1,4 +1,5 @@
 import type { ContractV2NormalizedStore } from '../../app/contracts/v2';
+import { readRelationDraftPolicy } from '../../../../../packages/schema/src/nativeRelationDraft';
 import { quickCreateRecordRelation, type RelationQuickCreateSource } from '../../api/data';
 import { canonicalIntentRequestValue } from '../../api/intentRequestIdentity';
 import type { RelationOption } from './types';
@@ -20,6 +21,12 @@ export function resolveRelationQuickCreate(store: ContractV2NormalizedStore | nu
   if (!store || !input.widgetId || store.snapshot.pageInfo.model !== input.model || store.snapshot.pageInfo.viewType !== 'form') return null;
   const node = resolveNativeRelationField(store, input.field, input.widgetId);
   if (!node) return null;
+  try {
+    const dependency = readRelationDraftPolicy(node.fieldInfo?.relationDraftPolicy, 'quick_create');
+    if (dependency && dependency.status !== (input.recordId ? 'saved_parent' : 'independent')) return null;
+  } catch {
+    return null;
+  }
   const identity = node.nativeIdentity;
   const status = store.widgetStatusById.get(input.widgetId);
   if (!identity?.authoritative || !identity.occurrenceKey || status?.auth !== 'edit' || status.visible === false || status.disabled === true) return null;

@@ -13,12 +13,12 @@ const source = { model: input.model, record_id: 7, field: input.field, occurrenc
 const declaration = { ...constants, model: input.target, source, match_field: 'name',
   match: 'exact_then_single_contains', normalization: 'trim_keyword_case_insensitive_literal' };
 
-function storeFor(rule: unknown = declaration, auth = 'edit') {
+function storeFor(rule: unknown = declaration, auth = 'edit', relationDraftPolicy?: unknown) {
   return {
     snapshot: { pageInfo: { model: input.model, viewType: 'form' }, layoutContract: { containerTree: [
       { type: 'field', name: input.field, widgetId: 'other.position', fieldInfo: {},
         nativeIdentity: { authoritative: true, occurrenceKey: 'native/other' } },
-      { type: 'field', name: input.field, widgetId: input.widgetId, fieldInfo: { relationQuickCreate: rule },
+      { type: 'field', name: input.field, widgetId: input.widgetId, fieldInfo: { relationQuickCreate: rule, relationDraftPolicy },
         nativeIdentity: { authoritative: true, occurrenceKey: source.occurrence_key } },
     ] } },
     widgetStatusById: new Map([[input.widgetId, { auth, visible: true }]]),
@@ -37,6 +37,19 @@ test('binds only the authorized field occurrence and its original source', () =>
   assert.deepEqual(resolveRelationQuickCreate(storeFor({ ...declaration, match: 'exact_value',
     normalization: 'contract_tax_percentage', source: { ...source, record_id: 0 },
   }), { ...input, recordId: null })?.source.record_id, 0);
+});
+
+test('quick creation on a new parent requires an independent declared occurrence', () => {
+  const rule = { ...declaration, source: { ...source, record_id: 0 } };
+  const create = { ...input, recordId: null };
+  const policy = (status: string) => ({ quick_create: {
+    parent_field_authority: 'saved_record', accepts_draft_values: false, dependency_status: status,
+    dependency_required_code: 'RELATION_DRAFT_CONTEXT_REQUIRED',
+  } });
+  assert.equal(resolveRelationQuickCreate(storeFor(rule, 'edit', policy('requires_saved_parent')), create), null);
+  assert.equal(resolveRelationQuickCreate(storeFor(rule, 'edit', policy('unresolved')), create), null);
+  assert.equal(resolveRelationQuickCreate(storeFor(rule, 'edit', policy('independent')), create)?.source.record_id, 0);
+  assert.equal(resolveRelationQuickCreate(storeFor(declaration, 'edit', policy('saved_parent')), input)?.source.record_id, 7);
 });
 
 test('passes scope and keyword unchanged except surrounding whitespace, then uses the server label', async () => {

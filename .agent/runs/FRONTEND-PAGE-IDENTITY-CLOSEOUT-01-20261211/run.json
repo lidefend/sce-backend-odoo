@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "ee7e22777d910b920de3884760c2061b5a4066b7",
+  "baseline_sha": "c9b3cc453b7635185d1308fa4149d67ac72db913",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
@@ -403,6 +403,7 @@
     "frontend/apps/web/src/pages/contractForm/nativeAttachmentUpload.ts",
     "frontend/apps/web/src/pages/contractForm/nativeAttachmentVersion.ts",
     "frontend/packages/schema/src/index.ts",
+    "frontend/packages/schema/src/nativeRelationDraft.ts",
     "frontend/packages/schema/src/nativeRelationSearch.ts",
     "frontend/apps/web/scripts/relation_quick_create_test.ts",
     "frontend/apps/web/src/components/template/formSection.mapper.ts",
@@ -1480,7 +1481,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Re-verify compact native relation field ownership, final group pages and draft relation context after a mainline producer update.",
+  "next_exact_step": "Reconcile the current frontend candidate with the required exact-head integration checks and keep pending business acceptance explicitly tracked.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

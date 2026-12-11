@@ -51,6 +51,22 @@ const parent = { model: 'project.project', id: 7, viewId: 81 };
 const reference = { model: parent.model, record_id: parent.id, view_id: parent.viewId, field: field.fieldCode,
   locator: '/form[1]/sheet[1]/group[1]/field[2]' };
 
+test('sends only the declared candidate draft binding and rejects missing or conflicting input', () => {
+  const candidate = { ...field, relationContextSource: { ...reference, record_id: 0 },
+    relationDraftPolicy: { candidate_query: {
+      parent_field_authority: 'saved_record', dependency_status: 'requires_draft_values',
+      dependency_required_code: 'RELATION_DRAFT_CONTEXT_REQUIRED', accepts_draft_values: true,
+      draft_input: { carrier: 'domain', parent_field: 'project_id', target_field: 'native_project_id', operator: '=' },
+    } } };
+  const source = { ...parent, id: 0 };
+  const params = relationCandidateParams(candidate, scope, name => name === 'project_id' ? [41, '项目'] : undefined, '', 0, source);
+  assert.deepEqual(params.domain.at(-1), ['native_project_id', '=', 41]);
+  assert.equal('draft_values' in params, false);
+  assert.throws(() => relationCandidateParams(candidate, scope, () => undefined, '', 0, source), /先填写/);
+  assert.throws(() => relationCandidateParams({ ...candidate, runtimeDomain: [['native_project_id', '=', 42]] },
+    scope, () => 41, '', 0, source), /先填写/);
+});
+
 test('indexes duplicate mobile fields by canonical occurrence and blocks aliases', () => {
   const first = { ...field, widgetId: 'customer-1', nativeOccurrence: { nativeLocator: reference.locator }, relationContextSource: reference };
   const locator = '/form[1]/sheet[1]/group[2]/field[1]';

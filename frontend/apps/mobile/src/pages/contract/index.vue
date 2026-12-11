@@ -502,6 +502,7 @@ interface ContractWidget {
   relationInverse: string;
   relationContext: unknown;
   relationContextSource: unknown;
+  relationDraftPolicy: unknown;
   relationSearchEntry: unknown;
   nativeOccurrence: Dict;
   nativeWidget: string;
@@ -1419,6 +1420,7 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           relationInverse: asText(descriptor.relationField || descriptor.relation_field || config.relationField),
           relationContext: descriptor.context ?? asDict(row.fieldInfo).context ?? config.context,
           relationContextSource: !occurrence && widget.ownerContainerId && widget.nativeLocator ? null : fieldInfo.relationContext,
+          relationDraftPolicy: fieldInfo.relationDraftPolicy,
           relationSearchEntry: fieldInfo.relation_entry ?? fieldInfo.relationEntry,
           nativeOccurrence: asDict(occurrence?.nativeIdentity ?? widget.nativeIdentity ?? row.nativeIdentity),
           nativeWidget: asText(config.nativeWidget || descriptor.widgetType),
@@ -2244,6 +2246,7 @@ async function openRelationPicker(requestedField: ContractWidget) {
       && active.relationModel === field.relationModel && active.relationEntry === field.relationEntry
       && active.relationSearchEntry === field.relationSearchEntry && (asText(active.nativeOccurrence.nativeLocator) || undefined) === parent.locator
       && viewId === formOnchangeViewId() && active.relationContextSource === field.relationContextSource
+      && active.relationDraftPolicy === field.relationDraftPolicy
       && active.relationContext === field.relationContext && active.descriptorDomain === field.descriptorDomain
       && active.domainExpression === field.domainExpression && active.runtimeDomain === field.runtimeDomain;
   };

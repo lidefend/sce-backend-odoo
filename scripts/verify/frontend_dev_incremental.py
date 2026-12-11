@@ -485,6 +485,11 @@ RULES = (
         "verify.frontend.mobile_many2one_candidates.unit",
         "verify.frontend.professional_relation_lifecycle.unit",
     ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/nativeRelationDraft.ts",), (
+        "verify.frontend.mobile_many2one_candidates.unit",
+        "verify.frontend.professional_relation_lifecycle.unit",
+        "verify.frontend.relation_quick_create.unit",
+    ), exact_paths=True),
     Rule(("scripts/verify/ci_artifact_host_write_guard.py", "scripts/verify/test_ci_artifact_host_write_guard.py"), ("verify.ci.scheduled_gates",)),
     Rule(("scripts/ci/contract_mechanism_impact.py", "scripts/ci/test_contract_mechanism_impact.py", "config/ci/contract_mechanism_impact_v1.json"), ("verify.contract.mechanism_impact.unit",)),
     Rule((
