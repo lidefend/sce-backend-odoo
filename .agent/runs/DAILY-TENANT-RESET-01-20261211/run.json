@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "73daf270fe7aeb225de2f02a2d924833bc5c3809",
+  "baseline_sha": "c59dbc4c38231847474ff6a8eb8a0a73135b9b9c",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/DAILY-TENANT-RESET-01-20261211.yaml",
@@ -69,19 +69,19 @@
   "local_validation": {
     "status": "PASS",
     "entrypoint": "make ci.local.iteration",
-    "receipt": ".runtime/frontend-dev-validation/executions/20261211T025207Z-2957904-918107253/receipt.json",
+    "receipt": ".runtime/frontend-dev-validation/executions/20261211T032003Z-3250184-156484803/receipt.json",
     "executed_targets": 2,
     "reused_targets": 16,
-    "customer_bootstrap_tests": 20,
+    "customer_bootstrap_tests": 21,
     "verification_lane_coverage": "PASS"
   },
   "blockers": [
-    "The all-customer-dev read-only preflight discovered two declared customer duties and stopped before any write because the secure carrier root has only Practice's signed carrier; the other tenant has no manifest, signature, public key or runtime entry.",
-    "This candidate is not deployed yet, so the merged namespace-projection ordering has not been replayed against the rebuilt Practice tenant."
+    "The first live Practice reset completed successfully, then the P4 bootstrap tool called the nonexistent target daily.runtime.tenant.namespace.projection instead of daily.runtime.namespace.projection, so namespace projection and signed business bootstrap did not run.",
+    "The all-customer live reset remains blocked until every declared customer tenant has its own reviewed signed carrier; no other tenant data was touched."
   ],
-  "next_exact_step": "Publish the exact all-customer P4 candidate, merge after required CI, deploy it to the daily runtime, then rerun the Practice reset and continue first-login enterprise enablement; provision each remaining tenant's separate reviewed signed carrier before any all-tenant reset.",
+  "next_exact_step": "Publish the exact namespace-target correction, merge after required CI, deploy the corrected main to the daily runtime, then rerun the Practice reset and continue first-login enterprise enablement.",
   "id": "DAILY-TENANT-RESET-01-20261211",
-  "branch": "fix/daily-tenant-reset-all-customer-20261211",
+  "branch": "fix/daily-tenant-namespace-projection-target-20261211",
   "status": "verification_pending",
   "goal": ".agent/goals/DAILY-TENANT-RESET-01-20261211.yaml",
   "record": "docs/ops/iterations/daily_tenant_reset_01_20261211.md"

@@ -782,7 +782,7 @@ def database_reset(
         raise BootstrapError("customer reset receipt did not pass")
     namespace_evidence = evidence.with_name(evidence.name + ".namespace.json")
     _run_make(
-        "daily.runtime.tenant.namespace.projection",
+        "daily.runtime.namespace.projection",
         variables={
             "DAILY_RUNTIME_SSH_HOST": ssh_host,
             "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION": str(declaration_path),
