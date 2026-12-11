@@ -300,7 +300,7 @@ class TestChatterTimelineBoundaries(unittest.TestCase):
                 message,
                 "project.project",
                 7,
-                is_admin=False,
+                deletable_attachments=set(),
                 download_allowed_models={"project.project"},
             )
         finally:

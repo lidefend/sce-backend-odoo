@@ -26,6 +26,9 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
 
     def record_in_business_scope(env_model, record_id, params=None, context=None):
         return record_in_project_scope(env_model, record_id, selected_record_context_id_from_context(params, context))
+from ..core.file_transfer_policy import (
+    attachment_parent_fields_writable, attachment_parent_links, attachments_with_external_references,
+)
 from ..core.request_params import parse_bool, parse_positive_int
 from ..utils.extension_hooks import call_extension_hook_first
 from .file_download import allowed_file_download_models, resolve_file_download_auth_subject
@@ -336,6 +339,9 @@ class ChatterTimelineHandler(BaseIntentHandler):
         ]
         tracking_changes = self._load_tracking_changes(model, message_ids)
         is_admin = self.env.user._is_admin()
+        deletable_attachments = self._deletable_attachments(
+            model, res_id, (attachment for row in rows for attachment in row.attachment_ids), is_admin,
+        )
         download_allowed_models = allowed_file_download_models(self.env)
         items: List[Dict[str, Any]] = []
         for row in rows:
@@ -383,7 +389,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
                             row,
                             model,
                             res_id,
-                            is_admin=is_admin,
+                            deletable_attachments=deletable_attachments,
                             download_allowed_models=download_allowed_models,
                         ),
                         "can_reply": can_modify,
@@ -401,7 +407,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
         model: str,
         res_id: int,
         *,
-        is_admin: bool,
+        deletable_attachments,
         download_allowed_models,
     ) -> List[Dict[str, Any]]:
         items: List[Dict[str, Any]] = []
@@ -411,10 +417,6 @@ class ChatterTimelineHandler(BaseIntentHandler):
                 attachment.check_access_rule("read")
             except AccessError:
                 continue
-            is_direct = (
-                attachment.res_model == model
-                and int(attachment.res_id or 0) == int(res_id)
-            )
             download_model, download_res_id = resolve_file_download_auth_subject(
                 self.env,
                 attachment,
@@ -426,23 +428,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
                 download_res_id,
                 download_allowed_models,
             )
-            can_delete = False
-            is_owner = bool(
-                attachment.create_uid
-                and attachment.create_uid.id == self.env.user.id
-            )
-            if is_direct and (is_admin or is_owner):
-                try:
-                    can_delete = bool(
-                        self.env["ir.attachment"].check_access_rights(
-                            "unlink",
-                            raise_exception=False,
-                        )
-                    )
-                    if can_delete:
-                        attachment.check_access_rule("unlink")
-                except AccessError:
-                    can_delete = False
+            can_delete = attachment.id in deletable_attachments
             items.append(
                 {
                     "id": attachment.id,
@@ -501,6 +487,40 @@ class ChatterTimelineHandler(BaseIntentHandler):
             changes.setdefault(row.mail_message_id.id, []).append(change)
         return changes
 
+    def _deletable_attachments(self, model, res_id, rows, is_admin):
+        candidates = {}
+        for row in rows:
+            is_direct_attachment = row.res_model == model and int(row.res_id or 0) == int(res_id)
+            owner = row.create_uid and row.create_uid.id == self.env.user.id
+            if is_direct_attachment and (is_admin or owner):
+                candidates[row.id] = row
+        if not candidates:
+            return set()
+        from .chatter_attachment_delete import ChatterAttachmentDeleteHandler
+        from ..security.intent_authorization import authorize_handler
+
+        # Use the same intent and native field authority as the mutation.
+        try:
+            authorize_handler(self.env, ChatterAttachmentDeleteHandler, require_declaration=True)
+            parent = self.env[model].browse(res_id)
+            attachment_model = self.env["ir.attachment"]
+            attachment_model.check_access_rights("unlink")
+            linked = attachment_parent_links(parent, candidates.keys())
+            protected = attachments_with_external_references(parent, candidates.keys())
+        except AccessError:
+            return set()
+        deletable = set()
+        for attachment_id, row in candidates.items():
+            if attachment_id in protected:
+                continue
+            try:
+                row.check_access_rule("unlink")
+                if attachment_parent_fields_writable(parent, linked.get(attachment_id, []), attachment_id):
+                    deletable.add(attachment_id)
+            except AccessError:
+                continue
+        return deletable
+
     def _load_attachments(self, model: str, res_id: int, limit: int) -> List[Dict[str, Any]]:
         Attachment = self.env["ir.attachment"]
         domain = self._attachment_search_domain(model, res_id)
@@ -517,14 +537,12 @@ class ChatterTimelineHandler(BaseIntentHandler):
             key=lambda row: (_to_iso(row.create_date) or _to_iso(row.write_date) or "", row.id),
             reverse=True,
         )[:limit]
-        is_admin = self.env.user._is_admin()
+        deletable_attachments = self._deletable_attachments(model, res_id, rows, self.env.user._is_admin())
         download_allowed_models = allowed_file_download_models(self.env)
         items: List[Dict[str, Any]] = []
         for row in rows:
             date_value = _to_iso(row.create_date) or _to_iso(row.write_date)
-            is_owner = bool(row.create_uid and row.create_uid.id == self.env.user.id)
-            is_direct_attachment = row.res_model == model and int(row.res_id or 0) == int(res_id)
-            can_delete = False
+            can_delete = row.id in deletable_attachments
             download_model, download_res_id = resolve_file_download_auth_subject(self.env, row)
             download_projection = _attachment_download_projection(
                 model,
@@ -533,13 +551,6 @@ class ChatterTimelineHandler(BaseIntentHandler):
                 download_res_id,
                 download_allowed_models,
             )
-            if is_direct_attachment and (is_admin or is_owner):
-                try:
-                    can_delete = bool(Attachment.check_access_rights("unlink", raise_exception=False))
-                    if can_delete:
-                        row.check_access_rule("unlink")
-                except AccessError:
-                    can_delete = False
             items.append(
                 {
                     "key": f"a-{row.id}",
