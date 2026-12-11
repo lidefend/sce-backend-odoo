@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  commitMany2oneSelection, hasRelationCandidateAuthority, readMany2oneIdentity, relationCandidateLabelParams, relationCandidateParams,
+  bindRelationPickerQuickCreate, executeRelationPickerQuickCreate, commitMany2oneSelection, hasRelationCandidateAuthority, readMany2oneIdentity, relationCandidateLabelParams, relationCandidateParams,
   indexRelationPickerOccurrences, readRelationPickerSearchPage, relationPickerOccurrence, relationPickerSearchControls,
   relationPickerSearchParams, type RelationCandidateField,
 } from '../src/pages/contract/relationCandidates';
@@ -224,4 +224,66 @@ test('create preserves a numeric default and skips writing an untouched empty va
   assert.deepEqual(save(17, 17)?.vals, { partner_id: 17 });
   assert.deepEqual(save(17, false)?.vals, { partner_id: false });
   assert.deepEqual(save(false, false)?.vals, {});
+});
+
+
+const quickSource = {
+  kind: 'menu', action_id: 18, menu_id: 32, model: 'project.project', record_id: 7,
+  field: field.fieldCode, occurrence_key: 'native/partner/main',
+};
+const quickField = {
+  ...field,
+  widgetAuth: 'edit',
+  nativeOccurrence: { authoritative: true, occurrenceKey: 'native/partner/main' },
+  relationSearchEntry: { default_from_fields: { company_id: 'company_id' } },
+  relationDraftPolicy: { quick_create: {
+    parent_field_authority: 'saved_record', accepts_draft_values: false, dependency_status: 'saved_parent',
+    dependency_required_code: 'RELATION_DRAFT_CONTEXT_REQUIRED',
+  } },
+  relationQuickCreate: {
+    intent: 'api.data', operation: 'relation_quick_create', model: field.relationModel, match_field: 'name',
+    match: 'exact_then_single_contains', normalization: 'trim_keyword_case_insensitive_literal',
+    scope: 'authorized_form_field_and_business_scope', conflict: 'RELATION_QUICK_CREATE_CONFLICT',
+    retry: 'RELATION_QUICK_CREATE_RETRY', result: ['id', 'label', 'outcome'], source: quickSource,
+  },
+};
+const quickParent = { model: 'project.project', id: 7 };
+
+test('quick-create only binds the published current field, permissions and saved dependencies', () => {
+  assert.deepEqual(bindRelationPickerQuickCreate(quickField, quickParent, () => false)?.source, quickSource);
+  assert.equal(bindRelationPickerQuickCreate(quickField, quickParent, name => name === 'company_id'), null);
+  assert.equal(bindRelationPickerQuickCreate(quickField, { ...quickParent, id: 8 }, () => false), null);
+  assert.equal(bindRelationPickerQuickCreate({ ...quickField, widgetAuth: 'read' }, quickParent, () => false), null);
+  assert.equal(bindRelationPickerQuickCreate({ ...quickField, relationDraftPolicy: {} }, quickParent, () => false), null);
+  assert.equal(bindRelationPickerQuickCreate({
+    ...quickField, nativeOccurrence: { ...quickField.nativeOccurrence, occurrenceKey: 'native/partner/other' },
+  }, quickParent, () => false), null);
+  assert.equal(bindRelationPickerQuickCreate({
+    ...quickField,
+    relationDraftPolicy: { quick_create: { ...quickField.relationDraftPolicy.quick_create, dependency_status: 'requires_saved_parent' } },
+    relationQuickCreate: { ...quickField.relationQuickCreate, source: { ...quickSource, record_id: 0 } },
+  }, { ...quickParent, id: 0 }, () => false), null);
+});
+
+test('quick-create sends one scoped request and discards late receipts', async () => {
+  const binding = bindRelationPickerQuickCreate(quickField, quickParent, () => false)!;
+  const scope = { company_id: 10, project_id: 17, context: { allowed_company_ids: [10] } };
+  let owned = true;
+  const calls: unknown[] = [];
+  const result = await executeRelationPickerQuickCreate(binding, scope, '  Existing  ', () => owned, async params => {
+    calls.push(params);
+    return { id: 9, label: 'Existing name', outcome: 'matched' };
+  });
+  assert.deepEqual(result, { id: 9, label: 'Existing name', outcome: 'matched' });
+  assert.deepEqual(calls, [{ ...scope, model: field.relationModel, source: quickSource, op: 'relation_quick_create', keyword: 'Existing' }]);
+  assert.equal(await executeRelationPickerQuickCreate(binding, scope, 'Late', () => owned, async () => {
+    owned = false;
+    return { id: 12, label: 'Late', outcome: 'created' };
+  }), null);
+  let attempts = 0;
+  await assert.rejects(executeRelationPickerQuickCreate(binding, scope, 'Conflict', () => true, async () => {
+    attempts++;
+    throw new Error('RELATION_QUICK_CREATE_CONFLICT');
+  }), /RELATION_QUICK_CREATE_CONFLICT/);
+  assert.equal(attempts, 1);
 });

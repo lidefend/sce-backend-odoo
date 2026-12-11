@@ -53,6 +53,7 @@
     "frontend/apps/mobile/src/pages/contract/structuredField.ts",
     "frontend/apps/mobile/src/pages/contract/temporalField.ts",
     "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
+    "frontend/packages/schema/src/nativeRelationQuickCreate.ts",
     "frontend/apps/mobile/src/pages/contract/relationCandidates.ts",
     "frontend/apps/mobile/src/pages/contract/relationPersistence.ts",
     "frontend/apps/mobile/src/pages/contract/relationNativeCommands.ts",
@@ -1268,6 +1269,7 @@
       "target": "verify.frontend.mobile_many2one_candidates.unit",
       "kind": "offline",
       "inputs": [
+        "frontend/packages/schema/src/nativeRelationQuickCreate.ts",
         "frontend/apps/mobile/scripts/many2one_candidates_test.ts",
         "frontend/apps/mobile/src/pages/contract/index.vue",
         "frontend/apps/mobile/src/pages/contract/relationCandidates.ts",
@@ -1466,6 +1468,7 @@
       "target": "verify.frontend.relation_quick_create.unit",
       "kind": "offline",
       "inputs": [
+        "frontend/packages/schema/src/nativeRelationQuickCreate.ts",
         "frontend/apps/web/scripts/relation_quick_create_test.ts",
         "frontend/apps/web/src/api/data.ts",
         "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue",

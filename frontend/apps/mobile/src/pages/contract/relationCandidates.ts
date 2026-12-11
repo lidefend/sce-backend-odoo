@@ -1,10 +1,13 @@
-import { evaluateRelationDomainExpression } from '../../../../../packages/schema/src/nativeRelationDomain';
+import { evaluateRelationDomainExpression, relationDomainExpression } from '../../../../../packages/schema/src/nativeRelationDomain';
 import { bindRelationDraftCandidate, readRelationDraftPolicy } from '../../../../../packages/schema/src/nativeRelationDraft';
 import type { ApiDataListRequest, ApiDataListResult } from '../../../../../packages/schema/src/index';
 import {
   buildRelationSearchRequest, readNativeRelationSearchControls, readNativeRelationSearchResult,
   type RelationSearchControls, type RelationSearchSelection,
 } from '../../../../../packages/schema/src/nativeRelationSearch';
+import {
+  readNativeRelationQuickCreate, readRelationQuickCreateReceipt, type RelationQuickCreateDeclaration,
+} from '../../../../../packages/schema/src/nativeRelationQuickCreate';
 import { asDict } from './primaryRecordSource';
 import { nativeRelationContextReference } from './nativeRelationContext';
 
@@ -51,6 +54,37 @@ export function relationPickerOccurrence(container: Dict, widgetId: string, fiel
   const ownsField = (node: Dict) => node.type === 'field' && node.widgetId === widgetId && node.name === field;
   if (ownsField(container)) return container;
   return (Array.isArray(container.children) ? container.children : []).map(asDict).find(ownsField);
+}
+
+export function bindRelationPickerQuickCreate(
+  field: RelationCandidateField & { nativeOccurrence: Dict; relationQuickCreate: unknown; relationSearchEntry: unknown; widgetAuth: string },
+  parent: { model: unknown; id: number },
+  hasChanged: (name: string) => boolean,
+) {
+  if (field.widgetAuth !== 'edit' || typeof parent.model !== 'string'
+    || !asDict(field.relationDraftPolicy).quick_create) return null;
+  const declaration = readNativeRelationQuickCreate(field.relationQuickCreate, {
+    model: parent.model, recordId: parent.id, field: field.fieldCode, target: field.relationModel,
+    identity: field.nativeOccurrence, dependency: field.relationDraftPolicy,
+  });
+  if (!declaration) return null;
+  const defaults = Object.values(asDict(asDict(field.relationSearchEntry).default_from_fields));
+  try {
+    const domain = field.domainExpression === undefined ? [] : relationDomainExpression(field.domainExpression, field.descriptorDomain).dependencies;
+    if ([...defaults, ...domain].some(name => typeof name !== 'string' || hasChanged(name))) return null;
+    return declaration;
+  } catch {
+    return null;
+  }
+}
+
+export async function executeRelationPickerQuickCreate(
+  declaration: RelationQuickCreateDeclaration, scope: Dict, keyword: string, owns: () => boolean,
+  request: (params: Dict) => Promise<unknown>,
+) {
+  if (!keyword.trim() || !owns()) return null;
+  const receipt = await request({ ...scope, ...declaration, op: 'relation_quick_create', keyword: keyword.trim() });
+  return owns() ? readRelationQuickCreateReceipt(receipt) : null;
 }
 
 export function relationPickerSearchControls(entry: unknown, field: RelationCandidateField, parent: Parent) {

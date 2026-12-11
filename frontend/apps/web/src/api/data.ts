@@ -1,3 +1,5 @@
+import type { RelationQuickCreateSource } from '../../../../packages/schema/src/nativeRelationQuickCreate';
+export type { RelationQuickCreateSource } from '../../../../packages/schema/src/nativeRelationQuickCreate';
 import { intentRequest, intentRequestRaw } from './intents';
 import type {
   ContractFailureMeta,
@@ -490,17 +492,6 @@ export function queryBatchResult(input: {
     },
   });
 }
-
-export type RelationQuickCreateSource = {
-  model: string;
-  record_id: number;
-  field: string;
-  occurrence_key: string;
-  kind: 'menu' | 'action' | 'scene';
-  action_id: number;
-  menu_id: number;
-  scene_key?: string;
-};
 
 export function quickCreateRecordRelation(input: {
   model: string; source: RelationQuickCreateSource; keyword: string; context: Record<string, unknown>;

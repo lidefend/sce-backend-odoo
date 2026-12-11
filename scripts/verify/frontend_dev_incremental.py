@@ -497,6 +497,10 @@ RULES = (
         "verify.frontend.mobile_attachment_timeline.unit",
         "verify.frontend.create_record_user_journey.unit",
     ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/nativeRelationQuickCreate.ts",), (
+        "verify.frontend.mobile_many2one_candidates.unit",
+        "verify.frontend.relation_quick_create.unit",
+    ), exact_paths=True),
     Rule((
         "frontend/apps/web/src/pages/contractForm/relationQuickCreate.ts",
         "frontend/apps/web/scripts/relation_quick_create_test.ts",
