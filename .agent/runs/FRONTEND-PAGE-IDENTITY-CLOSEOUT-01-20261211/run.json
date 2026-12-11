@@ -682,6 +682,7 @@
       "kind": "offline",
       "inputs": [
         "frontend/apps/web/src/app",
+        "frontend/packages/schema/src/actionConfirmationWire.ts",
         "frontend/apps/web/src/views/ActionView.vue",
         "frontend/apps/web/src/stores/session.ts",
         "frontend/apps/web/src/stores/sessionPersistence.ts",

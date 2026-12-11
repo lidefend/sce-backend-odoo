@@ -1056,3 +1056,7 @@ Web 标准预览的 Scene 断言核对实际请求的 `scene_key`、`source_type
 候选 `256b97753` 的两项验证工具阻断均已修复并在本地复验。工作流测试汇集 Make 对 `verify.frontend.pr.unit` 的所有直接依赖声明，显式核对原有必需项及新增的集合字段动作、批量结果测试。表单状态守卫的反例修改当前子表失效 watcher 的执行时机，继续证明草稿同步发布与子表请求失效分别受各自的守卫约束。两项均对应 PIT-088，本次整改不修改产品运行源码。
 
 原失败证据见 [public_guard](https://github.com/lidefend/sce-backend-odoo/actions/runs/48895289443) 和 [frontend_release_gate](https://github.com/lidefend/sce-backend-odoo/actions/runs/48895289422)。新候选须重新核对远端必需检查及独立复核。正式菜单验收保留原状态，微信真机暂缓。
+
+独立复核确认候选 `e00beefcc` 的原两项整改，并发现两处下游验证问题。标签候选测试改从已展示的标签进入下拉框，保留首次打开、重开复用、搜索和草稿断言。动作冒烟测试加载实际的共享确认协议模块，继续执行原有动作断言。对应的测试和共享输入均纳入本地增量选测。两处远端失败分别见 [专业质量检查](https://github.com/lidefend/sce-backend-odoo/actions/runs/48896711321/job/150377200437) 和 [前端检查](https://github.com/lidefend/sce-backend-odoo/actions/runs/48896711215)。
+
+供应商耦合守卫、Web 表单 Chromium 13 场景和共享确认协议的动作冒烟复验通过。标准前端门禁还发现五处前端提示文案和一处主线既有导入提示。前端五处已修正，仍以发布的原因文本为优先。文案守卫剩余项为 `addons/smart_core/handlers/api_data_import.py` 的缺少导入提交标识提示，对应 PIT-089。

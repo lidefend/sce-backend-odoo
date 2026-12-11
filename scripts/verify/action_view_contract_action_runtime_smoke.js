@@ -100,6 +100,13 @@ async function main() {
     throw new Error('applyActionViewV2ButtonStatus must preserve buttons without status');
   }
 
+  const confirmationModule = { exports: {} };
+  const confirmationPath = path.join(ROOT, 'frontend/packages/schema/src/actionConfirmationWire.ts');
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(confirmationPath, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText, {
+    module: confirmationModule, exports: confirmationModule.exports,
+  }, { filename: confirmationPath });
   const promptModule = { exports: {} };
   const promptPath = path.join(ROOT, 'frontend/apps/web/src/app/contract/actionPrompt.ts');
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(promptPath, 'utf8'), {
@@ -107,6 +114,7 @@ async function main() {
   }).outputText, {
     module: promptModule, exports: promptModule.exports,
     require: (name) => {
+      if (name.endsWith('actionConfirmationWire')) return confirmationModule.exports;
       if (name.endsWith('contractRuntime')) return { parseMaybeJsonRecord: value => value || {} };
       if (name.endsWith('contractGap')) return { contractGapError: (_facts, message) => new Error(message) };
       throw new Error(`unexpected prompt dependency ${name}`);

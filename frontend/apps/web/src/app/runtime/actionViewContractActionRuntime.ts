@@ -133,7 +133,7 @@ export function applyActionViewV2ButtonStatus<T extends ActionViewContractStatus
   if (status?.disabled === true || (action.nativeButton && (status?.visible !== true || status.disabled !== false))) {
     action.enabled = false;
     action.authorityEnabled = false;
-    action.hint = status?.reasonMessage || status?.reasonCode || '当前契约未授予此操作';
+    action.hint = status?.reasonMessage || status?.reasonCode || '当前无法执行此操作';
   }
   return action;
 }

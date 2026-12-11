@@ -87,7 +87,7 @@ export function createRecordFieldActions(options: {
       resolveFieldAction(options.getContext(), reference);
       return '';
     } catch (error) {
-      return error instanceof Error ? error.message : '当前契约未授予此操作';
+      return error instanceof Error ? error.message : '当前无法执行此操作';
     }
   }
 

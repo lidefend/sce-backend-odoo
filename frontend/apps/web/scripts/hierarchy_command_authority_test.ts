@@ -42,6 +42,6 @@ assert.equal(hierarchyCommandDisabledReason(command, rule, { id: 7 }), '当前�
 assert.equal(hierarchyCommandDisabledReason(command, { ...rule, executionScope: 'context' }, row), '当前页面契约未提供此命令的执行规则');
 assert.equal(hierarchyCommandDisabledReason(command, { ...rule, refreshPolicy: undefined }, row), '当前页面契约未提供此命令的执行规则');
 const denied = applyActionViewV2ButtonStatus({ ...rule }, {});
-assert.equal(hierarchyCommandDisabledReason(command, denied ?? undefined, row), '当前契约未授予此操作');
+assert.equal(hierarchyCommandDisabledReason(command, denied ?? undefined, row), '当前无法执行此操作');
 
 console.log('[hierarchy_command_authority_test] PASS cases=17');

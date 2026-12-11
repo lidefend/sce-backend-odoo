@@ -1669,6 +1669,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             [
                 "verify.execute_button.authority.unit",
                 "verify.frontend.lint.src",
+                "verify.frontend.product_language.guard",
                 "verify.frontend.systemic.convergence.static",
                 "verify.frontend.typecheck.strict",
                 "verify.p0_c_fix01.action_id.orm",
@@ -1683,6 +1684,13 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ]),
             ["verify.action_view_runtime_smoke.behavior"],
         )
+        for path in (
+            "frontend/apps/web/src/app/contract/actionPrompt.ts",
+            "frontend/packages/schema/src/actionConfirmationWire.ts",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("verify.action_view_runtime_smoke.behavior", select_targets([path]))
+
     def test_contract_consumer_declaration_changes_select_their_owners(self) -> None:
         cases = {
             "addons/smart_construction_core/tests/test_tender_award_fact.py": [
@@ -1973,6 +1981,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 targets = select_targets([path])
                 self.assertIn("verify.frontend.professional_workflow.unit", targets)
                 self.assertNotIn("verify.frontend.native_form_action_presentation.browser", targets)
+        self.assertIn("verify.frontend.playwright_vendor_coupling.guard", select_targets([
+            "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+        ]))
 
     def test_overlay_lifecycle_inputs_select_the_shared_primitive_guard(self) -> None:
         for path in (

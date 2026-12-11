@@ -552,6 +552,7 @@ RULES = (
         "verify.frontend.submission_readiness_notice_contract.unit",
     ), exact_paths=True),
     Rule(("frontend/packages/schema/src/actionConfirmationWire.ts",), (
+        "verify.action_view_runtime_smoke.behavior",
         "verify.frontend.mobile_primary_record_source.unit",
         "verify.frontend.canonical_form_presenter.unit",
     ), exact_paths=True),
@@ -619,6 +620,11 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/handlers/ui_contract_v2.py",
+        "frontend/apps/web/src/app/action_runtime/useActionViewContractActionButtonRuntime.ts",
+        "frontend/apps/web/src/app/action_runtime/useHierarchyCommandRuntime.ts",
+        "frontend/apps/web/src/app/contract/recordFieldActions.ts",
+        "frontend/apps/web/src/app/runtime/actionViewContractActionRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
     ), ("verify.frontend.product_language.guard",)),
     Rule((
         "docs/low_code_config_capability_iteration.md",
@@ -2124,6 +2130,7 @@ RULES = (
     Rule((
         "scripts/verify/action_view_contract_action_runtime_smoke.js",
         "scripts/verify/action_view_route_runtime_smoke.js",
+        "frontend/apps/web/src/app/contract/actionPrompt.ts",
     ), (
         "verify.action_view_runtime_smoke.behavior",
     )),
@@ -3862,6 +3869,9 @@ RULES = (
         "verify.frontend.dev.incremental.unit",
         "verify.frontend.playwright_vendor_coupling.guard",
     )),
+    Rule(("frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",), (
+        "verify.frontend.playwright_vendor_coupling.guard",
+    ), exact_paths=True),
     Rule((
         "addons/smart_core/core/native_action_view_set.py",
         "addons/smart_core/app_config_engine/services/resolvers/action_resolver.py",

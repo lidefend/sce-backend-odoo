@@ -345,21 +345,21 @@ try {
       if (mode === 'relation-tags') {
         const tags = form.locator('[data-semantic-component="ProfessionalManyToManySelect"]');
         const control = tags.locator('input');
-        const toggle = tags.locator('.t-input__suffix').first();
         const candidateCalls = () => calls.filter(call => call.model === 'project.tags' && call.op === 'list');
         const defaultOption = page.getByText('默认候选标签', { exact: true });
         const name = form.getByRole('textbox', { name: /^Name/ });
-        await tags.getByText('已有标签', { exact: true }).waitFor();
+        const selectedTag = tags.getByText('已有标签', { exact: true });
+        await selectedTag.waitFor();
         await page.waitForTimeout(400);
         assert.equal(candidateCalls().length, 0, 'mount hydrates selected labels without a candidate request');
-        await toggle.click();
+        await selectedTag.click();
         await defaultOption.waitFor({ timeout: 8000 });
         assert.equal(candidateCalls().length, 1);
         assert.equal(candidateCalls()[0].limit, 6);
         assert.equal(candidateCalls()[0].relationContext.locator, '/form[1]/field[2]');
         await name.click();
         await defaultOption.waitFor({ state: 'hidden' });
-        await toggle.click();
+        await selectedTag.click();
         await defaultOption.waitFor({ timeout: 8000 });
         await page.waitForTimeout(400);
         assert.equal(candidateCalls().length, 1, 'reopen reuses the current empty-keyword candidates');

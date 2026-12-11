@@ -108,7 +108,7 @@ export function useActionViewContractActionButtonRuntime(options: UseActionViewC
     const authorityAllowed = row.enabled !== false && (!nativeButton || row.native_authorized === true);
     const enabled = authorityAllowed && enabledBySelection;
     const hint = !authorityAllowed
-      ? String(row.reason_message || options.pageText('action_not_available', '当前契约未授予此操作'))
+      ? String(row.reason_message || options.pageText('action_not_available', '当前无法执行此操作'))
       : enabledBySelection ? '' : selection === 'single'
         ? options.pageText('hint_select_single_record', '请选择 1 条记录')
         : options.pageText('hint_select_record_first', '请先选择记录');

@@ -57,7 +57,7 @@ export function relationEntry(descriptor?: FieldDescriptor) {
       failureClass: 'contract_mismatch',
       missing: `field.${fieldName}.relationEntry.switch_context`,
       requiredDeclarationLayer: 'P0:smart_core:relation_entry_projection',
-    }, `关系字段 ${fieldName} 启用了旧上下文切换，当前契约缺少可执行的切换声明`);
+    }, `关系字段 ${fieldName} 缺少可用的上下文切换配置`);
   }
   const entryTarget = row.entry_target && typeof row.entry_target === 'object' && !Array.isArray(row.entry_target)
     ? row.entry_target as Record<string, unknown>

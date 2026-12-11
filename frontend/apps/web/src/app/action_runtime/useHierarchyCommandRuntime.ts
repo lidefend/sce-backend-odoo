@@ -55,7 +55,7 @@ export function hierarchyCommandDisabledReason(
   if (!action || !['record', 'recordset'].includes(action.executionScope || '') || !action.refreshPolicy) {
     return '当前页面契约未提供此命令的执行规则';
   }
-  if (!action.authorityEnabled) return action.hint || '当前契约未授予此操作';
+  if (!action.authorityEnabled) return action.hint || '当前无法执行此操作';
   const id = Number(record?.id);
   if (!record || !Number.isInteger(id) || id <= 0) return '请先选择记录';
   if (command.availabilityField && record[command.availabilityField] !== true) return '当前记录不允许此操作';
