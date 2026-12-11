@@ -305,6 +305,9 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     if (response.snapshot.pageInfo.viewType !== 'form') {
       throw new Error(`表单配置视图类型错误：${response.snapshot.pageInfo.viewType}`);
     }
+    if (route.name === 'page' && (!currentModel || response.snapshot.pageInfo.model !== currentModel)) {
+      throw new Error('刷新后的表单模型与当前页面契约不一致');
+    }
     contract.value = response.snapshot;
     contractMeta.value = response.snapshot.meta as unknown as Record<string, unknown>;
     v2ContractStore.value = response.store;

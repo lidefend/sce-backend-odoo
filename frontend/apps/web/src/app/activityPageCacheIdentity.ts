@@ -37,7 +37,11 @@ export function resolveActivityRouteKey(input: ActivityRouteIdentityInput): stri
     const sceneKey = text(params.sceneKey ?? meta.sceneKey);
     if (!sceneKey) return '';
     const recordId = text(query.record_id);
-    if (recordId) return `scene:${sceneKey}:record:${recordId}`;
+    if (recordId && recordId !== 'new') return `scene:${sceneKey}:record:${recordId}`;
+    if (text(query.render_profile) === 'create') {
+      const instanceId = text(query.activity_page_id);
+      return instanceId ? `scene:${sceneKey}:create:${context}:${instanceId}` : '';
+    }
     return `scene:${sceneKey}:all:${context}`;
   }
   if (routeName === 'record' || routeName === 'model-form') {

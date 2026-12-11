@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6a0df062996bcfd65b0ca6716b1368324e230b62",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
+    ".agent/runs/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211/run.json",
+    "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
+    "frontend/apps/web/scripts/activity_page_retention_test.ts",
+    "frontend/apps/web/scripts/create_record_user_journey_test.ts",
+    "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
+    "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
+    "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
+    "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+    "frontend/apps/web/src/app/recordFormActivityRoute.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "frontend/apps/web/src/pages/contractForm/contractFormRouteIdentity.ts",
+    "frontend/apps/web/src/pages/contractForm/formRouteInstanceIdentity.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+    "frontend/apps/web/src/router/index.ts"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the changed Web route, contract consumer, create history and activity/cache ownership."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact Web candidate against current target base before protected integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "frontend"
+  },
+  "checks": {},
+  "blockers": [
+    "environment_defect: the local Docker socket rejects access, so the candidate browser journey was not run.",
+    "environment_defect: the Node-to-Python stdin subprocess stalls in the route-authority unit; the incremental lane was interrupted and produced no passing receipt.",
+    "environment_defect: the managed GitHub git transport cannot resolve github.com; protected PR integration is pending."
+  ],
+  "next_exact_step": "On a governed runner with working Node-to-Python subprocess I/O, rerun make ci.local.iteration on the exact candidate. Publish through the protected PR lane and run the affected browser journey against that same candidate.",
+  "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
+  "branch": "fix/frontend-page-identity-closeout-20261211",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
+  "record": "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md"
+}

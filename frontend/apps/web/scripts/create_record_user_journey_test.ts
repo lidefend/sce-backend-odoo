@@ -30,6 +30,18 @@ assert.equal(resolveContractFormRouteModel({
 assert.equal(resolveContractFormRouteModel({
   contractModel: 'contract.model',
 }), 'contract.model');
+assert.equal(resolveContractFormRouteModel({
+  routeName: 'page',
+  routeModel: 'stale.route.model',
+  queryModel: ['stale.query.model'],
+  bootstrapModel: 'scene.contract.model',
+  contractModel: 'previous.record.model',
+}), 'scene.contract.model', 'the current Scene contract supplies the form operation model');
+assert.equal(resolveContractFormRouteModel({
+  routeName: 'page',
+  queryModel: 'stale.query.model',
+  contractModel: 'previous.record.model',
+}), '', 'a missing Scene bootstrap cannot bind to a previous form or URL model');
 assert.equal(resolveContractFormRouteRecordId({
   routeRecordId: '12',
   queryRecordId: '13',

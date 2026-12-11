@@ -14,8 +14,12 @@ export function normalizeFormRouteOwnerIdentity(input: {
   const sceneKey = String(input.sceneKey || '').trim();
   if (routeName === 'scene') return sceneKey ? `scene:${sceneKey}` : '';
   if (!['page', 'record', 'model-form'].includes(routeName) || !model || !recordId) return '';
-  if (recordId !== 'new') return `record:${model}:${recordId}`;
   const activityPageId = String(input.activityPageId || '').trim();
+  if (routeName === 'page') {
+    if (!sceneKey) return '';
+    return recordId === 'new' ? `scene:${sceneKey}:new:${activityPageId}` : `scene:${sceneKey}:record:${recordId}`;
+  }
+  if (recordId !== 'new') return `record:${model}:${recordId}`;
   if (activityPageId) return `new:${model}:page:${activityPageId}`;
   const actionId = Number(input.actionId || 0) || 0;
   const menuId = Number(input.menuId || 0) || 0;

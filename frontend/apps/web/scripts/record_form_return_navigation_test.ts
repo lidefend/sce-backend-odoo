@@ -76,6 +76,16 @@ check('only a Scene create profile is treated as a create form', () => {
   assert.equal(redirect?.query.activity_page_id, 'ap_record');
 });
 
+check('a saved record does not gain a draft identity', () => {
+  assert.equal(resolveCreateFormActivityRedirect({
+    routeName: 'page',
+    routeParams: { sceneKey: 'finance.receipt' },
+    query: { render_profile: 'create', record_id: '39' },
+    hash: '',
+    createActivityInstanceId: () => 'ap_unused',
+  }), null);
+});
+
 check('activity identity injection never carries a navigation mode of its own', () => {
   // The caller decides push vs replace. The redirect must expose no mode key at
   // all, so a caller that replaces keeps replacing (no extra history entry) and

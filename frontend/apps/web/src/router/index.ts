@@ -92,6 +92,7 @@ function resolveActivityRoute(to: RouteLocationNormalized): string {
     const query = buildActivityQuery(to, [
       'record_id',
       'render_profile',
+      'activity_page_id',
       'entry_intent',
       'project_id',
       'scene_intent',
@@ -169,6 +170,9 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
     key = activityKey || `scene:${sceneKey || String(to.name || 'scene')}`;
     kind = sceneKey === 'workspace.home' || to.name === 'scene-home' ? 'workspace' : 'scene';
     recordId = routeQueryText(to.query.record_id);
+    if (to.name === 'page' && !recordId && routeQueryText(to.query.render_profile) === 'create') {
+      recordId = 'new';
+    }
     actionId = positiveInteger(session.currentAction?.action_id);
     menuId = positiveInteger(session.currentAction?.menu_id);
     model = String(session.currentAction?.model || '');
@@ -263,6 +267,14 @@ router.beforeEach(async (to) => {
       return { path: to.path, query: normalizedEmbeddedQuery.query };
     }
   }
+  const createFormActivityRedirect = resolveCreateFormActivityRedirect({
+    routeName: to.name,
+    routeParams: to.params,
+    query: to.query,
+    hash: to.hash,
+    createActivityInstanceId,
+  });
+  if (createFormActivityRedirect) return createFormActivityRedirect as never;
   if (!isLoginRoute && to.name !== 'access-denied' && session.isReady) {
     if (to.name === 'page') {
       const sceneKey = routeQueryText(to.params.sceneKey);
@@ -356,14 +368,6 @@ router.beforeEach(async (to) => {
   if (normalizedWorkbenchPath !== to.fullPath && normalizedWorkbenchPath !== to.path) {
     return splitRoutePath(normalizedWorkbenchPath);
   }
-  const createFormActivityRedirect = resolveCreateFormActivityRedirect({
-    routeName: to.name,
-    routeParams: to.params,
-    query: to.query,
-    hash: to.hash,
-    createActivityInstanceId,
-  });
-  if (createFormActivityRedirect) return createFormActivityRedirect as never;
   if (to.name === 'page') return true;
   if (isAdminRouteAccessDenied(to.meta, session.user)) {
     return { path: session.resolveLandingPath('/') };

@@ -19,8 +19,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { useSessionStore } from '../stores/session';
+import { resolveActivityRouteKey } from '../app/activityPageCacheIdentity';
+import { currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
 import ActionView from '../views/ActionView.vue';
 import ContractFormPage from './ContractFormPage.vue';
 import ProductFormLoadingSkeleton from '../components/product-record/ProductFormLoadingSkeleton.vue';
@@ -37,6 +40,16 @@ import {
 import { contractGapError } from '../app/contract/contractGap';
 
 const route = useRoute();
+const session = useSessionStore();
+const activityKey = computed(() => resolveActivityRouteKey({
+  routeName: route.name,
+  params: route.params,
+  query: route.query,
+  selectedRecordId: session.recordContext?.selected?.id,
+}));
+const ownActivityKey = activityKey.value;
+const contextEpoch = ref(currentContextEpoch());
+onScopeDispose(onContextEpochChange(() => { contextEpoch.value = currentContextEpoch(); }));
 const bootstrap = shallowRef<PageContractBootstrap | null>(null);
 const loading = ref(false);
 const errorMessage = ref('');
@@ -52,7 +65,8 @@ function queryText(key: string): string {
 }
 
 const pageIdentity = computed(() => {
-  if (route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey) {
+  if (!session.isReady || route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey
+    || activityKey.value !== ownActivityKey) {
     return null;
   }
   const recordId = queryText('record_id');
@@ -74,6 +88,7 @@ const pageIdentity = computed(() => {
       contextRaw,
       previewToken,
       previewRoleKey,
+      contextEpoch.value,
     ]),
   };
 });
@@ -88,7 +103,12 @@ async function loadPageContract(
 ): Promise<void> {
   if (!identity) return;
   const currentGeneration = ++generation;
+  const requestEpoch = currentContextEpoch();
+  const requestOwnsPage = () => currentGeneration === generation
+    && pageIdentity.value?.key === identity.key
+    && isCurrentContextEpoch(requestEpoch);
   errorMessage.value = '';
+  if (identity.key !== loadedIdentity.value) bootstrap.value = null;
   loading.value = true;
   try {
     const result = await loadSceneContractV2(identity.sceneKey, {
@@ -98,7 +118,7 @@ async function loadPageContract(
       previewToken: identity.previewToken,
       previewRoleKey: identity.previewRoleKey,
     });
-    if (currentGeneration !== generation) return;
+    if (!requestOwnsPage()) return;
     const viewType = String(result.snapshot.pageInfo.viewType || '').trim().toLowerCase();
     const renderKind = resolvePageContractRenderKind(viewType);
     if (!renderKind) {
@@ -113,7 +133,7 @@ async function loadPageContract(
       sceneKey: identity.sceneKey,
       actionId: actionIdentity.actionId,
       menuId: actionIdentity.menuId,
-      model: actionIdentity.model || queryText('model'),
+      model: actionIdentity.model,
       recordId: identity.recordId || null,
       viewType,
       renderKind,
@@ -123,7 +143,7 @@ async function loadPageContract(
     };
     loadedIdentity.value = identity.key;
   } catch (error) {
-    if (currentGeneration !== generation) return;
+    if (!requestOwnsPage()) return;
     loadedIdentity.value = '';
     errorMessage.value = errorText(error);
   } finally {

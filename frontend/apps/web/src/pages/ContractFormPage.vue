@@ -827,8 +827,9 @@ function formRouteIdentity() {
     String(route.name || ''),
     model.value,
     String(recordId.value || ''),
-    String(query.action_id || ''),
-    String(query.menu_id || ''),
+    String(actionId.value || ''),
+    String(menuId.value || ''),
+    String(query.activity_page_id || ''),
     String(recordId.value ? '' : (query.view_id || query.viewId || '')),
     String(recordId.value ? '' : createRouteDefaultsFingerprint(query)),
   ].join('|');
@@ -838,7 +839,7 @@ function formRouteOwnerIdentity() {
   return normalizeFormRouteOwnerIdentity({
     routeName: route.name,
     model: model.value,
-    recordId: recordId.value,
+    recordId: recordId.value ?? (route.name === 'page' ? 'new' : null),
     activityPageId: query.activity_page_id,
     actionId: query.action_id,
     menuId: query.menu_id,
@@ -1177,6 +1178,7 @@ async function runRecordDeleteAction() {
   }
 }
 const model = computed(() => resolveContractFormRouteModel({
+  routeName: route.name,
   routeModel: route.params.model,
   queryModel: route.query.model,
   bootstrapModel: pageContractBootstrap?.value?.model,
@@ -1191,8 +1193,11 @@ const isManagedRelationCreateDialog = computed(() => Boolean(
 const formExitPresentation = computed(() => resolveContractFormExitPresentation(
   isManagedRelationCreateDialog.value,
 ));
-const menuId = computed(() => Number(route.query.menu_id || pageContractBootstrap?.value?.menuId || 0) || 0);
+const menuId = computed(() => route.name === 'page'
+  ? pageContractBootstrap?.value?.menuId || 0
+  : Number(route.query.menu_id || 0) || 0);
 const actionId = computed(() => {
+  if (route.name === 'page') return pageContractBootstrap?.value?.actionId || null;
   const isCreateRoute = !recordId.value;
   const menuAction = findActionMetaByMenu(session.menuTree, menuId.value);
   return resolveActionIdFromContext({

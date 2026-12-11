@@ -25,7 +25,9 @@ const PAGE_ROUTE_IDENTITY_QUERY_KEYS = [
   'scene_label',
   'menu_id',
   'action_id',
+  'model',
   'view_id',
+  'viewId',
 ] as const;
 
 function text(value: unknown): string {
@@ -150,11 +152,18 @@ export function sceneContractActionIdentity(snapshot: ContractV2NormalizedStore[
       ? envelope.nativeTarget
       : {}
   ) as Record<string, unknown>;
-  const actionId = positiveInteger(nativeTarget.actionId || nativeTarget.action_id);
-  const menuId = positiveInteger(nativeTarget.menuId || nativeTarget.menu_id);
+  const model = text(snapshot.pageInfo.model);
+  const nativeModel = text(nativeTarget.model);
+  if (text(snapshot.pageInfo.viewType).toLowerCase() === 'form' && (!model || (nativeModel && nativeModel !== model))) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'pageInfo.model',
+      requiredDeclarationLayer: 'P0:smart_core:unified_page_contract_v2_assembler',
+    }, '表单契约模型缺失或与原生动作目标不一致');
+  }
   return {
-    actionId,
-    menuId,
-    model: text(nativeTarget.model || snapshot.pageInfo.model),
+    actionId: positiveInteger(nativeTarget.actionId || nativeTarget.action_id),
+    menuId: positiveInteger(nativeTarget.menuId || nativeTarget.menu_id),
+    model,
   };
 }
