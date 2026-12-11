@@ -1,0 +1,12 @@
+# Generated Nginx namespace map verification
+
+Base `932aa3552f9daaebb51196a9374e6450b1b8b987`. P4 updates the gateway validation tool to check the generated serving and private route maps and the declared cookie scope. The shipped routing code and deployment templates are input facts. L0 verifies identity and path ownership. L1 runs the topology guard, its mutation tests and the existing route manifest and daily entry checks. Reverting this change restores the former verifier.
+
+| Responsibility | Scope | Status |
+| --- | --- | --- |
+| local_targeted | Offline topology, route manifest and daily entry tests | Required |
+| remote_integration | Four required checks on exact PR head and main base | Required |
+| scheduled_release | Mainline release qualification | Excluded for PR |
+| Product ORM, terminal matrix and runtime deployment | Validation-tool change only | Excluded |
+
+Frontend `a4d8c21a3` reproduced five stale diagnostics. The verifier follows the generated include and its read-only mount, checks the namespace maps against the declared routes, and verifies both cookie-scope values.

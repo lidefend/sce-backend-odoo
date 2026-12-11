@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NGINX-NAMESPACE-GUARD-20261212",
+    "status": "active",
+    "title": "Check the generated Nginx namespace maps",
+    "formal_product_layer": "P4",
+    "layer_target": "P4 delivery validation",
+    "module": [
+      "scripts/verify"
+    ],
+    "standard_vs_user_specific": "platform_engineering_standard",
+    "objective": "Check the rendered namespace maps and serving/private cookie paths in the gateway validation tool.",
+    "why_here": "The verification tool must audit the effective route map and cookie-scope input.",
+    "why_not_elsewhere": [
+      "The delivery templates, route producer, and gateway runtime already publish these facts."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/verify/nginx_proxy_db_authority_guard.py",
+        "scripts/verify/test_nginx_proxy_db_authority_guard.py",
+        "config/ci/path_ownership_v1.json"
+      ],
+      "product_behavior": "No product behavior changes."
+    },
+    "exclusions": [
+      "Frontend edits",
+      "Additional ORM selectors",
+      "Deployment and persistent data writes"
+    ],
+    "run": ".agent/runs/NGINX-NAMESPACE-GUARD-20261212/run.json"
+  }
+}

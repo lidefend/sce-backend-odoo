@@ -15,11 +15,17 @@ ADR-007 batch C changed the mechanism this guard protects:
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.ops.daily_runtime_database_duty import runtime_route_maps  # noqa: E402
+
+ENTRY = ROOT / "config/ops/daily_runtime_entry.v1.json"
+DUTIES = ROOT / "config/ops/daily_runtime_database_duties.v1.json"
 TEMPLATE = ROOT / "config/nginx/templates/default.conf.template"
 COMPOSE = ROOT / "docker-compose.yml"
 RENDERER = ROOT / "scripts/render_nginx_conf.sh"
@@ -33,7 +39,8 @@ PLATFORM_RULE = "~^/platform-admin(/|$)               platform;"
 AUDIENCE_MAP = "map $sc_path_ns $sc_ns_audience {"
 UPSTREAM_MAP = "map $sc_path_ns $sc_proxy_upstream {"
 ALIAS_MAP = "map $sc_path_ns $sc_declared_ns {"
-ALIAS_PATTERN = "~^(${SC_DECLARED_NAMESPACE_ALIASES})$"
+ROUTE_MAP_INCLUDE = "include /etc/nginx/sc-routes/routes.map.conf;"
+ROUTE_MAP_MOUNT = "${ROUTE_MAP_FILE}:/etc/nginx/sc-routes/routes.map.conf:ro"
 EMPTY_DB_HEADER = 'proxy_set_header X-Odoo-DB         "";'
 NAMESPACE_HEADER = "proxy_set_header X-SC-Namespace"
 SECRET_HEADER = "proxy_set_header X-SC-Entry-Secret"
@@ -52,8 +59,13 @@ VARIABLE_PROXY_PASSES = (
 )
 # These variables may only appear as the *key* of a detection map.  Using them
 # as a header value or an upstream would make a client hint a routing input.
-HINT_VARIABLES = ("$http_x_odoo_db", "$arg_db", "$sc_proxy_db")
-COOKIE_PATH_MAP = "map $sc_entry_platform_strip $sc_proxy_cookie_path {"
+HINT_VARIABLES = ("$http_x_odoo_database", "$http_x_odoo_db", "$http_x_db", "$arg_db", "$sc_proxy_db")
+HINT_DETECTION_MAPS = {
+    'map "$http_x_odoo_database:$http_x_odoo_db:$http_x_db:$http_x_odoo_db_locked" $sc_client_db_header_present {',
+    "map $arg_db $sc_client_db_query_present {",
+}
+COOKIE_PATH_MAP = "map $sc_entry_cookie_scope $sc_proxy_cookie_path {"
+PUBLIC_COOKIE_PATH_MAP = "map $request_uri $sc_entry_cookie_path {"
 COOKIE_PATH_REWRITE = "proxy_cookie_path / $sc_proxy_cookie_path;"
 COOKIE_PATH_DOUBLE_REWRITE = "proxy_cookie_path / $sc_entry_cookie_path;"
 PLATFORM_STRIP_GUARD = 'if ($sc_entry_platform_strip = "1") {'
@@ -77,6 +89,8 @@ STACK_REQUIRED = (
     "SC_ENTRY_SHARED_SECRET:",
     "SC_ENTRY_ROUTE_VERSION:",
     "SC_ENTRY_PLATFORM_STRIP:",
+    "SC_ENTRY_COOKIE_SCOPE: ${SC_ENTRY_COOKIE_SCOPE}",
+    ROUTE_MAP_MOUNT,
 )
 STACK_RETIRED = (
     "SC_PROXY_DEFAULT_DB",
@@ -90,6 +104,8 @@ ENV_REQUIRED = (
     "SC_ENTRY_SHARED_SECRET=@SC_ENTRY_SHARED_SECRET@",
     "SC_ENTRY_ROUTE_VERSION=@SC_ENTRY_ROUTE_VERSION@",
     "SC_ENTRY_PLATFORM_STRIP=@SC_ENTRY_PLATFORM_STRIP@",
+    "SC_ENTRY_COOKIE_SCOPE=@SC_ENTRY_COOKIE_SCOPE@",
+    "ROUTE_MAP_FILE=@ROUTE_MAP_FILE@",
 )
 
 
@@ -100,6 +116,61 @@ def _read(path: Path, errors: list[str]) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def _map_rules(text: str, header: str) -> list[str] | None:
+    blocks = re.findall(r"(?m)^" + re.escape(header) + r"([^}]*)}", text)
+    if len(blocks) != 1:
+        return None
+    return [" ".join(rule.split()) for rule in blocks[0].strip().split(";") if rule.strip()]
+
+
+def _read_route_maps() -> tuple[dict[str, str], dict[str, dict[str, tuple[str, str]]]]:
+    entry = json.loads(ENTRY.read_text(encoding="utf-8"))
+    duties = json.loads(DUTIES.read_text(encoding="utf-8"))
+    rendered = runtime_route_maps(entry, duties)["maps"]
+    serving = entry["public_entry"]["serving_duty"]
+    upstreams = {route["duty"]: route["upstream"] for route in entry["routes"]}
+    expected: dict[str, dict[str, tuple[str, str]]] = {duty["duty"]: {} for duty in duties["duties"]}
+    for namespace in entry["namespace_routes"]["namespaces"]:
+        if namespace.get("lifecycle_state", "active") != "active":
+            continue
+        duty = namespace["duty"]
+        alias = namespace["alias"]
+        audience = namespace.get("audience") or ("platform-admin" if alias == "platform" else "tenant")
+        expected[serving][alias] = (upstreams[duty], audience)
+        if duty != serving:
+            expected[duty][alias] = ("odoo:8069", audience)
+    return rendered, expected
+
+
+def _check_route_maps(
+    rendered: dict[str, str], expected: dict[str, dict[str, tuple[str, str]]], errors: list[str],
+) -> None:
+    if rendered.keys() != expected.keys():
+        errors.append("generated route maps must match the declared duties")
+    for duty, aliases in expected.items():
+        text = rendered.get(duty, "")
+        if not isinstance(text, str):
+            errors.append(f"generated route map {duty}: missing text")
+            continue
+        selectors = [
+            " ".join(TENANT_RULE.rstrip(";").split()),
+            " ".join(PLATFORM_RULE.rstrip(";").split()),
+            'default ""',
+        ]
+        rules = (
+            (PATH_MAP, selectors, "path selector"),
+            (ALIAS_MAP, ['default ""', *(f'"{alias}" "{alias}"' for alias in aliases)], "declared-alias whitelist"),
+            (UPSTREAM_MAP, ['default ""', *(f'"{alias}" "{value[0]}"' for alias, value in aliases.items())], "namespace upstream"),
+            (AUDIENCE_MAP, ["default tenant", *(f'"{alias}" "{value[1]}"' for alias, value in aliases.items())], "namespace audience"),
+        )
+        for header, entries, authority in rules:
+            actual = _map_rules(text, header)
+            if actual is None or sorted(actual) != sorted(entries):
+                errors.append(f"generated route map {duty}: {authority} differs from the declaration")
+        if any(hint in text for hint in HINT_VARIABLES):
+            errors.append(f"generated route map {duty}: a client database hint is still a routing input")
+
+
 def probe(
     *,
     template: str | None = None,
@@ -107,6 +178,7 @@ def probe(
     renderer: str | None = None,
     duty_stack: str | None = None,
     duty_env: str | None = None,
+    route_maps: dict[str, str] | None = None,
     legacy_conf_exists: bool | None = None,
 ) -> list[str]:
     errors: list[str] = []
@@ -118,22 +190,26 @@ def probe(
     if legacy_conf_exists is None:
         legacy_conf_exists = LEGACY_LITERAL_CONF.exists()
 
+    try:
+        rendered, expected = _read_route_maps()
+        _check_route_maps(rendered if route_maps is None else route_maps, expected, errors)
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:
+        errors.append(f"daily route map generation failed: {type(error).__name__}")
+
     if template:
+        template = "\n".join(line for line in template.splitlines() if not line.lstrip().startswith("#"))
         for needle, reason in (
             (PATH_MAP, "the path namespace map must be declared"),
             (TENANT_RULE, "the /t/<alias> prefix must resolve to the alias"),
             (PLATFORM_RULE, "the /platform-admin prefix must resolve to the platform namespace"),
-            (AUDIENCE_MAP, "the audience must be derived from the namespace"),
-            (UPSTREAM_MAP, "the upstream must be derived from the namespace, not a database hint"),
-            (ALIAS_MAP, "the declared-alias whitelist must gate path namespaces"),
-            (ALIAS_PATTERN, "the declared-alias whitelist must be rendered by the entry"),
+            (ROUTE_MAP_INCLUDE, "the generated namespace route map must be included"),
         ):
             if needle not in template:
                 errors.append(f"config/nginx/templates/default.conf.template: {reason} (`{needle}`)")
         for line in template.splitlines():
             if not any(token in line for token in HINT_VARIABLES):
                 continue
-            if line.strip().startswith("map "):
+            if line.strip() in HINT_DETECTION_MAPS:
                 continue
             errors.append(
                 "config/nginx/templates/default.conf.template: a client database hint is still a routing "
@@ -191,10 +267,21 @@ def probe(
         # The platform namespace crosses two nginx faces.  Only the serving face
         # may map `Path=/` to the public prefix; the duty face must leave the
         # path unchanged or the browser receives `/platform-admin/platform-admin/`.
-        if COOKIE_PATH_MAP not in template or COOKIE_PATH_REWRITE not in template:
+        local_maps = r"(?m)^[ \t]*map\s+\$sc_path_ns\s+\$(?:sc_declared_ns|sc_proxy_upstream|sc_ns_audience)\s+\{"
+        if re.search(local_maps, template):
+            errors.append("the template must use the generated namespace maps without local overrides")
+        public_cookie_paths = [
+            r"~^/t/([a-z0-9][a-z0-9-]*)(?:/|\?|$) /t/$1/",
+            r"~^/platform-admin(?:/|\?|$) /platform-admin/",
+            "default /",
+        ]
+        if (_map_rules(template, PUBLIC_COOKIE_PATH_MAP) != public_cookie_paths
+                or _map_rules(template, COOKIE_PATH_MAP) != ["default $sc_entry_cookie_path", '"1" /']
+                or 'set $sc_entry_cookie_scope "${SC_ENTRY_COOKIE_SCOPE}";' not in template
+                or COOKIE_PATH_REWRITE not in template):
             errors.append(
                 "config/nginx/templates/default.conf.template: the session cookie path must be scoped "
-                "through the platform-strip-aware map"
+                "through the declared serving/private cookie scope"
             )
         if COOKIE_PATH_DOUBLE_REWRITE in template:
             errors.append(

@@ -37,6 +37,8 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
             compose=overrides.get("compose", self.compose),
             renderer=overrides.get("renderer", self.renderer),
             legacy_conf_exists=False,
+            route_maps=overrides.get("route_maps"),
+            duty_stack=overrides.get("duty_stack"),
         )
 
     def test_shipped_entry_is_clean(self):
@@ -66,11 +68,31 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
         self.assertTrue(any("X-SC-Namespace" in item for item in errors), errors)
 
     def test_dropping_the_declared_alias_whitelist_is_refused(self):
-        mutated = self.template.replace(
-            "map $sc_path_ns $sc_declared_ns {", "map $sc_path_ns $sc_undeclared_probe {", 1
+        rendered, _ = self.guard._read_route_maps()
+        duty = next(iter(rendered))
+        rendered[duty] = rendered[duty].replace(
+            "map $sc_path_ns $sc_declared_ns {", "map $sc_path_ns $sc_undeclared_probe {", 1,
         )
-        errors = self.probe(template=mutated)
+        errors = self.probe(route_maps=rendered)
         self.assertTrue(any("declared-alias whitelist" in item for item in errors), errors)
+
+    def test_dropping_the_generated_map_include_or_mount_is_refused(self):
+        template = self.template.replace(self.guard.ROUTE_MAP_INCLUDE, f"# {self.guard.ROUTE_MAP_INCLUDE}", 1)
+        self.assertTrue(any("must be included" in item for item in self.probe(template=template)))
+        stack = self.guard.DUTY_STACK.read_text(encoding="utf-8")
+        stack = stack.replace(self.guard.ROUTE_MAP_MOUNT, "", 1)
+        self.assertTrue(any(self.guard.ROUTE_MAP_MOUNT in item for item in self.probe(duty_stack=stack)))
+
+    def test_generated_upstream_must_match_route_declaration(self):
+        rendered, expected = self.guard._read_route_maps()
+        duty = next(name for name, aliases in expected.items() if aliases)
+        alias, (upstream, _) = next(iter(expected[duty].items()))
+        rendered[duty] = rendered[duty].replace(f'"{alias}" "{upstream}";', f'"{alias}" "wrong-route:80";', 1)
+        self.assertTrue(any("namespace upstream differs" in item for item in self.probe(route_maps=rendered)))
+
+    def test_template_does_not_override_the_generated_route_map(self):
+        mutated = self.template + '\nmap   $sc_path_ns $sc_proxy_upstream { default ""; }\n'
+        self.assertTrue(any("without local overrides" in item for item in self.probe(template=mutated)))
 
     def test_an_empty_local_alias_default_is_refused(self):
         mutated = self.compose.replace(
@@ -148,12 +170,17 @@ class NginxProxyDbAuthorityGuardTest(unittest.TestCase):
 
     def test_dropping_the_platform_aware_cookie_map_is_refused(self):
         mutated = self.template.replace(
-            "map $sc_entry_platform_strip $sc_proxy_cookie_path {",
-            "map $sc_entry_platform_strip $sc_unused_cookie_path {",
+            "map $sc_entry_cookie_scope $sc_proxy_cookie_path {",
+            "map $sc_entry_cookie_scope $sc_unused_cookie_path {",
             1,
         )
         errors = self.probe(template=mutated)
         self.assertTrue(any("session cookie path" in item for item in errors), errors)
+
+    def test_private_cookie_scope_must_leave_upstream_path_unchanged(self):
+        mutated = self.template.replace('  "1"      /;', '  "1"      $sc_entry_cookie_path;', 1)
+        errors = self.probe(template=mutated)
+        self.assertTrue(any("declared serving/private cookie scope" in item for item in errors), errors)
 
     def test_silently_ignoring_the_x_odoo_database_hint_is_refused(self):
         mutated = self.template.replace("$http_x_odoo_database:", "$http_odoo_database:", 1)
