@@ -301,20 +301,31 @@ class ApiOnchangeHandler(BaseIntentHandler):
         if not isinstance(rows_raw, list):
             return []
         out: List[Dict[str, Any]] = []
+        seen = set()
         for item in rows_raw:
             if not isinstance(item, dict):
-                continue
-            field = str(item.get("field") or "").strip()
-            if not field or field not in env_model._fields:
-                continue
+                raise NativeOnchangeSpecError("invalid line patch object")
+            field = item.get("field")
+            if not isinstance(field, str) or self._relation_model(env_model, field) is None:
+                raise NativeOnchangeSpecError("line patch field is outside the authorized relation scope")
+            row_id = self._safe_row_id(item.get("row_id"))
+            row_key = item.get("row_key", "")
+            # The producer owns virtual identity. Coercing a key or deriving it
+            # from row order would change which draft row a replay addresses.
+            if not isinstance(row_key, str) or row_key != row_key.strip() or bool(row_id) == bool(row_key):
+                raise NativeOnchangeSpecError("line patch needs one row identity")
+            identity = (field, row_key or row_id)
+            if identity in seen:
+                raise NativeOnchangeSpecError("duplicate line patch identity")
+            seen.add(identity)
             row_patch = self._normalize_line_patch_values(env_model, field, item.get("patch"))
             row_modifiers = self._normalize_line_patch_modifiers(env_model, field, item.get("modifiers_patch"))
             warnings = self._normalize_warning_list(item.get("warnings"))
             row_state = self._normalize_row_state(item, row_patch, warnings)
             normalized: Dict[str, Any] = {
                 "field": field,
-                "row_key": str(item.get("row_key") or "").strip(),
-                "row_id": self._safe_row_id(item.get("row_id")),
+                "row_key": row_key,
+                "row_id": row_id,
                 "patch": row_patch,
                 "modifiers_patch": row_modifiers,
                 "warnings": warnings,
@@ -432,26 +443,26 @@ class ApiOnchangeHandler(BaseIntentHandler):
         return ctx
 
     def _normalize_row_state(self, item: Dict[str, Any], row_patch: Dict[str, Any], warnings: List[Dict[str, str]]) -> str:
-        raw = str(item.get("row_state") or "").strip().lower()
-        if raw in ("create", "update", "remove", "keep"):
-            return raw
         row_id = self._safe_row_id(item.get("row_id"))
-        if row_id <= 0 and row_patch:
-            return "create"
-        if row_id > 0 and row_patch:
+        state = item.get("row_state")
+        if state is not None:
+            if state not in ("create", "update", "remove", "keep") or (state == "create" and row_id):
+                raise NativeOnchangeSpecError("invalid line patch state")
+            return state
+        if not row_id:
+            raise NativeOnchangeSpecError("a virtual line patch needs an explicit state")
+        if row_patch:
             return "update"
-        if row_id > 0 and not row_patch and not warnings:
+        if not warnings:
             return "remove"
         return "keep"
 
     def _safe_row_id(self, value: Any) -> int:
-        if not str(value or "").strip():
+        if value is None:
             return 0
-        try:
-            row_id = int(value)
-        except Exception:
-            return 0
-        return row_id if row_id > 0 else 0
+        if type(value) is not int or not 0 <= value <= 9007199254740991:
+            raise NativeOnchangeSpecError("invalid line patch row ID")
+        return value
 
     def _command_hint_for_row_state(self, row_state: str) -> List[int]:
         # x2many command heads in Odoo semantics:
@@ -555,6 +566,11 @@ class ApiOnchangeHandler(BaseIntentHandler):
             return self._onchange_error(500, "ONCHANGE_RESPONSE_INVALID", "字段联动返回格式无效")
         try:
             native_values = normalize_native_onchange_values(env_model, onchange_result.get("value", {}))
+            if child_request:
+                fields_spec = fields_spec[block["field"]].get("fields", {})
+            patched_fields = [row.get("field") for row in onchange_result.get("line_patches") or []]
+            if any(not isinstance(field, str) or field not in fields_spec for field in patched_fields):
+                raise NativeOnchangeSpecError("line patch field is outside the authorized native view")
             line_patches = self._normalize_line_patches(env_model, onchange_result.get("line_patches"))
         except NativeOnchangeSpecError:
             return self._onchange_error(500, "ONCHANGE_RESPONSE_INVALID", "字段联动返回格式无效")

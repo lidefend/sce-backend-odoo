@@ -68,6 +68,32 @@
     }
   },
   "$defs": {
+    "onchangeRelationLinePatch": {
+      "description": "An explicit native onchange line patch. A producer-supplied virtual row key is stable within its parent draft and relation field. A persisted row uses its record ID.",
+      "type": "object",
+      "required": ["field", "row_id", "row_key", "row_state"],
+      "properties": {
+        "field": {"type": "string", "minLength": 1},
+        "row_id": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+        "row_key": {"type": "string"},
+        "row_state": {"enum": ["create", "update", "remove", "keep"]}
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "row_id": {"const": 0},
+            "row_key": {"pattern": "^\\S(?:[\\s\\S]*\\S)?$"}
+          }
+        },
+        {
+          "properties": {
+            "row_id": {"minimum": 1},
+            "row_key": {"const": ""},
+            "row_state": {"enum": ["update", "remove", "keep"]}
+          }
+        }
+      ]
+    },
     "relationContext": {
       "description": "The native form field occurrence used to resolve candidate or child context under current record authority.",
       "type": "object",
@@ -4771,7 +4797,13 @@
           "type": "object"
         },
         "relationRows": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "line_patches": {
+              "type": "array",
+              "items": {"$ref": "#/$defs/onchangeRelationLinePatch"}
+            }
+          }
         },
         "treeData": {
           "type": "object"
