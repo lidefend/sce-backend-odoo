@@ -22,6 +22,29 @@ export type RelationCandidateField = {
 
 type Parent = { model: unknown; id: number; viewId?: number; locator?: string };
 
+export function indexRelationPickerOccurrences<T extends RelationCandidateField & {
+  widgetId: string;
+  nativeOccurrence: Dict;
+}>(fields: readonly T[], parent: Parent) {
+  const widgetCounts = new Map<string, number>();
+  const fieldCounts = new Map<string, number>();
+  const locatorCounts = new Map<string, number>();
+  const locatorKey = ({ fieldCode, nativeOccurrence }: T) => JSON.stringify([fieldCode, nativeOccurrence.nativeLocator]);
+  for (const field of fields) {
+    widgetCounts.set(field.widgetId, (widgetCounts.get(field.widgetId) ?? 0) + 1);
+    fieldCounts.set(field.fieldCode, (fieldCounts.get(field.fieldCode) ?? 0) + 1);
+    const key = locatorKey(field);
+    locatorCounts.set(key, (locatorCounts.get(key) ?? 0) + 1);
+  }
+  return new Map(fields.filter(field => {
+    if (!field.widgetId || widgetCounts.get(field.widgetId) !== 1) return false;
+    if (fieldCounts.get(field.fieldCode) === 1) return true;
+    const locator = field.nativeOccurrence.nativeLocator;
+    return typeof locator === 'string' && Boolean(locator) && locatorCounts.get(locatorKey(field)) === 1
+      && Boolean(nativeRelationContextReference(field.relationContextSource, field.fieldCode, { ...parent, locator }));
+  }).map(field => [field.widgetId, field]));
+}
+
 export function relationPickerOccurrence(container: Dict, widgetId: string, field: string) {
   const ownsField = (node: Dict) => node.type === 'field' && node.widgetId === widgetId && node.name === field;
   if (ownsField(container)) return container;

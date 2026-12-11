@@ -466,7 +466,7 @@ import { applyMemberValue, memberWriteCommands, toggleMemberSelection } from './
 import {
   commitMany2oneSelection, hasRelationCandidateAuthority, relationCandidateLabelParams, relationCandidateParams, readMany2oneIdentity, readRelationOption,
   readRelationCandidatePage, type RelationOption,
-  relationPickerOccurrence, relationPickerSearchControls, relationPickerSearchParams, readRelationPickerSearchPage,
+  indexRelationPickerOccurrences, relationPickerOccurrence, relationPickerSearchControls, relationPickerSearchParams, readRelationPickerSearchPage,
 } from './relationCandidates';
 import {
   changeRelationChild, childModifierAllows, initializeRelationChild,
@@ -668,6 +668,7 @@ const editedNativeSelections = new Set<string>();
 const editedNumericFields = new Set<string>();
 const editedPlainFields = new Set<string>();
 const editedTemporalFields = new Set<string>();
+const editedRelationFields = new Map<string, ContractWidget>();
 const temporalDrafts = shallowRef(new Map<string, TemporalParts & { error: string }>());
 const sessionTimeZone = ref('');
 const loadingSessionTimeZone = ref(false);
@@ -747,11 +748,12 @@ const formWriteBaseline = computed(() => {
 const editableRelationPickerFields = computed(() => {
   const baseline = formWriteBaseline.value;
   if (!baseline) return new Map<string, ContractWidget>();
-  const fields = widgets.value.filter(field => isRelationPickerField(field) && isBusinessDisplayField(field)
-    && !field.readonly && !field.disabled && baseline.fields.includes(field.fieldCode)
-    && relationSelectionIds(field, baseline.row[field.fieldCode]) !== null && hasRelationCandidateAuthority(field));
-  return new Map(fields.filter(field => fields.filter(item => item.fieldCode === field.fieldCode).length === 1)
-    .map(field => [field.fieldCode, field]));
+  const byOccurrence = indexRelationPickerOccurrences(widgets.value.filter(isRelationPickerField), {
+    model: baseline.model, id: baseline.id, viewId: formOnchangeViewId(),
+  });
+  return new Map([...byOccurrence].filter(([, field]) => isBusinessDisplayField(field) && !field.readonly && !field.disabled
+    && (!field.widgetAuth || ['edit', 'admin'].includes(field.widgetAuth)) && baseline.fields.includes(field.fieldCode)
+    && relationSelectionIds(field, baseline.row[field.fieldCode]) !== null && hasRelationCandidateAuthority(field)));
 });
 const nativeSelectionPolicies = computed(collectNativeSelectionPolicies);
 const nativeNumericPolicies = computed(collectNativeNumericPolicies);
@@ -929,6 +931,7 @@ async function loadContract(loadRelationPages = true) {
   closeSelectionEditor();
   closeStructuredInspector();
   closeAttachmentTimeline();
+  editedRelationFields.clear();
   editedNativeSelections.clear();
   editedNumericFields.clear();
   editedPlainFields.clear();
@@ -1089,6 +1092,7 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
         originalRelationRows.value = defaultRelations.original;
         relationMembership.value = defaultRelations.membership;
       }
+      editedRelationFields.clear();
       editedNativeSelections.clear();
       editedNumericFields.clear();
       editedPlainFields.clear();
@@ -2136,7 +2140,7 @@ function relationSelectionIds(field: ContractWidget, value: unknown) {
 }
 
 function canUseRelationPicker(field: ContractWidget) {
-  return editableRelationPickerFields.value.get(field.fieldCode) === field
+  return editableRelationPickerFields.value.get(field.widgetId) === field
     && relationSelectionIds(field, records.value[0]?.[field.fieldCode]) !== null;
 }
 
@@ -2219,8 +2223,8 @@ async function openRelationPicker(requestedField: ContractWidget) {
     }
     if (pendingFieldActions.size || generation !== contractGeneration) return;
   }
-  const field = editableRelationPickerFields.value.get(requestedField.fieldCode);
-  if (!field || field.widgetId !== requestedField.widgetId) return;
+  const field = editableRelationPickerFields.value.get(requestedField.widgetId);
+  if (!field || field.fieldCode !== requestedField.fieldCode) return;
   const baseline = persistenceBaseline.value;
   const draft = records.value[0];
   const runtime = resolveRuntimeEndpoint();
@@ -2233,10 +2237,10 @@ async function openRelationPicker(requestedField: ContractWidget) {
   const selection = emptyRelationSearchSelection();
   const ownsDraft = () => {
     const current = resolveRuntimeEndpoint();
-    const active = editableRelationPickerFields.value.get(field.fieldCode);
+    const active = editableRelationPickerFields.value.get(field.widgetId);
     return pageActive && contractGeneration === generation && persistenceBaseline.value === baseline && records.value[0] === draft
       && current?.endpoint === runtime.endpoint && current.token === runtime.token
-      && active?.widgetId === field.widgetId && active.fieldType === field.fieldType && active.required === field.required
+      && active?.fieldCode === field.fieldCode && active.fieldType === field.fieldType && active.required === field.required
       && active.relationModel === field.relationModel && active.relationEntry === field.relationEntry
       && active.relationSearchEntry === field.relationSearchEntry && (asText(active.nativeOccurrence.nativeLocator) || undefined) === parent.locator
       && viewId === formOnchangeViewId() && active.relationContextSource === field.relationContextSource
@@ -2414,19 +2418,25 @@ function confirmRelationSelection() {
     const selection = [...editor.selected];
     const unchanged = memberWriteCommands(previous, selection, false).length === 0;
     closeRelationPicker();
-    if (!unchanged) setEditableFieldValue(editor.field, selection);
+    if (!unchanged) stageRelationPickerValue(editor.field, selection);
     return;
   }
   const result = commitMany2oneSelection(previous, editor.selected, editor.labels, editor.field.required);
   if (!result) return;
   closeRelationPicker();
   if (result.changed) {
-    setEditableFieldValue(editor.field, result.value);
+    stageRelationPickerValue(editor.field, result.value);
     return;
   }
   const id = readMany2oneIdentity(previous);
   const label = id ? editor.labels.get(id) : undefined;
   if (id && label && (!Array.isArray(previous) || !asText(previous[1]))) updateDraftField(editor.field, [id, label]);
+}
+
+function stageRelationPickerValue(field: ContractWidget, value: unknown) {
+  if (!updateDraftField(field, value)) return;
+  editedRelationFields.set(field.fieldCode, field);
+  scheduleFieldAction(field, 'change');
 }
 
 function plainPolicy(field: ContractWidget): PlainScalarPolicy | null {
@@ -2946,7 +2956,7 @@ function clearScheduledFieldAction() {
 }
 
 function fieldActionKey(field: ContractWidget, triggerType: string) {
-  return `${field.fieldCode}:${triggerType}`;
+  return JSON.stringify([field.fieldCode, isRelationPickerField(field) ? field.widgetId : '', triggerType]);
 }
 
 function scheduleFieldAction(field: ContractWidget, triggerType: string) {
@@ -3172,6 +3182,12 @@ function onchangeRequestId(action: ContractAction): string {
 }
 
 function resolveFieldAction(field: ContractWidget, triggerType: string): ContractAction | null {
+  if (isRelationPickerField(field)) {
+    const exact = actions.value.find(action => action.triggerType === triggerType && action.sourceWidgetId === field.widgetId);
+    if (exact || widgets.value.some(other => other.fieldCode === field.fieldCode && other.widgetId !== field.widgetId)) {
+      return exact ?? null;
+    }
+  }
   const candidates = [field.widgetId, field.fieldCode, `field.${field.fieldCode}`].filter(Boolean);
   return actions.value.find((action) => action.triggerType === triggerType && candidates.includes(action.sourceWidgetId)) || null;
 }
@@ -3497,6 +3513,15 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
       bindings, membership: relationMembership.value,
     });
     const memberFields = new Set([...editableRelationPickerFields.value.values()].filter(isMemberWidget).map(field => field.fieldCode));
+    for (const [name, source] of editedRelationFields) {
+      if (equalRecordValue(relationSelectionIds(source, baseline.row[name]), relationSelectionIds(source, draft[name]))) continue;
+      const live = editableRelationPickerFields.value.get(source.widgetId);
+      if (live?.fieldCode !== name || live.fieldType !== source.fieldType || live.relationModel !== source.relationModel
+        || live.nativeOccurrence.nativeLocator !== source.nativeOccurrence.nativeLocator
+        || isMemberWidget(live) !== isMemberWidget(source)) {
+        throw new Error('已修改关系字段的原编辑位置当前不可写，请重新加载后核对。');
+      }
+    }
     const selectionFields = nativeSelectionPolicies.value;
     if (changedNativeSelectionFields(baseline, draft).some(name => !selectionFields.has(name))) {
       throw new Error('已修改的选择字段当前不可写，请重新加载后核对。');
@@ -3571,6 +3596,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
       const omittedFields = returnedFields.filter(name => !Object.prototype.hasOwnProperty.call(result.row, name));
       retireWrittenRelationDrafts(bindings, [...relationFields, ...omittedFields]);
       const current = contract.value ?? snapshot;
+      editedRelationFields.clear();
       editedNativeSelections.clear();
       editedNumericFields.clear();
       editedPlainFields.clear();
@@ -4091,6 +4117,7 @@ function leavePage() {
   closeSelectionEditor();
   closeStructuredInspector();
   closeAttachmentTimeline();
+  editedRelationFields.clear();
   editedNativeSelections.clear();
   editedNumericFields.clear();
   editedPlainFields.clear();

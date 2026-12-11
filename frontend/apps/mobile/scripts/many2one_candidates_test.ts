@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   commitMany2oneSelection, hasRelationCandidateAuthority, readMany2oneIdentity, relationCandidateLabelParams, relationCandidateParams,
-  readRelationPickerSearchPage, relationPickerOccurrence, relationPickerSearchControls, relationPickerSearchParams, type RelationCandidateField,
+  indexRelationPickerOccurrences, readRelationPickerSearchPage, relationPickerOccurrence, relationPickerSearchControls,
+  relationPickerSearchParams, type RelationCandidateField,
 } from '../src/pages/contract/relationCandidates';
 import {
   emptyRelationSearchSelection, toggleRelationSearchFacet, toggleRelationSearchFilter,
@@ -49,6 +50,22 @@ test('rejects raw project form context instead of discarding its customer filter
 const parent = { model: 'project.project', id: 7, viewId: 81 };
 const reference = { model: parent.model, record_id: parent.id, view_id: parent.viewId, field: field.fieldCode,
   locator: '/form[1]/sheet[1]/group[1]/field[2]' };
+
+test('indexes duplicate mobile fields by canonical occurrence and blocks aliases', () => {
+  const first = { ...field, widgetId: 'customer-1', nativeOccurrence: { nativeLocator: reference.locator }, relationContextSource: reference };
+  const locator = '/form[1]/sheet[1]/group[2]/field[1]';
+  const second = { ...first, widgetId: 'customer-2', nativeOccurrence: { nativeLocator: locator },
+    relationContextSource: { ...reference, locator } };
+  assert.deepEqual([...indexRelationPickerOccurrences([first, second], parent)], [[first.widgetId, first], [second.widgetId, second]]);
+  assert.equal(indexRelationPickerOccurrences([first, { ...first, widgetId: second.widgetId }], parent).size, 0);
+  assert.equal(indexRelationPickerOccurrences([first, { ...second, widgetId: first.widgetId }], parent).size, 0);
+  for (const invalid of [{ ...second, relationContextSource: reference }, { ...second, relationContextSource: undefined }]) {
+    assert.deepEqual([...indexRelationPickerOccurrences([first, invalid], parent).keys()], [first.widgetId]);
+  }
+  const legacy = { ...field, widgetId: 'legacy', nativeOccurrence: {} };
+  assert.equal(indexRelationPickerOccurrences([legacy], parent).get(legacy.widgetId), legacy);
+  assert.equal(indexRelationPickerOccurrences([legacy, { ...legacy, widgetId: 'legacy-2' }], parent).size, 0);
+});
 const searchEntry = {
   search_dialog: { execution: {
     available: true, intent: 'api.data', operation: 'list', parameter: 'relation_search',
