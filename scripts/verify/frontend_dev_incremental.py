@@ -445,6 +445,17 @@ RULES = (
         for name, modules in MOBILE_CONTRACT_RULES.items()
     ),
     Rule((
+        "frontend/apps/web/src/api/client.ts",
+        "frontend/apps/web/src/api/configurationPreview.ts",
+        "frontend/apps/web/src/api/intentRequestIdentity.ts",
+        "frontend/apps/web/src/app/contextEpoch.ts",
+        "frontend/apps/web/scripts/intent_request_coalescing_test.ts",
+    ), (
+        "verify.frontend.intent_request_coalescing.unit",
+        "verify.frontend.session_persistence.recovery.unit",
+        "verify.frontend.system_state_recovery.unit",
+    ), exact_paths=True),
+    Rule((
         "frontend/apps/mobile/src/runtime/intentSession.ts",
         "frontend/apps/mobile/src/pages/login/index.vue",
     ), (
@@ -461,6 +472,7 @@ RULES = (
     Rule((
         "frontend/apps/mobile/src/App.vue",
         "frontend/apps/mobile/src/pages/home/index.vue",
+        "frontend/apps/mobile/src/pages/contract/intentFailure.ts",
         "frontend/apps/mobile/src/pages/login/index.vue",
         "frontend/apps/mobile/src/styles/design-system.css",
         "frontend/apps/mobile/src/styles/design-system.scss",

@@ -107,14 +107,14 @@ function resolveApiPath(path: string) {
   return String(path || '').trim() || '/';
 }
 
-async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = {}) {
+async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, headers: Headers) {
   const session = useSessionStore();
-  const headers = new Headers(options.headers ?? {});
+  const sessionDb = session.sessionDb;
+  const contextEpoch = currentContextEpoch();
+  const signal = options.signal || currentContextSignal();
   const existingTrace = headers.get('x-trace-id');
   const traceId = existingTrace || generateTraceId();
 
-  const previewToken = readConfigurationPreviewToken();
-  if (previewToken) headers.set('X-Configuration-Preview', previewToken);
   headers.set('Content-Type', 'application/json');
   headers.set('x-trace-id', traceId);
   headers.set('x-tenant', config.tenant);
@@ -132,11 +132,12 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
   const isAnonymousIntent = intentName === 'login' || intentName === 'auth.login' || intentName === 'session.bootstrap' || intentName === 'sys.intents';
   // Batch C: never send a client database header. The entry namespace selects
   // the database; a client hint is a conflict (409 NS_DATABASE_HINT_CONFLICT).
+  const bearerToken = isAnonymousIntent ? null : session.token;
   if (isAnonymousIntent) {
     headers.set('X-Anonymous-Intent', '1');
-  }
-  if (session.token && !isAnonymousIntent) {
-    headers.set('Authorization', `Bearer ${session.token}`);
+    headers.delete('Authorization');
+  } else if (bearerToken) {
+    headers.set('Authorization', `Bearer ${bearerToken}`);
   }
 
   const debugIntent =
@@ -178,7 +179,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
     response = await fetch(`${config.apiBaseUrl}${resolvedPath}`, {
       ...options,
       headers,
-      signal: options.signal || currentContextSignal(),
+      signal,
       // Portal shell authentication is token-based; do not send Odoo session cookies
       // to avoid cross-origin session/auth side effects.
       credentials: 'omit',
@@ -232,7 +233,14 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
     }
   }
 
-  if (response.status === 401) {
+  if (response.status === 401 && bearerToken) {
+    if (signal.aborted || currentContextEpoch() !== contextEpoch || session.token !== bearerToken || session.sessionDb !== sessionDb) {
+      throw new ApiError('Request context changed', 0, resolveTraceId(response, undefined, traceId), {
+        reasonCode: 'REQUEST_CONTEXT_CHANGED',
+        kind: 'cancelled',
+        retryable: false,
+      });
+    }
     session.clearSession();
     redirectForExpiredSession();
     throw new ApiError('unauthorized', 401, traceId, {
@@ -347,7 +355,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
 
 const idempotentRequests = new Map<string, Promise<ApiRawResponse<unknown>>>();
 
-function idempotentIntentKey(path: string, options: RequestInit): string {
+function idempotentIntentKey(path: string, options: RequestInit, headers: Headers): string {
   if (!String(path || '').startsWith('/api/v1/intent') || options.method !== 'POST' || typeof options.body !== 'string') return '';
   try {
     const payload = JSON.parse(options.body) as {
@@ -363,11 +371,12 @@ function idempotentIntentKey(path: string, options: RequestInit): string {
       || (intent === 'api.data' && ['read', 'list', 'search'].includes(op));
     if (!idempotent) return '';
     const session = useSessionStore();
-    // Result identity is the whole normalized payload: keyword, paging,
-    // ordering, grouping and any future op-specific key all change the
-    // response, so an allowlist is not a safe basis for coalescing.
-    const identity = buildIdempotentIntentIdentity(payload);
-    return `${session.sessionDb}|${session.token || ''}|${currentContextEpoch()}|${identity}`;
+    // Trace IDs describe a call, while the remaining headers can select its representation.
+    const resultHeaders = [...headers.entries()].filter(([name]) => name !== 'x-trace-id');
+    return JSON.stringify([
+      path, session.sessionDb, session.token, currentContextEpoch(), buildIdempotentIntentIdentity(payload),
+      resultHeaders, options.cache, options.mode, options.redirect, options.integrity,
+    ]);
   } catch {
     return '';
   }
@@ -375,20 +384,19 @@ function idempotentIntentKey(path: string, options: RequestInit): string {
 
 export async function apiRequestRaw<T>(path: string, options: RequestInit = {}) {
   const requestHeaders = new Headers(options.headers ?? {});
-  if (requestHeaders.has('if-none-match')) {
-    return apiRequestRawUncoalesced<T>(path, options);
+  const previewToken = readConfigurationPreviewToken();
+  if (previewToken) requestHeaders.set('X-Configuration-Preview', previewToken);
+  if (options.signal || requestHeaders.has('if-none-match')) {
+    return apiRequestRawUncoalesced<T>(path, options, requestHeaders);
   }
-  const key = idempotentIntentKey(path, options);
-  if (!key) return apiRequestRawUncoalesced<T>(path, options);
+  const key = idempotentIntentKey(path, options, requestHeaders);
+  if (!key) return apiRequestRawUncoalesced<T>(path, options, requestHeaders);
   const existing = idempotentRequests.get(key);
   if (existing) return existing as Promise<ApiRawResponse<T>>;
-  const request = apiRequestRawUncoalesced<T>(path, options);
+  const request = apiRequestRawUncoalesced<T>(path, options, requestHeaders);
   idempotentRequests.set(key, request as Promise<ApiRawResponse<unknown>>);
   try {
     return await request;
-  } catch (error) {
-    if (idempotentRequests.get(key) === request) idempotentRequests.delete(key);
-    throw error;
   } finally {
     // Coalesce only truly concurrent reads. A resolved response must never act
     // as a business-data TTL cache because mutations require an immediate

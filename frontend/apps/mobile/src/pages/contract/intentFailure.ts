@@ -41,7 +41,8 @@ export function mobileIntentTransportFailure() {
   return Object.assign(new Error(), { transportFailure: true });
 }
 
-function isSessionFailure(error: Record<string, unknown>) {
+export function isMobileIntentSessionFailure(err: unknown): boolean {
+  const error = asDict(err);
   return error.status === 401 || sessionReasons.has(text(error.declaredCode)) || sessionReasons.has(text(error.reason_code));
 }
 
@@ -53,7 +54,7 @@ export function normalizeMobileIntentError(err: unknown, fallback = '契约读�
   const error = asDict(err);
   const declaredMessage = actionMessage || (err instanceof Error ? err.message.trim() : '');
   let message = declaredMessage || fallback;
-  if (isSessionFailure(error)) message = '登录已失效，请重新登录';
+  if (isMobileIntentSessionFailure(error)) message = '登录已失效，请重新登录';
   else if (!declaredMessage) {
     if (isPermissionFailure(error)) message = '当前账号无权执行此操作';
     else if (error.transportFailure) message = '网络连接异常，请检查网络后重试';
@@ -67,7 +68,7 @@ export function normalizeMobileIntentError(err: unknown, fallback = '契约读�
 
 export function shouldRetryMobileIntentError(err: unknown): boolean {
   const error = asDict(err);
-  if (error.retryable === false || isSessionFailure(error) || isPermissionFailure(error)) return false;
+  if (error.retryable === false || isMobileIntentSessionFailure(error) || isPermissionFailure(error)) return false;
   const status = typeof error.status === 'number' ? error.status : 0;
   return error.transportFailure === true || transientStatuses.has(status) || status >= 500;
 }

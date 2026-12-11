@@ -117,6 +117,8 @@
     "frontend/apps/web/scripts/scoped_preference_runtime_test.ts",
     "frontend/apps/web/scripts/session_expired_recovery_test.ts",
     "frontend/apps/web/scripts/session_persistence_performance_test.ts",
+    "frontend/apps/web/src/api/client.ts",
+    "frontend/apps/web/scripts/intent_request_coalescing_test.ts",
     "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
     "frontend/apps/web/scripts/session_persistence_scheduler_test.ts",
     "frontend/apps/web/scripts/session_persistence_snapshot_test.ts",
@@ -621,6 +623,23 @@
         "frontend/apps/web/src/views/AccessDeniedView.vue",
         "frontend/apps/web/src/views/NotFoundView.vue",
         "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
+    },
+    "web-intent-transport": {
+      "target": "verify.frontend.intent_request_coalescing.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/intent_request_coalescing_test.ts",
+        "frontend/apps/web/scripts/browser_globals_shim.ts",
+        "frontend/apps/web/src/api",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/stores",
+        "frontend/apps/web/src/services",
+        "frontend/apps/web/src/config.ts",
+        "frontend/apps/web/src/utils",
+        "frontend/packages/schema",
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]

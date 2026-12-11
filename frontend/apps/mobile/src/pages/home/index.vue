@@ -44,6 +44,11 @@
         {{ entry.label }}
       </button>
       <view v-if="navigationLoading && !navEntries.length" class="empty" role="status">正在加载入口…</view>
+      <view v-else-if="navigationFailure" class="empty" role="alert">
+        <text>{{ navigationFailure.message }}</text>
+        <button v-if="navigationFailure.expired" class="entry" @click="recoverWorkspaceSession">重新登录</button>
+        <button v-else-if="navigationFailure.retry" class="entry" @click="retryWorkspaceNavigation">重试</button>
+      </view>
       <view v-else-if="!navEntries.length" class="empty">当前契约未返回移动端可用入口</view>
     </view>
   </view>
@@ -53,6 +58,9 @@
 import { onHide, onShow, onUnload } from '@dcloudio/uni-app';
 import { ref } from 'vue';
 import { MOBILE_CLIENT_TYPE, readMobileIntentSession, rememberMobileSessionTimeZone, sameMobileIntentSession, type MobileIntentSession } from '../../runtime/intentSession';
+import {
+  isMobileIntentSessionFailure, mobileIntentTransportFailure, normalizeMobileIntentError, readMobileIntentResponse, shouldRetryMobileIntentError,
+} from '../contract/intentFailure';
 
 const baseUrl = ref('');
 const dbName = ref('');
@@ -63,6 +71,7 @@ const apps = ref<AppEntry[]>([]);
 const activeAppId = ref('');
 const navEntries = ref<NavEntry[]>([]);
 const navigationLoading = ref(false);
+const navigationFailure = ref<{ message: string; expired: boolean; retry?: (session: MobileIntentSession) => void } | null>(null);
 const loggingOut = ref(false);
 let pageActive = false;
 let navigationGeneration = 0;
@@ -123,19 +132,13 @@ function requestIntent(session: MobileIntentSession, payload: Record<string, unk
         'X-SC-Client-Type': MOBILE_CLIENT_TYPE,
       },
       success: (response) => {
-        const statusCode = Number(response.statusCode || 0);
-        const body = asDict(response.data);
-        if (statusCode < 200 || statusCode >= 300) {
-          reject(new Error(`request failed: ${statusCode}`));
-          return;
+        try {
+          resolve(readMobileIntentResponse(Number(response.statusCode || 0), response.data, response.header));
+        } catch (error) {
+          reject(error);
         }
-        if (body.ok === false) {
-          reject(new Error('intent failed'));
-          return;
-        }
-        resolve(body);
       },
-      fail: (requestError) => reject(new Error(requestError.errMsg || 'request failed')),
+      fail: () => reject(mobileIntentTransportFailure()),
     });
   });
 }
@@ -207,6 +210,7 @@ function ownsNavigation(generation: number, session: MobileIntentSession): boole
 }
 
 function beginNavigation(): number {
+  navigationFailure.value = null;
   navigationLoading.value = true;
   return ++navigationGeneration;
 }
@@ -217,11 +221,29 @@ function finishNavigation(generation: number, session: MobileIntentSession) {
   else loadSession();
 }
 
+function showNavigationFailure(error: unknown, retry: (session: MobileIntentSession) => void) {
+  const expired = isMobileIntentSessionFailure(error);
+  if (expired) {
+    apps.value = [];
+    navEntries.value = [];
+  }
+  navigationFailure.value = {
+    message: normalizeMobileIntentError(error, '入口读取失败'),
+    expired,
+    ...(shouldRetryMobileIntentError(error) ? { retry } : {}),
+  };
+}
+
 function currentWorkspaceSession(): MobileIntentSession | null {
   if (!pageActive) return null;
   if (sameMobileIntentSession(workspaceSession, readMobileIntentSession(readStorage))) return workspaceSession;
   loadSession();
   return null;
+}
+
+function retryWorkspaceNavigation() {
+  const session = currentWorkspaceSession();
+  if (session) navigationFailure.value?.retry?.(session);
 }
 
 async function loadAppsAndNav(session: MobileIntentSession) {
@@ -242,8 +264,8 @@ async function loadAppsAndNav(session: MobileIntentSession) {
     activeAppId.value = shell.activeAppId || shell.apps[0]?.id || 'workspace';
     const entries = collectNavEntries(shell.navigation, activeAppId.value);
     navEntries.value = entries.length ? entries : (shell.defaultEntry ? [shell.defaultEntry] : []);
-  } catch {
-    if (ownsNavigation(generation, session)) navEntries.value = [];
+  } catch (error) {
+    if (ownsNavigation(generation, session)) showNavigationFailure(error, nextSession => { void loadAppsAndNav(nextSession); });
   } finally {
     finishNavigation(generation, session);
   }
@@ -263,8 +285,8 @@ async function loadMobileNav(session: MobileIntentSession, appId: string) {
       },
     });
     if (ownsNavigation(generation, session)) navEntries.value = collectNavEntries(asDict(response.data), appId);
-  } catch {
-    if (ownsNavigation(generation, session)) navEntries.value = [];
+  } catch (error) {
+    if (ownsNavigation(generation, session)) showNavigationFailure(error, nextSession => { void loadMobileNav(nextSession, appId); });
   } finally {
     finishNavigation(generation, session);
   }
@@ -282,6 +304,7 @@ function loadSession() {
   const session = readMobileIntentSession(readStorage);
   ++navigationGeneration;
   navigationLoading.value = false;
+  navigationFailure.value = null;
   workspaceSession = session;
   apps.value = [];
   activeAppId.value = '';
@@ -328,8 +351,8 @@ async function openNavEntry(entry: NavEntry) {
       view_type: asText(data.view_type || data.viewType),
     }).filter(([, value]) => value).map(([key, value]) => `${key}=${encodeURIComponent(value)}`);
     uni.navigateTo({ url: `/pages/contract/index?${query.join('&')}` });
-  } catch {
-    if (ownsNavigation(generation, session)) uni.showToast({ title: '入口不可用', icon: 'none' });
+  } catch (error) {
+    if (ownsNavigation(generation, session)) showNavigationFailure(error, () => { void openNavEntry(entry); });
   } finally {
     finishNavigation(generation, session);
   }
@@ -341,12 +364,10 @@ function leaveWorkspace() {
   navigationLoading.value = false;
 }
 
-async function logout() {
-  if (loggingOut.value) return;
-  loggingOut.value = true;
-  const session = readMobileIntentSession(readStorage);
+function clearWorkspaceSession() {
   leaveWorkspace();
   workspaceSession = null;
+  navigationFailure.value = null;
   apps.value = [];
   navEntries.value = [];
   login.value = '';
@@ -358,6 +379,19 @@ async function logout() {
   uni.removeStorageSync('sc_mobile_login');
   uni.removeStorageSync('sc_mobile_user_name');
   uni.removeStorageSync('sc_mobile_company_name');
+}
+
+function recoverWorkspaceSession() {
+  if (!currentWorkspaceSession() || !navigationFailure.value?.expired) return;
+  clearWorkspaceSession();
+  uni.reLaunch({ url: '/pages/login/index' });
+}
+
+async function logout() {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  const session = readMobileIntentSession(readStorage);
+  clearWorkspaceSession();
   let confirmed = !session;
   if (session) {
     try {
