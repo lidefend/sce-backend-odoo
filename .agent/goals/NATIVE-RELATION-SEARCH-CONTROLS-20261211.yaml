@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "NATIVE-RELATION-SEARCH-CONTROLS-20261211",
+    "status": "active",
+    "title": "Bind native relation search controls to the effective candidate domain",
+    "formal_product_layer": "P0",
+    "layer_target": "P0 native relation contract and read execution",
+    "module": [
+      "smart_core",
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Publish and execute native relation search controls within the authenticated form occurrence and effective candidate domain.",
+    "why_here": "The platform owns native search semantics and candidate scope.",
+    "why_not_elsewhere": [
+      "Industry policy owns configured scope and the frontend consumes the declaration."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/core/native_relation_search.py",
+        "addons/smart_core/core/native_relation_context.py",
+        "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json"
+      ],
+      "product_behavior": "Publish and execute native relation search controls within the authenticated form occurrence and effective candidate domain."
+    },
+    "exclusions": [
+      "Frontend edits",
+      "Additional ORM selectors",
+      "Deployment and persistent data writes"
+    ],
+    "run": ".agent/runs/NATIVE-RELATION-SEARCH-CONTROLS-20261211/run.json"
+  }
+}

@@ -651,7 +651,7 @@ def hydrate_final_field_contexts(
         identity = node.get("nativeIdentity") or {}
         name = node.get("name") or info.get("name")
         reference = None
-        if (isinstance(raw, str) and raw.strip() and info.get("type") in RELATION_TYPES
+        if ((raw is None or isinstance(raw, str)) and info.get("type") in RELATION_TYPES
                 and identity.get("authoritative") is True and identity.get("model") == model
                 and identity.get("viewType") == "form" and identity.get("viewId") and identity.get("nativeLocator")):
             reference = {

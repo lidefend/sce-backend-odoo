@@ -342,6 +342,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'payment_funding_advisory_projection': 'matched',
             'form_onchange_authorization': 'matched',
             'account_chart_acceptance_identity': 'matched',
+            'relation_search_controls': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -885,7 +886,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(node['fieldInfo']['context'], {'res_partner_search_mode': 'customer'})
 
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
-        other = self.env['res.partner'].create({'name': 'Relation origin A', 'customer_rank': 0})
+        other = self.env['res.partner'].create({'name': 'Relation origin A', 'customer_rank': 0, 'is_company': True})
         query = {
             'op': 'list', 'model': 'res.partner', 'fields': ['id', 'name'],
             'domain': [('id', 'in', [partner.id, other.id])],
@@ -899,6 +900,64 @@ class TestScenarioDirectInitialization(TransactionCase):
             'params': {**query, 'current_project_id': project.id + 1},
         })
         self.assertEqual(outside['error']['message'], 'RELATION_CONTEXT_DENIED')
+
+        info = node['fieldInfo']
+        entry = info.get('relation_entry') or info['relationEntry']
+        execution = entry['search_dialog']['execution']
+        self.assertTrue(execution['available'], execution)
+        self.assertEqual(execution['source']['locator'], source['locator'])
+        native_search = partner.with_user(actor).get_view(
+            view_id=target_action.search_view_id.id or None, view_type='search',
+        )
+        self.assertEqual(execution['view_id'], native_search.get('id'))
+        search_root = ElementTree.fromstring(native_search['arch'])
+
+        def native_options(container, prefix='/search'):
+            for index, current in enumerate(container):
+                occurrence = f'{prefix}/{index}'
+                if current.tag == 'filter':
+                    yield occurrence, current
+                elif current.tag == 'group':
+                    yield from native_options(current, occurrence)
+
+        options = list(native_options(search_root))
+        people = [key for key, row in options if row.get('domain') == "[('is_company', '=', False)]"]
+        companies = [key for key, row in options if row.get('domain') == "[('is_company', '=', True)]"]
+        groupings = [
+            (key + '/0', row.get('context')) for key, row in options
+            if row.get('context') and 'group_by' in row.get('context')
+        ]
+        self.assertTrue(people and companies and groupings, (target_action.display_name, native_search['arch']))
+        person, company = people[0], companies[0]
+        group_id, group_context = groupings[0]
+        group_field = ast.literal_eval(group_context)['group_by']
+        self.assertFalse(execution['facets'], execution)
+        search = {'source': execution['source'], 'view_token': execution['view_token'],
+                  'filters': [{'id': person}], 'group_by': group_id}
+        relation_query = {key: val for key, val in query.items() if key != 'relation_context'}
+        handler = ApiDataHandler(actor_env)
+        filtered = handler.run(payload={'params': {**relation_query, 'relation_search': search}})
+        self.assertIsInstance(filtered, tuple, filtered)
+        data, meta = filtered
+        self.assertEqual([row['id'] for row in data['records']], [partner.id])
+        self.assertEqual(meta['group_by_field'], group_field)
+        self.assertEqual(sum(row['count'] for row in data['group_summary']), 1)
+        self.assertEqual([value['id'] for group in data['grouped_rows'] for value in group['sample_rows']], [partner.id])
+        self.assertTrue(all('domain' not in group for group in data['group_summary'] + data['grouped_rows']))
+        self.assertEqual(data['relation_facets'], [])
+        both = handler.run(payload={'params': {**relation_query, 'relation_search': {
+            **search, 'filters': [{'id': person}, {'id': company}],
+        }}})
+        self.assertIsInstance(both, tuple, both)
+        self.assertEqual({row['id'] for row in both[0]['records']}, {partner.id, other.id})
+        stale = handler.run(payload={'params': {**relation_query, 'relation_search': {
+            **search, 'view_token': 'discarded',
+        }}})
+        self.assertEqual(stale['error']['reason_code'], 'RELATION_SEARCH_CHANGED')
+        denied = handler.run(payload={'params': {
+            **relation_query, 'current_project_id': project.id + 1, 'relation_search': search,
+        }})
+        self.assertEqual(denied['error']['reason_code'], 'RELATION_SEARCH_SOURCE_DENIED')
 
         contract_view = self.env.ref('smart_construction_core.view_construction_contract_income_form')
         income_model = self.env[contract_view.model]
