@@ -335,6 +335,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'wbs_commands': wbs_commands,
             'contract_tax_quick_create': 'matched',
             'attachment_upload_parent_receipt': 'matched',
+            'attachment_timeline_paging': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -568,6 +569,65 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(self.env['ir.attachment'].search([
             ('res_model', '=', payment._name), ('res_id', '=', payment.id),
         ]).ids, [result['data']['id']])
+        self._assert_attachment_timeline_paging(payment, result['data']['id'], contract['data'])
+
+    def _assert_attachment_timeline_paging(self, payment, uploaded_id, contract):
+        from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
+
+        policy = contract['actionContract']['surfacePolicies']['attachment_timeline_paging']
+        self.assertEqual(policy, {
+            'intent': 'chatter.timeline', 'scope': 'attachments',
+            'order': 'effective_creation_time_desc_id_desc',
+            'anchor_param': 'attachment_page_anchor', 'next_anchor_field': 'next_attachment_page_anchor',
+            'changed_reason_code': 'ATTACHMENT_PAGE_CHANGED', 'changed_action': 'reload_first_page',
+        })
+        attachment_model = self.env['ir.attachment']
+        more = attachment_model.create([
+            {'name': f'Page fixture {number}', 'res_model': payment._name, 'res_id': payment.id}
+            for number in range(3)
+        ])
+        first_id, tie_low, tie_high, last_id = uploaded_id, more[0].id, more[1].id, more[2].id
+        # The lowest ID is most recent. A legacy row ties a dated row.
+        for attachment_id, created, written in (
+            (first_id, '2026-01-04 12:00:00', '2026-01-04 12:00:00'),
+            (tie_low, None, '2026-01-03 12:00:00'),
+            (tie_high, '2026-01-03 12:00:00', '2026-01-03 12:00:00'),
+            (last_id, '2026-01-02 12:00:00', '2026-01-02 12:00:00'),
+        ):
+            self.env.cr.execute(
+                'UPDATE ir_attachment SET create_date = %s, write_date = %s WHERE id = %s',
+                (created, written, attachment_id),
+            )
+        attachment_model.browse([uploaded_id, *more.ids]).invalidate_recordset(['create_date', 'write_date'], flush=False)
+        params = {'model': payment._name, 'res_id': payment.id, 'scope': policy['scope'], 'limit': 2}
+
+        def read_page(**paging):
+            return ChatterTimelineHandler(self.env).run(payload={'params': {**params, **paging}})
+
+        first = read_page()
+        self.assertIsInstance(first, tuple, first)
+        first = first[0]
+        self.assertEqual([row['id'] for row in first['items']], [first_id, tie_high])
+        continuation = {
+            'offset': first['paging']['next_offset'],
+            policy['anchor_param']: first['paging'][policy['next_anchor_field']],
+        }
+        second = read_page(**continuation)
+        self.assertIsInstance(second, tuple, second)
+        self.assertEqual([row['id'] for row in second[0]['items']], [tie_low, last_id])
+        self.assertEqual(second[0]['counts']['attachments'], 4)
+        self.assertFalse(second[0]['paging']['has_more'])
+
+        # Keeping the count constant does not make a moved prefix safe to reuse.
+        self.env.cr.execute(
+            'UPDATE ir_attachment SET create_date = %s WHERE id = %s',
+            ('2026-01-05 12:00:00', last_id),
+        )
+        attachment_model.browse(last_id).invalidate_recordset(['create_date'], flush=False)
+        stale = read_page(**continuation)
+        self.assertEqual(stale['error']['reason_code'], policy['changed_reason_code'])
+        self.assertEqual(stale['code'], 409)
+        self.assertNotIn('items', stale)
 
     def _assert_installed_tax_quick_create_contract(self):
         from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields

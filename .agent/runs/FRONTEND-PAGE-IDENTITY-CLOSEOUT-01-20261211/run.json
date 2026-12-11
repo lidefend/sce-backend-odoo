@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "a2259683168a31c9af8a125befe935117b6d24c8",
+  "baseline_sha": "c3d7de59ffebe7535efd7f21995af6a4c3bd54ad",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
@@ -1448,7 +1448,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Reconcile the relation dialog search declaration with the published target filters, grouping and facets. Consume only the capabilities explicitly published for that field occurrence and record any producer gap.",
+  "next_exact_step": "Consume the published attachment_timeline_paging anchor in Web and mobile, keep it tied to the original record and scope, and restart exactly once at offset zero on ATTACHMENT_PAGE_CHANGED.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

@@ -2,7 +2,10 @@
 from datetime import date, datetime
 from email.header import decode_header, make_header
 from email.utils import parseaddr
+from hashlib import sha256
+import json
 import logging
+import re
 from typing import Any, Dict, List, Optional
 
 from odoo.exceptions import AccessError, UserError
@@ -40,6 +43,28 @@ _logger = logging.getLogger(__name__)
 COLLABORATION_AUDIT_AUTHORIZATION_HOOK = "smart_core_authorize_collaboration_audit"
 TIMELINE_SCOPES = ("activity", "todo", "attachments", "audit")
 TIMELINE_SCOPE_ALL = "all"
+ATTACHMENT_PAGE_ANCHOR = "attachment_page_anchor"
+NEXT_ATTACHMENT_PAGE_ANCHOR = "next_attachment_page_anchor"
+ATTACHMENT_PAGE_CHANGED = "ATTACHMENT_PAGE_CHANGED"
+
+
+def attachment_timeline_paging_policy():
+    return {
+        "intent": "chatter.timeline",
+        "scope": "attachments",
+        "order": "effective_creation_time_desc_id_desc",
+        "anchor_param": ATTACHMENT_PAGE_ANCHOR,
+        "next_anchor_field": NEXT_ATTACHMENT_PAGE_ANCHOR,
+        "changed_reason_code": ATTACHMENT_PAGE_CHANGED,
+        "changed_action": "reload_first_page",
+    }
+
+
+def _attachment_prefix_anchor(model, res_id, uid, scope, prefix):
+    identity = [model, res_id, uid, scope.get("company_id"), scope.get("project_id"),
+                scope.get("operation_strategy"), [(item["id"], item.get("at")) for item in prefix]]
+    return sha256(json.dumps(identity, separators=(",", ":")).encode()).hexdigest()
+
 
 
 def _activity_status_projection(deadline: Optional[date], today: Optional[date] = None) -> Dict[str, str]:
@@ -106,6 +131,12 @@ class ChatterTimelineHandler(BaseIntentHandler):
         scope, scope_error = _read_scope(params.get("scope"))
         if scope_error:
             return self._failure(REASON_USER_ERROR, "scope 无效", 400, trace_id)
+        page_anchor = params.get(ATTACHMENT_PAGE_ANCHOR)
+        if page_anchor is not None and (
+            scope != "attachments" or offset == 0
+            or not isinstance(page_anchor, str) or not re.fullmatch(r"[0-9a-f]{64}", page_anchor)
+        ):
+            return self._failure(REASON_USER_ERROR, "附件分页锚点无效", 400, trace_id)
         if model not in self.env:
             return self._failure(REASON_NOT_FOUND, "模型不存在", 404, trace_id)
 
@@ -189,6 +220,11 @@ class ChatterTimelineHandler(BaseIntentHandler):
 
         items = messages + attachments + activity_items + audit_items
         items.sort(key=lambda item: item.get("at") or "", reverse=True)
+        if page_anchor is not None and (
+            len(items) < offset
+            or page_anchor != _attachment_prefix_anchor(model, res_id, self.env.user.id, scope_meta, items[:offset])
+        ):
+            return self._failure(ATTACHMENT_PAGE_CHANGED, "附件列表已变化，请重新读取第一页", 409, trace_id)
         page_items = items[offset:offset + limit]
         has_more = (
             scope_total > offset + len(page_items)
@@ -214,17 +250,21 @@ class ChatterTimelineHandler(BaseIntentHandler):
             }
             counts_scope = "scope"
 
+        paging = {
+            "offset": offset, "limit": limit,
+            "next_offset": offset + len(page_items) if has_more else None,
+            "has_more": has_more,
+        }
+        if scope == "attachments" and has_more and page_items:
+            paging[NEXT_ATTACHMENT_PAGE_ANCHOR] = _attachment_prefix_anchor(
+                model, res_id, self.env.user.id, scope_meta, items[:paging["next_offset"]],
+            )
         return {
             "items": page_items,
             "scope": scope or TIMELINE_SCOPE_ALL,
             "counts": counts,
             "counts_scope": counts_scope,
-            "paging": {
-                "offset": offset,
-                "limit": limit,
-                "next_offset": offset + len(page_items) if has_more else None,
-                "has_more": has_more,
-            },
+            "paging": paging,
             "source_authorities": list(self.SOURCE_AUTHORITIES),
             "auxiliary_authorities": list(self.AUXILIARY_AUTHORITIES) if include_audit else [],
             "source_authority": self.source_authority_contract(),
@@ -464,9 +504,19 @@ class ChatterTimelineHandler(BaseIntentHandler):
     def _load_attachments(self, model: str, res_id: int, limit: int) -> List[Dict[str, Any]]:
         Attachment = self.env["ir.attachment"]
         domain = self._attachment_search_domain(model, res_id)
-        # 使用正常权限检查，不绕过附件访问控制
-        AttachmentModel = Attachment
-        rows = AttachmentModel.search(domain, order="id desc", limit=limit)
+        # Each disjoint query returns its chronological prefix under the
+        # native attachment rules. The merge uses the displayed date fallback.
+        dated = Attachment.search(
+            [*domain, ("create_date", "!=", False)], order="create_date desc, id desc", limit=limit,
+        )
+        legacy = Attachment.search(
+            [*domain, ("create_date", "=", False)], order="write_date desc nulls last, id desc", limit=limit,
+        )
+        rows = sorted(
+            [*dated, *legacy],
+            key=lambda row: (_to_iso(row.create_date) or _to_iso(row.write_date) or "", row.id),
+            reverse=True,
+        )[:limit]
         is_admin = self.env.user._is_admin()
         download_allowed_models = allowed_file_download_models(self.env)
         items: List[Dict[str, Any]] = []
@@ -485,7 +535,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
             )
             if is_direct_attachment and (is_admin or is_owner):
                 try:
-                    can_delete = bool(AttachmentModel.check_access_rights("unlink", raise_exception=False))
+                    can_delete = bool(Attachment.check_access_rights("unlink", raise_exception=False))
                     if can_delete:
                         row.check_access_rule("unlink")
                 except AccessError:

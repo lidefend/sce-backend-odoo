@@ -3,7 +3,7 @@ import importlib.util
 import sys
 import types
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 
@@ -484,6 +484,80 @@ class TestChatterTimelineBoundaries(unittest.TestCase):
         self.assertEqual([item["key"] for item in data["items"]], ["m-2", "a-2"])
         self.assertEqual(data["paging"], {"offset": 2, "limit": 2, "next_offset": 4, "has_more": True})
         self.assertEqual(data["counts"]["total"], 2)
+
+    def test_attachment_pages_order_before_limiting_and_reject_a_changed_prefix(self):
+        model = "payment.request"
+        day = datetime(2026, 12, 11, 12)
+        rows = [
+            types.SimpleNamespace(id=record_id, create_date=created, write_date=written,
+                                  create_uid=None, res_model=model, res_id=7,
+                                  name=f"file-{record_id}", mimetype="text/plain", file_size=5)
+            for record_id, created, written in (
+                (9, day, day),
+                (8, None, day),
+                (7, day - timedelta(days=1), day),
+                (6, day + timedelta(days=1), day),
+                (5, None, None),
+            )
+        ]
+        searches = []
+
+        def search(domain, order, limit):
+            searches.append((domain, order, limit))
+            if order == "id desc":  # The previous production query.
+                return sorted(rows, key=lambda row: row.id, reverse=True)[:limit]
+            field = order.split()[0]
+            dated = domain[-1] == ("create_date", "!=", False)
+            candidates = [row for row in rows if bool(row.create_date) == dated]
+            return sorted(candidates, key=lambda row: (getattr(row, field) or datetime.min, row.id),
+                          reverse=True)[:limit]
+
+        handler = self.module.ChatterTimelineHandler(
+            env=_Env({model: _Model(), "ir.attachment": types.SimpleNamespace(
+                search=search, search_count=lambda domain: len(rows),
+            )}),
+            params={"model": model, "res_id": 7, "scope": "attachments", "limit": 2},
+        )
+        first, _ = handler.handle()
+        self.assertEqual([row["id"] for row in first["items"]], [6, 9])
+        self.assertEqual(first["paging"]["next_offset"], 2)
+        self.assertTrue(all(query[2] == 3 for query in searches))
+        self.assertEqual([query[1] for query in searches], [
+            "create_date desc, id desc", "write_date desc nulls last, id desc",
+        ])
+        handler.params.update(
+            offset=first["paging"]["next_offset"],
+            attachment_page_anchor=first["paging"]["next_attachment_page_anchor"],
+        )
+        second, _ = handler.handle()
+        self.assertEqual([row["id"] for row in second["items"]], [8, 7])
+        handler.params.update(
+            offset=second["paging"]["next_offset"],
+            attachment_page_anchor=second["paging"]["next_attachment_page_anchor"],
+        )
+        third, _ = handler.handle()
+        self.assertEqual([row["id"] for row in third["items"]], [5])
+        self.assertFalse(third["paging"]["has_more"])
+        self.assertNotIn("next_attachment_page_anchor", third["paging"])
+
+        # Move a row ahead of the consumed prefix without changing total.
+        rows[2].create_date = day + timedelta(days=2)
+        handler.params.update(offset=2, attachment_page_anchor=first["paging"]["next_attachment_page_anchor"])
+        stale = handler.handle()
+        self.assertEqual(stale["code"], 409)
+        self.assertEqual(stale["error"]["reason_code"], "ATTACHMENT_PAGE_CHANGED")
+        self.assertNotIn("items", stale)
+
+    def test_attachment_anchor_is_only_valid_on_attachment_continuations(self):
+        for scope, offset, token in (("activity", 1, "a" * 64), ("attachments", 0, "a" * 64),
+                                      ("attachments", 1, []), ("attachments", 1, "bad")):
+            with self.subTest(scope=scope, offset=offset, token=token):
+                handler = self.module.ChatterTimelineHandler(
+                    env=_Env({"payment.request": _Model()}),
+                    params={"model": "payment.request", "res_id": 7, "scope": scope,
+                            "offset": offset, "attachment_page_anchor": token},
+                )
+                self.assertEqual(handler.handle()["code"], 400)
 
     def test_explicit_scope_only_queries_its_source_and_returns_scope_total(self):
         self.module.call_extension_hook_first = lambda *args, **kwargs: self.fail(
