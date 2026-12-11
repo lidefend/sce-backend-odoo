@@ -1032,20 +1032,24 @@ export const useSessionStore = defineStore('session', {
     clearActivityPageNavigationAuthorization() {
       activityPageNavigationAuthorized = false;
     },
+    nextActivityPageAfterClose(key: string): ActivityPage | null {
+      let latest: ActivityPage | null = null;
+      for (const page of this.activityPages) {
+        if (page.key !== key && (!latest || page.last_active_at > latest.last_active_at)) latest = page;
+      }
+      return latest;
+    },
     closeActivityPage(key: string): ActivityPage | null {
       const normalizedKey = asText(key);
-      if (!normalizedKey) return null;
+      if (!this.activityPages.some((page) => page.key === normalizedKey)) return null;
       const closingActive = this.activeActivityPageKey === normalizedKey;
+      const nextPage = closingActive ? this.nextActivityPageAfterClose(normalizedKey) : null;
       this.activityPages = this.activityPages.filter((page) => page.key !== normalizedKey);
       this.activityPageCacheEpochs = advanceActivityPageCacheEpoch(
         this.activityPageCacheEpochs,
         normalizedKey,
       );
-      let nextPage: ActivityPage | null = null;
-      if (closingActive) {
-        nextPage = [...this.activityPages].sort((a, b) => b.last_active_at - a.last_active_at)[0] || null;
-        this.activeActivityPageKey = nextPage?.key || '';
-      }
+      if (closingActive) this.activeActivityPageKey = nextPage?.key || '';
       this.persistDurableNow();
       return nextPage;
     },

@@ -425,6 +425,7 @@ import { isDeliveryModeEnabled, isHudEnabled } from '../config/debug';
 import { parseSceneKeyFromQuery } from '../app/routeQuery';
 import { buildRuntimeNavigationRegistry } from '../app/navigationRegistry';
 import { clearPageIdentity, usePageIdentityRuntime } from '../app/pageIdentityRuntime';
+import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
 import {
   applyTheme,
   nextTheme,
@@ -1550,38 +1551,80 @@ function resolveActivityPageRoute(page: ActivityPage): string {
   return `${path}${nextQuery ? `?${nextQuery}` : ''}${hash}`;
 }
 
-async function activateActivityPage(page: ActivityPage) {
-  if (!page?.key || !page.route) return;
+let activityNavigationPending = false;
+
+async function pushActivityRoute(target: string, authorizeDirtyPage: boolean): Promise<boolean> {
+  const expected = router.resolve(target).fullPath;
+  if (route.fullPath === expected) return true;
+  if (authorizeDirtyPage) session.authorizeActivityPageNavigation();
+  try {
+    const failure = await router.push(target);
+    return !failure && route.fullPath === expected;
+  } catch {
+    return false;
+  } finally {
+    if (authorizeDirtyPage) session.clearActivityPageNavigationAuthorization();
+  }
+}
+
+async function navigateToActivityPage(page: ActivityPage): Promise<boolean> {
+  const sourceRoute = router.currentRoute.value;
+  const sourceContext = session.currentActivityRecordContextSnapshot();
+  const sourceEpoch = currentContextEpoch();
   const switchingFromDirtyPage = page.key !== activeActivityPageKey.value
     && Boolean(session.activityPages.find((item) => item.key === activeActivityPageKey.value)?.dirty);
-  if (switchingFromDirtyPage) session.authorizeActivityPageNavigation();
-  await session.applyActivityRecordContext(page.record_context);
-  const targetRoute = resolveActivityPageRoute(page);
-  if (route.fullPath !== targetRoute) {
-    await router.push(targetRoute).catch(() => {});
+  const scopeSwitch = session.applyActivityRecordContext(page.record_context);
+  const destinationEpoch = currentContextEpoch();
+  let arrived = false;
+  try {
+    await scopeSwitch;
+    if (router.currentRoute.value !== sourceRoute || !isCurrentContextEpoch(destinationEpoch)) return false;
+    arrived = await pushActivityRoute(resolveActivityPageRoute(page), switchingFromDirtyPage);
+    if (arrived && session.activityPages.some((item) => item.key === page.key)) {
+      session.markActivityPageActive(page.key);
+    }
+    return arrived;
+  } finally {
+    if (!arrived && destinationEpoch !== sourceEpoch && isCurrentContextEpoch(destinationEpoch)
+      && router.currentRoute.value === sourceRoute) {
+      await session.applyActivityRecordContext(sourceContext);
+    }
   }
-  session.markActivityPageActive(page.key);
-  session.clearActivityPageNavigationAuthorization();
+}
+
+async function activateActivityPage(page: ActivityPage) {
+  if (activityNavigationPending || !page?.key || !page.route) return;
+  activityNavigationPending = true;
+  try {
+    await navigateToActivityPage(page);
+  } finally {
+    activityNavigationPending = false;
+  }
 }
 
 async function closeActivityPage(page: ActivityPage) {
-  if (!page?.key) return;
-  const wasActive = page.key === activeActivityPageKey.value;
-  if (page.dirty) {
-    const confirmed = await activityCloseConfirmationRef.value?.confirm({
-      actionLabel: '关闭页面',
-      message: `“${page.title || '当前页面'}”存在未保存修改。关闭后这些修改将丢失，是否继续？`,
-    }) ?? false;
-    if (!confirmed) return;
-    if (wasActive) session.authorizeActivityPageNavigation();
+  if (activityNavigationPending || !page?.key) return;
+  activityNavigationPending = true;
+  try {
+    if (page.dirty) {
+      const confirmed = await activityCloseConfirmationRef.value?.confirm({
+        actionLabel: '关闭页面',
+        message: `“${page.title || '当前页面'}”存在未保存修改。关闭后这些修改将丢失，是否继续？`,
+      }) ?? false;
+      if (!confirmed) return;
+    }
+    if (page.key === activeActivityPageKey.value) {
+      const sourceRoute = router.currentRoute.value;
+      const successor = session.nextActivityPageAfterClose(page.key);
+      const arrived = successor
+        ? await navigateToActivityPage(successor)
+        : await pushActivityRoute(roleLandingPath.value || '/', Boolean(page.dirty));
+      if (!arrived || (!successor && router.currentRoute.value === sourceRoute)) return;
+    }
+    session.closeActivityPage(page.key);
+  } finally {
+    activityNavigationPending = false;
   }
-  const nextPage = session.closeActivityPage(page.key);
-  if (!wasActive) return;
-  if (nextPage) {
-    await activateActivityPage(nextPage).finally(() => session.clearActivityPageNavigationAuthorization());
-    return;
-  }
-  await router.push(roleLandingPath.value || '/').catch(() => {}).finally(() => session.clearActivityPageNavigationAuthorization());
 }
 
 async function refreshInit() {

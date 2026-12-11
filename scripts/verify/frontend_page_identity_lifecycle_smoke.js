@@ -165,6 +165,66 @@ function verifyActivityTargetScope() {
   ], 'activity targets come only from the current Scene projection');
 }
 
+async function verifyActivityTransition() {
+  const { createMemoryHistory, createRouter } = require(path.join(ROOT, 'frontend/apps/web/node_modules/vue-router'));
+  const shell = fs.readFileSync(path.join(APP_DIR, '../layouts/AppShell.vue'), 'utf8');
+  const script = shell.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)?.[1];
+  const source = ts.createSourceFile('AppShell.ts', script || '', ts.ScriptTarget.ESNext, true);
+  const names = new Set(['pushActivityRoute', 'navigateToActivityPage', 'activateActivityPage', 'closeActivityPage']);
+  const functions = source.statements.filter((node) => ts.isFunctionDeclaration(node) && names.has(node.name?.text));
+  if (functions.length !== names.size) throw new Error('activity transition functions are missing');
+  const js = ts.transpileModule(functions.map((fn) => fn.getText(source)).join('\n'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['source', 'next'].map((name) => ({ path: `/${name}`, name, component: {} })),
+  });
+  let blocked = true;
+  router.beforeEach((to) => !(blocked && to.name === 'next'));
+  await router.push('/source');
+  const existing = { key: 'source', route: '/source', record_context: { selected: 1 } };
+  const next = { key: 'next', route: '/next', record_context: { selected: 2 } };
+  let context = existing.record_context;
+  let contextEpoch = 0;
+  const activeActivityPageKey = { value: existing.key };
+  const session = {
+    activityPages: [existing, next],
+    currentActivityRecordContextSnapshot: () => context,
+    applyActivityRecordContext: async (value) => {
+      if (context === value) return;
+      context = value;
+      contextEpoch += 1;
+    },
+    markActivityPageActive: (key) => { activeActivityPageKey.value = key; },
+    nextActivityPageAfterClose: () => next,
+    closeActivityPage: (key) => { session.activityPages = session.activityPages.filter((page) => page.key !== key); },
+  };
+  const { activateActivityPage, closeActivityPage } = vm.runInNewContext(
+    `let activityNavigationPending = false;
+${js}
+({ activateActivityPage, closeActivityPage })`,
+    {
+      router,
+      route: { get fullPath() { return router.currentRoute.value.fullPath; } },
+      session,
+      activeActivityPageKey,
+      currentContextEpoch: () => contextEpoch,
+      isCurrentContextEpoch: (epoch) => epoch === contextEpoch,
+      resolveActivityPageRoute: (page) => page.route,
+    },
+  );
+  await activateActivityPage(next);
+  equal(activeActivityPageKey.value, 'source', 'rejected activity switch retains selected tab');
+  equal(context.selected, 1, 'rejected activity switch restores the context it changed');
+  await closeActivityPage(existing);
+  equal(session.activityPages.map((page) => page.key), ['source', 'next'], 'rejected successor preserves the closing tab');
+  blocked = false;
+  await closeActivityPage(existing);
+  equal(router.currentRoute.value.fullPath, '/next', 'accepted successor is visible before the old tab closes');
+  equal(session.activityPages.map((page) => page.key), ['next'], 'successful successor retires the old tab');
+}
+
 async function main() {
   const { buildActionPageIdentity, buildContractFormPageIdentity } = loadTs('pageIdentityAdapters');
   const { resolveProductPageIdentity } = loadTs('pageIdentity');
@@ -331,6 +391,7 @@ async function main() {
 
   await verifyNavigationPublication();
   verifyActivityTargetScope();
+  await verifyActivityTransition();
 
   console.log(`[frontend_page_identity_lifecycle_smoke] PASS assertions=${assertionCount}`);
 }

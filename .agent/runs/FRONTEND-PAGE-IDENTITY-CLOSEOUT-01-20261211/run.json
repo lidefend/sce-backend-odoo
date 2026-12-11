@@ -45,6 +45,7 @@
     "frontend/apps/web/src/app/sessionExpiredRecovery.ts",
     "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue",
     "frontend/apps/web/src/extensions/industryRenderers.ts",
+    "frontend/apps/web/src/layouts/AppShell.vue",
     "frontend/apps/web/src/layouts/loadAppShell.ts",
     "frontend/apps/web/src/pages/ContractFormPage.vue",
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
