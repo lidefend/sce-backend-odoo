@@ -634,6 +634,7 @@ const runtime = usePrimaryFormActionRuntime({
   applyProjectionRefreshPolicy: async () => { events.push('refresh'); },
   busyKind: ref(null),
   confirmActionSafety: async () => { events.push('confirm'); return true; },
+  collectActionParams: async () => { events.push('reason'); return { reason: 'declared explanation' }; },
   errorMessage: ref(''),
   executeButtonRequest: async (request) => {
     events.push('submit');
@@ -642,6 +643,7 @@ const runtime = usePrimaryFormActionRuntime({
     assert.deepEqual(request.meta?.work_item_origin, { source: 'tier.review', id: 9 });
     assert.equal(request.model, 'x.document');
     assert.equal(request.res_id, 501);
+    assert.deepEqual(request.action_params, { reason: 'declared explanation' });
     assert.deepEqual(request.button, {
       name: 'action_submit',
       type: 'object',
@@ -675,7 +677,7 @@ const runtime = usePrimaryFormActionRuntime({
   validationErrors: ref([]),
 } as never);
 await runtime.runPrimaryFormAction();
-assert.deepEqual(events, ['save-draft', 'reopen-draft', 'save-edit', 'confirm', 'submit', 'reopen']);
+assert.deepEqual(events, ['save-draft', 'reopen-draft', 'confirm', 'reason', 'save-edit', 'submit', 'reopen']);
 assert.deepEqual(stored, { amount: 80, owner_id: 17, title: 'Draft A revised', id: 501, state: 'submit' });
 
 console.log('[create-record-user-journey] PASS checkpoints=defaults,single-flight-save,reopen,edit,submit,refresh');
@@ -734,7 +736,7 @@ console.log('[create-record-user-journey] submission prerequisites PASS count=14
 
 const createdSubmitEvents: string[] = [];
 const createdSubmitRuntime = usePrimaryFormActionRuntime({
-  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, context: {}, methodName: 'action_submit' }),
+  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { createdSubmitEvents.push('create'); return 902; },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
@@ -754,7 +756,7 @@ console.log('[create-record-user-journey] created submit navigates generated ide
 
 const navigatedCreateEvents: string[] = [];
 const navigatedCreateRuntime = usePrimaryFormActionRuntime({
-  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, context: {}, methodName: 'action_submit' }),
+  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { navigatedCreateEvents.push('create'); return 904; },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
@@ -772,7 +774,7 @@ console.log('[create-record-user-journey] created submit retires source after ac
 
 const failedSubmitEvents: string[] = [];
 const failedCreatedSubmitRuntime = usePrimaryFormActionRuntime({
-  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, context: {}, methodName: 'action_submit' }),
+  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { failedSubmitEvents.push('create'); return 903; },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,

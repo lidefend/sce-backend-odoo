@@ -179,8 +179,10 @@ releaseCurrent();
 
 executionEvents.length = 0;
 const pendingSave = Promise.withResolvers<number>();
-saveBeforeSubmit = () => pendingSave.promise;
+const saveStarted = Promise.withResolvers<void>();
+saveBeforeSubmit = () => { saveStarted.resolve(); return pendingSave.promise; };
 const oldSubmit = primary.runPrimaryFormAction();
+await saveStarted.promise;
 formIdentity.value = 'edit:4';
 pendingSave.resolve(1);
 await oldSubmit;

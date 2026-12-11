@@ -1230,7 +1230,7 @@ const allowedCreateRuntime = usePrimaryFormActionRuntime({
   recordId: { value: 0 },
 } as never);
 await allowedCreateRuntime.runPrimaryFormAction();
-assert.equal(saveCalls, 1);
+assert.equal(saveCalls, 0, 'cancelling the primary confirmation must not create a record');
 assert.equal(confirmCalls, 1);
 
 const intake = groupContractHeaderActions({

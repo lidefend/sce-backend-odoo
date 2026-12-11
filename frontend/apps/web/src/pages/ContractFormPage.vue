@@ -1267,9 +1267,20 @@ const actionFeedback = useNativeActionFeedback({
   active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
   show: showNativeActionNotification,
 });
+const collectContractActionParams = (action: ContractAction) => collectActionParamsFromPlan(
+    action,
+    (failure) => applyPageStatusEvent({
+      kind: 'status',
+      transaction: 'runAction',
+      status: 'error',
+      errorMessage: failure === 'missing_contract' ? 'OPERATION_REASON_CONTRACT_MISSING' : '请填写操作原因',
+    }),
+    (presentation) => actionReasonDialogRef.value?.request(presentation) ?? Promise.resolve(null),
+  );
 const {
   runPrimaryFormAction,
 } = usePrimaryFormActionRuntime({
+  collectActionParams: collectContractActionParams,
   beginActionFeedback: actionFeedback.begin,
   validateSubmissionRequirements,
   currentQuery: () => route.query,
@@ -1307,16 +1318,7 @@ const {
   applyProjectionRefreshPolicy: (policy, ownsOperation) => applyProjectionRefreshPolicy(policy, ownsOperation),
   busyKind,
   busyActionIdentity,
-  collectActionParams: (action) => collectActionParamsFromPlan(
-    action,
-    (failure) => applyPageStatusEvent({
-      kind: 'status',
-      transaction: 'runAction',
-      status: 'error',
-      errorMessage: failure === 'missing_contract' ? 'OPERATION_REASON_CONTRACT_MISSING' : '请填写操作原因',
-    }),
-    (presentation) => actionReasonDialogRef.value?.request(presentation) ?? Promise.resolve(null),
-  ),
+  collectActionParams: collectContractActionParams,
   confirmActionSafety: (action) => confirmActionSafety(action),
   currentQuery: () => route.query,
   ensureSavedBeforeRecordAction: () => ensureSavedBeforeRecordAction(),

@@ -73,7 +73,9 @@ def main() -> int:
         "ui.contract.v2",
         "delivery_profile: 'mobile_compact'",
         "isRemoteSearchableMany2OneField",
-        "executeStandardFormAction",
+        "prepareCommand",
+        "buildNativeCommand",
+        "await requestIntentOnce(endpoint, token, payload, intentTimeoutMs(currentRuntimeRetryPolicy()))",
         "requestIntentWithRetry",
         "removeRelationRow",
     ):

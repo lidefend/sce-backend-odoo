@@ -215,8 +215,8 @@ def main() -> int:
             "if (plan.recordId !== null",
             "&& (!await params.ensureSavedBeforeRecordAction() || !ownsOperation())) return;",
             "const actionParams = await params.collectActionParams(action);",
-            "const response = await executeRecordButton({",
-            "action_params: Object.keys(actionParams).length ? actionParams : undefined,",
+            "const response = await executeRecordButton(buildFormButtonRequest(plan, {",
+            "}, action.executionScope, actionParams));",
             "applyFormRuntimeStatusEvent(params, {",
             "releaseBusy();",
         ]:

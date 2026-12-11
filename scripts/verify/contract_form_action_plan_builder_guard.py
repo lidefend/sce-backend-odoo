@@ -80,7 +80,7 @@ def main() -> int:
                 errors.append(f"buildFormActionExecutionPlan must stay pure; forbidden token: {token}")
 
     required_runtime_tokens = [
-        "import { buildFormActionExecutionPlan } from './actionExecutionPlan';",
+        "import { buildFormActionExecutionPlan, buildFormButtonRequest } from './actionExecutionPlan';",
         "const plan = buildFormActionExecutionPlan({",
         "if (plan.kind === 'local_mode')",
         "if (plan.kind === 'save')",

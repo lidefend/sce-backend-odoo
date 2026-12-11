@@ -303,8 +303,9 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onLoad, onShow } from '@dcloudio/uni-app';
+import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
+import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor, type NativeCommand } from './commandAuthority';
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from './followupDataSource';
 
 type Dict = Record<string, unknown>;
@@ -330,13 +331,11 @@ interface ContractWidget {
   disabled: boolean;
 }
 
-interface ContractAction {
-  actionId: string;
+interface ContractAction extends NativeCommand {
   actionKey: string;
   label: string;
   intent: string;
   triggerType: string;
-  sourceWidgetId: string;
   dispatchMode: string;
   submitPolicy: Dict;
   tracePolicy: Dict;
@@ -345,7 +344,9 @@ interface ContractAction {
   targetIds: string[];
   dependencyTargets: string[];
   target: Dict;
-  button: Dict;
+  safety: Dict;
+  presentation: Dict;
+  requiredParams: string[];
   visible: boolean;
   disabled: boolean;
 }
@@ -407,6 +408,8 @@ const recordTotal = ref<number | null>(null);
 const nextOffset = ref<number | null>(null);
 let contractGeneration = 0;
 let recordReadGeneration = 0;
+let commandGeneration = 0;
+let pageActive = false;
 const activeRecordDataKey = ref('');
 const runningActionId = ref('');
 const relationLoadingKey = ref('');
@@ -555,7 +558,7 @@ function requestIntent(endpoint: string, token: string, payload: Dict): Promise<
 
 async function requestIntentWithRetry(endpoint: string, token: string, payload: Dict, retryPolicy: Dict): Promise<Dict> {
   const maxRetries = Math.max(0, Math.min(3, Number(retryPolicy.maxRetries || retryPolicy.max_retries) || 0));
-  const timeoutMs = Math.max(3000, Number(retryPolicy.timeoutMs || retryPolicy.timeout_ms || retryPolicy.requestTimeoutMs || retryPolicy.request_timeout_ms) || 15000);
+  const timeoutMs = intentTimeoutMs(retryPolicy);
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
       return await requestIntentOnce(endpoint, token, payload, timeoutMs);
@@ -565,6 +568,10 @@ async function requestIntentWithRetry(endpoint: string, token: string, payload: 
     }
   }
   return requestIntentOnce(endpoint, token, payload, timeoutMs);
+}
+
+function intentTimeoutMs(retryPolicy: Dict): number {
+  return Math.max(3000, Number(retryPolicy.timeoutMs || retryPolicy.timeout_ms || retryPolicy.requestTimeoutMs || retryPolicy.request_timeout_ms) || 15000);
 }
 
 function requestIntentOnce(endpoint: string, token: string, payload: Dict, timeoutMs: number): Promise<Dict> {
@@ -585,6 +592,7 @@ function requestIntentOnce(endpoint: string, token: string, payload: Dict, timeo
         if (statusCode < 200 || statusCode >= 300) {
           const bodyError = asDict(body.error);
           reject(intentError(asText(bodyError.message || body.message, `request failed: ${statusCode}`), {
+            details: bodyError.details,
             code: statusCode,
             reason_code: bodyError.reason_code || bodyError.reasonCode || bodyError.code,
             trace_id: bodyError.trace_id || bodyError.traceId || asDict(body.meta).trace_id,
@@ -594,6 +602,7 @@ function requestIntentOnce(endpoint: string, token: string, payload: Dict, timeo
         if (body.ok === false) {
           const bodyError = asDict(body.error);
           reject(intentError(asText(bodyError.message || body.error, 'intent failed'), {
+            details: bodyError.details,
             code: bodyError.code,
             reason_code: bodyError.reason_code || bodyError.reasonCode || bodyError.code,
             trace_id: bodyError.trace_id || bodyError.traceId || asDict(body.meta).trace_id,
@@ -633,6 +642,7 @@ function delay(ms: number): Promise<void> {
 }
 
 async function loadContract() {
+  invalidateCommand();
   const baseUrl = normalizeBaseUrl(readStorage('sc_mobile_base_url'));
   const dbName = readStorage('sc_mobile_db');
   const token = readStorage('sc_mobile_token');
@@ -857,12 +867,18 @@ function syncRecordDataContractRows(current: Dict, key: string, nextRows: Dict[]
 
 function buildTargetParams(): Dict {
   const query = routeQuery.value;
+  const sceneKey = asText(query.scene_key || query.sceneKey);
+  if (sceneKey) {
+    const viewType = asText(query.view_type || query.viewType);
+    return { source_type: 'scene_contract', scene_key: sceneKey, ...(viewType ? { view_type: viewType } : {}), ...contractRouteParams(query) };
+  }
   const subject = asText(query.subject).toLowerCase();
   const actionId = asText(query.action_id || query.actionId || (subject === 'action' ? query.id : ''));
   if (actionId) {
     return {
       op: 'action_open',
       action_id: actionId,
+      ...(query.menu_id || query.menuId ? { menu_id: asText(query.menu_id || query.menuId) } : {}),
       view_type: asText(query.view_type || query.viewType, TARGET_VIEW_TYPE),
       ...contractRouteParams(query),
     };
@@ -874,10 +890,6 @@ function buildTargetParams(): Dict {
   const model = asText(query.model);
   if (model) {
     return { op: 'model', model, view_type: asText(query.view_type || query.viewType, TARGET_VIEW_TYPE), ...contractRouteParams(query) };
-  }
-  const sceneKey = asText(query.scene_key || query.sceneKey);
-  if (sceneKey) {
-    return { source_type: 'scene_contract', scene_key: sceneKey };
   }
   return { source_type: 'ui.contract', op: 'model', model: TARGET_MODEL, view_type: TARGET_VIEW_TYPE };
 }
@@ -1158,9 +1170,15 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
       const sourceWidgetId = asText(row.sourceWidgetId || row.source_widget_id);
       const targetIds = asTextList(row.targetIds || row.target_ids || row.targets);
       const dependencyTargets = collectActionDependencyTargets(dependencyGraph, actionId, actionKey, sourceWidgetId, targetIds);
-      const state = buttonStatus[`btn.${actionKey}`] || buttonStatus[actionId] || {};
+      const matches = Object.entries(buttonStatus).filter(([key, state]) =>
+        [actionId, actionKey, `btn.${actionId}`, `btn.${actionKey}`].includes(key)
+        || Boolean(row.backendIdentity && state.backendIdentity === row.backendIdentity));
+      const state = matches.length === 1 ? matches[0][1] : {};
       return {
         actionId,
+        backendIdentity: asText(row.backendIdentity),
+        sourceChannel: asText(row.sourceChannel),
+        executionScope: asText(row.executionScope),
         actionKey,
         label: asText(row.label, actionId),
         intent: asText(row.intent, 'ui.contract'),
@@ -1175,8 +1193,18 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
         dependencyTargets,
         target: asDict(row.target),
         button: asDict(row.button),
+        safety: asDict(row.actionSafety),
+        presentation: asDict(row.presentation),
+        requiredParams: [...new Set([
+          ...asTextList(row.required_params),
+          ...(row.requires_reason === true || asDict(row.presentation).requires_reason === true ? ['reason'] : []),
+        ])],
         visible: state.visible !== false,
-        disabled: state.disabled === true || isPageReadonly.value || !isPageReadable.value,
+        disabled: state.disabled === true || row.allowed === false || row.enabled === false || row.disabled === true
+          || row.authorizationAllowed === false || row.businessAvailable === false
+          || (row.intent === 'execute_button' && (row.entitlementEvaluated !== true || row.allowed !== true || row.enabled !== true
+            || row.disabled !== false || state.visible !== true || state.disabled !== false))
+          || (row.intent !== 'execute_button' && isPageReadonly.value) || !isPageReadable.value,
       };
     })
     .filter((item) => item.actionId && item.visible);
@@ -1774,6 +1802,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
   const runtime = resolveRuntimeEndpoint();
   if (!action || !runtime || !records.value.length || !contract.value) return;
   const currentRecord = records.value[0];
+  const generation = contractGeneration;
   const requestId = onchangeRequestId(action);
   try {
     const response = await requestIntent(runtime.endpoint, runtime.token, {
@@ -1793,6 +1822,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
         ...contractTraceParams(contract.value),
       },
     });
+    if (generation !== contractGeneration || !pageActive) return;
     applyResponseUnifiedPagePatch(response);
     applyOnchangeDataPatch(response);
     showActionResponseFeedback(response);
@@ -1800,7 +1830,9 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
       await loadContract();
     }
   } catch (err) {
-    uni.showToast({ title: normalizeError(err, '字段联动失败').slice(0, 48), icon: 'none' });
+    if (generation === contractGeneration && pageActive) {
+      uni.showToast({ title: normalizeError(err, '字段联动失败').slice(0, 48), icon: 'none' });
+    }
   }
 }
 
@@ -1905,91 +1937,74 @@ function isBusinessDisplayField(widget: ContractWidget): boolean {
   return !technicalFields.has(field);
 }
 
+function invalidateCommand() {
+  commandGeneration += 1;
+  runningActionId.value = '';
+}
+
 async function selectAction(action: ContractAction) {
-  if (runningActionId.value) return;
+  if (!pageActive || loading.value || dataLoading.value || runningActionId.value || action.disabled || !contract.value) return;
   const runtime = resolveRuntimeEndpoint();
+  if (!runtime) return;
+  const { endpoint, token } = runtime;
   if (action.intent === 'api.data') {
-    if (runtime) await applyActionRefreshMode(action.refreshMode, runtime.endpoint, runtime.token, action);
+    await applyActionRefreshMode(action.refreshMode, endpoint, token, action);
     return;
   }
   if (action.intent === 'ui.contract') {
     openContractTarget(action.target);
     return;
   }
-  if (isStandardFormAction(action)) {
-    await executeStandardFormAction(action);
-    return;
-  }
-  if (action.intent !== 'execute_button') {
-    uni.showToast({ title: action.label || action.actionId, icon: 'none' });
-    return;
-  }
-  const baseUrl = normalizeBaseUrl(readStorage('sc_mobile_base_url'));
-  const dbName = readStorage('sc_mobile_db');
-  const token = readStorage('sc_mobile_token');
+  const snapshot = contract.value;
   const model = actionTargetModel(action);
   const resId = currentRecordId();
-  const buttonName = asText(action.button.name, action.actionKey);
-  const context = actionExecutionContext(action);
-  if (!baseUrl || !dbName || !token || !model || !resId || !buttonName) {
-    uni.showToast({ title: '当前动作缺少执行参数', icon: 'none' });
+  const native = action.intent === 'execute_button'
+    ? buildNativeCommand(action, snapshot, routeQuery.value, model, resId)
+    : null;
+  if (!model || (action.intent === 'execute_button' && !native)
+    || (action.intent === 'record.delete' && !resId)) {
+    uni.showToast({ title: '当前动作缺少契约执行参数', icon: 'none' });
     return;
   }
+
+  const generation = ++commandGeneration;
+  const ownsCommand = () => {
+    const current = resolveRuntimeEndpoint();
+    return pageActive && generation === commandGeneration && current?.endpoint === endpoint && current.token === token;
+  };
   runningActionId.value = action.actionId;
   try {
-    const endpoint = `${baseUrl}/api/v1/intent?db=${encodeURIComponent(dbName)}`;
-    const response = await requestIntent(endpoint, token, {
-      intent: 'execute_button',
+    const actionParams = await prepareCommand(action, ownsCommand);
+    if (!ownsCommand() || actionParams === null || currentRecordId() !== resId) return;
+    const currentAction = actions.value.find(item => item.actionId === action.actionId);
+    if (!currentAction || currentAction.disabled || JSON.stringify(currentAction) !== JSON.stringify(action)) return;
+    const payload = native ? {
+      intent: action.intent, meta: native.meta,
+      params: { ...native.params, ...(Object.keys(actionParams).length ? { action_params: actionParams } : {}) },
+      context: { ...actionExecutionContext(action), ...contractTraceContext(snapshot) },
+    } : {
+      intent: action.intent,
       params: {
-        model,
-        res_id: resId,
-        button: {
-          name: buttonName,
-          type: asText(action.button.type, 'object'),
-          server_action_id: action.button.server_action_id,
-          xml_id: action.button.xml_id,
-        },
-        context: {
-          ...context,
-          ...contractTraceContext(contract.value),
-        },
-        ...contractTraceParams(contract.value),
+        ...standardFormActionParams(action, model, resId),
+        ...(Object.keys(actionParams).length ? { action_params: actionParams } : {}),
       },
-    });
-    const appliedPatch = applyResponseUnifiedPagePatch(response);
-    showActionResponseFeedback(response);
-    if (appliedPatch && normalizeRefreshMode(action.refreshMode) === 'none') return;
+    };
+    const response = await requestIntentOnce(endpoint, token, payload, intentTimeoutMs(currentRuntimeRetryPolicy()));
+    if (!ownsCommand()) return;
+    const feedback = commandFeedbackFor(asDict(response.data), action.actionId);
+    if (feedback?.rejected) {
+      uni.showToast({ title: feedback.message || '动作未完成', icon: 'none' });
+      return;
+    }
+    applyResponseUnifiedPagePatch(response);
+    showActionResponseFeedback(response, feedback?.message);
     await applyActionEffect(asDict(asDict(response.data).effect), action, endpoint, token);
   } catch (err) {
-    uni.showToast({ title: normalizeError(err, '动作执行失败').slice(0, 48), icon: 'none' });
+    if (!ownsCommand()) return;
+    const feedback = commandFeedbackFor(err, action.actionId);
+    uni.showToast({ title: (feedback?.message || normalizeError(err, '动作执行失败')).slice(0, 48), icon: 'none' });
   } finally {
-    runningActionId.value = '';
-  }
-}
-
-async function executeStandardFormAction(action: ContractAction) {
-  const runtime = resolveRuntimeEndpoint();
-  const model = actionTargetModel(action);
-  const resId = currentRecordId();
-  if (!runtime || !contract.value || !model) {
-    uni.showToast({ title: '当前动作缺少执行参数', icon: 'none' });
-    return;
-  }
-  if (action.intent === 'record.delete' && (!resId || !(await confirmDestructiveAction(action)))) return;
-  runningActionId.value = action.actionId;
-  try {
-    const response = await requestIntent(runtime.endpoint, runtime.token, {
-      intent: action.intent,
-      params: standardFormActionParams(action, model, resId),
-    });
-    const appliedPatch = applyResponseUnifiedPagePatch(response);
-    showActionResponseFeedback(response);
-    if (appliedPatch && normalizeRefreshMode(action.refreshMode) === 'none') return;
-    await applyActionEffect(asDict(asDict(response.data).effect), action, runtime.endpoint, runtime.token);
-  } catch (err) {
-    uni.showToast({ title: normalizeError(err, '动作执行失败').slice(0, 48), icon: 'none' });
-  } finally {
-    runningActionId.value = '';
+    if (generation === commandGeneration) runningActionId.value = '';
   }
 }
 
@@ -2023,16 +2038,41 @@ function currentRelationRows(): Dict {
   return asDict(dataContract.value.relationRows);
 }
 
-function confirmDestructiveAction(action: ContractAction): Promise<boolean> {
-  return new Promise((resolve) => {
+function requestCommandDialog(options: { title: string; content: string; editable?: boolean; placeholderText?: string; confirmText?: string; cancelText?: string }) {
+  return new Promise<{ confirmed: boolean; content?: string }>((resolve) => {
     uni.showModal({
-      title: '确认删除',
-      content: action.label || '删除后不可恢复',
-      confirmColor: '#d14343',
-      success: (result) => resolve(Boolean(result.confirm)),
-      fail: () => resolve(false),
+      ...options,
+      success: (result) => resolve({ confirmed: Boolean(result.confirm), content: result.content }),
+      fail: () => resolve({ confirmed: false }),
     });
   });
+}
+
+async function prepareCommand(action: ContractAction, ownsCommand: () => boolean): Promise<Dict | null> {
+  const safetyConfirmation = action.safety.requiresConfirm === true || action.safety.requires_confirm === true;
+  const declaredConfirmation = action.presentation.requires_confirmation === true;
+  if (safetyConfirmation || declaredConfirmation || action.intent === 'record.delete') {
+    const message = asText(action.safety.confirmMessage || action.safety.confirm_message || action.presentation.warning_message);
+    if (!message && (safetyConfirmation || declaredConfirmation)) {
+      throw new Error('当前动作缺少契约确认内容');
+    }
+    const result = await requestCommandDialog({ title: action.label, content: message || '删除后不可恢复' });
+    if (!result.confirmed || !ownsCommand()) return null;
+  }
+  if (!action.requiredParams.length) return {};
+  if (action.requiredParams.some(name => name !== 'reason')) throw new Error('当前动作包含移动端未支持的必填参数');
+  const reason = asDict(action.presentation.reason_input);
+  const title = asText(reason.title);
+  const label = asText(reason.label);
+  const help = asText(reason.help);
+  const confirmText = asText(reason.submit_label);
+  const cancelText = asText(reason.cancel_label);
+  if (!title || !label || !help || !confirmText || !cancelText) throw new Error('当前动作缺少契约原因输入声明');
+  const result = await requestCommandDialog({ title, content: help, editable: true, placeholderText: label, confirmText, cancelText });
+  if (!result.confirmed || !ownsCommand()) return null;
+  const value = asText(result.content);
+  if (!value) throw new Error('请填写操作原因');
+  return { reason: value };
 }
 
 function actionTargetModel(action: ContractAction): string {
@@ -2059,14 +2099,14 @@ function applyResponseUnifiedPagePatch(response: Dict): boolean {
   return true;
 }
 
-function showActionResponseFeedback(response: Dict) {
+function showActionResponseFeedback(response: Dict, declaredMessage?: string) {
   const data = asDict(response.data);
   const result = asDict(data.result);
   const effect = asDict(data.effect);
   const warnings = collectResponseWarnings(response);
   if (warnings.length) pushWarningMessages(warnings);
   const warning = firstResponseWarning(response);
-  const message = warning || asText(effect.message || result.message || data.message);
+  const message = warning || declaredMessage || asText(effect.message || result.message || data.message);
   if (message) uni.showToast({ title: message.slice(0, 48), icon: warning ? 'none' : 'success' });
 }
 
@@ -2140,6 +2180,17 @@ async function applyActionEffect(effect: Dict, action: ContractAction, endpoint:
   const target = asDict(effect.target);
   if (type === 'navigate') {
     const kind = asText(target.kind);
+    if (kind === 'entry_target') {
+      const entry = asDict(target.entry_target);
+      const sceneKey = asText(entry.scene_key);
+      if (!sceneKey) throw new Error('动作缺少已生效场景入口');
+      const record = asDict(entry.record_entry);
+      openContractTarget({
+        scene_key: sceneKey, view_type: record.view_type,
+        record_id: record.record_id, domain_raw: target.domain_raw, context_raw: target.context_raw,
+      });
+      return;
+    }
     if (kind === 'action') {
       const actionId = asText(target.action_id || target.actionId);
       if (actionId) {
@@ -2151,15 +2202,14 @@ async function applyActionEffect(effect: Dict, action: ContractAction, endpoint:
       const model = asText(target.model);
       const recordId = asText(target.id || target.res_id || target.record_id);
       if (model && recordId) {
-        openContractTarget({ model, view_type: 'form', record_id: recordId });
+        const entry = contract.value ? commandEntryAuthority(contract.value, routeQuery.value) : null;
+  openContractTarget({
+    model, ...entry, view_type: 'form', record_id: recordId,
+    context_raw: routeQuery.value.context_raw || routeQuery.value.contextRaw,
+  });
         return;
       }
     }
-  }
-  if (type === 'toast') {
-    const message = asText(effect.message);
-    if (message) uni.showToast({ title: message.slice(0, 48), icon: 'none' });
-    return;
   }
   await applyActionRefreshMode(action.refreshMode, endpoint, token, action);
 }
@@ -2220,6 +2270,8 @@ function openContractTarget(target: Dict) {
   const query: string[] = [];
   const actionId = asText(target.action_id || target.actionId);
   if (actionId) query.push(`action_id=${encodeURIComponent(actionId)}`);
+  const menuId = asText(target.menu_id || target.menuId);
+  if (menuId) query.push(`menu_id=${encodeURIComponent(menuId)}`);
   const model = asText(target.model || target.res_model || target.resModel || target.target_model || target.targetModel);
   if (model) query.push(`model=${encodeURIComponent(model)}`);
   const viewMode = asText(target.view_mode || target.viewMode);
@@ -2245,7 +2297,11 @@ function openRecord(record: Dict) {
   const recordId = asText(record.id);
   const model = modelName.value;
   if (!recordId || !model) return;
-  openContractTarget({ model, view_type: 'form', record_id: recordId });
+  const entry = contract.value ? commandEntryAuthority(contract.value, routeQuery.value) : null;
+  openContractTarget({
+    model, ...entry, view_type: 'form', record_id: recordId,
+    context_raw: routeQuery.value.context_raw || routeQuery.value.contextRaw,
+  });
 }
 
 function recordKey(record: Dict): string {
@@ -2289,7 +2345,17 @@ onLoad((query) => {
   routeQuery.value = asDict(query);
 });
 
-onShow(loadContract);
+onShow(() => {
+  pageActive = true;
+  void loadContract();
+});
+function leavePage() {
+  pageActive = false;
+  invalidateCommand();
+  contractGeneration += 1;
+}
+onHide(leavePage);
+onUnload(leavePage);
 </script>
 
 <style scoped>

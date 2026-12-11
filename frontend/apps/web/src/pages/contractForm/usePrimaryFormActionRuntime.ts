@@ -1,6 +1,6 @@
 import type { ActionResponseNavigationResult } from './useActionResponseNavigation';
 import type { ActionFeedbackOwner } from './useNativeActionFeedback';
-import { relationActionOrigin, workItemActionOrigin } from './relationActionOrigin';
+import { buildFormActionExecutionPlan, buildFormButtonRequest } from './actionExecutionPlan';
 import { nextTick, type Ref } from 'vue';
 import { actionFeedbackFor } from '../../app/contract/actionFeedback';
 import { executeButton } from '../../api/executeButton';
@@ -18,6 +18,7 @@ export function usePrimaryFormActionRuntime(params: {
   busyKind: Ref<BusyKind>;
   busyActionIdentity?: Ref<string>;
   confirmActionSafety: (action: ContractAction) => Promise<boolean>;
+  collectActionParams?: (action: ContractAction) => Promise<Record<string, unknown> | null>;
   completeCreatedActivity?: () => boolean;
   errorMessage: Ref<string>;
   executeButtonRequest?: typeof executeButton;
@@ -41,15 +42,26 @@ export function usePrimaryFormActionRuntime(params: {
   validationErrors: Ref<string[]>;
   validateSubmissionRequirements?: (action: ContractAction) => boolean;
 }) {
-  async function executePrimarySubmitAction(
+  let running = false;
+
+  async function preparePrimaryAction(action: ContractAction, owner?: ActionFeedbackOwner) {
+    if (!action.enabled || params.busyKind.value || owner?.owns() === false) return null;
+    if (!await params.confirmActionSafety(action) || owner?.owns() === false) return null;
+    const actionParams = await (params.collectActionParams?.(action) ?? Promise.resolve({}));
+    return owner?.owns() === false ? null : actionParams;
+  }
+
+  async function submitPreparedAction(
     action: ContractAction,
     resId: number,
-    created = false,
-    owner = params.beginActionFeedback?.(),
+    actionParams: Record<string, unknown>,
+    created: boolean,
+    owner?: ActionFeedbackOwner,
   ) {
     const ownsOperation = () => owner?.owns() !== false;
-    if (!action.enabled || params.busyKind.value || !ownsOperation()) return;
-    if (!await params.confirmActionSafety(action) || !ownsOperation() || params.busyKind.value) return;
+    if (params.busyKind.value || !ownsOperation()) return;
+    const plan = buildFormActionExecutionPlan({ action, modelName: params.modelName(), recordId: resId });
+    if (plan.kind !== 'record_button') return;
     const actionIdentity = String(action.backendIdentity || action.key || '').trim();
     const releaseBusy = beginFormRuntimeBusy(params, 'primaryAction', 'action', actionIdentity);
     const recoverCreatedSubmit = async () => {
@@ -60,28 +72,10 @@ export function usePrimaryFormActionRuntime(params: {
     };
     let committed = false;
     try {
-      const response = await (params.executeButtonRequest || executeButton)({
-        model: action.targetModel || params.modelName(),
-        res_id: resId,
-        button: {
-          name: action.methodName,
-          type: action.kind === 'server' ? 'server' : 'object',
-          execution_scope: action.executionScope,
-          action_id: String(action.authorityActionId || '').trim(),
-          backend_identity: String(action.backendIdentity || '').trim(),
-          source_widget_id: String(action.sourceWidgetId || '').trim(),
-          server_action_id: action.serverActionId || undefined,
-          xml_id: action.serverActionXmlId || undefined,
-        },
-        context: action.context,
-        meta: {
-          menu_id: Number(params.routeMenuId() || 0) || undefined,
-          action_id: params.actionId() || undefined,
-          scene_key: String(params.sceneKey?.() || '').trim() || undefined,
-          relation_origin: relationActionOrigin(params.currentQuery?.() || {}),
-          work_item_origin: workItemActionOrigin(params.currentQuery?.() || {}),
-        },
-      });
+      const response = await (params.executeButtonRequest || executeButton)(buildFormButtonRequest(plan, {
+        actionId: params.actionId(), menuId: params.routeMenuId(),
+        sceneKey: params.sceneKey?.(), query: params.currentQuery?.() || {},
+      }, action.executionScope, actionParams));
       if (!ownsOperation()) return;
       const feedback = actionFeedbackFor(response, action.authorityActionId);
       if (feedback && feedback.status !== 'success') {
@@ -137,57 +131,57 @@ export function usePrimaryFormActionRuntime(params: {
     }
   }
 
-  async function runPrimaryFormAction() {
-    const footerAction = params.primaryCreateFooterAction();
-    if (footerAction) {
-      if (!footerAction.enabled) return;
-      if (params.validateSubmissionRequirements?.(footerAction) === false) return;
+  async function executePrimarySubmitAction(action: ContractAction, resId: number, created = false) {
+    if (running) return;
+    running = true;
+    try {
       const owner = params.beginActionFeedback?.();
-      if (owner?.owns() === false) return;
-      const saved = await params.saveRecord(undefined, { navigateAfterCreate: false });
-      if (!saved) return;
-      await nextTick();
-      if (owner?.owns() === false) return;
-      const submittedRecordId = typeof saved === 'number' ? saved : params.recordId.value;
+      const actionParams = await preparePrimaryAction(action, owner);
+      if (actionParams) await submitPreparedAction(action, resId, actionParams, created, owner);
+    } finally {
+      running = false;
+    }
+  }
+
+  async function runPrimaryFormAction() {
+    if (running) return;
+    running = true;
+    try {
+      const footerAction = params.primaryCreateFooterAction();
+      const action = footerAction || params.primarySubmitAction();
+      if (!action) {
+        await params.saveRecord();
+        return;
+      }
+      if (!action.enabled || params.validateSubmissionRequirements?.(action) === false) return;
+      const owner = params.beginActionFeedback?.();
+      const actionParams = await preparePrimaryAction(action, owner);
+      if (actionParams === null || owner?.owns() === false || params.busyKind.value) return;
+      let submittedRecordId = params.recordId.value;
+      if (footerAction || params.hasChanges()) {
+        const saved = footerAction
+          ? await params.saveRecord(undefined, { navigateAfterCreate: false })
+          : await params.saveRecord();
+        if (!saved) return;
+        await nextTick();
+        if (owner?.owns() === false) return;
+        submittedRecordId = typeof saved === 'number' ? saved : params.recordId.value;
+      }
       if (!submittedRecordId) {
         applyFormRuntimeStatusEvent(params, {
           kind: 'status',
           transaction: 'primaryAction',
           status: 'error',
-          errorMessage: '操作失败：请先保存记录后再执行',
+          errorMessage: footerAction
+            ? '操作失败：请先保存记录后再执行'
+            : '提交失败：请先保存记录后再提交',
         });
         return;
       }
-      await executePrimarySubmitAction(footerAction, submittedRecordId, true, owner);
-      return;
+      await submitPreparedAction(action, submittedRecordId, actionParams, Boolean(footerAction), owner);
+    } finally {
+      running = false;
     }
-    const submitAction = params.primarySubmitAction();
-    if (!submitAction) {
-      await params.saveRecord();
-      return;
-    }
-    if (!submitAction.enabled) return;
-    if (params.validateSubmissionRequirements?.(submitAction) === false) return;
-    const owner = params.beginActionFeedback?.();
-    if (owner?.owns() === false) return;
-    let submittedRecordId = params.recordId.value;
-    if (params.hasChanges()) {
-      const saved = await params.saveRecord();
-      if (!saved) return;
-      await nextTick();
-      if (owner?.owns() === false) return;
-      submittedRecordId = typeof saved === 'number' ? saved : params.recordId.value;
-    }
-    if (!submittedRecordId) {
-      applyFormRuntimeStatusEvent(params, {
-        kind: 'status',
-        transaction: 'primaryAction',
-        status: 'error',
-        errorMessage: '提交失败：请先保存记录后再提交',
-      });
-      return;
-    }
-    await executePrimarySubmitAction(submitAction, submittedRecordId, false, owner);
   }
 
   return {

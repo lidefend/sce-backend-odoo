@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import listFixture from '../../../../docs/architecture/unified_page_contract_v2/examples/list_project.json';
+import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor } from '../src/pages/contract/commandAuthority';
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from '../src/pages/contract/followupDataSource';
 import { readPrimaryRecordResult, resolvePrimaryRecordPlan } from '../src/pages/contract/primaryRecordSource';
 
@@ -144,4 +145,59 @@ test('relation response uses keyed pagination and stops when the cursor stalls o
   assert.equal(readRelationPage(response, 'widgetData', { limit: 2 }, 5, 2).next_offset, 7);
   assert.equal(readRelationPage(response, 'widgetData', { limit: 2 }, 7, 2).next_offset, null);
   assert.equal(readRelationPage(response, 'widgetData', { limit: 2 }, 5, 0).next_offset, null);
+});
+
+
+const entrySnapshot = {
+  pageInfo: { model },
+  sceneEnvelope: { admission: { mode: 'scene' }, identity: { key: 'entry.synthetic.first' },
+    nativeTarget: { model, actionId: 42, menuId: 7 } },
+};
+const nativeCommand = {
+  actionId: 'action.confirm', backendIdentity: 'native_button:object:confirm',
+  sourceWidgetId: 'page.header', sourceChannel: 'native_tree_toolbar_action', executionScope: 'recordset',
+  button: { name: 'confirm', type: 'object' },
+};
+
+test('native command uses issued Action, Menu and Scene plus the declared button identity', () => {
+  assert.deepEqual(buildNativeCommand(nativeCommand, entrySnapshot, { menu_id: 8, action_id: 99 }, model, 51), {
+    meta: { action_id: 42, menu_id: 7, scene_key: 'entry.synthetic.first' },
+    params: { model, res_id: [51], button: {
+      name: 'confirm', type: 'object', action_id: 'action.confirm', backend_identity: nativeCommand.backendIdentity,
+      source_widget_id: 'page.header', source_channel: 'native_tree_toolbar_action', execution_scope: 'recordset',
+      server_action_id: undefined, xml_id: undefined,
+    } },
+  });
+  assert.equal(buildNativeCommand({ ...nativeCommand, backendIdentity: '' }, entrySnapshot, {}, model, 51), null);
+  assert.equal(buildNativeCommand(nativeCommand, entrySnapshot, {}, model, 0), null);
+});
+
+test('model-only commands require a declared parent entry and never use unissued route IDs', () => {
+  assert.equal(commandEntryAuthority({ pageInfo: { model } }, { action_id: 42, menu_id: 7 }), null);
+  const snapshot = { pageInfo: { model }, nativeActionContract: {
+    identity: { model, actionId: 42 }, entryRefs: [{kind: 'menu', menuId: 7}, {kind: 'menu', menuId: 8}],
+  } };
+  assert.equal(commandEntryAuthority(snapshot, { menu_id: 9 }), null);
+  assert.equal(commandEntryAuthority(snapshot, {}), null);
+  assert.deepEqual(commandEntryAuthority(snapshot, { menu_id: 7 }), { action_id: 42, menu_id: 7 });
+});
+
+test('context server actions can execute with no record using their declared server identity', () => {
+  const action = { ...nativeCommand, sourceChannel: '', executionScope: 'context',
+    button: { name: 'provision', type: 'server', serverActionId: 19, xmlId: 'synthetic.server_action' } };
+  const request = buildNativeCommand(action, entrySnapshot, {}, model, 0);
+  assert.deepEqual(request?.params.res_id, []);
+  assert.equal(request?.params.button.server_action_id, 19);
+  assert.equal(request?.params.button.xml_id, 'synthetic.server_action');
+});
+
+test('command feedback follows the exact action identity on either transport outcome', () => {
+  const runtimePatch = { actionFeedback: [
+    { schemaVersion: '1.0.0', actionId: 'action.other', status: 'denied', message: 'other' },
+    { schemaVersion: '1.0.0', actionId: 'action.confirm', status: 'denied', message: 'declared rejection' },
+  ] };
+  for (const carrier of [{ runtimePatch }, { details: { runtimePatch } }]) {
+    assert.deepEqual(commandFeedbackFor(carrier, 'action.confirm'), { rejected: true, message: 'declared rejection' });
+    assert.equal(commandFeedbackFor(carrier, 'action.unknown'), null);
+  }
 });

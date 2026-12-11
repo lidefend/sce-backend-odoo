@@ -257,8 +257,9 @@ def main() -> int:
     required_primary_applier_tokens = [
         "applyFormRuntimeStatusEvent(params, {",
         "transaction: 'primaryAction'",
-        "errorMessage: '操作失败：请先保存记录后再执行'",
-        "errorMessage: '提交失败：请先保存记录后再提交'",
+        "errorMessage: footerAction",
+        "'操作失败：请先保存记录后再执行'",
+        "'提交失败：请先保存记录后再提交'",
     ]
     for token in required_primary_applier_tokens:
         if token not in primary_runtime:

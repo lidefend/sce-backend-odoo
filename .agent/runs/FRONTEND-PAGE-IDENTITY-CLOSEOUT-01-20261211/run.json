@@ -19,6 +19,7 @@
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
     "frontend/apps/mobile/scripts/primary_record_source_test.ts",
     "frontend/apps/mobile/src/App.vue",
+    "frontend/apps/mobile/src/pages/contract/commandAuthority.ts",
     "frontend/apps/mobile/src/pages/contract/followupDataSource.ts",
     "frontend/apps/mobile/src/pages/contract/index.vue",
     "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
@@ -129,6 +130,7 @@
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "frontend/apps/web/src/pages/KanbanPage.vue",
     "frontend/apps/web/src/pages/ListPage.vue",
+    "frontend/apps/web/src/pages/contractForm/actionExecutionPlan.ts",
     "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
     "frontend/apps/web/src/pages/contractForm/contractFormRouteIdentity.ts",
     "frontend/apps/web/src/pages/contractForm/formRouteInstanceIdentity.ts",
@@ -150,6 +152,7 @@
     "scripts/verify/action_view_contract_action_runtime_smoke.js",
     "scripts/verify/action_view_responsibility_map_guard.py",
     "scripts/verify/action_view_route_runtime_smoke.js",
+    "scripts/verify/contract_form_action_plan_builder_guard.py",
     "scripts/verify/contract_form_runtime_state_protocol_guard.py",
     "scripts/verify/contract_form_side_effect_regression_guard.py",
     "scripts/verify/frontend_action_view_route_lease_race.test.mjs",
@@ -292,7 +295,8 @@
         "docs/architecture/unified_page_contract_v2/examples/list_project.json",
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk",
-        "frontend/apps/mobile/src/pages/contract/followupDataSource.ts"
+        "frontend/apps/mobile/src/pages/contract/followupDataSource.ts",
+        "frontend/apps/mobile/src/pages/contract/commandAuthority.ts"
       ]
     },
     "industry-renderer-lifecycle": {
@@ -471,7 +475,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit governed action execution request builders and confirm/cancel stages across the form, collection and mobile surfaces.",
+  "next_exact_step": "Close the collection toolbar action confirmation and required-parameter boundary using the published action rule.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

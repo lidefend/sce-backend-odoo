@@ -1,6 +1,5 @@
 import type { ActionResponseNavigationResult } from './useActionResponseNavigation';
 import type { ActionFeedbackOwner } from './useNativeActionFeedback';
-import { relationActionOrigin, workItemActionOrigin } from './relationActionOrigin';
 import type { Ref } from 'vue';
 import type { Router, LocationQueryRaw } from 'vue-router';
 import { actionFeedbackFor } from '../../app/contract/actionFeedback';
@@ -8,7 +7,7 @@ import { executeButton } from '../../api/executeButton';
 import { pickContractNavQuery } from '../../app/navigationContext';
 import { buildEntryTargetRouteTarget } from '../../app/routeQuery';
 import { contractGapError } from '../../app/contract/contractGap';
-import { buildFormActionExecutionPlan } from './actionExecutionPlan';
+import { buildFormActionExecutionPlan, buildFormButtonRequest } from './actionExecutionPlan';
 import {
   applyFormRuntimeStatusEvent,
   beginFormRuntimeBusy,
@@ -168,37 +167,18 @@ export function useFormActionRuntime(params: {
       }
     }
     if (plan.kind === 'record_button') {
-      if (plan.recordId !== null
-        && (!await params.ensureSavedBeforeRecordAction() || !ownsOperation())) return;
       const actionParams = await params.collectActionParams(action);
       if (actionParams === null || !ownsOperation() || params.busyKind.value) return;
+      if (plan.recordId !== null
+        && (!await params.ensureSavedBeforeRecordAction() || !ownsOperation())) return;
       const actionIdentity = activityIdentity(action);
       const releaseBusy = beginFormRuntimeBusy(params, 'runAction', 'action', actionIdentity);
       let committed = false;
       try {
-        const response = await executeRecordButton({
-          model: plan.model,
-          res_id: plan.recordId ?? [],
-          button: {
-            name: plan.methodName,
-            type: plan.buttonType,
-            execution_scope: action.executionScope,
-            action_id: plan.authorityActionId,
-            backend_identity: plan.backendIdentity,
-            source_widget_id: plan.sourceWidgetId,
-            server_action_id: plan.serverActionId || undefined,
-            xml_id: plan.serverActionXmlId || undefined,
-          },
-          action_params: Object.keys(actionParams).length ? actionParams : undefined,
-          context: plan.context,
-          meta: {
-            menu_id: Number(params.routeMenuId() || 0) || undefined,
-            action_id: params.actionId() || undefined,
-            scene_key: String(params.sceneKey?.() || '').trim() || undefined,
-            relation_origin: relationActionOrigin(params.currentQuery()),
-            work_item_origin: workItemActionOrigin(params.currentQuery()),
-          },
-        });
+        const response = await executeRecordButton(buildFormButtonRequest(plan, {
+          actionId: params.actionId(), menuId: params.routeMenuId(),
+          sceneKey: params.sceneKey?.(), query: params.currentQuery(),
+        }, action.executionScope, actionParams));
         if (!ownsOperation()) return;
         const feedback = actionFeedbackFor(response, plan.authorityActionId);
         if (feedback && feedback.status !== 'success') {
