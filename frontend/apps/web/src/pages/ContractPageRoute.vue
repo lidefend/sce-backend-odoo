@@ -14,8 +14,8 @@
       </template>
     </ScErrorState>
   </section>
-  <ActionView v-else-if="bootstrap?.renderKind === 'collection'" />
-  <ContractFormPage v-else-if="bootstrap?.renderKind === 'form'" />
+  <ActionView v-else-if="bootstrap?.renderKind === 'collection'" :key="rendererIdentity" />
+  <ContractFormPage v-else-if="bootstrap?.renderKind === 'form'" :key="rendererIdentity" />
 </template>
 
 <script setup lang="ts">
@@ -50,15 +50,20 @@ const activityKey = computed(() => resolveActivityRouteKey({
 }));
 const ownActivityKey = activityKey.value;
 const contextEpoch = ref(currentContextEpoch());
-onScopeDispose(onContextEpochChange(() => { contextEpoch.value = currentContextEpoch(); }));
+const releaseEpochListener = onContextEpochChange(() => { contextEpoch.value = currentContextEpoch(); });
 const bootstrap = shallowRef<PageContractBootstrap | null>(null);
 const loading = ref(false);
 const errorMessage = ref('');
 const ownSceneKey = resolveScenePageKey(route.params.sceneKey);
 const loadedIdentity = ref('');
+let reusable = false;
 let generation = 0;
+let pending: { key: string; promise: Promise<PageContractBootstrap | null> } | null = null;
 
-providePageContractBootstrap(bootstrap);
+const rendererIdentity = computed(() => {
+  const current = bootstrap.value;
+  return current ? JSON.stringify([current.sceneKey, current.actionId, current.menuId, current.model]) : '';
+});
 
 function queryText(key: string): string {
   const raw = route.query[key];
@@ -102,32 +107,40 @@ function errorText(error: unknown): string {
   return String(error || '业务页面加载失败');
 }
 
-async function loadPageContract(
-  identity: NonNullable<typeof pageIdentity.value> | null = pageIdentity.value,
-): Promise<void> {
-  if (!identity) return;
+function loadPageContract(revalidate = true): Promise<PageContractBootstrap | null> {
+  const identity = pageIdentity.value;
+  if (!identity) return Promise.resolve(null);
+  if (pending?.key === identity.key) return pending.promise;
+  if (!revalidate && reusable && loadedIdentity.value === identity.key && bootstrap.value) {
+    return Promise.resolve(bootstrap.value);
+  }
+
   const currentGeneration = ++generation;
   const requestEpoch = currentContextEpoch();
   const requestOwnsPage = () => currentGeneration === generation
-    && !routeContextNavigationPending.value
     && pageIdentity.value?.key === identity.key
     && isCurrentContextEpoch(requestEpoch);
+
   errorMessage.value = '';
-  if (identity.key !== loadedIdentity.value) bootstrap.value = null;
+  if (identity.key !== loadedIdentity.value) {
+    loadedIdentity.value = '';
+    reusable = false;
+    bootstrap.value = null;
+  }
   loading.value = true;
-  try {
-    const result = await loadSceneContractV2(identity.sceneKey, {
-      recordId: identity.recordId,
-      viewType: identity.viewType || undefined,
-      renderProfile: identity.renderProfile as 'create' | 'edit' | 'readonly' | undefined,
-      contextRaw: identity.contextRaw,
-      previewToken: identity.previewToken,
-      previewRoleKey: identity.previewRoleKey,
-    });
-    if (!requestOwnsPage()) return;
+
+  const promise = loadSceneContractV2(identity.sceneKey, {
+    recordId: identity.recordId,
+    viewType: identity.viewType || undefined,
+    renderProfile: identity.renderProfile as 'create' | 'edit' | 'readonly' | undefined,
+    contextRaw: identity.contextRaw,
+    previewToken: identity.previewToken,
+    previewRoleKey: identity.previewRoleKey,
+  }).then((result) => {
+    if (!requestOwnsPage()) return null;
     const { viewType, renderKind } = resolveScenePageView(result.snapshot, identity.viewType);
     const actionIdentity = sceneContractActionIdentity(result.snapshot);
-    bootstrap.value = {
+    const resolved: PageContractBootstrap = {
       activityKey: ownActivityKey,
       sceneKey: identity.sceneKey,
       actionId: actionIdentity.actionId,
@@ -141,26 +154,55 @@ async function loadPageContract(
       snapshot: result.snapshot,
       traceId: String(result.traceId || '').trim(),
     };
+    bootstrap.value = resolved;
     loadedIdentity.value = identity.key;
-  } catch (error) {
-    if (!requestOwnsPage()) return;
-    loadedIdentity.value = '';
-    errorMessage.value = errorText(error);
-  } finally {
-    if (currentGeneration === generation) loading.value = false;
-  }
+    reusable = true;
+    return resolved;
+  }).catch((error: unknown) => {
+    if (!requestOwnsPage()) return null;
+    reusable = false;
+    throw error;
+  }).finally(() => {
+    if (currentGeneration === generation) {
+      pending = null;
+      loading.value = false;
+    }
+  });
+
+  pending = { key: identity.key, promise };
+  return promise;
+}
+
+providePageContractBootstrap(bootstrap, loadPageContract);
+
+function releasePendingRead() {
+  if (!pending) return;
+  generation += 1;
+  pending = null;
+  loading.value = false;
 }
 
 function reload(): void {
-  void loadPageContract(pageIdentity.value);
+  const key = pageIdentity.value?.key;
+  void loadPageContract().catch((error: unknown) => {
+    if (pageIdentity.value?.key === key) errorMessage.value = errorText(error);
+  });
 }
 
 watch(
   () => pageIdentity.value?.key || '',
   (identityKey) => {
-    if (!identityKey || (identityKey === loadedIdentity.value && bootstrap.value)) return;
-    void loadPageContract(pageIdentity.value);
+    if (!identityKey) {
+      releasePendingRead();
+      return;
+    }
+    if (identityKey !== loadedIdentity.value || !bootstrap.value) reload();
   },
   { immediate: true },
 );
+
+onScopeDispose(() => {
+  releasePendingRead();
+  releaseEpochListener();
+});
 </script>

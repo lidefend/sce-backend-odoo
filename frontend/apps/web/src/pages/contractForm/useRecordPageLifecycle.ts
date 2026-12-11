@@ -15,6 +15,7 @@ import {
   resolveCreateRouteRelationLabels,
   shouldHydrateCreateDefaults,
 } from './createDefaults';
+import { currentContextEpoch, isCurrentContextEpoch } from '../../app/contextEpoch';
 import { resolveSceneRouteKey } from '../../app/sceneEntryContract';
 import { findActionMeta } from '../../app/menu';
 
@@ -68,7 +69,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     setOnchangeTimer,
     onchangeWarnings,
     originalValues,
-    pageContractBootstrap,
+    readScenePageContract,
     pickContractNavQuery,
     readContractFormRecord,
     recordId,
@@ -119,7 +120,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     validationFieldErrors,
     writableFieldCount,
   } = dependencies;
-  let consumedPageContractBootstrapKey = '';
   const renderErrorDefect = dependencies.renderErrorDefect || ref<ContractConsumerDefectRef | null>(null);
   let activeReloadToken = 0;
   let activeReloadIdentity = '';
@@ -222,14 +222,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     { label: '联动提醒数', value: onchangeWarnings.value.length },
     { label: '明细联动补丁数', value: onchangeLinePatches.value.length },
   ]);
-  async function loadContract() {
-    contract.value = null;
-    v2ContractStore.value = null;
-    v2ContractDecodeError.value = '';
-    const profileOptions = contractLoadProfileOptions(renderProfile.value);
-    const currentModel = String(model.value || '').trim();
-    const contractContext = buildRouteContractContext(route.query as Record<string, unknown>);
-    const contextRaw = String(route.query.context_raw || '').trim();
+  async function readStandaloneFormContract(currentModel: string) {
     const routeSceneKey = resolveSceneRouteKey({
       params: route.params as Record<string, unknown>,
       meta: route.meta as Record<string, unknown>,
@@ -244,68 +237,51 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       || session?.currentAction?.sceneKey
       || '',
     ).trim();
-    const requestedViewId =
-      toPositiveInt(route.query.view_id) || toPositiveInt(route.query.viewId) || 0;
-    let response: Awaited<ReturnType<typeof loadActionContractV2>> | null = null;
-    const bootstrap = pageContractBootstrap?.value;
-    const bootstrapKey = bootstrap
-      ? `${bootstrap.sceneKey}|${bootstrap.traceId}|${bootstrap.actionId}|${bootstrap.recordId || ''}`
-      : '';
-    if (bootstrap?.store && bootstrapKey !== consumedPageContractBootstrapKey) {
-      consumedPageContractBootstrapKey = bootstrapKey;
-      response = {
-        snapshot: bootstrap.snapshot,
-        store: bootstrap.store,
-        traceId: bootstrap.traceId,
-      };
-    }
-    if (!response && actionId.value && recordId.value) {
-      response = await loadActionContractV2(actionId.value, {
-        sceneKey: sceneKey || undefined,
-        menuId: menuId.value || undefined,
-        viewType: 'form',
-        viewId: requestedViewId || undefined,
-        recordId: recordId.value,
-        ...profileOptions,
-        surface: requestedSurface.value,
-        sourceMode: requestedSourceMode.value,
-        context: contractContext,
-        contextRaw,
-        previewToken: String(route.query.preview_token || '').trim() || undefined,
-        previewRoleKey: String(route.query.preview_role_key || '').trim() || undefined,
-      });
-      const pageInfo = response.snapshot.pageInfo;
-      if (
-        pageInfo.viewType !== 'form' ||
-        (currentModel && pageInfo.model && pageInfo.model !== currentModel)
-      ) {
+    const options = {
+      sceneKey: sceneKey || undefined,
+      menuId: menuId.value || undefined,
+      viewType: 'form',
+      viewId: toPositiveInt(route.query.view_id) || toPositiveInt(route.query.viewId) || undefined,
+      recordId: recordId.value,
+      ...contractLoadProfileOptions(renderProfile.value),
+      surface: requestedSurface.value,
+      sourceMode: requestedSourceMode.value,
+      context: buildRouteContractContext(route.query as Record<string, unknown>),
+      contextRaw: String(route.query.context_raw || '').trim(),
+      previewToken: String(route.query.preview_token || '').trim() || undefined,
+      previewRoleKey: String(route.query.preview_role_key || '').trim() || undefined,
+    };
+    if (actionId.value && recordId.value) {
+      const response = await loadActionContractV2(actionId.value, options);
+      if (!response?.snapshot || !response.store) return response;
+      const { pageInfo } = response.snapshot;
+      if (pageInfo.viewType !== 'form' || (currentModel && pageInfo.model && pageInfo.model !== currentModel)) {
         throw new Error('动作表单配置与请求的模型或视图不一致');
       }
+      return response;
     }
-    if (!response && currentModel) {
-      response = await loadModelContractV2(currentModel, {
-        sceneKey: sceneKey || undefined,
-        actionId: actionId.value || undefined,
-        menuId: menuId.value || undefined,
-        viewType: 'form',
-        viewId: requestedViewId || undefined,
-        recordId: recordId.value,
-        ...profileOptions,
-        surface: requestedSurface.value,
-        sourceMode: requestedSourceMode.value,
-        context: contractContext,
-        contextRaw,
-        previewToken: String(route.query.preview_token || '').trim() || undefined,
-        previewRoleKey: String(route.query.preview_role_key || '').trim() || undefined,
-      });
-    }
+    return currentModel
+      ? loadModelContractV2(currentModel, { ...options, actionId: actionId.value || undefined })
+      : null;
+  }
+
+  async function loadContract(isCurrent = () => true) {
+    contract.value = null;
+    v2ContractStore.value = null;
+    v2ContractDecodeError.value = '';
+    const currentModel = String(model.value || '').trim();
+    const scenePage = route.name === 'page';
+    const response = scenePage
+      ? await readScenePageContract()
+      : await readStandaloneFormContract(currentModel);
+    if (!isCurrent() || (scenePage && response === null)) return false;
     if (!response?.snapshot || !response.store) {
       throw new Error('表单配置返回为空');
     }
     if (response.snapshot.pageInfo.viewType !== 'form') {
       throw new Error(`表单配置视图类型错误：${response.snapshot.pageInfo.viewType}`);
     }
-    if (route.name === 'page' && (!currentModel || response.snapshot.pageInfo.model !== currentModel)) {
+    if (scenePage && (!currentModel || response.snapshot.pageInfo.model !== currentModel)) {
       throw new Error('刷新后的表单模型与当前页面契约不一致');
     }
     contract.value = response.snapshot;
@@ -319,9 +295,10 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     markStartupPhase('contract_loaded', 'record.loadContract');
     const hasCore = coreFieldNames.value.length > 0;
     advancedExpanded.value = renderProfile.value !== 'create' || !hasCore;
+    return true;
   }
 
-  async function loadRecord() {
+  async function loadRecord(isCurrent = () => true) {
     const versionPolicy = recordVersionPolicy();
     const fieldNames = formDataFieldNames();
     if (!fieldNames.includes('display_name')) fieldNames.push('display_name');
@@ -379,6 +356,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         })),
         fetchDefaults: defaultContractFormRecord,
       });
+      if (!isCurrent()) return;
       const presentFields = new Set<string>();
       fieldNames.forEach((name) => {
         const descriptor = formFields()[name];
@@ -409,6 +387,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       // the dependent fields before the draft is saved.
       presentFields.forEach((name) => changedFieldSet.add(name));
       await runOnchangeRoundtrip();
+      if (!isCurrent()) return;
       prepareVisibleOne2manyHydration();
       originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
       nativeLayoutVisibilityRevision.value += 1;
@@ -432,6 +411,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         fields: fieldNames.length ? fieldNames : '*',
         context: resolveContractFormReadContext(v2ContractStore.value),
       });
+      if (!isCurrent()) return;
       row = read.records?.[0];
     }
     if (!row) {
@@ -469,13 +449,16 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
   }
   async function reload() {
     const reloadIdentity = formRouteIdentity();
-    if (activeReloadPromise && reloadIdentity && reloadIdentity === activeReloadIdentity) {
+    const requestEpoch = currentContextEpoch();
+    const reloadKey = JSON.stringify([reloadIdentity, requestEpoch]);
+    if (activeReloadPromise && reloadIdentity && reloadKey === activeReloadIdentity) {
       return activeReloadPromise;
     }
     const run = (async () => {
       const reloadToken = activeReloadToken + 1;
       activeReloadToken = reloadToken;
       const reloadIsCurrent = () => activeReloadToken === reloadToken
+        && isCurrentContextEpoch(requestEpoch)
         && (!isComponentActive || isComponentActive.value)
         && formRouteIdentity() === reloadIdentity;
       dependencies.clearRelationRuntime();
@@ -491,9 +474,8 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       validationFieldErrors.value = {};
       showOne2manyErrors.value = false;
       try {
-        await loadContract();
-        if (!reloadIsCurrent()) return;
-        await loadRecord();
+        if (!await loadContract(reloadIsCurrent) || !reloadIsCurrent()) return;
+        await loadRecord(reloadIsCurrent);
         if (!reloadIsCurrent()) return;
         applyPageStatusEvent({ kind: 'status', transaction: 'formReload', status: 'ok' });
         retainedRouteIdentity.value = formRouteIdentity();
@@ -552,13 +534,13 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
           errorMessage: err instanceof Error ? err.message : '表单加载失败',
         });
       } finally {
-        if (activeReloadIdentity === reloadIdentity) {
+        if (activeReloadToken === reloadToken) {
           activeReloadPromise = null;
           activeReloadIdentity = '';
         }
       }
     })();
-    activeReloadIdentity = reloadIdentity;
+    activeReloadIdentity = reloadKey;
     activeReloadPromise = run;
     return run;
   }

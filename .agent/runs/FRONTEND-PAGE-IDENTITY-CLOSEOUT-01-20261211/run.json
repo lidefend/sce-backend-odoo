@@ -18,6 +18,7 @@
     "addons/smart_core/tests/test_page_contracts_builder_boundaries.py",
     "artifacts/backend/frontend_product_contract_consumption_report.json",
     "docs/architecture/frontend_contract_basis_ledger.json",
+    "docs/architecture/inline_style_allowlist.json",
     "docs/audit/frontend_product_contract_consumption_report.md",
     "docs/engineering_convergence/action_view_responsibility_map.md",
     "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
@@ -703,10 +704,24 @@
         "addons/smart_core",
         "make"
       ]
+    },
+    "canonical-form-scene-reload": {
+      "target": "verify.frontend.record_form_return.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/pages/contractForm",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Trace repeat ContractFormPage and ActionView contract loads after the canonical Scene bootstrap; keep refresh and view changes on the published Scene admission path and measure duplicate reads.",
+  "next_exact_step": "Audit record hydration after the Scene contract has settled. Reuse mainData for the verified fields and record identity only where the published profile and version policy support it, and guard the remaining authoritative data reads.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

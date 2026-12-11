@@ -472,19 +472,55 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
     calls[0].resolve(response('tree', 'stale')); await tick();
     equal(find('test-form')?.props.traceId, 'current', 'late Scene response cannot replace the current projection');
 
-    route.query.view_mode = 'tree'; await tick(); await waitCalls(3);
-    calls[2].resolve(response('tree', 'collection')); await tick();
-    equal(find('test-collection')?.props.traceId, 'collection', 'the declared tree selects the collection renderer');
-    equal(Boolean(find('test-form')), false);
+    equal((await activeForm.props.read()).traceId, 'current', 'a child consumes the admitted bootstrap locally');
+    equal(calls.length, 2);
+    const firstRefresh = activeForm.props.read();
+    const joinedRefresh = activeForm.props.read();
+    await waitCalls(3);
+    equal(calls[2].request, calls[1].request, 'the repeat read uses the exact same Scene query');
+    calls[2].resolve(response('form', 'revalidated'));
+    equal((await firstRefresh).traceId, 'revalidated');
+    equal((await joinedRefresh).traceId, 'revalidated', 'concurrent readers share one revalidation');
+    await tick();
+    equal(find('test-form')?.props.traceId, 'revalidated');
 
-    route.query.view_mode = 'form'; await tick(); await waitCalls(4);
-    calls[3].resolve(response('tree', 'mismatch')); await tick();
+    const failedRefresh = find('test-form').props.read();
+    await waitCalls(4);
+    const rejection = assert.rejects(failedRefresh, /refresh rejected/);
+    calls[3].reject(new Error('refresh rejected'));
+    await rejection; await tick(); checks += 1;
+    equal(find('test-form')?.props.traceId, 'revalidated', 'refresh errors belong to the active renderer');
+
+    const staleRefresh = find('test-form').props.read(false);
+    await waitCalls(5);
+    route.query.view_mode = 'tree'; await tick(); await waitCalls(6);
+    calls[4].resolve(response('form', 'detached'));
+    equal(await staleRefresh, null, 'a superseded child refresh cannot publish on the new view');
+    calls[5].resolve(response('tree', 'collection')); await tick();
+    const collection = find('test-collection');
+    equal(collection?.props.traceId, 'collection', 'the declared tree selects the collection renderer');
+    equal(Boolean(find('test-form')), false);
+    equal((await collection.props.read()).traceId, 'collection');
+    equal(calls.length, 6, 'collection initialization uses the fresh view bootstrap');
+    equal((await collection.props.read(false)).traceId, 'collection');
+    equal(calls.length, 6, 'a data-only collection change reuses its admitted contract');
+
+    const collectionRefresh = collection.props.read();
+    const queryDuringRefresh = collection.props.read(false);
+    await waitCalls(7);
+    equal(calls[6].request, calls[5].request, 'collection reload shares the same Scene ingress');
+    calls[6].resolve(response('tree', 'fresh collection'));
+    equal((await collectionRefresh).traceId, 'fresh collection');
+    equal((await queryDuringRefresh).traceId, 'fresh collection', 'data-only loads wait for ongoing revalidation');
+
+    route.query.view_mode = 'form'; await tick(); await waitCalls(8);
+    calls[7].resolve(response('tree', 'mismatch')); await tick();
     equal(Boolean(find('test-collection') || find('test-form')), false, 'a mismatched view cannot mount a renderer');
     assert.match(find('test-status')?.props.description || '', /视图与当前入口请求不一致/); checks += 1;
 
     route.name = 'menu'; await tick();
     route.params.sceneKey = 'scene.b'; await tick();
-    equal(calls.length, 4, 'a retained Scene route cannot load a foreign activity');
+    equal(calls.length, 8, 'a retained Scene route cannot load a foreign activity');
     app.unmount(); await tick();
 
   }
@@ -554,8 +590,8 @@ try {
           if (kind === 'scene-entry') {
             const child = /\/(ActionView|ContractFormPage)\.vue$/.exec(args.path)?.[1];
             if (child) return {
-              contents: `import {h,defineComponent} from 'vue'; import {usePageContractBootstrap} from '${root}/frontend/apps/web/src/app/contracts/v2/pageEntry';
-                export default defineComponent({setup:()=>{const bootstrap=usePageContractBootstrap(); return ()=>h('${child === 'ActionView' ? 'test-collection' : 'test-form'}', bootstrap?.value || {});}});`,
+              contents: `import {h,defineComponent} from 'vue'; import {usePageContractBootstrap,useScenePageContractReader} from '${root}/frontend/apps/web/src/app/contracts/v2/pageEntry';
+                export default defineComponent({setup:()=>{const bootstrap=usePageContractBootstrap(); const read=useScenePageContractReader(); return ()=>h('${child === 'ActionView' ? 'test-collection' : 'test-form'}', {...bootstrap?.value,read});}});`,
               loader: 'js', resolveDir: path.dirname(args.path),
             };
             assert.ok(/\/(ProductFormLoadingSkeleton|ScButton|ScErrorState)\.vue$/.test(args.path), `unexpected scene entry stub ${args.path}`);

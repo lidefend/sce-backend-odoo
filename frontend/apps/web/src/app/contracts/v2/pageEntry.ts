@@ -21,7 +21,10 @@ export type PageContractBootstrap = {
   traceId: string;
 };
 
+type ScenePageContractRead = (revalidate?: boolean) => Promise<PageContractBootstrap | null>;
+
 const PAGE_CONTRACT_BOOTSTRAP = Symbol('page-contract-bootstrap');
+const SCENE_PAGE_CONTRACT_READ = Symbol('scene-page-contract-read');
 const PAGE_ROUTE_IDENTITY_QUERY_KEYS = [
   'scene',
   'scene_key',
@@ -186,12 +189,34 @@ export function buildPagePath(sceneKey: unknown, query?: unknown): string {
 
 export function providePageContractBootstrap(
   bootstrap: Ref<PageContractBootstrap | null>,
+  read: ScenePageContractRead,
 ): void {
   provide(PAGE_CONTRACT_BOOTSTRAP, bootstrap);
+  provide(SCENE_PAGE_CONTRACT_READ, read);
 }
 
 export function usePageContractBootstrap(): Ref<PageContractBootstrap | null> | null {
   return inject<Ref<PageContractBootstrap | null> | null>(PAGE_CONTRACT_BOOTSTRAP, null);
+}
+
+export function useScenePageContractReader(): ScenePageContractRead {
+  const bootstrap = usePageContractBootstrap();
+  const read = inject<ScenePageContractRead | null>(SCENE_PAGE_CONTRACT_READ, null);
+  let consumed: PageContractBootstrap | null = null;
+
+  return async (revalidate = true) => {
+    const current = bootstrap?.value;
+    if (!current || !read) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'scene.page.bootstrap',
+        requiredDeclarationLayer: 'P0:frontend:ContractPageRoute',
+      }, '当前页面缺少 Scene 契约');
+    }
+    const snapshot = current === consumed ? await read(revalidate) : current;
+    if (snapshot) consumed = snapshot;
+    return snapshot;
+  };
 }
 
 export function useOwnedPageContractActivityKey(

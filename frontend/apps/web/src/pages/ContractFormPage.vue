@@ -758,11 +758,12 @@ import {
   resolveRuntimeRoleCode,
   type FormContractReadiness,
 } from './contractForm/contractRuntimeVm';
-import { useOwnedPageContractActivityKey, usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
+import { useOwnedPageContractActivityKey, usePageContractBootstrap, useScenePageContractReader } from '../app/contracts/v2/pageEntry';
 const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
 const pageContractBootstrap = usePageContractBootstrap();
+const readScenePageContract = useScenePageContractReader();
 const ownedActivityKey = useOwnedPageContractActivityKey(pageContractBootstrap, () => session.recordContext?.selected?.id);
 const one2manyColumnDisplayValueForUser = (
   column: Parameters<typeof one2manyColumnDisplayValue>[0],
@@ -2180,7 +2181,7 @@ const {
   formRouteIdentity, feedbackDependencyPresence, hydrateSelectedRelationOptions, prepareVisibleOne2manyHydration, hydrateVisibleOne2manyRows,
   initOne2manyRows, isComponentActive, layoutNodes,
   loadActionContractV2, loadError, loadModelContractV2,
-  pageContractBootstrap,
+  readScenePageContract,
   markFieldChanged,
   runOnchangeRoundtrip,
   loadNativeChatterTimeline, menuId,

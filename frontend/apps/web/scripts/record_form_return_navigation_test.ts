@@ -256,6 +256,60 @@ check('action contract errors retain their authority without a model fallback', 
   }
 });
 
+check('a canonical form repeats its Scene read without switching to Action or Model contracts', async () => {
+  const canonical = (revision: string) => ({
+    snapshot: { pageInfo: { viewType: 'form', model: 'x.document' }, meta: { revision } },
+    store: { revision },
+  });
+  const first = canonical('initial'), second = canonical('refreshed');
+  const denied = new Error('Scene admission denied');
+  const reads = [first, second, null, denied];
+  const contract = ref(null);
+  const store = ref(null);
+  const lifecycle = useRecordPageLifecycle({
+    route: { name: 'page' },
+    model: ref('x.document'), recordId: ref(99), actionId: ref(8),
+    contract, v2ContractStore: store, v2ContractDecodeError: ref(''), contractMeta: ref({}),
+    contractAccessPolicy: ref({ mode: 'allow' }), coreFieldNames: ref([]), advancedExpanded: ref(false),
+    renderProfile: ref('readonly'),
+    readScenePageContract: async () => {
+      const response = reads.shift();
+      if (response instanceof Error) throw response;
+      return response;
+    },
+    loadActionContractV2: () => assert.fail('a Scene form cannot load by Action'),
+    loadModelContractV2: () => assert.fail('a Scene form cannot load by Model'),
+  });
+  assert.equal(await lifecycle.loadContract(), true);
+  assert.deepEqual(store.value, first.store);
+  assert.equal(await lifecycle.loadContract(), true);
+  assert.deepEqual(store.value, second.store);
+  assert.equal(await lifecycle.loadContract(), false, 'a detached read cannot start record hydration');
+  assert.equal(store.value, null);
+  await assert.rejects(lifecycle.loadContract(), error => error === denied);
+});
+
+check('a completed Scene contract cannot commit after the form loses its load lease', async () => {
+  let complete!: (value: object) => void;
+  const result = new Promise<object>(resolve => { complete = resolve; });
+  let active = true;
+  const contract = ref(null);
+  const store = ref(null);
+  const lifecycle = useRecordPageLifecycle({
+    route: { name: 'page' }, model: ref('x.document'),
+    contract, v2ContractStore: store, v2ContractDecodeError: ref(''),
+    readScenePageContract: () => result,
+  });
+  const operation = lifecycle.loadContract(() => active);
+  active = false;
+  complete({
+    snapshot: { pageInfo: { viewType: 'form', model: 'x.document' }, meta: {} },
+    store: { revision: 'late' },
+  });
+  assert.equal(await operation, false);
+  assert.deepEqual([contract.value, store.value], [null, null]);
+});
+
 check('late record 403 cannot navigate after the page loses ownership', async () => {
   for (const activeAtFailure of [false, true]) {
     let rejectLoad!: (error: unknown) => void;

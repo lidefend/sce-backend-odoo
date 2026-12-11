@@ -905,7 +905,7 @@ import {
 } from '../app/runtime/actionViewMetaRuntime';
 import { usePageContract } from '../app/pageContract';
 import { readActivityListOffset } from '../app/activityRuntimeQuery';
-import { normalizeScenePageViewType, resolveScenePageKey, useOwnedPageContractActivityKey, usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
+import { normalizeScenePageViewType, resolveScenePageKey, useOwnedPageContractActivityKey, usePageContractBootstrap, useScenePageContractReader } from '../app/contracts/v2/pageEntry';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { executePageContractAction } from '../app/pageContractActionRuntime';
 import { resolvePageMode } from '../app/pageMode';
@@ -950,7 +950,7 @@ import {
 const route = useRoute();
 const router = useRouter();
 const pageContractBootstrap = usePageContractBootstrap();
-let consumedPageContractBootstrapKey = '';
+const readScenePageContract = useScenePageContractReader();
 const session = useSessionStore();
 const ownedActivityKey = useOwnedPageContractActivityKey(pageContractBootstrap, () => session.recordContext?.selected?.id);
 const RECORD_CONTEXT_CHANGED_EVENT = 'sc:record-context-changed';
@@ -964,14 +964,18 @@ const pageSectionStyle = pageContract.sectionStyle;
 const pageSectionTagIs = pageContract.sectionTagIs;
 let latestLoadGeneration = 0;
 let latestLoadContextEpoch = currentContextEpoch();
+let latestLoadRevalidatesContract = true;
 let loadPageInvoker: (loadGeneration: number) => Promise<void> = async () => {};
-function requestLoadPage(): Promise<void> {
+function requestLoadPage(revalidateContract = true): Promise<void> {
   if (routeContextNavigationPending.value) return Promise.resolve();
   latestLoadContextEpoch = currentContextEpoch();
+  latestLoadRevalidatesContract = revalidateContract;
   latestLoadGeneration += 1;
   return loadPageInvoker(latestLoadGeneration);
 }
 function isListLoadCurrent(loadGeneration: number): boolean {
+  if (pageContractBootstrap && (!ownedActivityKey.value
+    || normalizeScenePageViewType(route.query.view_mode) !== pageContractBootstrap.value?.requestedViewType)) return false;
   return isActionViewLoadLeaseCurrent({
     loadGeneration,
     latestLoadGeneration,
@@ -1890,7 +1894,7 @@ const {
   resolveWorkspaceContextQuery,
   replaceCurrentRouteQuery: replaceQuery,
   trackUsageEvent,
-  load: requestLoadPage,
+  load: () => requestLoadPage(false),
   resolveActionViewRouteSnapshot,
   resolveRoutePresetSearchTerm,
   resolveRoutePresetAppliedLabel: (input) => {
@@ -2483,23 +2487,17 @@ const {
   buildScenePageRouteTarget,
     resolveCarryQuery,
     extractActionResId,
-    resolveAction: (menuTree, nextActionId, currentAction) => {
-      const bootstrap = pageContractBootstrap?.value;
-      const bootstrapKey = bootstrap
-        ? `${bootstrap.sceneKey}|${bootstrap.traceId}|${bootstrap.actionId}`
-        : '';
-      if (
-        bootstrap?.store
-        && bootstrapKey !== consumedPageContractBootstrapKey
-      ) {
-        consumedPageContractBootstrapKey = bootstrapKey;
-        return Promise.resolve(resolveActionFromContract(
+    resolveAction: async (menuTree, nextActionId, currentAction) => {
+      if (route.name === 'page') {
+        const bootstrap = await readScenePageContract(latestLoadRevalidatesContract);
+        if (!bootstrap) return null;
+        return resolveActionFromContract(
           menuTree,
-          bootstrap.actionId || Number(nextActionId || 0),
-          { ...(currentAction || {}), menu_id: menuId.value || currentAction?.menu_id },
+          bootstrap.actionId,
+          { ...(currentAction || {}), menu_id: bootstrap.menuId },
           bootstrap.store,
-          menuId.value || currentAction?.menu_id,
-        ));
+          bootstrap.menuId,
+        );
       }
       return resolveAction(
         menuTree,

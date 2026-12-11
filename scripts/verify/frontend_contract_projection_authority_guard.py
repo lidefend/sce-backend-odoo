@@ -21,13 +21,15 @@ REQUIRED_SCENE_TOKENS = {
         "normalizeScenePageViewType(snapshot.pageInfo.viewType)",
         "resolvePageContractRenderKind(viewType)",
         "throw frontendCapabilityGap({",
+        "current === consumed ? await read(revalidate) : current",
     ),
     PAGE_ROUTE: (
         "resolveScenePageKey(route.params.sceneKey)",
         "loadSceneContractV2(identity.sceneKey, {",
         "resolveScenePageView(result.snapshot, identity.viewType)",
-        "providePageContractBootstrap(bootstrap)",
-        "if (!requestOwnsPage()) return;",
+        "providePageContractBootstrap(bootstrap, loadPageContract)",
+        "if (!requestOwnsPage()) return null;",
+        "pending?.key === identity.key",
     ),
 }
 BLOCKS = {

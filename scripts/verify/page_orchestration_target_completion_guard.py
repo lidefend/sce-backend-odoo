@@ -181,7 +181,7 @@ def main() -> int:
         [
             "loadSceneContractV2(identity.sceneKey, {",
             "resolveScenePageView(result.snapshot, identity.viewType)",
-            "providePageContractBootstrap(bootstrap)",
+            "providePageContractBootstrap(bootstrap, loadPageContract)",
         ],
         errors,
     )
