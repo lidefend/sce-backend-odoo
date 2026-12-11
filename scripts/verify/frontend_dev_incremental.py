@@ -490,6 +490,10 @@ RULES = (
         "verify.frontend.professional_relation_lifecycle.unit",
         "verify.frontend.relation_quick_create.unit",
     ), exact_paths=True),
+    Rule((
+        "frontend/apps/web/src/pages/contractForm/relationQuickCreate.ts",
+        "frontend/apps/web/scripts/relation_quick_create_test.ts",
+    ), ("verify.frontend.relation_quick_create.unit",), exact_paths=True),
     Rule(("scripts/verify/ci_artifact_host_write_guard.py", "scripts/verify/test_ci_artifact_host_write_guard.py"), ("verify.ci.scheduled_gates",)),
     Rule(("scripts/ci/contract_mechanism_impact.py", "scripts/ci/test_contract_mechanism_impact.py", "config/ci/contract_mechanism_impact_v1.json"), ("verify.contract.mechanism_impact.unit",)),
     Rule((
@@ -4773,6 +4777,8 @@ DEVELOPMENT_ALLOWED_CANDIDATE_LIGHT_TARGETS = frozenset({
     # Synthetic local import receipts in a loopback browser.
     "verify.frontend.native_import.browser",
     "verify.frontend.hierarchy_browser.architecture.guard",
+    # Native relation quick creation uses offline intent fixtures.
+    "verify.frontend.relation_quick_create.unit",
 })
 # Run bookkeeping and narrative documentation carry no frontend source input:
 # reconciling `.agent/` state or writing an iteration record must never be reported

@@ -448,6 +448,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn(web, select_targets(["frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue"]))
         self.assertTrue({mobile, web}.issubset(select_targets(["frontend/packages/schema/src/nativeRelationSearch.ts"])))
         self.assertTrue({mobile, web}.isdisjoint(select_targets(["docs/unrelated.md"])))
+        quick_create = "verify.frontend.relation_quick_create.unit"
+        self.assertTrue({mobile, web, quick_create}.issubset(select_targets(["frontend/packages/schema/src/nativeRelationDraft.ts"])))
+        self.assertIn(quick_create, select_targets(["frontend/apps/web/src/pages/contractForm/relationQuickCreate.ts"]))
+        self.assertNotIn(quick_create, select_targets(["docs/unrelated.md"]))
 
     def test_guard_sources_select_their_executable_make_targets(self):
         cases = {
