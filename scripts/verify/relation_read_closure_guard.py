@@ -61,11 +61,15 @@ def main() -> int:
         "canRead: row.can_read === true,",
         "canOpen: row.can_open === true,",
         "if (entry?.canRead !== true)",
-        "const source = relationSearchSource(name);",
+        "const source = relationSearchSource(name, relationSearchDialog.occurrenceKey);",
         "if (!source) return [];",
-        "if (relationEntry(resolvedDescriptor)?.canRead !== true) return;",
+        "if (relationEntry(descriptor)?.canRead !== true) return;",
         "if (!model || entry?.canRead !== true) return null;",
-        "if (!scope || deniedRelationModels.has(scope.model)) return null;",
+        "const scope = relationCandidateScope(name, widgetId);",
+        "invalidateRelationCandidates(candidateKey);",
+        "if (nativeContext === null) return null;",
+        "fieldOccurrenceDecision(name, widgetId) !== 'writable'",
+        "if (!relation || !params.canRead || (candidateKey === params.fieldName && deniedRelationModels.has(relation))) return [];",
         "if (!relation || !params.canRead || deniedRelationModels.has(relation)) return [];",
         "const contractAccessPolicy = computed<ContractAccessPolicy>(() => {",
         "if (policy.mode === 'block') {",
@@ -74,10 +78,6 @@ def main() -> int:
     for marker in frontend_required:
         if marker not in frontend:
             errors.append(f"frontend missing marker: {marker}")
-
-    for marker in ("const scope = relationCandidateScope(name);", "if (!relation || !params.canRead || deniedRelationModels.has(relation)) return [];"):
-        if marker not in frontend:
-            errors.append(f"frontend missing candidate read authority: {marker}")
 
     frontend_forbidden = [
         "canRead: row.can_read !== false,",

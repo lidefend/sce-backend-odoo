@@ -313,17 +313,13 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       }
     };
     const { optionsLimit, optionsSearchLimit, ...input } = request;
-    const fetchOptions = async (search: string, limit: number, requireComplete = false) => {
+    const fetchOptions = async (search: string, limit: number) => {
       const listed = await listContractFormRecords({
-        ...input, limit, search_term: search || undefined, need_total: requireComplete || undefined, silentErrors: true,
+        ...input, limit, search_term: search || undefined, silentErrors: true,
       });
       if (!ownsScope()) return [];
       if (!Array.isArray(listed?.records)) throw new Error('关系候选回执缺少记录列表');
-      const options = relationOptionsFromRecords(listed.records, descriptor);
-      if (requireComplete && listed.total !== options.length) {
-        throw new Error('关系候选查询未覆盖完整结果，请缩小搜索范围后重试');
-      }
-      return options;
+      return relationOptionsFromRecords(listed.records, descriptor);
     };
     return { model: request.model, optionsLimit, optionsSearchLimit, ownsScope, fetchOptions };
   }
