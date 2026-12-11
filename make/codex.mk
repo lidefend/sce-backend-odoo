@@ -1304,6 +1304,8 @@ DAILY_RUNTIME_TENANT_NAMESPACE_DUTY ?=
 DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION ?= readback
 DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE ?= .runtime/final-acceptance/daily-deployed/tenant-namespace-projection.json
 DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY ?=
+DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL ?= 0
+DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT ?=
 DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION ?= readback
 DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST ?=
 DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE ?=
@@ -1382,12 +1384,25 @@ daily.runtime.namespace.projection: guard.prod.forbid verify.daily.runtime.names
 		--evidence "$(DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE)"
 
 daily.runtime.tenant.customer_bootstrap: guard.prod.forbid verify.daily.runtime.tenant.customer_bootstrap.unit
-	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY is required" >&2; exit 2; }
-	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST is required" >&2; exit 2; }
-	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE is required" >&2; exit 2; }
-	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY is required" >&2; exit 2; }
+	@if [ "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL)" = "1" ]; then \
+	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT is required for all-tenant mode" >&2; exit 2; }; \
+	else \
+	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY is required" >&2; exit 2; }; \
+	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST is required" >&2; exit 2; }; \
+	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE is required" >&2; exit 2; }; \
+	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY is required" >&2; exit 2; }; \
+	fi
 	@test "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "readback" -o "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" = "apply" || { echo "invalid customer bootstrap operation" >&2; exit 2; }
-	@python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
+	@if [ "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL)" = "1" ]; then \
+	  python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
+		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
+		--declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
+		--all-customer-dev \
+		--carrier-root "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT)" \
+		--operation "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" \
+		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"; \
+	else \
+	  python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
 		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
 		--declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
 		--duty "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY)" \
@@ -1395,7 +1410,8 @@ daily.runtime.tenant.customer_bootstrap: guard.prod.forbid verify.daily.runtime.
 		--signature "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" \
 		--public-key "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" \
 		--operation "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_OPERATION)" \
-		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"
+		--evidence "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_EVIDENCE)"; \
+	fi
 
 
 DAILY_RUNTIME_TENANT_RESET_EVIDENCE ?= .runtime/final-acceptance/daily-deployed/customer-tenant-reset-bootstrap.json
@@ -1406,11 +1422,15 @@ DAILY_RUNTIME_TENANT_RESET_REASON ?=
 # tenant. The signed manifest is verified before any database mutation. The
 # database reset and signed bootstrap apply/readback run in one immutable
 # sequence; no direct URL, demo seed, or caller-supplied tenant id is accepted.
-daily.runtime.tenant.customer_reset: guard.prod.forbid verify.daily.runtime.tenant.customer_bootstrap.unit daily.runtime.namespace.route_entry
-	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY is required" >&2; exit 2; }
-	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST is required" >&2; exit 2; }
-	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE is required" >&2; exit 2; }
-	@test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY is required" >&2; exit 2; }
+daily.runtime.tenant.customer_reset: guard.prod.forbid verify.daily.runtime.tenant.customer_bootstrap.unit $(if $(filter 1,$(DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL)),,daily.runtime.namespace.route_entry)
+	@if [ "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL)" = "1" ]; then \
+	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT is required for all-tenant mode" >&2; exit 2; }; \
+	else \
+	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY is required" >&2; exit 2; }; \
+	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_MANIFEST is required" >&2; exit 2; }; \
+	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_SIGNATURE is required" >&2; exit 2; }; \
+	  test -n "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY)" || { echo "DAILY_RUNTIME_TENANT_BOOTSTRAP_PUBLIC_KEY is required" >&2; exit 2; }; \
+	fi
 	@test -n "$(DAILY_RUNTIME_EXPECTED_SHA)" || { echo "DAILY_RUNTIME_EXPECTED_SHA is required" >&2; exit 2; }
 	@test "$${CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_BOOTSTRAP:-}" = "CREATE_FIRST_BUSINESS_ADMIN_IN_CUSTOMER_DEV_TENANT" || { echo "customer bootstrap confirmation is required" >&2; exit 2; }
 	@test "$${CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET:-}" = "RESET_CUSTOMER_TENANT_TO_SIGNED_BOOTSTRAP" || { echo "customer reset confirmation is required" >&2; exit 2; }
@@ -1418,7 +1438,18 @@ daily.runtime.tenant.customer_reset: guard.prod.forbid verify.daily.runtime.tena
 	  test "$${CONFIRM_DAILY_RUNTIME_TENANT_CUSTOMER_RESET_WITHOUT_RECOVERY:-}" = "RESET_SYNTHETIC_CUSTOMER_TENANT_WITHOUT_RECOVERY_POINT" || { echo "no-backup customer reset confirmation is required" >&2; exit 2; }; \
 	  test -n "$(DAILY_RUNTIME_TENANT_RESET_REASON)" || { echo "DAILY_RUNTIME_TENANT_RESET_REASON is required for no-backup reset" >&2; exit 2; }; \
 	fi
-	@python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
+	@if [ "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_ALL)" = "1" ]; then \
+	  python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
+		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
+		--declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
+		--all-customer-dev \
+		--carrier-root "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_CARRIER_ROOT)" \
+		--operation reset \
+		--expected-sha "$(DAILY_RUNTIME_EXPECTED_SHA)" \
+		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_RESET_SKIP_RECOVERY)),--skip-recovery-point --reset-reason "$(DAILY_RUNTIME_TENANT_RESET_REASON)",) \
+		--evidence "$(DAILY_RUNTIME_TENANT_RESET_EVIDENCE)"; \
+	else \
+	  python3 scripts/ops/daily_runtime_tenant_customer_bootstrap.py \
 		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
 		--declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
 		--duty "$(DAILY_RUNTIME_TENANT_BOOTSTRAP_DUTY)" \
@@ -1429,7 +1460,8 @@ daily.runtime.tenant.customer_reset: guard.prod.forbid verify.daily.runtime.tena
 		--entry "$(DAILY_RUNTIME_GENERATED_ENTRY)" \
 		--expected-sha "$(DAILY_RUNTIME_EXPECTED_SHA)" \
 		$(if $(filter 1,$(DAILY_RUNTIME_TENANT_RESET_SKIP_RECOVERY)),--skip-recovery-point --reset-reason "$(DAILY_RUNTIME_TENANT_RESET_REASON)",) \
-		--evidence "$(DAILY_RUNTIME_TENANT_RESET_EVIDENCE)"
+		--evidence "$(DAILY_RUNTIME_TENANT_RESET_EVIDENCE)"; \
+	fi
 
 # Read-only platform projection plus managed duty bindings produce an ignored
 # runtime entry. The tracked bootstrap entry remains customer-agnostic; the

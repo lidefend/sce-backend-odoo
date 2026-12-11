@@ -17,17 +17,18 @@ from scripts.ops import daily_runtime_tenant_customer_bootstrap as bootstrap
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def manifest(password="practice-secret") -> dict:
+def manifest(password="practice-secret", tenant_key="practice") -> dict:
+    display = "Practice" if tenant_key == "practice" else tenant_key.title()
     return {
         "schema_version": bootstrap.SCHEMA_VERSION,
-        "tenant_key": "practice",
-        "source_module": "practice_bootstrap",
-        "source_external_key": "practice-first-business-admin",
-        "company": {"name": "Practice 企业"},
+        "tenant_key": tenant_key,
+        "source_module": "%s_bootstrap" % tenant_key,
+        "source_external_key": "%s-first-business-admin" % tenant_key,
+        "company": {"name": "%s 企业" % display},
         "admin": {
             "login": "admin",
-            "name": "Practice 业务管理员",
-            "email": "admin@practice.invalid",
+            "name": "%s 业务管理员" % display,
+            "email": "admin@%s.invalid" % tenant_key,
             "group_xmlids": [
                 "smart_construction_core.group_sc_cap_business_config_admin",
             ],
@@ -60,6 +61,20 @@ def declaration() -> dict:
             "stack": {"services": ["db", "redis", "odoo", "nginx"]},
         }],
     }
+
+
+def multi_declaration() -> dict:
+    document = declaration()
+    document["duties"].append({
+        "duty": "customer_tenant_dev",
+        "database": "sc_tenant_secondary_dev",
+        "environment_id": "daily-dev-secondary",
+        "tenant_key": "tenant_b",
+        "data_purpose": "customer",
+        "cluster": {"compose_project": "sc-tenant-secondary-dev"},
+        "stack": {"services": ["db", "redis", "odoo", "nginx"]},
+    })
+    return document
 
 
 class TenantCustomerBootstrapTests(unittest.TestCase):
@@ -121,6 +136,43 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         with self.assertRaisesRegex(bootstrap.BootstrapError, "development"):
             bootstrap.resolve_duty(duties, "customer_tenant_practice")
 
+    def test_all_customer_dev_selection_is_declaration_driven(self):
+        duties = bootstrap.select_customer_dev_duties(multi_declaration())
+        self.assertEqual(
+            [duty["duty"] for duty in duties],
+            ["customer_tenant_dev", "customer_tenant_practice"],
+        )
+        self.assertEqual(
+            [duty["tenant_key"] for duty in duties],
+            ["tenant_b", "practice"],
+        )
+        with self.assertRaisesRegex(bootstrap.BootstrapError, "duplicate"):
+            bootstrap.select_customer_dev_duties(
+                multi_declaration(),
+                ["customer_tenant_dev", "customer_tenant_dev"],
+            )
+        with self.assertRaisesRegex(bootstrap.BootstrapError, "undeclared"):
+            bootstrap.select_customer_dev_duties(
+                multi_declaration(),
+                ["customer_tenant_unknown"],
+            )
+
+    def test_batch_carrier_paths_are_bound_to_tenant_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            duty = bootstrap.resolve_duty(declaration(), "customer_tenant_practice")
+            carrier = root / "practice"
+            carrier.mkdir()
+            for name in ("manifest.json", "signature", "public.pem"):
+                (carrier / name).write_text("{}", encoding="utf-8")
+            paths = bootstrap.carrier_paths(root, duty)
+            self.assertEqual(paths["manifest"], carrier / "manifest.json")
+            self.assertEqual(paths["signature"], carrier / "signature")
+            self.assertEqual(paths["public_key"], carrier / "public.pem")
+            (carrier / "signature").unlink()
+            with self.assertRaisesRegex(bootstrap.BootstrapError, "signature"):
+                bootstrap.carrier_paths(root, duty)
+
     def test_environment_password_must_match_signed_digest(self):
         contract = bootstrap.runtime_contract(
             manifest(),
@@ -176,9 +228,6 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         self.assertIn("env.cr.commit()\n    env.registry.signal_changes()", source)
         self.assertIn("import_product_default_roles(company_ids=[company.id])", source)
         self.assertIn("TCB_DEFAULT_ROLE_CATALOG_MISMATCH", source)
-        self.assertIn("params.set_param(\"sc.tenant.bound_tenant_key\"", source)
-        self.assertIn('if operation != "apply":\n        raise RuntimeError("TCB_TENANT_KEY_MISMATCH")', source)
-        self.assertIn("if bound_tenant_key:\n        raise RuntimeError(\"TCB_TENANT_KEY_MISMATCH\")", source)
 
     def test_receipt_requires_company_registration_password_and_clean_counts(self):
         duty = bootstrap.resolve_duty(declaration(), "customer_tenant_practice")
@@ -194,7 +243,6 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             "operation": "apply",
             "database": "sc_tenant_practice_dev",
             "tenant_key": "practice",
-            "bound_tenant_key": "practice",
             "company": {"id": 7, "name": "Practice 企业", "is_platform_bootstrap_company": False},
             "registration": {
                 "tenant_key": "practice",
@@ -220,10 +268,6 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
             "after_counts": {"project.project": 0},
         }
         bootstrap.validate_receipt(receipt, contract, "apply", duty)
-        receipt["bound_tenant_key"] = "another-tenant"
-        with self.assertRaisesRegex(bootstrap.BootstrapError, "bind the signed tenant"):
-            bootstrap.validate_receipt(receipt, contract, "apply", duty)
-        receipt["bound_tenant_key"] = "practice"
         receipt["admin"]["effective_group_xmlids"].append("base.group_system")
         with self.assertRaisesRegex(bootstrap.BootstrapError, "administrator"):
             bootstrap.validate_receipt(receipt, contract, "apply", duty)
@@ -245,6 +289,53 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                  mock.patch("sys.stderr"):
                 self.assertEqual(bootstrap.main(argv), 2)
                 execute.assert_not_called()
+
+    def test_batch_main_requires_carrier_root_before_remote_execution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            argv = [
+                "--ssh-host", "sc-root",
+                "--declaration", str(
+                    ROOT / "config/ops/daily_runtime_database_duties.v1.json"
+                ),
+                "--all-customer-dev",
+                "--operation", "apply",
+                "--evidence", str(Path(directory) / "evidence.json"),
+            ]
+            with mock.patch.dict(os.environ, {bootstrap.CONFIRM_ENV: ""}), \
+                 mock.patch.object(bootstrap, "execute_all") as execute, \
+                 mock.patch("sys.stderr"):
+                self.assertEqual(bootstrap.main(argv), 2)
+                execute.assert_not_called()
+
+    def test_batch_reset_uses_tenant_runtime_entries_without_single_entry_flag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            argv = [
+                "--ssh-host", "sc-root",
+                "--declaration", str(
+                    ROOT / "config/ops/daily_runtime_database_duties.v1.json"
+                ),
+                "--all-customer-dev",
+                "--carrier-root", str(root / "carriers"),
+                "--operation", "reset",
+                "--expected-sha", "a" * 40,
+                "--evidence", str(root / "evidence.json"),
+            ]
+            environment = {
+                bootstrap.CONFIRM_ENV: bootstrap.CONFIRM_VALUE,
+                bootstrap.RESET_CONFIRM_ENV: bootstrap.RESET_CONFIRM_VALUE,
+            }
+            with mock.patch.dict(os.environ, environment), \
+                 mock.patch.object(
+                     bootstrap,
+                     "execute_all",
+                     return_value={"status": "PASS"},
+                 ) as execute, \
+                 mock.patch("sys.stdout"), \
+                 mock.patch("sys.stderr"):
+                self.assertEqual(bootstrap.main(argv), 0)
+                execute.assert_called_once()
+                self.assertNotIn("entry_path", execute.call_args.kwargs)
 
     def test_reset_confirmation_precedes_remote_execution(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -325,6 +416,12 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                         json.dumps({"status": "PASS"}),
                         encoding="utf-8",
                     )
+                elif target == "daily.runtime.tenant.namespace.projection":
+                    report = Path(variables["DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE"])
+                    report.write_text(
+                        json.dumps({"status": "PASS", "bound_tenant_key": "practice"}),
+                        encoding="utf-8",
+                    )
                 return subprocess.CompletedProcess([], 0, "", "")
 
             with mock.patch.object(bootstrap, "_run_make", side_effect=fake_make):
@@ -333,6 +430,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                     declaration_path=ROOT / "config/ops/daily_runtime_database_duties.v1.json",
                     entry_path=entry,
                     duty_name="customer_tenant_dev",
+                    environment_id="daily-dev-baoshan",
                     expected_sha="d" * 40,
                     evidence=evidence,
                     skip_recovery_point=True,
@@ -343,9 +441,11 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 [
                     "daily.runtime.database.duty.plan",
                     "daily.runtime.database.duty.reset",
+                    "daily.runtime.tenant.namespace.projection",
                 ],
             )
             reset = calls[1]
+            projection = calls[2]
             self.assertEqual(
                 reset[1]["DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST"],
                 "b" * 64,
@@ -355,7 +455,155 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 "c" * 64,
             )
             self.assertEqual(reset[1]["DAILY_RUNTIME_DUTY_SKIP_RECOVERY_POINT"], "1")
+            self.assertEqual(
+                projection[1]["DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION"],
+                "apply",
+            )
+            self.assertEqual(
+                projection[2]["SC_CONFIRM_DAILY_RUNTIME_TENANT_NAMESPACE"],
+                "PROJECT_ACTIVE_TENANT_NAMESPACE",
+            )
             self.assertEqual(report["status"], "PASS")
+            self.assertEqual(
+                report["namespace_receipt"]["bound_tenant_key"],
+                "practice",
+            )
+
+    def test_batch_preflights_all_tenant_carriers_then_writes_separate_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            carriers = root / "carriers"
+            evidence = root / "all-tenants.json"
+            carriers.mkdir()
+            for tenant_key in ("tenant_b", "practice"):
+                carrier = carriers / tenant_key
+                carrier.mkdir()
+                manifest_path, signature, public_key = self.write_manifest(
+                    str(carrier), manifest(tenant_key=tenant_key)
+                )
+                self.assertEqual(manifest_path.name, "manifest.json")
+                self.assertEqual(signature.name, "signature")
+                self.assertEqual(public_key.name, "public.pem")
+            calls = []
+
+            def fake_execute(**options):
+                calls.append(options["duty_name"])
+                tenant_key = (
+                    "tenant_b"
+                    if options["duty_name"] == "customer_tenant_dev"
+                    else "practice"
+                )
+                return {
+                    "schema_version": "daily_runtime_tenant_customer_bootstrap.v1",
+                    "status": "PASS",
+                    "operation": "apply",
+                    "duty": options["duty_name"],
+                    "database": options["declaration_path"].name,
+                    "manifest_sha256": "a" * 64,
+                    "signature_sha256": "b" * 64,
+                }
+
+            with mock.patch.object(
+                bootstrap.duty_identity,
+                "load_declaration",
+                return_value=multi_declaration(),
+            ), mock.patch.object(bootstrap, "execute", side_effect=fake_execute):
+                report = bootstrap.execute_all(
+                    ssh_host="sc-root",
+                    declaration_path=Path("declaration.json"),
+                    duty_names=None,
+                    carrier_root=carriers,
+                    operation="apply",
+                    evidence_path=evidence,
+                )
+            self.assertEqual(calls, ["customer_tenant_dev", "customer_tenant_practice"])
+            self.assertEqual(report["status"], "PASS")
+            self.assertEqual(report["completed_count"], 2)
+            self.assertEqual(len(report["completed"]), 2)
+            self.assertTrue((root / "all-tenants.duties" / "tenant_b.json").is_file())
+            self.assertTrue((root / "all-tenants.duties" / "practice.json").is_file())
+
+    def test_batch_stops_on_first_failure_and_preserves_completed_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            carriers = root / "carriers"
+            carriers.mkdir()
+            for tenant_key in ("tenant_b", "practice"):
+                carrier = carriers / tenant_key
+                carrier.mkdir()
+                self.write_manifest(
+                    str(carrier), manifest(tenant_key=tenant_key)
+                )
+            calls = []
+
+            def fake_execute(**options):
+                calls.append(options["duty_name"])
+                if options["duty_name"] == "customer_tenant_practice":
+                    raise bootstrap.BootstrapError("practice blocked")
+                return {
+                    "schema_version": "daily_runtime_tenant_customer_bootstrap.v1",
+                    "status": "PASS",
+                    "operation": "apply",
+                    "duty": options["duty_name"],
+                    "database": "sc_tenant_secondary_dev",
+                    "manifest_sha256": "a" * 64,
+                    "signature_sha256": "b" * 64,
+                }
+
+            with mock.patch.object(
+                bootstrap.duty_identity,
+                "load_declaration",
+                return_value=multi_declaration(),
+            ), mock.patch.object(bootstrap, "execute", side_effect=fake_execute):
+                with self.assertRaises(bootstrap.BatchBootstrapError) as raised:
+                    bootstrap.execute_all(
+                        ssh_host="sc-root",
+                        declaration_path=Path("declaration.json"),
+                        duty_names=None,
+                        carrier_root=carriers,
+                        operation="apply",
+                        evidence_path=root / "all-tenants.json",
+                    )
+            self.assertEqual(calls, ["customer_tenant_dev", "customer_tenant_practice"])
+            self.assertEqual(raised.exception.report["status"], "FAIL")
+            self.assertEqual(raised.exception.report["completed_count"], 1)
+            self.assertEqual(len(raised.exception.report["completed"]), 1)
+            self.assertEqual(raised.exception.report["failed"]["tenant_key"], "practice")
+            self.assertTrue((root / "all-tenants.duties" / "tenant_b.json").is_file())
+            self.assertFalse((root / "all-tenants.duties" / "practice.json").exists())
+
+    def test_batch_signature_failure_blocks_every_tenant_before_execution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            carriers = root / "carriers"
+            carriers.mkdir()
+            for tenant_key in ("tenant_b", "practice"):
+                carrier = carriers / tenant_key
+                carrier.mkdir()
+                self.write_manifest(
+                    str(carrier), manifest(tenant_key=tenant_key)
+                )
+            (carriers / "practice" / "signature").write_bytes(b"tampered")
+            with mock.patch.object(
+                bootstrap.duty_identity,
+                "load_declaration",
+                return_value=multi_declaration(),
+            ), mock.patch.object(bootstrap, "execute") as execute:
+                with self.assertRaises(bootstrap.BatchBootstrapError) as raised:
+                    bootstrap.execute_all(
+                        ssh_host="sc-root",
+                        declaration_path=Path("declaration.json"),
+                        duty_names=None,
+                        carrier_root=carriers,
+                        operation="apply",
+                        evidence_path=root / "all-tenants.json",
+                    )
+            execute.assert_not_called()
+            report = raised.exception.report
+            self.assertEqual(report["status"], "FAIL")
+            self.assertEqual(report["completed_count"], 0)
+            self.assertEqual(report["failed"]["phase"], "preflight")
+            self.assertEqual(report["failed"]["tenant_key"], "practice")
 
     def test_real_file_can_be_executed_as_script(self):
         environment = os.environ.copy()

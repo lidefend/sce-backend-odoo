@@ -43,10 +43,30 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 COMPOSE_PROJECT = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 SSH_HOST = re.compile(r"^[A-Za-z0-9._-]+$")
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
+CARRIER_MANIFEST = "manifest.json"
+CARRIER_SIGNATURE = "signature"
+CARRIER_PUBLIC_KEY = "public.pem"
+CARRIER_RUNTIME_ENTRY = "runtime-entry.generated.json"
 
 
 class BootstrapError(RuntimeError):
     pass
+
+
+class BatchBootstrapError(BootstrapError):
+    def __init__(self, message: str, report: dict):
+        super().__init__(message)
+        self.report = report
+
+
+def write_report(path: Path, report: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    staged = path.with_name(path.name + ".incomplete")
+    staged.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    staged.replace(path)
 
 
 def _text(value, name: str) -> str:
@@ -191,6 +211,92 @@ def resolve_duty(declaration: dict, duty_name: str) -> dict:
     return duty
 
 
+def select_customer_dev_duties(declaration: dict, duty_names: list[str] | None = None) -> list[dict]:
+    """Resolve every requested customer dev duty, or the complete declared set.
+
+    Selection is declaration-driven: no tenant name, count or ordering is
+    embedded in the entry. An explicit list remains available for a reviewed
+    subset, while the all mode always derives the current complete set.
+    """
+    declared = [
+        row
+        for row in declaration.get("duties") or []
+        if isinstance(row, dict) and row.get("data_purpose") == "customer"
+    ]
+    available = {str(row.get("duty") or ""): row for row in declared}
+    if duty_names is None:
+        names = sorted(available)
+    else:
+        names = [str(name or "").strip() for name in duty_names]
+        if not names or any(not name for name in names):
+            raise BootstrapError("customer batch selection must name at least one duty")
+        if len(names) != len(set(names)):
+            raise BootstrapError("customer batch selection contains a duplicate duty")
+        names = sorted(names)
+    missing = [name for name in names if name not in available]
+    if missing:
+        raise BootstrapError(
+            "customer batch selection names undeclared customer duty: %s" % ",".join(missing)
+        )
+    if not names:
+        raise BootstrapError("declaration contains no customer duty")
+    return [resolve_duty(declaration, name) for name in names]
+
+
+def carrier_paths(carrier_root: Path, duty: dict) -> dict[str, Path]:
+    """Return one tenant's signed carrier paths below the batch carrier root.
+
+    The directory is named by the declaration's tenant key, not by the duty or
+    database name. This keeps the secure carrier free of environment-specific
+    database layout and makes a swapped tenant binding fail closed.
+    """
+    if not carrier_root.is_absolute():
+        raise BootstrapError("customer batch carrier root must be absolute")
+    if carrier_root.is_symlink() or not carrier_root.is_dir():
+        raise BootstrapError("customer batch carrier root is unavailable")
+    tenant_key = _text(duty.get("tenant_key"), "tenant_key")
+    directory = carrier_root / tenant_key
+    if directory.is_symlink() or not directory.is_dir():
+        raise BootstrapError(
+            "customer batch carrier directory is unavailable: %s" % tenant_key
+        )
+    paths = {
+        "directory": directory,
+        "manifest": directory / CARRIER_MANIFEST,
+        "signature": directory / CARRIER_SIGNATURE,
+        "public_key": directory / CARRIER_PUBLIC_KEY,
+        "runtime_entry": directory / CARRIER_RUNTIME_ENTRY,
+    }
+    for label in ("manifest", "signature", "public_key"):
+        path = paths[label]
+        if path.is_symlink() or not path.is_file():
+            raise BootstrapError(
+                "customer batch carrier %s is unavailable for %s" % (label, tenant_key)
+            )
+    return paths
+
+
+def preflight_carrier(
+    carrier_root: Path, duty: dict, *, require_runtime_entry: bool = False
+) -> dict:
+    """Verify one tenant's signed manifest without writing runtime state."""
+    paths = carrier_paths(carrier_root, duty)
+    manifest = load_manifest(paths["manifest"])
+    verify_signature(manifest, paths["signature"], paths["public_key"])
+    if manifest["tenant_key"] != str(duty.get("tenant_key") or ""):
+        raise BootstrapError(
+            "bootstrap tenant key disagrees with duty %s" % duty.get("duty")
+        )
+    if require_runtime_entry:
+        runtime_entry = paths["runtime_entry"]
+        if runtime_entry.is_symlink() or not runtime_entry.is_file():
+            raise BootstrapError(
+                "customer reset carrier runtime entry is unavailable for %s"
+                % duty.get("duty")
+            )
+    return {**paths, "manifest_payload": manifest}
+
+
 def _ssh(host: str, command: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [
@@ -299,17 +405,8 @@ if database != expected_database:
     raise RuntimeError("TCB_DATABASE_TARGET_MISMATCH")
 if provisioning.environment_role(env) != "customer_production":
     raise RuntimeError("TCB_CUSTOMER_PRODUCTION_ROLE_REQUIRED")
-params = env["ir.config_parameter"].sudo()
-bound_tenant_key = str(params.get_param("sc.tenant.bound_tenant_key", "") or "").strip()
-if bound_tenant_key != contract["tenant_key"]:
-    if operation != "apply":
-        raise RuntimeError("TCB_TENANT_KEY_MISMATCH")
-    if bound_tenant_key:
-        raise RuntimeError("TCB_TENANT_KEY_MISMATCH")
-    params.set_param("sc.tenant.bound_tenant_key", contract["tenant_key"])
-    bound_tenant_key = str(params.get_param("sc.tenant.bound_tenant_key", "") or "").strip()
-    if bound_tenant_key != contract["tenant_key"]:
-        raise RuntimeError("TCB_TENANT_KEY_BIND_FAILED")
+if env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key", "") != contract["tenant_key"]:
+    raise RuntimeError("TCB_TENANT_KEY_MISMATCH")
 
 Company = env["res.company"].sudo().with_context(active_test=False)
 Users = env["res.users"].sudo().with_context(active_test=False)
@@ -477,7 +574,6 @@ print(__MARKER__ + json.dumps({
     "operation": operation,
     "database": database,
     "tenant_key": contract["tenant_key"],
-    "bound_tenant_key": bound_tenant_key,
     "changed": changed,
     "company": {
         "id": company.id,
@@ -548,8 +644,6 @@ def validate_receipt(payload: dict, contract: dict, operation: str, duty: dict) 
         raise BootstrapError("receipt names another database")
     if payload.get("tenant_key") != contract["tenant_key"]:
         raise BootstrapError("receipt names another tenant")
-    if payload.get("bound_tenant_key") != contract["tenant_key"]:
-        raise BootstrapError("receipt did not bind the signed tenant key")
     company = payload.get("company")
     registration = payload.get("registration")
     admin = payload.get("admin")
@@ -620,6 +714,7 @@ def database_reset(
     declaration_path: Path,
     entry_path: Path,
     duty_name: str,
+    environment_id: str,
     expected_sha: str,
     evidence: Path,
     skip_recovery_point: bool,
@@ -685,16 +780,39 @@ def database_reset(
         raise BootstrapError("customer reset receipt is unreadable") from exc
     if report.get("status") != "PASS":
         raise BootstrapError("customer reset receipt did not pass")
+    namespace_evidence = evidence.with_name(evidence.name + ".namespace.json")
+    _run_make(
+        "daily.runtime.tenant.namespace.projection",
+        variables={
+            "DAILY_RUNTIME_SSH_HOST": ssh_host,
+            "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION": str(declaration_path),
+            "DAILY_RUNTIME_TENANT_NAMESPACE_DUTY": duty_name,
+            "DAILY_RUNTIME_NAMESPACE_ENVIRONMENT_ID": environment_id,
+            "DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION": "apply",
+            "DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE": str(namespace_evidence),
+        },
+        environment={
+            "SC_CONFIRM_DAILY_RUNTIME_TENANT_NAMESPACE": "PROJECT_ACTIVE_TENANT_NAMESPACE",
+        },
+    )
+    try:
+        namespace = json.loads(namespace_evidence.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise BootstrapError("customer namespace projection receipt is unreadable") from exc
+    if namespace.get("status") != "PASS":
+        raise BootstrapError("customer namespace projection did not pass")
     return {
         "status": "PASS",
         "plan_report": str(plan_report),
         "reset_report": str(reset_report),
+        "namespace_report": str(namespace_evidence),
         "declaration_digest": declaration_digest,
         "entry_digest": entry_digest,
         "expected_sha": expected_sha,
         "skip_recovery_point": skip_recovery_point,
         "reason": reset_reason,
         "receipt": report,
+        "namespace_receipt": namespace,
     }
 
 
@@ -732,6 +850,7 @@ def execute(
             declaration_path=declaration_path,
             entry_path=entry_path,
             duty_name=duty_name,
+            environment_id=str(duty.get("environment_id") or ""),
             expected_sha=expected_sha,
             evidence=evidence_path,
             skip_recovery_point=skip_recovery_point,
@@ -786,14 +905,135 @@ def execute(
     }
 
 
+def execute_all(
+    *,
+    ssh_host: str,
+    declaration_path: Path,
+    duty_names: list[str] | None,
+    carrier_root: Path,
+    operation: str,
+    expected_sha: str = "",
+    skip_recovery_point: bool = False,
+    reset_reason: str = "",
+    evidence_path: Path,
+) -> dict:
+    """Run one operation for every selected customer dev duty.
+
+    Every carrier is loaded and signature-verified before the first remote
+    operation. Tenants then run sequentially with separate evidence so one
+    tenant's failure cannot be hidden by another tenant's success.
+    """
+    declaration = duty_identity.load_declaration(
+        declaration_path,
+        instances_reader=duty_identity.ssh_instances_reader(ssh_host),
+    )
+    duties = select_customer_dev_duties(declaration, duty_names)
+    completed = []
+    report = {
+        "schema_version": "daily_runtime_tenant_customer_bootstrap.batch.v1",
+        "status": "IN_PROGRESS",
+        "ssh_host": ssh_host,
+        "operation": operation,
+        "selection": "all" if duty_names is None else "explicit",
+        "carrier_root": str(carrier_root),
+        "declared_duties": [str(duty["duty"]) for duty in duties],
+        "completed": completed,
+        "completed_count": 0,
+        "failed": None,
+    }
+    prepared = []
+    try:
+        for duty in duties:
+            carrier = preflight_carrier(
+                carrier_root,
+                duty,
+                require_runtime_entry=operation == "reset",
+            )
+            prepared.append((duty, carrier))
+    except (BootstrapError, duty_identity.DutyIdentityError, OSError, ValueError) as exc:
+        report["status"] = "FAIL"
+        report["failed"] = {
+            "duty": duties[len(prepared)]["duty"],
+            "database": duties[len(prepared)]["database"],
+            "tenant_key": duties[len(prepared)]["tenant_key"],
+            "phase": "preflight",
+            "error": str(exc),
+        }
+        raise BatchBootstrapError("customer batch preflight failed: %s" % exc, report) from exc
+
+    if operation == "reset":
+        if not FULL_SHA.fullmatch(expected_sha or ""):
+            raise BootstrapError("customer reset requires a full expected SHA")
+        if skip_recovery_point and not reset_reason.strip():
+            raise BootstrapError("no-backup customer reset requires an explicit reason")
+
+    tenant_evidence_root = evidence_path.with_name(evidence_path.stem + ".duties")
+    for duty, carrier in prepared:
+        tenant_key = str(duty["tenant_key"])
+        tenant_evidence = tenant_evidence_root / ("%s.json" % tenant_key)
+        try:
+            result = execute(
+                ssh_host=ssh_host,
+                declaration_path=declaration_path,
+                duty_name=str(duty["duty"]),
+                manifest_path=carrier["manifest"],
+                signature_path=carrier["signature"],
+                public_key_path=carrier["public_key"],
+                operation=operation,
+                entry_path=carrier["runtime_entry"],
+                expected_sha=expected_sha,
+                skip_recovery_point=skip_recovery_point,
+                reset_reason=reset_reason,
+                evidence_path=tenant_evidence,
+            )
+            write_report(tenant_evidence, result)
+        except (BootstrapError, duty_identity.DutyIdentityError, OSError, ValueError) as exc:
+            report["status"] = "FAIL"
+            report["failed"] = {
+                "duty": duty["duty"],
+                "database": duty["database"],
+                "tenant_key": tenant_key,
+                "phase": "execute",
+                "error": str(exc),
+            }
+            raise BatchBootstrapError(
+                "customer batch stopped at %s: %s" % (duty["duty"], exc),
+                report,
+            ) from exc
+        completed.append({
+            "duty": duty["duty"],
+            "database": duty["database"],
+            "environment_id": duty["environment_id"],
+            "tenant_key": tenant_key,
+            "status": result["status"],
+            "evidence": str(tenant_evidence),
+            "manifest_sha256": result["manifest_sha256"],
+            "signature_sha256": result["signature_sha256"],
+        })
+        report["completed_count"] = len(completed)
+    report["status"] = "PASS"
+    return report
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ssh-host", required=True)
     parser.add_argument("--declaration", type=Path, required=True)
-    parser.add_argument("--duty", required=True)
-    parser.add_argument("--manifest", type=Path, required=True)
-    parser.add_argument("--signature", type=Path, required=True)
-    parser.add_argument("--public-key", type=Path, required=True)
+    parser.add_argument(
+        "--duty",
+        action="append",
+        default=[],
+        help="repeatable customer duty; one duty defaults to the explicit carrier mode",
+    )
+    parser.add_argument(
+        "--all-customer-dev",
+        action="store_true",
+        help="select every declared customer development duty",
+    )
+    parser.add_argument("--carrier-root", type=Path)
+    parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--signature", type=Path)
+    parser.add_argument("--public-key", type=Path)
     parser.add_argument("--operation", choices=("readback", "apply", "reset"), required=True)
     parser.add_argument("--entry", type=Path)
     parser.add_argument("--expected-sha", default="")
@@ -804,6 +1044,30 @@ def main(argv=None) -> int:
     try:
         if not SSH_HOST.fullmatch(options.ssh_host):
             raise BootstrapError("ssh host is invalid")
+        batch_mode = options.all_customer_dev or options.carrier_root is not None
+        if options.all_customer_dev and options.duty:
+            raise BootstrapError("--all-customer-dev cannot be combined with --duty")
+        if batch_mode:
+            if options.carrier_root is None:
+                raise BootstrapError("customer batch mode requires --carrier-root")
+            if any((options.manifest, options.signature, options.public_key)):
+                raise BootstrapError(
+                    "customer batch mode uses carrier directories, not explicit carrier files"
+                )
+            if options.entry is not None:
+                raise BootstrapError(
+                    "customer batch reset uses each tenant's runtime-entry.generated.json"
+                )
+        else:
+            if len(options.duty) != 1:
+                raise BootstrapError(
+                    "single-tenant mode requires exactly one --duty; use "
+                    "--all-customer-dev for all tenants"
+                )
+            if not all((options.manifest, options.signature, options.public_key)):
+                raise BootstrapError(
+                    "single-tenant mode requires manifest, signature and public key"
+                )
         if options.operation in ("apply", "reset") and os.environ.get(CONFIRM_ENV) != CONFIRM_VALUE:
             raise BootstrapError("%s must equal %s" % (CONFIRM_ENV, CONFIRM_VALUE))
         if options.operation == "reset":
@@ -816,32 +1080,43 @@ def main(argv=None) -> int:
                         RESET_SKIP_RECOVERY_CONFIRM_VALUE,
                     )
                 )
-            if not options.entry:
+            if not batch_mode and not options.entry:
                 raise BootstrapError("--entry is required for customer reset")
             if options.skip_recovery_point and not options.reset_reason.strip():
                 raise BootstrapError("--reset-reason is required when recovery is skipped")
-        report = execute(
-            ssh_host=options.ssh_host,
-            declaration_path=options.declaration,
-            duty_name=options.duty,
-            manifest_path=options.manifest,
-            signature_path=options.signature,
-            public_key_path=options.public_key,
-            operation=options.operation,
-            entry_path=options.entry,
-            expected_sha=options.expected_sha,
-            skip_recovery_point=options.skip_recovery_point,
-            reset_reason=options.reset_reason,
-            evidence_path=options.evidence,
-        )
-        options.evidence.parent.mkdir(parents=True, exist_ok=True)
-        staged = options.evidence.with_name(options.evidence.name + ".incomplete")
-        staged.write_text(
-            json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-            encoding="utf-8",
-        )
-        staged.replace(options.evidence)
+        if batch_mode:
+            report = execute_all(
+                ssh_host=options.ssh_host,
+                declaration_path=options.declaration,
+                duty_names=None if options.all_customer_dev else options.duty,
+                carrier_root=options.carrier_root,
+                operation=options.operation,
+                expected_sha=options.expected_sha,
+                skip_recovery_point=options.skip_recovery_point,
+                reset_reason=options.reset_reason,
+                evidence_path=options.evidence,
+            )
+        else:
+            report = execute(
+                ssh_host=options.ssh_host,
+                declaration_path=options.declaration,
+                duty_name=options.duty[0],
+                manifest_path=options.manifest,
+                signature_path=options.signature,
+                public_key_path=options.public_key,
+                operation=options.operation,
+                entry_path=options.entry,
+                expected_sha=options.expected_sha,
+                skip_recovery_point=options.skip_recovery_point,
+                reset_reason=options.reset_reason,
+                evidence_path=options.evidence,
+            )
+        write_report(options.evidence, report)
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+    except BatchBootstrapError as exc:
+        write_report(options.evidence, exc.report)
+        print("[daily.runtime.tenant.customer_bootstrap] BLOCKED %s" % exc, file=sys.stderr)
+        return 2
     except (BootstrapError, duty_identity.DutyIdentityError, OSError, ValueError) as exc:
         print("[daily.runtime.tenant.customer_bootstrap] BLOCKED %s" % exc, file=sys.stderr)
         return 2

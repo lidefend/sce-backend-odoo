@@ -1,10 +1,11 @@
 {
   "schema_version": 2,
-  "baseline_sha": "410fe419445ae419d9d4e868781e58abba9bb54f",
+  "baseline_sha": "73daf270fe7aeb225de2f02a2d924833bc5c3809",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/DAILY-TENANT-RESET-01-20261211.yaml",
     ".agent/runs/DAILY-TENANT-RESET-01-20261211/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
     "docs/ops/iterations/daily_tenant_reset_01_20261211.md",
     "make/codex.mk",
     "scripts/audit/verification_lane_baseline.json",
@@ -16,7 +17,7 @@
   ],
   "environment": {
     "kind": "offline",
-    "authority": "existing local unit tests and the declared sc-root customer duties; no reset is executed before merge"
+    "authority": "existing local unit tests, a read-only discovery of the declared sc-root customer duties, and signed-carrier preflight; no tenant reset is executed by this candidate"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -68,18 +69,19 @@
   "local_validation": {
     "status": "PASS",
     "entrypoint": "make ci.local.iteration",
-    "receipt": ".runtime/frontend-dev-validation/executions/20261211T020325Z-2499567-156653927/receipt.json",
+    "receipt": ".runtime/frontend-dev-validation/executions/20261211T025207Z-2957904-918107253/receipt.json",
     "executed_targets": 2,
-    "database_duty_tests": 181,
-    "customer_bootstrap_tests": 13,
+    "reused_targets": 16,
+    "customer_bootstrap_tests": 20,
     "verification_lane_coverage": "PASS"
   },
   "blockers": [
-    "The first post-merge Practice reset recreated the empty database and installed declared modules, but signed apply failed at TCB_TENANT_KEY_MISMATCH because a fresh database had no sc.tenant.bound_tenant_key."
+    "The all-customer-dev read-only preflight discovered two declared customer duties and stopped before any write because the secure carrier root has only Practice's signed carrier; the other tenant has no manifest, signature, public key or runtime entry.",
+    "This candidate is not deployed yet, so the merged namespace-projection ordering has not been replayed against the rebuilt Practice tenant."
   ],
-  "next_exact_step": "Publish the exact binding-fix HEAD, complete required PR CI and protected merge, then rerun the same customer reset/bootstrap entry.",
+  "next_exact_step": "Publish the exact all-customer P4 candidate, merge after required CI, deploy it to the daily runtime, then rerun the Practice reset and continue first-login enterprise enablement; provision each remaining tenant's separate reviewed signed carrier before any all-tenant reset.",
   "id": "DAILY-TENANT-RESET-01-20261211",
-  "branch": "fix/daily-tenant-reset-bootstrap-binding-20261211",
+  "branch": "fix/daily-tenant-reset-all-customer-20261211",
   "status": "verification_pending",
   "goal": ".agent/goals/DAILY-TENANT-RESET-01-20261211.yaml",
   "record": "docs/ops/iterations/daily_tenant_reset_01_20261211.md"
