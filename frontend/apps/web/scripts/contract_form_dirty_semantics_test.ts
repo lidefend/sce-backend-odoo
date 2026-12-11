@@ -68,6 +68,7 @@ function harness(options: {
     openRelationSearchDialog: async () => undefined,
     openRelationRecordForm: async () => undefined,
     relationOptionsForField: () => [],
+    fetchRelationOptions: async () => ({ options: [], isCurrent: () => true }),
     queryRelationOptions: async () => [],
     setRelationKeyword: () => {},
     mergeRelationOptions: () => {},
@@ -231,7 +232,10 @@ function harness(options: {
     findNativeFieldNodeInTree: () => null,
     nativeFormLayoutNodes: ref([]),
     markFieldChanged: (name: string) => { dirtyCalls.push(name); },
-    setRelationKeywordValue: (name: string, keyword: string) => { keywordWrites.push([name, keyword]); },
+    scheduleRelationOptions: (name: string, keyword: string) => {
+      keywordWrites.push([name, keyword]);
+      timers[name] = setTimeout(() => {}, 100);
+    },
     relationKeywords: {},
     relationQueryTimers: timers,
     queryRelationOptions: async () => [],
@@ -464,18 +468,28 @@ console.log('[contract-form-dirty-semantics] favorite draft and occurrence PASS 
   assert.deepEqual([context.formData[name], context.relationKeywords[name], refreshes], [[2], 'Current input', 0]);
 
   context.relationKeywords[name] = 'North';
-  context.relationOptionsForField = () => [{ id: 3, label: 'North site' }];
+  context.fetchRelationOptions = async () => ({ options: [{ id: 3, label: 'North site' }], isCurrent: () => true });
   await api.quickCreateMany2manyTag(name);
   assert.deepEqual([context.formData[name], context.relationKeywords[name], creates], [[2, 3], '', 1]);
 
-  context.relationOptionsForField = () => [];
+  context.fetchRelationOptions = async () => ({ options: [], isCurrent: () => true });
   context.relationKeywords[name] = 'New tag';
   const current = api.quickCreateMany2manyTag(name, { keyword: 'New tag' });
+  await Promise.resolve();
   context.relationKeywords[name] = '';
   finishCreate({ id: 28 });
   await current;
   assert.deepEqual([context.formData[name], context.relationKeywords[name], refreshes], [[2, 3, 28], '', 1]);
-  console.log('[contract-form-dirty-semantics] PASS shared-tag-creation-ownership=4');
+  context.relationKeywords[name] = 'Failed lookup';
+  context.fetchRelationOptions = async () => { throw new Error('candidate transport unavailable'); };
+  assert.equal((await api.resolvePendingMany2manyTagCreates()).length, 1);
+  assert.deepEqual([context.formData[name], context.relationKeywords[name], creates], [[2, 3, 28], 'Failed lookup', 2]);
+
+  context.relationKeywords[name] = 'Stale lookup';
+  context.fetchRelationOptions = async () => null;
+  assert.equal((await api.resolvePendingMany2manyTagCreates()).length, 1);
+  assert.equal(creates, 2);
+  console.log('[contract-form-dirty-semantics] PASS shared-tag-creation-ownership=6');
 }
 
 

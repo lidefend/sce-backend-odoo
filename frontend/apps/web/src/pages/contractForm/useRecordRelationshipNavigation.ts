@@ -190,8 +190,13 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
       && (options.ownsDialog?.() ?? true);
     if (!isCurrent()) return;
     try {
-      const existing = await fetchRelationOptions(fieldName, label);
+      const lookup = await fetchRelationOptions(fieldName, label);
       if (!isCurrent()) return;
+      if (!lookup?.isCurrent()) {
+        validationErrors.value = [relationUiLabel(descriptor, 'quick_create_failed', '当前候选查询未完成，请重试')];
+        return;
+      }
+      const existing: import('./types').RelationOption[] = lookup.options;
       const currentDescriptor = effectiveFieldDescriptor(fieldName);
       const currentEntry = relationEntry(currentDescriptor);
       const currentInline = relationInlineCreate(currentDescriptor);
@@ -203,7 +208,7 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
       }
       const vals: Record<string, unknown> = { ...currentEntry.defaultVals, [currentInline.nameField]: label };
       const created = await createContractFormRecord({ model: relation, vals });
-      if (!isCurrent()) return;
+      if (!isCurrent() || !lookup.isCurrent()) return;
       const id = Number(created?.id || 0);
       if (Number.isFinite(id) && id > 0) {
         const option = { id: Math.trunc(id), label };

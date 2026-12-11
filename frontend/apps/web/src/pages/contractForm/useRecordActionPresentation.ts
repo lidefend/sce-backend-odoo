@@ -277,7 +277,7 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
       const descriptor = formFields.value[fieldName];
       const inline = relationInlineCreate(descriptor);
       const keyword = relationKeyword(fieldName).trim();
-      if (!keyword || !inline.enabled || !inline.createOnNoMatch) return false;
+      if (!keyword || !inline.enabled || !inline.createOnNoMatch || !dependencies.hasCurrentRelationCandidates(fieldName)) return false;
       const options = relationOptionsForField(fieldName);
       return !resolveRelationQuickFillOption(options, keyword, inline.match)
         && !hasAmbiguousRelationMatches(options, keyword, inline.match);

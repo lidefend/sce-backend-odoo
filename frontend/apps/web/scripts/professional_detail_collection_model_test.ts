@@ -273,8 +273,6 @@ assert.equal(resolveRelationDomainDependencyValue({
   formValue: undefined,
   routeDefaultValue: undefined,
   routeValue: undefined,
-  keyword: '',
-  options: [],
 }), 98, 'a native form domain may bind its current record through reserved id');
 assert.equal(resolveRelationDomainDependencyValue({
   dependency: 'project_id',
@@ -282,9 +280,7 @@ assert.equal(resolveRelationDomainDependencyValue({
   formValue: undefined,
   routeDefaultValue: undefined,
   routeValue: undefined,
-  keyword: '演示项目',
-  options: [{ id: 9, label: '演示项目' }],
-}), 9, 'ordinary dynamic relation dependencies keep their selected option fallback');
+}), undefined, 'a relation domain cannot infer a record ID from an uncommitted search');
 
 assert.deepEqual(one2manyRemovalLabelsFromPolicies({}, 2), {
   remove: '删除',

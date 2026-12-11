@@ -211,7 +211,7 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     captureRelationRequest: relationRuntime.captureRelationRequest,
     createContractFormRecord: async () => { createCalls += 1; return { id: 41 }; },
     effectiveFieldDescriptor: () => descriptor,
-    fetchRelationOptions: () => listing,
+    fetchRelationOptions: async () => ({ options: await listing, isCurrent: () => true }),
     formData,
     loadModelContractV2: async () => ({ store: {} }),
     model: ref('x.main'),
@@ -272,7 +272,7 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
       return creating;
     },
     effectiveFieldDescriptor: () => descriptor,
-    fetchRelationOptions: async () => [],
+    fetchRelationOptions: async () => ({ options: [], isCurrent: () => true }),
     formData,
     loadModelContractV2: async () => ({ store: {} }),
     model: ref('x.main'),
@@ -388,9 +388,9 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     openRelationSearchDialog: async () => undefined,
     openRelationRecordForm: async () => undefined,
     relationOptionsForField: () => [],
-    queryRelationOptions: async () => {
+    fetchRelationOptions: async () => {
       markQueryStarted();
-      return rows;
+      return { options: await rows, isCurrent: () => true };
     },
     setRelationKeyword: () => {},
     mergeRelationOptions: () => {},

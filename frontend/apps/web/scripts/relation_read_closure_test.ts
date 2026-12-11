@@ -19,7 +19,8 @@ const deniedQuery = await runtime.queryRelationOptions({
 });
 assert.deepEqual(deniedQuery, []);
 assert.equal(queryCalls, 0);
-assert.equal(runtime.deniedRelationModels.has('res.partner'), true);
+assert.equal(runtime.deniedRelationModels.has('res.partner'), false,
+  'a field-level refusal must not be cached as a model-level denial');
 
 runtime.clearRelationRuntime();
 let fetchCalls = 0;

@@ -64,7 +64,8 @@ def main() -> int:
         "if (relationEntry(descriptor)?.canRead !== true) return [];",
         "if (entry?.canRead !== true) return [];",
         "if (relationEntry(resolvedDescriptor)?.canRead !== true) return;",
-        "if (!params.canRead) {",
+        "if (!model || entry?.canRead !== true) return null;",
+        "if (!scope || deniedRelationModels.has(scope.model)) return null;",
         "if (!relation || !params.canRead || deniedRelationModels.has(relation)) return [];",
         "const contractAccessPolicy = computed<ContractAccessPolicy>(() => {",
         "if (policy.mode === 'block') {",
@@ -74,10 +75,9 @@ def main() -> int:
         if marker not in frontend:
             errors.append(f"frontend missing marker: {marker}")
 
-    # Both candidate-query callsites must pass the backend projection into the
-    # shared runtime, whose query and fetch paths each fail closed before I/O.
-    if frontend.count("canRead: entry?.canRead === true,") < 2:
-        errors.append("frontend missing canRead propagation in one of relation query paths")
+    for marker in ("const scope = relationCandidateScope(name);", "if (!relation || !params.canRead || deniedRelationModels.has(relation)) return [];"):
+        if marker not in frontend:
+            errors.append(f"frontend missing candidate read authority: {marker}")
 
     frontend_forbidden = [
         "canRead: row.can_read !== false,",

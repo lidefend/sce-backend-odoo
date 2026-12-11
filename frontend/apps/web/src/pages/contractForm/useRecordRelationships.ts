@@ -10,7 +10,8 @@ import { useRecordRelationshipFields } from './useRecordRelationshipFields';
 import { useRecordRelationshipNavigation } from './useRecordRelationshipNavigation';
 
 type RelationshipDependencies = Record<string, any>
-  & Omit<One2manyColumnOptionsDependencies, 'ensureRelationFieldDescriptors' | 'one2manyRelationFieldDescriptor'>;
+  & Omit<One2manyColumnOptionsDependencies, 'ensureRelationFieldDescriptors' | 'one2manyRelationFieldDescriptor'>
+  & { ApiError: typeof import('../../api/client').ApiError };
 
 /** Owns relation discovery, access-aware navigation, and inline relation editing. */
 export function useRecordRelationships(dependencies: RelationshipDependencies) {
@@ -28,7 +29,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     dynamicRelationDomainFromDescriptor,
     ensureOne2manyRows,
     fallbackRelationSearchColumns,
-    fetchRelationOptionsFromRuntime,
     fieldModifierMap,
     fieldType,
     filteredRelationOptionsFromRuntime,
@@ -81,7 +81,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     relationOptionsForFieldFromRuntime,
     relationOptionsFromRecords,
     relationOrder,
-    relationQueryTimers,
     relationReadFields,
     resolveRelationDomainDependencyValue,
     relationSearchColumnsFromContract,
@@ -104,7 +103,8 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     selectRelationSearchOptionFromRuntime,
     selectedRelationOptionsFromRuntime,
     setMany2oneOption,
-    setRelationKeywordValue,
+    scheduleRelationOptions,
+    invalidateRelationCandidates,
     v2ContractStore,
     validationErrors,
   } = dependencies;
@@ -184,21 +184,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
   const formFields = () =>
     resolveContractV2FormFieldMap(v2ContractStore.value) as Record<string, FieldDescriptor>;
   function setRelationKeyword(name: string, keyword: string) {
-    setRelationKeywordValue(name, keyword);
-    // A search keyword is a transient input buffer, never a field value: it has
-    // no delivered-record baseline to differ from, so it can never justify dirty
-    // state or an api.onchange. Marking dirty here fabricated a write intent from
-    // a mount-time keyword reset (the many2many_tags control writes its empty
-    // keyword back when it mounts), which the read-only acceptance lane refused
-    // as an unexpected write. Dirtiness stays derived from an actual relation
-    // value change (setRelationIds/addRelationId -> syncFieldDirty).
-    if (relationQueryTimers[name]) {
-      clearTimeout(relationQueryTimers[name]);
-    }
-    relationQueryTimers[name] = setTimeout(() => {
-      const currentKeyword = relationKeywords[name] || '';
-      void queryRelationOptions(name, currentKeyword);
-    }, 260);
+    scheduleRelationOptions(name, keyword, (search: string) => queryRelationOptions(name, search));
   }
 
   function filteredRelationOptions(name: string) {
@@ -239,8 +225,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       formValue: formData[valueField],
       routeDefaultValue: route.query[`default_${valueField}`],
       routeValue: route.query[valueField],
-      keyword: relationKeyword(valueField),
-      options: relationOptions.value[valueField] || [],
     });
   }
 
@@ -266,10 +250,8 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       } else {
         formData[name] = false;
       }
-      if (relationQueryTimers[name]) {
-        clearTimeout(relationQueryTimers[name]);
-        delete relationQueryTimers[name];
-      }
+      invalidateRelationCandidates(name);
+      dependencies.captureRelationRequest(`candidate-lookup:${name}`);
       relationKeywords[name] = '';
       relationOptions.value = {
         ...relationOptions.value,
@@ -299,69 +281,85 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     return mergeRelationDomains(relationDomain(descriptor), runtimeRelationDomain(name));
   }
 
-  async function queryRelationOptions(name: string, keyword: string): Promise<RelationOption[]> {
+  function relationCandidateRequest(name: string) {
     const descriptor = effectiveFieldDescriptor(name);
-    const relation = relationModel(name);
     const entry = relationEntry(descriptor);
-    const domain = mergedRelationDomain(name, descriptor);
-    return queryRelationOptionsFromRuntime({
-      fieldName: name,
-      keyword,
-      relation,
-      canRead: entry?.canRead === true,
-      hasDynamicFallback: Boolean(
-        dynamicDomainDependencyFields(descriptor).length || runtimeRelationDomain(name).length,
-      ),
-      currentValue: formData[name],
+    const model = relationModelFromDescriptor(descriptor);
+    if (!model || entry?.canRead !== true) return null;
+    const request = {
+      model, fields: relationReadFields(descriptor), order: relationOrder(descriptor),
+      domain: mergedRelationDomain(name, descriptor),
+      context: pickContractNavQuery(route.query as Record<string, unknown>),
       optionsLimit: relationOptionsLimit(entry),
       optionsSearchLimit: relationOptionsSearchLimit(entry),
-      isDeniedError: (err) =>
+    };
+    return { descriptor, request };
+  }
+
+  function relationCandidateScope(name: string) {
+    const candidate = relationCandidateRequest(name);
+    if (!candidate) return null;
+    const { descriptor, request } = candidate;
+    const identity = JSON.stringify(request);
+    const ownsScope = () => {
+      try {
+        return JSON.stringify(relationCandidateRequest(name)?.request) === identity;
+      } catch {
+        return false;
+      }
+    };
+    const { optionsLimit, optionsSearchLimit, ...input } = request;
+    const fetchOptions = async (search: string, limit: number, requireComplete = false) => {
+      const listed = await listContractFormRecords({
+        ...input, limit, search_term: search || undefined, need_total: requireComplete || undefined, silentErrors: true,
+      });
+      if (!ownsScope()) return [];
+      if (!Array.isArray(listed?.records)) throw new Error('关系候选回执缺少记录列表');
+      const options = relationOptionsFromRecords(listed.records, descriptor);
+      if (requireComplete && listed.total !== options.length) {
+        throw new Error('关系候选查询未覆盖完整结果，请缩小搜索范围后重试');
+      }
+      return options;
+    };
+    return { model: request.model, optionsLimit, optionsSearchLimit, ownsScope, fetchOptions };
+  }
+
+  async function queryRelationOptions(name: string, keyword: string): Promise<RelationOption[]> {
+    const scope = relationCandidateScope(name);
+    if (!scope) {
+      invalidateRelationCandidates(name);
+      return [];
+    }
+    return queryRelationOptionsFromRuntime({
+      ...scope,
+      fieldName: name,
+      keyword,
+      relation: scope.model,
+      canRead: true,
+      hasDynamicFallback: Boolean(
+        dynamicDomainDependencyFields(effectiveFieldDescriptor(name)).length || runtimeRelationDomain(name).length,
+      ),
+      currentValue: formData[name],
+      readCurrentValue: () => formData[name],
+      isDeniedError: (err: unknown) =>
         err instanceof ApiError &&
         (err.status === 403 || String(err.reasonCode || '').toUpperCase() === 'PERMISSION_DENIED'),
-      fetchOptions: async (search, limit) => {
-        const listed = await listContractFormRecords({
-          model: relation,
-          fields: relationReadFields(descriptor),
-          limit,
-          order: relationOrder(descriptor),
-          domain,
-          search_term: search || undefined,
-          context: pickContractNavQuery(route.query as Record<string, unknown>),
-          silentErrors: true,
-        });
-        return relationOptionsFromRecords(listed?.records, descriptor);
-      },
     });
   }
 
-  async function fetchRelationOptions(
-    name: string,
-    keyword: string,
-  ): Promise<RelationOption[]> {
-    const descriptor = effectiveFieldDescriptor(name);
-    const relation = relationModel(name);
-    const entry = relationEntry(descriptor);
-    const domain = mergedRelationDomain(name, descriptor);
-    return fetchRelationOptionsFromRuntime({
-      relation,
-      canRead: entry?.canRead === true,
-      keyword,
-      optionsLimit: relationOptionsLimit(entry),
-      optionsSearchLimit: relationOptionsSearchLimit(entry),
-      fetchOptions: async (search, limitValue) => {
-        const listed = await listContractFormRecords({
-          model: relation,
-          fields: relationReadFields(descriptor),
-          limit: limitValue,
-          order: relationOrder(descriptor),
-          domain,
-          search_term: search || undefined,
-          context: pickContractNavQuery(route.query as Record<string, unknown>),
-          silentErrors: true,
-        });
-        return relationOptionsFromRecords(listed?.records, descriptor);
-      },
-    });
+  async function fetchRelationOptions(name: string, keyword: string) {
+    const scope = relationCandidateScope(name);
+    if (!scope || deniedRelationModels.has(scope.model)) return null;
+    const ownsLookup = dependencies.captureRelationRequest(`candidate-lookup:${name}`);
+    const isCurrent = () => ownsLookup() && scope.ownsScope();
+    const search = keyword.trim();
+    try {
+      const options = await scope.fetchOptions(search, search ? scope.optionsSearchLimit : scope.optionsLimit, true);
+      return isCurrent() ? { options, isCurrent } : null;
+    } catch (error) {
+      if (!isCurrent()) return null;
+      throw error;
+    }
   }
 
   async function loadRelationSearchColumns(fieldName: string): Promise<RelationSearchColumn[]> {

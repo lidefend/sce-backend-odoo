@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { effectScope, reactive, ref, watch, nextTick } from 'vue';
+import { useRecordRelationships } from '../src/pages/contractForm/useRecordRelationships';
+import * as relationDescriptor from '../src/pages/contractForm/relationDescriptor';
+import { pickContractNavQuery } from '../src/app/navigationContext';
 import { useRelationRuntime } from '../src/pages/contractForm/useRelationRuntime';
 import { useRecordRelationshipFields } from '../src/pages/contractForm/useRecordRelationshipFields';
 import { useRecordPageLifecycle } from '../src/pages/contractForm/useRecordPageLifecycle';
@@ -172,6 +175,69 @@ function deferred<T>() {
     [true, 'reviewer_id', ['current form feedback']], 'old creation cannot dismiss a new dialog or clear its feedback');
   console.log('[professional_relation_lifecycle_model_test] PASS current-dialog-query-and-create=4');
 }
+{
+  const runtime = useRelationRuntime();
+  const parent = ref(10);
+  const read = ref(true);
+  const draft = { owner_id: 7 };
+  const name = 'owner_id';
+  const descriptor = () => ({
+    name, type: 'many2one', relation: 'x.owner',
+    relationEntry: { model: 'x.owner', can_read: read.value, options_limit: 8, options_search_limit: 4 },
+  });
+  type Row = { id: number; name: string };
+  const requests: Array<{ input: { search_term?: string; domain: unknown; need_total?: boolean }; response: ReturnType<typeof deferred<{ records: Row[]; total?: number }>> }> = [];
+  const relationships = useRecordRelationships({
+    ...runtime, ...relationDescriptor, formData: draft, route: { query: {} },
+    recordId: ref(1), v2ContractStore: ref(null), nativeFormLayoutNodes: ref([]),
+    findNativeFieldNodeInTree: () => descriptor(), nativeNodeFieldDescriptorFromNode: (field: unknown) => field,
+    relationModelFromDescriptor: relationDescriptor.relationModel,
+    queryRelationOptionsFromRuntime: runtime.queryRelationOptions,
+    pickContractNavQuery, ApiError: Error, fieldModifierMap: ref({}), onchangeModifiersPatch: ref({}),
+    dynamicRelationDomainFromDescriptor: () => [['parent_id', '=', parent.value]],
+    runtimeRelationDomainFromModifiers: () => [],
+    listContractFormRecords: (input: (typeof requests)[number]['input']) => {
+      const response = deferred<{ records: Row[]; total?: number }>();
+      requests.push({ input, response });
+      return response.promise;
+    },
+  } as never);
+  runtime.upsertRelationOption(name, { id: 7, label: 'Selected' });
+  runtime.relationKeywords[name] = 'Al';
+  const first = relationships.queryRelationOptions(name, 'Al');
+  relationships.setRelationKeyword(name, 'Alpha');
+  requests[0].response.resolve({ records: [{ id: 1, name: 'Alpha old' }] });
+  assert.deepEqual(await first, []);
+  assert.deepEqual(runtime.relationOptionsForField(name, draft.owner_id), [{ id: 7, label: 'Selected' }]);
+
+  const second = relationships.queryRelationOptions(name, 'Alpha');
+  parent.value = 20;
+  requests[1].response.resolve({ records: [{ id: 2, name: 'Alpha old parent' }] });
+  assert.deepEqual(await second, []);
+  assert.equal(runtime.hasCurrentRelationCandidates(name), false);
+
+  const current = relationships.queryRelationOptions(name, 'Alpha');
+  assert.deepEqual(requests[2].input.domain, [['parent_id', '=', 20]]);
+  requests[2].response.resolve({ records: [{ id: 3, name: 'Alpha current' }] });
+  assert.deepEqual(await current, [{ id: 3, label: 'Alpha current' }]);
+  assert.equal(runtime.hasCurrentRelationCandidates(name), true);
+  parent.value = 30;
+  assert.deepEqual(runtime.relationOptionsForField(name, draft.owner_id), [{ id: 7, label: 'Selected' }]);
+
+  const incomplete = relationships.fetchRelationOptions(name, 'Alpha');
+  assert.equal(requests[3].input.need_total, true);
+  requests[3].response.resolve({ records: [{ id: 4, name: 'Alpha page' }], total: 9 });
+  await assert.rejects(incomplete, /未覆盖完整结果/);
+  const superseded = relationships.fetchRelationOptions(name, 'Alpha');
+  read.value = false;
+  requests[4].response.resolve({ records: [], total: 0 });
+  assert.equal(await superseded, null);
+  assert.equal(await relationships.fetchRelationOptions(name, 'Alpha'), null);
+  assert.equal(requests.length, 5);
+  runtime.clearRelationRuntime();
+  console.log('[professional_relation_lifecycle_model_test] PASS candidate-debounce-domain-and-completeness=5');
+}
+
 type Option = { id: number; label: string };
 const scope = effectScope();
 const guarded = scope.run(() => useRelationRuntime())!;
