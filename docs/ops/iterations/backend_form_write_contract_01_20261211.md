@@ -26,3 +26,7 @@ P0 `smart_core` 负责通用写入协议、记录版本与契约生成。范围�
 
 - API 定向 45 项、schema 11 项、装配 63 项，均通过。首次 API 定向的测试替身缺少记录集长度，按 PIT-017 修复夹具后通过。装配守卫按 PIT-009 更新缓存版本和输入指纹后通过。
 - 过渡实现 `ef2fe0f54` 的产品门槛收集 1 项，通过安装与事实对账两项义务，并完成一次性载体清理。这份结果属于过渡实现，严格协议使用独立候选和验证结果。
+
+## PR #1212 远端验证修正
+
+`88f9704b` 的 GitHub Actions 后端事实对账通过。自有逻辑检查发现权威 JSON schema 与生命周期声明的内容摘要不同步，合并门禁随之阻断。按 PIT-010 使用 `make contract.schema.declaration.sync` 重算发布声明和四份示例，并更新装配缓存的版本与输入指纹。新候选以 `make verify.backend.contract_lifecycle.authority`、装配守卫和唯一产品门槛验证。
