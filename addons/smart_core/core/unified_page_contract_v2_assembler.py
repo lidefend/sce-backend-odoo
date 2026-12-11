@@ -8057,6 +8057,9 @@ def _ensure_native_surface_policies(
         )
         if capabilities.get("actions"):
             surface_policies["collection_capabilities"] = capabilities
+    from .batch_result_protocol import batch_result_policy
+
+    surface_policies["batch_failure_results"] = batch_result_policy()
     action_contract["surfacePolicies"] = surface_policies
     contract["actionContract"] = action_contract
 

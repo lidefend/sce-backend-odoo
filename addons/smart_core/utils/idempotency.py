@@ -438,6 +438,7 @@ def _write_record_domain(
     idempotency_key,
     enforce_company=True,
     enforce_actor=True,
+    company_id=None,
 ):
     domain = [
         ("name", "=", str(event_code or "")),
@@ -446,10 +447,12 @@ def _write_record_domain(
     domain.extend(
         _idempotency_security_domain(
             env,
-            enforce_company=enforce_company,
+            enforce_company=enforce_company and company_id is None,
             enforce_actor=enforce_actor,
         )
     )
+    if enforce_company and company_id is not None:
+        domain.append(("company_id", "=", company_id))
     return domain
 
 
@@ -552,6 +555,7 @@ def find_write_idempotency_record(
     idempotency_key,
     enforce_company=True,
     enforce_actor=True,
+    company_id=None,
 ):
     Record = env.get(WRITE_IDEMPOTENCY_MODEL)
     if Record is None or not str(idempotency_key or "").strip():
@@ -564,6 +568,7 @@ def find_write_idempotency_record(
                 idempotency_key=idempotency_key,
                 enforce_company=enforce_company,
                 enforce_actor=enforce_actor,
+                company_id=company_id,
             ),
             order="id desc",
             limit=1,
@@ -584,6 +589,7 @@ def resolve_write_idempotency(
     window_seconds=0,
     enforce_company=True,
     enforce_actor=True,
+    company_id=None,
 ):
     """只读裁决：new / replay / conflict / in_flight（不动库）。"""
     entry = find_write_idempotency_record(
@@ -592,6 +598,7 @@ def resolve_write_idempotency(
         idempotency_key=idempotency_key,
         enforce_company=enforce_company,
         enforce_actor=enforce_actor,
+        company_id=company_id,
     )
     decision = _write_decision_from_entry(
         entry, fingerprint=fingerprint, window_seconds=window_seconds
@@ -600,11 +607,11 @@ def resolve_write_idempotency(
     return decision
 
 
-def _write_claim_values(env, *, event_code, idempotency_key, fingerprint, trace_id, model, res_id):
+def _write_claim_values(env, *, event_code, idempotency_key, fingerprint, trace_id, model, res_id, company_id=None):
     user = getattr(env, "user", None)
     uid = int(getattr(user, "id", 0) or 0) or None
-    cid = None
-    if user and getattr(user, "company_id", None):
+    cid = company_id
+    if cid is None and user and getattr(user, "company_id", None):
         cid = int(getattr(user.company_id, "id", 0) or 0) or None
     return {
         "name": str(event_code or ""),
@@ -632,6 +639,7 @@ def claim_write_idempotency(
     res_id=0,
     enforce_company=True,
     enforce_actor=True,
+    company_id=None,
     fallback_to_audit=True,
 ):
     """写动作幂等 claim（执行前调用）。
@@ -693,6 +701,7 @@ def claim_write_idempotency(
         window_seconds=window_seconds,
         enforce_company=enforce_company,
         enforce_actor=enforce_actor,
+        company_id=company_id,
     )
     if decision["mode"] in ("replay", "conflict", "in_flight"):
         return decision
@@ -705,6 +714,7 @@ def claim_write_idempotency(
         trace_id=trace_id,
         model=model,
         res_id=res_id,
+        company_id=company_id,
     )
     try:
         with env.cr.savepoint():
@@ -730,6 +740,7 @@ def claim_write_idempotency(
             idempotency_key=key,
             enforce_company=enforce_company,
             enforce_actor=enforce_actor,
+            company_id=company_id,
         )
         if winner:
             arbitration = _write_decision_from_entry(
@@ -765,6 +776,7 @@ def complete_write_idempotency(
     res_id=0,
     enforce_company=True,
     enforce_actor=True,
+    company_id=None,
 ):
     """写动作幂等收尾（执行后调用）：落/更新结果，使后续同键请求可重放。"""
     Record = env.get(WRITE_IDEMPOTENCY_MODEL)
@@ -781,6 +793,7 @@ def complete_write_idempotency(
                 idempotency_key=key,
                 enforce_company=enforce_company,
                 enforce_actor=enforce_actor,
+                company_id=company_id,
             ),
             order="id desc",
             limit=1,
@@ -811,6 +824,7 @@ def complete_write_idempotency(
             trace_id=trace_id,
             model=model,
             res_id=res_id,
+            company_id=company_id,
         )
         vals.update(
             {

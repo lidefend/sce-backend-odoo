@@ -8,9 +8,8 @@ from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_core.handlers.reason_codes import (
     REASON_IDEMPOTENCY_CONFLICT,
-    REASON_REPLAY_WINDOW_EXPIRED,
 )
-from odoo.addons.smart_core.handlers.api_data_batch import ApiDataBatchHandler
+from odoo.addons.smart_core.handlers.api_data_batch import ApiDataBatchHandler, ApiDataBatchResultHandler
 from odoo.addons.smart_core.utils.idempotency import (
     apply_replay_evidence,
     find_latest_audit_entry,
@@ -45,22 +44,18 @@ class TestApiDataBatchContractBackend(TransactionCase):
         )
 
     def test_idempotency_fingerprint_normalizes_id_order(self):
+        partners = self.env["res.partner"].create([{"name": "Batch A"}, {"name": "Batch B"}])
         handler = ApiDataBatchHandler(self.env, payload={})
-        first = handler._idempotency_fingerprint(
-            model="res.partner",
-            action="archive",
-            ids=[5, 3, 9],
-            vals={"active": False},
-            idem_key="req-fp-1",
-        )
-        second = handler._idempotency_fingerprint(
-            model="res.partner",
-            action="archive",
-            ids=[9, 5, 3],
-            vals={"active": False},
-            idem_key="req-fp-1",
-        )
-        self.assertEqual(first, second)
+        params = {
+            "model": "res.partner", "action": "archive", "ids": partners.ids,
+            "request_id": "req-batch-order",
+        }
+        first = handler.handle({"params": params})
+        replay = handler.handle({"params": {**params, "ids": list(reversed(partners.ids))}})
+        self.assertTrue(first.get("ok"), first)
+        self.assertTrue(replay.get("ok"), replay)
+        self.assertEqual(replay["data"]["batch_id"], first["data"]["batch_id"])
+        self.assertTrue(replay["data"]["idempotent_replay"])
 
     def test_find_latest_audit_entry_extra_domain_applies(self):
         Audit = self.env.get("sc.audit.log")
@@ -175,133 +170,78 @@ class TestApiDataBatchContractBackend(TransactionCase):
         self.assertEqual(replay.get("replay_original_trace_id"), "t1")
         self.assertTrue(int(replay.get("replay_age_ms") or 0) >= 0)
 
+    def _read_failures(self, batch_id):
+        return ApiDataBatchResultHandler(self.env, payload={}).handle({"params": {
+            "model": "res.partner", "batch_id": batch_id, "op": "read",
+        }})
+
     def test_not_found_failure_has_structured_contract(self):
-        handler = ApiDataBatchHandler(self.env, payload={})
-        result = handler.handle(
-            {
-                "params": {
-                    "model": "res.partner",
-                    "ids": [999999999],
-                    "action": "archive",
-                    "request_id": "req-batch-001",
-                }
-            }
-        )
-        self.assertTrue(result.get("ok"))
-        data = result.get("data") or {}
-        self.assertEqual(data.get("request_id"), "req-batch-001")
-        self.assertTrue(str(data.get("trace_id") or "").startswith("adb_"))
-        self.assertEqual(data.get("idempotency_key"), "req-batch-001")
-        self.assertFalse(bool(data.get("replay_window_expired")))
-        self.assertEqual(data.get("idempotency_replay_reason_code"), "")
-        self.assertEqual(int(data.get("replay_from_audit_id") or 0), 0)
-        self.assertEqual(str(data.get("replay_original_trace_id") or ""), "")
-        self.assertEqual(int(data.get("replay_age_ms") or 0), 0)
-        self.assertEqual(data.get("failed"), 1)
-        self.assertEqual(data.get("failed_retry_ids"), [])
-        self.assertEqual(data.get("failed_retryable_summary"), {"retryable": 0, "non_retryable": 1})
-        reason_rows = data.get("failed_reason_summary") or []
-        self.assertEqual(reason_rows[0].get("reason_code"), "NOT_FOUND")
-        self.assertEqual(reason_rows[0].get("count"), 1)
-        rows = data.get("results") or []
-        self.assertEqual(len(rows), 1)
-        row = rows[0]
-        self.assertEqual(row.get("reason_code"), "NOT_FOUND")
-        self.assertFalse(bool(row.get("retryable")))
-        self.assertEqual(row.get("error_category"), "not_found")
-        self.assertEqual(row.get("suggested_action"), "refresh_list")
-        self.assertTrue(str(row.get("trace_id") or "").startswith("adb_"))
+        result = ApiDataBatchHandler(self.env, payload={}).handle({"params": {
+            "model": "res.partner", "ids": [999999999], "action": "archive",
+            "request_id": "req-batch-001",
+        }})
+        self.assertTrue(result.get("ok"), result)
+        data = result["data"]
+        self.assertEqual(data["failed"], 1)
+        self.assertNotIn("results", data)
+        self.assertNotIn("failures", data)
+        result = self._read_failures(data["batch_id"])
+        self.assertTrue(result.get("ok"), result)
+        self.assertEqual(result["data"]["failures"], [{
+            "id": None, "reason_code": "BATCH_ROW_UNAVAILABLE", "retryable": False,
+        }])
+        self.assertIsNone(result["data"]["next_cursor"])
 
     def test_conflict_is_retryable_and_collected_for_retry(self):
         partner = self.env["res.partner"].create({"name": "Batch Conflict Contract"})
-        handler = ApiDataBatchHandler(self.env, payload={})
-        result = handler.handle(
-            {
-                "params": {
-                    "model": "res.partner",
-                    "ids": [partner.id],
-                    "action": "archive",
-                    "request_id": "req-batch-002",
-                    "if_match_map": {str(partner.id): "2000-01-01 00:00:00"},
-                }
-            }
-        )
-        self.assertTrue(result.get("ok"))
-        data = result.get("data") or {}
-        self.assertEqual(data.get("failed"), 1)
-        self.assertEqual(data.get("failed_retry_ids"), [partner.id])
-        self.assertEqual(data.get("failed_retryable_summary"), {"retryable": 1, "non_retryable": 0})
-        reason_rows = data.get("failed_reason_summary") or []
-        self.assertEqual(reason_rows[0].get("reason_code"), "CONFLICT")
-        self.assertEqual(reason_rows[0].get("count"), 1)
-        rows = data.get("results") or []
-        self.assertEqual(len(rows), 1)
-        row = rows[0]
-        self.assertEqual(row.get("reason_code"), "CONFLICT")
-        self.assertTrue(bool(row.get("retryable")))
-        self.assertEqual(row.get("error_category"), "conflict")
-        self.assertEqual(row.get("suggested_action"), "reload_then_retry")
+        result = ApiDataBatchHandler(self.env, payload={}).handle({"params": {
+            "model": "res.partner", "ids": [partner.id], "action": "archive",
+            "request_id": "req-batch-002",
+            "if_match_map": {str(partner.id): "2000-01-01 00:00:00"},
+        }})
+        self.assertTrue(result.get("ok"), result)
+        self.assertEqual(result["data"]["failed"], 1)
+        result = self._read_failures(result["data"]["batch_id"])
+        self.assertTrue(result.get("ok"), result)
+        [row] = result["data"]["failures"]
+        self.assertEqual(row["id"], partner.id)
+        self.assertEqual(row["reason_code"], "CONFLICT")
+        self.assertTrue(row["retryable"])
+        self.assertEqual(row["error_category"], "conflict")
+        self.assertEqual(row["suggested_action"], "reload_then_retry")
 
-    def test_replay_window_expired_is_exposed_in_contract(self):
-        if self.env.get("sc.audit.log") is None:
-            self.skipTest("sc.audit.log not available")
-        partner = self.env["res.partner"].create({"name": "Batch Replay Window"})
+    def test_expired_details_remain_replayable_but_cannot_be_queried(self):
+        partner = self.env["res.partner"].create({"name": "Batch Retention"})
         handler = ApiDataBatchHandler(self.env, payload={})
-        payload = {
-            "params": {
-                "model": "res.partner",
-                "ids": [partner.id],
-                "action": "archive",
-                "request_id": "req-batch-replay-expired-1",
-            }
-        }
+        payload = {"params": {
+            "model": "res.partner", "ids": [partner.id], "action": "archive",
+            "request_id": "req-batch-retention",
+        }}
         first = handler.handle(payload)
-        self.assertTrue(first.get("ok"))
-        # api.data.batch 走审计投影去重通道：窗口过期 = 不重放，但信封必须如实标注。
-        # 不能用 window=0 制造“已过期”——审计 ts 为秒级精度，同一秒内仍算窗口内；
-        # 这里把审计时间拨到窗口之外，确定性地触发过期分支。
-        first_trace_id = str((first.get("meta") or {}).get("trace_id") or "")
-        audit_rows = self.env["sc.audit.log"].sudo().search(
-            [("event_code", "=", "API_DATA_BATCH"), ("trace_id", "=", first_trace_id)]
-        )
-        self.assertTrue(audit_rows, "batch 审计未落库，幂等窗口语义无法成立")
-        stale_ts = fields.Datetime.to_string(
-            fields.Datetime.from_string(fields.Datetime.now()) - timedelta(hours=1)
-        )
-        audit_rows.write({"ts": stale_ts})
+        self.assertTrue(first.get("ok"), first)
+        batch_id = first["data"]["batch_id"]
+        snapshot = self.env["sc.api.data.batch.result"].sudo().search([("batch_id", "=", batch_id)])
+        snapshot.write({"expires_at": fields.Datetime.now() - timedelta(seconds=1)})
+        self.assertEqual(self._read_failures(batch_id)["error"]["reason_code"], "BATCH_RESULT_UNAVAILABLE")
         second = handler.handle(payload)
-        self.assertTrue(second.get("ok"))
-        data = second.get("data") or {}
-        self.assertFalse(bool(data.get("idempotent_replay")))
-        self.assertTrue(bool(data.get("replay_window_expired")))
-        self.assertEqual(data.get("idempotency_replay_reason_code"), REASON_REPLAY_WINDOW_EXPIRED)
+        self.assertTrue(second.get("ok"), second)
+        self.assertTrue(second["data"]["idempotent_replay"])
+        self.assertEqual(second["data"]["batch_id"], batch_id)
 
-    def test_idempotent_replay_includes_replay_evidence(self):
-        if self.env.get("sc.audit.log") is None:
-            self.skipTest("sc.audit.log not available")
+    def test_idempotent_replay_includes_original_receipt_identity(self):
         partner = self.env["res.partner"].create({"name": "Batch Replay Evidence"})
         handler = ApiDataBatchHandler(self.env, payload={})
-        payload = {
-            "params": {
-                "model": "res.partner",
-                "ids": [partner.id],
-                "action": "archive",
-                "request_id": "req-batch-replay-evidence-1",
-            }
-        }
+        payload = {"params": {
+            "model": "res.partner", "ids": [partner.id], "action": "archive",
+            "request_id": "req-batch-replay-evidence-1",
+        }}
         first = handler.handle(payload)
-        self.assertTrue(first.get("ok"))
+        self.assertTrue(first.get("ok"), first)
         second = handler.handle(payload)
-        self.assertTrue(second.get("ok"))
-        data = second.get("data") or {}
-        self.assertTrue(bool(data.get("idempotent_replay")))
-        self.assertTrue(int(data.get("replay_from_audit_id") or 0) > 0)
-        self.assertTrue(bool(str(data.get("replay_original_trace_id") or "")))
-        self.assertTrue(int(data.get("replay_age_ms") or 0) >= 0)
+        self.assertTrue(second.get("ok"), second)
+        self.assertEqual(second["data"], {**first["data"], "idempotent_replay": True})
 
     def test_idempotency_conflict_returns_409(self):
-        if self.env.get("sc.audit.log") is None:
-            self.skipTest("sc.audit.log not available")
         handler = ApiDataBatchHandler(self.env, payload={})
         first = handler.handle(
             {
@@ -332,24 +272,19 @@ class TestApiDataBatchContractBackend(TransactionCase):
         self.assertEqual(err.get("error_category"), "conflict")
         self.assertEqual(err.get("suggested_action"), "use_new_request_id")
 
-    def test_legacy_replay_result_is_backfilled_to_new_contract(self):
-        handler = ApiDataBatchHandler(self.env, payload={})
-        legacy = {
-            "results": [
-                {"id": 11, "ok": False, "reason_code": "CONFLICT", "message": "legacy"},
-                {"id": 12, "ok": False, "reason_code": "NOT_FOUND", "message": "legacy"},
-            ]
-        }
-        enriched = handler._ensure_result_contract(legacy, request_id="req-legacy-1", trace_id="adb_legacy")
-        self.assertEqual(enriched.get("request_id"), "req-legacy-1")
-        self.assertEqual(enriched.get("trace_id"), "adb_legacy")
-        self.assertEqual(enriched.get("failed_retry_ids"), [11])
-        self.assertEqual(enriched.get("failed_retryable_summary"), {"retryable": 1, "non_retryable": 1})
-        reasons = enriched.get("failed_reason_summary") or []
-        reason_codes = sorted([row.get("reason_code") for row in reasons])
-        self.assertEqual(reason_codes, ["CONFLICT", "NOT_FOUND"])
-        rows = enriched.get("results") or []
-        self.assertEqual(len(rows), 2)
-        self.assertTrue(bool(rows[0].get("trace_id")))
-        self.assertIn("error_category", rows[0])
-        self.assertIn("suggested_action", rows[0])
+    def test_failure_cursor_preserves_original_order(self):
+        partners = self.env["res.partner"].create([{"name": "Failure A"}, {"name": "Failure B"}])
+        result = ApiDataBatchHandler(self.env, payload={}).handle({"params": {
+            "model": "res.partner", "ids": partners.ids, "action": "archive", "request_id": "req-batch-cursor",
+            "if_match_map": {str(partner.id): "2000-01-01 00:00:00" for partner in partners},
+        }})
+        self.assertTrue(result.get("ok"), result)
+        reader = ApiDataBatchResultHandler(self.env, payload={})
+        params = {"model": "res.partner", "batch_id": result["data"]["batch_id"], "limit": 1}
+        first = reader.handle({"params": params})
+        self.assertTrue(first.get("ok"), first)
+        self.assertEqual([row["id"] for row in first["data"]["failures"]], partners.ids[:1])
+        second = reader.handle({"params": {**params, "cursor": first["data"]["next_cursor"]}})
+        self.assertTrue(second.get("ok"), second)
+        self.assertEqual([row["id"] for row in second["data"]["failures"]], partners.ids[1:])
+        self.assertIsNone(second["data"]["next_cursor"])
