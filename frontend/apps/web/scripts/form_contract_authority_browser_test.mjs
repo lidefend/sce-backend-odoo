@@ -28,7 +28,8 @@ function formContract(mode) {
   snapshot.statusContract.buttonStatus = [];
   const global = snapshot.statusContract.globalStatus;
   const referenceCase = mode === 'reference' || mode === 'reference-denied';
-  const relationCase = mode === 'relation-search';
+  const tagsCase = mode === 'relation-tags';
+  const relationCase = mode === 'relation-search' || tagsCase;
   const onchangeCase = mode === 'onchange-authority';
   const readonly = mode === 'detail' || referenceCase;
   global.effectiveRenderProfile = readonly ? 'readonly' : 'edit';
@@ -44,8 +45,15 @@ function formContract(mode) {
       semanticType: 'relation', relation: 'project.project.stage',
     };
     if (relationCase) {
+      if (tagsCase) {
+        stage.label = 'Tags';
+        stage.semanticType = 'tag_collection';
+        Object.assign(stage.fieldDescriptor, {
+          label: 'Tags', fieldType: 'many2many', widgetType: 'many2many_tags', semanticType: 'tag_collection', relation: 'project.tags',
+        });
+      }
       stage.fieldDescriptor.relationEntry = {
-        model: 'project.project.stage', can_read: true, options_limit: 6, options_search_limit: 12,
+        model: stage.fieldDescriptor.relation, can_read: true, options_limit: 6, options_search_limit: 12,
       };
       const locator = '/form[1]/field[2]';
       const nativeIdentity = {
@@ -66,22 +74,24 @@ function formContract(mode) {
           view_id: 9, field: 'stage_id', locator } },
         widgetList: [{ ...stage, ownerContainerId: stage.widgetId, nativeIdentity }],
       });
-      const siblingId = 'field.stage_id.secondary';
-      const siblingLocator = '/form[1]/field[3]';
-      const siblingIdentity = {
-        ...nativeIdentity, nativeLocator: siblingLocator, occurrenceIndex: 2, sourcePosition: 2,
-        occurrenceKey: `occ.v1.${'f'.repeat(24)}`,
-      };
-      group.children.push({
-        ...group.children[0], containerId: siblingId, widgetId: siblingId, nativeIdentity: siblingIdentity,
-        nativeLocator: siblingLocator, occurrenceIndex: 2, sourcePosition: 2,
-        fieldInfo: { relationContext: { ...group.children[0].fieldInfo.relationContext, locator: siblingLocator } },
-        widgetList: [{ ...stage, label: 'Secondary stage', widgetId: siblingId, ownerContainerId: siblingId,
-          nativeIdentity: siblingIdentity, componentConfig: { native_locator: siblingLocator, occurrence_index: 2, source_position: 2 } }],
-      });
-      snapshot.statusContract.widgetStatus.push({
-        widgetId: siblingId, visible: true, readonly: false, required: false, disabled: false, auth: 'edit',
-      });
+      if (!tagsCase) {
+        const siblingId = 'field.stage_id.secondary';
+        const siblingLocator = '/form[1]/field[3]';
+        const siblingIdentity = {
+          ...nativeIdentity, nativeLocator: siblingLocator, occurrenceIndex: 2, sourcePosition: 2,
+          occurrenceKey: `occ.v1.${'f'.repeat(24)}`,
+        };
+        group.children.push({
+          ...group.children[0], containerId: siblingId, widgetId: siblingId, nativeIdentity: siblingIdentity,
+          nativeLocator: siblingLocator, occurrenceIndex: 2, sourcePosition: 2,
+          fieldInfo: { relationContext: { ...group.children[0].fieldInfo.relationContext, locator: siblingLocator } },
+          widgetList: [{ ...stage, label: 'Secondary stage', widgetId: siblingId, ownerContainerId: siblingId,
+            nativeIdentity: siblingIdentity, componentConfig: { native_locator: siblingLocator, occurrence_index: 2, source_position: 2 } }],
+        });
+        snapshot.statusContract.widgetStatus.push({
+          widgetId: siblingId, visible: true, readonly: false, required: false, disabled: false, auth: 'edit',
+        });
+      }
     }
   }
   if (onchangeCase) {
@@ -118,7 +128,7 @@ function formContract(mode) {
   if (mode !== 'capabilities') {
     global.effectiveRecordCapabilities = { read: true, write: !readonly, create: false, unlink: false, duplicate: false };
   }
-  if (['semantics', 'operation', 'valid', 'relation-search', 'onchange-authority'].includes(mode)) {
+  if (['semantics', 'operation', 'valid', 'relation-search', 'relation-tags', 'onchange-authority'].includes(mode)) {
     const operation = mode === 'operation' ? 'create' : 'write';
     snapshot.actionContract.actionRuleList.push({
       ...legacySave,
@@ -191,7 +201,7 @@ try {
     ['missing', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
     ['semantics', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
     ['operation', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
-    ['detail'], ['preview'], ['valid'], ['reference'], ['reference-denied'], ['relation-search'], ['onchange-authority'],
+    ['detail'], ['preview'], ['valid'], ['reference'], ['reference-denied'], ['relation-search'], ['relation-tags'], ['onchange-authority'],
   ];
   for (const [mode, gap, reason] of cases) {
     const page = await browser.newPage();
@@ -225,12 +235,18 @@ try {
       }
       if (mode === 'reference') row.source_model = 'project.project';
       if (mode === 'relation-search') row.stage_id = false;
+      if (mode === 'relation-tags') row.stage_id = [20];
       if (mode === 'onchange-authority') { row.note = 'Originally readonly'; row.stage_id = [1, 'Stage']; }
       let records = [row];
       if (mode === 'relation-search' && params?.op === 'list') {
         records = params.search_term === 'REF-700'
           ? Array.from({ length: 10 }, (_, index) => ({ id: index + 30, display_name: `阶段 ${index + 1}` }))
           : [];
+      }
+      if (mode === 'relation-tags' && params?.model === 'project.tags') {
+        records = params.op === 'read' ? [{ id: 20, display_name: '已有标签' }]
+          : params.search_term === 'remote' ? [{ id: 32, display_name: '搜索结果标签' }]
+          : [{ id: 21, display_name: '默认候选标签' }];
       }
       const data = intent === 'ui.contract.v2' ? formContract(mode) : { records };
       await route.fulfill({ json: { ok: true, data } });
@@ -250,7 +266,7 @@ try {
         await page.locator('[data-form-record="17"][data-state="ok"]').waitFor({ timeout: 20000 });
         assert.equal(await form.locator('[data-contract-gap]').count(), 0);
         await form.locator('[data-workspace-primary-content]').waitFor();
-        if (!['valid', 'relation-search', 'onchange-authority'].includes(mode)) {
+        if (!['valid', 'relation-search', 'relation-tags', 'onchange-authority'].includes(mode)) {
           assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
         }
         assert.ok(calls.some(({ intent, op }) => intent === 'api.data' && op === 'read'), JSON.stringify(calls));
@@ -293,6 +309,39 @@ try {
         await page.getByRole('option', { name: '阶段 10', exact: true }).click();
         await page.waitForFunction(() => document.querySelector('[data-semantic-component="ScRelationField"] input')?.value === '阶段 10');
         await form.getByText('已修改 1 项', { exact: true }).waitFor();
+        assert.ok(!calls.some(({ op }) => op === 'write' || op === 'create'));
+      }
+      if (mode === 'relation-tags') {
+        const tags = form.locator('[data-semantic-component="ProfessionalManyToManySelect"]');
+        const control = tags.locator('input');
+        const toggle = tags.locator('.t-input__suffix').first();
+        const candidateCalls = () => calls.filter(call => call.model === 'project.tags' && call.op === 'list');
+        const defaultOption = page.getByText('默认候选标签', { exact: true });
+        const name = form.getByRole('textbox', { name: /^Name/ });
+        await tags.getByText('已有标签', { exact: true }).waitFor();
+        await page.waitForTimeout(400);
+        assert.equal(candidateCalls().length, 0, 'mount hydrates selected labels without a candidate request');
+        await toggle.click();
+        await defaultOption.waitFor({ timeout: 8000 });
+        assert.equal(candidateCalls().length, 1);
+        assert.equal(candidateCalls()[0].limit, 6);
+        assert.equal(candidateCalls()[0].relationContext.locator, '/form[1]/field[2]');
+        await name.click();
+        await defaultOption.waitFor({ state: 'hidden' });
+        await toggle.click();
+        await defaultOption.waitFor({ timeout: 8000 });
+        await page.waitForTimeout(400);
+        assert.equal(candidateCalls().length, 1, 'reopen reuses the current empty-keyword candidates');
+        await control.fill('remote');
+        const searched = page.getByText('搜索结果标签', { exact: true });
+        await searched.waitFor();
+        await form.getByText('尚未修改', { exact: true }).waitFor();
+        await searched.click();
+        await name.click();
+        await tags.getByText('搜索结果标签', { exact: true }).waitFor();
+        await form.getByText('已修改 1 项', { exact: true }).waitFor();
+        await page.waitForTimeout(400);
+        assert.deepEqual(candidateCalls().map(call => call.search), [undefined, 'remote']);
         assert.ok(!calls.some(({ op }) => op === 'write' || op === 'create'));
       }
       if (mode === 'onchange-authority') {

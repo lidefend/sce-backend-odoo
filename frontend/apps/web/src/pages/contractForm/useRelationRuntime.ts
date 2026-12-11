@@ -77,6 +77,13 @@ export function useRelationRuntime() {
     candidateScopes.set(name, { keyword: '', isCurrent: () => false, rows: null });
   }
 
+  function closeRelationCandidatePanel(name: string, widgetId: string) {
+    const key = relationCandidateKey(name, widgetId);
+    const current = currentRelationCandidateScope(key);
+    delete relationKeywords[key];
+    if (current?.keyword !== '' || current.rows === null) invalidateRelationCandidates(key);
+  }
+
   function clearRelationFieldCandidates(name: string) {
     invalidateRelationCandidates(name);
     const prefix = relationOccurrenceKeyPrefix(name);
@@ -438,6 +445,7 @@ export function useRelationRuntime() {
     scheduleRelationOptions,
     invalidateRelationCandidates,
     clearRelationFieldCandidates,
+    closeRelationCandidatePanel,
     hasCurrentRelationCandidates,
     upsertRelationOption,
     mergeRelationOptions,

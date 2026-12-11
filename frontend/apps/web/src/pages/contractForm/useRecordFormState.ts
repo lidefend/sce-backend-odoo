@@ -306,7 +306,16 @@ export function useRecordFormState(context: {
     }
     return Array.from(new Set(issues)).slice(0, 5);
   };
-  const setRelationIds=(name:string,ids:number[],occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;context.formData[name]=Array.from(new Set(ids.map(Number).filter(id=>Number.isFinite(id)&&id>0).map(Math.trunc)));syncFieldDirty(name);};
+  function setRelationIds(name: string, ids: number[], occurrenceKey?: string) {
+    if (!isFieldWritable(name, occurrenceKey)) return;
+    const members = new Set(ids.map(Number).filter(id => Number.isFinite(id) && id > 0).map(Math.trunc));
+    if (occurrenceKey) {
+      const options = context.relationOptionsForField(name, occurrenceKey).filter(option => members.has(option.id));
+      if (options.length) context.mergeRelationOptions(name, options);
+    }
+    context.formData[name] = [...members];
+    syncFieldDirty(name);
+  }
   const quickCreateMany2manyTag = async (name: string, options: { keyword: string; occurrenceKey?: string }) => {
     const label = options.keyword.trim();
     const key = options.occurrenceKey;

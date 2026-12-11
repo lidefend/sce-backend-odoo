@@ -817,6 +817,29 @@ console.log(`[professional_relation_lifecycle_model_test] PASS shared-record-lif
   console.log('[professional_relation_lifecycle_model_test] PASS empty-candidate-and-explicit-reset=2');
 }
 
+{
+  const runtime = useRelationRuntime();
+  const name = 'tag_ids';
+  const widgetId = 'field.tag_ids';
+  const key = relationCandidateKey(name, widgetId);
+  const query = (keyword: string, rows: Promise<Option[]>) => runtime.queryRelationOptions({
+    fieldName: name, candidateKey: key, keyword, relation: 'project.tags', canRead: true,
+    currentValue: [], optionsLimit: 6, optionsSearchLimit: 12,
+    fetchOptions: () => rows, isDeniedError: () => false,
+  });
+  await query('', Promise.resolve([{ id: 1, label: 'Initial' }]));
+  runtime.closeRelationCandidatePanel(name, widgetId);
+  assert.deepEqual(runtime.relationOptionsForField(name, [], key), [{ id: 1, label: 'Initial' }]);
+  const pending = deferred<Option[]>();
+  const search = query('new tag', pending.promise);
+  runtime.closeRelationCandidatePanel(name, widgetId);
+  pending.resolve([{ id: 2, label: 'Late result' }]);
+  assert.deepEqual(await search, []);
+  assert.deepEqual(runtime.relationOptionsForField(name, [], key), []);
+  assert.equal(runtime.relationKeyword(name, widgetId), '');
+  console.log('[professional_relation_lifecycle_model_test] PASS close-candidate-panel=2');
+}
+
 // Vue flushes queued rendering before an async loadRecord caller resumes.
 // ID-only rows must already be marked loading in that first render.
 {

@@ -280,8 +280,9 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
                 return value.replace(
-                    "const setRelationIds=(name:string,ids:number[],occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;",
-                    "const setRelationIds=(name:string,ids:number[],occurrenceKey?:string)=>{",
+                    "function setRelationIds(name: string, ids: number[], occurrenceKey?: string) {\n"
+                    "    if (!isFieldWritable(name, occurrenceKey)) return;",
+                    "function setRelationIds(name: string, ids: number[], occurrenceKey?: string) {",
                 )
             return value
 
@@ -335,7 +336,7 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
                     '      @popup-visible-change="onPopupVisibleChange"\n      @blur="onBlur"\n',
                 ).replace(
                     "function onPopupVisibleChange(visible: boolean) {",
-                    "function onBlur() {\n  setTimeout(() => resetKeyword(), 200);\n}\n\nfunction onPopupVisibleChange(visible: boolean) {",
+                    "function onBlur() {\n  setTimeout(() => onSearch(''), 200);\n}\n\nfunction onPopupVisibleChange(visible: boolean) {",
                 )
             return value
 

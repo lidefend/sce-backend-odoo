@@ -89,13 +89,17 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         '@search="onSearch"',
         '@change="onChange"',
         '@popup-visible-change="onPopupVisibleChange"',
-        'function resetKeyword()',
+        ':model-value="selectedIds"',
+        "if (visible) onSearch('');",
+        'else props.adapter.closeRelationCandidatePanel(props.field.name, props.field.key);',
         ':popup-props="popupProps"',
         "overlayInnerStyle: { maxWidth:",
     ):
         if marker not in many2many:
             failures.append(f"many2many state channel is incomplete: {marker}")
     for retired in (
+        'onMounted',
+        'v-model="selectedIds"',
         "setTimeout",
         "focused",
         "@blur=",
@@ -186,15 +190,13 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     modal_source = relationships.partition("function relationSearchSource(")[2].partition("function relationSearchScope(")[0]
     if "if (!model || entry?.canRead !== true) return null;" not in modal_source:
         failures.append("relation search rows retain fail-open read authority")
-    for marker in (
-        "const setRelationIds=(name:string,ids:number[],occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;",
-    ):
-        if marker not in form_state:
-            failures.append(f"relation selection write authority is incomplete: {marker}")
+    compact_form_state = "".join(form_state.split())
+    selection_entry = "functionsetRelationIds(name:string,ids:number[],occurrenceKey?:string){"
+    if selection_entry + "if(!isFieldWritable(name,occurrenceKey))return;" not in compact_form_state:
+        failures.append("relation selection write authority is incomplete: setRelationIds")
     # Opening an existing relation is a read command and returns before the
     # write gate. The exact prefix permits only normalization and that command;
     # clear/select/create and any mutation must remain after occurrence authority.
-    compact_form_state = "".join(form_state.split())
     readonly_open_prefix = (
         "functionsetMany2oneField(name:string,descriptor:FieldDescriptor|undefined,"
         "value:string,occurrenceKey?:string){constnormalized=String(value||'').trim();"

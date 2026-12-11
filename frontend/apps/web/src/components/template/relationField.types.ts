@@ -50,6 +50,7 @@ export type RelationFieldAdapter = {
   showOne2manyErrors: boolean;
   relationKeyword: (name: string, occurrenceKey?: string) => string;
   setRelationKeyword: (name: string, value: string, occurrenceKey?: string) => void;
+  closeRelationCandidatePanel: (name: string, occurrenceKey: string) => void;
   relationIds: (name: string) => number[];
   selectedRelationOptions: (name: string) => RelationFieldOption[];
   relationOptionsForField: (name: string, occurrenceKey?: string) => RelationFieldOption[];
