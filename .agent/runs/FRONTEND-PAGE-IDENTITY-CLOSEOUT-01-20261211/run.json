@@ -372,6 +372,7 @@
     "scripts/verify/test_frontend_decision_authority_guard.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_frontend_professional_relation_field_guard.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
     "scripts/verify/test_frontend_state_presentation_guard.py",
     "scripts/verify/test_frontend_system_state_recovery_guard.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
@@ -1546,7 +1547,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Reconcile the current frontend candidate with the required exact-head integration checks and keep pending business acceptance explicitly tracked.",
+  "next_exact_step": "Publish the PR #1234 guard corrections and verify required exact-head integration checks and independent review. Keep pending business acceptance explicitly tracked.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
