@@ -4123,7 +4123,15 @@
           "type": "object"
         },
         "surfacePolicies": {
-          "type": "object"
+          "type": "object",
+          "properties": {
+            "collection_field_actions": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": { "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" },
+              "additionalProperties": { "$ref": "#/$defs/collectionFieldAction" }
+            }
+          }
         },
         "identityPolicy": {
           "type": "object"
@@ -5757,42 +5765,84 @@
           "type": "object"
         },
         "recordVersionPolicy": {
+          "$ref": "#/$defs/recordVersionPolicy"
+        }
+      }
+    },
+    "recordVersionPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "strategy", "token_field", "request_param", "request_required",
+                   "scope", "write_intent", "write_operation", "atomic_compare_and_write",
+                   "receipt", "conflict_reason_code", "conflict_message", "reload_action"],
+      "properties": {
+        "enabled": { "const": true },
+        "strategy": { "const": "row_version_if_match" },
+        "token_field": { "const": "_sc_record_version" },
+        "request_param": { "const": "if_match" },
+        "request_required": { "const": true },
+        "scope": { "const": "same_as_record_read" },
+        "write_intent": { "const": "api.data" },
+        "write_operation": { "const": "write" },
+        "atomic_compare_and_write": { "const": true },
+        "receipt": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["enabled", "strategy", "token_field", "request_param", "request_required",
-                       "scope", "write_intent", "write_operation", "atomic_compare_and_write",
-                       "receipt", "conflict_reason_code", "conflict_message", "reload_action"],
+          "required": ["version_field", "version_required", "fields_param", "fields_required",
+                       "record_field", "status_field", "available_status", "unavailable_status"],
           "properties": {
-            "enabled": { "const": true },
-            "strategy": { "const": "row_version_if_match" },
-            "token_field": { "const": "_sc_record_version" },
-            "request_param": { "const": "if_match" },
-            "request_required": { "const": true },
-            "scope": { "const": "same_as_record_read" },
-            "write_intent": { "const": "api.data" },
-            "write_operation": { "const": "write" },
-            "atomic_compare_and_write": { "const": true },
-            "receipt": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["version_field", "version_required", "fields_param", "fields_required",
-                           "record_field", "status_field", "available_status", "unavailable_status"],
-              "properties": {
-                "version_field": { "const": "record_version" },
-                "version_required": { "const": true },
-                "fields_param": { "const": "return_fields" },
-                "fields_required": { "const": true },
-                "record_field": { "const": "record" },
-                "status_field": { "const": "record_status" },
-                "available_status": { "const": "available" },
-                "unavailable_status": { "const": "unavailable" }
-              }
-            },
-            "conflict_reason_code": { "const": "RECORD_VERSION_CONFLICT" },
-            "conflict_message": { "type": "string", "minLength": 1 },
-            "reload_action": { "const": "reload_record" }
+            "version_field": { "const": "record_version" },
+            "version_required": { "const": true },
+            "fields_param": { "const": "return_fields" },
+            "fields_required": { "const": true },
+            "record_field": { "const": "record" },
+            "status_field": { "const": "record_status" },
+            "available_status": { "const": "available" },
+            "unavailable_status": { "const": "unavailable" }
           }
-        }
+        },
+        "conflict_reason_code": { "const": "RECORD_VERSION_CONFLICT" },
+        "conflict_message": { "type": "string", "minLength": 1 },
+        "reload_action": { "const": "reload_record" }
+      }
+    },
+    "collectionFieldAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "field", "value_type", "read", "action_param", "return_fields", "version_policy"],
+      "properties": {
+        "type": { "const": "field_toggle" },
+        "field": { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" },
+        "value_type": { "const": "boolean" },
+        "read": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["intent", "operation", "fields", "records_field"],
+          "properties": {
+            "intent": { "const": "api.data" },
+            "operation": { "const": "read" },
+            "fields": {
+              "type": "array",
+              "minItems": 3,
+              "items": false,
+              "uniqueItems": true,
+              "prefixItems": [
+                { "const": "id" },
+                { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" },
+                { "const": "_sc_record_version" }
+              ]
+            },
+            "records_field": { "const": "records" }
+          }
+        },
+        "action_param": { "const": "field_action" },
+        "return_fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" }
+        },
+        "version_policy": { "$ref": "#/$defs/recordVersionPolicy" }
       }
     },
     "meta": {

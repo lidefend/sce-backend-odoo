@@ -24,10 +24,7 @@ from odoo.addons.smart_core.core.native_action_search_view import (
 )
 from odoo.addons.smart_core.core.native_view_occurrence import build_native_view_identity
 from odoo.addons.smart_core.core.record_write_version import (
-    RECORD_AVAILABLE,
-    RECORD_UNAVAILABLE,
-    RETURN_FIELDS_PARAM,
-    TOKEN_FIELD,
+    record_version_policy,
     supports_record_version,
 )
 from odoo import _
@@ -2157,30 +2154,7 @@ class PageAssembler:
             return
         if model not in self.env or not supports_record_version(self.env[model]):
             return
-        policy = {
-            "enabled": True,
-            "strategy": "row_version_if_match",
-            "token_field": TOKEN_FIELD,
-            "request_param": "if_match",
-            "request_required": True,
-            "scope": "same_as_record_read",
-            "write_intent": "api.data",
-            "write_operation": "write",
-            "atomic_compare_and_write": True,
-            "receipt": {
-                "version_field": "record_version",
-                "version_required": True,
-                "fields_param": RETURN_FIELDS_PARAM,
-                "fields_required": True,
-                "record_field": "record",
-                "status_field": "record_status",
-                "available_status": RECORD_AVAILABLE,
-                "unavailable_status": RECORD_UNAVAILABLE,
-            },
-            "conflict_reason_code": "RECORD_VERSION_CONFLICT",
-            "conflict_message": "数据已被其他操作更新，请重新加载后再保存。",
-            "reload_action": "reload_record",
-        }
+        policy = record_version_policy()
         data["record_version"] = policy
         head = data.get("head") if isinstance(data.get("head"), dict) else {}
         head["record_version"] = deepcopy(policy)

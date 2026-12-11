@@ -320,6 +320,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(actual_catalog['role_precedence'], tuple(row['role_code'] for row in roles if row['role_code'] not in catalog.get('capability_role_codes', [])))
         expected_landings = {key: row['landing_scene_candidates'] for key, row in policy['role_surface']['roles'].items()}
         self.assertEqual(load_role_surface_contract(self.env)['roles'], expected_landings)
+        self._assert_installed_collection_favorite_contract()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
@@ -328,6 +329,45 @@ class TestScenarioDirectInitialization(TransactionCase):
             'initialization_target_contracts': initialization_target_contract_count,
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
+
+    def _assert_installed_collection_favorite_contract(self):
+        menu = self.env.ref('smart_construction_core.menu_sc_project_project')
+        action = menu.action
+        view_id = next(view_id for view_id, mode in action.views if mode == 'tree')
+        native_view = self.env['ir.ui.view'].browse(view_id)
+        favorite = native_view._get_combined_arch().xpath(
+            './field[@widget="boolean_favorite"]'
+        )
+        self.assertEqual(len(favorite), 1)
+        field = favorite[0].get('name')
+        native_field = self.env[action.res_model].fields_get([field])[field]
+        self.assertFalse(native_field['readonly'])
+        result = UiContractV2Handler(
+            self.env, su_env=self.env['ir.model'].sudo().env,
+        ).handle({
+            'op': 'action_open',
+            'model': action.res_model,
+            'action_id': action.id,
+            'menu_id': menu.id,
+            'scene_key': 'entry.smart_construction_core.menu_sc_project_project',
+            'view_type': 'tree',
+            'client_type': 'web_pc',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            'delivery_profile': 'full',
+            'context': {'company_id': self.env.company.id},
+        })
+        if hasattr(result, 'to_legacy_dict'):
+            result = result.to_legacy_dict()
+        self.assertTrue(result.get('ok', True), result.get('error'))
+        actions = result['data']['actionContract']['surfacePolicies']['collection_field_actions']
+        self.assertEqual(set(actions), {field})
+        declared = actions[field]
+        self.assertEqual(declared['value_type'], native_field['type'])
+        self.assertEqual(declared['read']['fields'], ['id', field, '_sc_record_version'])
+        self.assertEqual(declared['return_fields'], [field])
+        self.assertEqual(declared['version_policy']['request_param'], 'if_match')
+        self.assertEqual(declared['version_policy']['receipt']['version_field'], 'record_version')
 
     def test_existing_identity_declarations_sync_from_xml_facts(self):
         from ..services.product_default_roles import load_product_default_roles
