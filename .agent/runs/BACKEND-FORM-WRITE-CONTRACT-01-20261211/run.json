@@ -21,7 +21,10 @@
     "docs/architecture/unified_page_contract_v2/examples/form_project.json",
     "docs/architecture/unified_page_contract_v2/examples/list_project.json",
     "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
-    "docs/architecture/unified_page_contract_v2/examples/tree_project.json"
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "config/ci/owned_logic_validation_baseline_v1.json",
+    "scripts/ci/owned_logic_validation_plan.py",
+    "scripts/ci/test_owned_logic_validation_plan.py"
   ],
   "environment": {
     "kind": "offline",
@@ -36,7 +39,7 @@
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "Check the exact GitHub PR HEAD against current origin/main before protected merge. PR pending."
+      "reason": "Validate exact GitHub PR #1212 HEAD against current main. Product backend impact owns the sole ORM selector, while owned logic validates the offline baseline."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -50,10 +53,6 @@
       "require_for_shared_contract_targets": true,
       "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
     }
-  },
-  "validation_baseline": {
-    "id": "OWNED-LOGIC-CONTRACT-V1",
-    "path": "config/ci/owned_logic_validation_baseline_v1.json"
   },
   "checks": {
     "api_data": {
@@ -113,6 +112,20 @@
         "scripts/verify/contract_schema_declaration_sync.py",
         "scripts/verify/test_contract_schema_declaration_sync.py"
       ]
+    },
+    "owned_logic_plan": {
+      "target": "verify.owned_logic_validation.unit",
+      "kind": "offline",
+      "inputs": [
+        "config/ci/owned_logic_validation_baseline_v1.json",
+        "scripts/ci/owned_logic_validation_plan.py",
+        "scripts/ci/test_owned_logic_validation_plan.py",
+        "scripts/ops/owned_logic_validation.py",
+        "scripts/ci/test_owned_logic_validation.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "config/ci/owned_logic_responsibility_v1.json"
+      ]
     }
   },
   "blockers": [],
@@ -121,5 +134,9 @@
   "branch": "fix/backend-form-write-contract-20261211",
   "status": "verification_pending",
   "goal": ".agent/goals/BACKEND-FORM-WRITE-CONTRACT-01-20261211.yaml",
-  "record": "docs/ops/iterations/backend_form_write_contract_01_20261211.md"
+  "record": "docs/ops/iterations/backend_form_write_contract_01_20261211.md",
+  "validation_inclusions": [
+    "verify.backend.contract_lifecycle.authority",
+    "verify.owned_logic_validation.unit"
+  ]
 }

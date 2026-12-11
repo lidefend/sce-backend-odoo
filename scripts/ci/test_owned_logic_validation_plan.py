@@ -3,6 +3,8 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
+from scripts.ops.owned_logic_validation import baseline_targets
+
 from scripts.ci import owned_logic_validation_plan as planner
 
 
@@ -12,8 +14,9 @@ BASE = "b" * 40
 
 class OwnedLogicValidationPlanTests(unittest.TestCase):
     def test_plan_binds_exact_head_and_semantic_targets(self) -> None:
-        completed = mock.Mock(stdout=HEAD + "\n")
-        with mock.patch.object(planner.subprocess, "run", return_value=completed):
+        head = mock.Mock(stdout=HEAD + "\n")
+        diff = mock.Mock(stdout="docs/example.md\0")
+        with mock.patch.object(planner.subprocess, "run", side_effect=[head, diff]):
             plan = planner.build_plan(
                 base=BASE,
                 head=HEAD,
@@ -21,8 +24,40 @@ class OwnedLogicValidationPlanTests(unittest.TestCase):
             )
         self.assertEqual(plan["baseline_id"], "OWNED-LOGIC-CONTRACT-V1")
         self.assertEqual(plan["channel"], "backend")
-        self.assertTrue(plan["targets"])
+        self.assertEqual(plan["targets"], baseline_targets("backend"))
+        self.assertNotIn("product_fact_closure", plan)
         self.assertRegex(plan["plan_sha256"], r"^[0-9a-f]{64}$")
+
+    def test_product_diff_keeps_only_offline_owned_logic_and_binds_fact_proof(self) -> None:
+        head = mock.Mock(stdout=HEAD + "\n")
+        diff = mock.Mock(stdout="addons/smart_core/handlers/api_data.py\0")
+        with mock.patch.object(planner.subprocess, "run", side_effect=[head, diff]):
+            plan = planner.build_plan(base=BASE, head=HEAD, channel="backend")
+
+        self.assertEqual(set(baseline_targets("backend")) - set(plan["targets"]), {
+            "verify.p0_contract_producer.p0a.descriptor_conformance",
+            "verify.ui_contract.v2.revalidation.orm",
+        })
+        closure = plan["product_fact_closure"]
+        self.assertEqual(closure["target"], "verify.product.fact_closure.orm")
+        self.assertEqual(closure["selectors"], [
+            "*/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+        ])
+        self.assertEqual(closure["evidence_obligations"], [
+            "database_installation", "installed_facts_to_generated_contract",
+        ])
+
+    def test_product_diff_rejects_orm_target_misclassified_as_offline(self) -> None:
+        baseline = planner.load_baseline()
+        baseline["target_contracts"]["verify.ui_contract.v2.revalidation.orm"]["kind"] = "contract"
+        head = mock.Mock(stdout=HEAD + "\n")
+        diff = mock.Mock(stdout="addons/smart_core/handlers/api_data.py\0")
+        with (
+            mock.patch.object(planner, "load_baseline", return_value=baseline),
+            mock.patch.object(planner.subprocess, "run", side_effect=[head, diff]),
+            self.assertRaisesRegex(ValueError, "invalid owned-logic target selection"),
+        ):
+            planner.build_plan(base=BASE, head=HEAD, channel="backend")
 
     def test_head_drift_is_rejected(self) -> None:
         completed = mock.Mock(stdout="c" * 40 + "\n")

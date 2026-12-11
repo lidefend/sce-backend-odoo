@@ -27,7 +27,10 @@
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
         "docs/engineering_convergence/complexity_budget_report.md",
         "docs/engineering_convergence/split_plan_queue.md",
-        "addons/smart_core/tests/test_api_data_mutation_failure_atomicity_orm.py"
+        "addons/smart_core/tests/test_api_data_mutation_failure_atomicity_orm.py",
+        "config/ci/owned_logic_validation_baseline_v1.json",
+        "scripts/ci/owned_logic_validation_plan.py",
+        "scripts/ci/test_owned_logic_validation_plan.py"
       ],
       "product_behavior": "Existing record form saves and native favorite field edits."
     },
