@@ -1,4 +1,5 @@
 import { inspectRecordWritePolicy, isRecordRowVersion } from '../../../../../packages/schema/src/recordWriteWire';
+import { memberWriteCommands } from './many2manyMembers';
 import { asDict } from './primaryRecordSource';
 import { equalRecordValue, type RelationWriteCommands } from './relationPersistence';
 
@@ -63,6 +64,7 @@ export type MobilePersistenceBaseline = ReturnType<typeof captureRecordPersisten
 export function buildMobilePersistence(
   baseline: MobilePersistenceBaseline, operation: Operation, model: string, id: number,
   draft: Dict, fields: ReadonlyMap<string, string>, relationCommands: RelationWriteCommands,
+  memberFields: ReadonlySet<string> = new Set(),
 ) {
   if (operation !== baseline.operation || model !== baseline.model || id !== baseline.id) {
     throw new Error('保存动作与当前记录不一致，请重新加载。');
@@ -74,6 +76,11 @@ export function buildMobilePersistence(
     if (!type || name === 'id' || name.startsWith('_') || draft[name] === undefined) continue;
     const value = draft[name];
     if (operation === 'write' && equalRecordValue(value, baseline.row[name])) continue;
+    if (type === 'many2many' && memberFields.has(name)) {
+      const commands = memberWriteCommands(baseline.row[name], value, operation === 'create');
+      if (commands.length) vals[name] = commands;
+      continue;
+    }
     if (type === 'one2many' || type === 'many2many') {
       if (!equalRecordValue(value, baseline.row[name])) throw new Error('父记录的明细值有独立变更，请核对明细后再保存。');
       continue;

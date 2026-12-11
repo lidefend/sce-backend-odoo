@@ -6,17 +6,6 @@ type Transport = (payload: Dict) => Promise<Dict>;
 export type RelationChildProjection = { field: string; model: string; fields: string[]; fieldContext: unknown };
 export type RelationChildParent = { model: string; res_id?: number; view_id?: number; values: Dict };
 
-export function createRelationChildRequestOwner() {
-  let generation = 0;
-  return {
-    invalidate: () => { generation += 1; },
-    begin(ownsEditor: () => boolean) {
-      const ticket = ++generation;
-      return () => ticket === generation && ownsEditor();
-    },
-  };
-}
-
 export function relationChildFieldNames(subview: unknown, inverse: string) {
   const view = asDict(subview);
   const tree = asDict(view.tree);

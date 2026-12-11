@@ -131,9 +131,14 @@ def main() -> int:
                   "childRequestOwner.invalidate()", "initializeRelationChild(send, projection, parent, scope, ownsRequest)",
                   "changeRelationChild(send, projection, parent, scope, { id, values, changed: editor.changed }, ownsRequest)",
                   "if (!result || !ownsRequest())", "if (phase !== 'ready') return;",
-                  "if (relationEditor.value.visible) return;"):
+                  "if (relationEditor.value.visible || memberEditor.value) return;"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must bind child initialization and onchange to its draft token: {token}")
+    for token in ('v-if="canEditMembers(field)"', "hasMemberCandidateAuthority(field)",
+                  "memberCandidateParams(field, baseline.scope", "readMemberCandidatePage(response.data",
+                  "normalizeMemberOnchange(asDict(dataPatch.mainData))", "new Set(editableMemberFields.value.keys())"):
+        if token not in mobile_source:
+            _fail(errors, f"mobile terminal renderer must wire native membership selection to its contract: {token}")
     # The mobile primary source's inline and pagination behavior is covered by
     # verify.frontend.mobile_primary_record_source.unit. Guard its page wiring here.
     for token in (
@@ -212,7 +217,7 @@ def main() -> int:
     if not 0 <= save_dispatch < api_data_refresh:
         _fail(errors, "mobile must route the formal record.save action before generic api.data refresh")
     for token in ("semantics: asDict(row.actionSemantics)", "recordPersistenceReadParams(plan.params, runtimePolicy)",
-                  "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands)",
+                  "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields)",
                   "const relationCommands = buildRelationWriteCommands(",
                   "retireWrittenRelationDrafts(bindings, relationFields)",
                   "await refreshWrittenRelations(relationCommands",
@@ -227,7 +232,7 @@ def main() -> int:
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must fallback onchange modifiers_patch token: {token}")
     for token in ("resolveOnchangePagePatch(response)", "!await applyOnchangeDataPatch(response, baseline, runtime, ownsDraft)",
-                  "if (!ownsDraft()) return false;\n  applyUnifiedPagePatchV2(patch, native)",
+                  "if (!ownsDraft()) return false;\n  applyUnifiedPagePatchV2(projectedPatch, native)",
                   "prepareNativeRelations(values, baseline, 'onchange', runtime, ownsDraft)"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must fallback onchange line_patches token: {token}")

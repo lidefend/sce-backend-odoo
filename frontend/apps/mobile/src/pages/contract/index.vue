@@ -64,6 +64,42 @@
       <view v-if="dataError" class="empty empty--error">{{ dataError }}</view>
     </view>
 
+    <view v-else-if="memberEditor" class="relation-editor">
+      <view class="relation-editor__head">
+        <text class="relation-editor__title">{{ memberEditor.label }}</text>
+        <button class="relation-editor__close" @click="closeMemberEditor">关闭</button>
+      </view>
+      <view class="relation-editor__body">
+        <text>已选成员（{{ memberEditor.selected.size }}）</text>
+        <view v-for="id in Array.from(memberEditor.selected)" :key="id" class="relation-block__row">
+          <text class="relation-block__summary">{{ memberEditor.labels.get(id) || `#${id}` }}</text>
+          <button class="relation-block__remove" @click="toggleMember(id)">移除</button>
+        </view>
+        <view v-if="memberEditor.canSearch" class="field-row__remote">
+          <input class="field-row__search" type="text" confirm-type="search" placeholder="搜索候选"
+            :value="memberEditor.searchInput" @input="updateMemberSearch" @confirm="searchMemberCandidates" />
+          <button class="field-row__load" @click="searchMemberCandidates">搜索</button>
+        </view>
+        <view v-for="option in memberEditor.options" :key="option.id" class="relation-block__row">
+          <text class="relation-block__summary">{{ option.label }}</text>
+          <button class="relation-block__edit" :disabled="memberEditor.selected.has(option.id)"
+            @click="toggleMember(option.id)">{{ memberEditor.selected.has(option.id) ? '已选' : '选择' }}</button>
+        </view>
+        <text v-if="memberEditor.loading">正在加载候选…</text>
+        <view v-else-if="memberEditor.error">
+          <text class="relation-block__error">{{ memberEditor.error }}</text>
+          <button class="relation-block__more" @click="loadMemberCandidates(true)">重试</button>
+        </view>
+        <button v-else-if="memberEditor.next !== null" class="relation-block__more" @click="loadMemberCandidates(true)">加载更多</button>
+        <text v-else-if="memberEditor.searchInput !== memberEditor.search">点击搜索更新候选</text>
+      <text v-else-if="!memberEditor.options.length">没有可选成员</text>
+      </view>
+      <view class="relation-editor__actions">
+        <button class="relation-editor__cancel" @click="closeMemberEditor">取消</button>
+        <button class="relation-editor__save" @click="confirmMembers">应用选择</button>
+      </view>
+    </view>
+
     <view v-else-if="recordRows.length || relationBlocks.length" class="section">
       <view class="section__head">
         <view class="section__title">业务记录</view>
@@ -75,8 +111,11 @@
             <text class="field-row__label">{{ field.label }}</text>
             <text class="field-row__code">{{ field.fieldCode }}</text>
           </view>
+          <button v-if="canEditMembers(field)" class="field-row__load" @click="openMemberEditor(field)">
+            选择成员（{{ memberCount(records[0][field.fieldCode]) }}）
+          </button>
           <switch
-            v-if="isBooleanField(field)"
+            v-else-if="isBooleanField(field)"
             :checked="Boolean(records[0][field.fieldCode])"
             :disabled="field.disabled"
             @change="handleBooleanChange(field, $event)"
@@ -92,6 +131,7 @@
           >
             <view class="field-row__picker">{{ formatFieldValue(field, records[0][field.fieldCode]) || '请选择' }}</view>
           </picker>
+          <view v-else-if="field.fieldType === 'many2many'" class="field-row__value">{{ formatFieldValue(field, records[0][field.fieldCode]) }}</view>
           <button
             v-else-if="isRemoteSelectionField(field)"
             class="field-row__load"
@@ -298,7 +338,7 @@
           :key="action.actionId"
           class="action"
           :class="{ 'action--disabled': action.disabled }"
-          :disabled="action.disabled || dataLoading || Boolean(runningActionId)"
+          :disabled="action.disabled || dataLoading || Boolean(runningActionId) || Boolean(memberEditor)"
           @click="selectAction(action)"
         >
           {{ runningActionId === action.actionId ? '处理中...' : (action.label || action.actionId) }}
@@ -315,7 +355,7 @@ import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './pri
 import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor, type NativeCommand } from './commandAuthority';
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from './followupDataSource';
 import {
-  applyRelationRowReceipts, isRelationValueField, projectedRelationValues, readUnifiedPagePatch, relationRowIdentity,
+  applyRelationRowReceipts, createRelationRequestOwner, isRelationValueField, projectedRelationValues, readUnifiedPagePatch, relationRowIdentity,
   relationRowsAt, resolveOnchangePagePatch, resolveRelationEditPolicy, uniqueRelationRow,
   type RelationRowIdentity, type RelationRowProjection,
 } from './relationRowPatch';
@@ -329,7 +369,11 @@ import {
 } from './relationPersistence';
 import { stageNativeRelation } from './relationNativeCommands';
 import {
-  changeRelationChild, childModifierAllows, createRelationChildRequestOwner, initializeRelationChild,
+  applyMemberValue, hasMemberCandidateAuthority, memberCandidateParams, memberOption, memberWriteCommands,
+  readMemberCandidatePage, toggleMemberSelection, type MemberOption,
+} from './many2manyMembers';
+import {
+  changeRelationChild, childModifierAllows, initializeRelationChild,
   mergeChildModifiers, relationChildFieldNames, type RelationChildParent, type RelationChildProjection,
 } from './relationChildInteraction';
 
@@ -353,6 +397,10 @@ interface ContractWidget {
   relationEntry: Dict;
   relationInverse: string;
   relationContext: unknown;
+  nativeWidget: string;
+  descriptorDomain: unknown;
+  domainExpression: unknown;
+  runtimeDomain: unknown;
   optionDomain: unknown;
   optionDomainRaw: string;
   optionContextRaw: string;
@@ -428,6 +476,21 @@ interface RelationEditorState {
   error: string;
 }
 
+interface MemberEditorState {
+  label: string;
+  canSearch: boolean;
+  selected: Set<number>;
+  labels: Map<number, string>;
+  options: MemberOption[];
+  searchInput: string;
+  search: string;
+  next: number | null;
+  loading: boolean;
+  error: string;
+  field: ContractWidget;
+  ownsDraft: () => boolean;
+}
+
 interface SelectOption {
   value: unknown;
   label: string;
@@ -469,7 +532,9 @@ const many2OneLoadingKey = ref('');
 const optionSearchText = ref<Record<string, string>>({});
 const warningMessages = ref<string[]>([]);
 const relationEditor = ref<RelationEditorState>(emptyRelationEditor());
-const childRequestOwner = createRelationChildRequestOwner();
+const memberEditor = shallowRef<MemberEditorState | null>(null);
+const memberRequestOwner = createRelationRequestOwner();
+const childRequestOwner = createRelationRequestOwner();
 let relationEditorSequence = 0;
 let childActionTimer: ReturnType<typeof setTimeout> | null = null;
 let fieldActionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -525,6 +590,17 @@ const relationBlocks = computed<RelationBlock[]>(() => collectRelationBlocks(wid
 const relationEditorFields = computed(() => relationEditor.value.initialized
   ? (relationEditor.value.block?.editFields ?? []).filter(field => childModifierAllows(relationEditor.value.modifiers, field, 'invisible'))
   : []);
+const editableMemberFields = computed(() => {
+  if (isListSurface.value || !isPageReadable.value || !['edit', 'admin'].includes(asText(globalStatus.value.pageAuth))) return new Map<string, ContractWidget>();
+  const baseline = persistenceBaseline.value;
+  if (!baseline || !commandActions.value.some(action => action.visible && !action.disabled
+    && persistenceOperation(action, modelName.value) === baseline.operation)) return new Map<string, ContractWidget>();
+  const fields = widgets.value.filter(field => isMemberWidget(field) && isBusinessDisplayField(field)
+    && !field.readonly && !field.disabled && baseline.fields.includes(field.fieldCode)
+    && relationRowIds(baseline.row[field.fieldCode]) && hasMemberCandidateAuthority(field));
+  return new Map(fields.filter(field => fields.filter(item => item.fieldCode === field.fieldCode).length === 1)
+    .map(field => [field.fieldCode, field]));
+});
 const recordCountLabel = computed(() => {
   if (recordTotal.value !== null) return `${recordTotal.value} 条`;
   return `${records.value.length} 条`;
@@ -689,6 +765,8 @@ async function loadContract(loadRelationPages = true) {
   invalidateCommand();
   clearScheduledFieldAction();
   clearRelationEditor();
+  memberRequestOwner.invalidate();
+  memberEditor.value = null;
   originalRelationRows.value = {};
   relationMembership.value = new Map();
   pendingFieldActions.clear();
@@ -796,6 +874,9 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
     let defaultRelations: NativeRelationStage | null = null;
     if (plan.op !== 'list' && result.rows.length === 1) {
       let baseline = captureRecordPersistence(plan.params, runtimePolicy, result.rows[0]);
+      if (plan.op === 'default_get') {
+        baseline = { ...baseline, row: normalizeDefaultMembers(baseline.row, baseline.fields, asTextList(asDict(response.meta).fields)) };
+      }
       if (plan.op === 'default_get' && hasNativeRelationValues(baseline.row)) {
         defaultRelations = await prepareNativeRelations(baseline.row, baseline, 'default', { endpoint, token }, isCurrent);
         if (!defaultRelations || !isCurrent()) return;
@@ -1053,6 +1134,10 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           relationEntry: asDict(descriptor.relationEntry || config.relationEntry),
           relationInverse: asText(descriptor.relationField || descriptor.relation_field || config.relationField),
           relationContext: descriptor.context ?? asDict(row.fieldInfo).context ?? config.context,
+          nativeWidget: asText(config.nativeWidget || descriptor.widgetType),
+          descriptorDomain: descriptor.domain,
+          domainExpression: descriptor.domainExpression,
+          runtimeDomain: widgetState.domain ?? widgetState.domain_raw ?? widgetState.domainRaw,
           optionDomain: widgetState.domain || widgetState.domain_raw || config.domain || config.domain_raw || widget.domain || widget.domain_raw,
           optionDomainRaw: asText(widgetState.domain_raw || widgetState.domainRaw || config.domain_raw || config.domainRaw || widget.domain_raw || widget.domainRaw),
           optionContextRaw: asText(widgetState.context_raw || widgetState.contextRaw || config.context_raw || config.contextRaw || widget.context_raw || widget.contextRaw),
@@ -1132,6 +1217,11 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
   const containerPatchRows = asList(statusPatch.containerStatus).map((item) => asDict(item));
   const selectorPatchRows = asList(statusPatch.selectorStatus).map((item) => asDict(item));
   const widgetPatchRows = asList(statusPatch.widgetStatus).map((item) => asDict(item));
+  const memberStatusRows = widgets.value.filter(isMemberWidget).flatMap(field => {
+    if (field.widgetId === `field.${field.fieldCode}`) return [];
+    const patch = widgetPatchRows.find(row => row.widgetId === `field.${field.fieldCode}`);
+    return patch ? [{ ...patch, widgetId: field.widgetId }] : [];
+  });
   const buttonPatchRows = asList(statusPatch.buttonStatus).map((item) => asDict(item));
   const hasDataContractPatch = Boolean(
     native?.fields.size || Object.keys(mainData).length
@@ -1187,7 +1277,7 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
       : asDict(currentStatus.globalStatus),
     containerStatus: mergeStatusRows(asList(currentStatus.containerStatus), containerPatchRows, 'containerId'),
     selectorStatus: mergeStatusRows(asList(currentStatus.selectorStatus), selectorPatchRows, 'selector'),
-    widgetStatus: mergeStatusRows(asList(currentStatus.widgetStatus), widgetPatchRows, 'widgetId'),
+    widgetStatus: mergeStatusRows(asList(currentStatus.widgetStatus), [...memberStatusRows, ...widgetPatchRows], 'widgetId'),
     buttonStatus: mergeStatusRows(asList(currentStatus.buttonStatus), buttonPatchRows, 'btnId'),
   };
   const nextRuntime = hasRuntimePatch ? { ...currentRuntime, ...runtimePatch } : currentRuntime;
@@ -1336,7 +1426,8 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
   const pagination = asDict(currentDataContract.pagination);
   const dataMeta = asDict(currentDataContract.dataMeta);
   return sourceWidgets
-    .filter((widget) => widget.visible && widget.fieldCode && isRelationWidget(widget))
+    .filter((widget) => widget.visible && widget.fieldCode && isRelationWidget(widget)
+      && (!isMemberWidget(widget) || !relationRowIds(records.value[0]?.[widget.fieldCode])))
     .map((widget) => {
       const dataKey = asText(widget.dataKey, widget.fieldCode);
       const rows = relationRowsAt(relationRows[dataKey]);
@@ -1706,6 +1797,197 @@ function contractTraceContext(sourceContract: Dict | null): Dict {
   return out;
 }
 
+function isMemberWidget(field: ContractWidget) {
+  return field.fieldType === 'many2many' && field.nativeWidget === 'many2many_tags';
+}
+
+function memberCount(value: unknown) {
+  return relationRowIds(value)?.length ?? 0;
+}
+
+function canEditMembers(field: ContractWidget) {
+  return editableMemberFields.value.get(field.fieldCode) === field
+    && Boolean(relationRowIds(records.value[0]?.[field.fieldCode]));
+}
+
+function normalizeDefaultMembers(row: Dict, fields: readonly string[], readableFields: readonly string[]) {
+  const result = { ...row };
+  for (const field of widgets.value.filter(isMemberWidget)) {
+    const name = field.fieldCode;
+    if (!fields.includes(name)) continue;
+    if (!Object.prototype.hasOwnProperty.call(row, name)) {
+      if (readableFields.includes(name)) result[name] = [];
+      continue;
+    }
+    try {
+      result[name] = applyMemberValue(row[name], []);
+    } catch {
+      // Preserve a default that is outside the association-only editor protocol.
+      // A missing numeric membership baseline keeps this field out of the editor.
+    }
+  }
+  return result;
+}
+
+function normalizeMemberOnchange(values: Dict): Dict {
+  const normalized = { ...values };
+  for (const name of new Set(widgets.value.filter(isMemberWidget).map(field => field.fieldCode))) {
+    if (!Object.prototype.hasOwnProperty.call(values, name)) continue;
+    const previous = relationRowIds(records.value[0]?.[name]);
+    if (!previous) throw new Error('成员联动缺少完整的记录身份，已保留草稿。');
+    normalized[name] = applyMemberValue(values[name], previous);
+  }
+  return normalized;
+}
+
+function hasMemberDraftChanges() {
+  const baseline = persistenceBaseline.value;
+  const current = records.value[0];
+  return Boolean(baseline && current && widgets.value.some(field => isMemberWidget(field)
+    && !equalRecordValue(baseline.row[field.fieldCode], current[field.fieldCode])));
+}
+
+function memberDependency(record: Dict, name: string): unknown {
+  if (name === 'id') return currentRecordId() || false;
+  const value = record[name];
+  const dependency = widgets.value.find(widget => widget.fieldCode === name);
+  if (dependency?.fieldType === 'many2one' && Array.isArray(value)) return value[0];
+  if (dependency && ['one2many', 'many2many'].includes(dependency.fieldType)) {
+    if (dependency.fieldType === 'one2many' && relationBlocks.value.some(block => block.fieldCode === name && isRelationDraftDirty(block.dataKey))) {
+      // The declared domain may depend on a child draft whose persisted membership has changed.
+      return undefined;
+    }
+    return relationRowIds(value) ?? undefined;
+  }
+  return value;
+}
+
+function openMemberEditor(field: ContractWidget) {
+  const baseline = persistenceBaseline.value;
+  const draft = records.value[0];
+  const runtime = resolveRuntimeEndpoint();
+  const selected = relationRowIds(draft?.[field.fieldCode]);
+  if (!pageActive || !runtime || !baseline || !selected || !canEditMembers(field) || memberEditor.value
+    || relationEditor.value.visible || runningActionId.value || relationLoadingKey.value
+    || runtime.endpoint !== baseline.endpoint || runtime.token !== baseline.credential) return;
+  const generation = contractGeneration;
+  const ownsDraft = () => {
+    const current = resolveRuntimeEndpoint();
+    return pageActive && contractGeneration === generation && persistenceBaseline.value === baseline && records.value[0] === draft
+      && current?.endpoint === runtime.endpoint && current.token === runtime.token && canEditMembers(field);
+  };
+  try {
+    memberCandidateParams(field, baseline.scope, name => memberDependency(draft, name), '', 0);
+  } catch (error) {
+    pushWarningMessages([normalizeError(error, '无法读取成员候选。')]);
+    return;
+  }
+  clearScheduledFieldAction();
+  ++onchangeGeneration;
+  const labels = projectedMemberLabels(field);
+  memberEditor.value = {
+    field, ownsDraft, label: field.label, canSearch: Number.isSafeInteger(field.relationEntry.options_search_limit)
+      && Number(field.relationEntry.options_search_limit) > 0,
+    selected: new Set(selected), labels, options: [], searchInput: '', search: '', next: 0, loading: false, error: '',
+  };
+  void loadMemberCandidates(true);
+}
+
+function projectedMemberLabels(field: ContractWidget) {
+  const labels = new Map<number, string>();
+  if (!hasMemberCandidateAuthority(field)) return labels;
+  const dataKey = field.dataKey || field.fieldCode;
+  const displayField = asText(field.relationEntry.display_field);
+  const options = relationRowsAt(currentRelationRows()[dataKey])
+    .map(row => memberOption(row, displayField)).filter(option => option !== null);
+  mergeMemberLabels(labels, options);
+  return labels;
+}
+
+function mergeMemberLabels(labels: Map<number, string>, options: MemberOption[]) {
+  for (const option of options) labels.set(option.id, option.label);
+}
+
+async function loadMemberCandidates(append: boolean) {
+  const editor = memberEditor.value;
+  const runtime = resolveRuntimeEndpoint();
+  const baseline = persistenceBaseline.value;
+  if (!editor?.ownsDraft() || !runtime || !baseline || (append && (editor.loading || editor.next === null))) return;
+  const offset = append ? (editor.next ?? 0) : 0;
+  const ownsRead = memberRequestOwner.begin(editor.ownsDraft);
+  memberEditor.value = { ...editor, loading: true, error: '',
+    ...(!append ? { options: [], next: 0, search: editor.searchInput.trim(),
+      labels: new Map([...editor.labels].filter(([id]) => editor.selected.has(id))) } : {}) };
+  const { field, search } = memberEditor.value;
+  const draft = records.value[0]!;
+  const displayField = asText(field.relationEntry.display_field);
+  const trace = contractTraceParams(contract.value);
+  try {
+    const params = memberCandidateParams(field, baseline.scope, name => memberDependency(draft, name), search, offset);
+    const response = await requestIntent(runtime.endpoint, runtime.token, { intent: 'api.data', params: { ...params, ...trace } });
+    if (!ownsRead() || !memberEditor.value) return;
+    const page = readMemberCandidatePage(response.data, displayField, offset, params.limit);
+    const live = memberEditor.value;
+    const labels = new Map(live.labels);
+    mergeMemberLabels(labels, page.options);
+    const previousIds = new Set(live.options.map(option => option.id));
+    memberEditor.value = {
+      ...live, labels, options: [...live.options, ...page.options.filter(option => !previousIds.has(option.id))],
+      next: page.next, loading: false,
+    };
+    if (offset !== 0 || search) return;
+    const missingIds = [...live.selected].filter(id => !labels.has(id)).slice(0, params.limit);
+    if (!missingIds.length) return;
+    const existing = await requestIntent(runtime.endpoint, runtime.token, { intent: 'api.data',
+      params: { ...baseline.scope, context: params.context, ...trace, op: 'read', model: params.model, fields: params.fields, ids: missingIds } });
+    if (!ownsRead() || !memberEditor.value) return;
+    const allowed = new Set(missingIds);
+    const currentLabels = new Map(memberEditor.value.labels);
+    mergeMemberLabels(currentLabels, asList(asDict(existing.data).records).map(row => memberOption(row, displayField))
+      .filter((option): option is MemberOption => Boolean(option && allowed.has(option.id))));
+    memberEditor.value = { ...memberEditor.value, labels: currentLabels };
+  } catch (err) {
+    if (ownsRead() && memberEditor.value?.loading) {
+      memberEditor.value = { ...memberEditor.value, loading: false, error: normalizeError(err, '无法读取成员候选。') };
+    }
+  }
+}
+
+function updateMemberSearch(event: unknown) {
+  if (!memberEditor.value) return;
+  const editor = memberEditor.value;
+  const searchInput = asText(asDict(asDict(event).detail).value);
+  if (searchInput === editor.searchInput) return;
+  memberRequestOwner.invalidate();
+  memberEditor.value = { ...editor, searchInput, options: [], error: '', next: null, loading: false,
+    labels: new Map([...editor.labels].filter(([id]) => editor.selected.has(id))) };
+}
+
+function searchMemberCandidates() {
+  if (memberEditor.value?.canSearch) void loadMemberCandidates(false);
+}
+
+function toggleMember(id: number) {
+  const editor = memberEditor.value;
+  if (!editor?.ownsDraft()) return;
+  memberEditor.value = { ...editor, selected: toggleMemberSelection(editor.selected, editor.options, id) };
+}
+
+function closeMemberEditor() {
+  memberRequestOwner.invalidate();
+  memberEditor.value = null;
+  queuePendingFieldActions(0);
+}
+
+function confirmMembers() {
+  const editor = memberEditor.value;
+  if (!editor?.ownsDraft()) return;
+  const selection = [...editor.selected];
+  const unchanged = memberWriteCommands(records.value[0]?.[editor.field.fieldCode], selection, false).length === 0;
+  closeMemberEditor();
+  if (!unchanged) setEditableFieldValue(editor.field, selection);
+}
+
 function isEditableField(field: ContractWidget): boolean {
   if (isListSurface.value || isPageReadonly.value || field.readonly || field.disabled || !field.fieldCode) return false;
   const type = field.widgetType.toLowerCase();
@@ -2024,7 +2306,7 @@ function scheduleFieldAction(field: ContractWidget, triggerType: string) {
 
 function queuePendingFieldActions(delay: number) {
   clearScheduledFieldAction();
-  if (!pageActive || relationEditor.value.visible || !pendingFieldActions.size) return;
+  if (!pageActive || relationEditor.value.visible || memberEditor.value || !pendingFieldActions.size) return;
   const pageGeneration = contractGeneration;
   fieldActionTimer = setTimeout(async () => {
     fieldActionTimer = null;
@@ -2049,7 +2331,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
   const key = fieldActionKey(field, triggerType);
   const task = { field, triggerType };
   pendingFieldActions.set(key, task);
-  if (relationEditor.value.visible) return;
+  if (relationEditor.value.visible || memberEditor.value) return;
   const currentRecord = records.value[0];
   const relationDraft = dataContract.value.relationRows;
   const recordId = currentRecordId();
@@ -2058,7 +2340,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
   const ticket = ++onchangeGeneration;
   const ownsDraft = () => {
     const current = resolveRuntimeEndpoint();
-    return pageActive && !relationEditor.value.visible && generation === contractGeneration && ticket === onchangeGeneration
+    return pageActive && !relationEditor.value.visible && !memberEditor.value && generation === contractGeneration && ticket === onchangeGeneration
       && current?.endpoint === runtime.endpoint && current.token === runtime.token && recordId === currentRecordId()
       && records.value[0] === currentRecord && dataContract.value.relationRows === relationDraft
       && persistenceBaseline.value === baseline;
@@ -2090,7 +2372,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
     if (pendingFieldActions.get(key) === task) pendingFieldActions.delete(key);
     showActionResponseFeedback(response);
     if (normalizeRefreshMode(action.refreshMode) === 'full' || needsFullContractRefresh(actionRefreshTargets(action))) {
-      if (hasRelationDraftChanges()) pushWarningMessages(['请先保存当前明细草稿，再刷新表单。']);
+      if (hasRelationDraftChanges() || hasMemberDraftChanges()) pushWarningMessages(['请先保存当前明细草稿，再刷新表单。']);
       else await loadContract();
     }
   } catch (err) {
@@ -2107,6 +2389,10 @@ function formOnchangeViewId() {
 
 function formOnchangeValues(baseline: MobilePersistenceBaseline | null, record: Dict) {
   const values = { ...record };
+  for (const field of widgets.value.filter(isMemberWidget)) {
+    const ids = relationRowIds(record[field.fieldCode]);
+    if (ids) values[field.fieldCode] = [[6, 0, ids]];
+  }
   if (baseline && hasRelationDraftChanges()) {
     const changes = buildRelationWriteCommands({
       original: originalRelationRows.value, draft: currentRelationRows(), parent: baseline.row,
@@ -2204,7 +2490,9 @@ async function applyOnchangeDataPatch(
   ownsDraft: () => boolean,
 ) {
   const { patch, domainsOnly } = resolveOnchangePagePatch(response);
-  const values = asDict(asDict(patch.dataPatch).mainData);
+  const dataPatch = asDict(patch.dataPatch);
+  const values = normalizeMemberOnchange(asDict(dataPatch.mainData));
+  const projectedPatch = { ...patch, dataPatch: { ...dataPatch, mainData: values } };
   let native: NativeRelationStage | undefined;
   if (hasNativeRelationValues(values)) {
     if (!baseline) throw new Error('当前表单缺少联动明细的读取基线。');
@@ -2213,7 +2501,7 @@ async function applyOnchangeDataPatch(
     native = result;
   }
   if (!ownsDraft()) return false;
-  applyUnifiedPagePatchV2(patch, native);
+  applyUnifiedPagePatchV2(projectedPatch, native);
   applyOnchangeModifiersPatch(asDict(response.data).modifiers_patch, domainsOnly);
   return true;
 }
@@ -2231,10 +2519,14 @@ function applyOnchangeModifiersPatch(raw: unknown, domainsOnly: boolean) {
       }
       if ('domain' in row) {
         status.domain = row.domain;
+        status.domain_raw = undefined;
+        status.domainRaw = undefined;
         domainChangedFields.push(fieldCode);
       }
       if ('domain_raw' in row || 'domainRaw' in row) {
+        if (!('domain' in row)) status.domain = undefined;
         status.domain_raw = row.domain_raw || row.domainRaw;
+        status.domainRaw = undefined;
         domainChangedFields.push(fieldCode);
       }
       return status;
@@ -2300,7 +2592,7 @@ function invalidateCommand() {
 }
 
 async function selectAction(action: ContractAction) {
-  if (!pageActive || loading.value || dataLoading.value || runningActionId.value || action.disabled || !contract.value) return;
+  if (!pageActive || loading.value || dataLoading.value || runningActionId.value || memberEditor.value || action.disabled || !contract.value) return;
   const runtime = resolveRuntimeEndpoint();
   if (!runtime) return;
   const { endpoint, token } = runtime;
@@ -2308,7 +2600,7 @@ async function selectAction(action: ContractAction) {
     await saveMobileRecord(action, endpoint, token);
     return;
   }
-  if (hasRelationDraftChanges() || persistenceRecovery.value) {
+  if (hasRelationDraftChanges() || hasMemberDraftChanges() || persistenceRecovery.value) {
     pushWarningMessages([persistenceRecovery.value || '请先保存当前明细草稿，再执行其他动作。']);
     return;
   }
@@ -2415,7 +2707,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     if (!snapshot || !baseline || !draft || baseline.endpoint !== endpoint || baseline.credential !== token) {
       throw new Error('请在当前登录和业务范围内重新加载记录后保存。');
     }
-    if (pendingFieldActions.size || fieldActionTimer || relationEditor.value.visible || relationLoadingKey.value) {
+    if (pendingFieldActions.size || fieldActionTimer || relationEditor.value.visible || memberEditor.value || relationLoadingKey.value) {
       throw new Error('请先完成字段联动或明细编辑，再保存。');
     }
     if (action.requiredParams.length) throw new Error('当前保存动作包含移动端尚未接入的参数声明。');
@@ -2432,7 +2724,8 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
       original: previousRelationRows, draft: currentRelationRows(), parent: baseline.row, creating: operation === 'create',
       bindings, membership: relationMembership.value,
     });
-    const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands);
+    const memberFields = new Set(editableMemberFields.value.keys());
+    const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields);
     if (!params) {
       uni.showToast({ title: '当前记录没有需要保存的修改', icon: 'none' });
       return;
@@ -2445,6 +2738,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     if (!ownsSave()) return;
     const receipt = asDict(response.data);
     const relationFields = Object.keys(relationCommands);
+    const writtenMembers = Object.keys(params.vals).filter(name => writable.get(name) === 'many2many');
     if (operation === 'create') {
       const createdId = receipt.id;
       if (typeof createdId !== 'number' || !Number.isSafeInteger(createdId) || createdId <= 0) {
@@ -2469,6 +2763,10 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
           return;
         }
         if (!ownsCreated()) return;
+      }
+      if (writtenMembers.some(name => !relationRowIds(persistenceBaseline.value?.row[name]))) {
+        pushWarningMessages(['记录已创建，成员尚未读回，请刷新后核对。']);
+        return;
       }
       uni.showToast({ title: '记录已创建', icon: 'success' });
       return;
@@ -2503,6 +2801,11 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
       if (!saved || saved.id !== id) throw new Error('保存后的记录尚未读回。');
       await refreshWrittenRelations(relationCommands, bindings, baseline.row, previousRelationRows, saved.row, saved.scope, ownsSave);
       if (!ownsSave()) return;
+    }
+    if (writtenMembers.some(name => !relationRowIds(persistenceBaseline.value?.row[name]))) {
+      persistenceRecovery.value = '修改已写入，成员尚未读回，请刷新后核对。';
+      pushWarningMessages([persistenceRecovery.value]);
+      return;
     }
     uni.showToast({ title: '记录已保存', icon: 'success' });
   } catch (err) {
@@ -2872,6 +3175,15 @@ function recordKey(record: Dict): string {
 }
 
 function formatFieldValue(field: ContractWidget, value: unknown): string {
+  if (field.fieldType === 'many2many') {
+    const members = relationRowIds(value);
+    if (!members) return '-';
+    const count = `${members.length} 位成员`;
+    if (isListSurface.value || !isMemberWidget(field) || !members.length) return count;
+    const labels = projectedMemberLabels(field);
+    const names = members.flatMap(id => labels.has(id) ? [labels.get(id)] : []);
+    return names.length ? `${names.join('、')}（${count}）` : count;
+  }
   const dictLabel = resolveDictLabel(field, value);
   return dictLabel || formatValue(value);
 }
@@ -2916,6 +3228,8 @@ function leavePage() {
   pageActive = false;
   invalidateCommand();
   clearRelationEditor();
+  memberRequestOwner.invalidate();
+  memberEditor.value = null;
   clearScheduledFieldAction();
   pendingFieldActions.clear();
   contractGeneration += 1;

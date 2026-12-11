@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  changeRelationChild, childModifierAllows, createRelationChildRequestOwner, initializeRelationChild,
+  changeRelationChild, childModifierAllows, initializeRelationChild,
   mergeChildModifiers, relationChildFieldNames,
 } from '../src/pages/contract/relationChildInteraction';
+import { createRelationRequestOwner } from '../src/pages/contract/relationRowPatch';
 import { buildRelationWriteCommands, relationTextEditColumns, relationWriteColumns } from '../src/pages/contract/relationPersistence';
 
 type Dict = Record<string, unknown>;
@@ -61,7 +62,7 @@ test('create uses default_get then native child initialization with the same bou
 });
 
 test('leaving the editor between defaults and initialization retires the chained request', async () => {
-  const owner = createRelationChildRequestOwner();
+  const owner = createRelationRequestOwner();
   const defaultRead = deferred<Dict>();
   let calls = 0;
   const running = initializeRelationChild(async () => { calls += 1; return defaultRead.promise; },
@@ -88,7 +89,7 @@ test('an initial receipt resolving after the draft changes never publishes', asy
 });
 
 test('a newer row edit keeps unresolved fields and rejects an older receipt', async () => {
-  const owner = createRelationChildRequestOwner();
+  const owner = createRelationRequestOwner();
   const responses = [deferred<Dict>(), deferred<Dict>()];
   const params: Dict[] = [];
   const send = async (payload: Dict) => {

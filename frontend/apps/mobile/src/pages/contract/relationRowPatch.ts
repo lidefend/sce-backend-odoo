@@ -13,6 +13,17 @@ export interface RelationRowIdentity {
   key: string;
 }
 
+export function createRelationRequestOwner() {
+  let generation = 0;
+  return {
+    invalidate: () => { generation += 1; },
+    begin(ownsEditor: () => boolean) {
+      const ticket = ++generation;
+      return () => ticket === generation && ownsEditor();
+    },
+  };
+}
+
 export function readUnifiedPagePatch(response: Row): Row | null {
   const data = asDict(response.data);
   const patch = asDict(response.unified_page_patch_v2 || data.unified_page_patch_v2 || data.unifiedPagePatchV2);

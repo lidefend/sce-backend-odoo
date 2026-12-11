@@ -28,6 +28,7 @@
     "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
     "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
+    "frontend/apps/mobile/scripts/many2many_members_test.ts",
     "frontend/apps/mobile/scripts/primary_record_source_test.ts",
     "frontend/apps/mobile/scripts/record_persistence_test.ts",
     "frontend/apps/mobile/scripts/relation_child_interaction_test.ts",
@@ -36,6 +37,7 @@
     "frontend/apps/mobile/src/App.vue",
     "frontend/apps/mobile/src/pages/contract/commandAuthority.ts",
     "frontend/apps/mobile/src/pages/contract/followupDataSource.ts",
+    "frontend/apps/mobile/src/pages/contract/many2manyMembers.ts",
     "frontend/apps/mobile/src/pages/contract/index.vue",
     "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
     "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
@@ -249,6 +251,7 @@
     "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
     "frontend/apps/web/src/pages/contractForm/contractFormRouteIdentity.ts",
     "frontend/apps/web/src/pages/contractForm/formRouteInstanceIdentity.ts",
+    "frontend/apps/web/src/pages/contractForm/nativeRelationDomain.ts",
     "frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts",
     "frontend/apps/web/src/pages/contractForm/readonlyMainDataCoverage.ts",
     "frontend/apps/web/src/pages/contractForm/recordWriteProtocol.ts",
@@ -362,6 +365,7 @@
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/p4_p0_03_contract_form_split_evidence.md",
     "docs/engineering_convergence/split_plan_queue.md",
+    "frontend/packages/schema/src/nativeRelationDomain.ts",
     "frontend/packages/schema/src/recordWriteWire.ts"
   ],
   "environment": {
@@ -1160,10 +1164,26 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "mobile-many2many-members": {
+      "target": "verify.frontend.mobile_many2many_members.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/mobile/scripts/many2many_members_test.ts",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/many2manyMembers.ts",
+        "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
+        "frontend/apps/mobile/src/pages/contract/relationRowPatch.ts",
+        "frontend/packages/schema/src/nativeRelationDomain.ts",
+        "frontend/packages/schema/src/recordWriteWire.ts",
+        "scripts/verify/unified_page_contract_v2_intent_guard.py",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Close Mobile many-to-many member selection against the declared candidate and update command contracts. Keep native one-to-many field context expressions, missing onchange row identity, relation search, attachment version and accounting acceptance evidence on their owning tracks.",
+  "next_exact_step": "Audit Mobile many-to-one candidate and selection flows against the native relation authority, shared domain evaluator, and typed record defaults. Consolidate redundant candidate request aliases and record verified producer gaps on their owning tracks.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
