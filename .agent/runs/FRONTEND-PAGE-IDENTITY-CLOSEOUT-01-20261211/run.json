@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "db2cdbd8e72a6c70afcf32b32d2d503a9c3bc840",
+  "baseline_sha": "781c2ad1773ec998a43c50664b7c2f9289f89f24",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
@@ -647,7 +647,8 @@
         "frontend/apps/web/src/views/ActionView.vue",
         "frontend/apps/web/src/components/business/NativeImportWizard.vue",
         "frontend/pnpm-lock.yaml",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
       ]
     },
     "collection-native-action-identity": {
@@ -936,7 +937,8 @@
         "frontend/apps/web/src/components",
         "frontend/apps/web/src/views/ActionView.vue",
         "frontend/pnpm-lock.yaml",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
       ]
     },
     "relation-origin-navigation": {
@@ -1388,7 +1390,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Consume the published import_idempotency policy in Web collection import. Use one key per intended execution and verify the committed replay and redacted receipts against the original import context.",
+  "next_exact_step": "Pair the Web attachment upload consumers with backend PR #1222 at its confirmed exact HEAD. Verify pre-upload parent read, receipt version chaining, conflict reread without duplicate upload, and attachment-only behavior.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

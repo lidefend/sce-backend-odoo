@@ -1,6 +1,6 @@
 import { computed, type Ref } from 'vue';
 import { canonicalIntentRequestValue } from '../../api/intentRequestIdentity';
-import type { NativeImportCompletion, NativeImportOpenRequest } from './nativeImportLifecycle';
+import type { NativeImportCompletion, NativeImportOpenRequest, NativeImportPolicy } from './nativeImportLifecycle';
 import { beginBooleanActivity } from '../contextEpoch';
 import {
   COLLECTION_SCOPE,
@@ -20,8 +20,8 @@ type UseActionViewCollectionActionRuntimeOptions = {
   importWizardRef: Readonly<Ref<CollectionImportWizard | null>>;
   text: (key: string, fallback: string) => string;
   resolveTargetModel: () => string;
-  resolveEffectiveRequestContext: () => Record<string, unknown>;
-  buildIdempotencyKey: (action: string, ids: number[], extra: Record<string, unknown>) => string;
+  resolveImportContext: () => Record<string, unknown> | null;
+  importPolicy: Readonly<Ref<NativeImportPolicy | null>>;
   captureOperation: () => () => boolean;
   reload: () => Promise<boolean>;
 };
@@ -39,7 +39,10 @@ export function useActionViewCollectionActionRuntime(
   options: UseActionViewCollectionActionRuntimeOptions,
 ) {
   const collectionActions = computed(() =>
-    resolveSurfaceCapabilities(options.capabilities.value, COLLECTION_SCOPE, options.text),
+    resolveSurfaceCapabilities(options.capabilities.value, COLLECTION_SCOPE, options.text).map(action =>
+      action.enabled && action.executor === 'import_records' && (!options.importPolicy.value || !options.resolveImportContext())
+        ? { ...action, enabled: false, hint: options.text('collection_msg_import_policy_missing', '当前列表缺少导入执行协议或结构化业务范围') }
+        : action),
   );
 
   async function handleCollectionAction(key: string) {
@@ -57,8 +60,15 @@ export function useActionViewCollectionActionRuntime(
       options.message.value = options.text('collection_msg_missing_model', '当前场景无法确定业务对象，暂不能导入');
       return;
     }
+    const policy = options.importPolicy.value;
+    const context = options.resolveImportContext();
+    if (!policy || !context) return;
     const ownsOperation = () => ownsSurface() && options.resolveTargetModel() === model;
-    const canRequest = () => ownsOperation() && collectionActions.value.some(
+    const scopedContext = canonicalIntentRequestValue(context) as Record<string, unknown>;
+    const originalScope = JSON.stringify(scopedContext);
+    const canRequest = () => ownsOperation()
+      && JSON.stringify(canonicalIntentRequestValue(options.resolveImportContext())) === originalScope
+      && collectionActions.value.some(
       (row) => row.key === key && row.intent === declaration.intent && row.executor === declaration.executor && row.enabled,
     );
     const releaseBusy = beginBooleanActivity(options.busy);
@@ -67,12 +77,10 @@ export function useActionViewCollectionActionRuntime(
       if (!wizard) throw new Error('原生导入向导尚未就绪');
       const result = await wizard.open({
         model,
-        context: canonicalIntentRequestValue(options.resolveEffectiveRequestContext()) as Record<string, unknown>,
+        context: scopedContext,
+        policy,
         ownsOperation,
         canRequest,
-        buildIdempotencyKey: (file) => options.buildIdempotencyKey('import', [], {
-          file_name: file.name, file_size: file.size, file_last_modified: file.lastModified,
-        }),
       });
       if (!ownsOperation()) return;
       if (!result) {

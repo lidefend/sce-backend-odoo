@@ -98,6 +98,19 @@
   ],
   "decisions": [
     {
+      "decisionKey": "R2_intent_literal|api.data.import|frontend/apps/web/src/app/action_runtime/nativeImportLifecycle.ts",
+      "rule": "R2_intent_literal",
+      "literal": "api.data.import",
+      "path": "frontend/apps/web/src/app/action_runtime/nativeImportLifecycle.ts",
+      "lines": [
+        21
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "docs/contract/exports/intent_catalog.json",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
       "decisionKey": "R2_intent_literal|ui.contract.v2|frontend/apps/web/src/app/contracts/v2/client.ts",
       "rule": "R2_intent_literal",
       "literal": "ui.contract.v2",
@@ -1475,7 +1488,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1306
+        1307
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1502,7 +1515,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2996
+        2997
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1886,19 +1899,19 @@
     }
   ],
   "summary": {
-    "totalFindings": 163,
-    "distinctDecisions": 129,
+    "totalFindings": 164,
+    "distinctDecisions": 130,
     "byRule": {
-      "R2_intent_literal": 22,
+      "R2_intent_literal": 23,
       "R3_router_literal_destination": 11,
       "R4_business_state_literal": 130
     },
     "byClassification": {
-      "contract-derived": 78,
+      "contract-derived": 79,
       "excluded-render-interaction": 85
     },
     "unclassified": 0,
-    "contractDerived": 78,
+    "contractDerived": 79,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
     "excludedRenderInteraction": 85

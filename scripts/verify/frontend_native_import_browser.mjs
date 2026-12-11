@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createServer } from '../../frontend/apps/web/node_modules/vite/dist/node/index.js';
 import { launchChromium } from './playwright_runtime.mjs';
 
 const entry = '\0native-import-browser';
+const schema = JSON.parse(readFileSync(new URL('../../docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json', import.meta.url), 'utf8'));
+const fields = schema.$defs.importIdempotencyPolicy.properties;
+const constants = props => Object.fromEntries(Object.entries(props).filter(([, entry]) => 'const' in entry).map(([key, value]) => [key, value.const]));
+const policy = { ...constants(fields), receipt: constants(fields.receipt.properties) };
 const server = await createServer({
   root: new URL('../../frontend/apps/web', import.meta.url).pathname,
   logLevel: 'error',
@@ -22,6 +27,7 @@ const server = await createServer({
         import { createApp, computed, h, reactive, ref } from 'vue';
         import { createPinia } from 'pinia';
         import { useSessionStore } from '/src/stores/session.ts';
+        import { resolveNativeImportPolicy } from '/src/app/action_runtime/nativeImportLifecycle.ts';
         import Wizard from '/src/components/business/NativeImportWizard.vue';
         import { useActionViewCollectionActionRuntime } from '/src/app/action_runtime/useActionViewCollectionActionRuntime.ts';
         import '/src/styles/design-system.css';
@@ -40,8 +46,8 @@ const server = await createServer({
             busy, message, importWizardRef: wizard,
             text: (_key, fallback) => fallback,
             resolveTargetModel: () => 'x.document',
-            resolveEffectiveRequestContext: () => ({ project_id: 17 }),
-            buildIdempotencyKey: () => 'synthetic',
+            resolveImportContext: () => ({ project_id: 17 }),
+            importPolicy: ref(resolveNativeImportPolicy(${JSON.stringify(policy)})),
             captureOperation: () => () => state.active,
             reload: async () => { state.reloads += 1; return false; },
           });
@@ -58,7 +64,7 @@ const server = await createServer({
   }],
 });
 
-function responseFor(params, wrongReceipt) {
+function responseFor(params, { wrongReceipt, wrongPolicy, restricted }) {
   const labels = Object.fromEntries([
     'file_label', 'row_count_label', 'column_label', 'field_label', 'preview_label',
     'ignore_label', 'valid_label', 'mapping_changed_label', 'empty_file_label', 'options_label',
@@ -69,6 +75,7 @@ function responseFor(params, wrongReceipt) {
     ok: true,
     data: {
       model: wrongReceipt && phase === 'execute' ? 'x.other' : params.model, phase,
+      idempotency_policy: wrongPolicy ? { ...policy, key_prefix: 'stale:' } : policy,
       dry_run: phase !== 'execute', file_digest: phase === 'describe' ? '' : 'synthetic-file-digest',
       file_name: params.file_name, headers: ['Name'], mapping: params.fields ?? ['name'],
       preview: [['Demo']], file_length: 1, native_fields: [{ id: 'name', string: 'Name', type: 'char' }],
@@ -81,7 +88,9 @@ function responseFor(params, wrongReceipt) {
         validate_label: '校验文件', execute_label: '执行导入', cancel_label: '取消导入', done_label: '完成导入',
       },
       valid: phase === 'validate' || phase === 'execute', error_count: 0, messages: [],
-      ids: phase === 'execute' ? [71] : [], imported_count: phase === 'execute' ? 1 : 0,
+      ids: phase === 'execute' ? [71] : [], imported_count: phase === 'execute' ? restricted ? 2 : 1 : 0,
+      ...(phase === 'execute' ? { receipt_status: restricted ? 'restricted' : 'available',
+        idempotency_key: params.idempotency_key, idempotent_replay: restricted } : {}),
     },
   };
 }
@@ -99,15 +108,28 @@ try {
   let heldPhase;
   let release;
   let wrongReceipt = false;
+  let wrongPolicy = false;
+  let restricted = false;
+  const executionFailures = [];
+  const executionRequests = [];
   await page.route('**/api/v1/intent*', async (route) => {
     const { intent, params } = route.request().postDataJSON();
     assert.equal(intent, 'api.data.import');
     assert.deepEqual(params.context, { project_id: 17 });
     requests.push(params.phase);
+    if (params.phase === 'execute') {
+      assert.match(params.idempotency_key, /^import:v2:.+/);
+      executionRequests.push(params);
+      const failure = executionFailures.shift();
+      if (failure) return route.fulfill({ status: failure.status,
+        json: { ok: false, error: { reason_code: failure.reason, message: failure.reason } } });
+    } else {
+      assert.equal(Object.hasOwn(params, 'idempotency_key'), false);
+    }
     if (params.phase === heldPhase) {
       await release.promise;
     }
-    await route.fulfill({ json: responseFor(params, wrongReceipt) });
+    await route.fulfill({ json: responseFor(params, { wrongReceipt, wrongPolicy, restricted }) });
   });
   await page.goto(`http://127.0.0.1:${address.port}/__native_import.html`);
   const open = page.locator('#open-import');
@@ -157,8 +179,32 @@ try {
   await result.getByText(/导入结果无法核对/).waitFor();
   assert.equal(await page.evaluate(() => window.importHarness.reloads), 1);
   assert.equal(requests.filter((phase) => phase === 'execute').length, 2);
+  assert.notEqual(executionRequests[1].idempotency_key, executionRequests[0].idempotency_key);
+
+  wrongReceipt = false;
+  restricted = true;
+  executionFailures.push({ status: 409, reason: 'IDEMPOTENCY_IN_FLIGHT' }, { status: 503, reason: 'SYSTEM_ERROR' });
+  await prepare();
+  await wizard.getByRole('button', { name: '执行导入' }).click();
+  await wizard.getByText(/导入结果尚未确认/).waitFor();
+  assert.equal(await wizard.locator('input[type=file]').isDisabled(), true);
+  await wizard.getByRole('button', { name: '重试原导入' }).click();
+  await wizard.getByText(/导入结果尚未确认/).waitFor();
+  await wizard.getByRole('button', { name: '重试原导入' }).click();
+  await wizard.getByText('部分导入记录当前不可读取。').waitFor();
+  await wizard.getByText('imported_label：2', { exact: true }).waitFor();
+  await wizard.getByText('record_ids_label：71', { exact: true }).waitFor();
+  assert.deepEqual(executionRequests.slice(2), Array(3).fill(executionRequests[1]));
+  await wizard.getByRole('button', { name: '完成导入', exact: true }).last().click();
+  await result.getByText(/相同导入请求已处理，共 2 条记录/).waitFor();
+  assert.equal(await page.evaluate(() => window.importHarness.reloads), 2);
+
+  wrongPolicy = true;
+  await open.click();
+  await result.getByText(/导入向导的执行协议与当前列表不一致/).waitFor();
+  assert.equal(await wizard.count(), 0);
   assert.deepEqual(errors, []);
-  console.log('[native-import-browser] PASS cases=3');
+  console.log('[native-import-browser] PASS cases=5');
 } finally {
   await browser?.close();
   await server.close();

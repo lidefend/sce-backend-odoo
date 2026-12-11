@@ -627,6 +627,7 @@ import ScPage from '../components/design-system/ScPage.vue';
 import IntentConfirmationDialog from '../components/business/IntentConfirmationDialog.vue';
 import ContractReasonDialog from '../components/business/ContractReasonDialog.vue';
 import NativeImportWizard from '../components/business/NativeImportWizard.vue';
+import { resolveNativeImportPolicy } from '../app/action_runtime/nativeImportLifecycle';
 import ProductPageHeader from '../components/product-page-header/ProductPageHeader.vue';
 import CollectionPattern from '../components/product-page-patterns/CollectionPattern.vue';
 import CollectionFilterChip from '../components/product-list/CollectionFilterChip.vue';
@@ -3218,8 +3219,8 @@ const {
   importWizardRef,
   text: toolbarUiLabel,
   resolveTargetModel: () => resolvedModelRef.value || model.value || '',
-  resolveEffectiveRequestContext,
-  buildIdempotencyKey,
+  resolveImportContext: () => currentListRead(resolvedModelRef.value || model.value)?.scope.context ?? null,
+  importPolicy: computed(() => resolveNativeImportPolicy(resolveContractV2SurfacePolicies(actionContract.value).import_idempotency)),
   captureOperation: captureCollectionQueryOperation,
   reload: async () => {
     await requestLoadPage();

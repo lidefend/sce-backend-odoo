@@ -250,6 +250,8 @@ export type NativeImportField = {
 export type ApiDataImportContract = {
   phase?: 'describe' | 'inspect' | 'validate' | 'execute';
   native_fields?: NativeImportField[];
+  idempotency_policy?: unknown;
+  receipt_status?: 'available' | 'restricted';
   native_templates?: Array<{ label: string; template: string }>;
   native_options?: Record<string, unknown>;
   update_export?: { enabled: boolean; fields: string[]; import_compatible: boolean; label: string; empty_label: string };
@@ -302,7 +304,7 @@ export async function importRecords(params: {
       options: params.options ?? {},
       context: params.context ?? {},
       request_id: params.requestId,
-      idempotency_key: params.idempotencyKey,
+      ...(params.phase === 'execute' ? { idempotency_key: params.idempotencyKey } : {}),
     },
   }, { signal: params.signal });
 }
