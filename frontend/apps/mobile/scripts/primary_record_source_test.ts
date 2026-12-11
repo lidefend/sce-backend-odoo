@@ -10,6 +10,7 @@ import {
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from '../src/pages/contract/followupDataSource';
 import { readPrimaryRecordResult, resolvePrimaryRecordPlan } from '../src/pages/contract/primaryRecordSource';
 
+import { isMobileRowNavigation, resolveMobileRowOpen } from '../src/pages/contract/rowNavigation';
 import { hiddenLayoutContainerIds } from '../src/pages/contract/layoutVisibility';
 import { readSubmissionReadinessNotice } from '../../../packages/schema/src/submissionReadinessWire';
 
@@ -344,4 +345,42 @@ test('flattened widgets retain their exact native owner layout visibility', () =
   assert.deepEqual([...ids], ['hidden-branch', 'hidden-owner', 'hidden-field']);
   assert.equal(ids.has('main'), false);
   assert.equal(ids.has('visible-owner'), false);
+});
+
+test('mobile row activation uses the formal record entry and preserves read-only authority', () => {
+  const row = { id: 9 };
+  const current = { sceneKey: 'entry.fixture', contextRaw: '{"allowed_company_ids":[10]}' };
+  const recordEntry = { model: 'project.project', record_id: '${id}', entry_intent: 'open',
+    model_write_authority: false, action_id: 3, menu_id: 11 };
+  assert.equal(isMobileRowNavigation('page.row', 'open', {}), true);
+  assert.equal(isMobileRowNavigation('page.row', 'execute_button', {}), false);
+  assert.equal(isMobileRowNavigation('page.header', 'open', { record_entry: recordEntry }), false);
+  assert.deepEqual(resolveMobileRowOpen({ view_type: 'form', record_entry: recordEntry }, row, current), {
+    kind: 'ready', target: {
+      model: 'project.project', record_id: 9, action_id: 3, menu_id: 11, scene_key: current.sceneKey,
+      view_type: 'form', render_profile: 'readonly', context_raw: current.contextRaw,
+    },
+  });
+  const changed = resolveMobileRowOpen({
+    scene_key: 'entry.other', record_entry: { ...recordEntry, model_write_authority: true },
+  }, row, current);
+  assert.equal(changed.kind, 'ready');
+  if (changed.kind === 'ready') {
+    assert.equal(changed.target.render_profile, 'edit');
+    assert.equal(changed.target.context_raw, '');
+  }
+  const direct = resolveMobileRowOpen({ scene_key: 'entry.other' }, row, current);
+  assert.equal(direct.kind, 'ready');
+  if (direct.kind === 'ready') assert.equal(direct.target.record_id, undefined);
+});
+
+test('formal row entry rejects missing identity, invalid records and missing write authority', () => {
+  const current = { sceneKey: '' };
+  const row = { id: 9 };
+  const entry = { model: 'project.project', record_id: '${id}', entry_intent: 'open', action_id: 3, model_write_authority: true };
+  for (const target of [{}, { record_entry: { ...entry, action_id: 0 } },
+    { record_entry: { ...entry, record_id: '${missing}' } },
+    { record_entry: { ...entry, model_write_authority: undefined } }, { record_entry: null }]) {
+    assert.equal(resolveMobileRowOpen(target, row, current).kind, 'gap');
+  }
 });

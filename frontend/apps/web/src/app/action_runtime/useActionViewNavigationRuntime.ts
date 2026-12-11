@@ -1,4 +1,5 @@
 import type { Ref } from 'vue';
+import { materializeRowTargetValue } from '../../../../../packages/schema/src/recordEntryWire';
 import { contractGapError } from '../contract/contractGap';
 import { pickContractNavQuery } from '../navigationContext';
 import { readWorkspaceContext } from '../workspaceContext';
@@ -94,22 +95,6 @@ export function useActionViewNavigationRuntime(options: UseActionViewNavigationR
           }
         : {}),
     };
-  }
-
-  function materializeRowTargetValue(value: unknown, row: Dict): unknown {
-    if (typeof value === 'string') {
-      return value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_match, key) => String(row[key] ?? ''));
-    }
-    if (Array.isArray(value)) {
-      return value.map((item) => materializeRowTargetValue(item, row));
-    }
-    if (value && typeof value === 'object') {
-      return Object.entries(value as Dict).reduce<Dict>((acc, [key, item]) => {
-        acc[key] = materializeRowTargetValue(item, row);
-        return acc;
-      }, {});
-    }
-    return value;
   }
 
   function routeQueryValue(value: unknown): string | number | undefined {

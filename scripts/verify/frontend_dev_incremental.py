@@ -396,7 +396,7 @@ RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS = (
 )
 
 MOBILE_CONTRACT_RULES = {
-    "primary_record_source": ("primaryRecordSource.ts", "commandAuthority.ts", "followupDataSource.ts", "intentFailure.ts", "layoutVisibility.ts"),
+    "primary_record_source": ("primaryRecordSource.ts", "commandAuthority.ts", "followupDataSource.ts", "intentFailure.ts", "layoutVisibility.ts", "rowNavigation.ts"),
     "relation_row_patch": ("relationRowPatch.ts",),
     "record_persistence": ("recordPersistence.ts",),
     "relation_persistence": ("relationPersistence.ts", "relationNativeCommands.ts"),
@@ -444,6 +444,15 @@ RULES = (
         ), (f"verify.frontend.mobile_{name}.unit",), exact_paths=True)
         for name, modules in MOBILE_CONTRACT_RULES.items()
     ),
+    Rule((
+        "frontend/packages/schema/src/recordEntryWire.ts",
+        "frontend/apps/web/src/app/runtime/recordEntryContract.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts",
+    ), (
+        "verify.frontend.mobile_primary_record_source.unit",
+        "verify.frontend.collection_row_action_identity.unit",
+        "verify.frontend.route_query.unit",
+    ), exact_paths=True),
     Rule((
         "frontend/apps/web/src/api/client.ts",
         "frontend/apps/web/src/api/configurationPreview.ts",

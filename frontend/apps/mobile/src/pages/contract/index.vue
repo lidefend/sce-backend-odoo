@@ -81,12 +81,16 @@
               @click.stop="openStructuredInspector(field, record)">{{ structuredFieldLabel(field, record, true) }}</button>
             <text v-else class="record-row__value">{{ formatFieldValue(field, record[field.fieldCode], record) }}</text>
           </view>
+          <button v-for="action in rowOpenActions" :key="action.actionId" class="field-row__load" @click.stop="openRecord(record, action)">
+            {{ action.label }}
+          </button>
         </view>
         <button v-if="nextOffset !== null" class="load-more" :disabled="dataLoading" @click="loadMoreRecords">
           {{ dataLoading ? '加载中...' : '加载更多' }}
         </button>
       </view>
       <view v-else class="empty">当前没有可显示的数据</view>
+      <view v-if="records.length && !rowOpenActions.length" class="empty">当前列表未提供打开记录的操作</view>
       <view v-if="dataError" class="empty empty--error">{{ dataError }}</view>
     </view>
 
@@ -455,6 +459,7 @@ import RelationPickerSearchControls from './RelationPickerSearchControls.vue';
 import {
   MOBILE_CLIENT_TYPE, readMobileIntentSession, readMobileSessionTimeZone, rememberMobileSessionTimeZone, sameMobileIntentSession, type MobileIntentSession,
 } from '../../runtime/intentSession';
+import { isMobileRowNavigation, resolveMobileRowOpen } from './rowNavigation';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
 import {
   mobileIntentTransportFailure, normalizeMobileIntentError as normalizeError, readMobileIntentResponse, shouldRetryMobileIntentError,
@@ -775,6 +780,8 @@ const widgets = computed(() => collectWidgets(layoutContract.value, statusContra
 const displayFields = computed(() => widgets.value.filter(isBusinessDisplayField));
 const sceneBlocks = computed(() => isPageReadable.value ? widgets.value.filter((item) => item.visible && !item.technical && !item.attachment && !isReadonlyStructuredType(item.fieldType) && item.widgetType === 'display' && item.fieldCode) : []);
 const actions = computed(() => collectActions(actionContract.value, statusContract.value));
+const rowOpenActions = computed(() => actions.value.filter(action => !action.disabled
+  && isMobileRowNavigation(action.sourceWidgetId, action.intent, action.target)));
 const commandActions = computed(() => actions.value.filter(isExecutableCommandAction));
 const isListSurface = computed(() => ['list', 'tree', 'kanban', 'table'].includes(viewTypeLabel.value));
 const attachmentRecordAccess = computed(() => {
@@ -1021,6 +1028,9 @@ async function loadContract(loadRelationPages = true) {
       contract.value = nextContract;
       error.value = asText(nextGlobalStatus.reasonCode, '当前页面无访问权限');
       return;
+    }
+    if (targetParams.render_profile === 'readonly' && nextGlobalStatus.effectiveRenderProfile !== 'readonly') {
+      throw new Error('页面未返回已声明的只读视图，暂时无法打开记录。');
     }
     contract.value = nextContract;
     if (!sessionTimeZone.value && widgets.value.some(field => temporalAuthority(field.fieldType, field.temporal) === 'user')) {
@@ -1886,6 +1896,7 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
       const state = matches.length === 1 ? matches[0][1] : {};
       const intent = asText(row.intent, 'ui.contract');
       const target = asDict(row.target);
+      const rowNavigation = isMobileRowNavigation(sourceWidgetId, intent, target);
       const semantics = asDict(row.actionSemantics);
       const saveAction = actionKey === 'form.save' || semantics.executor === 'record.save';
       const operation = saveAction ? persistenceOperation({ intent, target, semantics }, modelName.value) : null;
@@ -1920,13 +1931,15 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
         denialMessage: denial || (saveAction && !saveScopeMatches
           ? (operation ? asText(asDict(globalStatus.value.recordDeniedReasons)[operation]) : '') || '当前表单暂不可保存'
           : ''),
-        visible: state.visible !== false,
+        visible: state.visible !== false && row.visible !== false
+          && (!rowNavigation || !matches.some(([, candidate]) => candidate.visible === false)),
         disabled: state.disabled === true || row.allowed === false || row.enabled === false || row.disabled === true
           || row.authorizationAllowed === false || row.businessAvailable === false
           || (saveAction && (!saveScopeMatches || row.entitlementEvaluated !== true || row.allowed !== true || row.enabled !== true || row.disabled !== false))
           || (row.intent === 'execute_button' && (row.entitlementEvaluated !== true || row.allowed !== true || row.enabled !== true
             || row.disabled !== false || state.visible !== true || state.disabled !== false))
-          || (row.intent !== 'execute_button' && isPageReadonly.value) || !isPageReadable.value,
+          || (rowNavigation && matches.some(([, candidate]) => candidate.disabled === true))
+          || (row.intent !== 'execute_button' && isPageReadonly.value && !rowNavigation) || !isPageReadable.value,
       };
     })
     .filter((item) => item.actionId && item.visible);
@@ -2327,6 +2340,8 @@ function contractRouteParams(query: Dict): Dict {
   const params: Dict = {};
   const recordId = Number(asText(query.record_id || query.recordId || query.res_id || query.resId));
   if (Number.isFinite(recordId) && recordId > 0) params.record_id = recordId;
+  const profile = asText(query.render_profile || query.renderProfile);
+  if (['create', 'edit', 'readonly'].includes(profile)) params.render_profile = profile;
   const domainRaw = asText(query.domain_raw || query.domainRaw);
   if (domainRaw) params.domain_raw = domainRaw;
   const contextRaw = asText(query.context_raw || query.contextRaw);
@@ -3622,6 +3637,7 @@ function applyOnchangeModifiersPatch(raw: unknown, domainsOnly: boolean) {
 }
 
 function isExecutableCommandAction(action: ContractAction): boolean {
+  if (isMobileRowNavigation(action.sourceWidgetId, action.intent, action.target)) return false;
   if (!['click', 'submit', 'confirm', 'delete', 'refresh', 'select'].includes(action.triggerType)) return false;
   if (action.intent === 'execute_button') return Boolean(asText(action.button.name || action.actionKey));
   if (isStandardFormAction(action)) return !isListSurface.value && Boolean(asText(action.actionKey || action.intent));
@@ -4273,6 +4289,8 @@ function openContractTarget(target: Dict) {
   if (viewType) query.push(`view_type=${encodeURIComponent(viewType)}`);
   const recordId = asText(target.record_id || target.recordId || target.res_id || target.resId || target.id);
   if (recordId) query.push(`record_id=${encodeURIComponent(recordId)}`);
+  const profile = asText(target.render_profile || target.renderProfile);
+  if (profile) query.push(`render_profile=${encodeURIComponent(profile)}`);
   const sceneKey = asText(target.scene_key || target.sceneKey);
   if (sceneKey) query.push(`scene_key=${encodeURIComponent(sceneKey)}`);
   const domainRaw = asText(target.domain_raw || target.domainRaw);
@@ -4286,16 +4304,23 @@ function openContractTarget(target: Dict) {
   uni.navigateTo({ url: `/pages/contract/index?${query.join('&')}` });
 }
 
-function openRecord(record: Dict) {
-  if (!isListSurface.value) return;
-  const recordId = asText(record.id);
-  const model = modelName.value;
-  if (!recordId || !model) return;
-  const entry = contract.value ? commandEntryAuthority(contract.value, routeQuery.value) : null;
-  openContractTarget({
-    model, ...entry, view_type: 'form', record_id: recordId,
-    context_raw: routeQuery.value.context_raw || routeQuery.value.contextRaw,
+function openRecord(record: Dict, selected?: ContractAction) {
+  const actions = rowOpenActions.value;
+  const action = selected ?? (actions.length === 1 ? actions[0] : undefined);
+  if (!pageActive || !isListSurface.value || !action || !actions.includes(action) || !records.value.includes(record)
+    || !contract.value || !resolveRuntimeEndpoint()) return;
+  const envelope = asDict(contract.value.sceneEnvelope);
+  const active = asDict(asDict(contract.value.nativeActionContract).identity);
+  const entry = resolveMobileRowOpen(action.target, record, {
+    sceneKey: asText(asDict(envelope.identity).key),
+    actionId: active.actionId,
+    contextRaw: routeQuery.value.context_raw || routeQuery.value.contextRaw,
   });
+  if (entry.kind === 'gap') {
+    pushWarningMessages([entry.message]);
+    return;
+  }
+  openContractTarget(entry.target);
 }
 
 function recordKey(record: Dict): string {
