@@ -2074,6 +2074,7 @@ RULES = (
     Rule((
         "/components/template/FormSection.vue",
         "/components/template/formSection.mapper.ts",
+        "/components/template/formSection.adapter.ts",
         "/components/template/formSection.types.ts",
         "/app/presentation/contractFormPresenter.ts",
         "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
@@ -2317,6 +2318,15 @@ RULES = (
         "verify.frontend.contract_form_save_failure_recovery.unit",
         "verify.frontend.contract_form_dirty_semantics.unit",
         "verify.frontend.contract_basis.unit",
+    )),
+    Rule((
+        "/components/template/fieldChange.dispatcher.ts",
+        "/components/template/formSection.adapter.ts",
+        "/components/template/NativeFormTreeRenderer.vue",
+        "/components/template/FormSection.vue",
+    ), (
+        "verify.frontend.contract_form_dirty_semantics.unit",
+        "verify.frontend.contract_field_occurrence_identity.unit",
     )),
     Rule((
         "frontend/apps/web/src/pages/ContractFormPage.vue",

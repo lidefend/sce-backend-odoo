@@ -1,6 +1,7 @@
 import type { FieldDescriptor } from '@sc/schema';
 import type { ContractV2FieldDescriptor } from '../../app/contracts/v2/types';
 import { toContractV2FormFieldDescriptor } from '../../app/contracts/v2/store';
+import { decorateFormFavoriteField } from '../../components/template/formSection.adapter';
 import type { FormSectionFieldSchema } from '../../components/template/formSection.types';
 import {
   declaredFieldSizeSpan,
@@ -399,8 +400,6 @@ export type NativeFieldSchemasInput = {
   applyReadonlyValues: (schemas: FormSectionFieldSchema[]) => FormSectionFieldSchema[];
   orderActive: boolean;
   fieldOrder: string[];
-  favoriteActive: (fieldName: string) => boolean;
-  favoriteReadonly: (field: LayoutNode) => boolean;
 };
 
 export type ReadonlyFieldValueResolver = (fieldName: string) => { found: boolean; value: unknown };
@@ -741,13 +740,9 @@ export function buildLegacyLayoutNodes(input: LegacyLayoutNodeInput): LayoutNode
 }
 
 export function buildNativeFieldSchemas(input: NativeFieldSchemasInput): FormSectionFieldSchema[] {
-  const mappedNodes = input.nodes
-    .map((node, index) => ({ raw: node, field: input.mapNode(node, index) }))
-    .filter((item): item is { raw: NativeLayoutLikeNode; field: LayoutNode } => Boolean(item.field));
-  const favoriteNode = mappedNodes.find((item) => item.field.widget === 'boolean_favorite');
-  const fieldNodes = mappedNodes
-    .filter((item) => item !== favoriteNode)
-    .map((item) => item.field);
+  const fieldNodes = input.nodes
+    .map((node, index) => input.mapNode(node, index))
+    .filter((field): field is LayoutNode => Boolean(field));
   if (input.orderActive && input.fieldOrder.length) {
     const rank = new Map(input.fieldOrder.map((fieldName, order) => [fieldName, order]));
     fieldNodes.sort((left, right) => {
@@ -756,21 +751,7 @@ export function buildNativeFieldSchemas(input: NativeFieldSchemasInput): FormSec
       return leftRank - rightRank;
     });
   }
-  const schemas = input.applyReadonlyValues(input.buildSchemas(fieldNodes));
-  if (!favoriteNode || !schemas.length) return schemas;
-  const target = schemas.find((field) => field.name === 'name')
-    || schemas.find((field) => ['char', 'text'].includes(String(field.type || '').trim().toLowerCase()))
-    || schemas[0];
-  if (target) {
-    target.favoriteToggle = {
-      name: favoriteNode.field.name,
-      label: favoriteNode.field.label || favoriteNode.field.name,
-      active: input.favoriteActive(favoriteNode.field.name),
-      readonly: input.favoriteReadonly(favoriteNode.field),
-      descriptor: favoriteNode.field.descriptor,
-    };
-  }
-  return schemas;
+  return decorateFormFavoriteField(input.applyReadonlyValues(input.buildSchemas(fieldNodes)));
 }
 
 export function schemaInputValueFromRaw(fieldType: string, raw: unknown) {
@@ -1170,33 +1151,6 @@ export function collectNativeLayoutFieldNames(
       if (Array.isArray(children)) collectNativeLayoutFieldNames(children as NativeLayoutLikeNode[], out, isKnownField);
     });
   });
-}
-
-export function collectNativeFavoriteFieldNames(nodes: NativeLayoutLikeNode[], out: Set<string>) {
-  for (const node of nodes) {
-    const name = String(node?.name || '').trim();
-    const attributes = node?.attributes
-      && typeof node.attributes === 'object'
-      && !Array.isArray(node.attributes)
-      ? node.attributes as Record<string, unknown>
-      : {};
-    const fieldDescriptor = node?.fieldDescriptor
-      && typeof node.fieldDescriptor === 'object'
-      && !Array.isArray(node.fieldDescriptor)
-      ? node.fieldDescriptor as Record<string, unknown>
-      : {};
-    const widget = String(fieldDescriptor.widgetType || node?.widget || attributes.widget || '').trim().toLowerCase();
-    if (
-      name
-      && widget === 'boolean_favorite'
-    ) {
-      out.add(name);
-    }
-    CHILD_KEYS.forEach((key) => {
-      const children = node?.[key];
-      if (Array.isArray(children)) collectNativeFavoriteFieldNames(children as NativeLayoutLikeNode[], out);
-    });
-  }
 }
 
 export function countNativeNodesByType(nodes: NativeLayoutLikeNode[], targetType: string): number {

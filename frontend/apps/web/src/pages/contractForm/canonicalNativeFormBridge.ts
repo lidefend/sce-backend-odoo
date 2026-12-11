@@ -6,6 +6,7 @@ import type {
   CanonicalFormNode,
   CanonicalFormRenderModel,
 } from '../../app/presentation/canonicalFormRenderModel';
+import { decorateFormFavoriteField } from '../../components/template/formSection.adapter';
 import type { FormSectionFieldSchema } from '../../components/template/formSection.types';
 import { canonicalFieldToFormSection, type CanonicalRelationProjection } from './canonicalFormRenderer';
 import {
@@ -73,33 +74,6 @@ const NATIVE_CONTAINER_KINDS = new Set([
 
 function text(value: unknown): string {
   return String(value ?? '').trim();
-}
-
-function favoriteActive(value: unknown): boolean {
-  return value === true || value === 1 || value === '1' || String(value ?? '').trim().toLowerCase() === 'true';
-}
-
-export function resolveCanonicalNativeFieldSchemas(
-  schemas: readonly FormSectionFieldSchema[],
-): FormSectionFieldSchema[] {
-  const favorite = schemas.find((field) => field.widget === 'boolean_favorite');
-  const content = schemas.filter((field) => field !== favorite).map((field) => ({ ...field }));
-  if (!favorite || !content.length) return content;
-  const targetIndex = content.findIndex((field) => field.name === 'name');
-  const textIndex = content.findIndex((field) => ['char', 'text'].includes(text(field.type).toLowerCase()));
-  const index = targetIndex >= 0 ? targetIndex : textIndex >= 0 ? textIndex : 0;
-  const target = content[index];
-  content[index] = {
-    ...target,
-    favoriteToggle: {
-      name: favorite.name,
-      label: favorite.label || favorite.name,
-      active: favoriteActive(favorite.inputValue ?? favorite.value),
-      readonly: favorite.readonly,
-      descriptor: favorite.descriptor,
-    },
-  };
-  return content;
 }
 
 function isCollaborationNode(node: CanonicalFormNode): boolean {
@@ -293,7 +267,7 @@ export function buildCanonicalNativeFormBridge(
     sectionLinks,
     authoritativeBusinessSectionMode,
     fieldSchemasForNodes(nodes) {
-      return resolveCanonicalNativeFieldSchemas(nodes.flatMap((node) => {
+      return decorateFormFavoriteField(nodes.flatMap((node) => {
         const field = fieldSchemas.get(node);
         return field ? [field] : [];
       }));

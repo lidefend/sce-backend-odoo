@@ -3,7 +3,7 @@ import { isContractGapError } from '../../app/contract/contractGap';
 import type { ComputedRef, Ref } from 'vue';
 import type { FieldDescriptor } from '@sc/schema';
 import { currentContextEpoch } from '../../app/contextEpoch';
-import { createContractFormRecord, writeContractFormRecord } from '../../app/runtime/contractFormDataRuntime';
+import { createContractFormRecord } from '../../app/runtime/contractFormDataRuntime';
 import { triggerOnchange } from '../../api/onchange';
 import { fieldRequiresServerOnchange } from './contractActionRules';
 import { fieldType, normalizeRelationIds, sanitizeUiErrorMessage } from './fieldUtils';
@@ -26,8 +26,8 @@ export function useRecordFormState(context: {
   requestOnchange?: typeof triggerOnchange;
   resolveOnchangeViewId?: () => unknown;
   formFields:ComputedRef<Record<string,FieldDescriptor>>; model:ComputedRef<string>; recordId:ComputedRef<number|null>;
-  rights:ComputedRef<{write:boolean}>; formData:Record<string,unknown>; originalValues:Ref<Record<string,unknown>>;
-  submissionFeedback:Ref<any>; relationKeywords:Record<string,string>; invalidatedRelationKeywords:Record<string,string>;
+  formData:Record<string,unknown>; originalValues:Ref<Record<string,unknown>>;
+  relationKeywords:Record<string,string>; invalidatedRelationKeywords:Record<string,string>;
   clearedDynamicRelationFields:Record<string,boolean>; relationQueryTimers:Record<string,ReturnType<typeof setTimeout>>;
   relationOptions:Ref<Record<string,RelationOption[]>>; validationErrors:Ref<string[]>; validationFieldErrors:Ref<Record<string,BusinessFieldError>>;
   onchangeModifiersPatch:Ref<Record<string,Record<string,unknown>>>; onchangeWarnings:Ref<any[]>; onchangeLinePatches:Ref<any[]>;
@@ -35,7 +35,7 @@ export function useRecordFormState(context: {
   getOnchangeTimer:()=>ReturnType<typeof setTimeout>|null; setOnchangeTimer:(timer:ReturnType<typeof setTimeout>|null)=>void;
   contractV2ActionRules:ComputedRef<any[]>; layoutNodes:ComputedRef<LayoutNode[]>; nativeStatusbar:ComputedRef<any>;
   route:any;
-  isNativeFavoriteField:(name:string)=>boolean; clearDynamicRelationDependents:(name:string)=>void;
+  clearDynamicRelationDependents:(name:string)=>void;
   openRelationCreateForm:(name:string,descriptor?:FieldDescriptor)=>Promise<unknown>; openRelationSearchDialog:(name:string,descriptor?:FieldDescriptor)=>Promise<unknown>;
   openRelationRecordForm:(name:string,descriptor?:FieldDescriptor)=>Promise<unknown>; relationOptionsForField:(name:string)=>RelationOption[];
   switchFormByRelationOption:(name:string,option:RelationOption)=>Promise<unknown>; queryRelationOptions:(name:string,keyword:string)=>Promise<RelationOption[]>;
@@ -81,8 +81,11 @@ export function useRecordFormState(context: {
     const wasDirty=context.dirtyFieldSet.delete(key);const wasChanged=context.changedFieldSet.delete(key);
     if(wasDirty||wasChanged)noteFeedbackDraftChange(key);
     if(wasChanged&&!context.changedFieldSet.size&&onchangeTimer){clearTimeout(onchangeTimer);onchangeTimer=null;context.setOnchangeTimer(null);}};
-  const persistNativeFavoriteField=async(name:string,checked:boolean,previous:unknown)=>{try{await writeContractFormRecord({model:context.model.value,ids:[context.recordId.value],vals:{[name]:checked},context:{}});context.originalValues.value={...context.originalValues.value,[name]:checked};context.changedFieldSet.delete(name);context.dirtyFieldSet.delete(name);}catch{context.formData[name]=previous;context.submissionFeedback.value={kind:'error',message:'保存失败，请稍后重试。'};}};
-  const setBooleanField=(name:string,checked:boolean,occurrenceKey?:string)=>{if(!isFieldWritable(name,occurrenceKey))return;const previous=context.formData[name];context.formData[name]=checked;if(context.isNativeFavoriteField(name)&&context.recordId.value&&context.rights.value.write){void persistNativeFavoriteField(name,checked,previous);return;}syncFieldDirty(name);};
+  const setBooleanField = (name: string, checked: boolean, occurrenceKey?: string) => {
+    if (!isFieldWritable(name, occurrenceKey)) return;
+    context.formData[name] = checked;
+    syncFieldDirty(name);
+  };
   const setMany2oneField=(name:string,descriptor:FieldDescriptor|undefined,value:string,occurrenceKey?:string)=>{const normalized=String(value||'').trim();if(normalized===MANY2ONE_OPEN_RECORD_OPTION){void context.openRelationRecordForm(name,descriptor);return;}if(!isFieldWritable(name,occurrenceKey))return;if(!normalized){forgetPendingInlineCreate(name);context.formData[name]=false;context.relationKeywords[name]='';context.clearDynamicRelationDependents(name);syncFieldDirty(name);return;}
     if(normalized===MANY2ONE_CREATE_OPTION){void context.openRelationCreateForm(name,descriptor);return;}if(normalized===MANY2ONE_SEARCH_MORE_OPTION){void context.openRelationSearchDialog(name,descriptor);return;}
     const id=Number(normalized);if(!Number.isFinite(id)||id<=0){context.formData[name]=false;context.relationKeywords[name]='';context.clearDynamicRelationDependents(name);syncFieldDirty(name);return;}

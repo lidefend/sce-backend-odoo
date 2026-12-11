@@ -4,7 +4,7 @@ import {
   resolveTemplateInputValue,
   type FormSectionMapperFieldNode,
 } from './formSection.mapper';
-import type { TemplateSelectOption } from './formSection.types';
+import type { FormSectionFieldSchema, TemplateSelectOption } from './formSection.types';
 
 export type CreateFormSectionFieldSchemaBuilderContext = {
   resolveFieldType: (descriptor?: FieldDescriptor) => string;
@@ -69,4 +69,27 @@ export function createFormSectionFieldSchemaBuilder(context: CreateFormSectionFi
     many2oneSearchToken: context.many2oneSearchToken,
     many2oneOpenToken: context.many2oneOpenToken,
   });
+}
+
+export function decorateFormFavoriteField(schemas: readonly FormSectionFieldSchema[]): FormSectionFieldSchema[] {
+  const favorite = schemas.find((field) => field.widget === 'boolean_favorite');
+  if (!favorite || schemas.length === 1) return [...schemas];
+
+  const fields = schemas.filter((field) => field !== favorite);
+  const target = fields.find((field) => field.name === 'name')
+    || fields.find((field) => ['char', 'text'].includes(field.type))
+    || fields[0];
+  const value = favorite.inputValue ?? favorite.value;
+  const normalized = String(value ?? '').trim().toLowerCase();
+  return fields.map((field) => field === target ? {
+    ...field,
+    favoriteToggle: {
+      occurrenceKey: favorite.key,
+      name: favorite.name,
+      label: favorite.label || favorite.name,
+      active: normalized === '1' || normalized === 'true',
+      readonly: favorite.readonly,
+      descriptor: favorite.descriptor,
+    },
+  } : field);
 }

@@ -2056,7 +2056,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "f4df9a3aebfe53df37e0ca5b9b3c9ef4222f9de110a590d1c01a3d4637fd337e",
+      "digest": "97f87a0c911957ed545896ca9a269209fe2f7562cd617cc7f9a460f69660f7ac",
       "nativeStyleSelectors": [],
       "path": "components/template/FormSection.vue",
       "referenceNativeStyleSelectors": [
@@ -2106,7 +2106,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "c1f6cc9be05d2d7a6cf5c7cc7389296f9e347cfa1f32f5de05af0c88e21e1ba6",
+      "digest": "02c93d2f319d6054b5eb70b222c7ee2da605e9ab46ece4b52c804f56fff39c73",
       "nativeStyleSelectors": [],
       "path": "components/template/NativeFormTreeRenderer.vue",
       "referenceNativeStyleSelectors": [],
@@ -2344,7 +2344,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "386960b77b12e0b994a64d1fdcea020f5819c5a22ed2779047fa520d95e78951",
+      "digest": "57f3701aafb38cf84bca9986abed9df8bf2365f93a934df019ece9a424bc283d",
       "nativeStyleSelectors": [],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -3373,7 +3373,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "fc802996504a2b57b1ac363ce29d9be9ef91d923ede662b77358a43fec81de3b",
+  "currentInputDigest": "7339908ed307f796c76ba75e28ec9b1f5c1168e68c0cf80d37ab7e2b463c8971",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

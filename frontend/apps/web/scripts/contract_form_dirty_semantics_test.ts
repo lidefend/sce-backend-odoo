@@ -3,6 +3,10 @@ import { computed, ref } from 'vue';
 
 import { useRecordFormState } from '../src/pages/contractForm/useRecordFormState';
 import { useRecordRelationships } from '../src/pages/contractForm/useRecordRelationships';
+import { decorateFormFavoriteField } from '../src/components/template/formSection.adapter';
+import { dispatchTemplateFieldChange, favoriteFieldChange } from '../src/components/template/fieldChange.dispatcher';
+import { buildSaveRecordPayload } from '../src/pages/contractForm/saveRecordHelpers';
+import type { FormSectionFieldSchema } from '../src/components/template/formSection.types';
 import { fieldType } from '../src/pages/contractForm/fieldUtils';
 
 // Dirty semantics are a consumer responsibility, not a permission decision.
@@ -21,6 +25,7 @@ function harness(options: {
   formData: Record<string, unknown>;
   originalValues: Record<string, unknown>;
   rules?: Array<Record<string, unknown>>;
+  fieldOccurrenceDecision?: (name: string, key: string) => 'writable' | 'blocked' | 'unresolved';
 }) {
   const fields = options.fields;
   const formData = { ...options.formData };
@@ -36,10 +41,8 @@ function harness(options: {
     formFields: computed(() => fields),
     model: computed(() => 'project.project'),
     recordId: ref(581),
-    rights: computed(() => ({ write: true })),
     formData,
     originalValues,
-    submissionFeedback: ref(null),
     relationKeywords: {},
     invalidatedRelationKeywords: {},
     clearedDynamicRelationFields: {},
@@ -59,7 +62,6 @@ function harness(options: {
     layoutNodes: computed(() => Object.keys(fields).map((name) => ({ kind: 'field', name, readonly: false, descriptor: fields[name] }))),
     nativeStatusbar: computed(() => ({ field: '', readonly: false })),
     route: { query: {} },
-    isNativeFavoriteField: () => false,
     clearDynamicRelationDependents: () => {},
     openRelationCreateForm: async () => undefined,
     openRelationSearchDialog: async () => undefined,
@@ -81,7 +83,7 @@ function harness(options: {
     applyOnchangeLinePatches: () => {},
     isWritableFieldVisible: () => true,
     canonicalFieldWritable: () => true,
-    fieldOccurrenceDecision: () => 'writable',
+    fieldOccurrenceDecision: options.fieldOccurrenceDecision ?? (() => 'writable'),
     pendingInlineCreateFields: ref([]),
   } as unknown as Parameters<typeof useRecordFormState>[0];
 
@@ -375,3 +377,56 @@ assert.equal(JSON.stringify(child.fieldRows('lines')), linkFailureBefore);
 assert.equal(h.context.formData.name, linkParentBefore);
 assert.equal(h.context.validationErrors.value.length, 1);
 console.log('formstate native LINK data and cross-field staged rejection: passed');
+
+{
+  const favorite: FormSectionFieldSchema = {
+    key: 'field.is_favorite.editable',
+    name: 'is_favorite', label: '收藏', type: 'boolean', widget: 'boolean_favorite',
+    required: false, readonly: false, inputValue: true,
+  };
+  const title: FormSectionFieldSchema = {
+    key: 'field.name', name: 'name', label: '名称', type: 'char', required: true, readonly: false,
+  };
+  const [displayTitle] = decorateFormFavoriteField([favorite, title]);
+  const change = favoriteFieldChange(displayTitle.favoriteToggle);
+  assert.deepEqual(change, {
+    occurrenceKey: favorite.key, name: favorite.name, type: 'boolean', value: false, descriptor: undefined,
+  });
+
+  const h = harness({
+    fields: { is_favorite: { type: 'boolean', name: 'is_favorite', widget: 'boolean_favorite' } },
+    formData: { is_favorite: true },
+    originalValues: { is_favorite: true },
+    fieldOccurrenceDecision: (_name, key) => key === favorite.key ? 'writable' : 'blocked',
+  });
+  const dispatch = (event: NonNullable<typeof change>) => dispatchTemplateFieldChange(event, {
+    onBoolean: h.api.setBooleanField,
+    onMany2one: () => assert.fail('favorite changes are boolean'),
+    onSelection: () => assert.fail('favorite changes are boolean'),
+    onText: () => assert.fail('favorite changes are boolean'),
+  });
+  assert.ok(change);
+  dispatch({ ...change, occurrenceKey: 'field.is_favorite.readonly' });
+  assert.equal(h.context.formData.is_favorite, true);
+  assert.equal(h.dirtyFieldSet.size, 0);
+  dispatch(change);
+  assert.equal(h.context.formData.is_favorite, false);
+  assert.equal(h.context.originalValues.value.is_favorite, true);
+  assert.deepEqual([...h.dirtyFieldSet], ['is_favorite']);
+  assert.deepEqual(buildSaveRecordPayload({
+    comparableFieldValue: h.api.comparableFieldValue,
+    formFields: h.context.formFields.value,
+    editableMap: h.api.collectWritableValues(),
+    dirtyFieldSet: h.dirtyFieldSet,
+    formData: h.context.formData,
+    originalValues: h.context.originalValues.value,
+    recordId: h.context.recordId.value,
+  }), { is_favorite: false });
+  dispatch({ ...change, value: true });
+  assert.equal(h.dirtyFieldSet.size, 0);
+  assert.deepEqual(h.api.collectWritableValues(), {});
+  assert.deepEqual(decorateFormFavoriteField([favorite]), [favorite]);
+  const [readonlyTitle] = decorateFormFavoriteField([{ ...favorite, readonly: true }, title]);
+  assert.equal(favoriteFieldChange(readonlyTitle.favoriteToggle), null);
+}
+console.log('[contract-form-dirty-semantics] favorite draft and occurrence PASS cases=4');

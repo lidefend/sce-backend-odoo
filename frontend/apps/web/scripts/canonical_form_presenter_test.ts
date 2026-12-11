@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { decorateFormFavoriteField } from '../src/components/template/formSection.adapter';
 import contractV2Schema from '../../../../docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json';
 import { decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 import {
@@ -49,7 +50,6 @@ import { contractActionConfirmationPrompt } from '../src/pages/contractForm/acti
 import { canonicalFormActionIconClass } from '../src/pages/contractForm/canonicalFormActionIcon';
 import {
   buildCanonicalNativeFormBridge,
-  resolveCanonicalNativeFieldSchemas,
 } from '../src/pages/contractForm/canonicalNativeFormBridge';
 import { normalizeContractFieldValue } from '../src/pages/contractForm/valueUtils';
 import { relationCreateMode } from '../src/pages/contractForm/relationDescriptor';
@@ -95,7 +95,6 @@ import { collectUnifiedPageContractV2FieldWidgets } from '../src/app/contracts/u
 import { computed, reactive, ref } from 'vue';
 import { useRecordFormProgress } from '../src/pages/contractForm/useRecordFormProgress';
 import {
-  collectNativeFavoriteFieldNames,
   nativeNodeFieldDescriptor,
   nativeNodeWidget,
   nativeNodeWidgetSemantics,
@@ -1144,19 +1143,6 @@ assert.equal(nativeNodeWidget({
     widgetOptions: { kind: 'date_range', end_field: 'date' },
   },
 }), 'daterange');
-const declaredFavoriteFields = new Set<string>();
-collectNativeFavoriteFieldNames([
-  { type: 'field', name: 'dashboard_visible', widget: 'checkbox', string: '仪表板' },
-  { type: 'field', name: 'component_favorite', widget: 'checkbox', componentConfig: { nativeWidget: 'boolean_favorite' } },
-  { type: 'field', name: 'favorite_flag', widget: 'boolean_favorite' },
-  { type: 'field', name: 'is_favorite', widget: 'checkbox' },
-], declaredFavoriteFields);
-assert.deepEqual(
-  [...declaredFavoriteFields],
-  ['favorite_flag'],
-  'favorite persistence is selected only by declared native widget identity, never by field name, label or componentConfig',
-);
-
 const nestedOne2manyRows = reactive({ responsibility_ids: [{ isNew: true, dirty: true, removed: false }] });
 const nestedProgress = useRecordFormProgress({
   layoutNodes: () => [],
@@ -2134,7 +2120,7 @@ assert.equal(canonicalNodeHasContent(bodyActionNode!), true);
 assert.deepEqual(bodyActionModel.actionBar.map((action) => action.key), ['action_submit']);
 const nativeBridge = buildCanonicalNativeFormBridge(bodyActionModel);
 assert.deepEqual(
-  resolveCanonicalNativeFieldSchemas([
+  decorateFormFavoriteField([
     {
       key: 'field.is_favorite', name: 'is_favorite', label: 'Favorite', type: 'boolean', widget: 'boolean_favorite',
       required: false, readonly: false, inputValue: false,
@@ -2148,13 +2134,13 @@ assert.deepEqual(
     key: 'field.name', name: 'name', label: 'Name', type: 'char', required: true, readonly: true,
     inputValue: 'Canonical record title',
     favoriteToggle: {
-      name: 'is_favorite', label: 'Favorite', active: false, readonly: false, descriptor: undefined,
+      occurrenceKey: 'field.is_favorite', name: 'is_favorite', label: 'Favorite', active: false, readonly: false, descriptor: undefined,
     },
   }],
   'canonical native title projection must decorate the textual title with favorite state instead of rendering the boolean as H1',
 );
 assert.deepEqual(
-  resolveCanonicalNativeFieldSchemas([
+  decorateFormFavoriteField([
     {
       key: 'field.is_favorite', name: 'is_favorite', label: 'Favorite', type: 'boolean', widget: 'checkbox',
       required: false, readonly: false, inputValue: false,

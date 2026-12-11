@@ -469,6 +469,7 @@ import type {
   FormSectionFieldChange,
   TemplateFieldType,
 } from './formSection.types';
+import { favoriteFieldChange } from './fieldChange.dispatcher';
 import type { RelationFieldAdapter } from './relationField.types';
 import { resolveInputPlaceholder, resolveSelectPlaceholder } from './placeholder.mapper';
 import {
@@ -1113,14 +1114,8 @@ function emitDateRangeEndChange(field: FormSectionFieldSchema, value: string | n
 }
 
 function emitFavoriteToggle(field: FormSectionFieldSchema) {
-  const favorite = field.favoriteToggle;
-  if (!favorite || favorite.readonly) return;
-  emit('field-change', {
-    name: favorite.name,
-    type: 'boolean',
-    value: !favorite.active,
-    descriptor: favorite.descriptor,
-  });
+  const change = favoriteFieldChange(field?.favoriteToggle);
+  if (change) emit('field-change', change);
 }
 
 function emitFieldAction(field: FormSectionFieldSchema, action: FormSectionFieldAction) {

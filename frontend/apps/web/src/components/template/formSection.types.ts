@@ -63,6 +63,7 @@ export type FormSectionFieldSchema = {
   one2manyPageSize?: unknown;
 
   favoriteToggle?: {
+    occurrenceKey: string;
     name: string;
     label: string;
     active: boolean;

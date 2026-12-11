@@ -478,6 +478,7 @@ import type {
   FormSectionFieldChange,
   FormSectionFieldSchema,
 } from './formSection.types';
+import { favoriteFieldChange } from './fieldChange.dispatcher';
 import type { RelationFieldAdapter } from './relationField.types';
 
 defineOptions({ name: 'NativeFormTreeRenderer' });
@@ -849,7 +850,8 @@ function renderSegments(node: NativeFormLayoutNode) {
 }
 
 function titleFieldForNode(node: NativeFormLayoutNode) {
-  return props.fieldSchemasForNodes(fieldChildren(node))[0];
+  const field = props.fieldSchemasForNodes(fieldChildren(node))[0];
+  return field?.widget === 'boolean_favorite' ? undefined : field;
 }
 
 function titleFieldValue(field?: FormSectionFieldSchema) {
@@ -860,6 +862,7 @@ function titleFieldValue(field?: FormSectionFieldSchema) {
 function emitTitleFieldChange(field: FormSectionFieldSchema | undefined, value: string) {
   if (!field) return;
   emit('field-change', {
+    occurrenceKey: field.key,
     name: field.name,
     type: field.type,
     widget: field.widget,
@@ -869,14 +872,8 @@ function emitTitleFieldChange(field: FormSectionFieldSchema | undefined, value: 
 }
 
 function emitTitleFavoriteToggle(field: FormSectionFieldSchema | undefined) {
-  const favorite = field?.favoriteToggle;
-  if (!favorite || favorite.readonly) return;
-  emit('field-change', {
-    name: favorite.name,
-    type: 'boolean',
-    value: !favorite.active,
-    descriptor: favorite.descriptor,
-  });
+  const change = favoriteFieldChange(field?.favoriteToggle);
+  if (change) emit('field-change', change);
 }
 
 function buttonChildren(node: NativeFormLayoutNode) {

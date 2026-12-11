@@ -172,7 +172,7 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
   const {
     baseNativeFormLayoutNodes, currentNativeFieldOrder, ensureFieldOrderDraftStartsFromCurrentLayout,
     evaluateNativeActionVisibility, evaluateNativeModifierValue, fieldModifierMap, formDataFieldNames, isFieldVisible,
-    isNativeFavoriteField, isNativeFieldVisible, isNativeLayoutNodeVisible, isWritableFieldVisible,
+    isNativeFieldVisible, isNativeLayoutNodeVisible, isWritableFieldVisible,
     nativeFormLayoutNodes, nativeFormRootColumns, nativeGroupCount, nativeNotebookPageCount, nativeStatusbar, nativeStatusbarNodeIdentity,
     nativeVisibleFieldNames, nativeVisibleSectionTitles, rawNativeFormLayoutNodes, resolveNativeButtonLabel,
     runtimeFieldStates, runtimeNativeFormLayoutNodes, runtimeOccurrenceState, runtimeState, setStatusbarValue, showNativeDefaultSectionTitle, useNativeFormTree,
@@ -436,7 +436,6 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     fieldModifierMap,
     formDataFieldNames,
     isFieldVisible,
-    isNativeFavoriteField,
     isNativeFieldVisible,
     isNativeLayoutNodeVisible,
     isWritableFieldVisible,

@@ -111,8 +111,6 @@ export function useRecordFormFieldSchemas(context: {
     }),
     orderActive:context.isContractFieldOrderEditable.value&&context.fieldOrderPreviewActive.value,
     fieldOrder:context.fieldOrderDraft.value,
-    favoriteActive:(name)=>Boolean(context.formData[name]),
-    favoriteReadonly:(field)=>Boolean(field.readonly),
   });
   const layoutNodes=computed<LayoutNode[]>(()=>{
     // Track every formData value so native field schemas rebuild when a value

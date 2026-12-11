@@ -381,7 +381,6 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     layoutNodes: ref([{ kind: 'field', name: 'tags', label: '标签', descriptor, readonly: false }]),
     nativeStatusbar: ref({}),
     route: { query: {} },
-    isNativeFavoriteField: () => false,
     clearDynamicRelationDependents: () => {},
     openRelationCreateForm: async () => undefined,
     openRelationSearchDialog: async () => undefined,

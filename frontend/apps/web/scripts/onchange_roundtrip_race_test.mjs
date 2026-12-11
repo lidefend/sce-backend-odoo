@@ -91,7 +91,6 @@ function makeContext(requests) {
     },
     nativeStatusbar: { value: {} },
     route: { query: {} },
-    isNativeFavoriteField: () => false,
     clearDynamicRelationDependents: () => {},
     openRelationCreateForm: async () => ({}),
     openRelationSearchDialog: async () => ({}),
