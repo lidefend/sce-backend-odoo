@@ -2,13 +2,14 @@ import { asDict } from './primaryRecordSource';
 import { isRelationValueField, relationRowIdentity, relationRowsAt } from './relationRowPatch';
 import { childModifierAllows } from './relationChildInteraction';
 import { isNumericFieldType, matchesNumericBaseline, normalizeNumericValue } from './numericField';
+import { isPlainScalarType, matchesPlainScalarBaseline, normalizePlainScalarValue } from './plainScalarField';
 
 type Dict = Record<string, unknown>;
 type Command = [0, number | string, Dict] | [1, number, Dict] | [2 | 3 | 4, number];
 export type RelationWriteCommands = Record<string, Command[]>;
 export type MembershipOperation = 2 | 3 | 4;
 export type RelationMembershipEdits = ReadonlyMap<string, ReadonlyMap<number, MembershipOperation>>;
-export type RelationWriteColumn = { name: string; type: string; label: string; digits?: unknown; forceSave?: boolean; editLocked?: boolean };
+export type RelationWriteColumn = { name: string; type: string; label: string; digits?: unknown; size?: unknown; trim?: unknown; forceSave?: boolean; editLocked?: boolean };
 export type RelationWriteBinding = {
   fieldCode: string; dataKey: string; fieldType: string;
   canWrite: boolean;
@@ -59,8 +60,12 @@ export function relationWriteColumns(subview: unknown): RelationWriteColumn[] {
     if (!editable && !forceSave) return [];
     const label = column.label || field.string;
     const digits = column.digits ?? field.digits;
+    const size = column.size ?? field.size;
+    const trim = column.trim ?? field.trim;
     return [{ name, type, label: typeof label === 'string' && label ? label : name,
       ...(digits !== undefined ? { digits } : {}),
+      ...(size !== undefined ? { size } : {}),
+      ...(trim !== undefined ? { trim } : {}),
       ...(forceSave ? { forceSave: true } : {}), ...(!editable ? { editLocked: true } : {}) }];
   }).filter((column, index, all) => all.filter(item => item.name === column.name).length === 1);
 }
@@ -91,8 +96,8 @@ export function normalizeLineValue(value: unknown, column: RelationWriteColumn):
     if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) return id;
   } else if (isNumericFieldType(type)) {
     return normalizeNumericValue(value, { ...column, type });
-  } else if (type === 'boolean') {
-    if (typeof value === 'boolean') return value;
+  } else if (isPlainScalarType(type)) {
+    return normalizePlainScalarValue(value, { ...column, type });
   } else if (typeof value === 'string' || value === false || value === null) return value;
   throw new Error(`明细字段「${label}」的值与类型声明不符。`);
 }
@@ -170,7 +175,9 @@ export function buildRelationWriteCommands(params: {
         if (old) {
           const unchanged = numeric && (typeof wire === 'number' || wire === false)
             ? matchesNumericBaseline(wire, old[column.name], { ...column, type })
-            : equalRecordValue(wire, normalizeLineValue(old[column.name], column));
+            : isPlainScalarType(type) && (typeof wire === 'string' || typeof wire === 'boolean')
+              ? matchesPlainScalarBaseline(wire, old[column.name], type)
+              : equalRecordValue(wire, normalizeLineValue(old[column.name], column));
           if (unchanged) return [];
         }
         return [[column.name, wire]];

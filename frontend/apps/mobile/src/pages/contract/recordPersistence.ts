@@ -5,6 +5,7 @@ import { readMany2oneIdentity } from './relationCandidates';
 import { writeNativeSelection, type NativeSelectionPolicy } from './fieldSelection';
 import { isNumericFieldType, numericWriteValue, type NumericFieldPolicy } from './numericField';
 import { isTemporalFieldType, temporalWriteValue, type TemporalPolicy } from './temporalField';
+import { isPlainScalarType, plainScalarWriteValue, type PlainScalarPolicy } from './plainScalarField';
 import { equalRecordValue, type RelationWriteCommands } from './relationPersistence';
 
 type Dict = Record<string, unknown>;
@@ -65,13 +66,18 @@ export function captureRecordPersistence(params: Dict, runtime: Dict, row: Dict)
 
 export type MobilePersistenceBaseline = ReturnType<typeof captureRecordPersistence>;
 
+interface RecordFieldPolicies {
+  memberFields?: ReadonlySet<string>;
+  selections?: ReadonlyMap<string, NativeSelectionPolicy>;
+  numerics?: ReadonlyMap<string, NumericFieldPolicy>;
+  temporals?: ReadonlyMap<string, TemporalPolicy>;
+  plainScalars?: ReadonlyMap<string, PlainScalarPolicy>;
+}
+
 export function buildMobilePersistence(
   baseline: MobilePersistenceBaseline, operation: Operation, model: string, id: number,
   draft: Dict, fields: ReadonlyMap<string, string>, relationCommands: RelationWriteCommands,
-  memberFields: ReadonlySet<string> = new Set(),
-  selectionFields: ReadonlyMap<string, NativeSelectionPolicy> = new Map(),
-  numericFields: ReadonlyMap<string, NumericFieldPolicy> = new Map(),
-  temporalFields: ReadonlyMap<string, TemporalPolicy> = new Map(),
+  policies: RecordFieldPolicies = {},
 ) {
   if (operation !== baseline.operation || model !== baseline.model || id !== baseline.id) {
     throw new Error('保存动作与当前记录不一致，请重新加载。');
@@ -83,23 +89,28 @@ export function buildMobilePersistence(
     if (!type || name === 'id' || name.startsWith('_')) continue;
     const value = draft[name];
     if (type === 'selection') {
-      const selected = writeNativeSelection(selectionFields.get(name), value, baseline.row[name], operation);
+      const selected = writeNativeSelection(policies.selections?.get(name), value, baseline.row[name], operation);
       if (selected !== undefined) vals[name] = selected;
       continue;
     }
     if (isNumericFieldType(type)) {
-      const numeric = numericWriteValue(value, baseline.row[name], numericFields.get(name) ?? { type, label: name }, operation);
+      const numeric = numericWriteValue(value, baseline.row[name], policies.numerics?.get(name) ?? { type, label: name }, operation);
       if (numeric !== undefined) vals[name] = numeric;
       continue;
     }
     if (isTemporalFieldType(type)) {
-      const temporal = temporalWriteValue(temporalFields.get(name), value, baseline.row[name], operation);
+      const temporal = temporalWriteValue(policies.temporals?.get(name), value, baseline.row[name], operation);
       if (temporal !== undefined) vals[name] = temporal;
+      continue;
+    }
+    if (isPlainScalarType(type)) {
+      const scalar = plainScalarWriteValue(value, baseline.row[name], policies.plainScalars?.get(name) ?? { type, label: name }, operation);
+      if (scalar !== undefined) vals[name] = scalar;
       continue;
     }
     if (value === undefined) continue;
     if (operation === 'write' && equalRecordValue(value, baseline.row[name])) continue;
-    if (type === 'many2many' && memberFields.has(name)) {
+    if (type === 'many2many' && policies.memberFields?.has(name)) {
       const commands = memberWriteCommands(baseline.row[name], value, operation === 'create');
       if (commands.length) vals[name] = commands;
       continue;

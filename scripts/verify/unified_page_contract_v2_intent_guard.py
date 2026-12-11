@@ -188,9 +188,9 @@ def main() -> int:
             _fail(errors, f"mobile terminal renderer must trigger v2 field onchange token: {token}")
     for token in ('numericDigits: descriptor.digits', 'currencyField: asText(descriptor.currencyField)',
                   ':inputmode="numericInputMode(field.fieldType)"', "canEditNumericField(field)",
-                  "setEditableFieldValue(active, detail.value)", "if (numericDraftError(currentRecord) || temporalDrafts.value.size) return;",
+                  "setEditableFieldValue(active, detail.value)", "if (scalarDraftError(currentRecord) || temporalDrafts.value.size) return;",
                   "numericOnchangeValue(record[name], baseline?.row[name], policy)",
-                  "const numericError = numericDraftError(draft)", "nativeNumericPolicies.value"):
+                  "const scalarError = scalarDraftError(draft)", "nativeNumericPolicies.value"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must honor typed scalar input contracts: {token}")
     for token in ("temporal: descriptor.temporal", "canEditTemporalField(field)", 'mode="date"', 'mode="time"',
@@ -199,6 +199,12 @@ def main() -> int:
                   "temporalOnchangeValue(record[name], baseline?.row[name], field.fieldType)", "const temporalFields = nativeTemporalPolicies.value"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must honor native temporal declarations: {token}")
+    for token in ("nativeFieldType: asText(descriptor.fieldType)", "fieldSize: descriptor.size", "fieldTrim: descriptor.trim",
+                  "canWritePlainScalar(field)", ':checked="records[0][field.fieldCode] === true"',
+                  "typeof value !== 'boolean' || !widgets.value.includes(field)", ':maxlength="-1"',
+                  "plainScalarOnchangeValue(record[name], baseline?.row[name], policy)", "plainScalarInputError(field)"):
+        if token not in mobile_source:
+            _fail(errors, f"mobile terminal renderer must honor native boolean and text declarations: {token}")
     for token in ("isBooleanField", "isSelectionField", "setEditableFieldValue", "<switch", "<picker",
                   "nativeSelection: nativeSelectionOptions(descriptor.selection)", "openSelectionEditor(field)",
                   "sameSelectionOptions(editor.options, options)", "current?.find(option => option.value === value)",
@@ -230,8 +236,9 @@ def main() -> int:
     if not 0 <= save_dispatch < api_data_refresh:
         _fail(errors, "mobile must route the formal record.save action before generic api.data refresh")
     for token in ("semantics: asDict(row.actionSemantics)", "recordPersistenceReadParams(plan.params, runtimePolicy)",
-                  "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields,",
-                  "selectionFields, nativeNumericPolicies.value, temporalFields)",
+                  "buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, {",
+                  "memberFields, selections: selectionFields, numerics: nativeNumericPolicies.value, temporals: temporalFields,",
+                  "plainScalars: nativePlainPolicies.value",
                   "const relationCommands = buildRelationWriteCommands(",
                   "retireWrittenRelationDrafts(bindings, relationFields)",
                   "await refreshWrittenRelations(relationCommands",

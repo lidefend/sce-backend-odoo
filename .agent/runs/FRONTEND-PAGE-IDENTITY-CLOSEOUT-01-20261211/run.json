@@ -29,6 +29,7 @@
     "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
     "frontend/apps/mobile/scripts/numeric_field_test.ts",
+    "frontend/apps/mobile/scripts/plain_scalar_field_test.ts",
     "frontend/apps/mobile/scripts/temporal_field_test.ts",
     "frontend/apps/mobile/scripts/native_selection_test.ts",
     "frontend/apps/mobile/scripts/many2one_candidates_test.ts",
@@ -45,6 +46,7 @@
     "frontend/apps/mobile/src/pages/contract/many2manyMembers.ts",
     "frontend/apps/mobile/src/pages/contract/index.vue",
     "frontend/apps/mobile/src/pages/contract/numericField.ts",
+    "frontend/apps/mobile/src/pages/contract/plainScalarField.ts",
     "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
     "frontend/apps/mobile/src/pages/contract/temporalField.ts",
     "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
@@ -1254,10 +1256,25 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "mobile-plain-scalar-field": {
+      "target": "verify.frontend.mobile_plain_scalar_field.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/mobile/scripts/plain_scalar_field_test.ts",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/plainScalarField.ts",
+        "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
+        "frontend/apps/mobile/src/pages/contract/relationPersistence.ts",
+        "frontend/packages/schema/src/recordWriteWire.ts",
+        "scripts/verify/unified_page_contract_v2_intent_guard.py",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit Mobile other native scalar editor admission, starting with boolean and text values, declared size and trim, and compatibility widgets that bypass declared field types. Keep producer gaps on their owning tracks.",
+  "next_exact_step": "Audit Mobile read-only structured field presentation for JSON, properties and references. Preserve declared readable values and remove any remaining generic rendering that loses structure or implies unsupported editing. Keep verified producer gaps on their owning tracks.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

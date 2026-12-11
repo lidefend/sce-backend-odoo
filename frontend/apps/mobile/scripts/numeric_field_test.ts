@@ -88,7 +88,7 @@ test('parent save serializes typed numbers and clears without changing the draft
   const policies = new Map([['amount', money], ['count', integer]]);
   const draft = { ...row, amount: '', count: '-12', note: '变更' };
   const save = (data: Record<string, unknown>) => buildMobilePersistence(
-    baseline, 'write', 'payment.request', 9, data, fields, {}, new Set(), new Map(), policies,
+    baseline, 'write', 'payment.request', 9, data, fields, {}, { numerics: policies },
   );
   assert.deepEqual(save(draft)?.vals, { amount: false, count: -12, note: '变更' });
   assert.throws(() => save({ ...draft, amount: '0.123' }), /2 位小数/);

@@ -82,7 +82,7 @@ test('versioned write validates the selected key with the latest field policy an
   const baseline = captureRecordPersistence(read, policy, { id: 5, type: 'out', name: '合同', _sc_record_version: version });
   const fields = new Map([['type', 'selection'], ['name', 'char']]);
   const save = (draft: Record<string, unknown>, selection: NativeSelectionPolicy) => buildMobilePersistence(
-    baseline, 'write', 'construction.contract', 5, draft, fields, {}, new Set(), new Map([['type', selection]]),
+    baseline, 'write', 'construction.contract', 5, draft, fields, {}, { selections: new Map([['type', selection]]) },
   );
   const draft = { ...baseline.row, type: 'in', name: '变更合同' };
   assert.deepEqual(save(draft, required), {
@@ -100,12 +100,12 @@ test('an untouched historical key does not block an independent save', () => {
   const draft = { ...baseline.row, name: '变更名称' };
   const fields = new Map([['type', 'selection'], ['name', 'char']]);
   assert.deepEqual(buildMobilePersistence(baseline, 'write', 'construction.contract', 5, draft, fields, {},
-    new Set(), new Map([['type', required]]))?.vals, { name: '变更名称' });
+    { selections: new Map([['type', required]]) })?.vals, { name: '变更名称' });
 });
 
 test('create forwards the declared default instead of selecting the first displayed option', () => {
   const baseline = captureRecordPersistence({ op: 'default_get', model: 'construction.contract', fields: ['type'] }, {}, { type: 'in' });
   const fields = new Map([['type', 'selection']]);
   assert.deepEqual(buildMobilePersistence(baseline, 'create', 'construction.contract', 0, baseline.row, fields, {},
-    new Set(), new Map([['type', required]]))?.vals, { type: 'in' });
+    { selections: new Map([['type', required]]) })?.vals, { type: 'in' });
 });

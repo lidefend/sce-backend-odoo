@@ -141,7 +141,7 @@
             class="field-row__value">{{ formatFieldValue(field, records[0][field.fieldCode]) }}</view>
           <switch
             v-else-if="isBooleanField(field)"
-            :checked="Boolean(records[0][field.fieldCode])"
+            :checked="records[0][field.fieldCode] === true"
             :disabled="field.disabled"
             @change="handleBooleanChange(field, $event)"
           />
@@ -183,8 +183,14 @@
             <button v-if="temporalDrafts.has(field.fieldCode)" class="field-row__load" @click="cancelTemporalDraft(field)">撤销</button>
           </view>
           <view v-else-if="isEditableField(field)" class="field-row__editor">
+            <textarea v-if="plainScalarControl(field.fieldType, field.widgetType) === 'textarea'"
+              class="field-row__input field-row__textarea" :maxlength="-1"
+              :value="editableFieldText(field, records[0][field.fieldCode])" :disabled="field.disabled"
+              @input="handleFieldInput(field, $event)" @blur="runFieldAction(field, 'blur')" />
             <input
+              v-else
               class="field-row__input"
+              :maxlength="-1"
               type="text"
               :inputmode="numericInputMode(field.fieldType)"
               :value="editableFieldText(field, records[0][field.fieldCode])"
@@ -192,9 +198,13 @@
               @input="handleFieldInput(field, $event)"
               @blur="runFieldAction(field, 'blur')"
             />
-            <text v-if="numericInputError(field)" class="relation-block__error">{{ numericInputError(field) }}</text>
+            <text v-if="plainScalarInputError(field)" class="relation-block__error">{{ plainScalarInputError(field) }}</text>
+            <text v-else-if="numericInputError(field)" class="relation-block__error">{{ numericInputError(field) }}</text>
           </view>
-          <view v-else class="field-row__value">{{ formatFieldValue(field, records[0][field.fieldCode]) }}</view>
+          <view v-else class="field-row__value">
+            {{ formatFieldValue(field, records[0][field.fieldCode]) }}
+            <text v-if="plainScalarAuthorityPending(field)" class="relation-block__error">等待服务端更新字段编辑授权</text>
+          </view>
         </view>
       </view>
       <view v-if="relationBlocks.length" class="relation-list">
@@ -254,8 +264,14 @@
           <view v-for="warning in relationEditor.warnings" :key="warning" class="warning-stack__item">{{ warning }}</view>
           <view v-for="field in relationEditorFields" :key="field" class="relation-editor__field">
             <text class="relation-editor__label">{{ field }}</text>
+            <textarea v-if="relationEditorColumnType(field) === 'text'"
+              class="relation-editor__input field-row__textarea" :maxlength="-1"
+              :disabled="!relationEditor.initialized || !childModifierAllows(relationEditor.modifiers, field, 'readonly')"
+              :value="relationEditorInputText(field)" @input="handleRelationEditorInput(field, $event)" />
             <input
+              v-else
               class="relation-editor__input"
+              :maxlength="-1"
               type="text"
               :inputmode="numericInputMode(relationEditorColumnType(field))"
               :disabled="!relationEditor.initialized || !childModifierAllows(relationEditor.modifiers, field, 'readonly')"
@@ -347,6 +363,10 @@ import {
 } from './relationPersistence';
 import { stageNativeRelation } from './relationNativeCommands';
 import {
+  isPlainScalarType, matchesPlainScalarBaseline, normalizePlainScalarValue, plainScalarControl, plainScalarOnchangeValue,
+  plainTextInput, type PlainScalarPolicy,
+} from './plainScalarField';
+import {
   combinePickedTime, datetimeParts, isTemporalFieldType, localDatetimeWire, readCalendarDate, readUserTimeZone,
   sameTemporalValue, temporalAuthority, temporalEmpty, temporalOnchangeValue, temporalWireValue, type TemporalParts, type TemporalPolicy,
 } from './temporalField';
@@ -383,6 +403,11 @@ interface ContractWidget {
   blockType: string;
   valueType: string;
   fieldType: string;
+  nativeFieldType: string;
+  fieldSize: unknown;
+  fieldTrim: unknown;
+  technical: boolean;
+  widgetAuth: string;
   relationModel: string;
   relationEntry: Dict;
   relationInverse: string;
@@ -532,6 +557,7 @@ const relationPicker = shallowRef<RelationPickerState | null>(null);
 const selectionEditor = shallowRef<SelectionEditorState | null>(null);
 const editedNativeSelections = new Set<string>();
 const editedNumericFields = new Set<string>();
+const editedPlainFields = new Set<string>();
 const editedTemporalFields = new Set<string>();
 const temporalDrafts = shallowRef(new Map<string, TemporalParts & { error: string }>());
 const sessionTimeZone = ref('');
@@ -617,6 +643,7 @@ const editableRelationPickerFields = computed(() => {
 });
 const nativeSelectionPolicies = computed(collectNativeSelectionPolicies);
 const nativeNumericPolicies = computed(collectNativeNumericPolicies);
+const nativePlainPolicies = computed(collectNativePlainPolicies);
 const nativeTemporalPolicies = computed(() => new Map(widgets.value.flatMap(field => {
   const policy = canEditTemporalField(field) && temporalPolicy(field);
   return policy ? [[field.fieldCode, policy] as const] : [];
@@ -790,6 +817,7 @@ async function loadContract(loadRelationPages = true) {
   closeSelectionEditor();
   editedNativeSelections.clear();
   editedNumericFields.clear();
+  editedPlainFields.clear();
   clearTemporalEdits();
   selectionRequestOwner.invalidate();
   openingRelationPicker.value = false;
@@ -949,6 +977,7 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
       }
       editedNativeSelections.clear();
       editedNumericFields.clear();
+      editedPlainFields.clear();
       clearTemporalEdits();
       persistenceBaseline.value = { ...baseline, endpoint, credential: token };
       if (plan.op === 'read') persistenceRecovery.value = '';
@@ -1196,6 +1225,11 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           blockType: asText(config.blockType),
           valueType: asText(config.valueType || config.type || widget.valueType || widget.value_type),
           fieldType: asText(descriptor.fieldType || config.fieldType || descriptor.ttype || descriptor.type),
+          nativeFieldType: asText(descriptor.fieldType),
+          fieldSize: descriptor.size,
+          fieldTrim: descriptor.trim,
+          technical: descriptor.technical === true,
+          widgetAuth: asText(widgetState.auth),
           relationModel: asText(descriptor.relation || config.relation),
           relationEntry: asDict(descriptor.relationEntry || config.relationEntry),
           relationInverse: asText(descriptor.relationField || descriptor.relation_field || config.relationField),
@@ -1287,7 +1321,7 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
   const containerPatchRows = asList(statusPatch.containerStatus).map((item) => asDict(item));
   const selectorPatchRows = asList(statusPatch.selectorStatus).map((item) => asDict(item));
   const widgetPatchRows = asList(statusPatch.widgetStatus).map((item) => asDict(item));
-  const fieldStatusRows = widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection' || isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType)).flatMap(field => {
+  const fieldStatusRows = widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection' || isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType) || isPlainScalarType(field.fieldType)).flatMap(field => {
     if (field.widgetId === `field.${field.fieldCode}`) return [];
     const patch = widgetPatchRows.find(row => row.widgetId === `field.${field.fieldCode}`);
     return patch ? [{ ...patch, widgetId: field.widgetId }] : [];
@@ -1746,7 +1780,9 @@ function relationEditorColumnType(field: string) {
 
 function relationEditorInputText(field: string) {
   const value = relationEditor.value.values[field];
-  return isNumericFieldType(relationEditorColumnType(field)) ? numericInputText(value) : formatEditableValue(value);
+  const type = relationEditorColumnType(field);
+  if (isNumericFieldType(type)) return numericInputText(value);
+  return type === 'char' || type === 'text' ? plainTextInput(value) : formatEditableValue(value);
 }
 
 function handleRelationEditorInput(field: string, event: unknown) {
@@ -1807,8 +1843,11 @@ async function runRelationChildInteraction() {
     if (!result || !ownsRequest()) throw new Error('当前表单已变化，请重新打开明细。');
     const settled = { ...values, ...result.patch };
     for (const field of editor.changed) {
-      if (isNumericFieldType(relationEditorColumnType(field)) && typeof settled[field] === 'number'
-        && settled[field] === values[field]) settled[field] = editor.values[field];
+      const type = relationEditorColumnType(field);
+      if (settled[field] === values[field] && ((isNumericFieldType(type) && typeof settled[field] === 'number')
+        || ((type === 'char' || type === 'text') && typeof editor.values[field] === 'string'))) {
+        settled[field] = editor.values[field];
+      }
     }
     relationEditor.value = {
       ...editor, initialized: true, phase: 'ready', changed: [], error: '',
@@ -1906,11 +1945,13 @@ function canUseRelationPicker(field: ContractWidget) {
 
 function normalizeFormDefaults(row: Dict, fields: readonly string[], readableFields: readonly string[]) {
   const result = { ...row };
-  for (const field of widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection' || isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType))) {
+  for (const field of widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection' || isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType) || isPlainScalarType(field.nativeFieldType))) {
     const name = field.fieldCode;
     if (!fields.includes(name)) continue;
     if (!Object.prototype.hasOwnProperty.call(row, name)) {
-      if (readableFields.includes(name)) result[name] = isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType) ? null : isMemberWidget(field) ? [] : false;
+      if (readableFields.includes(name)) {
+        result[name] = isMemberWidget(field) ? [] : field.fieldType === 'many2one' || field.fieldType === 'selection' ? false : null;
+      }
       continue;
     }
     if (!isMemberWidget(field)) continue;
@@ -2138,30 +2179,61 @@ function confirmRelationSelection() {
   if (id && label && (!Array.isArray(previous) || !asText(previous[1]))) updateDraftField(editor.field, [id, label]);
 }
 
-function isEditableField(field: ContractWidget): boolean {
-  if (isNumericFieldType(field.fieldType)) return canEditNumericField(field);
-  if (isListSurface.value || isPageReadonly.value || field.readonly || field.disabled || !field.fieldCode) return false;
-  const type = field.widgetType.toLowerCase();
-  const component = field.componentKey.toLowerCase();
-  return type === 'input' || component.includes('input') || component.includes('textarea');
+function plainPolicy(field: ContractWidget): PlainScalarPolicy | null {
+  if (!isPlainScalarType(field.nativeFieldType) || field.nativeFieldType !== field.fieldType) return null;
+  return { type: field.nativeFieldType, label: field.label, required: field.required, size: field.fieldSize, trim: field.fieldTrim };
 }
 
-function isBooleanField(field: ContractWidget): boolean {
-  if (isListSurface.value || isPageReadonly.value || field.readonly || field.disabled || !field.fieldCode) return false;
-  const type = `${field.widgetType} ${field.componentKey} ${field.valueType}`.toLowerCase();
-  return type.includes('boolean') || type.includes('switch') || type.includes('checkbox');
+function canWritePlainScalar(field: ContractWidget) {
+  const baseline = formWriteBaseline.value;
+  if (!baseline || !plainPolicy(field) || field.technical || !isBusinessDisplayField(field) || field.readonly || field.disabled
+    || (field.widgetAuth && !['edit', 'admin'].includes(field.widgetAuth))
+    || !baseline.fields.includes(field.fieldCode) || !Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode)) return false;
+  return Boolean(plainScalarControl(field.fieldType, field.widgetType)) || isDictionarySelectionField(field);
+}
+
+function plainScalarAuthorityPending(field: ContractWidget) {
+  return Boolean(formWriteBaseline.value?.fields.includes(field.fieldCode) && plainPolicy(field)
+    && !field.readonly && !field.disabled && field.widgetAuth === 'read');
+}
+
+function isEditableField(field: ContractWidget): boolean {
+  if (isNumericFieldType(field.fieldType)) return canEditNumericField(field);
+  const control = plainScalarControl(field.fieldType, field.widgetType);
+  return (control === 'input' || control === 'textarea') && canWritePlainScalar(field);
+}
+
+function isBooleanField(field: ContractWidget) {
+  return plainScalarControl(field.fieldType, field.widgetType) === 'switch' && canWritePlainScalar(field);
+}
+
+function collectNativePlainPolicies() {
+  const policies = new Map<string, PlainScalarPolicy>();
+  for (const field of widgets.value) {
+    const policy = canWritePlainScalar(field) && plainPolicy(field);
+    if (!policy) continue;
+    const previous = policies.get(field.fieldCode);
+    if (previous && (previous.size !== policy.size || previous.trim !== policy.trim)) {
+      policy.size = null;
+    }
+    policy.required ||= Boolean(previous?.required);
+    policies.set(field.fieldCode, policy);
+  }
+  return policies;
 }
 
 function isDictionarySelectionField(field: ContractWidget) {
   const type = `${field.widgetType} ${field.componentKey} ${field.valueType}`.toLowerCase();
-  return !isRelationPickerField(field) && field.fieldType !== 'selection'
+  return !isRelationPickerField(field) && !['selection', 'boolean'].includes(field.fieldType)
     && (type.includes('select') || type.includes('selection') || type.includes('radio'));
 }
 
 function canEditSelectionField(field: ContractWidget) {
   if (isListSurface.value || !isPageReadable.value || isPageReadonly.value || !isBusinessDisplayField(field)
     || field.readonly || field.disabled) return false;
-  if (field.fieldType !== 'selection') return isDictionarySelectionField(field);
+  if (field.fieldType !== 'selection') {
+    return isDictionarySelectionField(field) && (!isPlainScalarType(field.fieldType) || canWritePlainScalar(field));
+  }
   const baseline = formWriteBaseline.value;
   return Boolean(baseline && baseline.fields.includes(field.fieldCode)
     && Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode));
@@ -2314,7 +2386,8 @@ function collectNativeNumericPolicies() {
 }
 
 function editableFieldText(field: ContractWidget, value: unknown) {
-  return isNumericFieldType(field.fieldType) ? numericInputText(value) : formatEditableValue(value);
+  if (isNumericFieldType(field.fieldType)) return numericInputText(value);
+  return isPlainScalarType(field.fieldType) ? plainTextInput(value) : formatEditableValue(value);
 }
 
 function numericInputError(field: ContractWidget) {
@@ -2351,27 +2424,63 @@ function formatEditableValue(value: unknown): string {
   return String(value);
 }
 
-function handleFieldInput(field: ContractWidget, event: unknown) {
-  if (!records.value.length || !field.fieldCode) return;
-  const detail = asDict(asDict(event).detail);
-  if (!isNumericFieldType(field.fieldType)) {
-    setEditableFieldValue(field, detail.value);
-    return;
+function plainScalarInputError(field: ContractWidget) {
+  if (!editedPlainFields.has(field.fieldCode)) return '';
+  const policy = nativePlainPolicies.value.get(field.fieldCode);
+  if (!policy) return '';
+  try {
+    normalizePlainScalarValue(records.value[0]?.[field.fieldCode], policy);
+    return '';
+  } catch (err) {
+    return normalizeError(err, '请输入有效文本。');
   }
-  const active = widgets.value.find(item => item.widgetId === field.widgetId);
-  if (!active || active.fieldCode !== field.fieldCode || active.fieldType !== field.fieldType
-    || !canEditNumericField(active) || typeof detail.value !== 'string' || runningActionId.value) return;
-  if (editableFieldText(active, records.value[0][field.fieldCode]) === detail.value) return;
-  editedNumericFields.add(field.fieldCode);
-  setEditableFieldValue(active, detail.value);
-  // A corrected input can unblock an earlier field action even if it has no trigger of its own.
-  if (!resolveFieldAction(active, 'change') && pendingFieldActions.size && !numericDraftError(records.value[0])) {
+}
+
+function plainScalarDraftError(record: Dict) {
+  const baseline = persistenceBaseline.value;
+  for (const name of editedPlainFields) {
+    if (equalRecordValue(record[name], baseline?.row[name])) continue;
+    const policy = nativePlainPolicies.value.get(name);
+    if (!policy) return '已修改的文本或开关当前不可写，请重新加载后核对。';
+    try {
+      normalizePlainScalarValue(record[name], policy);
+    } catch (err) {
+      return normalizeError(err, '请输入有效文本。');
+    }
+  }
+  return '';
+}
+
+function scalarDraftError(record: Dict) {
+  return numericDraftError(record) || plainScalarDraftError(record);
+}
+
+function resumeBlockedFieldActions(field: ContractWidget) {
+  if (!resolveFieldAction(field, 'change') && pendingFieldActions.size && !scalarDraftError(records.value[0])) {
     queuePendingFieldActions(0);
   }
 }
 
+function handleFieldInput(field: ContractWidget, event: unknown) {
+  const record = records.value[0];
+  const detail = asDict(asDict(event).detail);
+  const active = widgets.value.find(item => item.widgetId === field.widgetId);
+  if (!record || typeof detail.value !== 'string' || runningActionId.value || !active
+    || active.fieldCode !== field.fieldCode || active.fieldType !== field.fieldType || !isEditableField(active)
+    || editableFieldText(active, record[active.fieldCode]) === detail.value) return;
+  if (isNumericFieldType(active.fieldType)) editedNumericFields.add(active.fieldCode);
+  else editedPlainFields.add(active.fieldCode);
+  setEditableFieldValue(active, detail.value);
+  resumeBlockedFieldActions(active);
+}
+
 function handleBooleanChange(field: ContractWidget, event: unknown) {
-  setEditableFieldValue(field, Boolean(asDict(asDict(event).detail).value));
+  const value = asDict(asDict(event).detail).value;
+  if (typeof value !== 'boolean' || !widgets.value.includes(field) || !isBooleanField(field)
+    || !records.value[0] || runningActionId.value || records.value[0][field.fieldCode] === value) return;
+  editedPlainFields.add(field.fieldCode);
+  setEditableFieldValue(field, value);
+  resumeBlockedFieldActions(field);
 }
 
 function openSelectionEditor(field: ContractWidget) {
@@ -2423,6 +2532,17 @@ function clearNativeSelection(editor: SelectionEditorState) {
 
 function updateSelectionDraft(field: ContractWidget, value: SelectionOption['value']) {
   if (field.fieldType === 'selection') editedNativeSelections.add(field.fieldCode);
+  if (isPlainScalarType(field.fieldType)) {
+    const policy = nativePlainPolicies.value.get(field.fieldCode);
+    if (!policy) return;
+    try {
+      normalizePlainScalarValue(value, policy);
+    } catch (err) {
+      pushWarningMessages([normalizeError(err, '选项值与字段类型不一致。')]);
+      return;
+    }
+    editedPlainFields.add(field.fieldCode);
+  }
   setEditableFieldValue(field, value);
 }
 
@@ -2625,7 +2745,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
   pendingFieldActions.set(key, task);
   if (relationEditor.value.visible || relationPicker.value) return;
   const currentRecord = records.value[0];
-  if (numericDraftError(currentRecord) || temporalDrafts.value.size) return;
+  if (scalarDraftError(currentRecord) || temporalDrafts.value.size) return;
   const relationDraft = dataContract.value.relationRows;
   const recordId = currentRecordId();
   const baseline = persistenceBaseline.value;
@@ -2702,6 +2822,16 @@ function hasTypedScalarDraftChanges(baseline: MobilePersistenceBaseline | null, 
   if (!baseline || !record) return false;
   if (changedNativeSelectionFields(baseline, record).length || temporalDrafts.value.size
     || [...editedTemporalFields].some(name => !equalRecordValue(baseline.row[name], record[name]))) return true;
+  if ([...editedPlainFields].some(name => {
+    if (equalRecordValue(baseline.row[name], record[name])) return false;
+    const policy = nativePlainPolicies.value.get(name);
+    if (!policy) return true;
+    try {
+      return !matchesPlainScalarBaseline(normalizePlainScalarValue(record[name], policy), baseline.row[name], policy.type);
+    } catch {
+      return true;
+    }
+  })) return true;
   return [...editedNumericFields].some(name => {
     if (equalRecordValue(baseline.row[name], record[name])) return false;
     const policy = nativeNumericPolicies.value.get(name);
@@ -2716,6 +2846,16 @@ function hasTypedScalarDraftChanges(baseline: MobilePersistenceBaseline | null, 
 
 function formOnchangeValues(baseline: MobilePersistenceBaseline | null, record: Dict) {
   const values = { ...record };
+  const normalizedPlainFields = new Set<string>();
+  for (const field of widgets.value) {
+    const name = field.fieldCode;
+    const policy = nativePlainPolicies.value.get(name) ?? plainPolicy(field);
+    if (!policy || normalizedPlainFields.has(name) || !Object.prototype.hasOwnProperty.call(values, name)) continue;
+    normalizedPlainFields.add(name);
+    const value = plainScalarOnchangeValue(record[name], baseline?.row[name], policy);
+    if (value === undefined) delete values[name];
+    else values[name] = value;
+  }
   for (const field of widgets.value) {
     const name = field.fieldCode;
     if (!isTemporalFieldType(field.fieldType) || !Object.prototype.hasOwnProperty.call(values, name)) continue;
@@ -2851,6 +2991,12 @@ async function applyOnchangeDataPatch(
   const dataPatch = asDict(patch.dataPatch);
   const values = normalizeRelationOnchange(asDict(dataPatch.mainData));
   const current = records.value[0];
+  for (const name of editedPlainFields) {
+    const policy = nativePlainPolicies.value.get(name);
+    const raw = current?.[name];
+    if (policy && typeof raw === 'string' && Object.prototype.hasOwnProperty.call(values, name)
+      && normalizePlainScalarValue(raw, policy) === values[name]) values[name] = raw;
+  }
   for (const name of editedNumericFields) {
     const policy = nativeNumericPolicies.value.get(name);
     const raw = current?.[name];
@@ -3074,8 +3220,8 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
       throw new Error('请在当前登录和业务范围内重新加载记录后保存。');
     }
     if (temporalDrafts.value.size) throw new Error('请完成或撤销正在编辑的日期时间。');
-    const numericError = numericDraftError(draft);
-    if (numericError) throw new Error(numericError);
+    const scalarError = scalarDraftError(draft);
+    if (scalarError) throw new Error(scalarError);
     if (pendingFieldActions.size || fieldActionTimer || relationEditor.value.visible || relationPicker.value || selectionEditor.value || relationLoadingKey.value) {
       throw new Error('请先完成字段联动或明细编辑，再保存。');
     }
@@ -3087,6 +3233,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     const writable = new Map(widgets.value.filter(field => field.fieldType === 'one2many' || field.fieldType === 'many2many'
       || (isTemporalFieldType(field.fieldType) ? canEditTemporalField(field)
         : isNumericFieldType(field.fieldType) ? canEditNumericField(field)
+        : isPlainScalarType(field.fieldType) ? canWritePlainScalar(field)
         : isBusinessDisplayField(field) && !field.readonly && !field.disabled && field.fieldType))
       .map(field => [field.fieldCode, field.fieldType]));
     const bindings = relationBlocks.value;
@@ -3104,8 +3251,10 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     if ([...editedTemporalFields].some(name => !equalRecordValue(baseline.row[name], draft[name]) && !temporalFields.has(name))) {
       throw new Error('已修改的日期字段当前不可写，请重新加载后核对。');
     }
-    const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields,
-      selectionFields, nativeNumericPolicies.value, temporalFields);
+    const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, {
+      memberFields, selections: selectionFields, numerics: nativeNumericPolicies.value, temporals: temporalFields,
+      plainScalars: nativePlainPolicies.value,
+    });
     if (!params) {
       uni.showToast({ title: '当前记录没有需要保存的修改', icon: 'none' });
       return;
@@ -3166,6 +3315,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
       const current = contract.value ?? snapshot;
       editedNativeSelections.clear();
       editedNumericFields.clear();
+      editedPlainFields.clear();
       clearTemporalEdits();
       records.value = [result.row];
       persistenceBaseline.value = { ...baseline, row: result.row, token: result.token,
@@ -3558,6 +3708,7 @@ function recordKey(record: Dict): string {
 }
 
 function formatFieldValue(field: ContractWidget, value: unknown): string {
+  if (field.fieldType === 'boolean' && typeof value === 'boolean') return value ? '是' : '否';
   if (field.fieldType === 'datetime' && !temporalEmpty(value)) {
     const timezone = temporalPolicy(field)?.timezone;
     const parts = timezone && datetimeParts(value, timezone);
@@ -3634,6 +3785,7 @@ function leavePage() {
   closeSelectionEditor();
   editedNativeSelections.clear();
   editedNumericFields.clear();
+  editedPlainFields.clear();
   clearTemporalEdits();
   selectionRequestOwner.invalidate();
   openingRelationPicker.value = false;
@@ -4094,6 +4246,14 @@ onUnload(leavePage);
   font-size: 24rpx;
   line-height: 56rpx;
   text-align: right;
+}
+
+.field-row__input.field-row__textarea,
+.relation-editor__input.field-row__textarea {
+  min-height: 112rpx;
+  height: 140rpx;
+  line-height: 1.45;
+  white-space: pre-wrap;
 }
 
 .field-row__picker {

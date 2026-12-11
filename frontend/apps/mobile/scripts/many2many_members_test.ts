@@ -128,7 +128,7 @@ test('writes membership together with scalar changes and a same-scope versioned 
   const baseline = captureRecordPersistence(readParams, policy, original);
   const draft = { ...baseline.row, name: 'after', member_ids: [101, 2] };
   assert.throws(() => buildMobilePersistence(baseline, 'write', 'x.record', 7, draft, fields, {}), /独立变更/);
-  const save = () => buildMobilePersistence(baseline, 'write', 'x.record', 7, draft, fields, {}, memberFields);
+  const save = () => buildMobilePersistence(baseline, 'write', 'x.record', 7, draft, fields, {}, { memberFields });
   assert.deepEqual(save(), {
     ...scope, op: 'write', model: 'x.record', ids: [7], if_match: 'row:before',
     return_fields: ['id', 'name', 'member_ids'], vals: { name: 'after', member_ids: [[3, 1], [4, 2]] },
@@ -140,7 +140,7 @@ test('writes membership together with scalar changes and a same-scope versioned 
 
 test('create submits final associations and can explicitly remove a published default', () => {
   const baseline = captureRecordPersistence({ op: 'default_get', model: 'x.record', fields: ['id', 'member_ids'] }, {}, { member_ids: [1] });
-  const create = (member_ids: number[]) => buildMobilePersistence(baseline, 'create', 'x.record', 0, { member_ids }, fields, {}, memberFields);
+  const create = (member_ids: number[]) => buildMobilePersistence(baseline, 'create', 'x.record', 0, { member_ids }, fields, {}, { memberFields });
   assert.deepEqual(create([1])?.vals, {});
   assert.deepEqual(create([])?.vals, { member_ids: [[6, 0, []]] });
   assert.deepEqual(create([2, 3])?.vals, { member_ids: [[6, 0, [2, 3]]] });

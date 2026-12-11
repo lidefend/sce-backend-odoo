@@ -86,7 +86,7 @@ test('saves calendar dates and UTC datetimes while keeping draft values intact o
   const fields = new Map([['date_requested', 'date'], ['scheduled_at', 'datetime']]);
   const policies = new Map([['date_requested', date], ['scheduled_at', datetime]]);
   const save = (draft: Record<string, unknown>) => buildMobilePersistence(
-    baseline, 'write', 'x.request', 7, draft, fields, {}, new Set(), new Map(), new Map(), policies,
+    baseline, 'write', 'x.request', 7, draft, fields, {}, { temporals: policies },
   );
   const draft = { ...original, date_requested: '2026-12-12', scheduled_at: '2026-12-13T01:01:22+08:00' };
   assert.deepEqual(save(draft)?.vals, { date_requested: '2026-12-12', scheduled_at: '2026-12-12 17:01:22' });
