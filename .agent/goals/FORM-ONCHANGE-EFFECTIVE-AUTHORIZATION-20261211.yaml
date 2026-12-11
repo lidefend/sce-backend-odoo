@@ -26,7 +26,8 @@
         "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "docs/engineering_convergence/complexity_budget_report.md",
-        "docs/engineering_convergence/split_plan_queue.md"
+        "docs/engineering_convergence/split_plan_queue.md",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
       ],
       "product_behavior": "Project onchange status using the effective native form occurrence and authorization."
     },

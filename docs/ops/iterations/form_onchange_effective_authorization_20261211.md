@@ -10,3 +10,5 @@ Base `5c46398eefdff5dc756d03a8c8118fce2ba34784`. The independently reproduced fa
 | Extra ORM, persistent writes, frontend and deployment | Separate acceptance scope | Excluded |
 
 The sole product ORM selector is `TestScenarioDirectInitialization.test_installed_database_facts_match_contract`. Evidence obligations are `database_installation` and `installed_facts_to_generated_contract`.
+
+The prior remote candidate’s installed product fact test passed. The owning offline validation fixture required the new authorization projection input after delivery validation (PIT-017). The fixture covers ordinary and onchange requests and confirms rejected contracts never reach authorization capture.
