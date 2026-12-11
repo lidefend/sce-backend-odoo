@@ -424,6 +424,7 @@
     "frontend/packages/schema/src/attachmentTimelineWire.ts",
     "frontend/packages/schema/src/attachmentDeleteWire.ts",
     "frontend/packages/schema/src/attachmentUploadWire.ts",
+    "frontend/packages/schema/src/recordFormCapabilities.ts",
     "frontend/apps/web/src/api/chatter.ts",
     "frontend/apps/web/src/components/professional-fields/ProfessionalMany2oneFieldControl.vue",
     "frontend/apps/web/src/pages/contractForm/nativeRelationField.ts",
@@ -1095,6 +1096,7 @@
       "target": "verify.frontend.native_collaboration_presentation.unit",
       "kind": "offline",
       "inputs": [
+        "frontend/packages/schema/src/recordFormCapabilities.ts",
         "frontend/apps/web/scripts/native_collaboration_presentation_test.ts",
         "frontend/apps/web/scripts/native_chatter_ownership_test.mjs",
         "frontend/apps/web/src",
@@ -1204,6 +1206,7 @@
       "target": "verify.frontend.mobile_record_persistence.unit",
       "kind": "offline",
       "inputs": [
+        "frontend/packages/schema/src/recordFormCapabilities.ts",
         "frontend/apps/mobile/scripts/record_persistence_test.ts",
         "frontend/apps/mobile/src/pages/contract/index.vue",
         "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
@@ -1397,6 +1400,7 @@
       "target": "verify.frontend.mobile_attachment_timeline.unit",
       "kind": "offline",
       "inputs": [
+        "frontend/packages/schema/src/recordFormCapabilities.ts",
         "frontend/apps/mobile/scripts/attachment_timeline_test.ts",
         "frontend/apps/mobile/src/pages/contract/attachmentTimeline.ts",
         "frontend/apps/mobile/src/pages/contract/mobileAttachmentFile.ts",

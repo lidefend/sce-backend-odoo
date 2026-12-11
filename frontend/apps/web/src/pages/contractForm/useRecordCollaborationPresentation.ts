@@ -3,7 +3,7 @@ import {
   resolveContractV2Collaboration, resolveContractV2EffectiveFormCapabilities, resolveContractV2PageAccessVerdict,
   type ContractV2NormalizedStore,
 } from '../../app/contracts/v2';
-import { canUploadFormAttachment } from '../../../../../packages/schema/src/attachmentUploadWire';
+import { hasRecordFormOperation } from '../../../../../packages/schema/src/recordFormCapabilities';
 import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import type { NativeChatterAction } from './types';
 import type { ChatterTimelineEntry, CollaborationFollower, CollaborationUserOption } from '../../api/chatter';
@@ -154,7 +154,7 @@ export function useRecordCollaborationPresentation(context: {
   const nativeAttachmentUploadEnabled = computed(() => {
     const store = context.v2ContractStore.value;
     return !context.configurationPreview?.value && !resolveContractV2PageAccessVerdict(store).blocked
-      && canUploadFormAttachment(resolveContractV2EffectiveFormCapabilities(store), context.recordId.value ? 'write' : 'create')
+      && hasRecordFormOperation(resolveContractV2EffectiveFormCapabilities(store), context.recordId.value ? 'write' : 'create')
       && nativeAttachmentUploadEnabledFromContract(nativeAttachments.value);
   });
   const notificationRecipientsEnabled = computed(() => (

@@ -59,7 +59,7 @@ export function captureRecordPersistence(params: Dict, runtime: Dict, row: Dict)
     scope.current_project_id = scope.project_id;
   }
   return {
-    operation, id: Number(id), model: params.model, policy,
+    operation: operation as Operation, id: Number(id), model: params.model, policy,
     fields: [...new Set(fields)], row: data,
     scope: JSON.parse(JSON.stringify(scope)) as Dict,
     token: isRecordRowVersion(token) ? token : null,

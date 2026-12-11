@@ -486,7 +486,7 @@ import {
 } from './attachmentTimeline';
 import { readSubmissionReadinessNotice } from '../../../../../packages/schema/src/submissionReadinessWire';
 import { hiddenLayoutContainerIds } from './layoutVisibility';
-import { canUploadFormAttachment } from '../../../../../packages/schema/src/attachmentUploadWire';
+import { hasRecordFormOperation } from '../../../../../packages/schema/src/recordFormCapabilities';
 import { readAttachmentDeletePolicy, type AttachmentDeletePolicy } from '../../../../../packages/schema/src/attachmentDeleteWire';
 import {
   attachmentFileActionLabel, attachmentFileOpensNativeViewer, chooseAttachmentFile, clearAttachmentFilePreview, deliverAttachmentFile,
@@ -794,7 +794,7 @@ const attachmentTimelineAccess = computed(() => {
 const attachmentUploadAccess = computed(() => {
   const access = attachmentRecordAccess.value;
   const policy = resolveMobileAttachmentUpload(runtimeContract.value, asDict(actionContract.value.surfacePolicies).attachment_upload_parent_write);
-  return access && policy && canUploadFormAttachment(globalStatus.value.effectiveRecordCapabilities, 'write')
+  return access && policy && hasRecordFormOperation(globalStatus.value.effectiveRecordCapabilities, 'write')
     ? { ...access, policy } : null;
 });
 const attachmentUploadVersions = new WeakMap<MobilePersistenceBaseline, string | null>();
@@ -814,11 +814,15 @@ const relationBlocks = computed<RelationBlock[]>(() => collectRelationBlocks(wid
 const relationEditorFields = computed(() => relationEditor.value.initialized
   ? (relationEditor.value.block?.editFields ?? []).filter(field => childModifierAllows(relationEditor.value.modifiers, field, 'invisible'))
   : []);
-const formWriteBaseline = computed(() => {
+const authorizedPersistenceBaseline = computed(() => {
   const baseline = persistenceBaseline.value;
-  if (!baseline || isListSurface.value || !isPageReadable.value
-    || !['edit', 'admin'].includes(asText(globalStatus.value.pageAuth))) return null;
-  return commandActions.value.some(action => action.visible && !action.disabled
+  if (!baseline || baseline.model !== modelName.value || baseline.id !== currentRecordId()
+    || isListSurface.value || !isPageReadable.value || !['edit', 'admin'].includes(asText(globalStatus.value.pageAuth))) return null;
+  return hasRecordFormOperation(globalStatus.value.effectiveRecordCapabilities, baseline.operation) ? baseline : null;
+});
+const formWriteBaseline = computed(() => {
+  const baseline = authorizedPersistenceBaseline.value;
+  return baseline && commandActions.value.some(action => action.visible && !action.disabled
     && persistenceOperation(action, modelName.value) === baseline.operation) ? baseline : null;
 });
 const editableRelationPickerFields = computed(() => {
@@ -1866,7 +1870,13 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
         [actionId, actionKey, `btn.${actionId}`, `btn.${actionKey}`].includes(key)
         || Boolean(row.backendIdentity && state.backendIdentity === row.backendIdentity));
       const state = matches.length === 1 ? matches[0][1] : {};
-      const saveAction = actionKey === 'form.save' || asDict(row.actionSemantics).executor === 'record.save';
+      const intent = asText(row.intent, 'ui.contract');
+      const target = asDict(row.target);
+      const semantics = asDict(row.actionSemantics);
+      const saveAction = actionKey === 'form.save' || semantics.executor === 'record.save';
+      const operation = saveAction ? persistenceOperation({ intent, target, semantics }, modelName.value) : null;
+      const saveScopeMatches = operation !== null && authorizedPersistenceBaseline.value?.operation === operation;
+      const denial = commandDenialMessage(row, state);
       return {
         actionId,
         backendIdentity: asText(row.backendIdentity),
@@ -1874,7 +1884,7 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
         executionScope: asText(row.executionScope),
         actionKey,
         label: asText(row.label, actionId),
-        intent: asText(row.intent, 'ui.contract'),
+        intent,
         triggerType: asText(row.triggerType || row.trigger_type, 'click'),
         sourceWidgetId,
         dispatchMode: asText(row.dispatchMode || row.dispatch_mode, 'server'),
@@ -1884,8 +1894,8 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
         targetScope: normalizeActionTargetScope(row.targetScope || row.target_scope || asDict(row.target).targetScope || asDict(row.target).target_scope),
         targetIds,
         dependencyTargets,
-        target: asDict(row.target),
-        semantics: asDict(row.actionSemantics),
+        target,
+        semantics,
         button: asDict(row.button),
         safety: asDict(row.actionSafety),
         presentation: asDict(row.presentation),
@@ -1893,11 +1903,13 @@ function collectActions(action: Dict, status: Dict): ContractAction[] {
           ...asTextList(row.required_params),
           ...(row.requires_reason === true || asDict(row.presentation).requires_reason === true ? ['reason'] : []),
         ])],
-        denialMessage: commandDenialMessage(row, state),
+        denialMessage: denial || (saveAction && !saveScopeMatches
+          ? (operation ? asText(asDict(globalStatus.value.recordDeniedReasons)[operation]) : '') || '当前表单暂不可保存'
+          : ''),
         visible: state.visible !== false,
         disabled: state.disabled === true || row.allowed === false || row.enabled === false || row.disabled === true
           || row.authorizationAllowed === false || row.businessAvailable === false
-          || (saveAction && (row.entitlementEvaluated !== true || row.allowed !== true || row.enabled !== true || row.disabled !== false))
+          || (saveAction && (!saveScopeMatches || row.entitlementEvaluated !== true || row.allowed !== true || row.enabled !== true || row.disabled !== false))
           || (row.intent === 'execute_button' && (row.entitlementEvaluated !== true || row.allowed !== true || row.enabled !== true
             || row.disabled !== false || state.visible !== true || state.disabled !== false))
           || (row.intent !== 'execute_button' && isPageReadonly.value) || !isPageReadable.value,
@@ -1918,12 +1930,12 @@ function collectActionDependencyTargets(graph: Dict, actionId: string, actionKey
 
 function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContract: Dict): RelationBlock[] {
   if (isListSurface.value) return [];
-  const pageCanEdit = isPageReadable.value && ['edit', 'admin'].includes(asText(globalStatus.value.pageAuth));
+  const pageCanEdit = Boolean(formWriteBaseline.value);
   const relationRows = asDict(currentDataContract.relationRows);
   const pagination = asDict(currentDataContract.pagination);
   const dataMeta = asDict(currentDataContract.dataMeta);
   return sourceWidgets
-    .filter((widget) => widget.visible && widget.fieldCode && isRelationWidget(widget)
+    .filter((widget) => isPageReadable.value && widget.visible && widget.widgetAuth !== 'none' && widget.fieldCode && isRelationWidget(widget)
       && (!isMemberWidget(widget) || !relationRowIds(records.value[0]?.[widget.fieldCode])))
     .map((widget) => {
       const dataKey = asText(widget.dataKey, widget.fieldCode);
@@ -1944,7 +1956,8 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
       const readModel = widget.relationEntry.can_read === true && widget.relationModel
         && (!entryModel || entryModel === widget.relationModel) ? widget.relationModel : '';
       const pageSize = typeof widget.relationEntry.page_size === 'number' ? widget.relationEntry.page_size : 0;
-      const canWrite = pageCanEdit && !widget.readonly && !widget.disabled && widget.fieldType === 'one2many' && Boolean(readModel);
+      const canWrite = pageCanEdit && widgetAllowsFormEdit(widget)
+        && widget.fieldType === 'one2many' && Boolean(readModel);
       const editPolicy = resolveRelationEditPolicy(
         canWrite ? widget.subview : null, editFields,
       );
@@ -2057,7 +2070,7 @@ function captureRelationDraft(block: RelationBlock, operation: keyof RelationBlo
   const recordId = currentRecordId();
   const runtime = resolveRuntimeEndpoint();
   const parent = records.value[0];
-  const baseline = persistenceBaseline.value;
+  const baseline = formWriteBaseline.value;
   const relationFrame = dataContract.value.relationRows;
   const projectionIdentity = JSON.stringify(block.childProjection);
   const identity = row && relationRowIdentity(row.raw);
@@ -2065,8 +2078,9 @@ function captureRelationDraft(block: RelationBlock, operation: keyof RelationBlo
   return () => {
     const current = resolveRuntimeEndpoint();
     if (!pageActive || loading.value || runningActionId.value || generation !== contractGeneration || recordId !== currentRecordId()
-      || !runtime || current?.endpoint !== runtime.endpoint || current.token !== runtime.token
-      || records.value[0] !== parent || persistenceBaseline.value !== baseline
+      || !runtime || baseline?.endpoint !== runtime.endpoint || baseline.credential !== runtime.token
+      || current?.endpoint !== runtime.endpoint || current.token !== runtime.token
+      || records.value[0] !== parent || formWriteBaseline.value !== baseline
       || dataContract.value.relationRows !== relationFrame) return false;
     const live = relationBlocks.value.find(item => item.widgetId === block.widgetId
       && item.fieldCode === block.fieldCode && item.dataKey === block.dataKey);
@@ -2643,8 +2657,6 @@ function relationPickerQuickCreateBinding(editor: RelationPickerState) {
   const baseline = formWriteBaseline.value;
   const record = records.value[0];
   if (!baseline || !record || !editor.ownsDraft() || editor.stale) return null;
-  const capabilities = asDict(globalStatus.value.effectiveRecordCapabilities);
-  if (capabilities[baseline.operation] !== true) return null;
   return bindRelationPickerQuickCreate(editor.field, baseline,
     name => !equalRecordValue(relationDomainDependency(record, name), relationDomainDependency(baseline.row, name))
       || relationBlocks.value.some(block => block.fieldCode === name && isRelationDraftDirty(block.dataKey)));
@@ -2702,12 +2714,20 @@ function plainPolicy(field: ContractWidget): PlainScalarPolicy | null {
   return { type: field.nativeFieldType, label: field.label, required: field.required, size: field.fieldSize, trim: field.fieldTrim };
 }
 
-function canWritePlainScalar(field: ContractWidget) {
+function widgetAllowsFormEdit(field: ContractWidget) {
+  return !field.readonly && !field.disabled && (!field.widgetAuth || ['edit', 'admin'].includes(field.widgetAuth));
+}
+
+function writableFieldBaseline(field: ContractWidget) {
   const baseline = formWriteBaseline.value;
-  if (!baseline || !plainPolicy(field) || field.technical || !isBusinessDisplayField(field) || field.readonly || field.disabled
-    || (field.widgetAuth && !['edit', 'admin'].includes(field.widgetAuth))
-    || !baseline.fields.includes(field.fieldCode) || !Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode)) return false;
-  return Boolean(plainScalarControl(field.fieldType, field.widgetType)) || isDictionarySelectionField(field);
+  return baseline?.fields.includes(field.fieldCode) && isBusinessDisplayField(field) && widgetAllowsFormEdit(field)
+    ? baseline : null;
+}
+
+function canWritePlainScalar(field: ContractWidget) {
+  const baseline = writableFieldBaseline(field);
+  return Boolean(baseline && plainPolicy(field) && Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode)
+    && (plainScalarControl(field.fieldType, field.widgetType) || isDictionarySelectionField(field)));
 }
 
 function plainScalarAuthorityPending(field: ContractWidget) {
@@ -2747,14 +2767,12 @@ function isDictionarySelectionField(field: ContractWidget) {
 }
 
 function canEditSelectionField(field: ContractWidget) {
-  if (isListSurface.value || !isPageReadable.value || isPageReadonly.value || !isBusinessDisplayField(field)
-    || field.readonly || field.disabled) return false;
+  const baseline = writableFieldBaseline(field);
+  if (!baseline) return false;
   if (field.fieldType !== 'selection') {
     return isDictionarySelectionField(field) && (!isPlainScalarType(field.fieldType) || canWritePlainScalar(field));
   }
-  const baseline = formWriteBaseline.value;
-  return Boolean(baseline && baseline.fields.includes(field.fieldCode)
-    && Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode));
+  return Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode);
 }
 
 function isSelectionField(field: ContractWidget): boolean {
@@ -2791,9 +2809,8 @@ function needsSessionTimeZone(field: ContractWidget) {
 }
 
 function canEditTemporalField(field: ContractWidget) {
-  const baseline = formWriteBaseline.value;
-  return Boolean(baseline && isBusinessDisplayField(field) && !field.readonly && !field.disabled && temporalPolicy(field)
-    && baseline.fields.includes(field.fieldCode) && Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode));
+  const baseline = writableFieldBaseline(field);
+  return Boolean(baseline && temporalPolicy(field) && Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode));
 }
 
 function temporalControlKey(field: ContractWidget) {
@@ -2885,9 +2902,8 @@ function numericPolicy(field: ContractWidget): NumericFieldPolicy | null {
 }
 
 function canEditNumericField(field: ContractWidget) {
-  const baseline = formWriteBaseline.value;
-  return Boolean(baseline && isBusinessDisplayField(field) && !field.readonly && !field.disabled && numericPolicy(field)
-    && baseline.fields.includes(field.fieldCode) && Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode));
+  const baseline = writableFieldBaseline(field);
+  return Boolean(baseline && numericPolicy(field) && Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode));
 }
 
 function collectNativeNumericPolicies() {
@@ -3069,7 +3085,9 @@ function setEditableFieldValue(field: ContractWidget, value: unknown) {
 }
 
 function updateDraftField(field: ContractWidget, value: unknown) {
-  if (!records.value.length || !field.fieldCode || runningActionId.value) return false;
+  if (!pageActive || !records.value.length || runningActionId.value) return false;
+  const live = widgets.value.find(widget => widget.widgetId === field.widgetId);
+  if (!live || live.fieldCode !== field.fieldCode || !writableFieldBaseline(live)) return false;
   records.value = [
     {
       ...records.value[0],
@@ -3257,7 +3275,9 @@ function resolveActionDebounceMs(action: ContractAction): number {
 async function runFieldAction(field: ContractWidget, triggerType: string) {
   const action = resolveFieldAction(field, triggerType);
   const runtime = resolveRuntimeEndpoint();
-  if (!action || !runtime || !records.value.length || !contract.value || !pageActive || loading.value || runningActionId.value) return;
+  const baseline = formWriteBaseline.value;
+  if (!action || !runtime || baseline?.endpoint !== runtime.endpoint || baseline.credential !== runtime.token
+    || !records.value.length || !contract.value || !pageActive || loading.value || runningActionId.value) return;
   const key = fieldActionKey(field, triggerType);
   const task = { field, triggerType };
   pendingFieldActions.set(key, task);
@@ -3266,7 +3286,6 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
   if (scalarDraftError(currentRecord) || temporalDrafts.value.size) return;
   const relationDraft = dataContract.value.relationRows;
   const recordId = currentRecordId();
-  const baseline = persistenceBaseline.value;
   const generation = contractGeneration;
   const ticket = ++onchangeGeneration;
   const ownsDraft = () => {
@@ -3274,7 +3293,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
     return pageActive && !relationEditor.value.visible && !relationPicker.value && generation === contractGeneration && ticket === onchangeGeneration
       && current?.endpoint === runtime.endpoint && current.token === runtime.token && recordId === currentRecordId()
       && records.value[0] === currentRecord && dataContract.value.relationRows === relationDraft
-      && persistenceBaseline.value === baseline;
+      && formWriteBaseline.value === baseline;
   };
   const requestId = onchangeRequestId(action);
   const viewId = formOnchangeViewId();
@@ -3743,7 +3762,7 @@ function standardFormActionParams(action: ContractAction, model: string, resId: 
 
 async function saveMobileRecord(action: ContractAction, endpoint: string, token: string) {
   const snapshot = contract.value;
-  const baseline = persistenceBaseline.value;
+  const baseline = formWriteBaseline.value;
   const draft = records.value[0];
   const id = currentRecordId();
   const model = modelName.value;
@@ -3772,7 +3791,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     }
     if (action.requiredParams.length) throw new Error('当前保存动作包含移动端尚未接入的参数声明。');
     const confirmation = await prepareCommand(action, ownsSave);
-    if (!confirmation || !ownsSave() || persistenceBaseline.value !== baseline || records.value[0] !== draft) return;
+    if (!confirmation || !ownsSave() || formWriteBaseline.value !== baseline || records.value[0] !== draft) return;
     const liveAction = actions.value.find(item => item.actionId === action.actionId);
     if (!liveAction || liveAction.disabled || JSON.stringify(liveAction) !== JSON.stringify(action)) return;
     const writable = new Map(widgets.value.filter(field => !isReadonlyStructuredType(field.fieldType) && !field.attachment

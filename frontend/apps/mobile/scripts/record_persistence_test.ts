@@ -4,6 +4,15 @@ import { fieldResultsPolicyFixture } from './record_field_results_fixture';
 import { buildMobilePersistence, captureRecordPersistence, inspectRecordWriteReceipt,
   persistenceOperation, recordPersistenceReadParams } from '../src/pages/contract/recordPersistence';
 
+import { hasRecordFormOperation } from '../../../packages/schema/src/recordFormCapabilities';
+
+test('effective form capabilities are explicit and bound to the requested operation', () => {
+  assert.equal(hasRecordFormOperation({ write: true, create: false }, 'write'), true);
+  assert.equal(hasRecordFormOperation({ write: false, create: true }, 'write'), false);
+  assert.equal(hasRecordFormOperation({ write: false, create: true }, 'create'), true);
+  assert.equal(hasRecordFormOperation({ write: 'true' }, 'write'), false);
+  assert.equal(hasRecordFormOperation(undefined, 'create'), false);
+});
 const runtime = { recordVersionPolicy: {
   enabled: true, strategy: 'row_version_if_match', token_field: '_sc_record_version',
   request_param: 'if_match', request_required: true, scope: 'same_as_record_read',

@@ -465,6 +465,11 @@ RULES = (
         Rule((f"scripts/verify/{script}",), (target,), exact_paths=True)
         for script, target in FRONTEND_GUARD_TARGETS.items()
     ),
+    Rule(("frontend/packages/schema/src/recordFormCapabilities.ts",), (
+        "verify.frontend.mobile_record_persistence.unit",
+        "verify.frontend.mobile_attachment_timeline.unit",
+        "verify.frontend.native_collaboration_presentation.unit",
+    ), exact_paths=True),
     Rule(("frontend/packages/schema/src/onchangeWidgetStatus.ts",), (
         "verify.frontend.mobile_relation_row_patch.unit",
         "verify.frontend.onchange_roundtrip.guard",

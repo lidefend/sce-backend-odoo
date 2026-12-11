@@ -1,11 +1,6 @@
 import { attachmentParentReturnFields } from './attachmentDeleteWire';
 import { inspectRecordWriteReceipt } from './recordWriteWire';
 
-export function canUploadFormAttachment(capabilities: unknown, operation: 'create' | 'write') {
-  return Boolean(capabilities && typeof capabilities === 'object' && !Array.isArray(capabilities)
-    && (capabilities as Record<string, unknown>)[operation] === true);
-}
-
 export type UploadEffect = 'attachment_only' | 'parent_link' | 'versioned_parent_link';
 export type AttachmentUploadResult = { id: number; name: string; effect?: UploadEffect; warning?: string };
 
