@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FORM-AND-RELATION-CONTRACT-CLOSURE-P0E3-20261211",
+    "status": "active",
+    "title": "Make relation quick creation atomic",
+    "formal_product_layer": "P0",
+    "layer_target": "P0 scoped relation quick create protocol",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Publish and enforce scoped, atomic relation quick creation for authorized form field occurrences.",
+    "why_here": "P0 owns contract assembly and runtime route authorization.",
+    "why_not_elsewhere": [
+      "Published entry and native record facts retain their existing owners."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/core/relation_quick_create.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/models/relation_quick_create_fence.py",
+        "addons/smart_core/models/__init__.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "addons/smart_construction_core/models/support/account_tax_contract_rate.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "product_behavior": "Publish and enforce scoped, atomic relation quick creation for authorized form field occurrences."
+    },
+    "exclusions": [
+      "Frontend changes",
+      "Additional ORM selectors",
+      "Persistent data writes and deployment"
+    ],
+    "run": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0E3-20261211/run.json"
+  }
+}

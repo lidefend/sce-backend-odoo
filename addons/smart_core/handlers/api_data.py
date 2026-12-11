@@ -109,7 +109,7 @@ def _json(o):
 
 class ApiDataHandler(BaseIntentHandler):
     ACL_MODE = 'explicit_check'
-    EXECUTION_POLICIES = ('read', 'create', 'write')
+    EXECUTION_POLICIES = ('read', 'create', 'write', 'read_subject_mutation')
     EXECUTION_FAMILY = "native_crud"
     INTENT_TYPE = "api.data"
     DESCRIPTION = "通用原生数据代理：读取、创建与修改"
@@ -133,13 +133,15 @@ class ApiDataHandler(BaseIntentHandler):
                     operation = nested.get("op")
                     break
         operation = str(operation or "list").strip().lower()
-        if operation not in {"list", "read", "default_get", "defaults", "count", "search_count", "export_csv", "create", "write"}:
+        if operation not in {"list", "read", "default_get", "defaults", "count", "search_count", "export_csv", "create", "write", "relation_quick_create"}:
             raise ExecutionPolicyParameterError("不支持的操作: %s" % operation)
         return operation
 
     @classmethod
     def execution_policy_for(cls, params=None):
         operation = cls.operation_for_params(params)
+        if operation == "relation_quick_create":
+            return "read_subject_mutation"
         return operation if operation in {"create", "write"} else "read"
 
     @classmethod
@@ -265,7 +267,7 @@ class ApiDataHandler(BaseIntentHandler):
             context["company_id"] = company_id
         op = self.operation_for_params(p)
         project_scope_candidate = self._dig(p, "current_project_id", None)
-        if op not in {"create", "write"}:
+        if op not in {"create", "write", "relation_quick_create"}:
             project_scope_candidate = project_scope_candidate or self._dig(p, "project_id", None)
         project_id, project_error = parse_positive_int(project_scope_candidate, allow_empty=True)
         if not project_error and project_id:
@@ -2033,6 +2035,9 @@ class ApiDataHandler(BaseIntentHandler):
             return self._with_etag_if_match(self._op_default_get(model, p, context, use_sudo), model, op, context, if_none_match)
         elif op in ("count", "search_count"):
             return self._with_etag_if_match(self._op_count(model, p, context, use_sudo), model, op, context, if_none_match)
+        elif op == "relation_quick_create":
+            from ..core.relation_quick_create import execute_quick_create
+            return execute_quick_create(self, model, p, context)
         elif op in ("create",):
             return self._op_create(model, p, context, use_sudo)
         elif op in ("write",):
@@ -2592,6 +2597,8 @@ class ApiDataHandler(BaseIntentHandler):
         except (AccessError, AccessDenied, MissingError, UserError) as e:
             return self._mutation_exception_response(model, "create", e)
         except Exception as e:
+            if p.get("op") == "relation_quick_create" and getattr(e, "pgcode", None) in {"40001", "40P01", "55P03"}:
+                raise
             column = self._extract_not_null_column(e)
             if column and safe_vals.get(column) in (None, ""):
                 retry_vals = dict(safe_vals)
@@ -2603,7 +2610,9 @@ class ApiDataHandler(BaseIntentHandler):
                         safe_vals = retry_vals
                     except (AccessError, AccessDenied, MissingError, UserError) as retry_error:
                         return self._mutation_exception_response(model, "create", retry_error)
-                    except Exception:
+                    except Exception as retry_error:
+                        if p.get("op") == "relation_quick_create" and getattr(retry_error, "pgcode", None) in {"40001", "40P01", "55P03"}:
+                            raise
                         _logger.exception("create failed on %s (retry column=%s)", model, column)
                         return self._system_failure("create")
                 else:
