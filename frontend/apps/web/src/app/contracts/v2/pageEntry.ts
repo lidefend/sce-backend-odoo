@@ -1,10 +1,13 @@
-import { inject, provide, type Ref } from 'vue';
+import { computed, inject, provide, type Ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { resolveActivityRouteKey } from '../../activityPageCacheIdentity';
 import type { ContractV2NormalizedStore } from './types';
 import { contractGapError, frontendCapabilityGap } from '../../contract/contractGap';
 
 export type PageContractRenderKind = 'collection' | 'form';
 
 export type PageContractBootstrap = {
+  activityKey: string;
   sceneKey: string;
   actionId: number;
   menuId: number;
@@ -189,6 +192,25 @@ export function providePageContractBootstrap(
 
 export function usePageContractBootstrap(): Ref<PageContractBootstrap | null> | null {
   return inject<Ref<PageContractBootstrap | null> | null>(PAGE_CONTRACT_BOOTSTRAP, null);
+}
+
+export function useOwnedPageContractActivityKey(
+  bootstrap: Ref<PageContractBootstrap | null> | null,
+  selectedRecordId: () => unknown,
+) {
+  const route = useRoute();
+  return computed(() => {
+    const owner = bootstrap?.value?.activityKey;
+    if (!owner) return '';
+    const current = resolveActivityRouteKey({
+      routeName: route.name,
+      params: route.params,
+      query: route.query,
+      meta: route.meta,
+      selectedRecordId: selectedRecordId(),
+    });
+    return current === owner ? owner : '';
+  });
 }
 
 export function sceneContractActionIdentity(snapshot: ContractV2NormalizedStore['snapshot']): {

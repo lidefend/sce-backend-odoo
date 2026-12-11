@@ -40,6 +40,7 @@ function loadTs(moduleName, importerDir = APP_DIR) {
     }
     if (request.startsWith('.')) return loadTs(request, path.dirname(sourcePath));
     if (request === 'vue') return VUE;
+    if (request === 'vue-router') return require(path.join(ROOT, 'frontend/apps/web/node_modules/vue-router'));
     if (!request.startsWith('@')) return require(request);
     throw new Error(`unsupported lifecycle smoke import: ${request}`);
   };
@@ -225,6 +226,29 @@ ${js}
   equal(session.activityPages.map((page) => page.key), ['next'], 'successful successor retires the old tab');
 }
 
+async function verifyContractActivityOwner() {
+  const { createMemoryHistory, createRouter } = require(path.join(ROOT, 'frontend/apps/web/node_modules/vue-router'));
+  const { useOwnedPageContractActivityKey } = loadTs('contracts/v2/pageEntry');
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/p/:sceneKey', name: 'page', component: {} }],
+  });
+  const app = VUE.createApp({});
+  app.use(router);
+  const parent = VUE.ref({ activityKey: 'scene:first:all:record-context:2', actionId: 41 });
+  const selected = VUE.ref(2);
+  await router.push('/p/first');
+  const owner = app.runWithContext(() => useOwnedPageContractActivityKey(parent, () => selected.value));
+  equal(owner.value, parent.value.activityKey, 'issued scene publishes to its owned tab');
+  await router.push('/p/first?search=next');
+  equal(owner.value, parent.value.activityKey, 'runtime query changes retain the original activity owner');
+  selected.value = 3;
+  equal(owner.value, '', 'cached scene loses publication ownership after a context change');
+  selected.value = 2;
+  await router.push('/p/second');
+  equal(owner.value, '', 'another scene cannot inherit ownership even with the same backend action');
+}
+
 async function main() {
   const { buildActionPageIdentity, buildContractFormPageIdentity } = loadTs('pageIdentityAdapters');
   const { resolveProductPageIdentity } = loadTs('pageIdentity');
@@ -316,9 +340,11 @@ async function main() {
     breadcrumbs: [{ label: '资金管理', to: '/m/1' }],
   });
   beginPageIdentity(routeKey.value, { fallbackTitle: 'loading' });
+  const publishedTabTitles = [];
   const composedIdentity = usePublishedPageIdentity(VUE.computed(() => pageInput.value), {
     routeKey: () => routeKey.value,
     active: () => active.value,
+    onTitle: (title) => publishedTabTitles.push(title),
     immediate: true,
   });
   const runtimeIdentity = usePageIdentityRuntime();
@@ -358,6 +384,19 @@ async function main() {
   );
   equal(runtimeIdentity.identity.value.source, composedIdentity.value.source, 'detail publication preserves identity source');
 
+  const countBeforeRejection = publishedTabTitles.length;
+  beginPageIdentity('/unrelated-route', { fallbackTitle: '其他页面' });
+  pageInput.value = { kind: 'detail', recordDisplayName: '无发布权限的旧页面' };
+  await VUE.nextTick();
+  equal(runtimeIdentity.identity.value.title, '其他页面', 'unowned page cannot replace current identity');
+  equal(publishedTabTitles.length, countBeforeRejection, 'rejected identity does not publish an activity title');
+  const queryRoute = `${routeKey.value}?filter=open`;
+  beginPageIdentity(queryRoute, { fallbackTitle: '查询切换' });
+  routeKey.value = queryRoute;
+  await VUE.nextTick();
+  equal(runtimeIdentity.identity.value.title, '无发布权限的旧页面', 'revalidated route key republishes its owned identity without a data change');
+  equal(publishedTabTitles.at(-1), runtimeIdentity.identity.value.title, 'activity title follows only accepted identity');
+
   const retainedTitle = runtimeIdentity.identity.value.title;
   active.value = false;
   pageInput.value = {
@@ -392,6 +431,7 @@ async function main() {
   await verifyNavigationPublication();
   verifyActivityTargetScope();
   await verifyActivityTransition();
+  await verifyContractActivityOwner();
 
   console.log(`[frontend_page_identity_lifecycle_smoke] PASS assertions=${assertionCount}`);
 }

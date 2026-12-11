@@ -311,7 +311,7 @@ import { resolveContractV2SourceContext } from '../app/contracts/v2/store';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
 import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractForm/useNativeActionFeedback';
-import { computed, nextTick, onErrorCaptured, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onErrorCaptured, provide, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
 import DevContextPanel from '../components/DevContextPanel.vue';
@@ -756,11 +756,12 @@ import {
   resolveRuntimeRoleCode,
   type FormContractReadiness,
 } from './contractForm/contractRuntimeVm';
-import { usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
+import { useOwnedPageContractActivityKey, usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
 const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
 const pageContractBootstrap = usePageContractBootstrap();
+const ownedActivityKey = useOwnedPageContractActivityKey(pageContractBootstrap, () => session.recordContext?.selected?.id);
 const one2manyColumnDisplayValueForUser = (
   column: Parameters<typeof one2manyColumnDisplayValue>[0],
   value: unknown,
@@ -1584,15 +1585,15 @@ function publishActivityPageTitle(title: string) {
     menuTitle: currentMenuTitle.value,
     fallback: title,
   });
-  session.updateActiveActivityTitle(activityTitle, route.fullPath);
-  session.settleActivityPage(session.activeActivityPageKey);
+  session.updateActivityPageTitle(ownedActivityKey.value, activityTitle);
+  session.settleActivityPage(ownedActivityKey.value);
 }
 const pageIdentity = usePublishedPageIdentity(pageIdentityInput, { routeKey: () => route.fullPath,
-  active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
+  active: () => isComponentActive.value && isFormPageRouteOwner(route.name)
+    && (route.name !== 'page' || Boolean(ownedActivityKey.value)),
   onTitle: publishActivityPageTitle,
   immediate: true,
 });
-onMounted(() => publishActivityPageTitle(pageIdentity.value.title));
 const canonicalShellTitle = computed(() => canonicalFormRenderState.value.model?.shell.title || '');
 const pageDisplayTitle = computed(() => canonicalShellTitle.value || pageIdentity.value.title);
 const pageDisplaySubtitle = computed(() => {
@@ -2246,7 +2247,13 @@ watch(() => [formRouteIdentity(), session.user?.id, session.roleSurface?.role_co
     invalidateRelationRequests();
     invalidateOne2manyRequests();
   }, { flush: 'sync' });
-watch(() => [hasChanges.value, isComponentActive.value] as const, ([dirty, active]) => { if (active && isFormPageRouteOwner(route.name)) session.updateActiveActivityDirty(dirty); }, { immediate: true, flush: 'sync' });
+watch(
+  () => [ownedActivityKey.value, hasChanges.value, isComponentActive.value] as const,
+  ([key, dirty, active]) => {
+    if (key && active) session.updateActivityPageDirty(key, dirty);
+  },
+  { immediate: true, flush: 'sync' },
+);
 const returnToPreviousPage = createRecordFormReturnHandler({
   route, router, model: () => model.value,
   authorityRoute: () => currentRouteAuthority.value?.route,

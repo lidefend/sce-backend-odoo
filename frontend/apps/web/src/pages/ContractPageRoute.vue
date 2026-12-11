@@ -126,6 +126,7 @@ async function loadPageContract(
     const { viewType, renderKind } = resolveScenePageView(result.snapshot, identity.viewType);
     const actionIdentity = sceneContractActionIdentity(result.snapshot);
     bootstrap.value = {
+      activityKey: ownActivityKey,
       sceneKey: identity.sceneKey,
       actionId: actionIdentity.actionId,
       menuId: actionIdentity.menuId,

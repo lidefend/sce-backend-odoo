@@ -1003,13 +1003,13 @@ export const useSessionStore = defineStore('session', {
         ));
       if (matchingPage) this.settleActivityPage(matchingPage.key);
     },
-    updateActiveActivityDirty(dirty: boolean) {
-      const activeKey = asText(this.activeActivityPageKey);
-      if (!activeKey) return;
-      this.activityPages = this.activityPages.map((page) => {
-        if (page.key !== activeKey || Boolean(page.dirty) === Boolean(dirty)) return page;
-        return { ...page, dirty: Boolean(dirty) };
-      });
+    updateActivityPageDirty(key: string, dirty: boolean) {
+      const activityKey = asText(key);
+      if (!activityKey) return;
+      const index = this.activityPages.findIndex((page) => page.key === activityKey);
+      const page = this.activityPages[index];
+      if (!page || Boolean(page.dirty) === dirty) return;
+      this.activityPages[index] = { ...page, dirty };
       // Dirty is an in-memory activity indicator; refresh recovery is false.
     },
     completeCreatedActivityPage(key: string) {
@@ -1063,62 +1063,41 @@ export const useSessionStore = defineStore('session', {
       this.activeActivityPageKey = normalizedKey;
       this.scheduleDurablePersist();
     },
-    updateActiveActivityRuntimeQuery(rawQuery: unknown) {
-      const activeKey = asText(this.activeActivityPageKey);
-      if (!activeKey) return;
+    updateActivityPageRuntimeQuery(key: string, rawQuery: unknown) {
+      const activityKey = asText(key);
+      if (!activityKey) return;
+      const index = this.activityPages.findIndex((page) => page.key === activityKey);
+      const page = this.activityPages[index];
+      if (!page) return;
       const runtimeQuery = normalizeDurableActivityRuntimeQuery(rawQuery);
-      let changed = false;
-      this.activityPages = this.activityPages.map((page) => {
-        if (page.key !== activeKey) return page;
-        const current = JSON.stringify(page.runtime_query || {});
-        const next = JSON.stringify(runtimeQuery || {});
-        if (current === next) return page;
-        changed = true;
-        return {
-          ...page,
-          runtime_query: runtimeQuery,
-        };
-      });
-      if (changed) this.scheduleDurablePersist();
+      if (JSON.stringify(page.runtime_query || {}) === JSON.stringify(runtimeQuery || {})) return;
+      this.activityPages[index] = { ...page, runtime_query: runtimeQuery };
+      this.scheduleDurablePersist();
     },
-    updateActiveActivityTitle(rawTitle: unknown, rawRoute?: unknown) {
-      const route = asText(rawRoute);
-      const routePage = route
-        ? [...this.activityPages]
-          .sort((left, right) => right.last_active_at - left.last_active_at)
-          .find((page) => page.route === route)
-        : null;
-      const activeKey = asText(routePage?.key || this.activeActivityPageKey);
+    updateActivityPageTitle(key: string, rawTitle: unknown) {
+      const activityKey = asText(key);
       const title = asText(rawTitle);
-      if (!activeKey || !title) return;
-      const activePage = this.activityPages.find((page) => page.key === activeKey);
+      if (!activityKey || !title) return;
+      const owner = this.activityPages.find((page) => page.key === activityKey);
+      if (!owner) return;
       if (
-        activePage?.title
-        && !isTransientLoadingActivityTitle(activePage.title)
+        owner.title
+        && !isTransientLoadingActivityTitle(owner.title)
         && isTransientLoadingActivityTitle(title)
       ) {
         return;
       }
-      const titleTargetKeys = activityPageTitleTargetKeys(this.activityPages, activeKey);
-      const titleBelongsToAnotherPage = this.activityPages.some((page) => (
-        !titleTargetKeys.has(page.key) && page.title === title
-      ));
-      if (
-        activePage?.title
-        && activePage.title !== title
-        && !isGenericActivityTitle(activePage.title)
-        && !isGenericActivityTitle(title)
-        && titleBelongsToAnotherPage
-      ) {
-        return;
-      }
+      const titleTargetKeys = activityPageTitleTargetKeys(this.activityPages, activityKey);
       let changed = false;
-      this.activityPages = this.activityPages.map((page) => {
+      const nextPages = this.activityPages.map((page) => {
         if (!titleTargetKeys.has(page.key) || page.title === title) return page;
         changed = true;
         return { ...page, title };
       });
-      if (changed) this.scheduleDurablePersist();
+      if (changed) {
+        this.activityPages = nextPages;
+        this.scheduleDurablePersist();
+      }
     },
     async applyActivityRecordContext(snapshot: ActivityRecordContextSnapshot | null | undefined) {
       if (!snapshot || !this.recordContext) return;

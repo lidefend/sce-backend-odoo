@@ -906,7 +906,7 @@ import {
   resolveActionViewType,
 } from '../app/runtime/actionViewMetaRuntime';
 import { usePageContract } from '../app/pageContract';
-import { normalizeScenePageViewType, resolveScenePageKey, usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
+import { normalizeScenePageViewType, resolveScenePageKey, useOwnedPageContractActivityKey, usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { executePageContractAction } from '../app/pageContractActionRuntime';
 import { resolvePageMode } from '../app/pageMode';
@@ -953,6 +953,7 @@ const router = useRouter();
 const pageContractBootstrap = usePageContractBootstrap();
 let consumedPageContractBootstrapKey = '';
 const session = useSessionStore();
+const ownedActivityKey = useOwnedPageContractActivityKey(pageContractBootstrap, () => session.recordContext?.selected?.id);
 const RECORD_CONTEXT_CHANGED_EVENT = 'sc:record-context-changed';
 const {
   resolveSceneCode,
@@ -1637,9 +1638,9 @@ const actionIdentityInput = computed(() => buildActionPageIdentity({
     modelName: resolvedModelRef.value || model.value, status: status.value, subtitle: subtitle.value,
 }));
 const pageIdentity = usePublishedPageIdentity(actionIdentityInput, { routeKey: () => route.fullPath,
-  active: () => isActionPageIdentityOwner({ routeName: route.name, active: isComponentActive.value,
+  active: () => Boolean(ownedActivityKey.value) && isActionPageIdentityOwner({ routeName: route.name, active: isComponentActive.value,
     instanceRouteKey: instanceActivityRouteKey.value, currentRouteKey: currentActionActivityRouteKey() }),
-  onTitle: (title) => session.updateActiveActivityTitle(title, route.fullPath), immediate: true });
+  onTitle: (title) => session.updateActivityPageTitle(ownedActivityKey.value, title), immediate: true });
 const pageTitle = computed(() => pageIdentity.value.title);
 function resolveContractActionCountForHud() {
   const contract = actionContract.value;
@@ -1953,12 +1954,13 @@ function applyRoutePatchAndReload(patch: Record<string, unknown>): void {
 }
 
 function updateActivityRuntimeQueryFromRoute(): void {
-  if (route.name !== 'page') return;
+  const activityKey = ownedActivityKey.value;
+  if (!activityKey) return;
   const nextFieldFilter = parseActionViewFieldFilter(route.query.field_filter);
   if (!sameActionViewFieldFilter(activeCustomFilter.value, nextFieldFilter)) {
     activeCustomFilter.value = nextFieldFilter;
   }
-  session.updateActiveActivityRuntimeQuery(normalizeActivityRuntimeRouteQuery(route.query));
+  session.updateActivityPageRuntimeQuery(activityKey, normalizeActivityRuntimeRouteQuery(route.query));
 }
 
 function syncRouteListState(extra?: Record<string, unknown>): void {
@@ -1968,7 +1970,7 @@ function syncRouteListState(extra?: Record<string, unknown>): void {
     field_filter: serializeActionViewFieldFilter(activeCustomFilter.value),
   };
   routePresetRuntime.syncRouteListState(routeExtra);
-  session.updateActiveActivityRuntimeQuery(buildActivityRuntimeRouteState({
+  session.updateActivityPageRuntimeQuery(ownedActivityKey.value, buildActivityRuntimeRouteState({
     currentQuery: route.query,
     searchTerm: searchTerm.value,
     filterValue: filterValue.value,

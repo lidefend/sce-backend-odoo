@@ -78,11 +78,17 @@ class FrontendStatePresentationGuardTest(unittest.TestCase):
         self.assertTrue(any("non-tab close button" in error for error in validate(sources)))
 
     def test_activity_draft_dirty_state_must_publish_synchronously(self):
-        publication = ("session.updateActiveActivityDirty(dirty); }, "
-                       "{ immediate: true, flush: 'sync' });")
+        publication = (
+            "if (key && active) session.updateActivityPageDirty(key, dirty);\n  },\n"
+            "  { immediate: true, flush: 'sync' },"
+        )
         self.assertEqual(self.sources["contract_form"].count(publication), 1)
         sources = self.altered("contract_form", publication, publication.replace("flush: 'sync'", "flush: 'post'"))
         self.assertTrue(any("published synchronously" in error for error in validate(sources)))
+
+    def test_activity_draft_dirty_state_must_have_an_explicit_owner(self):
+        sources = self.altered("contract_form", "updateActivityPageDirty(key, dirty)", "updateActivityPageDirty(session.activeActivityPageKey, dirty)")
+        self.assertTrue(any("to its owner" in error for error in validate(sources)))
 
     def test_dirty_publication_check_does_not_claim_other_watcher_ownership(self):
         # This guard proves dirty publication only. Relation lifecycle tests own

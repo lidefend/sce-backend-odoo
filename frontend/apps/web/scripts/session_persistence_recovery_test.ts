@@ -165,9 +165,16 @@ session.registerActivityPage({
   scene_key: '',
   record_context: session.currentActivityRecordContextSnapshot(),
 });
-session.updateActiveActivityDirty(true);
-session.updateActiveActivityTitle('Project 2 - dirty');
-session.updateActiveActivityRuntimeQuery({ search: 'active', group_by: ['state'] });
+const activityKey = session.activeActivityPageKey;
+const pagesBeforeStaleUpdate = session.activityPages;
+session.updateActivityPageTitle('unregistered-scene', 'Wrong page title');
+session.updateActivityPageDirty('unregistered-scene', true);
+session.updateActivityPageRuntimeQuery('unregistered-scene', { search: 'Wrong page query' });
+check(session.activityPages === pagesBeforeStaleUpdate && !session.activityPages[0].dirty && session.activityPages[0].title === 'Project 2',
+  'a route without an owned activity cannot modify the selected tab or its query');
+session.updateActivityPageDirty(session.activeActivityPageKey, true);
+session.updateActivityPageTitle(session.activeActivityPageKey, 'Project 2 - dirty');
+session.updateActivityPageRuntimeQuery(session.activeActivityPageKey, { search: 'active', group_by: ['state'] });
 session.toggleMenuExpanded('menu.projects');
 session.toggleScenarioExpanded('project.delivery');
 session.flushDurablePersist();

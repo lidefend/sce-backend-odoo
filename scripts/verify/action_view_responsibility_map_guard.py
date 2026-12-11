@@ -174,7 +174,7 @@ def main() -> int:
             "router.replace",
             "window.open",
             "window.location.assign",
-            "updateActiveActivityRuntimeQuery",
+            "updateActivityPageRuntimeQuery",
             "intentRequest",
         ]:
             if token in route_runtime:

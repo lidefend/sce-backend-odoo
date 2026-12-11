@@ -180,7 +180,7 @@ registry.register({ sectionId: 'section-a', ruleFieldNames: () => ['name'], vali
 const canSave = ref(true);
 const session = reactive({ token: 'actor-A', user: { id: 30 }, recordContext: { company_id: 8 },
   featureFlags: {}, loadAppInit: async () => {}, logout: async () => { logoutCalls += 1; },
-  recordIntentTrace: () => {}, updateActiveActivityDirty: () => {} });
+  recordIntentTrace: () => {}, updateActivityPageDirty: () => {} });
 let logoutCalls = 0;
 let navigationCalls = 0;
 let focusCalls = 0;
@@ -205,6 +205,7 @@ const deps: Record<string, unknown> = {
   collectWritableValues: () => ({ name: formData.name }),
   comparableFieldValue: (_name: string, value: unknown) => value,
   contract: ref(null),
+  contractSaveAction: ref({ label: '保存' }),
   contractActionConfirmationPrompt: () => null,
   contractModeFeedback: ref(''),
   dirtyFieldSet: new Set<string>(['name']),
