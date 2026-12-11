@@ -224,9 +224,9 @@ Generated from repository source files. This report is informational during the 
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
+| 906 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 905 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 905 | Python source | `scripts/ci/backend_iteration_lanes.py` |
-| 900 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 898 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 897 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 897 | Python source | `scripts/ci/test_ci_risk_classifier.py` |

@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 WORKBENCH = "frontend/apps/web/src/views/WorkbenchView.vue"
 LIST_PAGE = "frontend/apps/web/src/pages/ListPage.vue"
+NATIVE_ACTION = "frontend/apps/web/src/app/contract/nativeRecordAction.ts"
 ANCHOR = "import { computed, h, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue';"
 MENU_CONFIG_VIEW = "frontend/apps/web/src/views/MenuConfigView.vue"
 MENU_CONFIG_HANDLER = "addons/smart_core/handlers/menu_configuration.py"
@@ -118,7 +119,7 @@ class FrontendDecisionAuthorityGuardTests(unittest.TestCase):
 
     def test_new_business_state_decision_is_detected(self):
         read_text = _injecting_read_text(
-            WORKBENCH, "state === 'disabled_capability'", "state === 'brand_new_business_state'"
+            NATIVE_ACTION, "response.result.status === 'failure'", "response.result.status === 'brand_new_business_state'"
         )
         result = authority.reconcile(read_text=read_text)
         self.assertTrue(
@@ -169,9 +170,9 @@ class FrontendDecisionAuthorityGuardTests(unittest.TestCase):
     def test_declared_ui_state_literal_is_not_a_failure(self):
         """The declared render/interaction class must keep UI states green."""
         read_text = _injecting_read_text(
-            WORKBENCH,
-            "state === 'disabled_capability'",
-            "state === 'disabled_capability' || state === 'loading'",
+            NATIVE_ACTION,
+            "response.result.status === 'failure'",
+            "response.result.status === 'failure' || status === 'loading'",
         )
         result = authority.reconcile(read_text=read_text)
         self.assertEqual([], result["failures"])
@@ -196,7 +197,7 @@ class FrontendDecisionAuthorityGuardTests(unittest.TestCase):
             "evidence": "addons/does/not/exist.py:1",
         }
         read_text = _injecting_read_text(
-            WORKBENCH, "state === 'disabled_capability'", "state === 'brand_new_business_state'"
+            NATIVE_ACTION, "response.result.status === 'failure'", "response.result.status === 'brand_new_business_state'"
         )
         with mock.patch.object(authority, "AUTHORITY", patched):
             result = authority.reconcile(read_text=read_text)
@@ -264,8 +265,9 @@ class FrontendDecisionAuthorityGuardTests(unittest.TestCase):
         """A client-only trace label dispatching a backend request is a defect."""
         read_text = _injecting_read_text(
             PROJECTION_REFRESH,
-            "  ctx.recordTrace?.({",
-            "  await intentRequest({ intent: 'local:projection_refresh' });\n  ctx.recordTrace?.({",
+            "  if (targets.length && ctx.ownsOperation?.() !== false) ctx.recordTrace?.({",
+            "  await intentRequest({ intent: 'local:projection_refresh' });\n"
+            "  if (targets.length && ctx.ownsOperation?.() !== false) ctx.recordTrace?.({",
         )
         result = authority.reconcile(read_text=read_text)
         self.assertTrue(

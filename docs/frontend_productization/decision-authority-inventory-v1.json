@@ -147,9 +147,9 @@
         65
       ],
       "occurrences": 2,
-      "classification": "unclassified",
-      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
-      "ownerLayer": "unresolved"
+      "classification": "contract-derived",
+      "evidence": "docs/contract/exports/intent_catalog.json",
+      "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
       "decisionKey": "R2_intent_literal|api.data.import|frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
@@ -160,9 +160,9 @@
         61
       ],
       "occurrences": 1,
-      "classification": "unclassified",
-      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
-      "ownerLayer": "unresolved"
+      "classification": "contract-derived",
+      "evidence": "docs/contract/exports/intent_catalog.json",
+      "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
       "decisionKey": "R2_intent_literal|api.data.unlink|frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
@@ -173,9 +173,9 @@
         63
       ],
       "occurrences": 1,
-      "classification": "unclassified",
-      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
-      "ownerLayer": "unresolved"
+      "classification": "contract-derived",
+      "evidence": "docs/contract/exports/intent_catalog.json",
+      "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
       "decisionKey": "R2_intent_literal|search.favorite.delete|frontend/apps/web/src/app/runtime/savedSearchSubmission.ts",
@@ -627,9 +627,9 @@
         113
       ],
       "occurrences": 1,
-      "classification": "unclassified",
-      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
-      "ownerLayer": "unresolved"
+      "classification": "contract-derived",
+      "evidence": "addons/smart_core/handlers/execute_button.py:1061",
+      "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
       "decisionKey": "R4_business_state_literal|fallback|frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts",
@@ -1881,12 +1881,11 @@
       "R4_business_state_literal": 130
     },
     "byClassification": {
-      "contract-derived": 72,
-      "excluded-render-interaction": 85,
-      "unclassified": 5
+      "contract-derived": 77,
+      "excluded-render-interaction": 85
     },
-    "unclassified": 5,
-    "contractDerived": 72,
+    "unclassified": 0,
+    "contractDerived": 77,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
     "excludedRenderInteraction": 85

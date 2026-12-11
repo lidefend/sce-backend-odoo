@@ -255,6 +255,9 @@ _EXCLUDED = {
 AUTHORITY: dict[str, dict] = {
     # --- R2: intent literals, verified against the published intent catalog ---
     "R2_intent_literal|api.data": _derived("docs/contract/exports/intent_catalog.json"),
+    "R2_intent_literal|api.data.batch": _derived("docs/contract/exports/intent_catalog.json"),
+    "R2_intent_literal|api.data.import": _derived("docs/contract/exports/intent_catalog.json"),
+    "R2_intent_literal|api.data.unlink": _derived("docs/contract/exports/intent_catalog.json"),
     "R2_intent_literal|chatter.events.poll": _derived(
         "addons/smart_core/handlers/chatter_events_poll.py"
     ),
@@ -301,6 +304,9 @@ AUTHORITY: dict[str, dict] = {
     ),
     "R4_business_state_literal|expired": _derived(
         "addons/smart_core/models/auth_credential_policy.py:24"
+    ),
+    "R4_business_state_literal|failure|frontend/apps/web/src/app/contract/nativeRecordAction.ts": _derived(
+        "addons/smart_core/handlers/execute_button.py:1061"
     ),
     "R4_business_state_literal|fail": _derived(
         "addons/smart_core/delivery/release_operator_read_model_service.py:533"
