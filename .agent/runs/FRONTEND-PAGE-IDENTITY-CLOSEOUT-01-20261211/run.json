@@ -50,6 +50,7 @@
     "frontend/apps/mobile/src/pages/contract/numericField.ts",
     "frontend/apps/mobile/src/pages/contract/plainScalarField.ts",
     "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
+    "frontend/apps/mobile/src/pages/contract/intentFailure.ts",
     "frontend/apps/mobile/src/pages/contract/structuredField.ts",
     "frontend/apps/mobile/src/pages/contract/temporalField.ts",
     "frontend/apps/mobile/src/pages/contract/recordPersistence.ts",
@@ -550,6 +551,7 @@
       "kind": "offline",
       "inputs": [
         "frontend/apps/mobile/src/pages/contract/primaryRecordSource.ts",
+        "frontend/apps/mobile/src/pages/contract/intentFailure.ts",
         "frontend/apps/mobile/src/pages/contract/index.vue",
         "frontend/apps/mobile/scripts/primary_record_source_test.ts",
         "docs/architecture/unified_page_contract_v2/examples/list_project.json",

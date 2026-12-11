@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import listFixture from '../../../../docs/architecture/unified_page_contract_v2/examples/list_project.json';
 import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor } from '../src/pages/contract/commandAuthority';
+import {
+  mobileIntentTransportFailure, normalizeMobileIntentError, readMobileIntentResponse, shouldRetryMobileIntentError,
+} from '../src/pages/contract/intentFailure';
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from '../src/pages/contract/followupDataSource';
 import { readPrimaryRecordResult, resolvePrimaryRecordPlan } from '../src/pages/contract/primaryRecordSource';
 
@@ -200,4 +203,54 @@ test('command feedback follows the exact action identity on either transport out
     assert.deepEqual(commandFeedbackFor(carrier, 'action.confirm'), { rejected: true, message: 'declared rejection' });
     assert.equal(commandFeedbackFor(carrier, 'action.unknown'), null);
   }
+});
+
+
+function responseFailure(status: number, data: unknown, headers?: unknown): Error {
+  try {
+    readMobileIntentResponse(status, data, headers);
+  } catch (err) {
+    assert(err instanceof Error);
+    return err;
+  }
+  assert.fail('expected the unsuccessful response to be rejected');
+}
+
+test('an action permission denial retains the exact reason, trace and declared feedback', () => {
+  const failure = responseFailure(403, {
+    ok: false,
+    error: {
+      code: 'PERMISSION_DENIED', reason_code: 'ACTION_CONTRACT_AUTHORITY_UNAVAILABLE',
+      message: '动作契约无权执行',
+      details: { runtimePatch: { actionFeedback: [
+        { schemaVersion: '1.0.0', actionId: 'action.confirm', status: 'denied', message: '请核对当前动作授权。' },
+      ] } },
+    },
+  }, { 'X-Trace-Id': 'TRACE-A' });
+  const feedback = commandFeedbackFor(failure, 'action.confirm');
+  assert.equal(normalizeMobileIntentError(failure, '动作执行失败', feedback?.message),
+    '请核对当前动作授权。（ACTION_CONTRACT_AUTHORITY_UNAVAILABLE · TRACE-A）');
+  assert.equal(normalizeMobileIntentError(responseFailure(403, {})), '当前账号无权执行此操作（403）');
+  assert.equal(shouldRetryMobileIntentError(failure), false);
+});
+
+test('only structured session failures prompt a login', () => {
+  const business = responseFailure(200, {
+    ok: false, error: { code: 'VALIDATION_ERROR', message: 'record token 校验失败，记录编号 403' },
+  });
+  assert.equal(normalizeMobileIntentError(business), 'record token 校验失败，记录编号 403（VALIDATION_ERROR）');
+  assert.equal(normalizeMobileIntentError(new Error('record token 缺失')), 'record token 缺失');
+  const auth = responseFailure(200, { ok: false, code: 'AUTH_REQUIRED', reason_code: 'TOKEN_EXPIRED', trace_id: 'TRACE-S' });
+  assert.equal(normalizeMobileIntentError(auth), '登录已失效，请重新登录（TOKEN_EXPIRED · TRACE-S）');
+  assert.match(normalizeMobileIntentError(responseFailure(401, {})), /登录已失效/);
+});
+
+test('transient read failures respect the explicit retry verdict and never infer it from prose', () => {
+  assert.deepEqual(readMobileIntentResponse(200, { ok: true, data: { version: 3 } }), { ok: true, data: { version: 3 } });
+  assert.equal(shouldRetryMobileIntentError(mobileIntentTransportFailure()), true);
+  assert.equal(shouldRetryMobileIntentError(responseFailure(429, {})), true);
+  assert.equal(shouldRetryMobileIntentError(responseFailure(503, { error: { retryable: false } })), false);
+  assert.equal(shouldRetryMobileIntentError(responseFailure(503, {})), true);
+  assert.equal(shouldRetryMobileIntentError(responseFailure(409, { message: 'network request timeout' })), false);
+  assert.equal(shouldRetryMobileIntentError(new Error('网络 timeout')), false);
 });

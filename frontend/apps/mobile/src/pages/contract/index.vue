@@ -418,6 +418,7 @@
         <view class="section__title">可用动作</view>
         <view class="section__count">{{ commandActions.length }} 项</view>
       </view>
+      <view v-if="commandFailure" class="state state--error" role="alert">{{ commandFailure }}</view>
       <view class="action-list">
         <button
           v-for="action in commandActions"
@@ -443,6 +444,9 @@ import {
 } from '../../../../../packages/schema/src/nativeRelationSearch';
 import RelationPickerSearchControls from './RelationPickerSearchControls.vue';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
+import {
+  mobileIntentTransportFailure, normalizeMobileIntentError as normalizeError, readMobileIntentResponse, shouldRetryMobileIntentError,
+} from './intentFailure';
 import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor, type NativeCommand } from './commandAuthority';
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from './followupDataSource';
 import {
@@ -675,6 +679,7 @@ let nativeRelationSequence = 0;
 let pageActive = false;
 const activeRecordDataKey = ref('');
 const runningActionId = ref('');
+const commandFailure = ref('');
 const persistenceBaseline = ref<(MobilePersistenceBaseline & { endpoint: string; credential: string }) | null>(null);
 const persistenceRecovery = ref('');
 const originalRelationRows = shallowRef<Dict>({});
@@ -858,52 +863,21 @@ function normalizeBaseUrl(value: string): string {
   return value.trim().replace(/\/+$/, '');
 }
 
-function normalizeError(err: unknown, fallback = '契约读取失败'): string {
-  const detail = errorDiagnosticLabel(err);
-  if (err instanceof Error && err.message) {
-    const message = err.message.toLowerCase();
-    if (message.includes('401') || message.includes('403') || message.includes('token')) {
-      return appendErrorDiagnostic('登录已失效，请重新登录', detail);
-    }
-    if (message.includes('network') || message.includes('request') || message.includes('timeout')) {
-      return appendErrorDiagnostic('服务暂不可用，请检查服务地址', detail);
-    }
-    return appendErrorDiagnostic(err.message, detail);
-  }
-  return appendErrorDiagnostic(fallback, detail);
-}
-
-function appendErrorDiagnostic(message: string, detail: string): string {
-  return detail ? `${message}（${detail}）` : message;
-}
-
-function errorDiagnosticLabel(err: unknown): string {
-  const row = asDict(err);
-  const reasonCode = asText(row.reason_code || row.reasonCode || row.code);
-  const traceId = asText(row.trace_id || row.traceId);
-  return [reasonCode, traceId].filter(Boolean).join(' · ');
-}
-
-function intentError(message: string, details: Dict): Error {
-  return Object.assign(new Error(message), details);
-}
-
 function requestIntent(endpoint: string, token: string, payload: Dict): Promise<Dict> {
   return requestIntentWithRetry(endpoint, token, payload, currentRuntimeRetryPolicy());
 }
 
 async function requestIntentWithRetry(endpoint: string, token: string, payload: Dict, retryPolicy: Dict): Promise<Dict> {
-  const maxRetries = Math.max(0, Math.min(3, Number(retryPolicy.maxRetries || retryPolicy.max_retries) || 0));
+  const maxRetries = Math.max(0, Math.min(3, Math.trunc(Number(retryPolicy.maxRetries ?? retryPolicy.max_retries) || 0)));
   const timeoutMs = intentTimeoutMs(retryPolicy);
-  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+  for (let attempt = 0; ; attempt += 1) {
     try {
       return await requestIntentOnce(endpoint, token, payload, timeoutMs);
     } catch (err) {
-      if (!shouldRetryIntentError(err) || attempt >= maxRetries) throw err;
+      if (!shouldRetryMobileIntentError(err) || attempt >= maxRetries) throw err;
       await delay(retryDelayMs(retryPolicy, attempt));
     }
   }
-  return requestIntentOnce(endpoint, token, payload, timeoutMs);
 }
 
 function intentTimeoutMs(retryPolicy: Dict): number {
@@ -923,46 +897,19 @@ function requestIntentOnce(endpoint: string, token: string, payload: Dict, timeo
         'X-SC-Client-Type': CLIENT_TYPE,
       },
       success: (response) => {
-        const statusCode = Number(response.statusCode || 0);
-        const body = asDict(response.data);
-        if (statusCode < 200 || statusCode >= 300) {
-          const bodyError = asDict(body.error);
-          reject(intentError(asText(bodyError.message || body.message, `request failed: ${statusCode}`), {
-            details: bodyError.details,
-            code: statusCode,
-            reason_code: bodyError.reason_code || bodyError.reasonCode || bodyError.code,
-            trace_id: bodyError.trace_id || bodyError.traceId || asDict(body.meta).trace_id,
-          }));
-          return;
+        try {
+          resolve(readMobileIntentResponse(Number(response.statusCode || 0), response.data, response.header));
+        } catch (err) {
+          reject(err);
         }
-        if (body.ok === false) {
-          const bodyError = asDict(body.error);
-          reject(intentError(asText(bodyError.message || body.error, 'intent failed'), {
-            details: bodyError.details,
-            code: bodyError.code,
-            reason_code: bodyError.reason_code || bodyError.reasonCode || bodyError.code,
-            trace_id: bodyError.trace_id || bodyError.traceId || asDict(body.meta).trace_id,
-          }));
-          return;
-        }
-        resolve(body);
       },
-      fail: (requestError) => reject(new Error(requestError.errMsg || 'request failed')),
+      fail: () => reject(mobileIntentTransportFailure()),
     });
   });
 }
 
 function currentRuntimeRetryPolicy(): Dict {
   return asDict(asDict(contract.value?.runtimeContract).retryPolicy);
-}
-
-function shouldRetryIntentError(err: unknown): boolean {
-  const row = asDict(err);
-  const code = Number(row.code);
-  if (code === 408 || code === 429 || code >= 500) return true;
-  if (code === 401 || code === 403) return false;
-  const message = err instanceof Error ? err.message.toLowerCase() : asText(row.message).toLowerCase();
-  return message.includes('network') || message.includes('timeout') || message.includes('request failed') || message.includes('request:fail');
 }
 
 function retryDelayMs(retryPolicy: Dict, attempt: number): number {
@@ -3653,12 +3600,14 @@ function isBusinessDisplayField(widget: ContractWidget): boolean {
 }
 
 function invalidateCommand() {
+  commandFailure.value = '';
   commandGeneration += 1;
   runningActionId.value = '';
 }
 
 async function selectAction(action: ContractAction) {
   if (!pageActive || loading.value || dataLoading.value || runningActionId.value || relationPicker.value || selectionEditor.value || structuredInspector.value || action.disabled || !contract.value) return;
+  commandFailure.value = '';
   const runtime = resolveRuntimeEndpoint();
   if (!runtime) return;
   const { endpoint, token } = runtime;
@@ -3719,7 +3668,7 @@ async function selectAction(action: ContractAction) {
     if (!ownsCommand()) return;
     const feedback = commandFeedbackFor(asDict(response.data), action.actionId);
     if (feedback?.rejected) {
-      uni.showToast({ title: feedback.message || '动作未完成', icon: 'none' });
+      commandFailure.value = feedback.message || '动作未完成';
       return;
     }
     applyResponseUnifiedPagePatch(response);
@@ -3728,7 +3677,7 @@ async function selectAction(action: ContractAction) {
   } catch (err) {
     if (!ownsCommand()) return;
     const feedback = commandFeedbackFor(err, action.actionId);
-    uni.showToast({ title: (feedback?.message || normalizeError(err, '动作执行失败')).slice(0, 48), icon: 'none' });
+    commandFailure.value = normalizeError(err, '动作执行失败', feedback?.rejected ? feedback.message : undefined);
   } finally {
     if (generation === commandGeneration) runningActionId.value = '';
   }

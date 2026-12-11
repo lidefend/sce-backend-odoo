@@ -396,7 +396,7 @@ RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS = (
 )
 
 MOBILE_CONTRACT_RULES = {
-    "primary_record_source": ("primaryRecordSource.ts", "commandAuthority.ts", "followupDataSource.ts"),
+    "primary_record_source": ("primaryRecordSource.ts", "commandAuthority.ts", "followupDataSource.ts", "intentFailure.ts"),
     "relation_row_patch": ("relationRowPatch.ts",),
     "record_persistence": ("recordPersistence.ts",),
     "relation_persistence": ("relationPersistence.ts", "relationNativeCommands.ts"),
