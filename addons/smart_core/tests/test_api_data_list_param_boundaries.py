@@ -703,7 +703,7 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             receipt, meta = handler._op_write(model._name, params, context, False)
         self.assertEqual(receipt, {
             "ids": [1], "record": {"id": 1, field: True}, "record_status": "available",
-            "record_version": "row:new",
+            "record_version": "row:new", "field_results": [{"status": "available"}],
         })
         self.assertEqual(revision.call_args_list[0].kwargs, {"lock": True})
         self.assertEqual(meta["record_scope"]["project_id"], 4)
@@ -779,6 +779,10 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         self.assertEqual(data, {
             "ids": [1], "record_version": "row:x.model:1:11", "record_status": "available",
             "record": {"id": 1, "line_ids": [17, 23], "total": 12},
+            "field_results": [
+                {"status": "available"}, {"status": "available"},
+                {"status": "omitted", "reason": "unavailable"},
+            ],
         })
         self.assertEqual(handler._ensure_records_in_record_scope.call_count, 5)
         recs.read.assert_called_once_with(["id", "line_ids", "total"])
@@ -817,6 +821,55 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             record.env.uid = 2
             record.env.cr.fetchone.return_value = ("11", "2026-08-27 10:00:00")
             self.assertNotEqual(self.module.read_row_version(record, scope), baseline)
+
+    def test_field_projection_reports_requested_positions_without_exposing_hidden_fields(self):
+        handler = self.handler
+        handler._ensure_records_in_record_scope = Mock(return_value=None)
+        handler._normalize_display_rows = Mock(side_effect=lambda model, rows: rows)
+        records = Mock(ids=[1])
+        records._fields = {
+            "name": Mock(groups=""),
+            "missing": Mock(groups=""),
+            "restricted": Mock(groups="test.secret_group"),
+            "unrequested": Mock(groups=""),
+        }
+        records.env.user.has_group.return_value = False
+        records.read.return_value = [{
+            "id": 1, "name": False, "restricted": "private", "unrequested": "outside request",
+        }]
+        fields = ["restricted", "name", "unknown", "missing", "name"]
+        self.assertEqual(handler._write_record_projection(records, fields, {}, {}), {
+            "record_status": "available",
+            "record": {"id": 1, "name": False},
+            "field_results": [
+                {"status": "omitted", "reason": "unavailable"},
+                {"status": "available"},
+                {"status": "omitted", "reason": "unavailable"},
+                {"status": "omitted", "reason": "not_projected"},
+                {"status": "available"},
+            ],
+        })
+        records.read.assert_called_once_with(["id", "name", "missing"])
+        handler._normalize_display_rows.assert_called_once_with(records, [{"id": 1, "name": False}])
+
+    def test_field_projection_omits_metadata_when_native_read_cannot_return_requested_record(self):
+        handler = self.handler
+        handler._ensure_records_in_record_scope = Mock(return_value=None)
+        handler._filter_readable_fields = Mock(return_value=["id", "name"])
+        for rows in ([], [{"id": 2, "name": "outside scope"}]):
+            with self.subTest(rows=rows):
+                records = Mock(ids=[1])
+                records.read.return_value = rows
+                self.assertEqual(
+                    handler._write_record_projection(records, ["name"], {}, {}),
+                    {"record_status": "unavailable"},
+                )
+        records = Mock(ids=[1])
+        records.read.side_effect = self.module.AccessError("denied")
+        self.assertEqual(
+            handler._write_record_projection(records, ["name"], {}, {}),
+            {"record_status": "unavailable"},
+        )
 
     def test_record_projection_never_reads_a_record_that_left_scope(self):
         handler = self.handler

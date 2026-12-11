@@ -8,6 +8,9 @@ TOKEN_PREFIX = "row:"
 RETURN_FIELDS_PARAM = "return_fields"
 RECORD_AVAILABLE = "available"
 RECORD_UNAVAILABLE = "unavailable"
+FIELD_RESULTS = "field_results"
+FIELD_OMITTED = "omitted"
+FIELD_NOT_PROJECTED = "not_projected"
 
 
 def record_version_policy():
@@ -30,6 +33,19 @@ def record_version_policy():
             "status_field": "record_status",
             "available_status": RECORD_AVAILABLE,
             "unavailable_status": RECORD_UNAVAILABLE,
+            "field_results": {
+                "response_field": FIELD_RESULTS,
+                "mapping": "return_fields_order",
+                "included_when_record_status": RECORD_AVAILABLE,
+                "status_field": "status",
+                "available_status": RECORD_AVAILABLE,
+                "omitted_status": FIELD_OMITTED,
+                "reason_field": "reason",
+                "reasons": {
+                    RECORD_UNAVAILABLE: "field_identity_or_read_access_unavailable",
+                    FIELD_NOT_PROJECTED: "readable_field_missing_from_projection",
+                },
+            },
         },
         "conflict_reason_code": "RECORD_VERSION_CONFLICT",
         "conflict_message": "数据已被其他操作更新，请重新加载后再保存。",

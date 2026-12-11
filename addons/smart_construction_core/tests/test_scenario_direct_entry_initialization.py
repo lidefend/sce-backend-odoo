@@ -368,6 +368,19 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(declared['return_fields'], [field])
         self.assertEqual(declared['version_policy']['request_param'], 'if_match')
         self.assertEqual(declared['version_policy']['receipt']['version_field'], 'record_version')
+        self.assertEqual(declared['version_policy']['receipt']['field_results'], {
+            'response_field': 'field_results',
+            'mapping': 'return_fields_order',
+            'included_when_record_status': 'available',
+            'status_field': 'status',
+            'available_status': 'available',
+            'omitted_status': 'omitted',
+            'reason_field': 'reason',
+            'reasons': {
+                'unavailable': 'field_identity_or_read_access_unavailable',
+                'not_projected': 'readable_field_missing_from_projection',
+            },
+        })
 
     def test_existing_identity_declarations_sync_from_xml_facts(self):
         from ..services.product_default_roles import load_product_default_roles

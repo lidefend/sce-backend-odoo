@@ -323,6 +323,7 @@
     "audit/platform-admin-governance-01": ".agent/runs/PLATFORM-ADMIN-GOVERNANCE-01/run.json",
     "fix/backend-form-write-contract-20261211": ".agent/runs/BACKEND-FORM-WRITE-CONTRACT-01-20261211/run.json",
     "fix/form-relation-contract-p0a-20261211": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0A-20261211/run.json",
-    "fix/form-relation-contract-p0b-20261211": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0B-20261211/run.json"
+    "fix/form-relation-contract-p0b-20261211": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0B-20261211/run.json",
+    "fix/form-relation-contract-p0c-20261211": ".agent/runs/FORM-AND-RELATION-CONTRACT-CLOSURE-P0C-20261211/run.json"
   }
 }
