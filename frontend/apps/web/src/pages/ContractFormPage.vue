@@ -1262,17 +1262,20 @@ function validateSubmissionRequirements(action: ContractAction): boolean {
   submissionFeedback.value = { kind: 'error', message: errors.join('；') };
   return false;
 }
-const actionFeedback = useNativeActionFeedback({
-  identity: () => JSON.stringify([
+function formActionSurfaceIdentity() {
+  return JSON.stringify([
     model.value, recordId.value, route.fullPath, formRouteOwnerIdentity(),
     session.token, session.user?.id, session.roleSurface?.role_code, session.recordContext?.company_id,
     session.recordContext?.selected?.id, session.recordContext?.operation_strategy, session.recordContext?.request_context,
-  ]),
+  ]);
+}
+const actionFeedback = useNativeActionFeedback({
+  identity: formActionSurfaceIdentity,
   active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
   show: showNativeActionNotification,
 });
 provide(recordFieldActions, createRecordFieldActions({
-  identity: () => isComponentActive.value ? formRouteOwnerIdentity() : '',
+  identity: () => isComponentActive.value && isFormPageRouteOwner(route.name) ? formActionSurfaceIdentity() : '',
   getContext: () => {
     const snapshot = v2ContractStore.value?.snapshot;
     if (!snapshot || !recordId.value || route.query.preview_token
@@ -1289,10 +1292,10 @@ provide(recordFieldActions, createRecordFieldActions({
       },
     };
   },
-  confirm: (prompt) => intentConfirmationRef.value?.confirm(prompt) ?? Promise.resolve(false),
-  requestReason: (prompt) => actionReasonDialogRef.value?.request(prompt) ?? Promise.resolve(null),
-  dismissConfirmation: () => intentConfirmationRef.value?.cancel(),
-  dismissReason: () => actionReasonDialogRef.value?.dismiss(),
+  confirm: (prompt, token) => intentConfirmationRef.value?.confirm(prompt, token) ?? Promise.resolve(false),
+  requestReason: (prompt, token) => actionReasonDialogRef.value?.request(prompt, token) ?? Promise.resolve(null),
+  dismissConfirmation: (token) => intentConfirmationRef.value?.cancel(token),
+  dismissReason: (token) => actionReasonDialogRef.value?.dismiss(token),
   refresh: (policy, ownsOperation) => applyProjectionRefreshPolicy(policy, ownsOperation),
 }));
 const collectContractActionParams = (action: ContractAction) => collectActionParamsFromPlan(

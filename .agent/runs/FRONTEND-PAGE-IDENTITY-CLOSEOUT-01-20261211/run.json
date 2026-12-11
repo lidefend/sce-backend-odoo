@@ -961,10 +961,21 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "field-action-surface-ownership": {
+      "target": "verify.frontend.native_action_execution.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/native_action_execution_test.mjs",
+        "frontend/apps/web/src",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Trace search.filters, group_by and facets from the published relation search dialog contract into their intended modal surface. Restore only declared behaviour and record producer gaps separately.",
+  "next_exact_step": "Audit ownership of record collaboration mutations and their follow-up reads from the active form. Keep the pending relation-search contract additions in the separate producer track.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

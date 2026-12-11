@@ -385,7 +385,7 @@
     },
     {
       "category": "overlay",
-      "digest": "d03fada2c1b1e2c41881f6f1c51c7debf9fe3ab57182da60ed9c535fc22370cc",
+      "digest": "ccfcc0e9705b73aecfd4a9244423424467b0989a243c6725e736d36e294d9e57",
       "nativeStyleSelectors": [],
       "path": "components/business/ContractReasonDialog.vue",
       "referenceNativeStyleSelectors": [],
@@ -400,7 +400,7 @@
     },
     {
       "category": "overlay",
-      "digest": "a60d358513153f42eaed4b342ba1d6e19f1772293ee7b68906b9d714304e0032",
+      "digest": "255f8c23a4f9c14d5cbaf0383b06cc11ce47399c3afd102f96056a0bc76fe2d5",
       "nativeStyleSelectors": [],
       "path": "components/business/IntentConfirmationDialog.vue",
       "referenceNativeStyleSelectors": [],
@@ -1904,7 +1904,7 @@
     },
     {
       "category": "overlay",
-      "digest": "3a610621e6fc8a3f83209bbf7ba30e7f1f4779d0aaefe832b0760874dcaa0b15",
+      "digest": "8d59262b4f1f79d70c9e5c0d4bafb8e5bf82803baea1933cfb40c8f5c7170207",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/PaymentSettlementIntroduceDialog.vue",
       "referenceNativeStyleSelectors": [],
@@ -2344,7 +2344,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "475488f39a456a619d486903a8befc71391b9fbc2aa7fd2762b799542238adb6",
+      "digest": "be959ab74f01405e21d971c6d4cf83ee2b95fda12bb8cc34cf9c7b04abb57ef9",
       "nativeStyleSelectors": [],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -3373,7 +3373,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "0dd672ccf487d84edeca5b7487bfdd063c096845af85486c88dfb524b79b53a0",
+  "currentInputDigest": "6bef33c5b7b95479f889d8e1e8bf03d283929d79426b9b3589f368b38027b469",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

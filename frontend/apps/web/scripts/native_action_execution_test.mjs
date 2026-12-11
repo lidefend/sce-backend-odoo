@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import test from 'node:test';
 
-const state = { loads: [], calls: [], snapshot: undefined, feedback: [], beforeSnapshot: undefined };
+const state = { loads: [], calls: [], snapshot: undefined, feedback: [], beforeSnapshot: undefined, beforeExecute: undefined };
 globalThis.__nativeActionTest = state;
 const output = await build({
   stdin: {
     contents: `export { prepareModelAction } from './src/api/executeModelAction';
       export { patchBoqLineQuantity } from './src/api/boqLinePatch';
-      export { prepareProductMyWorkAction } from './src/api/myWork';`,
+      export { prepareProductMyWorkAction } from './src/api/myWork';
+      export { createRecordFieldActions } from './src/app/contract/recordFieldActions';
+      export { beginContextTransition } from './src/app/contextEpoch';`,
     resolveDir: 'frontend/apps/web',
   },
   bundle: true, write: false, platform: 'node', format: 'esm', define: { 'import.meta.env': '{}' },
@@ -22,11 +24,12 @@ const output = await build({
         return { snapshot: structuredClone(s.snapshot) };
       }` : `export async function executeButton(request) {
         const s = globalThis.__nativeActionTest; s.calls.push(request);
+        await s.beforeExecute?.();
         return { result: { raw_action: { value: 42, quantity_after: 12 } }, actionFeedback: s.feedback };
       }`, loader: 'js' }));
   }}],
 });
-const { prepareModelAction, patchBoqLineQuantity, prepareProductMyWorkAction } = await import(
+const { prepareModelAction, patchBoqLineQuantity, prepareProductMyWorkAction, createRecordFieldActions, beginContextTransition } = await import(
   'data:text/javascript;base64,' + Buffer.from(output.outputFiles[0].text).toString('base64')
 );
 const rule = {
@@ -53,6 +56,7 @@ function fixture({ reference = input, rules = [rule], statuses = [status] } = {}
   state.loads.length = 0;
   state.calls.length = 0;
   state.beforeSnapshot = undefined;
+  state.beforeExecute = undefined;
 }
 
 test('contextual native record execution', async (t) => {
@@ -186,6 +190,166 @@ test('contextual native record execution', async (t) => {
     assert.equal(state.loads.length, 1);
     assert.deepEqual(state.calls[0].meta, meta);
     assert.deepEqual(state.calls[0].action_params, { reason: '已核对' });
+  });
+});
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+
+function fieldHarness(options = {}, overrides = {}) {
+  fixture({ rules: [{
+    ...rule, required_params: ['selection', 'reason'], presentation: {
+      requires_confirmation: true, warning_message: '核对范围', reason_input: {
+        title: '原因', label: '原因', help: '填写原委', submit_label: '继续', cancel_label: '取消',
+      },
+    },
+    refreshPolicy: { on_success: ['scene_projection'] },
+    ...overrides,
+  }] });
+  const page = { identity: 'record-7', scope: {
+    snapshot: state.snapshot, recordId: 7, meta: { ...input.meta }, context: { project_id: 17 },
+  } };
+  const promptOwner = {};
+  const refreshed = [];
+  const actions = createRecordFieldActions({
+    identity: () => page.identity,
+    getContext: () => page.scope,
+    confirm: async () => true,
+    requestReason: async () => '已核对',
+    refresh: async (policy, owns) => {
+      assert.equal(owns(), true);
+      refreshed.push(policy.on_success);
+    },
+    ...options,
+  });
+  const run = (params = { selection: [3] }, invocation = {}) => actions.run({ ...input, field: 'lines' },
+    params, { owns: () => true, promptOwner, refreshAfterSuccess: true, ...invocation });
+  return { page, actions, promptOwner, refreshed, run };
+}
+
+test('field action confirmation, scope and refresh', async (t) => {
+  await t.test('scope changes in the same snapshot retire confirmation and reason', async () => {
+    const confirmation = deferred();
+    let reasons = 0;
+    const form = fieldHarness({ confirm: () => confirmation.promise, requestReason: async () => { reasons++; return '理由'; } });
+    const pending = form.run();
+    form.page.scope.context.project_id = 18;
+    confirmation.resolve(true);
+    assert.equal(await pending, undefined);
+    assert.equal(reasons, 0);
+    assert.equal(state.calls.length, 0);
+
+    const reason = deferred();
+    const waiting = deferred();
+    const another = fieldHarness({ requestReason: () => { waiting.resolve(); return reason.promise; } });
+    const pendingReason = another.run();
+    await waiting.promise;
+    another.page.scope.meta.scene_key = 'entry.other';
+    reason.resolve('理由');
+    assert.equal(await pendingReason, undefined);
+    assert.equal(state.calls.length, 0);
+  });
+
+  await t.test('in-place revocation uses the current business reason', async () => {
+    const confirmation = deferred();
+    const form = fieldHarness({ confirm: () => confirmation.promise });
+    const pending = form.run();
+    state.snapshot.statusContract.buttonStatus = [{ ...status, disabled: true, reasonMessage: '授权已变更' }];
+    confirmation.resolve(true);
+    await assert.rejects(pending, /授权已变更/);
+    assert.equal(state.calls.length, 0);
+  });
+
+  await t.test('the payload agreed before confirmation stays fixed', async () => {
+    const confirmation = deferred();
+    const form = fieldHarness({ confirm: () => confirmation.promise });
+    const params = { selection: { row_ids: [7] }, reason: '已填写' };
+    const pending = form.run(params);
+    params.selection.row_ids.push(8);
+    confirmation.resolve(true);
+    await pending;
+    assert.deepEqual(state.calls[0].action_params, { selection: { row_ids: [7] }, reason: '已填写' });
+    assert.deepEqual(form.refreshed, [['scene_projection']]);
+    assert.equal(state.loads.length, 0, 'consume the current declaration without another contract request');
+  });
+
+  await t.test('a stale response or rejection cannot report a result or refresh', async () => {
+    for (const fail of [false, true]) {
+      const form = fieldHarness();
+      const response = deferred();
+      const sent = deferred();
+      state.beforeExecute = () => { sent.resolve(); return response.promise; };
+      const pending = form.run();
+      await sent.promise;
+      if (fail) form.page.scope.context.project_id = 18;
+      else beginContextTransition();
+      if (fail) response.reject(new Error('Previous scope rejected'));
+      else response.resolve();
+      assert.equal(await pending, undefined);
+      assert.equal(state.calls.length, 1);
+      assert.deepEqual(form.refreshed, []);
+    }
+  });
+
+  await t.test('issued execution and response keep the admitted action identity', async () => {
+    const response = deferred();
+    const sent = deferred();
+    const form = fieldHarness();
+    state.beforeExecute = () => { sent.resolve(); return response.promise; };
+    const pending = form.run();
+    await sent.promise;
+    state.snapshot.actionContract.actionRuleList[0].actionId = 'action.replaced';
+    state.feedback = [{ actionId: 'action.apply', status: 'success' }];
+    response.resolve();
+    assert.deepEqual(await pending, { value: { value: 42, quantity_after: 12 }, refreshFailed: false });
+    assert.equal(state.calls[0].button.action_id, 'action.apply');
+    assert.deepEqual(form.refreshed, [['scene_projection']]);
+  });
+
+  await t.test('a current receipt survives its scene reload and reports an owned refresh failure', async () => {
+    const form = fieldHarness({
+      refresh: async (policy, owns) => {
+        const previous = form.page.scope;
+        form.page.scope = null;
+        assert.equal(owns(), true);
+        assert.deepEqual(policy.on_success, ['scene_projection']);
+        form.page.scope = { ...previous, snapshot: structuredClone(previous.snapshot) };
+        throw new Error('Refresh transport failed');
+      },
+    });
+    const result = await form.run();
+    assert.deepEqual(result, { value: { value: 42, quantity_after: 12 }, refreshFailed: true });
+    assert.equal(state.calls.length, 1);
+    const stale = fieldHarness({
+      refresh: async (_policy, owns) => {
+        assert.equal(owns(), true);
+        stale.page.identity = 'record-8';
+        assert.equal(owns(), false);
+      },
+    });
+    assert.equal(await stale.run(), undefined);
+  });
+
+  await t.test('cancelling one caller cannot dismiss another caller’s prompt', async () => {
+    let dismissedToken;
+    let openedToken;
+    const confirmation = deferred();
+    const form = fieldHarness({
+      confirm: (_prompt, token) => { openedToken = token; return confirmation.promise; },
+      dismissConfirmation: (token) => { dismissedToken = token; confirmation.resolve(false); },
+    });
+    const pending = form.run();
+    const otherOwner = {};
+    assert.equal(await form.run({ selection: [4] }, { promptOwner: otherOwner }), undefined);
+    form.actions.cancelPrompt(otherOwner);
+    assert.equal(dismissedToken, undefined);
+    form.actions.cancelPrompt(form.promptOwner);
+    assert.equal(dismissedToken, openedToken);
+    assert.equal(await pending, undefined);
+    assert.equal(state.calls.length, 0);
   });
 });
 

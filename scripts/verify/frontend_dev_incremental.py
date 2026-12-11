@@ -2681,7 +2681,15 @@ RULES = (
         "frontend/apps/web/src/api/executeModelAction.ts",
         "frontend/apps/web/src/api/myWork.ts",
         "frontend/apps/web/scripts/native_action_execution_test.mjs",
+        "frontend/apps/web/src/app/contract/recordFieldActions.ts",
     ), ("verify.frontend.native_action_execution.unit",)),
+    Rule((
+        "frontend/apps/web/src/app/contract/recordFieldActions.ts",
+        "frontend/apps/web/src/components/business/ContractReasonDialog.vue",
+        "frontend/apps/web/src/components/business/IntentConfirmationDialog.vue",
+        "frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue",
+        "frontend/apps/web/scripts/payment_settlement_introduce_dialog_amount_test.mjs",
+    ), ("verify.frontend.payment_settlement_introduce.amount.unit",)),
     Rule((
         "addons/smart_construction_core/models/support/native_business_operations.py",
         "addons/smart_construction_core/services/native_business_action_contract.py",

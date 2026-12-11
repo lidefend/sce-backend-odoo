@@ -27,9 +27,11 @@ const actionLabel = ref('操作');
 const message = ref('');
 let pendingResolve: ((confirmed: boolean) => void) | null = null;
 let trigger: HTMLElement | null = null;
+let promptOwner: object | undefined;
 
-function confirm(input: { actionLabel: string; message: string }) {
+function confirm(input: { actionLabel: string; message: string }, owner?: object) {
   if (pendingResolve) return Promise.resolve(false);
+  promptOwner = owner;
   trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   actionLabel.value = input.actionLabel || '操作';
   message.value = input.message || '该操作执行后将立即生效，请确认是否继续。';
@@ -41,6 +43,7 @@ function complete(confirmed: boolean) {
   const resolve = pendingResolve;
   const focusTarget = trigger;
   pendingResolve = null;
+  promptOwner = undefined;
   trigger = null;
   open.value = false;
   resolve?.(confirmed);
@@ -53,11 +56,12 @@ async function settle(confirmed: boolean) {
   focusTarget?.focus();
 }
 
-function cancel() {
+function cancel(owner?: object) {
+  if (owner && owner !== promptOwner) return;
   complete(false);
 }
 
-onBeforeUnmount(cancel);
+onBeforeUnmount(() => cancel());
 defineExpose({ confirm, cancel });
 </script>
 

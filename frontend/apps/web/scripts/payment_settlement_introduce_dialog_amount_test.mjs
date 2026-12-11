@@ -109,13 +109,15 @@ const app = createApp({
         action_id: 11, menu_id: 12, scene_key: 'entry.synthetic.settlement',
       } }),
       identity: () => 'record.701',
-      confirm: (prompt) => confirmation.value.confirm(prompt),
-      requestReason: (prompt) => reason.value.request(prompt),
-      dismissConfirmation: () => confirmation.value.cancel(),
-      dismissReason: () => reason.value.dismiss(),
+      confirm: (prompt, token) => confirmation.value.confirm(prompt, token),
+      requestReason: (prompt, token) => reason.value.request(prompt, token),
+      dismissConfirmation: (token) => confirmation.value.cancel(token),
+      dismissReason: (token) => reason.value.dismiss(token),
       refresh: async policy => { counters.refresh += policy?.on_success.length || 0; },
     }));
-    window.dialogFixture = { open, snapshot, counters };
+    window.dialogFixture = { open, snapshot, counters,
+      foreignCancel: () => confirmation.value.cancel({}), foreignDismiss: () => reason.value.dismiss({}),
+    };
     return () => [
       h(PaymentSettlementIntroduceDialog, { contract, fieldName: 'outflow_line_ids', adapter, open: open.value,
         onClose: () => { counters.closed += 1; open.value = false; },
@@ -413,10 +415,27 @@ try {
   await intentDialog.waitFor({ state: 'hidden' });
   assert.equal(writes.length, 0);
 
+  await confirm.click();
+  await intentDialog.waitFor();
+  await page.evaluate(() => window.dialogFixture.foreignCancel());
+  assert.equal(await intentDialog.isVisible(), true, 'a different prompt owner cannot cancel the confirmation');
+  await page.evaluate(() => {
+    const status = window.dialogFixture.snapshot.statusContract.buttonStatus.at(-1);
+    status.disabled = true;
+    status.reasonMessage = '确认期间权限已变更';
+  });
+  await intentDialog.getByRole('button', { name: '确认业务引入', exact: true }).click();
+  await intentDialog.waitFor({ state: 'hidden' });
+  assert.equal(await reasonDialog.isVisible(), false);
+  assert.equal(writes.length, 0);
+  await page.evaluate(() => { window.dialogFixture.snapshot.statusContract.buttonStatus.at(-1).disabled = false; });
+
   const enterReason = async () => {
     await confirm.click();
     await intentDialog.getByRole('button', { name: '确认业务引入', exact: true }).click();
     await reasonDialog.getByRole('textbox').fill('  核对本次来源  ');
+    await page.evaluate(() => window.dialogFixture.foreignDismiss());
+    assert.equal(await reasonDialog.isVisible(), true, 'a different prompt owner cannot dismiss the reason');
     await reasonDialog.getByRole('button', { name: '提交原因', exact: true }).click();
     await reasonDialog.waitFor({ state: 'hidden' });
   };
@@ -464,6 +483,7 @@ try {
     positiveAndNegative: 'PASS',
     writeRequests: writes.length,
     declaredPromptsAndFeedback: 'PASS',
+    staleAuthorityAndForeignPromptCancellation: 'PASS',
     consoleErrors: 0,
   }));
 } finally {

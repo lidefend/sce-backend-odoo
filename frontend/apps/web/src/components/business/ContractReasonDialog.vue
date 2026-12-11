@@ -51,9 +51,11 @@ const reason = ref('');
 const reasonRef = ref<InstanceType<typeof ScTextarea> | null>(null);
 let pendingResolve: ((value: string | null) => void) | null = null;
 let trigger: HTMLElement | null = null;
+let promptOwner: object | undefined;
 
-function request(input: ReasonPresentation) {
+function request(input: ReasonPresentation, owner?: object) {
   if (pendingResolve) return Promise.resolve(null);
+  promptOwner = owner;
   trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   title.value = input.title;
   label.value = input.label;
@@ -78,6 +80,7 @@ function complete(value: string | null) {
   const resolve = pendingResolve;
   const focusTarget = trigger;
   pendingResolve = null;
+  promptOwner = undefined;
   trigger = null;
   open.value = false;
   resolve?.(value);
@@ -90,10 +93,11 @@ async function settle(value: string | null) {
   focusTarget?.focus();
 }
 
-function dismiss() {
+function dismiss(owner?: object) {
+  if (owner && owner !== promptOwner) return;
   complete(null);
 }
 
-onBeforeUnmount(dismiss);
+onBeforeUnmount(() => dismiss());
 defineExpose({ request, dismiss });
 </script>

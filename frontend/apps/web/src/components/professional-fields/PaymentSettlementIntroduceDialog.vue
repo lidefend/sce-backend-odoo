@@ -274,6 +274,7 @@ const introduceBusy = ref(false);
 const introduceError = ref('');
 const introduceCompleted = ref(false);
 const actions = inject(recordFieldActions, null);
+const promptOwner = {};
 const actionReference = (method: string) => ({ model: props.contract.actionModel, field: props.fieldName, method });
 const introduceDisabledReason = computed(() => props.open && !introduceCompleted.value
   ? actions?.disabledReason(actionReference(props.contract.actions.introduce)) || (!actions ? '当前字段缺少动作契约' : '')
@@ -292,7 +293,7 @@ function setIntroduceBusy(value: boolean) {
 const closeAfterContextChange = () => {
   if (!props.open) return;
   owner.invalidate();
-  actions?.cancelPrompt();
+  actions?.cancelPrompt(promptOwner);
   emit('close');
 };
 const stopContextListener = onContextEpochChange(closeAfterContextChange);
@@ -300,7 +301,7 @@ watch(() => actions?.identity(), closeAfterContextChange, { flush: 'sync' });
 onBeforeUnmount(() => {
   owner.dispose();
   stopContextListener();
-  if (props.open) actions?.cancelPrompt();
+  if (props.open) actions?.cancelPrompt(promptOwner);
   if (introduceBusy.value) setIntroduceBusy(false);
 });
 
@@ -330,7 +331,7 @@ watch([() => props.open, () => props.adapter.currentRecordId], ([opened]) => {
   settleSearching.value = false;
   previewLoading.value = false;
   if (!opened) {
-    actions?.cancelPrompt();
+    actions?.cancelPrompt(promptOwner);
     return;
   }
   introduceCompleted.value = false;
@@ -359,7 +360,7 @@ async function searchSettlements() {
     if (!actions) throw new Error('当前字段缺少动作契约');
     const res = await actions.run<{ settlements: typeof settleResults.value }>(
       actionReference(props.contract.actions.search),
-      { query: { [props.contract.payloadFields.searchKeyword]: settleKeyword.value } }, owns,
+      { query: { [props.contract.payloadFields.searchKeyword]: settleKeyword.value } }, { owns, promptOwner },
     );
     if (res && owns()) settleResults.value = res.value?.settlements || [];
   } catch (error) {
@@ -381,7 +382,7 @@ async function loadSettlementPreview(id: number) {
   settleSearching.value = false;
   try {
     const res = await actions.run<SettlePreviewData>(
-      actionReference(props.contract.actions.preview), { [props.contract.payloadFields.source]: id }, owns,
+      actionReference(props.contract.actions.preview), { [props.contract.payloadFields.source]: id }, { owns, promptOwner },
     );
     if (!res || !owns()) return;
     previewData.value = res.value;
@@ -489,7 +490,7 @@ async function confirmIntroduce() {
         [props.contract.payloadFields.applyMode]: applyMode.value,
         [props.contract.payloadFields.ratio]: applyRatio.value,
         [props.contract.payloadFields.totalAmount]: applyTotal.value,
-      } }, owns, true,
+      } }, { owns, promptOwner, refreshAfterSuccess: true },
     );
     if (!result || !owns()) return;
     introduceCompleted.value = true;
