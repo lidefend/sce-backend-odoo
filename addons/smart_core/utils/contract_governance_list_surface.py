@@ -225,7 +225,6 @@ def govern_standard_list_for_user(
     strict_columns: bool = False,
     is_model_tree_contract: Any,
     legacy_field_presentation: Any,
-    deep_clone_json_like: Any,
     apply_standard_search_toolbar_labels: Any,
 ) -> None:
     if not is_model_tree_contract(data, model_name):
@@ -301,8 +300,6 @@ def govern_standard_list_for_user(
                 schema["widget"] = presentation["widget"]
             if presentation.get("cell_role"):
                 schema["cell_role"] = presentation["cell_role"]
-            if isinstance(presentation.get("mutation"), dict) and presentation["mutation"]:
-                schema["mutation"] = deep_clone_json_like(presentation["mutation"])
         if name == status_field:
             # Mark the semantic role only.  The colour of the badge is resolved
             # by the frontend presentation layer, never by the contract.

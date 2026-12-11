@@ -865,7 +865,6 @@ def _govern_standard_list_for_user(
         strict_columns=strict_columns,
         is_model_tree_contract=_is_model_tree_contract,
         legacy_field_presentation=_legacy_field_presentation,
-        deep_clone_json_like=_deep_clone_json_like,
         apply_standard_search_toolbar_labels=_apply_standard_search_toolbar_labels,
     )
 

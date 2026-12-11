@@ -1,4 +1,4 @@
-"""Record version shared by the API data handler and the form contract producer."""
+"""Record version shared by the API data handler and contract producers."""
 
 import json
 from hashlib import sha256
@@ -8,6 +8,33 @@ TOKEN_PREFIX = "row:"
 RETURN_FIELDS_PARAM = "return_fields"
 RECORD_AVAILABLE = "available"
 RECORD_UNAVAILABLE = "unavailable"
+
+
+def record_version_policy():
+    return {
+        "enabled": True,
+        "strategy": "row_version_if_match",
+        "token_field": TOKEN_FIELD,
+        "request_param": "if_match",
+        "request_required": True,
+        "scope": "same_as_record_read",
+        "write_intent": "api.data",
+        "write_operation": "write",
+        "atomic_compare_and_write": True,
+        "receipt": {
+            "version_field": "record_version",
+            "version_required": True,
+            "fields_param": RETURN_FIELDS_PARAM,
+            "fields_required": True,
+            "record_field": "record",
+            "status_field": "record_status",
+            "available_status": RECORD_AVAILABLE,
+            "unavailable_status": RECORD_UNAVAILABLE,
+        },
+        "conflict_reason_code": "RECORD_VERSION_CONFLICT",
+        "conflict_message": "数据已被其他操作更新，请重新加载后再保存。",
+        "reload_action": "reload_record",
+    }
 
 
 def supports_record_version(model):

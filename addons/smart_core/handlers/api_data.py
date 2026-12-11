@@ -39,6 +39,7 @@ from odoo.http import request
 from ..core.base_handler import BaseIntentHandler
 from ..core.intent_operation_policy import ExecutionPolicyParameterError
 from ..core.native_operation_proxy import NativeOperationProxy
+from ..core.collection_field_action import FIELD_ACTION_PARAM, mutation_policy, supports_field_action
 from ..core.record_write_version import (
     RECORD_AVAILABLE,
     RECORD_UNAVAILABLE,
@@ -76,7 +77,6 @@ from ..utils.reason_codes import (
     REASON_INTERNAL_ERROR,
     REASON_MULTI_CURRENCY_AGGREGATION_PROHIBITED,
     REASON_NOT_FOUND,
-    REASON_OK,
     REASON_PERMISSION_DENIED,
     REASON_PROJECT_SCOPE_DENIED,
     REASON_READONLY_PROJECTION_MUTATION_DENIED,
@@ -1858,16 +1858,7 @@ class ApiDataHandler(BaseIntentHandler):
         return None
 
     def _mutation_policy(self, model: str, op: str) -> Dict[str, Any]:
-        payload = call_extension_hook_first(
-            self.env,
-            "smart_core_api_data_mutation_policy",
-            self.env,
-            model,
-            op,
-        )
-        if isinstance(payload, dict):
-            return payload
-        return {"allowed": True, "reason_code": REASON_OK, "source": "smart_core_default"}
+        return mutation_policy(self.env, model, op)
 
     def _check_mutation_policy(self, model: str, op: str):
         policy = self._mutation_policy(model, op)
@@ -2331,9 +2322,21 @@ class ApiDataHandler(BaseIntentHandler):
         if sudo:
             env_model = env_model.sudo()
 
+        field_action = self._dig(p, FIELD_ACTION_PARAM)
+        if field_action is not None:
+            if not isinstance(field_action, str) or fields != ["id", field_action, TOKEN_FIELD]:
+                return self._err(400, "字段动作必须读取声明中的字段和记录版本。")
+            denied = self._check_mutation_policy(model, "write")
+            if denied:
+                return denied
+            if not supports_field_action(env_model, field_action):
+                return self._err(403, "当前字段动作不可用。", reason_code=REASON_PERMISSION_DENIED)
+
         fields_safe = self._filter_readable_fields(env_model, fields)
         if TOKEN_FIELD in fields and supports_record_version(env_model):
-            rows, project_scope_meta, error = self._read_versioned_rows(env_model, ids, fields_safe, p, ctx)
+            rows, project_scope_meta, error = self._read_versioned_rows(
+                env_model, ids, fields_safe, p, ctx, write_access=field_action is not None,
+            )
             if error:
                 return error
         else:
@@ -2361,7 +2364,7 @@ class ApiDataHandler(BaseIntentHandler):
         }
         return data, meta
 
-    def _read_versioned_rows(self, env_model, ids, fields, params, context):
+    def _read_versioned_rows(self, env_model, ids, fields, params, context, *, write_access=False):
         for attempt in range(2):
             if attempt:
                 env_model.env.invalidate_all()
@@ -2384,6 +2387,8 @@ class ApiDataHandler(BaseIntentHandler):
                 scoped_error = self._ensure_records_in_record_scope(env_model, ids, params, context)
                 if scoped_error:
                     return [], {}, scoped_error
+                if write_access:
+                    recs.check_access_rule("write")
                 rows = recs.read(fields)
                 after = {record.id: read_row_version(record, scope) for record in recs}
             except AccessError:
@@ -2611,6 +2616,17 @@ class ApiDataHandler(BaseIntentHandler):
         env_model = self.env[model].with_context(ctx)
         if sudo:
             env_model = env_model.sudo()
+        field_action = self._dig(p, FIELD_ACTION_PARAM)
+        if field_action is not None:
+            if (
+                not isinstance(field_action, str)
+                or list(vals) != [field_action]
+                or type(vals[field_action]) is not bool
+                or return_fields != [field_action]
+            ):
+                return self._err(400, "字段动作必须写入并回读声明中的布尔字段。")
+            if not supports_field_action(env_model, field_action):
+                return self._err(403, "当前字段动作不可用。", reason_code=REASON_PERMISSION_DENIED)
         versioned = supports_record_version(env_model)
         if versioned and len(ids) != 1:
             return self._err(400, "版本化写入仅支持单条记录")
