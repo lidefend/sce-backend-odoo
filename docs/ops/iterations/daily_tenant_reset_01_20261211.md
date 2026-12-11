@@ -113,9 +113,9 @@ PR #1207 合并后的首次 Practice reset 已完成数据库删除/重建、基
 
 全租户入口验证：
 
-- `verify.daily.runtime.tenant.customer_bootstrap.unit`: 20 tests passed；
+- `verify.daily.runtime.tenant.customer_bootstrap.unit`: 21 tests passed；
 - `ci.local.iteration`: PASS，2 个最终受影响目标实际执行、16 个未变目标复用既有通过证据，
-  receipt `.runtime/frontend-dev-validation/executions/20261211T025207Z-2957904-918107253/receipt.json`；
+  receipt `.runtime/frontend-dev-validation/executions/20261211T032003Z-3250184-156484803/receipt.json`；
 - 现网只读 discovery/preflight: 发现全部两个已声明 customer duty，在另一个租户缺少
   签名载体时于任何数据库写入前阻断，evidence
   `.runtime/daily-tenant-reset/all-customer-preflight.json`。
@@ -123,3 +123,11 @@ PR #1207 合并后的首次 Practice reset 已完成数据库删除/重建、基
 ## 回滚
 
 回退本 P4 候选。若已经执行 reset，通过该 duty 的 verified recovery point 恢复，或再次使用同一签名 bootstrap 重建。
+
+## Namespace target correction
+
+The first live reset after deploying `c59dbc4c` completed its database rebuild
+phase but stopped before namespace projection because the tool called
+`daily.runtime.tenant.namespace.projection`; the governed target is
+`daily.runtime.namespace.projection`. The corrected candidate binds the exact
+existing target and must replay reset -> projection -> signed bootstrap.

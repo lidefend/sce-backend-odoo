@@ -416,7 +416,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                         json.dumps({"status": "PASS"}),
                         encoding="utf-8",
                     )
-                elif target == "daily.runtime.tenant.namespace.projection":
+                elif target == "daily.runtime.namespace.projection":
                     report = Path(variables["DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE"])
                     report.write_text(
                         json.dumps({"status": "PASS", "bound_tenant_key": "practice"}),
@@ -441,7 +441,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 [
                     "daily.runtime.database.duty.plan",
                     "daily.runtime.database.duty.reset",
-                    "daily.runtime.tenant.namespace.projection",
+                    "daily.runtime.namespace.projection",
                 ],
             )
             reset = calls[1]
@@ -468,6 +468,11 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 report["namespace_receipt"]["bound_tenant_key"],
                 "practice",
             )
+
+    def test_namespace_projection_target_is_the_registered_make_entry(self):
+        make_source = (ROOT / "make/codex.mk").read_text(encoding="utf-8")
+        self.assertIn("\ndaily.runtime.namespace.projection:", make_source)
+        self.assertNotIn("\ndaily.runtime.tenant.namespace.projection:", make_source)
 
     def test_batch_preflights_all_tenant_carriers_then_writes_separate_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
