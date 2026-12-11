@@ -4126,6 +4126,7 @@
           "type": "object",
           "properties": {
             "batch_failure_results": { "$ref": "#/$defs/batchFailureResultPolicy" },
+            "import_idempotency": { "$ref": "#/$defs/importIdempotencyPolicy" },
             "collection_field_actions": {
               "type": "object",
               "minProperties": 1,
@@ -5830,6 +5831,47 @@
         "conflict_reason_code": { "const": "RECORD_VERSION_CONFLICT" },
         "conflict_message": { "type": "string", "minLength": 1 },
         "reload_action": { "const": "reload_record" }
+      }
+    },
+    "importIdempotencyPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "intent", "phase", "key_param", "key_prefix", "key_scope", "identity", "claim",
+                   "same_identity", "conflict_reason", "in_flight_reason", "failed_execution",
+                   "noncommitting_phases", "receipt"],
+      "properties": {
+        "schema": { "const": "native_import_idempotency.v2" },
+        "intent": { "const": "api.data.import" },
+        "phase": { "const": "execute" },
+        "key_param": { "const": "idempotency_key" },
+        "key_prefix": { "const": "import:v2:" },
+        "key_scope": { "const": ["actor", "effective_company"] },
+        "identity": {
+          "const": ["actor", "effective_company", "business_scope", "native_context", "model",
+                    "operation", "file_sha256", "file_format", "column_mapping", "effective_parser_options"]
+        },
+        "claim": { "const": "database_unique_commit_with_import" },
+        "same_identity": { "const": "replay_committed_receipt" },
+        "conflict_reason": { "const": "IDEMPOTENCY_CONFLICT" },
+        "in_flight_reason": { "const": "IDEMPOTENCY_IN_FLIGHT" },
+        "failed_execution": { "const": "rollback_and_release_claim" },
+        "noncommitting_phases": { "const": ["describe", "inspect", "validate"] },
+        "receipt": {
+          "type": "object",
+          "description": "The imported count describes the original commit. IDs include only records currently readable in the bound business scope.",
+          "additionalProperties": false,
+          "required": ["replay_field", "status_field", "available_status", "restricted_status",
+                       "ids_field", "count_field", "scope"],
+          "properties": {
+            "replay_field": { "const": "idempotent_replay" },
+            "status_field": { "const": "receipt_status" },
+            "available_status": { "const": "available" },
+            "restricted_status": { "const": "restricted" },
+            "ids_field": { "const": "ids" },
+            "count_field": { "const": "imported_count" },
+            "scope": { "const": "current_model_read_access_and_business_scope" }
+          }
+        }
       }
     },
     "batchFailureResultPolicy": {

@@ -361,6 +361,15 @@ class TestScenarioDirectInitialization(TransactionCase):
             result = result.to_legacy_dict()
         self.assertTrue(result.get('ok', True), result.get('error'))
         policies = result['data']['actionContract']['surfacePolicies']
+        import_policy = policies['import_idempotency']
+        self.assertEqual(import_policy['phase'], 'execute')
+        self.assertEqual(import_policy['key_param'], 'idempotency_key')
+        self.assertEqual(import_policy['key_prefix'], 'import:v2:')
+        self.assertEqual(import_policy['claim'], 'database_unique_commit_with_import')
+        self.assertEqual(
+            self.env['sc.idempotency.record']._fields['private_result_json'].groups,
+            'base.group_system',
+        )
         action_results = policies['batch_failure_results']
         self.assertEqual(action_results['execution_intent'], 'api.data.batch')
         self.assertEqual(action_results['query']['intent'], 'batch.result.query')

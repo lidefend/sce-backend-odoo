@@ -38,6 +38,7 @@ class ScIdempotencyRecord(models.Model):
     model = fields.Char()
     res_id = fields.Integer()
     result_json = fields.Json()
+    private_result_json = fields.Json(groups="base.group_system")
     trace_id = fields.Char(index=True)
     created_at = fields.Datetime(index=True)
     finished_at = fields.Datetime()
