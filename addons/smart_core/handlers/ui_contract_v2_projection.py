@@ -577,6 +577,27 @@ def set_v2_governance_patch(contract: dict[str, Any], key: str, patch: dict[str,
     contract["governance"] = governance
 
 
+def project_v2_collaboration_policies(contract: dict[str, Any], env: Any, *, model: str) -> None:
+    """Project attachment action metadata from the effective collaboration surface."""
+    collaboration = (contract.get("runtimeContract") or {}).get("collaboration") or {}
+    timeline = collaboration.get("timeline") or {}
+    uploads = (collaboration.get("attachments") or {}).get("upload") or {}
+    is_form = (contract.get("pageInfo") or {}).get("viewType") == "form"
+    policies = {}
+    if timeline.get("enabled") is True and "attachments" in (timeline.get("scopes") or []):
+        from .chatter_timeline import attachment_timeline_paging_policy
+        from ..core.file_transfer_policy import attachment_delete_parent_write_policy
+
+        policies["attachment_timeline_paging"] = attachment_timeline_paging_policy()
+        policies["attachment_delete_parent_write"] = attachment_delete_parent_write_policy(env[model])
+    if is_form and uploads.get("enabled") is True:
+        from ..core.file_transfer_policy import attachment_upload_parent_write_policy
+
+        policies["attachment_upload_parent_write"] = attachment_upload_parent_write_policy(env[model])
+    if policies:
+        contract["actionContract"]["surfacePolicies"].update(policies)
+
+
 def project_v2_source_policies(
     contract: dict[str, Any],
     source_contract: dict[str, Any],

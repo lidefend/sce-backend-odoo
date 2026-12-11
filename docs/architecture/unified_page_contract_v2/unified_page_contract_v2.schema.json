@@ -4727,6 +4727,7 @@
           "properties": {
             "batch_failure_results": { "$ref": "#/$defs/batchFailureResultPolicy" },
             "attachment_upload_parent_write": { "$ref": "#/$defs/attachmentUploadParentWritePolicy" },
+            "attachment_delete_parent_write": { "$ref": "#/$defs/attachmentDeleteParentWritePolicy" },
             "attachment_timeline_paging": { "$ref": "#/$defs/attachmentTimelinePagingPolicy" },
             "import_idempotency": { "$ref": "#/$defs/importIdempotencyPolicy" },
             "collection_field_actions": {
@@ -5965,6 +5966,109 @@
           "if": { "properties": { "effect": { "const": "versioned_parent_link" } } },
           "then": { "required": ["version_policy"] },
           "else": { "not": { "required": ["version_policy"] } }
+        }
+      ]
+    },
+    "attachmentDeleteParentWritePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "intent",
+        "effect",
+        "receipt_field",
+        "reference_conflict_reason_code"
+      ],
+      "properties": {
+        "intent": {
+          "const": "chatter.attachment.delete"
+        },
+        "effect": {
+          "enum": [
+            "attachment_only",
+            "parent_link",
+            "versioned_parent_link"
+          ]
+        },
+        "receipt_field": {
+          "const": "parent_record"
+        },
+        "reference_conflict_reason_code": {
+          "const": "ATTACHMENT_IN_USE"
+        },
+        "relation_scope": {
+          "const": "native_parent_attachment_relations"
+        },
+        "version_check": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "token_field",
+            "request_param",
+            "scope",
+            "conflict_reason_code",
+            "receipt"
+          ],
+          "properties": {
+            "token_field": {
+              "const": "_sc_record_version"
+            },
+            "request_param": {
+              "const": "if_match"
+            },
+            "scope": {
+              "const": "same_as_record_read"
+            },
+            "conflict_reason_code": {
+              "const": "RECORD_VERSION_CONFLICT"
+            },
+            "receipt": {
+              "$ref": "#/$defs/recordVersionPolicy/properties/receipt"
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "effect": {
+                "const": "attachment_only"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "relation_scope"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "relation_scope"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "effect": {
+                "const": "versioned_parent_link"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "version_check"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "version_check"
+              ]
+            }
+          }
         }
       ]
     },

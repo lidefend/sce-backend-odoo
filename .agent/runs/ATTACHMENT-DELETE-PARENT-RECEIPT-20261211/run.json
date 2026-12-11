@@ -1,0 +1,112 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "7fecbdd5ad33378dc46f7801b1f6bb9dbe171a47",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/ATTACHMENT-DELETE-PARENT-RECEIPT-20261211/run.json",
+    ".agent/goals/ATTACHMENT-DELETE-PARENT-RECEIPT-20261211.yaml",
+    "docs/ops/iterations/attachment_delete_parent_receipt_20261211.md",
+    "addons/smart_core/core/file_transfer_policy.py",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "addons/smart_core/handlers/chatter_attachment_delete.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_chatter_attachment_delete_boundaries.py",
+    "addons/smart_core/tests/test_node_component_validation.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/handlers/ui_contract_v2_projection.py",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "addons/smart_core/handlers/chatter_timeline.py",
+    "addons/smart_core/tests/test_chatter_timeline_boundaries.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected API and contract checks and the sole governed product fact selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise backend PR HEAD against the current GitHub main base before considering integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/core/file_transfer_policy.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/handlers/chatter_attachment_delete.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_chatter_attachment_delete_boundaries.py",
+        "addons/smart_core/tests/test_node_component_validation.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/dev/local_test_runner.py",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py",
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_core/tests/test_chatter_timeline_boundaries.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "node_validation": {
+      "kind": "offline",
+      "target": "verify.node_component_validation.unit",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
+      ]
+    },
+    "file_upload": {
+      "kind": "offline",
+      "target": "verify.smart_core.file_upload.unit",
+      "inputs": [
+        "addons/smart_core/core/file_transfer_policy.py",
+        "addons/smart_core/handlers/file_upload.py",
+        "addons/smart_core/tests/test_file_upload_boundaries.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Bind deletion of an owned linked attachment to its parent record version and authorized post-write projection.",
+  "id": "ATTACHMENT-DELETE-PARENT-RECEIPT-20261211",
+  "branch": "fix/attachment-delete-parent-receipt-20261211",
+  "status": "active",
+  "goal": ".agent/goals/ATTACHMENT-DELETE-PARENT-RECEIPT-20261211.yaml",
+  "record": "docs/ops/iterations/attachment_delete_parent_receipt_20261211.md"
+}

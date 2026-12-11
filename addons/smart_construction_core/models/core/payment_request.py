@@ -2039,6 +2039,12 @@ class PaymentRequest(models.Model):
             if request.ledger_line_ids or request.payment_execution_ids:
                 raise UserError(_("付款申请已产生付款登记或台账历史，不可新增、更换或清除分包结算归属。"))
 
+    def _payment_business_facts_editable(self):
+        return all(record.state in ("draft", "rejected", "cancel") for record in self)
+
+    def _sc_attachment_parent_write_allowed(self, fields):
+        return not self._business_fact_fields.intersection(fields) or self._payment_business_facts_editable()
+
     def write(self, vals):
         self._assert_rental_attribution_unchanged(vals)
         self._assert_subcontract_attribution_unchanged(vals)
@@ -2073,8 +2079,8 @@ class PaymentRequest(models.Model):
             self._check_proposed_detail_amount(vals.get("amount"))
         if vals.get("state") in ("submit", "approve", "approved", "done"):
             self._check_detail_amount_consistency()
-        locked = self.filtered(lambda rec: rec.state not in ("draft", "rejected", "cancel"))
-        if changed_business_facts and locked and not self.env.context.get("allow_payment_business_fact_write"):
+        if (changed_business_facts and not self._payment_business_facts_editable()
+                and not self.env.context.get("allow_payment_business_fact_write")):
             raise UserError(
                 _("付款/收款申请进入审批后，项目、依据、对象、金额和账户等业务事实不可直接修改；请取消后重新发起。")
             )
