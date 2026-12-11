@@ -466,12 +466,12 @@ function deferred<T>() {
   assert.deepEqual(relationships.relationOptionsForField('partner_id', 'first-partner'), [{ id: 14, label: 'Alpha Customer' }]);
   const initialKeywords = deferred<void>();
   const requested: string[][] = [];
-  function schedule(widgetId: string, keyword: string) {
+  const schedule = (widgetId: string, keyword: string) => {
     runtime.scheduleRelationOptions('partner_id', keyword, async (query) => {
       requested.push([widgetId, query]);
       if (requested.length === 2) initialKeywords.resolve();
     }, relationCandidateKey('partner_id', widgetId));
-  }
+  };
   schedule('first-partner', 'new customer');
   schedule('second-partner', '');
   await initialKeywords.promise;
