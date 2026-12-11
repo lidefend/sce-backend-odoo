@@ -3,6 +3,7 @@ import { isRelationValueField, relationRowIdentity, relationRowsAt } from './rel
 import { childModifierAllows } from './relationChildInteraction';
 import { isNumericFieldType, matchesNumericBaseline, normalizeNumericValue } from './numericField';
 import { isPlainScalarType, matchesPlainScalarBaseline, normalizePlainScalarValue } from './plainScalarField';
+import { isReadonlyStructuredType } from './structuredField';
 
 type Dict = Record<string, unknown>;
 type Command = [0, number | string, Dict] | [1, number, Dict] | [2 | 3 | 4, number];
@@ -49,8 +50,10 @@ export function relationWriteColumns(subview: unknown): RelationWriteColumn[] {
     const name = typeof item === 'string' ? item : column.name;
     if (typeof name !== 'string' || !isRelationValueField(name)) return [];
     const field = asDict(fields[name]);
-    const type = column.ttype || field.ttype || field.type;
-    if (typeof type !== 'string' || !writableTypes.has(type)) return [];
+    const nativeType = field.fieldType || field.ttype || field.type;
+    const type = column.ttype || nativeType;
+    if (typeof type !== 'string' || !writableTypes.has(type)
+      || (typeof nativeType === 'string' && isReadonlyStructuredType(nativeType))) return [];
     const declarations = [field, column, ...occurrences.filter(row => row.name === name)];
     const forceSave = declarations.some(row => [true, 1, '1', 'true', 'True'].includes(
       (asDict(row.attributes).force_save ?? row.force_save) as boolean | number | string));

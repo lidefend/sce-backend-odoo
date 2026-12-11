@@ -43,6 +43,23 @@
       <text>{{ error }}</text>
     </view>
     <view v-else-if="dataError && !records.length" class="state state--error">{{ dataError }}</view>
+    <view v-else-if="structuredInspector" class="relation-editor">
+      <view class="relation-editor__head">
+        <text class="relation-editor__title">{{ structuredInspector.label }}</text>
+        <button class="relation-editor__close" @click="closeStructuredInspector">关闭</button>
+      </view>
+      <view v-if="structuredInspectorCurrent" class="relation-editor__body">
+        <text class="structured-value" selectable>{{ structuredInspector.pages[structuredInspector.page] }}</text>
+        <view v-if="structuredInspector.pages.length > 1" class="relation-editor__actions">
+          <button :disabled="structuredInspector.page === 0" @click="changeStructuredPage(-1)">上一页</button>
+          <text>{{ structuredInspector.page + 1 }} / {{ structuredInspector.pages.length }}</text>
+          <button :disabled="structuredInspector.page + 1 === structuredInspector.pages.length"
+            @click="changeStructuredPage(1)">下一页</button>
+        </view>
+      </view>
+      <text v-else class="relation-block__error">当前记录或读取权限已变更，请关闭后重新查看。</text>
+    </view>
+
     <view v-else-if="isListSurface" class="section">
       <view class="section__head">
         <view class="section__title">业务数据</view>
@@ -53,7 +70,9 @@
         <view v-for="record in records" :key="recordKey(record)" class="record-card" @click="openRecord(record)">
           <view v-for="field in displayFields" :key="field.fieldCode" class="record-row">
             <text class="record-row__label">{{ field.label }}</text>
-            <text class="record-row__value">{{ formatFieldValue(field, record[field.fieldCode]) }}</text>
+            <button v-if="canInspectStructuredValue(field.fieldType, record, field.fieldCode)" class="field-row__load"
+              @click.stop="openStructuredInspector(field, record)">{{ structuredFieldLabel(field, record, true) }}</button>
+            <text v-else class="record-row__value">{{ formatFieldValue(field, record[field.fieldCode], record) }}</text>
           </view>
         </view>
         <button v-if="nextOffset !== null" class="load-more" :disabled="dataLoading" @click="loadMoreRecords">
@@ -121,10 +140,10 @@
       <text v-else class="relation-block__error">选项或表单状态已更新，请关闭后重新选择。</text>
     </view>
 
-    <view v-else-if="recordRows.length || relationBlocks.length" class="section">
+    <view v-else-if="recordFieldCount || relationBlocks.length" class="section">
       <view class="section__head">
         <view class="section__title">业务记录</view>
-        <view class="section__count">{{ recordRows.length + relationBlocks.length }} 项</view>
+        <view class="section__count">{{ recordFieldCount + relationBlocks.length }} 项</view>
       </view>
       <view v-if="displayFields.length && records.length" class="field-list">
         <view v-for="field in displayFields" :key="field.widgetId" class="field-row field-row--value">
@@ -132,7 +151,12 @@
             <text class="field-row__label">{{ field.label }}</text>
             <text class="field-row__code">{{ field.fieldCode }}</text>
           </view>
-          <button v-if="canUseRelationPicker(field)" class="field-row__load" :disabled="openingRelationPicker"
+          <template v-if="isReadonlyStructuredType(field.fieldType)">
+            <button v-if="canInspectStructuredValue(field.fieldType, records[0], field.fieldCode)" class="field-row__load"
+              @click="openStructuredInspector(field, records[0])">{{ structuredFieldLabel(field, records[0], true) }}</button>
+            <text v-else class="field-row__value">{{ structuredFieldLabel(field, records[0]) }}</text>
+          </template>
+          <button v-else-if="canUseRelationPicker(field)" class="field-row__load" :disabled="openingRelationPicker"
             @click="openRelationPicker(field)">
             {{ isMemberWidget(field) ? `选择成员（${memberCount(records[0][field.fieldCode])}）`
               : (formatFieldValue(field, records[0][field.fieldCode]) === '-' ? '选择记录' : formatFieldValue(field, records[0][field.fieldCode])) }}
@@ -332,7 +356,7 @@
           :key="action.actionId"
           class="action"
           :class="{ 'action--disabled': action.disabled }"
-          :disabled="action.disabled || dataLoading || Boolean(runningActionId) || Boolean(relationPicker) || Boolean(selectionEditor)"
+          :disabled="action.disabled || dataLoading || Boolean(runningActionId) || Boolean(relationPicker) || Boolean(selectionEditor) || Boolean(structuredInspector)"
           @click="selectAction(action)"
         >
           {{ runningActionId === action.actionId ? '处理中...' : (action.label || action.actionId) }}
@@ -362,6 +386,10 @@ import {
   relationWriteColumns, relationWriteReadbackIds, type MembershipOperation, type RelationWriteBinding, type RelationWriteCommands,
 } from './relationPersistence';
 import { stageNativeRelation } from './relationNativeCommands';
+import {
+  canInspectStructuredValue, isReadableStructuredField, isReadonlyStructuredType, structuredFieldText,
+  structuredValuePages,
+} from './structuredField';
 import {
   isPlainScalarType, matchesPlainScalarBaseline, normalizePlainScalarValue, plainScalarControl, plainScalarOnchangeValue,
   plainTextInput, type PlainScalarPolicy,
@@ -404,6 +432,7 @@ interface ContractWidget {
   valueType: string;
   fieldType: string;
   nativeFieldType: string;
+  referenceModelField: string;
   fieldSize: unknown;
   fieldTrim: unknown;
   technical: boolean;
@@ -450,10 +479,11 @@ interface ContractAction extends NativeCommand {
   disabled: boolean;
 }
 
-interface RecordRow {
-  fieldCode: string;
+interface StructuredInspector {
   label: string;
-  value: string;
+  pages: string[];
+  page: number;
+  ownsRead: () => boolean;
 }
 
 interface RelationBlock extends RelationRowProjection, RelationWriteBinding {
@@ -555,6 +585,8 @@ const warningMessages = ref<string[]>([]);
 const relationEditor = ref<RelationEditorState>(emptyRelationEditor());
 const relationPicker = shallowRef<RelationPickerState | null>(null);
 const selectionEditor = shallowRef<SelectionEditorState | null>(null);
+const structuredInspector = shallowRef<StructuredInspector | null>(null);
+const structuredInspectorCurrent = computed(() => Boolean(structuredInspector.value?.ownsRead()));
 const editedNativeSelections = new Set<string>();
 const editedNumericFields = new Set<string>();
 const editedPlainFields = new Set<string>();
@@ -608,19 +640,11 @@ const widgets = computed(() => collectWidgets(layoutContract.value, statusContra
 const businessFields = computed(() => widgets.value.filter(isBusinessDisplayField));
 const listDisplayFields = computed(() => businessFields.value.slice(0, 8));
 const displayFields = computed(() => (isListSurface.value ? listDisplayFields.value : businessFields.value));
-const sceneBlocks = computed(() => widgets.value.filter((item) => item.visible && item.widgetType === 'display' && item.fieldCode));
+const sceneBlocks = computed(() => isPageReadable.value ? widgets.value.filter((item) => item.visible && !item.technical && !isReadonlyStructuredType(item.fieldType) && item.widgetType === 'display' && item.fieldCode) : []);
 const actions = computed(() => collectActions(actionContract.value, statusContract.value));
 const commandActions = computed(() => actions.value.filter(isExecutableCommandAction));
 const isListSurface = computed(() => ['list', 'tree', 'kanban', 'table'].includes(viewTypeLabel.value));
-const recordRows = computed<RecordRow[]>(() => {
-  if (isListSurface.value || !records.value.length) return [];
-  const record = records.value[0];
-  return displayFields.value.map((field) => ({
-    fieldCode: field.fieldCode,
-    label: field.label,
-    value: formatFieldValue(field, record[field.fieldCode]),
-  }));
-});
+const recordFieldCount = computed(() => !isListSurface.value && records.value.length ? displayFields.value.length : 0);
 const relationBlocks = computed<RelationBlock[]>(() => collectRelationBlocks(widgets.value, dataContract.value));
 const relationEditorFields = computed(() => relationEditor.value.initialized
   ? (relationEditor.value.block?.editFields ?? []).filter(field => childModifierAllows(relationEditor.value.modifiers, field, 'invisible'))
@@ -815,6 +839,7 @@ async function loadContract(loadRelationPages = true) {
   pickerRequestOwner.invalidate();
   relationPicker.value = null;
   closeSelectionEditor();
+  closeStructuredInspector();
   editedNativeSelections.clear();
   editedNumericFields.clear();
   editedPlainFields.clear();
@@ -1226,6 +1251,7 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           valueType: asText(config.valueType || config.type || widget.valueType || widget.value_type),
           fieldType: asText(descriptor.fieldType || config.fieldType || descriptor.ttype || descriptor.type),
           nativeFieldType: asText(descriptor.fieldType),
+          referenceModelField: typeof descriptor.referenceModelField === 'string' ? descriptor.referenceModelField : '',
           fieldSize: descriptor.size,
           fieldTrim: descriptor.trim,
           technical: descriptor.technical === true,
@@ -1536,6 +1562,7 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
       const dataKey = asText(widget.dataKey, widget.fieldCode);
       const rows = relationRowsAt(relationRows[dataKey]);
       const meta = asDict(dataMeta[dataKey] || dataMeta[widget.fieldCode] || dataMeta[widget.widgetId]);
+      const subviewFields = asDict(widget.subview.fields);
       const summaryFields = resolveRelationSummaryFields(widget, dataKey, dataMeta);
       const page = asDict(pagination[dataKey] || pagination[widget.fieldCode] || pagination[widget.widgetId]);
       const totalRaw = Number(page.total);
@@ -1582,7 +1609,7 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
             key: identity.key || (identity.id ? String(identity.id) : `${widget.widgetId}.${index}`),
             canEdit: virtual ? editPolicy.create : Boolean(identity.id) && editPolicy.edit,
             canRemove: virtual ? editPolicy.create : Boolean(identity.id) && editPolicy.remove,
-            summary: formatRelationRow(row, summaryFields),
+            summary: formatRelationRow(row, summaryFields, subviewFields),
             raw: row,
           };
         }),
@@ -1592,6 +1619,7 @@ function collectRelationBlocks(sourceWidgets: ContractWidget[], currentDataContr
 }
 
 function isRelationWidget(widget: ContractWidget): boolean {
+  if (isReadonlyStructuredType(widget.fieldType)) return false;
   const type = widget.widgetType.toLowerCase();
   const component = widget.componentKey.toLowerCase();
   return widget.fieldType === 'one2many' || widget.fieldType === 'many2many'
@@ -1634,15 +1662,22 @@ function fieldNamesFromList(value: unknown): string[] {
     .filter(Boolean);
 }
 
-function formatRelationRow(row: Dict, summaryFields: string[]): string {
+function formatRelationRow(row: Dict, summaryFields: string[], subviewFields: Dict): string {
   const preferred = asText(row.display_name || row.name || row.label);
   if (preferred) return preferred;
   const entries = summaryFields.length
     ? summaryFields.map((field) => [field, row[field]] as [string, unknown]).filter(([, value]) => value !== undefined)
     : Object.entries(row).filter(([key]) => key !== 'id' && !key.startsWith('__')).slice(0, 3);
-  const parts = entries
-    .map(([key, value]) => `${key}: ${formatValue(value)}`)
-    .filter((item) => item.trim());
+  const parts = entries.flatMap(([key, value]) => {
+    const field = asDict(subviewFields[key]);
+    const type = asText(field.fieldType || field.ttype || field.type);
+    if (field.technical === true || type === 'properties_definition'
+      || (!summaryFields.length && isReadonlyStructuredType(type))) return [];
+    const text = isReadonlyStructuredType(type)
+      ? structuredFieldText(type, key, asText(field.referenceModelField || field.model_field), row)
+      : formatValue(value);
+    return [`${key}: ${text}`];
+  });
   return parts.join(' · ') || asText(row.id, '-');
 }
 
@@ -2224,7 +2259,7 @@ function collectNativePlainPolicies() {
 
 function isDictionarySelectionField(field: ContractWidget) {
   const type = `${field.widgetType} ${field.componentKey} ${field.valueType}`.toLowerCase();
-  return !isRelationPickerField(field) && !['selection', 'boolean'].includes(field.fieldType)
+  return !isReadonlyStructuredType(field.fieldType) && !isRelationPickerField(field) && !['selection', 'boolean'].includes(field.fieldType)
     && (type.includes('select') || type.includes('selection') || type.includes('radio'));
 }
 
@@ -3075,9 +3110,10 @@ function hasContractTarget(target: Dict): boolean {
 }
 
 function isBusinessDisplayField(widget: ContractWidget): boolean {
-  if (!widget.visible) return false;
+  if (!isPageReadable.value || !widget.visible || widget.technical || widget.widgetAuth === 'none') return false;
   const field = widget.fieldCode;
-  if (widget.widgetType === 'display') return false;
+  const structured = isReadonlyStructuredType(widget.fieldType);
+  if (structured ? !isReadableStructuredField(widget) : widget.widgetType === 'display') return false;
   if (!field || field === 'id' || field.startsWith('__')) return false;
   const technicalPrefixes = [
     'access_',
@@ -3103,7 +3139,7 @@ function invalidateCommand() {
 }
 
 async function selectAction(action: ContractAction) {
-  if (!pageActive || loading.value || dataLoading.value || runningActionId.value || relationPicker.value || selectionEditor.value || action.disabled || !contract.value) return;
+  if (!pageActive || loading.value || dataLoading.value || runningActionId.value || relationPicker.value || selectionEditor.value || structuredInspector.value || action.disabled || !contract.value) return;
   const runtime = resolveRuntimeEndpoint();
   if (!runtime) return;
   const { endpoint, token } = runtime;
@@ -3230,11 +3266,12 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     if (!confirmation || !ownsSave() || persistenceBaseline.value !== baseline || records.value[0] !== draft) return;
     const liveAction = actions.value.find(item => item.actionId === action.actionId);
     if (!liveAction || liveAction.disabled || JSON.stringify(liveAction) !== JSON.stringify(action)) return;
-    const writable = new Map(widgets.value.filter(field => field.fieldType === 'one2many' || field.fieldType === 'many2many'
-      || (isTemporalFieldType(field.fieldType) ? canEditTemporalField(field)
-        : isNumericFieldType(field.fieldType) ? canEditNumericField(field)
-        : isPlainScalarType(field.fieldType) ? canWritePlainScalar(field)
-        : isBusinessDisplayField(field) && !field.readonly && !field.disabled && field.fieldType))
+    const writable = new Map(widgets.value.filter(field => !isReadonlyStructuredType(field.fieldType)
+      && (field.fieldType === 'one2many' || field.fieldType === 'many2many'
+        || (isTemporalFieldType(field.fieldType) ? canEditTemporalField(field)
+          : isNumericFieldType(field.fieldType) ? canEditNumericField(field)
+          : isPlainScalarType(field.fieldType) ? canWritePlainScalar(field)
+          : isBusinessDisplayField(field) && !field.readonly && !field.disabled && field.fieldType)))
       .map(field => [field.fieldCode, field.fieldType]));
     const bindings = relationBlocks.value;
     const previousRelationRows = originalRelationRows.value;
@@ -3707,7 +3744,44 @@ function recordKey(record: Dict): string {
   return asText(record.id, JSON.stringify(record));
 }
 
-function formatFieldValue(field: ContractWidget, value: unknown): string {
+function structuredFieldLabel(field: ContractWidget, record: Dict, inspect = false) {
+  const label = structuredFieldText(field.fieldType, field.fieldCode, field.referenceModelField, record);
+  return inspect ? `查看内容（${label}）` : label;
+}
+
+function openStructuredInspector(field: ContractWidget, record: Dict) {
+  const runtime = resolveRuntimeEndpoint();
+  if (!runtime || !pageActive || runningActionId.value || structuredInspector.value || !isBusinessDisplayField(field)
+    || !records.value.includes(record) || !canInspectStructuredValue(field.fieldType, record, field.fieldCode)) return;
+  const generation = contractGeneration;
+  const ownsRead = () => {
+    const current = resolveRuntimeEndpoint();
+    const live = widgets.value.find(item => item.widgetId === field.widgetId && item.fieldCode === field.fieldCode);
+    return pageActive && generation === contractGeneration && current?.endpoint === runtime.endpoint && current.token === runtime.token
+      && records.value.includes(record) && Boolean(live && live.fieldType === field.fieldType && isBusinessDisplayField(live));
+  };
+  try {
+    const pages = structuredValuePages(record[field.fieldCode]);
+    if (!pages.length) throw new Error('当前值缺少可显示的内容。');
+    structuredInspector.value = { label: field.label, pages, page: 0, ownsRead };
+  } catch (err) {
+    pushWarningMessages([normalizeError(err, '结构化内容无法显示。')]);
+  }
+}
+
+function closeStructuredInspector() {
+  structuredInspector.value = null;
+}
+
+function changeStructuredPage(delta: number) {
+  const inspector = structuredInspector.value;
+  if (!inspector?.ownsRead()) return;
+  const page = inspector.page + delta;
+  if (page >= 0 && page < inspector.pages.length) structuredInspector.value = { ...inspector, page };
+}
+
+function formatFieldValue(field: ContractWidget, value: unknown, record = records.value[0]): string {
+  if (record && isReadonlyStructuredType(field.fieldType)) return structuredFieldLabel(field, record);
   if (field.fieldType === 'boolean' && typeof value === 'boolean') return value ? '是' : '否';
   if (field.fieldType === 'datetime' && !temporalEmpty(value)) {
     const timezone = temporalPolicy(field)?.timezone;
@@ -3783,6 +3857,7 @@ function leavePage() {
   pickerRequestOwner.invalidate();
   relationPicker.value = null;
   closeSelectionEditor();
+  closeStructuredInspector();
   editedNativeSelections.clear();
   editedNumericFields.clear();
   editedPlainFields.clear();
@@ -4228,6 +4303,14 @@ onUnload(leavePage);
   line-height: 1.35;
   text-align: right;
   word-break: break-word;
+}
+
+.structured-value {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: monospace;
+  font-size: 23rpx;
 }
 
 .field-row__editor {

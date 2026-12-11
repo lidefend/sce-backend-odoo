@@ -6,6 +6,7 @@ import { writeNativeSelection, type NativeSelectionPolicy } from './fieldSelecti
 import { isNumericFieldType, numericWriteValue, type NumericFieldPolicy } from './numericField';
 import { isTemporalFieldType, temporalWriteValue, type TemporalPolicy } from './temporalField';
 import { isPlainScalarType, plainScalarWriteValue, type PlainScalarPolicy } from './plainScalarField';
+import { isReadonlyStructuredType } from './structuredField';
 import { equalRecordValue, type RelationWriteCommands } from './relationPersistence';
 
 type Dict = Record<string, unknown>;
@@ -86,7 +87,7 @@ export function buildMobilePersistence(
   const vals: Dict = {};
   for (const name of baseline.fields) {
     const type = fields.get(name);
-    if (!type || name === 'id' || name.startsWith('_')) continue;
+    if (!type || name === 'id' || name.startsWith('_') || isReadonlyStructuredType(type)) continue;
     const value = draft[name];
     if (type === 'selection') {
       const selected = writeNativeSelection(policies.selections?.get(name), value, baseline.row[name], operation);

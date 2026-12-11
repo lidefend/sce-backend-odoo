@@ -136,7 +136,7 @@ def main() -> int:
             _fail(errors, f"mobile terminal renderer must bind child initialization and onchange to its draft token: {token}")
     # Candidate projection, identity and write encoding are covered by the
     # mobile relation candidate tests. Guard the shared picker and page wiring.
-    for token in ('v-if="canUseRelationPicker(field)"', "hasRelationCandidateAuthority(field)",
+    for token in ('v-else-if="canUseRelationPicker(field)"', "hasRelationCandidateAuthority(field)",
                   "relationCandidateParams(field, baseline.scope", "readRelationCandidatePage(response.data",
                   "normalizeRelationOnchange(asDict(dataPatch.mainData))", "filter(isMemberWidget).map(field => field.fieldCode)",
                   "commitMany2oneSelection(previous, editor.selected", "pickerRequestOwner.begin(editor.ownsDraft)",
@@ -156,6 +156,13 @@ def main() -> int:
     for token in ("dictKey", "formatFieldValue", "resolveDictLabel", "dictData[dictKey]", "row.label || row.name || row.display_name"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must map v2 dictData labels token: {token}")
+    for token in ("isReadableStructuredField(widget)", "descriptor.referenceModelField",
+                  "canInspectStructuredValue(field.fieldType, record, field.fieldCode)", '@click.stop="openStructuredInspector(field, record)"',
+                  "structuredValuePages(record[field.fieldCode])", "records.value.includes(record)",
+                  '<text class="structured-value" selectable>', "field.referenceModelField, record",
+                  "widgets.value.filter(field => !isReadonlyStructuredType(field.fieldType)"):
+        if token not in mobile_source:
+            _fail(errors, f"mobile terminal renderer must bind read-only structured values to their projection: {token}")
     for token in ("RelationBlock", "relationBlocks", "collectRelationBlocks", "isRelationWidget", "formatRelationRow", "currentDataContract.relationRows", "widget.dataKey"):
         if token not in mobile_source:
             _fail(errors, f"mobile terminal renderer must render v2 relationRows token: {token}")
