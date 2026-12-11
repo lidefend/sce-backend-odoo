@@ -5,6 +5,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 class _BaseIntentHandler:
@@ -384,7 +385,13 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
                 captured["payload"] = payload
 
             def handle(self):
-                return {"ok": True, "data": {}}
+                return {"ok": True, "data": {
+                    "pageInfo": {"model": "x.model", "viewType": "form"},
+                    "sceneEnvelope": {
+                        "identity": {"key": "entry.x.model.assignment"},
+                        "nativeTarget": {"model": "x.model", "actionId": 41, "menuId": 51},
+                    },
+                }}
 
         ui_module = types.ModuleType("odoo.addons.smart_core.handlers.ui_contract_v2")
         ui_module.UiContractV2Handler = _UiContractV2Handler
@@ -645,6 +652,66 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
         self.assertEqual(contract_calls[0]["action_id"], 41)
         self.assertEqual(contract_calls[0]["menu_id"], 0)
         self.assertEqual(contract_calls[0]["scene_key"], "entry.test.action_41")
+
+    def test_scene_execution_rereads_the_menu_entry_without_a_client_menu_id(self):
+        module = _load_handler()
+        scene_key = "entry.test.menu_payment"
+        handler = module.ExecuteButtonHandler(
+            env=_Env({}), context={"company_id": 10},
+            payload={"meta": {"action_id": 41, "scene_key": scene_key}},
+        )
+        target = {"model": "x.model", "actionId": 41, "menuId": 51}
+        identity = {"key": scene_key}
+        page = {"model": "x.model", "viewType": "form"}
+        calls = []
+
+        def execute_intent(intent, *, payload, context):
+            calls.append((intent, payload["params"], context))
+            return {"ok": True, "data": {
+                **_authorized_contract(),
+                "pageInfo": dict(page),
+                "sceneEnvelope": {"identity": dict(identity), "nativeTarget": dict(target)},
+            }}
+
+        handler.execute_intent = execute_intent
+        module_name = "odoo.addons.smart_core.handlers.ui_contract_v2"
+        ui_module = types.ModuleType(module_name)
+        ui_module.UiContractV2Handler = types.SimpleNamespace(INTENT_TYPE="ui.contract.v2")
+
+        def authorize():
+            with patch.dict(sys.modules, {module_name: ui_module}):
+                return handler._authorize_contract_action(
+                    _authority_button(), model="x.model", record_id=3,
+                    method_name="action_confirm", button_type="object",
+                )
+
+        authorize()
+        [(intent, params, context)] = calls
+        self.assertEqual(intent, "ui.contract.v2")
+        self.assertEqual(params["source_type"], "scene_contract")
+        self.assertEqual(params["scene_key"], scene_key)
+        self.assertEqual(params["record_id"], 3)
+        self.assertEqual(params["view_type"], "form")
+        self.assertEqual(context, {"company_id": 10})
+        self.assertFalse({"action_id", "menu_id", "model"} & params.keys())
+
+        for shape, key, wrong in (
+            (identity, "key", "entry.test.action_other"),
+            (target, "actionId", 42),
+            (target, "model", "x.other"),
+            (page, "model", "x.other"),
+            (page, "viewType", "tree"),
+        ):
+            with self.subTest(key=key, wrong=wrong):
+                value = shape[key]
+                shape[key] = wrong
+                with self.assertRaisesRegex(module.AccessError, "ACTION_CONTRACT_SCENE_TARGET_MISMATCH"):
+                    authorize()
+                shape[key] = value
+
+        handler.payload["meta"]["menu_id"] = 52
+        with self.assertRaisesRegex(module.AccessError, "ACTION_CONTRACT_SCENE_TARGET_MISMATCH"):
+            authorize()
 
     def test_action_only_execution_requires_its_own_scene_identity(self):
         module = _load_handler()

@@ -92,12 +92,8 @@ class ExecuteButtonHandler(BaseIntentHandler):
         from .ui_contract_v2 import UiContractV2Handler
 
         params = {
-            "op": "model",
-            "model": model,
             "view_type": view_type,
             "render_profile": "readonly",
-            "action_id": action_id,
-            "menu_id": menu_id,
             "delivery_profile": "full",
             "client_type": "web_pc",
             "accepted_contract_versions": ["2.7.x"],
@@ -107,7 +103,12 @@ class ExecuteButtonHandler(BaseIntentHandler):
             params["record_id"] = record_id
         normalized_scene_key = str(scene_key or "").strip()
         if normalized_scene_key:
-            params["scene_key"] = normalized_scene_key
+            # Re-enter through the same Scene admission as the page. Menu
+            # identity may be absent from client metadata and is recovered
+            # from the Scene, never inferred from the model or supplied IDs.
+            params.update(source_type="scene_contract", scene_key=normalized_scene_key)
+        else:
+            params.update(op="model", model=model, action_id=action_id, menu_id=menu_id)
         result = self.execute_intent(
             UiContractV2Handler.INTENT_TYPE,
             payload={"params": params},
@@ -119,6 +120,23 @@ class ExecuteButtonHandler(BaseIntentHandler):
         contract = envelope.get("data")
         if not isinstance(contract, dict):
             raise AccessError("ACTION_CONTRACT_AUTHORITY_UNAVAILABLE")
+        if normalized_scene_key:
+            scene = contract.get("sceneEnvelope") or {}
+            identity = scene.get("identity") or {}
+            target = scene.get("nativeTarget") or {}
+            page = contract.get("pageInfo") or {}
+            resolved_view = str(page.get("viewType") or "").strip().lower()
+            if resolved_view == "list":
+                resolved_view = "tree"
+            if (
+                identity.get("key") != normalized_scene_key
+                or target.get("model") != model
+                or page.get("model") != model
+                or _positive_int(target.get("actionId")) != action_id
+                or (menu_id and _positive_int(target.get("menuId")) != menu_id)
+                or resolved_view != view_type
+            ):
+                raise AccessError("ACTION_CONTRACT_SCENE_TARGET_MISMATCH")
         return contract
 
     def _authorize_contract_action(
@@ -163,6 +181,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             except ValueError as error:
                 raise AccessError(str(error)) from error
             action_id = menu_id = 0
+            scene_key = ""
         elif meta.get("relation_origin"):
             origin = meta.get("relation_origin")
             from ..core.relation_action_authority import validate_relation_action_origin
@@ -187,6 +206,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             # The validated parent proves navigation only. The child's fresh
             # contract and existing execution ACL/state checks remain authoritative.
             action_id = menu_id = 0
+            scene_key = ""
         elif not action_id:
             raise AccessError("ACTION_CONTRACT_AUTHORITY_MISSING")
         elif not menu_id and not scene_key:

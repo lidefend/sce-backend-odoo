@@ -5,6 +5,10 @@
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
     ".agent/runs/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211/run.json",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "addons/smart_construction_core/models/support/state_guard.py",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
     "docs/ops/iterations/frontend_page_identity_closeout_01_20261211.md",
     "frontend/apps/web/scripts/activity_page_retention_test.ts",
     "frontend/apps/web/scripts/create_record_user_journey_test.ts",
@@ -18,7 +22,8 @@
     "frontend/apps/web/src/pages/contractForm/contractFormRouteIdentity.ts",
     "frontend/apps/web/src/pages/contractForm/formRouteInstanceIdentity.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
-    "frontend/apps/web/src/router/index.ts"
+    "frontend/apps/web/src/router/index.ts",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -28,7 +33,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "Validate the changed Web route, contract consumer, create history and activity/cache ownership."
+      "reason": "Select affected execute-button Scene authority, payment advisory projection, and product fact closure; preserve existing Web evidence whose inputs match."
     },
     "remote_integration": {
       "status": "required",
@@ -53,13 +58,43 @@
     "path": "config/ci/owned_logic_validation_baseline_v1.json",
     "channel": "frontend"
   },
-  "checks": {},
+  "checks": {
+    "payment-scene-authority": {
+      "target": "verify.execute_button.authority.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/core",
+        "addons/smart_core/delivery",
+        "addons/smart_core/utils"
+      ]
+    },
+    "payment-workflow-projection": {
+      "target": "verify.native_view.workflow_action_coverage",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/models",
+        "addons/smart_construction_core/services",
+        "addons/smart_construction_core/views",
+        "addons/smart_construction_core/data",
+        "config/contract",
+        "scripts/verify/native_view_workflow_action_coverage_guard.py",
+        "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+        "scripts/verify/workflow_contract_profile_loader.py",
+        "scripts/verify/test_workflow_contract_profile_loader.py",
+        "scripts/verify/test_native_form_declarations.py"
+      ]
+    }
+  },
   "blockers": [
-    "environment_defect: the local Docker socket rejects access, so the candidate browser journey was not run.",
+    "environment_defect: the Docker socket rejects access; verify.product.fact_closure.orm stopped at local.test startup, and the exact Practice submission and finance approval were not run.",
     "environment_defect: the Node-to-Python stdin subprocess stalls in the route-authority unit; the incremental lane was interrupted and produced no passing receipt.",
     "environment_defect: the managed GitHub git transport cannot resolve github.com; protected PR integration is pending."
   ],
-  "next_exact_step": "On a governed runner with working Node-to-Python subprocess I/O, rerun make ci.local.iteration on the exact candidate. Publish through the protected PR lane and run the affected browser journey against that same candidate.",
+  "next_exact_step": "Run make verify.product.fact_closure.orm on a governed Docker runner, then integrate and expose the exact candidate before replaying the Practice finance menu journey.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

@@ -2327,7 +2327,16 @@ class PaymentRequest(models.Model):
             "P0_PAYMENT_NOT_FULLY_PAID": "complete_payment_execution",
             "P0_MATERIAL_SETTLEMENT_NOT_READABLE": "request_material_settlement_read_access",
         }.get(code, "")
-        return self._payment_advisory(code, text or code, suggested_action=suggested)
+        details = getattr(exc, "sc_guard_details", None) or {}
+        advisory = self._payment_advisory(
+            code, text or code, suggested_action=suggested,
+            reasons=details.get("reasons"), hints=details.get("hints"),
+        )
+        if not advisory["force_block_enabled"] and advisory["reasons"]:
+            # A native refusal may be advisory under the effective payment
+            # policy. Present the underlying issue and remedy as a warning.
+            advisory["message"] = _("风险提示：%s") % "；".join(advisory["reasons"] + advisory["hints"])
+        return advisory
 
     submission_readiness_display = fields.Text(
         string="办理前检查", compute="_compute_submission_readiness_display", compute_sudo=False,
