@@ -324,6 +324,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(load_role_surface_contract(self.env)['roles'], expected_landings)
         self._assert_installed_collection_favorite_contract()
         self._assert_installed_relation_origin_contract()
+        self._assert_installed_tax_quick_create_contract()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
@@ -331,6 +332,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'centers': len(record.menu_groups), 'published_snapshot_checked': bool(snapshot),
             'initialization_target_contracts': initialization_target_contract_count,
             'wbs_commands': wbs_commands,
+            'contract_tax_quick_create': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -493,6 +495,80 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'not_projected': 'readable_field_missing_from_projection',
             },
         })
+
+    def _assert_installed_tax_quick_create_contract(self):
+        from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+
+        menu = self.env.ref('smart_construction_core.menu_sc_p1_daily_contract')
+        action = menu.action
+        parent = self.env[action.res_model]
+        tax_field = parent._fields['tax_id']
+        company = self.env.company
+        role = self.env.ref('smart_construction_core.group_sc_role_contract_admin')
+        actor = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Contract tax quick create fact', 'login': 'contract-tax-quick-create-fact',
+            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id, role.id])],
+        })
+        parent = parent.with_user(actor)
+        env = parent.env
+        view_id = self.env.ref('smart_construction_core.view_sc_general_contract_form').id
+        native_fields = dict(relation_fields(load_relation_view(parent, view_id)))
+        tax_locators = {path for path, field in native_fields.items() if field.get('name') == 'tax_id'}
+        self.assertTrue(tax_locators, 'installed contract form must contain tax_id')
+        contract = UiContractV2Handler(env, su_env=env['ir.model'].sudo().env).handle({
+            'op': 'model', 'model': parent._name, 'action_id': action.id, 'menu_id': menu.id,
+            'scene_key': 'entry.smart_construction_core.menu_sc_p1_daily_contract',
+            'view_type': 'form', 'render_profile': 'create',
+            'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        if hasattr(contract, 'to_legacy_dict'):
+            contract = contract.to_legacy_dict()
+        self.assertTrue(contract.get('ok', True), contract.get('error'))
+        contract = contract['data']
+        pending = list(contract['layoutContract']['containerTree'])
+        tax_nodes = []
+        while pending:
+            node = pending.pop()
+            pending.extend(node.get('children') or [])
+            if node.get('type') == 'field' and node.get('name') == 'tax_id':
+                tax_nodes.append(node)
+        self.assertEqual(len(tax_nodes), 1, {'page': contract['pageInfo'], 'tax_nodes': tax_nodes})
+        node = tax_nodes[0]
+        identity = node['nativeIdentity']
+        self.assertTrue(identity['authoritative'], identity)
+        self.assertEqual(identity['viewId'], view_id, identity)
+        self.assertIn(identity['nativeLocator'], tax_locators)
+        info = node['fieldInfo']
+        quick = info.get('relationQuickCreate')
+        self.assertTrue(quick, {'identity': identity, 'fieldInfo': info,
+                                'permissions': contract['statusContract']['globalStatus']})
+        self.assertEqual((quick['model'], quick['match'], quick['match_field'], quick['normalization']),
+                         (tax_field.comodel_name, 'exact_value', 'amount', 'contract_tax_percentage'))
+        self.assertEqual(quick['source'], {
+            'model': parent._name, 'record_id': 0, 'field': tax_field.name,
+            'occurrence_key': identity['occurrenceKey'], 'kind': 'menu',
+            'action_id': action.id, 'menu_id': menu.id,
+        })
+        relation_entry = info.get('relation_entry') or info['relationEntry']
+        self.assertEqual(relation_entry['default_vals']['company_id'], company.id)
+
+        request = {'op': quick['operation'], 'model': quick['model'], 'source': quick['source']}
+        def execute(keyword):
+            result = ApiDataHandler(env).run(payload={'params': {**request, 'keyword': keyword}})
+            self.assertIsInstance(result, tuple, result)
+            return result[0]
+
+        created = execute('17.4321%')
+        self.assertEqual(created['outcome'], 'created', created)
+        matched = execute(' 17.432100 ')
+        self.assertEqual((matched['id'], matched['outcome']), (created['id'], 'matched'))
+        tax = env[tax_field.comodel_name].browse(created['id'])
+        self.assertEqual(tax.company_id, company)
+        self.assertAlmostEqual(tax.amount, 17.4321, places=4)
 
     def _assert_installed_relation_origin_contract(self):
         menu = self.env.ref('smart_construction_core.menu_sc_project_project')

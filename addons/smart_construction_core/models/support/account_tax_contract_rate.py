@@ -40,6 +40,22 @@ class AccountTax(models.Model):
         return False
 
     @api.model
+    def _sc_relation_quick_create_match(self, vals, keyword=None):
+        if not self._sc_is_contract_rate_vals(vals):
+            return None
+        if keyword is None:
+            return {
+                "match": "exact_value",
+                "match_field": "amount",
+                "normalization": "contract_tax_percentage",
+            }
+        amount = self._sc_parse_contract_rate_amount(keyword)
+        if amount is None:
+            raise ValidationError("请输入税率百分比，例如：3%、9%、13%。")
+        name = self.env["construction.contract"]._sc_format_contract_tax_name(amount)
+        return [("amount", "=", amount)], {"name": name, "amount": amount}
+
+    @api.model
     def _sc_prepare_contract_rate_vals(self, vals):
         vals = dict(vals or {})
         if not self._sc_is_contract_rate_vals(vals):
