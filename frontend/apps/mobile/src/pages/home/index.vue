@@ -6,10 +6,10 @@
         <view class="title">{{ userName || login || '已登录用户' }}</view>
         <view class="subtitle">{{ companyName || dbName || '智能工程项目管理系统' }}</view>
       </view>
-      <button class="logout" @click="logout">退出</button>
+      <button class="logout" :disabled="loggingOut" @click="logout">{{ loggingOut ? '退出中' : '退出' }}</button>
     </view>
 
-    <view class="status">
+    <view v-if="!loggingOut" class="status">
       <view class="status__item">
         <text class="status__label">服务地址</text>
         <text class="status__value">{{ baseUrl || '-' }}</text>
@@ -24,7 +24,7 @@
       </view>
     </view>
 
-    <view class="section">
+    <view v-if="!loggingOut" class="section">
       <view class="section__title">可用入口</view>
       <button
         v-for="app in apps"
@@ -63,6 +63,7 @@ const apps = ref<AppEntry[]>([]);
 const activeAppId = ref('');
 const navEntries = ref<NavEntry[]>([]);
 const navigationLoading = ref(false);
+const loggingOut = ref(false);
 let pageActive = false;
 let navigationGeneration = 0;
 let workspaceSession: MobileIntentSession | null = null;
@@ -341,18 +342,42 @@ function leaveWorkspace() {
   navigationLoading.value = false;
 }
 
-function logout() {
+async function logout() {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  const session = readMobileIntentSession(readStorage);
   leaveWorkspace();
+  workspaceSession = null;
+  apps.value = [];
+  navEntries.value = [];
+  login.value = '';
+  userName.value = '';
+  companyName.value = '';
   uni.removeStorageSync('sc_mobile_token');
   uni.removeStorageSync('sc_mobile_user_timezone');
   rememberMobileSessionTimeZone(null, '');
   uni.removeStorageSync('sc_mobile_login');
   uni.removeStorageSync('sc_mobile_user_name');
   uni.removeStorageSync('sc_mobile_company_name');
-  uni.reLaunch({ url: '/pages/login/index' });
+  let confirmed = !session;
+  if (session) {
+    try {
+      const response = await requestIntent(session, { intent: 'auth.logout', params: {} });
+      confirmed = response.ok === true;
+    } catch {
+      confirmed = false;
+    }
+  }
+  uni.reLaunch({
+    url: '/pages/login/index',
+    success: () => {
+      if (!confirmed) uni.showToast({ title: '已退出本机，服务端注销未确认', icon: 'none' });
+    },
+  });
 }
 
 onShow(() => {
+  if (loggingOut.value) return;
   pageActive = true;
   loadSession();
 });
