@@ -48,6 +48,7 @@
     "frontend/apps/web/scripts/native_action_execution_test.mjs",
     "frontend/apps/web/scripts/native_action_notification_test.ts",
     "frontend/apps/web/scripts/native_modifier_test.ts",
+    "frontend/apps/web/scripts/overview_rich_text_model_test.ts",
     "frontend/apps/web/scripts/p0_c_fix01_action_id_chain_test.ts",
     "frontend/apps/web/scripts/p0_contract_producer_p0c_test.ts",
     "frontend/apps/web/scripts/payment_settlement_introduce_dialog_amount_test.mjs",
@@ -66,6 +67,7 @@
     "frontend/apps/web/src/api/boqLinePatch.ts",
     "frontend/apps/web/src/api/executeModelAction.ts",
     "frontend/apps/web/src/api/myWork.ts",
+    "frontend/apps/web/src/api/overviewRichTextPatch.ts",
     "frontend/apps/web/src/app/actionViewRouteLeaseCore.js",
     "frontend/apps/web/src/app/action_runtime/hierarchicalWorksheetDataSource.ts",
     "frontend/apps/web/src/app/action_runtime/hierarchyCollectionDataSource.ts",
@@ -85,6 +87,7 @@
     "frontend/apps/web/src/app/action_runtime/useActionViewTriggerRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useCollectionViewContextRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useHierarchyCommandRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useOverviewRichTextEditing.ts",
     "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
     "frontend/apps/web/src/app/activityPageRetention.ts",
     "frontend/apps/web/src/app/activityRuntimeQuery.ts",
@@ -100,6 +103,7 @@
     "frontend/apps/web/src/app/navigationContext.ts",
     "frontend/apps/web/src/app/presentation/boqLinePatch.ts",
     "frontend/apps/web/src/app/presentation/collectionPaginationPresentation.ts",
+    "frontend/apps/web/src/app/presentation/overviewRichTextPatch.ts",
     "frontend/apps/web/src/app/presentation/standardShellComposition.ts",
     "frontend/apps/web/src/app/projectionRefreshRuntime.ts",
     "frontend/apps/web/src/app/publicAuthPaths.ts",
@@ -145,6 +149,8 @@
     "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
     "frontend/apps/web/src/components/business/NativeImportWizard.vue",
     "frontend/apps/web/src/components/design-system/ScPagination.vue",
+    "frontend/apps/web/src/components/editor/RestrictedHtmlEditor.vue",
+    "frontend/apps/web/src/components/page/blocks/BlockRichTextOverview.vue",
     "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.css",
     "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.vue",
     "frontend/apps/web/src/components/product-list/CollectionPaginationFooter.vue",
@@ -553,10 +559,26 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "overview-rich-text-editing": {
+      "target": "verify.frontend.overview_rich_text.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/overview_rich_text_model_test.ts",
+        "frontend/apps/web/src/app/action_runtime/useOverviewRichTextEditing.ts",
+        "frontend/apps/web/src/app/presentation/overviewRichTextPatch.ts",
+        "frontend/apps/web/src/app/contextEpoch.ts",
+        "frontend/apps/web/src/api",
+        "frontend/apps/web/src/components/editor",
+        "frontend/apps/web/src/components/page/blocks/BlockRichTextOverview.vue",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk",
+        "contracts/domain/overview-rich-text-patch.yaml"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit the remaining dedicated record mutation entry points, starting with overview rich-text patch and their refresh ownership.",
+  "next_exact_step": "Audit Workbench block action dispatch against published block action declarations and entry targets.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

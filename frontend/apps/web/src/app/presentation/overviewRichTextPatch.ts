@@ -21,7 +21,9 @@
  */
 import type { OverviewRichTextPatchResult } from '../../api/overviewRichTextPatch';
 
-export const OVERVIEW_RICH_TEXT_MAX_LENGTH_FALLBACK = 20000;
+export const OVERVIEW_RICH_TEXT_PATCH_INTENT = 'project.overview.rich_text.patch';
+export const OVERVIEW_RICH_TEXT_PATCH_SCHEMA = 'project.overview.rich_text.patch/v1';
+export const OVERVIEW_RICH_TEXT_BLOCK_KEY = 'block.project.overview';
 
 export const OVERVIEW_RICH_TEXT_SESSION_EDITING = 'editing';
 export const OVERVIEW_RICH_TEXT_SESSION_SAVING = 'saving';
@@ -55,38 +57,62 @@ export type OverviewRichTextBlockView = {
   digest: string;
   canEdit: boolean;
   maxLength: number;
+  patchIntent: typeof OVERVIEW_RICH_TEXT_PATCH_INTENT | '';
+  validBaseline: boolean;
 };
 
-/** 块数据规范化：后端块投影 → 视图模型，缺字段回退默认。
- * 兼容三种形状：块 envelope（data 字段）/ 运行时块 fetch 包装
- * （block.data 字段，project.dashboard.block.fetch）/ 裸 data 字段。 */
+function object(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown> : {};
+}
+
+function validDigest(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{16}$/.test(value);
+}
+
+function positiveInteger(value: unknown): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0;
+}
+
+/** 块数据可来自页面 dataset 或运行时块读取。编辑需要完整的写入声明。 */
 export function projectOverviewRichTextBlockData(input: unknown): OverviewRichTextBlockView {
-  const source = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
-  const nested = (source.block && typeof source.block === 'object' ? source.block : {}) as Record<string, unknown>;
-  const data = (nested.data && typeof nested.data === 'object'
-    ? nested.data
-    : (source.data && typeof source.data === 'object' ? source.data : source)) as Record<string, unknown>;
-  const text = (value: unknown): string => (typeof value === 'string' ? value : '');
-  const maxLengthRaw = Number(data.max_length);
+  const source = object(input);
+  const envelope = source.block ? object(source.block) : source;
+  const data = envelope.data ? object(envelope.data) : envelope;
+  const projectId = positiveInteger(data.project_id);
+  const digest = validDigest(data.overview_digest) ? data.overview_digest : '';
+  const maxLength = positiveInteger(data.max_length);
+  const patchIntent = data.patch_intent === OVERVIEW_RICH_TEXT_PATCH_INTENT ? OVERVIEW_RICH_TEXT_PATCH_INTENT : '';
+  const readable = object(envelope.visibility).allowed !== false
+    && (envelope.state === undefined || envelope.state === 'ready' || envelope.state === 'empty');
+  const validBaseline = readable && Boolean(projectId && digest) && typeof data.content === 'string';
   return {
-    projectId: Math.max(0, Math.trunc(Number(data.project_id) || 0)),
-    content: text(data.content),
-    digest: text(data.overview_digest),
-    canEdit: data.can_edit === true,
-    maxLength: Number.isFinite(maxLengthRaw) && maxLengthRaw > 0
-      ? Math.trunc(maxLengthRaw)
-      : OVERVIEW_RICH_TEXT_MAX_LENGTH_FALLBACK,
+    projectId, digest, maxLength, patchIntent, validBaseline,
+    content: readable && typeof data.content === 'string' ? data.content : '',
+    canEdit: validBaseline && Boolean(maxLength && patchIntent) && data.field === 'overview_html' && data.can_edit === true,
   };
 }
 
-/** 草稿长度校验：超限 → CONTENT_TOO_LONG（契约 safe_degradation 同码） */
+export function readOverviewRichTextBlock(input: unknown, projectId: number): OverviewRichTextBlockView | null {
+  const source = object(input);
+  const block = object(source.block);
+  if (source.project_id !== projectId || source.block_key !== OVERVIEW_RICH_TEXT_BLOCK_KEY
+    || block.block_key !== OVERVIEW_RICH_TEXT_BLOCK_KEY || block.block_type !== 'rich_text_overview'
+    || object(block.data).field !== 'overview_html' || !['ready', 'empty'].includes(String(block.state))) return null;
+  const view = projectOverviewRichTextBlockData(source);
+  return view.projectId === projectId && view.validBaseline ? view : null;
+}
+
+export function overviewRichTextLength(draft: string): number {
+  return [...draft].length;
+}
+
 export function validateOverviewRichTextDraft(
   draft: string,
   maxLength: number,
-): { ok: true } | { ok: false; code: 'CONTENT_TOO_LONG' } {
-  const length = String(draft ?? '').length;
-  const limit = Number(maxLength) > 0 ? Number(maxLength) : OVERVIEW_RICH_TEXT_MAX_LENGTH_FALLBACK;
-  return length <= limit ? { ok: true } : { ok: false, code: 'CONTENT_TOO_LONG' };
+): { ok: true } | { ok: false; code: 'CONTENT_TOO_LONG' | 'MISSING_PARAMS' } {
+  if (!positiveInteger(maxLength)) return { ok: false, code: 'MISSING_PARAMS' };
+  return overviewRichTextLength(draft) <= maxLength ? { ok: true } : { ok: false, code: 'CONTENT_TOO_LONG' };
 }
 
 /** dirty 判定：草稿与基线内容不一致（含清空场景） */
@@ -118,7 +144,11 @@ export function updateOverviewRichTextDraft(
   session: OverviewRichTextSession,
   draft: string,
 ): OverviewRichTextSession {
-  return { ...session, draft: String(draft ?? '') };
+  const value = String(draft ?? '');
+  if (value === session.draft) return session;
+  if (session.state === OVERVIEW_RICH_TEXT_SESSION_CONFLICT) return { ...session, draft: value, idempotencyKey: '' };
+  return { ...session, draft: value, idempotencyKey: '', state: OVERVIEW_RICH_TEXT_SESSION_EDITING,
+    errorCode: null, errorMessage: null, suggestedAction: null };
 }
 
 /** 提交中（记录当次幂等键：原样重试须复用同一键） */
@@ -149,6 +179,7 @@ const PATCH_ERROR_MESSAGES: Record<string, string> = {
   PERMISSION_DENIED: '当前角色无该编辑权限。',
   AUTH_REQUIRED: '登录状态失效，请重新登录后再编辑。',
   NETWORK_ERROR: '网络异常，请检查连接后重试。',
+  INVALID_PATCH_RESULT: '无法确认本次保存结果，请原样重试。',
 };
 
 const PATCH_SUGGESTED_ACTIONS: Record<string, string> = {
@@ -198,23 +229,17 @@ export function markOverviewRichTextError(
   };
 }
 
-/** 成功结果投影：内容/摘要/长度全部来自服务端重读（权威） */
-export type OverviewRichTextSavedView = {
-  content: string;
-  digest: string;
-  length: number;
-  sanitizedInputChanged: boolean;
-  replay: boolean;
-};
-
-export function applyOverviewRichTextResult(result: OverviewRichTextPatchResult): OverviewRichTextSavedView {
-  return {
-    content: String(result?.content_after ?? ''),
-    digest: String(result?.content_digest_after ?? ''),
-    length: Math.max(0, Math.trunc(Number(result?.length_after) || 0)),
-    sanitizedInputChanged: result?.sanitized_input_changed === true,
-    replay: result?.idempotent_replay === true,
-  };
+/** 重放证据只包含摘要，当前正文必须由块投影重新读取。 */
+export function applyOverviewRichTextResult(result: OverviewRichTextPatchResult, submitted: OverviewRichTextSession):
+  { kind: 'saved'; content: string; digest: string } | { kind: 'reload' } | null {
+  if (!result || result.success !== true || result.schema !== OVERVIEW_RICH_TEXT_PATCH_SCHEMA
+    || result.field !== 'overview_html' || result.project_id !== submitted.projectId
+    || result.idempotency_key !== submitted.idempotencyKey
+    || result.content_digest_before !== submitted.expectedDigest || !validDigest(result.content_digest_after)) return null;
+  if (result.idempotent_replay === true) return { kind: 'reload' };
+  if (typeof result.content_after !== 'string'
+    || overviewRichTextLength(result.content_after) !== result.length_after) return null;
+  return { kind: 'saved', content: result.content_after, digest: result.content_digest_after };
 }
 
 /** 成功结果的用户摘要（sanitized_input_changed 提示契约决策语义） */

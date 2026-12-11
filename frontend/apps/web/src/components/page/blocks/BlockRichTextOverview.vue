@@ -3,12 +3,12 @@
     class="block block-rich-text-overview"
     data-semantic-component="BlockRichTextOverview"
     :data-state="phase"
-    :data-editable="view.canEdit ? 'true' : 'false'"
+    :data-editable="canEdit ? 'true' : 'false'"
   >
     <ScCard class="block-card" :bordered="false" :title="block.title || titleFallback">
       <template #actions>
         <ScButton
-          v-if="view.canEdit && phase === 'idle'"
+          v-if="canEdit && phase === 'idle'"
           size="small"
           variant="secondary"
           data-action="begin-edit"
@@ -19,14 +19,14 @@
       </template>
 
       <ScRichText
-        v-if="phase === 'idle' || phase === 'saved'"
+        v-if="phase === 'idle' || (phase === 'saved' && !reloadRequired)"
         class="block-rich-text-overview__content"
         data-state="readonly"
         policy="restricted"
         :content="view.content"
       />
       <p
-        v-if="(phase === 'idle' || phase === 'saved') && !hasContent"
+        v-if="(phase === 'idle' || (phase === 'saved' && !reloadRequired)) && !hasContent"
         class="block-rich-text-overview__hint"
         data-empty
       >
@@ -41,51 +41,68 @@
       >
         {{ savedMessage }}
         <ScButton
+          v-if="reloadRequired"
+          size="small"
+          variant="ghost"
+          :disabled="reloading"
+          data-action="reload-saved"
+          @click="reloadBaseline"
+        >{{ reloading ? copy.reloading : copy.reload }}</ScButton>
+        <ScButton
+          v-else
           size="small"
           variant="ghost"
           class="block-rich-text-overview__link"
           data-action="dismiss-saved"
-          @click="dismissSaved"
+          @click="resetEditor"
         >
           {{ copy.dismiss }}
         </ScButton>
       </p>
 
-      <!-- 编辑态：受限输入 + 会话状态机（保存中/错误/冲突） -->
-      <div v-if="phase === 'editing'" class="block-rich-text-overview__editor" data-state="editing">
+      <p v-if="reloadError" class="block-rich-text-overview__notice" data-state="error" role="alert">{{ reloadError }}</p>
+
+      <div v-if="session" class="block-rich-text-overview__editor" data-state="editing">
+        <div v-if="reviewBaseline" class="block-rich-text-overview__notice" data-state="baseline">
+          <p>当前已保存内容</p>
+          <ScRichText v-if="hasContent" policy="restricted" :content="view.content" />
+          <span v-else>{{ emptyMessage }}</span>
+        </div>
         <RestrictedHtmlEditor
           v-model="draft"
           :max-length="view.maxLength"
-          :disabled="session.state === 'saving'"
+          :character-count="characterCount"
+          :disabled="saving || reloading || !canEdit"
         />
         <p v-if="session.state === 'error' || session.state === 'conflict'" class="block-rich-text-overview__notice" data-state="error" role="alert">
           {{ session.errorMessage }}
           <ScButton
-            v-if="session.state === 'conflict'"
+            v-if="conflicting"
             size="small"
             variant="ghost"
             class="block-rich-text-overview__link"
             data-action="reload-baseline"
+            :disabled="reloading"
             @click="reloadBaseline"
           >
-            {{ copy.reload }}
+            {{ reloading ? copy.reloading : copy.reload }}
           </ScButton>
         </p>
         <div class="block-rich-text-overview__actions">
           <ScButton
             size="small"
             data-action="save"
-            :disabled="session.state === 'saving' || !canSubmit"
+            :disabled="!canSubmit"
             @click="submitDraft"
           >
-            {{ session.state === 'saving' ? copy.saving : copy.save }}
+            {{ saving ? copy.saving : copy.save }}
           </ScButton>
           <ScButton
             size="small"
             variant="secondary"
-            :disabled="session.state === 'saving'"
+            :disabled="saving"
             data-action="cancel"
-            @click="cancelEdit"
+            @click="resetEditor"
           >
             {{ copy.cancel }}
           </ScButton>
@@ -96,46 +113,13 @@
 </template>
 
 <script setup lang="ts">
-import ScCard from '../../design-system/ScCard.vue';
-/**
- * 受限富文本内容块包装（页面编排 block）。
- *
- * 职责（共享层，无业务语义）：
- * - 从块契约 dataset（后端块投影）解析数据上下文视图：
- *   内容 / 摘要基线 / 长度上限 / 可编辑能力投影；
- * - 只读态直渲染服务端净化后的受限 HTML（净化权威在后端）；
- * - 可编辑时进入受限编辑会话：脏值判定 + 幂等键提交 +
- *   错误/冲突降级（BASELINE_MISMATCH 时经块读 intent 重载基线）。
- * 业务标题与空态文案由后端块契约（dataset 文案字段）提供，
- * 本组件只保留通用 fallback。
- */
-import { computed, ref } from 'vue';
+import { computed, onDeactivated } from 'vue';
+import { useOverviewRichTextEditing } from '../../../app/action_runtime/useOverviewRichTextEditing';
 import type { PageOrchestrationBlock } from '../../../app/pageOrchestration';
 import ScButton from '../../design-system/ScButton.vue';
+import ScCard from '../../design-system/ScCard.vue';
 import ScRichText from '../../content/ScRichText.vue';
 import RestrictedHtmlEditor from '../../editor/RestrictedHtmlEditor.vue';
-import {
-  buildOverviewRichTextPatchIdempotencyKey,
-  fetchOverviewRichTextBlock,
-  patchOverviewRichText,
-} from '../../../api/overviewRichTextPatch';
-import {
-  applyOverviewRichTextResult,
-  beginOverviewRichTextSession,
-  describeOverviewRichTextSuccess,
-  markOverviewRichTextError,
-  markOverviewRichTextSaving,
-  OVERVIEW_RICH_TEXT_MAX_LENGTH_FALLBACK,
-  OVERVIEW_RICH_TEXT_SESSION_SAVING,
-  projectOverviewRichTextBlockData,
-  updateOverviewRichTextDraft,
-  validateOverviewRichTextDraft,
-  type OverviewRichTextBlockView,
-  type OverviewRichTextSession,
-} from '../../../app/presentation/overviewRichTextPatch';
-
-const GENERIC_TITLE_FALLBACK = '内容说明';
-const GENERIC_EMPTY = '暂无可展示的内容。';
 
 const props = defineProps<{
   block: PageOrchestrationBlock;
@@ -144,126 +128,27 @@ const props = defineProps<{
 }>();
 
 const copy = {
-  edit: '编辑',
-  save: '保存',
-  saving: '保存中…',
-  cancel: '取消',
-  reload: '重新加载',
-  dismiss: '知道了',
+  edit: '编辑', save: '保存', saving: '保存中…', cancel: '取消',
+  reload: '重新加载', reloading: '重新加载中…', dismiss: '知道了',
 };
-
-const phase = ref<'idle' | 'editing' | 'saved'>('idle');
-const draft = ref('');
-const session = ref<OverviewRichTextSession | null>(null);
-const savedMessage = ref('');
-const reloading = ref(false);
-
-/** 块数据视图（后端投影为权威；刷新后同源更新） */
-const view = ref<OverviewRichTextBlockView>(
-  projectOverviewRichTextBlockData(props.dataset),
-);
-
-const hasContent = computed(() => String(view.value.content ?? '').trim().length > 0);
-const titleFallback = GENERIC_TITLE_FALLBACK;
+const titleFallback = '内容说明';
 const emptyMessage = computed(() => {
   const source = (props.dataset && typeof props.dataset === 'object' ? props.dataset : {}) as Record<string, unknown>;
   const data = (source.data && typeof source.data === 'object' ? source.data : {}) as Record<string, unknown>;
   return typeof data.empty_message === 'string' && data.empty_message.trim()
     ? data.empty_message
-    : GENERIC_EMPTY;
+    : '暂无可展示的内容。';
 });
-
-/** 可提交：草稿非空转（脏，对照实时 draft 与基线内容）且长度预校验通过 */
-const canSubmit = computed(() => {
-  const current = session.value;
-  if (!current) return false;
-  // dirty 必须以实时 draft ref 判定（v-model 逐键更新）；session.draft 是
-  // beginEdit 时的快照，不随输入变化，直接比较它会把脏值误判为干净。
-  const dirty = String(draft.value ?? '') !== String(current.baselineContent ?? '');
-  if (!dirty) return false;
-  return validateOverviewRichTextDraft(draft.value, view.value.maxLength).ok;
+const {
+  view, canEdit, session, draft, characterCount, phase, savedMessage, reloadRequired, reloadError,
+  reloading, saving, conflicting, reviewBaseline, canSubmit, beginEdit, resetEditor,
+  submitDraft, reloadBaseline,
+} = useOverviewRichTextEditing({
+  dataset: () => props.dataset,
+  blockIdentity: () => JSON.stringify([props.zoneKey, props.block.key, props.block.data_source]),
 });
-
-function beginEdit() {
-  session.value = beginOverviewRichTextSession({
-    projectId: view.value.projectId,
-    content: view.value.content,
-    digest: view.value.digest,
-  });
-  draft.value = view.value.content;
-  savedMessage.value = '';
-  phase.value = 'editing';
-}
-
-function cancelEdit() {
-  session.value = null;
-  draft.value = '';
-  phase.value = 'idle';
-}
-
-function dismissSaved() {
-  savedMessage.value = '';
-  phase.value = 'idle';
-}
-
-async function submitDraft() {
-  const current = session.value;
-  if (!current || current.state === OVERVIEW_RICH_TEXT_SESSION_SAVING) return;
-  const validation = validateOverviewRichTextDraft(draft.value, view.value.maxLength);
-  if (!validation.ok) return;
-  const idempotencyKey = current.idempotencyKey || buildOverviewRichTextPatchIdempotencyKey(current.projectId);
-  session.value = markOverviewRichTextSaving(updateOverviewRichTextDraft(current, draft.value), idempotencyKey);
-  try {
-    const result = await patchOverviewRichText({
-      projectId: current.projectId,
-      expectedOverviewDigest: current.expectedDigest,
-      newOverviewHtml: draft.value,
-      idempotencyKey,
-    });
-    const saved = applyOverviewRichTextResult(result);
-    view.value = {
-      ...view.value,
-      content: saved.content,
-      digest: saved.digest,
-      maxLength: view.value.maxLength || OVERVIEW_RICH_TEXT_MAX_LENGTH_FALLBACK,
-    };
-    savedMessage.value = describeOverviewRichTextSuccess(result);
-    session.value = null;
-    draft.value = '';
-    phase.value = 'saved';
-  } catch (err) {
-    const reasonCode = extractReasonCode(err);
-    session.value = markOverviewRichTextError(session.value, reasonCode);
-  }
-}
-
-/** 冲突重载：经块读 intent 拉取最新内容与摘要基线，重置编辑会话 */
-async function reloadBaseline() {
-  const current = session.value;
-  if (!current || reloading.value) return;
-  reloading.value = true;
-  try {
-    const envelope = await fetchOverviewRichTextBlock(current.projectId);
-    const fresh = projectOverviewRichTextBlockData(envelope);
-    view.value = { ...view.value, ...fresh };
-    session.value = beginOverviewRichTextSession({
-      projectId: fresh.projectId || current.projectId,
-      content: fresh.content,
-      digest: fresh.digest,
-    });
-    draft.value = fresh.content;
-  } catch {
-    session.value = markOverviewRichTextError(current, 'NETWORK_ERROR');
-  } finally {
-    reloading.value = false;
-  }
-}
-
-function extractReasonCode(err: unknown): string {
-  const candidate = (err && typeof err === 'object' ? err : {}) as Record<string, unknown>;
-  const reason = candidate.reasonCode ?? candidate.reason_code ?? candidate.code;
-  return typeof reason === 'string' && reason.trim() ? reason.trim() : 'NETWORK_ERROR';
-}
+const hasContent = computed(() => Boolean(view.value.content.trim()));
+onDeactivated(resetEditor);
 </script>
 
 <style scoped>

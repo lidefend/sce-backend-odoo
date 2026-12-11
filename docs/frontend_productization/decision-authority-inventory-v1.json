@@ -1012,6 +1012,34 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
+      "decisionKey": "R4_business_state_literal|empty|frontend/apps/web/src/app/presentation/overviewRichTextPatch.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "empty",
+      "path": "frontend/apps/web/src/app/presentation/overviewRichTextPatch.ts",
+      "lines": [
+        87
+      ],
+      "occurrences": 1,
+      "classification": "excluded-render-interaction",
+      "reason": "declared UI state-machine value",
+      "declaredClass": "ui_state_machine",
+      "ownerLayer": "P0_frontend_renderer"
+    },
+    {
+      "decisionKey": "R4_business_state_literal|ready|frontend/apps/web/src/app/presentation/overviewRichTextPatch.ts",
+      "rule": "R4_business_state_literal",
+      "literal": "ready",
+      "path": "frontend/apps/web/src/app/presentation/overviewRichTextPatch.ts",
+      "lines": [
+        87
+      ],
+      "occurrences": 1,
+      "classification": "excluded-render-interaction",
+      "reason": "declared UI state-machine value",
+      "declaredClass": "ui_state_machine",
+      "ownerLayer": "P0_frontend_renderer"
+    },
+    {
       "decisionKey": "R4_business_state_literal|available|frontend/apps/web/src/app/productCapabilityCatalogProjection.ts",
       "rule": "R4_business_state_literal",
       "literal": "available",
@@ -1822,22 +1850,22 @@
     }
   ],
   "summary": {
-    "totalFindings": 159,
-    "distinctDecisions": 124,
+    "totalFindings": 161,
+    "distinctDecisions": 126,
     "byRule": {
       "R2_intent_literal": 17,
       "R3_router_literal_destination": 15,
-      "R4_business_state_literal": 127
+      "R4_business_state_literal": 129
     },
     "byClassification": {
       "contract-derived": 72,
-      "excluded-render-interaction": 86,
+      "excluded-render-interaction": 88,
       "unclassified": 1
     },
     "unclassified": 1,
     "contractDerived": 72,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
-    "excludedRenderInteraction": 86
+    "excludedRenderInteraction": 88
   }
 }
