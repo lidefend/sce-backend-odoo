@@ -2054,7 +2054,11 @@ def assemble_unified_page_patch_v2(
     if _dict(source.get("patch")):
         data_patch["mainData"] = deepcopy(source.get("patch"))
     status_patch = {"widgetStatus": []}
-    for field_name, modifiers in _dict(source.get("modifiers_patch")).items():
+    authorized_rows = _dict(source.get("authorized_widget_status"))
+    all_modifiers = _dict(source.get("modifiers_patch"))
+    for field_name, modifiers in all_modifiers.items():
+        if field_name in authorized_rows:
+            continue
         row = {"widgetId": f"field.{_stable_id(field_name, 'field')}"}
         if isinstance(modifiers, dict):
             if "readonly" in modifiers:
@@ -2064,6 +2068,18 @@ def assemble_unified_page_patch_v2(
             if "invisible" in modifiers:
                 row["visible"] = not bool(modifiers.get("invisible"))
         status_patch["widgetStatus"].append(row)
+    for field_name, rows in authorized_rows.items():
+        modifiers = _dict(all_modifiers.get(field_name))
+        for row in deepcopy(_list(rows)):
+            if modifiers.get("readonly") is True:
+                row["readonly"] = True
+                if row["auth"] != "none":
+                    row["auth"] = "read"
+            if modifiers.get("invisible") is True:
+                row.update(visible=False, auth="none")
+            if modifiers.get("required") is True:
+                row["required"] = True
+            status_patch["widgetStatus"].append(row)
     line_patches = _list(source.get("line_patches"))
     if line_patches:
         data_patch["relationRows"] = {"line_patches": deepcopy(line_patches)}

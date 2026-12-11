@@ -3428,6 +3428,29 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertFalse(status["visible"])
         self.assertTrue(status["readonly"])
 
+    def test_onchange_patch_uses_authorized_occurrences_and_preserves_revocation(self):
+        unlocked = {"widgetId": "field.description.occ.first", "visible": True, "readonly": False, "auth": "edit"}
+        read_only = {"widgetId": "field.description.occ.second", "visible": True, "readonly": True, "auth": "read"}
+        status = {"description": [unlocked, read_only], "undelivered": []}
+        base = {"description": {"readonly": False}, "undelivered": {"readonly": False}}
+        patch = assembler.assemble_unified_page_patch_v2({
+            "modifiers_patch": base, "authorized_widget_status": status,
+        })
+        self.assertEqual(patch["statusPatch"]["widgetStatus"], [unlocked, read_only])
+
+        patch = assembler.assemble_unified_page_patch_v2({
+            "modifiers_patch": {"description": {"invisible": True, "readonly": True}},
+            "authorized_widget_status": status,
+        })
+        for row in patch["statusPatch"]["widgetStatus"]:
+            self.assertEqual((row["visible"], row["readonly"], row["auth"]), (False, True, "none"))
+        self.assertEqual(unlocked["auth"], "edit")
+
+        [legacy] = assembler.assemble_unified_page_patch_v2({
+            "modifiers_patch": {"description": {"readonly": False, "auth": "edit"}},
+        })["statusPatch"]["widgetStatus"]
+        self.assertNotIn("auth", legacy)
+
     def test_form_field_occurrences_keep_distinct_identity_and_dynamic_status(self):
         contract = assembler.assemble_unified_page_contract_v2(
             {

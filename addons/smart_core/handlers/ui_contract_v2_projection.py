@@ -9,6 +9,7 @@ from . import ui_contract_v2_adapters as _adapters
 from ..core.unified_page_contract_v2_assembler import (
     align_collection_import_with_effective_create,
     declare_container_columns,
+    hydrate_final_layout_modifier_status,
 )
 
 
@@ -723,6 +724,73 @@ def sync_v2_list_widget_status_from_profile(
             if row.get("auth") == "none":
                 row["auth"] = "read"
     set_v2_widget_status(contract, widget_status)
+
+
+def project_onchange_widget_status(contract, source_contract, field_names, draft_values, write_fields):
+    """Evaluate exact native widget positions under the published form authority."""
+    source_status = contract.get("statusContract") or {}
+    baseline = {row["widgetId"]: row for row in source_status.get("widgetStatus") or []}
+    ids_by_field = {}
+    visible_ids = set()
+    hidden_containers = {
+        row["containerId"] for row in source_status.get("containerStatus") or []
+        if row.get("visible") is False
+    }
+
+    def visit(nodes, visible=True):
+        for node in nodes or []:
+            if not isinstance(node, dict):
+                continue
+            node_visible = visible and node.get("containerId") not in hidden_containers
+            if node.get("type") == "field" or node.get("containerType") == "field":
+                name = node.get("fieldCode") or node.get("name")
+                widget_id = node.get("widgetId")
+                if name and widget_id in baseline:
+                    ids_by_field.setdefault(name, []).append(widget_id)
+                    if node_visible:
+                        visible_ids.add(widget_id)
+            for key in _CONTAINER_CHILD_KEYS:
+                visit(node.get(key), node_visible)
+
+    layout = contract.get("layoutContract") or {}
+    visit(layout.get("containerTree"))
+    editable = {
+        name for name in write_fields
+        if any(
+            widget_id in visible_ids and baseline[widget_id].get("auth") in {"edit", "admin"}
+            and baseline[widget_id].get("visible") is True
+            and baseline[widget_id].get("readonly") is False
+            and baseline[widget_id].get("disabled") is not True
+            for widget_id in ids_by_field.get(name, ())
+        )
+    }
+    data = contract.get("dataContract") or {}
+    projection = {
+        "layoutContract": layout,
+        "statusContract": deepcopy(source_status),
+        "dataContract": {**data, "mainData": {
+            **(data.get("mainData") or {}),
+            **{name: value for name, value in draft_values.items() if name in editable},
+        }},
+    }
+    hydrate_final_layout_modifier_status(projection)
+    apply_field_policies_to_v2_status(projection, source_contract, tighten_only=True)
+    projected = {
+        row["widgetId"]: row
+        for row in projection["statusContract"].get("widgetStatus") or []
+    }
+    selected = {}
+    for name in sorted(field_names):
+        rows = []
+        for widget_id in ids_by_field.get(name, ()):
+            if widget_id not in projected:
+                continue
+            row = projected[widget_id]
+            if name not in write_fields and row.get("auth") in {"edit", "admin"}:
+                row.update(auth="read", readonly=True)
+            rows.append({**row, "reasonCode": row.get("reasonCode") or ""})
+        selected[name] = rows
+    return selected
 
 
 def apply_field_policies_to_v2_status(

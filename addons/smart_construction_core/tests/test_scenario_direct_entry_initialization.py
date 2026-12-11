@@ -326,6 +326,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_attachment_upload_parent_receipt()
         self._assert_authorized_related_field_projections()
         self._assert_payment_funding_advisory_projection()
+        self._assert_form_onchange_authorization()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
@@ -338,6 +339,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'zero_decimal_monetary_descriptor': 'matched',
             'authorized_related_field_projections': 'matched',
             'payment_funding_advisory_projection': 'matched',
+            'form_onchange_authorization': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -411,6 +413,34 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'not_projected': 'readable_field_missing_from_projection',
             },
         })
+
+    def _assert_form_onchange_authorization(self):
+        from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
+
+        view = self.env.ref('smart_construction_core.view_business_role_version_form')
+        model = self.env[view.model]
+        native = view._get_combined_arch().xpath('.//field[@name="description"]')
+        self.assertEqual([node.get('readonly') for node in native], ["state != 'draft'"])
+        stable = model.search([('state', '=', 'published'), ('company_id', '=', self.env.company.id)], limit=1)
+        self.assertTrue(stable)
+        working = model.create({'role_id': stable.role_id.id, 'description': 'Onchange projection fact'})
+
+        for record, draft, expected in (
+            (stable, 'draft', (True, 'read')),
+            (working, 'published', (False, 'edit')),
+        ):
+            with self.subTest(state=record.state):
+                response = ApiOnchangeHandler(self.env).run(payload={'params': {
+                    'model': model._name, 'res_id': record.id, 'view_id': view.id,
+                    'values': {'description': 'Presentation change', 'state': draft},
+                    'changed_fields': ['description'], 'include_v2_patch': True,
+                }})
+                self.assertTrue(response.get('ok'), response)
+                [row] = [
+                    row for row in response['unified_page_patch_v2']['statusPatch']['widgetStatus']
+                    if row['widgetId'].startswith('field.description.occ.')
+                ]
+                self.assertEqual((row['readonly'], row['auth']), expected)
 
     def _assert_payment_funding_advisory_projection(self):
         from ..services.baseline_readiness import build_readiness

@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v238"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v239"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -802,6 +802,58 @@ class UiContractV2Handler(BaseIntentHandler):
                 carrier.close()
                 self._request_carrier = None
 
+    def project_onchange_authorization(self, params, record, field_names, draft_values):
+        """Re-enter ordinary contract authorization and capture its status for onchange."""
+        from odoo.exceptions import AccessError
+
+        self._onchange_authorization_result = None
+        self._onchange_authorization_request = (record, params["view_id"], field_names, draft_values)
+        try:
+            result = self.run(payload={"params": params})
+            if getattr(result, "ok", False) is not True or self._onchange_authorization_result is None:
+                raise AccessError("ONCHANGE_FORM_AUTHORITY_UNAVAILABLE")
+            return self._onchange_authorization_result
+        finally:
+            self._onchange_authorization_request = None
+            self._onchange_authorization_result = None
+
+    def _capture_onchange_authorization(self, contract, source_contract):
+        from odoo.exceptions import AccessError
+
+        record, view_id, field_names, draft_values = self._onchange_authorization_request
+        self._onchange_authorization_result = None
+        data = contract.get("dataContract") or {}
+        context = (data.get("dataMeta") or {}).get("sourceContext") or {}
+        page = contract.get("pageInfo") or {}
+        status = (contract.get("statusContract") or {}).get("globalStatus") or {}
+        if (
+            page.get("model") != record._name or page.get("viewType") != "form"
+            or context.get("formViewId") != view_id or status.get("pageVisible") is not True
+        ):
+            return
+        operation = "write" if record else "create"
+        write_fields = set()
+        can_save = any(
+            rule.get("actionId") == "form.save"
+            and (rule.get("actionSemantics") or {}).get("operation") == operation
+            and rule.get("allowed") is True and rule.get("disabled") is not True
+            for rule in (contract.get("actionContract") or {}).get("actionRuleList") or []
+        )
+        if can_save and status.get("pageAuth") in {"edit", "admin"}:
+            try:
+                record.check_access_rights(operation)
+                if record:
+                    record.check_access_rule("write")
+                write_fields = {
+                    name for name in record.check_field_access_rights("write", None)
+                    if name != "id" and not record._fields[name].readonly
+                }
+            except AccessError:
+                pass
+        self._onchange_authorization_result = _projection.project_onchange_widget_status(
+            contract, source_contract, field_names, draft_values, write_fields,
+        )
+
     def _validate_form_record(self, model, params):
         view_type = str(params.get("view_type") or params.get("viewType") or "form").lower()
         record_id, _error = parse_positive_int(
@@ -1261,9 +1313,10 @@ class UiContractV2Handler(BaseIntentHandler):
             from ..core.draft_feedback import ControlledDraftProof
             return ControlledDraftProof(model, source_view_id)
 
+        onchange_authorization = getattr(self, "_onchange_authorization_request", None)
         assembled_cached = (
             cached_source.get("_assembled_v2")
-            if not runtime_record_id and isinstance(cached_source, dict)
+            if not runtime_record_id and isinstance(cached_source, dict) and not onchange_authorization
             else None
         )
         if isinstance(assembled_cached, dict) and _node_validation_snapshot_ready(cached_source):
@@ -1761,6 +1814,8 @@ class UiContractV2Handler(BaseIntentHandler):
         # This runs after trimming and before the assembled cache write; the
         # frontend decoder remains a defensive second check, not the authority.
         validate_contract_v2_delivery_requirements(contract_v2)
+        if onchange_authorization:
+            self._capture_onchange_authorization(contract_v2, source_contract)
         # Filled from the seal result below. The stored entry references this
         # exact dict, so the next hit carries the digests this request paid for
         # without a second walk over the payload.
