@@ -22,7 +22,8 @@
     "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
     "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py"
   ],
   "environment": {
     "kind": "offline",
@@ -74,7 +75,8 @@
         "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
-        "scripts/dev/local_test_runner.py"
+        "scripts/dev/local_test_runner.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py"
       ],
       "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
       "evidence_obligations": [
@@ -120,7 +122,8 @@
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py"
       ]
     }
   },

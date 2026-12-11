@@ -663,10 +663,8 @@ def hydrate_final_field_contexts(
                 "field": name, "locator": identity["nativeLocator"],
             }
             info["relationContext"] = reference
-            declare_parent_dependency(
-                info, "candidate_query",
-                candidate_dependency_status(relation_parent, actual_id, name, raw, attributes.get("domain")),
-            )
+            status, binding = candidate_dependency_status(relation_parent, actual_id, name, raw, attributes.get("domain"))
+            declare_parent_dependency(info, "candidate_query", status, binding)
         if parsed is not None:
             info["contextRaw"] = raw
             info["context"] = deepcopy(parsed)

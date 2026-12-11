@@ -2112,6 +2112,7 @@ class ApiDataHandler(BaseIntentHandler):
         relation_search = self._dig(p, "relation_search")
         relation_context = self._dig(p, "relation_context")
         facets = []
+        draft_candidate_domain = []
         if relation_search is not None:
             from odoo.osv.expression import AND
             from ..core.native_relation_context import (
@@ -2137,15 +2138,15 @@ class ApiDataHandler(BaseIntentHandler):
         elif relation_context is not None:
             from ..core.native_relation_context import (
                 RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
-                resolve_candidate_context,
+                resolve_candidate_query,
             )
             from ..core.project_context import record_in_business_scope
 
             if context_raw or sudo:
                 return self._err(400, "RELATION_CONTEXT_CONFLICT")
             try:
-                field_context = resolve_candidate_context(
-                    self.env, relation_context, model, p, ctx, record_in_business_scope,
+                field_context, draft_candidate_domain = resolve_candidate_query(
+                    self.env, relation_context, model, p, ctx, record_in_business_scope, domain,
                 )
             except NativeRelationDraftContextRequired:
                 return self._err(422, "关系候选需要新建父记录的草稿字段", reason_code=RELATION_DRAFT_CONTEXT_REQUIRED)
@@ -2176,6 +2177,11 @@ class ApiDataHandler(BaseIntentHandler):
             elif parsed_domain:
                 # 同时存在 domain 与 domain_raw 时，按 AND 语义合并，确保快捷筛选生效。
                 domain = parsed_domain + domain
+
+        if draft_candidate_domain:
+            from odoo.osv.expression import AND
+
+            domain = AND([draft_candidate_domain, domain])
 
         env_model = self.env[model].with_context(ctx)
         if sudo:

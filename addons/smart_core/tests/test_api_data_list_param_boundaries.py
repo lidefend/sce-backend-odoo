@@ -621,24 +621,46 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         from xml.etree import ElementTree
         from odoo.addons.smart_core.core import native_relation_context as native
 
-        parent = MagicMock(_name="x.parent", _fields={"project_id": Mock(type="many2one")})
+        project_field = Mock(type="many2one", comodel_name="x.project")
+        parent = MagicMock(_name="x.parent", _fields={
+            "project_id": project_field,
+            "target_id": Mock(type="many2one", comodel_name="x.target"),
+        })
         parent.__bool__.return_value = False
         parent.env.context = {}
         parent.env.uid = 7
+        target = MagicMock(_fields={"project_id": project_field})
+        project = MagicMock()
+
+        parent.env.__getitem__.side_effect = {"x.target": target, "x.project": project}.__getitem__
         reference = {"model": "x.parent", "record_id": 0, "view_id": 2,
                      "field": "target_id", "locator": "/form[1]/field[1]"}
         domain = "[('project_id', '=', project_id)]"
         occurrence = ElementTree.Element("field", {"context": "{}", "domain": domain})
-        self.assertEqual(native.candidate_dependency_status(parent, 0, "target_id", "{}", domain),
-                         "requires_saved_parent")
+        self.assertEqual(native.candidate_dependency_status(parent, 0, "target_id", "{}", domain), (
+            "requires_draft_values", {"parent_field": "project_id", "target_field": "project_id", "operator": "="},
+        ))
         self.assertEqual(native.candidate_dependency_status(parent, 0, "target_id", "{}", "[('project_id', '=', 7)]"),
-                         "independent")
+                         ("independent", None))
         with patch.object(native, "candidate_source", return_value=(parent, occurrence)):
             result = self.handler._op_list("x.target", {
                 "relation_context": reference, "fields": ["id"], "values": {"project_id": 99},
             }, {}, False)
-        self.assertEqual(result["error"]["code"], 422)
-        self.assertEqual(result["error"]["reason_code"], "RELATION_DRAFT_CONTEXT_REQUIRED")
+            self.assertEqual(result["error"]["code"], 422)
+            self.assertEqual(result["error"]["reason_code"], "RELATION_DRAFT_CONTEXT_REQUIRED")
+
+            query = [("project_id", "=", 7)]
+            scope = Mock(return_value=(True, {}))
+            self.assertEqual(native.resolve_candidate_query({}, reference, "x.target", {}, {}, scope, query),
+                             ({}, [["project_id", "=", 7]]))
+            project.browse.assert_called_once_with(7)
+            scope.assert_called_once_with(project, 7, {}, {})
+            project.browse.return_value.exists.return_value.check_access_rule.assert_called_once_with("read")
+
+            with self.assertRaises(native.NativeRelationDraftContextRequired):
+                native.resolve_candidate_query({}, reference, "x.target", {}, {}, scope, query + [("project_id", "=", 8)])
+            with self.assertRaisesRegex(native.NativeRelationContextError, "draft relation source unavailable"):
+                native.resolve_candidate_query({}, reference, "x.target", {}, {}, Mock(return_value=(False, {})), query)
 
     def test_read_rejects_invalid_ids(self):
         cases = [

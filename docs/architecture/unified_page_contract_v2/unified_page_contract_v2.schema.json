@@ -503,7 +503,7 @@
       ]
     },
     "relationDraftPolicy": {
-      "description": "Parent field dependencies for native relation operations are resolved from a saved parent. A new form may use an independent operation.",
+      "description": "Native relation operations read saved parent fields, run independently, or accept a declared draft candidate filter bound to an authorized existing record.",
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
@@ -518,9 +518,31 @@
       "required": ["parent_field_authority", "accepts_draft_values", "dependency_status", "dependency_required_code"],
       "properties": {
         "parent_field_authority": {"const": "saved_record"},
-        "accepts_draft_values": {"const": false},
-        "dependency_status": {"enum": ["saved_parent", "independent", "requires_saved_parent", "unresolved"]},
-        "dependency_required_code": {"const": "RELATION_DRAFT_CONTEXT_REQUIRED"}
+        "accepts_draft_values": {"type": "boolean"},
+        "dependency_status": {"enum": ["saved_parent", "independent", "requires_saved_parent", "requires_draft_values", "unresolved"]},
+        "dependency_required_code": {"const": "RELATION_DRAFT_CONTEXT_REQUIRED"},
+        "draft_input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["carrier", "parent_field", "target_field", "operator"],
+          "properties": {
+            "carrier": {"const": "domain"},
+            "parent_field": {"type": "string", "minLength": 1},
+            "target_field": {"type": "string", "minLength": 1},
+            "operator": {"const": "="}
+          }
+        }
+      },
+      "if": {"properties": {"accepts_draft_values": {"const": true}}},
+      "then": {
+        "required": ["draft_input"],
+        "properties": {"dependency_status": {"const": "requires_draft_values"}}
+      },
+      "else": {
+        "properties": {
+          "draft_input": false,
+          "dependency_status": {"enum": ["saved_parent", "independent", "requires_saved_parent", "unresolved"]}
+        }
       }
     },
     "relationContext": {

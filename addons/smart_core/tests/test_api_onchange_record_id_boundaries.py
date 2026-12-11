@@ -535,7 +535,7 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         env = _Env({"x.model": parent})
         with patch.object(native_relation_context, "load_relation_view", return_value=ElementTree.fromstring(arch)):
             with self.assertRaises(native_relation_context.NativeRelationDraftContextRequired):
-                native_relation_context.resolve_candidate_context(env, reference, "x.line", {}, {}, None)
+                native_relation_context.resolve_candidate_query(env, reference, "x.line", {}, {}, None, [])
 
         with patch.object(parent, "get_view", return_value={"arch": arch}), \
                 patch.object(child, "onchange", create=True) as native:

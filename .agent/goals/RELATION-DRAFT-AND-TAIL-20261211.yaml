@@ -34,7 +34,8 @@
         "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
         "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py"
       ],
       "product_behavior": "Return partial final group pages, preserve mobile native field ownership, and declare when relation queries and quick creation need a saved parent."
     },

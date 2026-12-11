@@ -1197,15 +1197,69 @@ class TestScenarioDirectInitialization(TransactionCase):
         native = next(occurrence for locator, occurrence in relation_fields(root) if locator == source['locator'])
         self.assertEqual(native.get('domain'), "[('project_id', '=', project_id)]")
         self.assertEqual(relation_info['relationDraftPolicy']['candidate_query']['dependency_status'],
-                         'requires_saved_parent')
+                         'requires_draft_values')
         denied = ApiDataHandler(self.env).run(payload={'params': {
             'op': 'list', 'model': payment._fields['contract_id'].comodel_name, 'fields': ['id'],
             'relation_context': source,
         }})
         self.assertEqual(denied['error']['code'], 422)
         self.assertEqual(denied['error']['reason_code'], 'RELATION_DRAFT_CONTEXT_REQUIRED')
+        self._assert_installed_progress_draft_candidates(project)
 
+    def _assert_installed_progress_draft_candidates(self, project):
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+        from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields
 
+        view = self.env.ref('smart_construction_core.view_project_progress_entry_form')
+        model = self.env[view.model]
+        self.assertTrue(model._fields['wbs_id'].required)
+        result = UiContractV2Handler(self.env, su_env=self.env['ir.model'].sudo().env).handle({
+            'op': 'model', 'model': model._name, 'view_id': view.id,
+            'view_type': 'form', 'render_profile': 'create',
+            'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        self.assertTrue(result.ok, result.error)
+        nodes = list(result.data['layoutContract']['containerTree'])
+        while nodes:
+            node = nodes.pop()
+            if node.get('type') == 'field' and node.get('name') == 'wbs_id':
+                break
+            nodes.extend(node.get('children') or [])
+        else:
+            self.fail('installed progress measurement WBS field is absent from the generated contract')
+        info = node['fieldInfo']
+        source = info['relationContext']
+        root = load_relation_view(model, source['view_id'])
+        native = next(occurrence for locator, occurrence in relation_fields(root) if locator == source['locator'])
+        self.assertEqual(native.get('domain'), "[('project_id','=',project_id)]")
+        self.assertEqual(info['relationDraftPolicy']['candidate_query'], {
+            'parent_field_authority': 'saved_record', 'accepts_draft_values': True,
+            'dependency_status': 'requires_draft_values', 'dependency_required_code': 'RELATION_DRAFT_CONTEXT_REQUIRED',
+            'draft_input': {'carrier': 'domain', 'parent_field': 'project_id', 'target_field': 'project_id', 'operator': '='},
+        })
+        other_project = self.env[project._name].with_context(tracking_disable=True).create({
+            'name': 'Outside draft project', 'company_id': project.company_id.id,
+            'operation_strategy': 'direct', 'privacy_visibility': 'employees',
+        })
+        Wbs = self.env[model._fields['wbs_id'].comodel_name].with_context(tracking_disable=True)
+        selected, outside = Wbs.create([
+            {'name': 'Draft relation WBS', 'project_id': project.id},
+            {'name': 'Outside draft relation WBS', 'project_id': other_project.id},
+        ])
+        query = {'op': 'list', 'model': Wbs._name, 'fields': ['id'], 'relation_context': source}
+        handler = ApiDataHandler(self.env)
+        found = handler.run(payload={'params': {
+            **query, 'domain': ['|', ('project_id', '=', project.id), ('id', '=', outside.id)],
+        }})
+        self.assertIsInstance(found, tuple, found)
+        self.assertEqual([row['id'] for row in found[0]['records']], [selected.id])
+        denied = handler.run(payload={'params': {
+            **query, 'current_project_id': project.id, 'domain': [('project_id', '=', other_project.id)],
+        }})
+        self.assertEqual(denied['error']['code'], 403)
+        self.assertEqual(denied['error']['message'], 'RELATION_CONTEXT_DENIED')
 
     def test_existing_identity_declarations_sync_from_xml_facts(self):
         from ..services.product_default_roles import load_product_default_roles
