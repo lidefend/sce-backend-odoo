@@ -191,7 +191,7 @@ export async function writeRecord(params: {
   context?: Record<string, unknown>;
   ifMatch?: string;
 }) {
-  return intentRequest<{ ids: number[] }>({
+  return intentRequest<{ ids: number[]; record_version?: string }>({
     intent: 'api.data',
     params: {
       op: 'write',

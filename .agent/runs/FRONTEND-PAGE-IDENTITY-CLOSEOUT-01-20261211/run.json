@@ -82,6 +82,7 @@
     "frontend/apps/web/scripts/workbench_navigation_test.ts",
     "frontend/apps/web/src/App.vue",
     "frontend/apps/web/src/api/boqLinePatch.ts",
+    "frontend/apps/web/src/api/data.ts",
     "frontend/apps/web/src/api/executeModelAction.ts",
     "frontend/apps/web/src/api/myWork.ts",
     "frontend/apps/web/src/api/overviewRichTextPatch.ts",
@@ -737,10 +738,24 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "record-save-refresh-settlement": {
+      "target": "verify.frontend.contract_form_save_failure_recovery.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/contract_form_save_failure_recovery_test.ts",
+        "frontend/apps/web/src/api",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit redraw and data refresh after a record mutation. Keep the declared refresh policy authoritative and use the returned write result or a scoped read only where the contract attests the resulting record baseline. Carry the proposed shared record snapshot authority to backend review.",
+  "next_exact_step": "Audit immediate field-level record writes, starting with the native favorite field. Verify field action authority, record scope and version settlement against the formal contract. Record missing producer declarations before allowing a separate write path.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

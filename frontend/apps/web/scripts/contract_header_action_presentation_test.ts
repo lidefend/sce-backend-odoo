@@ -1214,8 +1214,7 @@ assert.equal(confirmCalls, 0);
 const deniedExistingRuntime = usePrimaryFormActionRuntime({
   primaryCreateFooterAction: () => null,
   primarySubmitAction: () => action({ key: 'denied-existing', enabled: false }),
-  hasChanges: () => true,
-  saveRecord: async () => { saveCalls += 1; return 9; },
+  ensureSavedBeforeRecordAction: async () => { saveCalls += 1; return true; },
   confirmActionSafety: async () => { confirmCalls += 1; return true; },
 } as never);
 await deniedExistingRuntime.runPrimaryFormAction();

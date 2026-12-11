@@ -22,7 +22,7 @@ export function usePrimaryFormActionRuntime(params: {
   completeCreatedActivity?: () => boolean;
   errorMessage: Ref<string>;
   executeButtonRequest?: typeof executeButton;
-  hasChanges: () => boolean;
+  ensureSavedBeforeRecordAction: () => Promise<boolean>;
   modelName: () => string;
   navigateActionResponseResult: (result: unknown, owner?: ActionFeedbackOwner) => Promise<ActionResponseNavigationResult>;
   navigateCreatedRecord?: (id: number, policy?: ContractAction['refreshPolicy'], recovery?: 'submit', feedback?: { result: unknown; owner: ActionFeedbackOwner }) => Promise<unknown>;
@@ -158,15 +158,16 @@ export function usePrimaryFormActionRuntime(params: {
       const actionParams = await preparePrimaryAction(action, owner);
       if (actionParams === null || owner?.owns() === false || params.busyKind.value) return;
       let submittedRecordId = params.recordId.value;
-      if (footerAction || params.hasChanges()) {
-        const saved = footerAction
-          ? await params.saveRecord(undefined, { navigateAfterCreate: false })
-          : await params.saveRecord();
+      if (footerAction) {
+        const saved = await params.saveRecord(undefined, { navigateAfterCreate: false });
         if (!saved) return;
-        await nextTick();
-        if (owner?.owns() === false) return;
         submittedRecordId = typeof saved === 'number' ? saved : params.recordId.value;
+      } else {
+        if (!await params.ensureSavedBeforeRecordAction()) return;
+        submittedRecordId = params.recordId.value;
       }
+      await nextTick();
+      if (owner?.owns() === false) return;
       if (!submittedRecordId) {
         applyFormRuntimeStatusEvent(params, {
           kind: 'status',

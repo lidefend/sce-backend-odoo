@@ -913,6 +913,7 @@ function cancelRelationCreateDialog() {
 // the canonical host and must never reactivate the legacy product pipeline.
 const canonicalProductRendererActive = computed(() => !showCurrentFormFieldConfigScope.value);
 const nativeLayoutVisibilityRevision = ref(0);
+const recordReadRevision = ref(0);
 const advancedExpanded = ref(false);
 const {
   clearRelationRuntime, invalidateRelationRequests, captureRelationRequest, relationRuntimeGeneration,
@@ -1322,7 +1323,7 @@ const {
   busyActionIdentity,
   confirmActionSafety: (action) => confirmActionSafety(action),
   completeCreatedActivity: () => completeCreatedActivity(),
-  errorMessage, hasChanges: () => hasChanges.value,
+  errorMessage, ensureSavedBeforeRecordAction: () => ensureSavedBeforeRecordAction(),
   modelName: () => model.value,
   navigateActionResponseResult: (result, owner) => navigateActionResponseResult(result, owner),
   primaryCreateFooterAction: () => primaryCreateFooterAction.value,
@@ -1402,7 +1403,7 @@ function recordVersionPolicy() {
       requiredDeclarationLayer: 'P0:smart_core:page_assembler',
     }, '记录版本策略不完整，表单无法安全保存。');
   }
-  return { tokenField };
+  return { tokenField, strategy: policy.strategy };
 }
 const isConfigurationPreview = computed(() => Boolean(route.query.preview_token));
 const configurationDesignerUrl = computed(() => {
@@ -2195,7 +2196,7 @@ const {
   onchangeLinePatches, onchangeModifiersPatch, getOnchangeTimer: () => onchangeTimer,
   setOnchangeTimer: (timer: ReturnType<typeof setTimeout> | null) => { onchangeTimer = timer; }, onchangeWarnings, originalValues,
   pickContractNavQuery, defaultContractFormRecord, readContractFormRecord, recordId,
-  recordIdDisplay, recordMissing, recordVersionPolicy,
+  recordIdDisplay, recordMissing, recordReadRevision, recordVersionPolicy,
   recordVersionToken, relationKeywords, relationOptions,
   renderErrorDefect, renderErrorMessage, renderProfile: requestedRenderProfile, requestedSourceMode,
   requestedSurface, resolveCreateDefaultsFromState,
@@ -2249,7 +2250,7 @@ const {
   onFieldOrderDrop, onFieldOrderGroupDrop, onFieldOrderWindowDragOver,
   onFieldOrderWindowDragStop, onRelationDialogDocumentKeydown, one2manyValidation,
   originalValues, parseMaybeJsonRecord, policyContext,
-  recordId, recordVersionPolicy, recordVersionToken,
+  recordId, recordReadRevision, recordVersionPolicy, recordVersionToken,
   reload, rememberFormConfigFieldLabel, renderErrorDefect, renderErrorMessage,
   resolvePendingInlineRelationCreates, resolvePendingMany2manyTagCreates, retainedRouteIdentity,
   route, routeQueryText: designerRouteQueryText, router, runContractRuleAction,

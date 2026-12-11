@@ -115,7 +115,7 @@ const shared = {
 const primary = usePrimaryFormActionRuntime({
   ...shared, executeButtonRequest: async () => { executionEvents.push('write'); return executeNative(); },
   recordId: ref(1), primaryCreateFooterAction: () => null, primarySubmitAction: () => formAction,
-  hasChanges: () => true, saveRecord: () => saveBeforeSubmit(),
+  ensureSavedBeforeRecordAction: async () => Boolean(await saveBeforeSubmit()),
 } as never);
 const ordinary = useFormActionRuntime({
   ...shared, executeRecordButton: async () => { executionEvents.push('write'); return executeNative(); },

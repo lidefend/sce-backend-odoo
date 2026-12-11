@@ -55,13 +55,14 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
   const requests: unknown[] = [];
   const formData: Row = {};
   const recordVersionToken = ref('');
+  const recordReadRevision = ref(0);
   const recordMissing = ref(false);
   const feedbackDependencyPresence = ref(new Set());
   const fieldNames = ['name', 'status', 'amount', 'unset'];
   const lifecycle = useRecordPageLifecycle({
     recordVersionPolicy: () => versioned ? { tokenField: 'write_date' } : null,
     formDataFieldNames: () => fieldNames,
-    recordVersionToken, recordMissing, feedbackDependencyPresence,
+    recordVersionToken, recordReadRevision, recordMissing, feedbackDependencyPresence,
     closeNativeChatterComposer: noOp, clearNativeChatterForRecordLoad: noOp,
     nativeChatterAutoLoadKey: ref(''), clearNativeAttachmentError: noOp,
     model: ref('x.document'), recordId: ref(7), formData, relationKeywords: {}, relationOptions: ref({}),
@@ -87,7 +88,7 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
     prepareVisibleOne2manyHydration: noOp,
     snapshotOriginalFormValues: () => ({}),
   });
-  return { lifecycle, requests, formData, fieldNames, recordVersionToken, recordMissing, feedbackDependencyPresence };
+  return { lifecycle, requests, formData, fieldNames, recordVersionToken, recordReadRevision, recordMissing, feedbackDependencyPresence };
 }
 
 {
@@ -106,6 +107,7 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
   const form = harness(async () => ({ records: [{ id: 7, name: 'Scoped row', write_date: 'read-version' }] }), 'edit', true);
   await form.lifecycle.loadRecord();
   assert.equal(form.recordVersionToken.value, 'read-version');
+  assert.equal(form.recordReadRevision.value, 1);
   assert.deepEqual(form.formData, { name: 'Scoped row' });
   assert.deepEqual(form.requests, [{
     ids: [7], model: 'x.document', fields: ['id', 'name', 'status', 'amount', 'unset', 'display_name', 'write_date'],
@@ -121,6 +123,7 @@ function harness(read: () => Promise<{ records: Row[] }>, profile = 'readonly', 
   } });
   assert.deepEqual(form.formData, {});
   assert.equal(form.recordVersionToken.value, '');
+  assert.equal(form.recordReadRevision.value, 0);
 }
 
 for (const records of [[{ id: 8, name: 'Wrong row' }], [{ id: 7 }, { id: 8 }], [{ id: '7' }]]) {
@@ -144,6 +147,7 @@ for (const records of [[{ id: 8, name: 'Wrong row' }], [{ id: 7 }, { id: 8 }], [
   await pending;
   assert.deepEqual(form.formData, {});
   assert.equal(form.recordVersionToken.value, '');
+  assert.equal(form.recordReadRevision.value, 0);
   assert.equal(form.requests.length, 1);
 }
 

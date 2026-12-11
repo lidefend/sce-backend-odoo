@@ -75,6 +75,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     recordId,
     recordIdDisplay,
     recordMissing,
+    recordReadRevision,
     recordVersionPolicy,
     recordVersionToken,
     relationKeywords,
@@ -445,6 +446,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     // An await in reload yields to Vue before its continuation can mark them.
     prepareVisibleOne2manyHydration();
     originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
+    if (recordReadRevision) recordReadRevision.value += 1;
     nativeLayoutVisibilityRevision.value += 1;
   }
   async function reload() {

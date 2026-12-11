@@ -657,7 +657,11 @@ const runtime = usePrimaryFormActionRuntime({
     stored.state = 'submit';
     return { result: null } as never;
   },
-  hasChanges: () => true,
+  ensureSavedBeforeRecordAction: async () => {
+    events.push('save-edit');
+    Object.assign(stored, editPayload);
+    return true;
+  },
   modelName: () => 'x.document',
   navigateActionResponseResult: async () => false,
   primaryCreateFooterAction: () => null,
@@ -666,12 +670,6 @@ const runtime = usePrimaryFormActionRuntime({
   reload: async () => { events.push('reopen'); },
   routeMenuId: () => 41,
   sceneKey: () => 'entry.test.document',
-  saveRecord: async (_refreshPolicy, options) => {
-    events.push('save-edit');
-    assert.equal(options, undefined);
-    Object.assign(stored, editPayload);
-    return true;
-  },
   status: ref('idle'),
   submissionFeedback: ref({ kind: 'idle', message: '' }),
   validationErrors: ref([]),

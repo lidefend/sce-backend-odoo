@@ -4,6 +4,7 @@ import { currentContextEpoch } from '../../app/contextEpoch';
 import { useRecordFormDesignerActions, type FormDesignerActionDependencies } from './useRecordFormDesignerActions';
 import { useRecordFormDesignerNavigation } from './useRecordFormDesignerNavigation';
 import type { ContractAction, LayoutNode } from './types';
+import { fieldType } from './fieldUtils';
 import {
   decodeServerFieldErrors,
   indexBusinessFieldErrors,
@@ -95,6 +96,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     originalValues,
     parseMaybeJsonRecord,
     recordId,
+    recordReadRevision,
     recordVersionPolicy,
     recordVersionToken,
     reload,
@@ -142,8 +144,8 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
   // the record, so `canSave` visibly flaps false and back while that refresh
   // runs. Counting that flap as a surface move made a save supersede itself -
   // the write landed, the success answer was dropped, and the user got no
-  // confirmation. `canSave` is still enforced, explicitly, wherever an
-  // operation proves ownership; it is simply not evidence of a different page.
+  // confirmation. Write authorization is checked before sending the mutation.
+  // Its settlement stays with the same surface even if that authority changes.
   const boundSurfaceKey = () => JSON.stringify({
     model: model.value, recordId: recordId.value ?? 'new', active: isComponentActive.value,
     route: route.fullPath || route.path, query: route.query,
@@ -198,6 +200,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
   };
   let busyOwnerOperationId = 0;
   let pendingCreatedActivityPageKey = '';
+  let reloadRequiredForBaseline: { surface: number; context: number; revision: number } | undefined;
 
   const beginSaveOperation = (): SaveOperation => {
     saveOperationSequence += 1;
@@ -216,7 +219,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
   };
 
   const saveOperationOwnsSurface = (operation: SaveOperation) =>
-    !disposed && isComponentActive.value && canSave.value
+    !disposed && isComponentActive.value
     && activeSaveOperation.id === operation.id
     && currentContextEpoch() === operation.contextEpoch
     && surfaceEpoch.value === operation.epoch
@@ -252,9 +255,18 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     return intentConfirmationRef.value?.confirm(prompt) ?? false;
   }
 
+  function requireCurrentSaveBaseline() {
+    if (reloadRequiredForBaseline?.surface !== surfaceEpoch.value
+      || reloadRequiredForBaseline.context !== currentContextEpoch()
+      || reloadRequiredForBaseline.revision !== recordReadRevision?.value) return true;
+    submissionFeedback.value = { kind: 'warn', message: '请先重新加载已保存的记录，再继续操作。' };
+    return false;
+  }
+
   async function ensureSavedBeforeRecordAction() {
+    if (!requireCurrentSaveBaseline()) return false;
     if (!hasChanges.value) return true;
-    return Boolean(await saveRecord({ on_success: ['scene_projection'] }));
+    return Boolean(await saveRecord()) && requireCurrentSaveBaseline();
   }
 
   function applyClientMode(mode: string, toggle = true) {
@@ -403,7 +415,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     // stale answer must not enter the error store, focus a field, or announce
     // "validation could not finish" on a page it never validated: the guard is
     // here, at the write, not only at the caller's return value.
-    if (!saveOperationOwnsSurface(operation) || authorityEpoch.value !== authorityEpochAtStart) {
+    if (!canSave.value || !saveOperationOwnsSurface(operation) || authorityEpoch.value !== authorityEpochAtStart) {
       return { ok: false, coveredFieldNames: [], superseded: true };
     }
     const coveredFieldNames = outcome?.ok && Array.isArray(outcome.coveredFieldNames)
@@ -447,6 +459,8 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     validationErrors.value = [];
     validationFieldErrors.value = {};
     formConflict.value = false;
+    if (!requireCurrentSaveBaseline()) return false;
+    const appliedRefreshPolicy = refreshPolicy ?? contractSaveAction.value?.refreshPolicy;
     let ifMatch: string | undefined;
     try {
       if (operation.recordId && recordVersionPolicy()) {
@@ -470,7 +484,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     const adoptedValidation = await runAdoptedFormValidation();
     if (adoptedValidation.superseded) return false;
     if (!adoptedValidation.ok) return false;
-    if (!saveOperationOwnsSurface(operation)) return false;
+    if (!canSave.value || !saveOperationOwnsSurface(operation)) return false;
     if (canonicalizeSubmissionValues(collectWritableValues()) !== validatedDraftSnapshot) {
       submissionFeedback.value = { kind: 'warn', message: '表单内容已变化，请重新保存。' };
       return false;
@@ -494,14 +508,14 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
       model: operation.model,
       recordId: operation.recordId,
       saveLabel: declaredSaveLabel(),
-      resolvePendingInlineRelationCreates: () => saveOperationOwnsSurface(operation)
+      resolvePendingInlineRelationCreates: () => canSave.value && saveOperationOwnsSurface(operation)
         ? resolvePendingInlineRelationCreates() : Promise.resolve(['保存上下文已变化']),
-      resolvePendingMany2manyTagCreates: () => saveOperationOwnsSurface(operation)
+      resolvePendingMany2manyTagCreates: () => canSave.value && saveOperationOwnsSurface(operation)
         ? resolvePendingMany2manyTagCreates() : Promise.resolve(['保存上下文已变化']),
     });
     // The precheck awaited the network for relation creates too, so the same
     // ownership and same-draft rules hold before anything is written.
-    if (!saveOperationOwnsSurface(operation)) return false;
+    if (!canSave.value || !saveOperationOwnsSurface(operation)) return false;
     showOne2manyErrors.value = Boolean(validation.showOne2manyErrors);
     if (!validation.ok || !validation.editableMap) {
       validationErrors.value = validation.validationErrors || [];
@@ -511,7 +525,8 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
       return false;
     }
     const editableMap = validation.editableMap;
-    if (canonicalizeSubmissionValues(collectWritableValues()) !== canonicalizeSubmissionValues(editableMap)) {
+    const submittedDraft = canonicalizeSubmissionValues(editableMap);
+    if (canonicalizeSubmissionValues(collectWritableValues()) !== submittedDraft) {
       submissionFeedback.value = { kind: 'warn', message: '表单内容已变化，请重新保存。' };
       return false;
     }
@@ -540,33 +555,58 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
           submissionFeedback.value = { kind: 'warn', message: '表单记录版本已变化，请核对后重新保存。' };
           return false;
         }
-        // The write targets the record this operation started for, never
-        // whatever the page happens to show by the time the request is built.
-        await writeContractFormRecord({
+        const submittedFields = Object.keys(values);
+        const submittedValues = snapshotOriginalFormValues(submittedFields, formData);
+        const requiresChildRowRead = submittedFields.some((name) => fieldType(formFields.value[name]) === 'one2many');
+        const result = await writeContractFormRecord({
           model: operation.model,
           ids: [operation.recordId],
           vals: values,
           ifMatch,
         });
-        // The write has already been sent. A response for a surface the user
-        // has left is dropped as-is: it is not a rollback, it is not retried,
-        // and it must not repaint, navigate or clear the page that owns the
-        // screen now. The record is read back the next time it is opened.
         if (!saveOperationOwnsSurface(operation)) return false;
         formConflict.value = false;
-        originalValues.value = snapshotOriginalFormValues(Object.keys(formData), formData);
-        dirtyFieldSet.clear();
-        const appliedRefreshPolicy = refreshPolicy || { on_success: ['scene_projection'] };
-        await applyProjectionRefreshPolicy(appliedRefreshPolicy, () => saveOperationOwnsSurface(operation));
-        if (!saveOperationOwnsSurface(operation)) return false;
-        if (!appliedRefreshPolicy.on_success?.includes('scene_projection')) {
-          await reload();
-          if (!saveOperationOwnsSurface(operation)) return false;
-        }
-        if (status.value !== 'ok') {
+        const draftChanged = canonicalizeSubmissionValues(collectWritableValues()) !== submittedDraft;
+        originalValues.value = { ...originalValues.value, ...submittedValues };
+        const priorRead = { surface: operation.epoch, context: operation.contextEpoch, revision: recordReadRevision?.value };
+        const receiptVersion = result?.record_version;
+        const receiptMatches = Array.isArray(result?.ids)
+          && result.ids.length === 1 && result.ids[0] === operation.recordId;
+        const hasReceiptVersion = receiptMatches && currentVersionPolicy?.strategy === 'write_date_if_match'
+          && typeof receiptVersion === 'string' && Boolean(receiptVersion.trim());
+        if (ifMatch !== undefined) recordVersionToken.value = hasReceiptVersion ? receiptVersion : '';
+
+        if (draftChanged) {
+          reloadRequiredForBaseline = priorRead;
           submissionFeedback.value = {
-            kind: 'error',
-            message: '修改已写入，但未能读取服务端最新结果，请重新加载页面。',
+            kind: 'warn',
+            message: '本次修改已写入。表单还有未提交的更改，请先核对已保存的记录。',
+          };
+          return true;
+        }
+        dirtyFieldSet.clear();
+        const needsAuthoritativeRead = appliedRefreshPolicy?.on_success?.includes('scene_projection')
+          || requiresChildRowRead || (ifMatch !== undefined && !hasReceiptVersion);
+        try {
+          await applyProjectionRefreshPolicy(appliedRefreshPolicy, () => saveOperationOwnsSurface(operation));
+        } catch {
+          if (saveOperationOwnsSurface(operation)) {
+            submissionFeedback.value = { kind: 'warn', message: '修改已写入，但相关页面刷新失败，请重新加载。' };
+            if (needsAuthoritativeRead && recordReadRevision?.value === priorRead.revision) {
+              reloadRequiredForBaseline = priorRead;
+            }
+          }
+          return true;
+        }
+        if (!saveOperationOwnsSurface(operation)) return false;
+        const readStillRequired = needsAuthoritativeRead && recordReadRevision?.value === priorRead.revision;
+        if (status.value !== 'ok' || readStillRequired) {
+          if (readStillRequired) {
+            reloadRequiredForBaseline = priorRead;
+          }
+          submissionFeedback.value = {
+            kind: 'warn',
+            message: '修改已写入，请重新加载记录以取得最新数据。',
           };
           return true;
         }
@@ -596,7 +636,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
           // leave a new-form surface whose next save would create again.
           const navigated = await navigateCreatedRecord({
             createdId: created.id,
-            refreshPolicy, recovery: 'upload', ownsOperation: () => saveOperationOwnsSurface(operation),
+            refreshPolicy: appliedRefreshPolicy, recovery: 'upload', ownsOperation: () => saveOperationOwnsSurface(operation),
           });
           if (navigated) completeCreatedActivity();
           return false;
@@ -609,7 +649,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
         const navigated = await navigateCreatedRecord({
           createdId: created.id,
           createdLabel: String(formData.display_name || formData.name || title || '').trim(),
-          refreshPolicy,
+          refreshPolicy: appliedRefreshPolicy,
           ownsOperation: () => saveOperationOwnsSurface(operation),
         });
         if (navigated) completeCreatedActivity();

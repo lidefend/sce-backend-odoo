@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { ref, type Ref } from 'vue';
 
 import { ApiError } from '../src/api/client';
+import { executeProjectionRefresh } from '../src/app/projectionRefreshRuntime';
+import type { ContractAction } from '../src/pages/contractForm/types';
 import { buildSaveRecordPayload, validateBeforeSaveRecord } from '../src/pages/contractForm/saveRecordHelpers';
 import { snapshotOriginalFormValues } from '../src/pages/contractForm/recordHydration';
 import { sanitizeUiErrorMessage } from '../src/pages/contractForm/fieldUtils';
@@ -27,11 +29,15 @@ type Harness = {
     busyKind: Ref<string | null>;
     originalValues: Ref<Record<string, unknown>>;
     validationErrors: Ref<string[]>;
+    recordVersionToken: Ref<string>;
+    recordReadRevision: Ref<number>;
+    canSave: Ref<boolean>;
   };
   calls: {
     writes: WriteCall[];
     creates: CreateCall[];
     reloads: number;
+    sessionRefreshes: number;
     relationCreatePrechecks: number;
     created: number[];
     clearedIntakes: Array<{ key: string; policyVersion: number; scope: string; draftToken: string } | null>;
@@ -40,7 +46,8 @@ type Harness = {
     completionRedirectCounts: number[];
   };
   failWrite: (error: unknown) => void;
-  succeedWrite: () => void;
+  succeedWrite: (result?: unknown) => void;
+  onWrite: (callback: () => unknown) => void;
   failCreate: (error: unknown) => void;
   succeedCreate: (id?: number) => void;
 };
@@ -52,9 +59,15 @@ function buildHarness(options: {
   dirty: string[];
   uploadFails?: boolean;
   versionToken?: string;
+  refreshPolicy?: ContractAction['refreshPolicy'];
+  refreshFailure?: Error;
+  sessionRefreshFailure?: Error;
+  readMissing?: boolean;
+  revokeOnReload?: boolean;
+  one2many?: boolean;
 }): Harness {
   const calls: Harness['calls'] = {
-    writes: [], creates: [], reloads: 0, relationCreatePrechecks: 0, created: [], clearedIntakes: [], redirects: [],
+    writes: [], creates: [], reloads: 0, sessionRefreshes: 0, relationCreatePrechecks: 0, created: [], clearedIntakes: [], redirects: [],
     completedActivities: [], completionRedirectCounts: [],
   };
 
@@ -64,6 +77,9 @@ function buildHarness(options: {
   const dirtyFieldSet = new Set<string>(options.dirty);
   const submissionFeedback = ref<Feedback | null>(null);
   const busyKind = ref<string | null>(null);
+  const canSave = ref(true);
+  const recordVersionToken = ref(options.versionToken ?? '');
+  const recordReadRevision = ref(0);
   const originalValues = ref<Record<string, unknown>>({ ...options.originalValues });
   const validationErrors = ref<string[]>([]);
   const router = { replace: async (target: unknown) => { calls.redirects.push(target); } };
@@ -74,7 +90,8 @@ function buildHarness(options: {
     buildSaveRecordPayload,
     busy: ref(false),
     busyKind,
-    canSave: ref(true),
+    canSave,
+    hasChanges: { get value() { return dirtyFieldSet.size > 0; } },
     captureIntakeAutosave: () => ({ key: 'draft:create-1', policyVersion: 1, scope: 'project_intake_standard', draftToken: 'draft-token-1' }),
     clearIntakeAutosave: (captured: { key: string; policyVersion: number; scope: string; draftToken: string } | null) => {
       calls.clearedIntakes.push(captured);
@@ -87,7 +104,7 @@ function buildHarness(options: {
       links: [[6, 0, [...((options.formData.links as number[]) ?? [])]]],
     }),
     contract: ref({}),
-    contractSaveAction: ref({ label: '保存' }),
+    contractSaveAction: ref({ label: '保存', refreshPolicy: options.refreshPolicy }),
     comparableFieldValue: (_name: string, value: unknown) => JSON.stringify(value ?? null),
     createContractFormRecord: async (params: CreateCall) => {
       calls.creates.push(params);
@@ -96,9 +113,7 @@ function buildHarness(options: {
       return created;
     },
     dirtyFieldSet,
-    executeProjectionRefresh: async (params: { refreshScene: () => Promise<void> }) => {
-      await params.refreshScene();
-    },
+    executeProjectionRefresh,
     focusFirstValidationError: async () => undefined,
     formConflict: ref(false),
     formCreateContextFromState: () => ({}),
@@ -110,7 +125,7 @@ function buildHarness(options: {
     formRouteOwnerIdentity: () => 'action|1',
     formData: options.formData,
     formUiLabel: (key: string) => key,
-    formFields: ref({ title: { type: 'char' }, links: { type: 'many2many' } }),
+    formFields: ref({ title: { type: 'char' }, links: { type: options.one2many ? 'one2many' : 'many2many' } }),
     isWritableFieldVisible: () => true,
     layoutNodes: ref([]),
     model: ref('x.document'),
@@ -121,9 +136,19 @@ function buildHarness(options: {
     originalValues,
     recordId: ref(options.recordId),
     route: { fullPath: '/action/1', path: '/action/1', query: {} },
-    recordVersionPolicy: () => options.versionToken === undefined ? null : { tokenField: 'write_date' },
-    recordVersionToken: ref(options.versionToken ?? ''),
-    reload: async () => { calls.reloads += 1; },
+    recordVersionPolicy: () => options.versionToken === undefined
+      ? null : { tokenField: 'write_date', strategy: 'write_date_if_match' },
+    recordVersionToken,
+    recordReadRevision,
+    reload: async () => {
+      calls.reloads += 1;
+      if (options.refreshFailure) throw options.refreshFailure;
+      if (options.readMissing) return;
+      originalValues.value = { ...options.formData };
+      recordReadRevision.value += 1;
+      if (options.versionToken !== undefined) recordVersionToken.value = 'scoped-read-version';
+      if (options.revokeOnReload) canSave.value = false;
+    },
     resolvePendingInlineRelationCreates: async () => {
       calls.relationCreatePrechecks += 1;
       return [] as string[];
@@ -132,7 +157,11 @@ function buildHarness(options: {
     router,
     sanitizeUiErrorMessage,
     session: {
-      loadAppInit: async () => undefined,
+      loadAppInit: async () => {
+        calls.sessionRefreshes += 1;
+        if (options.sessionRefreshFailure) throw options.sessionRefreshFailure;
+      },
+      recordIntentTrace: () => undefined,
       logout: async () => undefined,
       token: 'harness-token',
       user: { id: 1 },
@@ -166,10 +195,11 @@ function buildHarness(options: {
 
   return {
     actions,
-    refs: { dirtyFieldSet, submissionFeedback, busyKind, originalValues, validationErrors },
+    refs: { dirtyFieldSet, submissionFeedback, busyKind, originalValues, validationErrors, recordVersionToken, recordReadRevision, canSave },
     calls,
     failWrite: (error: unknown) => { writeBehavior = async () => { throw error; }; },
-    succeedWrite: () => { writeBehavior = async () => ({}); },
+    succeedWrite: (result = {}) => { writeBehavior = async () => result; },
+    onWrite: (callback) => { writeBehavior = async () => callback(); },
     failCreate: (error: unknown) => { createBehavior = async () => { throw error; }; },
     succeedCreate: (id = 900) => { createBehavior = async () => ({ id }); },
   };
@@ -326,3 +356,121 @@ console.log('[contract-form-save-failure-recovery] post-create upload failure op
   assert.equal(versioned.calls.writes[0].ifMatch, 'scoped-read-version');
 }
 console.log('[contract-form-save-failure-recovery] declared record version PASS count=2');
+
+function refreshDraft() {
+  return { recordId: 7, formData: { title: 'Submitted title' }, originalValues: { title: 'Old title' }, dirty: ['title'] };
+}
+
+{
+  const draft = refreshDraft();
+  const form = buildHarness({
+    ...draft, versionToken: 'initial', refreshPolicy: { on_success: [], mode: 'none' },
+  });
+  form.succeedWrite({ ids: [7], record_version: 'accepted-version' });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.refs.submissionFeedback.value?.kind, 'success');
+  assert.equal(form.calls.reloads, 0);
+  assert.equal(form.calls.sessionRefreshes, 0);
+  assert.equal(form.refs.recordVersionToken.value, 'accepted-version');
+  draft.formData.title = 'Second title';
+  form.refs.dirtyFieldSet.add('title');
+  form.succeedWrite({ ids: [7], record_version: 'second-version' });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.calls.writes[1].ifMatch, 'accepted-version');
+}
+
+{
+  const form = buildHarness({ ...refreshDraft(), refreshPolicy: {
+    on_success: ['workbench_projection', 'role_surface_projection'],
+  } });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.calls.reloads, 0);
+  assert.equal(form.calls.sessionRefreshes, 1);
+}
+
+{
+  const form = buildHarness({
+    ...refreshDraft(), versionToken: 'initial', refreshPolicy: { on_success: ['scene_projection'] }, revokeOnReload: true,
+  });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.calls.reloads, 1);
+  assert.equal(form.refs.recordVersionToken.value, 'scoped-read-version');
+  assert.equal(form.refs.canSave.value, false);
+  assert.equal(form.refs.submissionFeedback.value?.kind, 'success');
+}
+
+{
+  const form = buildHarness({
+    ...refreshDraft(), refreshPolicy: { on_success: ['scene_projection'] },
+    refreshFailure: new ApiError('refresh denied', 403, 'after-write'),
+  });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.calls.reloads, 1);
+  assert.equal(form.calls.redirects.length, 0);
+  assert.equal(form.refs.submissionFeedback.value?.kind, 'warn');
+  assert.match(form.refs.submissionFeedback.value?.message ?? '', /已写入/);
+  assert.equal(await form.actions.ensureSavedBeforeRecordAction(), false);
+  assert.equal(form.calls.writes.length, 1);
+}
+
+for (const result of [{ ids: [8], record_version: 'other-version' }, { ids: [7] }]) {
+  const form = buildHarness({ ...refreshDraft(), versionToken: 'initial', refreshPolicy: { on_success: [] } });
+  form.succeedWrite(result);
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.calls.reloads, 0);
+  assert.equal(form.refs.recordVersionToken.value, '');
+  assert.equal(form.refs.submissionFeedback.value?.kind, 'warn');
+  assert.equal(await form.actions.saveRecord(), false);
+  assert.equal(form.calls.writes.length, 1);
+}
+
+{
+  const form = buildHarness({
+    ...refreshDraft(), formData: { title: 'Submitted title', links: [7] },
+    dirty: ['links'], one2many: true, refreshPolicy: { on_success: [] },
+  });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.refs.submissionFeedback.value?.kind, 'warn');
+  assert.equal(await form.actions.ensureSavedBeforeRecordAction(), false);
+  form.refs.originalValues.value = { ...form.refs.originalValues.value };
+  assert.equal(await form.actions.ensureSavedBeforeRecordAction(), false);
+  form.refs.recordReadRevision.value += 1;
+  assert.equal(await form.actions.ensureSavedBeforeRecordAction(), true);
+  assert.equal(form.calls.writes.length, 1);
+}
+
+{
+  const draft = refreshDraft();
+  const form = buildHarness({ ...draft, refreshPolicy: { on_success: ['scene_projection'] } });
+  form.onWrite(() => { draft.formData.title = 'Still editing'; });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.refs.originalValues.value.title, 'Submitted title');
+  assert.equal(draft.formData.title, 'Still editing');
+  assert.deepEqual([...form.refs.dirtyFieldSet], ['title']);
+  assert.equal(form.calls.reloads, 0);
+  assert.equal(await form.actions.ensureSavedBeforeRecordAction(), false);
+}
+
+{
+  const form = buildHarness({
+    ...refreshDraft(), versionToken: 'initial',
+    refreshPolicy: { on_success: ['workbench_projection'] }, sessionRefreshFailure: new Error('offline'),
+  });
+  form.succeedWrite({ ids: [7], record_version: 'accepted-version' });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.refs.submissionFeedback.value?.kind, 'warn');
+  assert.equal(await form.actions.ensureSavedBeforeRecordAction(), true);
+  assert.equal(form.calls.reloads, 0);
+}
+
+{
+  const form = buildHarness({
+    ...refreshDraft(), refreshPolicy: { on_success: ['scene_projection'] }, readMissing: true,
+  });
+  assert.equal(await form.actions.saveRecord(), true);
+  assert.equal(form.refs.submissionFeedback.value?.kind, 'warn');
+  assert.equal(await form.actions.ensureSavedBeforeRecordAction(), false);
+  assert.equal(form.calls.reloads, 1);
+}
+
+console.log('[contract-form-save-failure-recovery] declared refresh settlement PASS cases=10');
