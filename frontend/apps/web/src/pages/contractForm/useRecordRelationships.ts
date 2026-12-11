@@ -31,7 +31,6 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
     confirmRelationSearchSelectionFromRuntime,
     createRelationFromSearchDialogFromRuntime,
     contractFieldLabel,
-    deniedRelationModels,
     dynamicDomainDependencyFields,
     dynamicRelationDomainFromDescriptor,
     ensureOne2manyRows,
