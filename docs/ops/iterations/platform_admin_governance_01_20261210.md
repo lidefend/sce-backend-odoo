@@ -92,8 +92,8 @@ diff.
 
 ## Handoff
 
-Architecture review is required before ADR-007 revision or remediation. No
-Group, ACL, Record Rule, product source, database or environment change was made.
+The owner confirmed the proposed architecture boundary on 2026-12-11. The
+follow-up is tracked in [REM-01](platform_admin_governance_rem_01_20261211.md).
 
 ## Validation notes
 
@@ -141,5 +141,6 @@ HEAD success cannot be reused.
 - Database/Group/ACL/Record Rule changes: none
 - Product PR: not created
 - Deployment: not performed
-- Architecture decision gate: pending owner review
-- Audit run status: completed; remediation remains unauthorized
+- Audit mainline integration: PR #1200, merge commit `967618442bda0cc2bfb6fefb102c14fb225742b6`
+- Architecture decision gate: owner confirmed on 2026-12-11
+- Audit run status: completed

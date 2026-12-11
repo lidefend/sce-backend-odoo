@@ -17,6 +17,8 @@ Two distinct responsibilities live here and must not be conflated:
 from __future__ import annotations
 
 import os
+from enum import Enum
+from typing import NamedTuple
 
 PLATFORM_ADMIN_GROUP = "smart_core.group_smart_core_admin"
 PLATFORM_CONFIGURATION_ADMIN_GROUP = PLATFORM_ADMIN_GROUP
@@ -40,6 +42,84 @@ PLATFORM_ADMIN_IDENTITY_AUDIENCE = "platform-admin"
 CAPABILITY_DISCOVERY_ADMIN_GROUPS = (
     PLATFORM_CONFIGURATION_ADMIN_GROUP,
 )
+
+
+class AdminDuty(str, Enum):
+    PLATFORM_SYSTEM = "platform_system_admin"
+    PLATFORM_OPERATIONS = "platform_operations_admin"
+    TENANT_CONFIGURATION = "tenant_config_admin"
+    TECHNICAL_RECOVERY = "technical_recovery_admin"
+
+
+class PlatformAdminAssignments(NamedTuple):
+    """Current platform assignments for one authenticated principal."""
+
+    namespace_id: str
+    user_id: int
+    duties: frozenset[AdminDuty]
+
+
+class ApprovedTechnicalRecovery(NamedTuple):
+    """An operation whose scope, expiry and independent approval were verified."""
+
+    namespace_id: str
+    user_id: int
+    operation: str
+
+
+def resolve_admin_duties(
+    user,
+    namespace,
+    *,
+    platform_assignments: PlatformAdminAssignments | None = None,
+    recovery: ApprovedTechnicalRecovery | None = None,
+    operation: str = "",
+) -> frozenset[AdminDuty]:
+    """Classify duties for a server-resolved namespace and its current principal.
+
+    The entitlement layer supplies platform assignments for this exact principal.
+    The recovery input comes from the per-operation approval check. This policy
+    classifies identity facts and grants no capability or business-data access.
+    """
+
+    user_id = getattr(user, "id", None)
+    if not user_id or not namespace or not namespace.namespace_id:
+        return frozenset()
+    env = getattr(user, "env", None)
+    database = _database_name(env)
+    if not database or namespace.database_name != database:
+        return frozenset()
+
+    duties = set()
+    principal = (namespace.namespace_id, user_id)
+    is_platform = platform_instance_scope(env)["is_platform_control_instance"]
+    if namespace.audience == PLATFORM_ADMIN_IDENTITY_AUDIENCE:
+        if not is_platform:
+            return frozenset()
+        if (
+            isinstance(platform_assignments, PlatformAdminAssignments)
+            and (platform_assignments.namespace_id, platform_assignments.user_id) == principal
+        ):
+            duties.update(
+                {AdminDuty.PLATFORM_SYSTEM, AdminDuty.PLATFORM_OPERATIONS}
+                & platform_assignments.duties
+            )
+    elif namespace.audience == "tenant":
+        if is_platform:
+            return frozenset()
+        if user_is_tenant_config_admin(user):
+            duties.add(AdminDuty.TENANT_CONFIGURATION)
+    else:
+        return frozenset()
+
+    if (
+        operation
+        and isinstance(recovery, ApprovedTechnicalRecovery)
+        and (recovery.namespace_id, recovery.user_id, recovery.operation) == (*principal, operation)
+    ):
+        duties.add(AdminDuty.TECHNICAL_RECOVERY)
+
+    return frozenset(duties)
 
 
 def platform_admin_group_xmlids(*, include_system: bool = False) -> list[str]:
@@ -305,10 +385,13 @@ def user_is_security_admin(user) -> bool:
     return _user_has_any_group(user, (SECURITY_ADMIN_GROUP,))
 
 
-def user_is_break_glass_technical_admin(user) -> bool:
-    """Return whether the user holds Odoo's controlled technical-admin role."""
+def user_is_odoo_system_admin(user) -> bool:
+    """Return whether the user belongs to the native Odoo system group."""
 
-    return _user_has_any_group(user, (BREAK_GLASS_TECHNICAL_ADMIN_GROUP,))
+    return _user_has_any_group(user, (SYSTEM_ADMIN_GROUP,))
+
+
+user_is_break_glass_technical_admin = user_is_odoo_system_admin
 
 
 def has_customer_business_data_scope(user) -> bool:
