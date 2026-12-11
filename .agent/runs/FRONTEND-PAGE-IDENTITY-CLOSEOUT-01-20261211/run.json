@@ -40,6 +40,7 @@
     "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
     "frontend/apps/web/scripts/relation_heading_component_test.mjs",
     "frontend/apps/web/scripts/route_authority_guard_test.ts",
+    "frontend/apps/web/scripts/scoped_preference_runtime_test.ts",
     "frontend/apps/web/scripts/session_expired_recovery_test.ts",
     "frontend/apps/web/scripts/session_persistence_performance_test.ts",
     "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
@@ -94,6 +95,8 @@
     "frontend/apps/web/src/app/runtime/actionViewRouteSyncStateRuntime.ts",
     "frontend/apps/web/src/app/runtime/businessListQueryRuntime.ts",
     "frontend/apps/web/src/app/runtime/collectionViewRuntime.ts",
+    "frontend/apps/web/src/app/runtime/scopedPreferenceRuntime.ts",
+    "frontend/apps/web/src/app/runtime/useActionViewFavoriteRuntime.ts",
     "frontend/apps/web/src/app/runtime/useActionViewGroupRuntime.ts",
     "frontend/apps/web/src/app/sessionExpiredRecovery.ts",
     "frontend/apps/web/src/app/usePublishedPageIdentity.ts",
@@ -134,6 +137,7 @@
     "scripts/verify/frontend_state_presentation_guard.py",
     "scripts/verify/frontend_system_state_recovery_guard.py",
     "scripts/verify/group_summary_runtime_guard.py",
+    "scripts/verify/search_groupby_savedfilters_guard.py",
     "scripts/verify/test_frontend_state_presentation_guard.py",
     "scripts/verify/test_frontend_system_state_recovery_guard.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
@@ -347,10 +351,24 @@
         "scripts/verify/navigation_context_smoke.js",
         "make/ci.mk"
       ]
+    },
+    "collection-scoped-preference": {
+      "target": "verify.frontend.scoped_preference.runtime.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/scoped_preference_runtime_test.ts",
+        "frontend/apps/web/src/app/contextEpoch.ts",
+        "frontend/apps/web/src/app/contract/contractGap.ts",
+        "frontend/apps/web/src/app/runtime/listPreferenceProjection.ts",
+        "frontend/apps/web/src/app/runtime/scopedPreferenceRuntime.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit collection refresh ownership after favorite and preference mutations.",
+  "next_exact_step": "Audit collection row and batch mutation settlement and refresh ownership across activity navigation.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

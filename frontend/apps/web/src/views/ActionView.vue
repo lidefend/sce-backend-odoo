@@ -2057,19 +2057,50 @@ const {
   contractGroupByChips: routeGroupByChips,
   activeGroupByField,
 });
+const favoriteRefreshOwner = computed(() => {
+  if (!isComponentActive.value || routeContextNavigationPending.value || !ownedActivityKey.value) return '';
+  return JSON.stringify([
+    ownedActivityKey.value,
+    route.path,
+    route.query.view_mode,
+    route.query.context_raw,
+    route.query.preview_token,
+    route.query.preview_role_key,
+  ]);
+});
+const favoriteContextKey = ref(0);
+watch(favoriteRefreshOwner, () => { favoriteContextKey.value += 1; }, { flush: 'sync' });
+
+function captureFavoriteRefresh() {
+  const owner = favoriteContextKey.value;
+  const epoch = currentContextEpoch();
+  const ownsRefresh = () => Boolean(favoriteRefreshOwner.value)
+    && owner === favoriteContextKey.value && isCurrentContextEpoch(epoch);
+
+  return async (deletedKey?: string) => {
+    if (!ownsRefresh()) return;
+    if (deletedKey && activeSavedFilterKey.value === deletedKey) {
+      const result = await syncRoutePatch(buildActionViewListControlPatch(buildSavedFilterPatch()));
+      if (!ownsRefresh()) return;
+      if (result === 'failed') throw new Error('Failed to clear the deleted saved filter');
+      showMoreSavedFilters.value = false;
+    }
+    const load = requestLoadPage();
+    const generation = latestLoadGeneration;
+    await load;
+    if (ownsRefresh() && isListLoadCurrent(generation) && status.value === 'error') {
+      throw new Error('Failed to refresh the collection after updating a saved filter');
+    }
+  };
+}
 const { handleDeleteFavorite, handleSaveFavorite } = useActionViewFavoriteRuntime({
   actionId,
-  actionContract,
-  sceneKey,
-  menuId,
-  activeSavedFilterKey,
   resolvedModelRef,
   model,
   sortValue,
   customSearchCapabilities,
   contractSavedFilterChips,
-  clearSavedFilter,
-  requestLoadPage,
+  captureRefresh: captureFavoriteRefresh,
   resolveEffectiveFilterDomain,
   resolveEffectiveRequestContext,
 });
@@ -2764,7 +2795,7 @@ const collectionToolbarProps = computed(() => ({
   uiLabels: toolbarUiLabels.value,
   submitFavorite: handleSaveFavorite,
   deleteFavorite: handleDeleteFavorite,
-  favoriteContextKey: String(actionId.value),
+  favoriteContextKey: String(favoriteContextKey.value),
 }));
 const collectionToolbarEvents = {
   switchView: switchViewMode,
@@ -2861,7 +2892,16 @@ function setListColumnSaveStatus(status: 'idle' | 'saving' | 'saved' | 'error') 
 }
 
 function listColumnPreferenceAuthorityIdentity() {
-  return JSON.stringify([currentContextEpoch(), session.user?.id, session.recordContext, session.roleSurface]);
+  const context = session.recordContext;
+  return JSON.stringify([
+    currentContextEpoch(),
+    session.user?.id,
+    session.roleSurface?.role_code,
+    context?.company_id,
+    context?.operation_strategy,
+    context?.selected?.id,
+    context?.request_context,
+  ]);
 }
 
 function clearListColumnPreference() {
@@ -2873,37 +2913,17 @@ function clearListColumnPreference() {
 
 function applyListColumnPreference(stored: ListColumnPreference) {
   const preference = projectStoredListPreference(stored, listProfile.value?.preference_policy, listColumnOptions.value.map(column => column.name));
-  const visible = Array.isArray(preference.visible_columns) ? preference.visible_columns.map((item) => String(item || '').trim()).filter(Boolean) : [];
-  const hidden = Array.isArray(preference.hidden_columns) ? preference.hidden_columns.map((item) => String(item || '').trim()).filter(Boolean) : [];
-  const columnOrder = Array.isArray(preference.column_order) ? preference.column_order.map((item) => String(item || '').trim()).filter(Boolean) : [];
-  const columnWidthsRaw = preference.column_widths && typeof preference.column_widths === 'object' ? preference.column_widths as Record<string, unknown> : {};
-  const columnWidths = Object.entries(columnWidthsRaw).reduce<Record<string, number>>((acc, [name, width]) => {
-    const normalizedName = String(name || '').trim();
+  const visibility: Record<string, boolean> = {};
+  for (const name of preference.visible_columns || []) visibility[name] = true;
+  for (const name of preference.hidden_columns || []) visibility[name] = false;
+  const widths: Record<string, number> = {};
+  for (const [name, width] of Object.entries(preference.column_widths || {})) {
     const normalizedWidth = normalizeListColumnWidth(width);
-    if (normalizedName && normalizedWidth) acc[normalizedName] = normalizedWidth;
-    return acc;
-  }, {});
-  const preferencePolicy = listProfile.value?.preference_policy || {};
-  const allowVisibility = preferencePolicy.allow_visibility !== false;
-  const allowOrder = preferencePolicy.allow_order !== false;
-  const allowWidth = preferencePolicy.allow_width !== false;
-  const lockedColumns = new Set(
-    (Array.isArray(preferencePolicy.locked_columns) ? preferencePolicy.locked_columns : [])
-      .map((item) => String(item || '').trim())
-      .filter(Boolean),
-  );
-  const next: Record<string, boolean> = {};
-  if (allowVisibility) {
-    visible.forEach((name) => { next[name] = true; });
-    hidden.forEach((name) => {
-      if (!lockedColumns.has(name)) {
-        next[name] = false;
-      }
-    });
+    if (normalizedWidth) widths[name] = normalizedWidth;
   }
-  listColumnVisibility.value = next;
-  listColumnOrder.value = allowOrder ? columnOrder : [];
-  listColumnWidths.value = allowWidth ? columnWidths : {};
+  listColumnVisibility.value = visibility;
+  listColumnOrder.value = preference.column_order || [];
+  listColumnWidths.value = widths;
 }
 
 const listColumnPreferenceRuntime = createScopedPreferenceRuntime({
@@ -2925,9 +2945,9 @@ function normalizeListColumnWidth(value: unknown) {
 
 function buildListColumnPreference(visibility: Record<string, boolean>, columnOrder: string[], columnWidths: Record<string, number>) {
   const preferencePolicy = listProfile.value?.preference_policy || {};
-  const allowVisibility = preferencePolicy.allow_visibility !== false;
-  const allowOrder = preferencePolicy.allow_order !== false;
-  const allowWidth = preferencePolicy.allow_width !== false;
+  const allowVisibility = preferencePolicy.allow_visibility === true;
+  const allowOrder = preferencePolicy.allow_order === true;
+  const allowWidth = preferencePolicy.allow_width === true;
   const columnNames = listColumnOptions.value.map((column) => column.name);
   const columnNameSet = new Set(columnNames);
   const visibleColumns = allowVisibility ? columnNames.filter((name) => visibility[name] === true) : [];
@@ -2952,20 +2972,21 @@ function buildListColumnPreference(visibility: Record<string, boolean>, columnOr
 async function handleListColumnVisibilityChange(payload: { visibility: Record<string, boolean> }): Promise<void> {
   const next = payload.visibility || {};
   const policy = listProfile.value?.preference_policy;
-  if (policy?.allow_visibility === false || Object.keys(next).some((field) =>
+  if (policy?.allow_visibility !== true || Object.keys(next).some((field) =>
     next[field] !== listColumnVisibility.value[field] && listColumnVisibilityBlockReason(policy, field))) return;
   listColumnVisibility.value = { ...next };
   await persistListColumnPreference('[list-columns] failed to save preference');
 }
 
 async function handleListColumnOrderChange(payload: { columnOrder: string[] }): Promise<void> {
-  if (listProfile.value?.preference_policy?.allow_order === false) return;
+  if (listProfile.value?.preference_policy?.allow_order !== true) return;
   const next = Array.isArray(payload.columnOrder) ? payload.columnOrder.map((item) => String(item || '').trim()).filter(Boolean) : [];
   listColumnOrder.value = next;
   await persistListColumnPreference('[list-columns] failed to save column order preference');
 }
 
 async function handleListColumnWidthsChange(payload: { columnWidths: Record<string, number> }): Promise<void> {
+  if (listProfile.value?.preference_policy?.allow_width !== true) return;
   const next = Object.entries(payload.columnWidths || {}).reduce<Record<string, number>>((acc, [name, width]) => {
     const normalizedName = String(name || '').trim();
     const normalizedWidth = normalizeListColumnWidth(width);
@@ -3003,6 +3024,8 @@ async function persistListColumnPreference(errorMessage: string): Promise<void> 
 }
 
 async function handleListColumnPreferencesReset(): Promise<void> {
+  const policy = listProfile.value?.preference_policy;
+  if (![policy?.allow_visibility, policy?.allow_order, policy?.allow_width].includes(true)) return;
   listColumnVisibility.value = {};
   listColumnOrder.value = [];
   listColumnWidths.value = {};
@@ -3042,7 +3065,7 @@ watch(
     contractKey: listProfile.value ? JSON.stringify([
       listColumnOptions.value.map((column) => column.name),
       listProfile.value.preference_policy,
-    ]) : null,
+    ]) : status.value === 'loading' && !actionContract.value ? undefined : null,
   }),
   ({ identity, scope, contractKey }) => {
     listColumnPreferenceRuntime.sync(scope.action_id || scope.model ? identity : '', scope, contractKey);

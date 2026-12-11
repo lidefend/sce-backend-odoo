@@ -55,11 +55,11 @@ These functions own side effects today and should not be moved as a batch:
 | `openCreateRecord` | Performs create navigation through `router.push`. |
 | `handleSceneBlockAction` | Runs scene block action routing and external navigation. |
 | `runBatchPolicyAction` | Runs archive/activate/delete API mutations, confirmation, busy state, feedback, and reload. |
-| `handleSaveFavorite` | Persists action favorite state and refreshes local UI state. |
+| `handleSaveFavorite` and `handleDeleteFavorite` | Execute the declared favorite mutation and distinguish its result from refresh. `captureFavoriteRefresh` owns the committed collection route and list load. |
 | `applyRoutePatchAndReload` | Applies route patches and triggers reload. |
 | `syncRouteStateAndReload` | Synchronizes route state and triggers reload. |
 | `restartLoadWithRouteSync` | Restarts load after route-sync decisions. |
-| `loadListColumnPreference` | Owned by the scoped preference runtime: `createScopedPreferenceRuntime` in `app/runtime/scopedPreferenceRuntime.ts` performs the load/queue, `app/runtime/listPreferenceProjection.ts` reads and projects the stored preference, and ActionView only wires the runtime and applies the projected state. |
+| `loadListColumnPreference` | Owned by the scoped preference runtime: `createScopedPreferenceRuntime` in `app/runtime/scopedPreferenceRuntime.ts` performs the load/queue, `app/runtime/listPreferenceProjection.ts` reads and projects the stored preference, and ActionView wires the committed request context and applies the projected state. An in-flight projection keeps the current preference lookup, and settled policy changes invalidate it. |
 | `handleListColumnVisibilityChange` | Saves visibility preference changes. |
 | `handleListColumnOrderChange` | Saves column order preference changes. |
 | `handleListColumnWidthsChange` | Saves column width preference changes and updates timer-backed status. |
