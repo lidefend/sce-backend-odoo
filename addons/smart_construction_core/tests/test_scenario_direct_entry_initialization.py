@@ -347,6 +347,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'account_chart_acceptance_identity': 'matched',
             'relation_search_controls': 'matched',
             'relation_delivery_boundaries': 'matched',
+            'mobile_row_entry_delivery': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -380,7 +381,25 @@ class TestScenarioDirectInitialization(TransactionCase):
         if hasattr(result, 'to_legacy_dict'):
             result = result.to_legacy_dict()
         self.assertTrue(result.get('ok', True), result.get('error'))
-        policies = result['data']['actionContract']['surfacePolicies']
+        contract = result['data']
+        from odoo.addons.smart_core.core.unified_page_contract_v2_client import trim_unified_page_contract_v2
+        native_open = str(native_view._get_combined_arch().get('open_form_view', '1')).lower() not in ('0', 'false')
+        self.assertTrue(native_open)
+        record_actions = [
+            row for row in contract['actionContract']['actionRuleList']
+            if row.get('sourceWidgetId') == 'page.row' and row.get('target', {}).get('record_entry')
+        ]
+        self.assertEqual(len(record_actions), 1)
+        record_action, = record_actions
+        self.assertEqual(record_action['target']['record_entry'], {
+            'model': action.res_model, 'record_id': '${id}', 'entry_intent': 'open',
+            'model_write_authority': self.env[action.res_model].check_access_rights('write', raise_exception=False),
+            'action_id': action.id, 'menu_id': menu.id,
+        })
+        compact = trim_unified_page_contract_v2(contract, client_type='harmony_h5', max_actions=1)
+        self.assertEqual(compact['actionContract']['actionRuleList'], [record_action])
+        self.assertIn(record_action['actionId'], compact['actionContract']['dependencyGraph']['page.row'])
+        policies = contract['actionContract']['surfacePolicies']
         import_policy = policies['import_idempotency']
         self.assertEqual(import_policy['phase'], 'execute')
         self.assertEqual(import_policy['key_param'], 'idempotency_key')
