@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MOBILE-ROW-ENTRY-DELIVERY-20261212",
+    "status": "active",
+    "title": "Preserve the mobile collection record entry",
+    "formal_product_layer": "P0",
+    "layer_target": "P0 compact contract delivery",
+    "module": [
+      "smart_core",
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_execution",
+    "objective": "Deliver a usable existing row record entry within the mobile action budget.",
+    "why_here": "The compact delivery producer owns action budgets and transports the already published native record entry.",
+    "why_not_elsewhere": [
+      "Native Odoo views and the full V2 contract define the existing record action and authority."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/core/unified_page_contract_v2_client.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/core/native_action_permission.py"
+      ],
+      "product_behavior": "Deliver a usable existing row record entry within the mobile action budget."
+    },
+    "exclusions": [
+      "Frontend edits",
+      "Additional ORM selectors",
+      "Deployment and persistent data writes"
+    ],
+    "run": ".agent/runs/MOBILE-ROW-ENTRY-DELIVERY-20261212/run.json"
+  }
+}

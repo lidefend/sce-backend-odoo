@@ -174,6 +174,47 @@ def _native_view_fixture_arch(relative_path: str, record_id: str) -> str:
 
 
 class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
+    def test_native_row_permission_uses_current_action_and_read_authority(self):
+        permission = _load_module(
+            "odoo.addons.smart_core.core.native_action_permission", CORE_DIR / "native_action_permission.py",
+        )
+        row = {
+            "actionId": "action.open_form", "actionKey": "open_form", "sourceWidgetId": "page.row",
+            "sourceChannel": "contract_tree_row_action", "intent": "open",
+            "target": {"model": "x.document", "action_id": 42, "record_entry": {
+                "model": "x.document", "action_id": 42, "record_id": "${id}", "entry_intent": "open",
+                "model_write_authority": False,
+            }},
+        }
+        template = {
+            "actionContract": {"actionRuleList": [row]},
+            "statusContract": {"globalStatus": {"pageVisible": True, "pageAuth": "read"}, "buttonStatus": []},
+            "nativeActionContract": {
+                "identity": {"actionType": "ir.actions.act_window", "actionId": 42, "model": "x.document"},
+                "projectionAvailability": {"status": "available"},
+            },
+        }
+        model = mock.Mock()
+        for case in ("read", "denied_acl", "other_action", "denied_projection", "disabled"):
+            with self.subTest(case=case):
+                candidate = deepcopy(template)
+                command = candidate["actionContract"]["actionRuleList"][0]
+                if case == "other_action":
+                    command["target"]["record_entry"]["action_id"] = 43
+                elif case == "denied_projection":
+                    candidate["nativeActionContract"]["projectionAvailability"]["status"] = "unavailable"
+                elif case == "disabled":
+                    command["enabled"] = False
+                model.reset_mock()
+                model.check_access_rights.return_value = case != "denied_acl"
+                permission.apply_native_action_permission_verdicts({"x.document": model}, candidate, model="x.document")
+                self.assertIs(command["enabled"], case == "read")
+                self.assertIs(command["target"]["record_entry"]["model_write_authority"], False)
+                if case in {"read", "denied_acl"}:
+                    model.check_access_rights.assert_called_once_with("read", raise_exception=False)
+                else:
+                    model.check_access_rights.assert_not_called()
+
 
     def test_tree_row_buttons_keep_the_native_default_open_form_action(self):
         parser = _NativeTreeFormFixtureParser()
@@ -298,6 +339,44 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             if row.get("sourceWidgetId") == "page.row"
         )
         self.assertIs(readonly_target["record_entry"]["model_write_authority"], False)
+
+        for wire in (contract, readonly_contract):
+            action = wire["actionContract"]
+            native_entry = next(row for row in action["actionRuleList"] if row["sourceWidgetId"] == "page.row")
+            checks = [{"actionId": f"action.check_{index}", "sourceWidgetId": "page.row", "intent": "execute_button"}
+                      for index in range(5)]
+            action["actionRuleList"] = [*checks, native_entry]
+            action["dependencyGraph"] = {"page.row": [row["actionId"] for row in action["actionRuleList"]]}
+            for reason in ("available", "disabled", "hidden", "denied_by_status", "closed", "already_delivered"):
+                with self.subTest(reason=reason, write=native_entry["target"]["record_entry"]["model_write_authority"]):
+                    candidate = deepcopy(wire)
+                    candidate_action = candidate["actionContract"]
+                    entry = candidate_action["actionRuleList"][-1]
+                    if reason == "disabled":
+                        entry["enabled"] = False
+                    elif reason == "hidden":
+                        entry["visible"] = False
+                    elif reason == "denied_by_status":
+                        candidate["statusContract"]["buttonStatus"].append({
+                            "btnId": "btn.open_form", "visible": True, "disabled": True,
+                        })
+                    elif reason == "closed":
+                        candidate_action["actionRuleList"].pop()
+                    elif reason == "already_delivered":
+                        candidate_action["actionRuleList"].insert(1, candidate_action["actionRuleList"].pop())
+                    result = client.trim_unified_page_contract_v2(candidate, client_type="harmony_h5")
+                    expected = [*checks[:3], native_entry] if reason == "available" else checks[:4]
+                    if reason == "already_delivered":
+                        expected = [checks[0], native_entry, *checks[1:3]]
+                    delivered = result["actionContract"]
+                    self.assertEqual(delivered["actionRuleList"], expected)
+                    expected_ids = {row["actionId"] for row in expected}
+                    original_graph = candidate_action["dependencyGraph"]["page.row"]
+                    self.assertEqual(delivered["dependencyGraph"]["page.row"],
+                                     [action_id for action_id in original_graph if action_id in expected_ids])
+                    self.assertEqual(result["meta"]["deliveryTrim"]["delivered"]["actions"], 4)
+                    full = client.trim_unified_page_contract_v2(candidate, client_type="web_pc")
+                    self.assertEqual(full["actionContract"]["actionRuleList"], candidate_action["actionRuleList"])
 
     def test_native_collection_row_open_uses_page_action_when_action_contract_is_absent(self):
         source = {
