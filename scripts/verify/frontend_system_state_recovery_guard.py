@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fail closed on session-expiry explanation and safe-return regressions."""
 
+import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,6 +17,15 @@ def validate() -> list[str]:
     helper = read("frontend/apps/web/src/app/sessionExpiredRecovery.ts")
     client = read("frontend/apps/web/src/api/client.ts")
     login = read("frontend/apps/web/src/views/LoginView.vue")
+    producer = ast.parse(read("addons/smart_core/core/page_contracts_builder.py"))
+    session_notices = [
+        value.value
+        for node in ast.walk(producer)
+        if isinstance(node, ast.Dict)
+        for key, value in zip(node.keys, node.values)
+        if isinstance(key, ast.Constant) and key.value == "session_expired_notice"
+        and isinstance(value, ast.Constant) and isinstance(value.value, str)
+    ]
 
     for marker in (
         "normalizeSafeLoginReturnPath",
@@ -44,12 +54,16 @@ def validate() -> list[str]:
     ):
         if marker not in login:
             failures.append(f"LoginView missing session recovery marker: {marker}")
-    if "账号或密码错误" not in login or "登录状态已过期" not in login:
-        failures.append("credential failure and expired-session explanations must remain distinct")
-    for marker in ("显示原因", "安全返回入口"):
-        if marker not in login:
-            failures.append(f"expired-session notice missing route-outcome wording: {marker}")
-    if "将进入安全首页" in login:
+    if "pageText('error_invalid_credentials'" not in login:
+        failures.append("credential failure must consume its own contract text")
+    if "requireDeclaredText(pageContract.contract.value?.texts?.session_expired_notice" not in login:
+        failures.append("expired-session notice must consume the required contract text")
+    if len(session_notices) != 1:
+        failures.append("the login contract must declare one expired-session notice")
+    for marker in ("登录状态已过期", "显示原因", "安全返回入口"):
+        if len(session_notices) != 1 or marker not in session_notices[0]:
+            failures.append(f"expired-session contract notice missing route-outcome wording: {marker}")
+    if any("将进入安全首页" in notice for notice in [*session_notices, login]):
         failures.append("expired-session notice must not promise a homepage when the route guard may deny access")
     return failures
 

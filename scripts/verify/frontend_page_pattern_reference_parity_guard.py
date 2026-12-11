@@ -95,7 +95,7 @@ REQUIREMENTS = {
         "workspacePanelMode === 'navigation'",
     ),
     "frontend/apps/web/src/App.vue": (
-        "import { resolveStandardShellComposition } from './app/presentation/standardShellComposition';",
+        "from './app/presentation/standardShellComposition';",
         "const shellComposition = computed(() => resolveStandardShellComposition({",
         'v-if="shellComposition.adopted"',
         ':data-shell-composition="shellComposition.composition"',

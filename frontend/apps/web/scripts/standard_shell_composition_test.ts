@@ -26,6 +26,7 @@ import path from 'node:path';
 
 import {
   STANDARD_SHELL_COMPOSITION_LAYOUTS,
+  isEmbeddedRelationDialog,
   resolveStandardShellComposition,
 } from '../src/app/presentation/standardShellComposition';
 
@@ -100,6 +101,14 @@ checkDeep(
   { composition: 'official-standard-shell', adopted: true, reason: 'shell-layout-adopted' },
   'a dialog hint that is not the boolean true never bypasses the shell',
 );
+check(isEmbeddedRelationDialog({ relation_create_mode: 'dialog', relation_dialog_nonce: 'instance-1' }),
+  true, 'identified relation dialog bypasses the shell for preload and rendering');
+check(isEmbeddedRelationDialog({ relation_create_mode: ['dialog', 'other'], relation_dialog_nonce: ['instance-1'] }),
+  true, 'the effective query values identify the relation dialog');
+check(isEmbeddedRelationDialog({ relation_create_mode: 'dialog', relation_dialog_nonce: ' ' }),
+  false, 'a mode without a dialog identity still adopts the shell');
+check(isEmbeddedRelationDialog({ relation_create_mode: 'full', relation_dialog_nonce: 'instance-1' }),
+  false, 'a full-page relation opens in the shell');
 check(Object.isFrozen(STANDARD_SHELL_COMPOSITION_LAYOUTS), true, 'the adopted layout list is immutable');
 checkDeep(
   [...STANDARD_SHELL_COMPOSITION_LAYOUTS],
@@ -126,7 +135,7 @@ check(/menu_\d+|action_\d+/.test(policySource), false, 'the shell policy must no
 // ---------------------------------------------------------------------------
 const appSource = readSource('frontend/apps/web/src/App.vue');
 check(
-  appSource.includes("import { resolveStandardShellComposition } from './app/presentation/standardShellComposition';"),
+  appSource.includes("from './app/presentation/standardShellComposition';"),
   true,
   'the application root imports the one pure shell policy',
 );
@@ -162,6 +171,16 @@ check(
 );
 check(appSource.includes("'project.project'"), false, 'the application root must not name a business model');
 check(appSource.includes("'sc.general.contract'"), false, 'the application root must not name a business model');
+
+const routerSource = readSource('frontend/apps/web/src/router/index.ts');
+const loaderSource = readSource('frontend/apps/web/src/layouts/loadAppShell.ts');
+check(appSource.includes('loader: loadAppShell'), true, 'the shell view uses the shared loader');
+check(routerSource.includes('if (composition.adopted) void loadAppShell()'), true,
+  'shell preload uses the same adoption decision as shell rendering');
+check(loaderSource.includes("import('./AppShell.vue')"), true, 'the shell implementation has a lazy module boundary');
+check(/import\s+AppShell\s+from/.test(appSource), false, 'application startup has no eager shell import');
+check(appSource.includes('route.meta.publicAuth') && routerSource.includes('to.meta.publicAuth'),
+  true, 'account rendering and route admission use the same public route declaration');
 
 // ---------------------------------------------------------------------------
 // Part 4 — the shell style layer consumes canonical tokens, not local aliases

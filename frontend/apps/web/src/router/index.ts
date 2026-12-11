@@ -6,8 +6,9 @@ import {
 } from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import LoginView from '../views/LoginView.vue';
-import AccountActivationView from '../views/AccountActivationView.vue';
-import PasswordRecoveryView from '../views/PasswordRecoveryView.vue';
+import { PUBLIC_AUTH_PATHS } from '../app/publicAuthPaths';
+import { isEmbeddedRelationDialog, resolveStandardShellComposition } from '../app/presentation/standardShellComposition';
+import { loadAppShell } from '../layouts/loadAppShell';
 import { normalizeEmbeddedSceneQuery, normalizeLegacyWorkbenchPath } from '../app/routeQuery';
 import { getSceneByKey } from '../app/resolvers/sceneRegistry';
 import { resolveCreateFormActivityRedirect } from '../app/recordFormActivityRoute';
@@ -204,11 +205,11 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
 const router = createRouter({
   history: createWebHistory(resolveEntryBasePath()),
   routes: [
-    { path: '/login', name: 'login', component: LoginView },
-    { path: '/platform-admin/login', name: 'platform-admin-login', component: LoginView },
+    { path: PUBLIC_AUTH_PATHS.login, name: 'login', component: LoginView, meta: { publicAuth: true } },
+    { path: PUBLIC_AUTH_PATHS.platformAdminLogin, name: 'platform-admin-login', component: LoginView, meta: { publicAuth: true } },
     { path: '/platform-admin', redirect: { path: '/', query: { platform_admin: '1' } } },
-    { path: '/activate-account', name: 'account-activation', component: AccountActivationView },
-    { path: '/password-recovery', name: 'password-recovery', component: PasswordRecoveryView },
+    { path: PUBLIC_AUTH_PATHS.accountActivation, name: 'account-activation', component: () => import('../views/AccountActivationView.vue'), meta: { publicAuth: true } },
+    { path: PUBLIC_AUTH_PATHS.passwordRecovery, name: 'password-recovery', component: () => import('../views/PasswordRecoveryView.vue'), meta: { publicAuth: true } },
     { path: '/', name: 'home', component: () => import('../views/HomeView.vue'), meta: { layout: 'shell', sceneKey: 'workspace.home', shellDensity: 'minimal', pageHeadingOwner: 'content' } },
     { path: '/s/workspace.home', name: 'scene-home', component: () => import('../views/HomeView.vue'), meta: { layout: 'shell', sceneKey: 'workspace.home', shellDensity: 'minimal', pageHeadingOwner: 'content' } },
     { path: '/my-work', redirect: '/s/my_work.workspace' },
@@ -246,8 +247,7 @@ router.beforeEach(async (to) => {
       replace: true,
     };
   }
-  const publicAuthRoutes = new Set(['login', 'platform-admin-login', 'account-activation', 'password-recovery']);
-  const isLoginRoute = publicAuthRoutes.has(String(to.name || ''));
+  const isLoginRoute = to.meta.publicAuth === true;
   const wantsPlatformAdminEntry = to.path.startsWith('/platform-admin') || String(to.query.platform_admin || '') === '1';
   if (!isLoginRoute && !session.token) {
     return wantsPlatformAdminEntry
@@ -374,6 +374,16 @@ router.beforeEach(async (to) => {
     return { path: session.resolveLandingPath('/') };
   }
   return true;
+});
+
+// Once the admission guard has accepted navigation, start shell and page assets
+// in parallel. The App handles any shell load failure when it renders.
+router.beforeEach((to) => {
+  const composition = resolveStandardShellComposition({
+    layout: to.meta.layout,
+    embeddedRelationDialog: isEmbeddedRelationDialog(to.query),
+  });
+  if (composition.adopted) void loadAppShell().catch(() => undefined);
 });
 
 router.afterEach((to) => {

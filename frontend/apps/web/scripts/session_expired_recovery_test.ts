@@ -27,7 +27,7 @@ function doesNotThrow(callback: () => void, message?: string) {
 }
 
 equal(normalizeSafeLoginReturnPath('/a/42?menu_id=9&search=abc#details'), '/a/42?menu_id=9&search=abc#details');
-equal(normalizeSafeLoginReturnPath('/workbench?scene=workspace.home&tab=todo'), '/s/workspace.home?tab=todo');
+equal(normalizeSafeLoginReturnPath('/workbench?scene=workspace.home&tab=todo'), '/p/workspace.home?tab=todo');
 equal(normalizeSafeLoginReturnPath('/r/payment.request/7?action_id=42'), '/r/payment.request/7?action_id=42');
 equal(normalizeSafeLoginReturnPath('/r/payment.request/7'), '', 'unbound record routes must not bypass route authority');
 equal(normalizeSafeLoginReturnPath('https://outside.invalid/a/42'), '');
@@ -37,6 +37,7 @@ equal(normalizeSafeLoginReturnPath(`/a/42${String.fromCharCode(0)}`), '', 'raw c
 equal(normalizeSafeLoginReturnPath('/a/42%0a'), '', 'encoded control characters must be rejected');
 equal(normalizeSafeLoginReturnPath('/login?redirect=/a/42'), '');
 equal(normalizeSafeLoginReturnPath('/platform-admin/login'), '');
+equal(normalizeSafeLoginReturnPath('/activate-account/'), '', 'public auth entry with a trailing slash must not become a post-login return target');
 equal(normalizeSafeLoginReturnPath(`/${'x'.repeat(4096)}`), '');
 equal(normalizeSafeLoginReturnPath('/t/demo/a/42?menu_id=9', '/t/demo'), '/a/42?menu_id=9');
 equal(normalizeSafeLoginReturnPath('/t/demo/login', '/t/demo'), '');

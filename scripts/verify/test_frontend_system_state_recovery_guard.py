@@ -66,7 +66,7 @@ class FrontendSystemStateRecoveryGuardTest(unittest.TestCase):
 
         def altered(path, *args, **kwargs):
             value = real(path, *args, **kwargs)
-            if path.name == "LoginView.vue":
+            if path.name == "page_contracts_builder.py":
                 return value.replace("无法访问时显示原因，并提供安全返回入口", "如该页面已不可访问，将进入安全首页")
             return value
 

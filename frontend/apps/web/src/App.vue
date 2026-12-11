@@ -32,20 +32,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, h, ref, watch } from 'vue';
 import { useRoute, type RouteLocationNormalizedLoaded } from 'vue-router';
-import { resolveStandardShellComposition } from './app/presentation/standardShellComposition';
+import { isEmbeddedRelationDialog, resolveStandardShellComposition } from './app/presentation/standardShellComposition';
 import { PRODUCT_APP_TITLE } from './app/pageIdentity';
 import { usePageIdentityRuntime } from './app/pageIdentityRuntime';
 import { TDesignConfigProvider } from './components/design-system/tdesignPrimitiveBridge';
-import AppShell from './layouts/AppShell.vue';
+import { loadAppShell } from './layouts/loadAppShell';
 import ScPanel from './components/design-system/ScPanel.vue';
+import ScInlineState from './components/design-system/ScInlineState.vue';
 import ScButton from './components/design-system/ScButton.vue';
 import { useSessionStore } from './stores/session';
 import { tdesignGlobalConfig } from './styles/tdesignGlobalConfig';
 import { useThemeApplicationRuntime } from './styles/themeApplicationRuntime';
 import { resolveActivityCacheKey } from './app/activityPageCacheIdentity';
 import { provideRuntimeTimeZone } from './app/runtimeTimeZone';
+
+const AppShell = defineAsyncComponent({
+  loader: loadAppShell,
+  loadingComponent: () => h(ScInlineState, { state: 'loading', label: '正在加载工作区…' }),
+  errorComponent: () => h(ScInlineState, { state: 'error', label: '工作区加载失败，请刷新页面后重试。' }),
+});
 
 const session = useSessionStore();
 provideRuntimeTimeZone(() => session.user?.tz);
@@ -55,7 +62,7 @@ const retainedActivityActorId = ref(0);
 useThemeApplicationRuntime();
 
 const route = useRoute();
-const isPublicAuthPage = computed(() => ['login', 'platform-admin-login', 'account-activation', 'password-recovery'].includes(String(route.name || '')));
+const isPublicAuthPage = computed(() => route.meta.publicAuth === true);
 watch([isPublicAuthPage, () => session.token], ([isPublic, token]) => {
   if (isPublic && !token) void session.loadPublicPageContracts();
 }, { immediate: true });
@@ -65,7 +72,7 @@ watch([isPublicAuthPage, () => session.token], ([isPublic, token]) => {
 // not adopted renders its page component exactly as it did before.
 const shellComposition = computed(() => resolveStandardShellComposition({
   layout: route.meta?.layout,
-  embeddedRelationDialog: isEmbeddedRelationDialog(route),
+  embeddedRelationDialog: isEmbeddedRelationDialog(route.query),
 }));
 
 watch(
@@ -86,16 +93,6 @@ watch(
   },
   { immediate: true },
 );
-
-function routeText(value: unknown): string {
-  if (Array.isArray(value)) return String(value[0] || '').trim();
-  return String(value || '').trim();
-}
-
-function isEmbeddedRelationDialog(route: RouteLocationNormalizedLoaded): boolean {
-  return routeText(route.query.relation_create_mode) === 'dialog'
-    && Boolean(routeText(route.query.relation_dialog_nonce));
-}
 
 function positiveInteger(value: unknown): number {
   const parsed = Number(value || 0);
