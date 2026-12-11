@@ -65,6 +65,24 @@ DAILY_RUNTIME_TENANT_RESET_REASON='<owner-authorized reason>'
 - PR 合并前不重置任何真实 tenant。
 - PR 合并后才执行 Practice reset 和从管理员首次登录开始的完整用户启用验收。
 
+## 首次真实重置发现与修复
+
+PR #1207 合并后的首次 Practice reset 已完成数据库删除/重建、基础初始化和声明模块安装，
+但签名 bootstrap 在 `TCB_TENANT_KEY_MISMATCH` 停止：空库没有
+`sc.tenant.bound_tenant_key`，原逻辑只允许读取已绑定值。
+
+修复边界：
+
+- 只有签名校验通过的 `apply` 可以在该值为空时写入一次 manifest tenant key；
+- `readback` 仍不得写入或发明 tenant key；
+- 数据库已绑定其他 tenant key 时继续 fail-closed；
+- bootstrap receipt 必须回读同一个 bound tenant key。
+
+该失败发生在业务公司、管理员或任何业务数据创建之前。修复集成后必须从头重跑同一 reset。
+
+修复验证：`make ci.local.iteration` PASS，执行 2 个受影响目标；receipt
+`.runtime/frontend-dev-validation/executions/20261211T020325Z-2499567-156653927/receipt.json`。
+
 ## 回滚
 
 回退本 P4 候选。若已经执行 reset，通过该 duty 的 verified recovery point 恢复，或再次使用同一签名 bootstrap 重建。

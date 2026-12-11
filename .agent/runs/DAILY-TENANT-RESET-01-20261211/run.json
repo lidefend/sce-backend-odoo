@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "6a0df062996bcfd65b0ca6716b1368324e230b62",
+  "baseline_sha": "410fe419445ae419d9d4e868781e58abba9bb54f",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/DAILY-TENANT-RESET-01-20261211.yaml",
@@ -68,16 +68,18 @@
   "local_validation": {
     "status": "PASS",
     "entrypoint": "make ci.local.iteration",
-    "receipt": ".runtime/frontend-dev-validation/executions/20261211T013710Z-2257150-790099821/receipt.json",
-    "executed_targets": 24,
+    "receipt": ".runtime/frontend-dev-validation/executions/20261211T020325Z-2499567-156653927/receipt.json",
+    "executed_targets": 2,
     "database_duty_tests": 181,
     "customer_bootstrap_tests": 13,
     "verification_lane_coverage": "PASS"
   },
-  "blockers": [],
-  "next_exact_step": "Publish the exact committed HEAD and complete current-base required PR CI.",
+  "blockers": [
+    "The first post-merge Practice reset recreated the empty database and installed declared modules, but signed apply failed at TCB_TENANT_KEY_MISMATCH because a fresh database had no sc.tenant.bound_tenant_key."
+  ],
+  "next_exact_step": "Publish the exact binding-fix HEAD, complete required PR CI and protected merge, then rerun the same customer reset/bootstrap entry.",
   "id": "DAILY-TENANT-RESET-01-20261211",
-  "branch": "fix/daily-tenant-reset-20261211",
+  "branch": "fix/daily-tenant-reset-bootstrap-binding-20261211",
   "status": "verification_pending",
   "goal": ".agent/goals/DAILY-TENANT-RESET-01-20261211.yaml",
   "record": "docs/ops/iterations/daily_tenant_reset_01_20261211.md"
