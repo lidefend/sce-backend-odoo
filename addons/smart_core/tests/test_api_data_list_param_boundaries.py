@@ -65,6 +65,7 @@ def _load_handler():
         apply_business_scope_domain=lambda env_model, domain, params=None, context=None: (domain, {"applied": False}),
         apply_project_scope_domain=lambda env_model, domain, project_id: (domain, {"applied": False}),
         selected_record_context_id_from_context=lambda params, context: None,
+        record_in_business_scope=lambda *args: (True, {}),
         selected_project_id_from_context=lambda params, context: None,
     )
     _install_module(
@@ -615,6 +616,29 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
                 self.assertFalse(result["ok"])
                 self.assertEqual(result["error"]["code"], 400)
                 self.assertEqual(result["error"]["message"], "group_page_offsets 无效")
+
+    def test_draft_candidate_context_and_native_domain_use_the_same_requirement(self):
+        from xml.etree import ElementTree
+        from odoo.addons.smart_core.core import native_relation_context as native
+
+        parent = MagicMock(_name="x.parent", _fields={"project_id": Mock(type="many2one")})
+        parent.__bool__.return_value = False
+        parent.env.context = {}
+        parent.env.uid = 7
+        reference = {"model": "x.parent", "record_id": 0, "view_id": 2,
+                     "field": "target_id", "locator": "/form[1]/field[1]"}
+        domain = "[('project_id', '=', project_id)]"
+        occurrence = ElementTree.Element("field", {"context": "{}", "domain": domain})
+        self.assertEqual(native.candidate_dependency_status(parent, 0, "target_id", "{}", domain),
+                         "requires_saved_parent")
+        self.assertEqual(native.candidate_dependency_status(parent, 0, "target_id", "{}", "[('project_id', '=', 7)]"),
+                         "independent")
+        with patch.object(native, "candidate_source", return_value=(parent, occurrence)):
+            result = self.handler._op_list("x.target", {
+                "relation_context": reference, "fields": ["id"], "values": {"project_id": 99},
+            }, {}, False)
+        self.assertEqual(result["error"]["code"], 422)
+        self.assertEqual(result["error"]["reason_code"], "RELATION_DRAFT_CONTEXT_REQUIRED")
 
     def test_read_rejects_invalid_ids(self):
         cases = [

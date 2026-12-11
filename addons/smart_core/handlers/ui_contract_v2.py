@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v246"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v247"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1721,6 +1721,7 @@ class UiContractV2Handler(BaseIntentHandler):
             record_id=params.get("record_id") or params.get("recordId") or ui_params.get("record_id") or ui_params.get("recordId"),
             record=record_fact_record,
             model_fields=model_fields,
+            relation_parent=self.env[model] if is_create_request and model in self.env else None,
         )
         if runtime_record_id and record_fact_record:
             from odoo.exceptions import AccessError

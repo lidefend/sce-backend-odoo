@@ -639,6 +639,28 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertIn(widget, root["widgetList"])
         self.assertEqual(root["children"][-1]["fieldInfo"], field["fieldInfo"])
 
+    def test_compact_trims_a_root_native_relation_when_its_own_widget_is_omitted(self):
+        relation = {
+            "containerId": "field.partner_id", "type": "field", "widgetId": "field.partner_id",
+            "fieldInfo": {"relationContext": {"field": "partner_id"}},
+            "widgetList": [{"widgetId": "field.partner_id", "ownerContainerId": "field.partner_id"}],
+        }
+        contract = {
+            "layoutContract": {"containerTree": [
+                {"containerId": "intro", "widgetList": [{"widgetId": "intro", "ownerContainerId": "intro"}]},
+                relation,
+                {"containerId": "footer", "widgetList": []},
+            ]},
+            "statusContract": {"widgetStatus": [{"widgetId": "field.partner_id", "visible": True}]},
+        }
+        trimmed = client.trim_unified_page_contract_v2(
+            contract, client_type="harmony_h5", delivery_profile="mobile_compact",
+            max_containers=2, max_widgets=1,
+        )
+        self.assertEqual([row["containerId"] for row in trimmed["layoutContract"]["containerTree"]],
+                         ["intro", "footer"])
+        self.assertEqual(trimmed["statusContract"]["widgetStatus"], [])
+
     def test_complex_view_types_remain_explicit_in_v2_contract(self):
         for view_type in ("pivot", "graph", "calendar", "gantt", "hierarchy", "activity", "dashboard"):
             with self.subTest(view_type=view_type):

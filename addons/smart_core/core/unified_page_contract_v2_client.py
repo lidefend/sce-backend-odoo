@@ -201,12 +201,19 @@ def _trim_container(row: dict[str, Any], client_type: str, *, budget: dict[str, 
         widgets = eligible_widgets[:budget["widgets"]]
         budget["widgets"] -= len(widgets)
         delivered_ids = {_text(widget.get("ownerContainerId")) for widget in widgets}
+        node_id = _text(row.get("containerId"))
+        if (node_id and _dict(row.get("fieldInfo")).get("relationContext")
+                and any(_text(widget.get("ownerContainerId")) == node_id for widget in eligible_widgets)
+                and node_id not in delivered_ids):
+            # A root native field owns its own widget instead of using a parent.
+            budget["containers"] += _count_containers([row])
+            budget["widgets"] += _count_widgets(row["children"])
+            return {}
         omitted_ids = paired_relation_ids - delivered_ids
         for owner_id in omitted_ids:
-            if owner_id in children_by_id:
-                removed = children_by_id.pop(owner_id)
-                budget["containers"] += _count_containers([removed])
-                budget["widgets"] += _count_widgets([removed])
+            removed = children_by_id[owner_id]
+            budget["containers"] += _count_containers([removed])
+            budget["widgets"] += _count_widgets([removed])
         row["children"] = [
             child for child in row["children"] if _text(child.get("containerId")) not in omitted_ids
         ]

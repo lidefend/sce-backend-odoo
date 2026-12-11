@@ -1171,6 +1171,40 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(line_result['error']['code'], 422)
         self.assertEqual(line_result['error']['reason_code'], 'RELATION_DRAFT_CONTEXT_REQUIRED')
 
+        payment_view = self.env.ref('smart_construction_core.view_payment_request_form')
+        payment = self.env[payment_view.model]
+        result = UiContractV2Handler(self.env, su_env=self.env['ir.model'].sudo().env).handle({
+            'op': 'model', 'model': payment._name, 'view_id': payment_view.id,
+            'view_type': 'form', 'render_profile': 'create',
+            'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        self.assertTrue(result.ok, result.error)
+        nodes = list(result.data['layoutContract']['containerTree'])
+        while nodes:
+            relation = nodes.pop()
+            if relation.get('type') == 'field' and relation.get('name') == 'contract_id':
+                break
+            nodes.extend(relation.get('children') or [])
+        else:
+            self.fail('installed payment contract relation is absent from the generated contract')
+        relation_info = relation['fieldInfo']
+        source = relation_info['relationContext']
+        from odoo.addons.smart_core.core.native_relation_context import relation_fields
+        root = load_relation_view(payment, source['view_id'])
+        self.assertEqual(occurrence_context(root, 'contract_id', source['locator']), '{}')
+        native = next(occurrence for locator, occurrence in relation_fields(root) if locator == source['locator'])
+        self.assertEqual(native.get('domain'), "[('project_id', '=', project_id)]")
+        self.assertEqual(relation_info['relationDraftPolicy']['candidate_query']['dependency_status'],
+                         'requires_saved_parent')
+        denied = ApiDataHandler(self.env).run(payload={'params': {
+            'op': 'list', 'model': payment._fields['contract_id'].comodel_name, 'fields': ['id'],
+            'relation_context': source,
+        }})
+        self.assertEqual(denied['error']['code'], 422)
+        self.assertEqual(denied['error']['reason_code'], 'RELATION_DRAFT_CONTEXT_REQUIRED')
+
 
 
     def test_existing_identity_declarations_sync_from_xml_facts(self):

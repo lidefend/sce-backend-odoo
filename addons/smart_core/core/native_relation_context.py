@@ -127,19 +127,19 @@ def declare_parent_dependency(info, operation, status):
     }
 
 
-def candidate_dependency_status(raw, model, record_id, context, uid, fields):
+def candidate_dependency_status(parent, record_id, field_name, raw_context, raw_domain):
     if record_id:
         return "saved_parent"
-    if not raw:
-        return "independent"
-    namespace = context_namespace(model, 0, context, {}, uid, fields=fields)
-    expression = compile_native_context(raw, namespace)
-    if (expression.get("tree") or {}).get("kind") != "mapping":
+    if parent is None:
         return "unresolved"
-    missing = set(expression["dependencies"]) - namespace.keys()
-    if not missing <= fields:
+    from odoo.exceptions import AccessError
+    try:
+        _candidate_context(parent, 0, field_name, raw_context, raw_domain)
+    except NativeRelationDraftContextRequired:
+        return "requires_saved_parent"
+    except (AccessError, NativeRelationContextError):
         return "unresolved"
-    return "requires_saved_parent" if missing else "independent"
+    return "independent"
 
 
 def record_context(parent, record_id, raw, values=None):
@@ -206,7 +206,16 @@ def candidate_source(env, source, target_model, params, context, in_scope):
 
 def resolve_candidate_context(env, source, target_model, params, context, in_scope):
     parent, node = candidate_source(env, source, target_model, params, context, in_scope)
-    return record_context(parent, source["record_id"], node.get("context") or "{}")
+    return _candidate_context(parent, source["record_id"], source["field"], node.get("context"), node.get("domain"))
+
+
+def _candidate_context(parent, record_id, field_name, raw_context, raw_domain):
+    resolved = record_context(parent, record_id, raw_context or "{}")
+    if not record_id:
+        # Draft availability also depends on the native occurrence domain. The
+        # existing list request still supplies its candidate filtering domain.
+        resolve_candidate_domain(parent, field_name, raw_domain)
+    return resolved
 
 
 def resolve_candidate_domain(parent, field_name, raw):

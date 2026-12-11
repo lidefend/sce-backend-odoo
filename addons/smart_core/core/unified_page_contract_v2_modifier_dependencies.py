@@ -559,6 +559,7 @@ def hydrate_final_field_contexts(
     record_id: Any = None,
     record: Any = None,
     model_fields: dict[str, Any] | None = None,
+    relation_parent: Any = None,
 ) -> None:
     """Resolve native field context expressions into executable dictionaries.
 
@@ -597,6 +598,8 @@ def hydrate_final_field_contexts(
     uid = getattr(getattr(record, "env", None), "uid", None)
     known_model_fields = set(model_fields or {})
     namespace = context_namespace(model, actual_id, route_context, scope, uid, fields=known_model_fields)
+    if relation_parent is not None:
+        relation_parent = relation_parent.with_context({**relation_parent.env.context, **route_context})
 
     def load_fields(names):
         if not names <= known_model_fields:
@@ -662,7 +665,7 @@ def hydrate_final_field_contexts(
             info["relationContext"] = reference
             declare_parent_dependency(
                 info, "candidate_query",
-                candidate_dependency_status(raw, model, actual_id, route_context, uid, known_model_fields),
+                candidate_dependency_status(relation_parent, actual_id, name, raw, attributes.get("domain")),
             )
         if parsed is not None:
             info["contextRaw"] = raw
