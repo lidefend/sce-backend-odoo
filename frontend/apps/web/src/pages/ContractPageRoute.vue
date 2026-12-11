@@ -1,6 +1,6 @@
 <template>
   <section
-    v-if="loading && !bootstrap"
+    v-if="(loading && !bootstrap) || (routeContextNavigationPending && bootstrap?.renderKind === 'collection')"
     data-product-page-mode="contract"
     data-state="loading"
     aria-busy="true"
@@ -24,6 +24,7 @@ import { useRoute } from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import { resolveActivityRouteKey } from '../app/activityPageCacheIdentity';
 import { currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
+import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import ActionView from '../views/ActionView.vue';
 import ContractFormPage from './ContractFormPage.vue';
 import ProductFormLoadingSkeleton from '../components/product-record/ProductFormLoadingSkeleton.vue';
@@ -65,7 +66,7 @@ function queryText(key: string): string {
 }
 
 const pageIdentity = computed(() => {
-  if (!session.isReady || route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey
+  if (routeContextNavigationPending.value || !session.isReady || route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey
     || activityKey.value !== ownActivityKey) {
     return null;
   }
@@ -108,6 +109,7 @@ async function loadPageContract(
   const currentGeneration = ++generation;
   const requestEpoch = currentContextEpoch();
   const requestOwnsPage = () => currentGeneration === generation
+    && !routeContextNavigationPending.value
     && pageIdentity.value?.key === identity.key
     && isCurrentContextEpoch(requestEpoch);
   errorMessage.value = '';

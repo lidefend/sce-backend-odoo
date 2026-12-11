@@ -55,6 +55,47 @@ function equal(actual, expected, label) {
   }
 }
 
+function verifyCollectionContextNavigation() {
+  const { collectionRouteAfterContextChange, holdRouteForContextNavigation, routeContextNavigationPending } =
+    loadTs('./routeContextNavigation');
+  const collection = {
+    name: 'page', path: '/p/list', hash: '#records',
+    query: {
+      search: 'active', list_limit: '50', list_offset: '150', group_by: 'state', group_page: 'state%3Aopen:6',
+      group_offset: '2', group_collapsed: 'old', group_fp: 'old', group_wid: 'old', group_wdg: 'old', group_wik: 'old',
+    },
+  };
+  equal(collectionRouteAfterContextChange(collection), {
+    path: '/p/list', query: { search: 'active', list_limit: '50', group_by: 'state' }, hash: '#records', force: true,
+  }, 'context change resets record-relative pagination while preserving query scope and fragment');
+  equal(collectionRouteAfterContextChange({ ...collection, query: { record_id: '41' } }), undefined,
+    'context pagination reset does not replace a record route');
+  equal(collectionRouteAfterContextChange({ ...collection, query: { render_profile: 'create' } }), undefined,
+    'context pagination reset does not replace a create draft route');
+  const first = holdRouteForContextNavigation();
+  const second = holdRouteForContextNavigation();
+  first();
+  equal(routeContextNavigationPending.value, true, 'superseded context work cannot release a newer route barrier');
+  second();
+  equal(routeContextNavigationPending.value, false, 'the current context transaction releases the route barrier');
+
+  const { nextRouteAuthorityRecordContext } = loadTs('routeAuthority');
+  const current = {
+    selected: { id: 501 }, company_id: 1, operation_strategy: 'build',
+    request_context: { project_id: 501 }, clear_request_context: { company_id: 1 },
+    options: [{ id: 502, company_id: 1, operation_strategy: 'build', request_context: { project_id: 502 } }],
+  };
+  const target = { selected: { id: 502 }, company_id: 1, operation_strategy: 'build' };
+  equal(nextRouteAuthorityRecordContext(current, target)?.request_context, { project_id: 502 },
+    'older activity uses the request context of the matching declared option');
+  equal(nextRouteAuthorityRecordContext(current, { ...target, request_context: { project_id: 502, scope: 'approved' } })?.request_context,
+    { project_id: 502, scope: 'approved' }, 'current activity uses its saved request context');
+  equal(nextRouteAuthorityRecordContext(current, { ...target, selected: { id: 503 } }), undefined,
+    'a missing activity context never inherits the previous record request');
+  equal(nextRouteAuthorityRecordContext(current, { ...target, selected: null })?.request_context, { company_id: 1 },
+    'an unselected activity uses the declared clear request context');
+}
+
 async function verifyNavigationPublication() {
   const { createMemoryHistory, createRouter, isNavigationFailure, NavigationFailureType } =
     require(path.join(ROOT, 'frontend/apps/web/node_modules/vue-router'));
@@ -119,7 +160,7 @@ function verifyActivityTargetScope() {
   const { routeAuthorityEntries } = loadTs('routeAuthority');
   const routerFile = path.join(APP_DIR, '../router/index.ts');
   const source = ts.createSourceFile(routerFile, fs.readFileSync(routerFile, 'utf8'), ts.ScriptTarget.ESNext, true);
-  const names = new Set(['resolvePageRouteActionMeta', 'registerRouteActivity']);
+  const names = new Set(['resolvePageRouteActionMeta', 'registerRouteActivity', 'resolveActivityRoute', 'buildActivityQuery']);
   const declarations = source.statements.filter((statement) =>
     ts.isFunctionDeclaration(statement) && names.has(statement.name?.text),
   );
@@ -151,12 +192,12 @@ function verifyActivityTargetScope() {
       routeQueryText: (value) => String(value ?? ''),
       positiveInteger: (value) => Number(value) || 0,
       resolveActivityRouteKey: ({ params }) => `scene:${params.sceneKey}`,
-      resolveActivityRoute: (route) => route.fullPath,
+      URLSearchParams,
       resolveActivityTitle: (route) => route.params.sceneKey,
     },
   );
   for (const sceneKey of ['declared', 'unbound', 'denied']) {
-    const route = { name: 'page', path: `/p/${sceneKey}`, fullPath: `/p/${sceneKey}`, params: { sceneKey }, query: {}, meta: {} };
+    const route = { name: 'page', path: `/p/${sceneKey}`, fullPath: `/p/${sceneKey}#records`, hash: '#records', params: { sceneKey }, query: {}, meta: {} };
     registerRouteActivity(route, { actionMeta: resolvePageRouteActionMeta(route, session), settling: false });
   }
   equal(registered.map((page) => [page.scene_key, page.action_id, page.menu_id, page.model]), [
@@ -164,6 +205,7 @@ function verifyActivityTargetScope() {
     ['unbound', null, null, null],
     ['denied', null, null, null],
   ], 'activity targets come only from the current Scene projection');
+  equal(registered[0].route, '/p/declared#records', 'activity registration persists the route fragment');
 }
 
 async function verifyActivityTransition() {
@@ -193,9 +235,10 @@ async function verifyActivityTransition() {
     activityPages: [existing, next],
     currentActivityRecordContextSnapshot: () => context,
     applyActivityRecordContext: async (value) => {
-      if (context === value) return;
+      if (context === value) return true;
       context = value;
       contextEpoch += 1;
+      return true;
     },
     markActivityPageActive: (key) => { activeActivityPageKey.value = key; },
     nextActivityPageAfterClose: () => next,
@@ -212,6 +255,7 @@ ${js}
       activeActivityPageKey,
       currentContextEpoch: () => contextEpoch,
       isCurrentContextEpoch: (epoch) => epoch === contextEpoch,
+      holdRouteForContextNavigation: loadTs('routeContextNavigation').holdRouteForContextNavigation,
       mergeActivityRuntimeRouteQuery: loadTs('activityRuntimeQuery').mergeActivityRuntimeRouteQuery,
     },
   );
@@ -432,6 +476,7 @@ async function main() {
   verifyActivityTargetScope();
   await verifyActivityTransition();
   await verifyContractActivityOwner();
+  verifyCollectionContextNavigation();
 
   console.log(`[frontend_page_identity_lifecycle_smoke] PASS assertions=${assertionCount}`);
 }

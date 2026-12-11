@@ -2248,7 +2248,7 @@
     },
     {
       "category": "shell",
-      "digest": "1fd2676db3d8b2a8972b0c2e5c993c1c3dbe80a0808aa8e62ca3305d95ce1fba",
+      "digest": "1e273df3b6263cf050d1048af91534984ba91c351fe2e326c6dc8ad4c1708b8d",
       "nativeStyleSelectors": [],
       "path": "layouts/AppShell.vue",
       "referenceNativeStyleSelectors": [],
@@ -2354,7 +2354,7 @@
     },
     {
       "category": "other",
-      "digest": "0502256ea786f0e388a2f5b763008bf751c43a79c4f09b30c60ac13541f5a3c2",
+      "digest": "e629dac1b172b350627fa3dccbe34bcc7251c2dc0c977f754ab67c4bae9595e3",
       "nativeStyleSelectors": [],
       "path": "pages/ContractPageRoute.vue",
       "referenceNativeStyleSelectors": [],
@@ -2813,7 +2813,7 @@
     },
     {
       "category": "collection",
-      "digest": "bdc7a84a08ed70c18285f640a1b5238f8f3e62969b2cb4d6d2c557957ddbfeef",
+      "digest": "47ba4c6631ddd49cac3d4566ee06a2a377cd86eab116efa2768f9c1a029703d0",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3371,7 +3371,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "46331b142c5aacc55b16d5e537f8e8e5329a2a43849fa877d843e0453f1c5c91",
+  "currentInputDigest": "c11fadda6225f4d05bf82e035a2bbbeae3279fc4bef29991025a872348ce206f",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

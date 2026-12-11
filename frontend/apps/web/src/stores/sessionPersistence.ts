@@ -45,6 +45,8 @@ export interface DurableActivityRecordContext {
   company_name: string;
   operation_strategy: string;
   operation_strategy_label: string;
+  request_context?: JsonRecord;
+  clear_request_context?: JsonRecord;
   selected: {
     id: number;
     name: string;
@@ -208,6 +210,8 @@ function durableActivityRecordContext(raw: unknown): DurableActivityRecordContex
     company_name: asText(row.company_name),
     operation_strategy: asText(row.operation_strategy),
     operation_strategy_label: asText(row.operation_strategy_label),
+    ...(row.request_context === undefined ? {} : { request_context: jsonRecord(row.request_context) }),
+    ...(row.clear_request_context === undefined ? {} : { clear_request_context: jsonRecord(row.clear_request_context) }),
     selected: selected ? {
       id: selected.id,
       name: selected.name,

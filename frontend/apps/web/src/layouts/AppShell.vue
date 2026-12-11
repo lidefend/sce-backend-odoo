@@ -427,6 +427,7 @@ import { buildRuntimeNavigationRegistry } from '../app/navigationRegistry';
 import { mergeActivityRuntimeRouteQuery } from '../app/activityRuntimeQuery';
 import { clearPageIdentity, usePageIdentityRuntime } from '../app/pageIdentityRuntime';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
+import { collectionRouteAfterContextChange, holdRouteForContextNavigation } from '../app/routeContextNavigation';
 import {
   applyTheme,
   nextTheme,
@@ -931,9 +932,31 @@ async function selectRecordContext(option: RecordContextOption) {
   const previousRecordContextId = Number(selectedRecordContext.value?.id || 0) || 0;
   const nextRecordContextId = Number(option?.id || 0) || 0;
   if (previousRecordContextId === nextRecordContextId) return;
-  await session.selectRecordContext(option);
+  if (!await applyContextAndResetCollectionRoute(() => session.selectRecordContext(option))) return;
   emitRecordContextChanged(previousRecordContextId);
   workspacePanelMode.value = 'navigation';
+}
+
+async function applyContextAndResetCollectionRoute(apply: () => Promise<boolean | void>): Promise<boolean> {
+  const sourceRoute = router.currentRoute.value;
+  const resetRoute = collectionRouteAfterContextChange(sourceRoute);
+  const release = resetRoute ? holdRouteForContextNavigation() : undefined;
+  try {
+    const change = apply();
+    const epoch = currentContextEpoch();
+    const applied = await change;
+    if (applied === false || !isCurrentContextEpoch(epoch) || !session.isReady) return false;
+    if (resetRoute && router.currentRoute.value === sourceRoute) {
+      const resetsQuery = router.resolve(resetRoute).fullPath !== sourceRoute.fullPath;
+      const failedReset = await router.replace(resetRoute).then(Boolean, () => true);
+      if (failedReset && resetsQuery && isCurrentContextEpoch(epoch) && router.currentRoute.value === sourceRoute) {
+        await router.replace({ ...resetRoute, query: sourceRoute.query }).catch(() => undefined);
+      }
+    }
+    return isCurrentContextEpoch(epoch);
+  } finally {
+    release?.();
+  }
 }
 
 function scopeSensitiveRoute(): boolean {
@@ -956,10 +979,10 @@ async function selectCompanyScope(companyIdValue: number) {
   }
   const previousRecordContextId = Number(selectedRecordContext.value?.id || 0) || 0;
   const previousRoute = await leaveScopeSensitiveRoute();
-  const applied = await session.selectBusinessScope({
+  const applied = await applyContextAndResetCollectionRoute(() => session.selectBusinessScope({
     company_id: companyId,
     operation_strategy: selectedOperationStrategy.value,
-  });
+  }));
   if (applied === false) {
     if (previousRoute) await router.replace(previousRoute);
     return;
@@ -975,10 +998,10 @@ async function changeOperationScope(operationStrategy: string) {
   if (normalized === selectedOperationStrategy.value) return;
   const previousRecordContextId = Number(selectedRecordContext.value?.id || 0) || 0;
   const previousRoute = await leaveScopeSensitiveRoute();
-  const applied = await session.selectBusinessScope({
+  const applied = await applyContextAndResetCollectionRoute(() => session.selectBusinessScope({
     company_id: selectedCompanyId.value || null,
     operation_strategy: normalized,
-  });
+  }));
   if (applied === false) {
     if (previousRoute) await router.replace(previousRoute);
     return;
@@ -991,7 +1014,7 @@ async function changeOperationScope(operationStrategy: string) {
 async function clearRecordContextSelection() {
   const previousRecordContextId = Number(selectedRecordContext.value?.id || 0) || 0;
   if (!previousRecordContextId) return;
-  await session.selectRecordContext(null);
+  if (!await applyContextAndResetCollectionRoute(() => session.selectRecordContext(null))) return;
   emitRecordContextChanged(previousRecordContextId);
   workspacePanelMode.value = 'navigation';
 }
@@ -1557,19 +1580,24 @@ async function navigateToActivityPage(page: ActivityPage): Promise<boolean> {
     && Boolean(session.activityPages.find((item) => item.key === activeActivityPageKey.value)?.dirty);
   const scopeSwitch = session.applyActivityRecordContext(page.record_context);
   const destinationEpoch = currentContextEpoch();
+  const release = destinationEpoch !== sourceEpoch ? holdRouteForContextNavigation() : undefined;
   let arrived = false;
   try {
-    await scopeSwitch;
-    if (router.currentRoute.value !== sourceRoute || !isCurrentContextEpoch(destinationEpoch)) return false;
+    const applied = await scopeSwitch;
+    if (!applied || router.currentRoute.value !== sourceRoute || !isCurrentContextEpoch(destinationEpoch)) return false;
     arrived = await pushActivityRoute(mergeActivityRuntimeRouteQuery(page.route, page.runtime_query), switchingFromDirtyPage);
     if (arrived && session.activityPages.some((item) => item.key === page.key)) {
       session.markActivityPageActive(page.key);
     }
     return arrived;
   } finally {
-    if (!arrived && destinationEpoch !== sourceEpoch && isCurrentContextEpoch(destinationEpoch)
-      && router.currentRoute.value === sourceRoute) {
-      await session.applyActivityRecordContext(sourceContext);
+    try {
+      if (!arrived && destinationEpoch !== sourceEpoch && isCurrentContextEpoch(destinationEpoch)
+        && router.currentRoute.value === sourceRoute) {
+        await session.applyActivityRecordContext(sourceContext);
+      }
+    } finally {
+      release?.();
     }
   }
 }

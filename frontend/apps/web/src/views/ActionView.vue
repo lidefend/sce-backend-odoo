@@ -633,7 +633,8 @@ import { getUserViewPreference, setUserViewPreference, type ListColumnPreference
 import { readStoredListPreference, projectStoredListPreference } from '../app/runtime/listPreferenceProjection';
 import { resolveListColumnPreferenceScope } from '../app/runtime/listPreferenceScope';
 import { createScopedPreferenceRuntime, enqueuePreferenceWrite } from '../app/runtime/scopedPreferenceRuntime';
-import { currentContextEpoch } from '../app/contextEpoch';
+import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
+import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import { executeButton } from '../api/executeButton';
 import { trackUsageEvent } from '../api/usage';
 import { resolveAction, resolveActionFromContract } from '../app/resolvers/actionResolver';
@@ -959,8 +960,25 @@ const pageSectionEnabled = pageContract.sectionEnabled;
 const pageSectionStyle = pageContract.sectionStyle;
 const pageSectionTagIs = pageContract.sectionTagIs;
 let latestLoadGeneration = 0;
+let latestLoadContextEpoch = currentContextEpoch();
 let loadPageInvoker: (loadGeneration: number) => Promise<void> = async () => {};
-function requestLoadPage(): Promise<void> { latestLoadGeneration += 1; return loadPageInvoker(latestLoadGeneration); }
+function requestLoadPage(): Promise<void> {
+  if (routeContextNavigationPending.value) return Promise.resolve();
+  latestLoadContextEpoch = currentContextEpoch();
+  latestLoadGeneration += 1;
+  return loadPageInvoker(latestLoadGeneration);
+}
+function isListLoadCurrent(loadGeneration: number): boolean {
+  return isActionViewLoadLeaseCurrent({
+    loadGeneration,
+    latestLoadGeneration,
+    loadContextEpoch: latestLoadContextEpoch,
+    currentContextEpoch: currentContextEpoch(),
+    isComponentActive: isComponentActive.value && !routeContextNavigationPending.value,
+    instanceActivityRouteKey: instanceActivityRouteKey.value,
+    currentActivityRouteKey: currentActionActivityRouteKey(),
+  });
+}
 function currentActionActivityRouteKey(): string {
   return buildActionActivityRouteKey({
     actionId: pageContractBootstrap?.value?.actionId,
@@ -2094,7 +2112,7 @@ const {
   mergeContext,
   syncRouteListState,
   syncRoutePatch,
-  isPageActive: () => isComponentActive.value,
+  isPageActive: () => isComponentActive.value && !routeContextNavigationPending.value && isCurrentContextEpoch(latestLoadContextEpoch),
   loadGeneration: () => latestLoadGeneration,
   listRecordsRaw: listActionViewRecordsRaw,
 });
@@ -2559,13 +2577,7 @@ const {
   buildLoadMainPhaseInput,
 } = useActionViewLoadMainPhaseInputRuntime({
   staticInput: () => ({
-    isLoadCurrent: (loadGeneration: number) => isActionViewLoadLeaseCurrent({
-      loadGeneration,
-      latestLoadGeneration,
-      isComponentActive: isComponentActive.value,
-      instanceActivityRouteKey: instanceActivityRouteKey.value,
-      currentActivityRouteKey: currentActionActivityRouteKey(),
-    }),
+    isLoadCurrent: isListLoadCurrent,
     actionId: actionId.value,
     actionMeta: actionMeta.value as Record<string, unknown> | null,
     routeQueryMap: routeQueryMap.value,
@@ -2654,13 +2666,7 @@ const {
   buildLoadSuccessDynamicInput,
 } = useActionViewLoadSuccessDynamicInputRuntime({
   staticInput: () => ({
-    isLoadCurrent: (loadGeneration: number) => isActionViewLoadLeaseCurrent({
-      loadGeneration,
-      latestLoadGeneration,
-      isComponentActive: isComponentActive.value,
-      instanceActivityRouteKey: instanceActivityRouteKey.value,
-      currentActivityRouteKey: currentActionActivityRouteKey(),
-    }),
+    isLoadCurrent: isListLoadCurrent,
     routeQueryMap: routeQueryMap.value,
     routeGroupValueRaw: routeQueryMap.value.group_value,
     activeGroupByField: activeGroupByField.value,
@@ -3132,7 +3138,7 @@ onMounted(async () => {
   settleCurrentActionActivityPage(requestedRouteFullPath);
   retainedRouteFullPath.value = requestedRouteFullPath;
   restoreCollectionScroll();
-  if (typeof window !== 'undefined') {
+  if (!pageContractBootstrap && typeof window !== 'undefined') {
     window.addEventListener(RECORD_CONTEXT_CHANGED_EVENT, handleRecordContextChanged);
   }
 });
@@ -3163,7 +3169,7 @@ onDeactivated(() => {
 });
 
 onBeforeUnmount(() => {
-  if (typeof window !== 'undefined') {
+  if (!pageContractBootstrap && typeof window !== 'undefined') {
     window.removeEventListener(RECORD_CONTEXT_CHANGED_EVENT, handleRecordContextChanged);
   }
   if (listColumnSaveStatusTimer) {
@@ -3226,19 +3232,8 @@ watch(
   },
 );
 
-watch(
-  () => Number(session.recordContext?.selected?.id || 0),
-  () => {
-    if (!isComponentActive.value) return;
-    refreshForRecordContextChange();
-  },
-);
-
 function handleRecordContextChanged(): void {
   if (!isComponentActive.value) return;
-  refreshForRecordContextChange();
-}
-function refreshForRecordContextChange(): void {
   renderErrorMessage.value = '';
   listOffset.value = 0;
   clearSelection();

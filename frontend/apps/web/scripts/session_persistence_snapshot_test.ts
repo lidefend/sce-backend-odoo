@@ -69,6 +69,7 @@ const baseSource = {
       company_name: 'Durable Company',
       selected: { id: 2, display_name: 'Project 2', company_id: 3 },
       request_context: { project_id: 2 },
+      clear_request_context: { company_id: 3 },
     },
     runtime_query: { search: 'active', order: 'name asc', field_filter: '{"value":"keep"}',
       list_offset: 40, group_by: ['state'], unsafe: 'drop', group_page: 1 },
@@ -149,6 +150,8 @@ assert.deepEqual(page.record_context, {
   company_name: 'Durable Company',
   operation_strategy: '',
   operation_strategy_label: '',
+  request_context: { project_id: 2 },
+  clear_request_context: { company_id: 3 },
   selected: {
     id: 2,
     name: '',

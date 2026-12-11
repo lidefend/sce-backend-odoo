@@ -99,7 +99,7 @@ function resolveActivityRoute(to: RouteLocationNormalized): string {
       'project_id',
       'scene_intent',
     ]);
-    return `${to.path}${query}`;
+    return `${to.path}${query}${to.hash || ''}`;
   }
   if (to.name === 'my-work') return '/my-work';
   return String(to.path || to.fullPath || '').trim();

@@ -936,6 +936,8 @@ export const useSessionStore = defineStore('session', {
         company_name: asText(current.company_name || current.selected?.company_name),
         operation_strategy: asText(current.operation_strategy || current.selected?.operation_strategy),
         operation_strategy_label: asText(current.operation_strategy_label || current.selected?.operation_strategy_label),
+        request_context: current.request_context,
+        clear_request_context: current.clear_request_context,
       };
     },
     registerActivityPage(rawPage: Omit<ActivityPage, 'created_at' | 'last_active_at'> & Partial<Pick<ActivityPage, 'created_at' | 'last_active_at'>> & { supersedes_entry_action?: boolean }) {
@@ -1100,14 +1102,19 @@ export const useSessionStore = defineStore('session', {
       }
     },
     async applyActivityRecordContext(snapshot: ActivityRecordContextSnapshot | null | undefined) {
-      if (!snapshot || !this.recordContext) return;
+      if (!snapshot) return true;
+      if (!this.recordContext) return false;
       const nextContext = nextRouteAuthorityRecordContext(this.recordContext, snapshot);
-      if (!nextContext) return;
+      if (nextContext === null) return true;
+      if (!nextContext) return false;
       const requestEpoch = beginContextTransition();
       this.routeAuthority = null;
       this.recordContext = nextContext;
       this.persistDurableNow();
       await this.loadAppInit({ force: true, contextEpoch: requestEpoch });
+      return isCurrentContextEpoch(requestEpoch) && Boolean(
+        this.recordContext && nextRouteAuthorityRecordContext(this.recordContext, snapshot) === null,
+      );
     },
     recordIntentTrace(params: { traceId?: string; intent: string; latencyMs?: number | null; writeMode?: string }) {
       if (params.traceId) {
