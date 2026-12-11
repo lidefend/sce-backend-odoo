@@ -4,6 +4,7 @@ import { asDict } from './primaryRecordSource';
 import { readMany2oneIdentity } from './relationCandidates';
 import { writeNativeSelection, type NativeSelectionPolicy } from './fieldSelection';
 import { isNumericFieldType, numericWriteValue, type NumericFieldPolicy } from './numericField';
+import { isTemporalFieldType, temporalWriteValue, type TemporalPolicy } from './temporalField';
 import { equalRecordValue, type RelationWriteCommands } from './relationPersistence';
 
 type Dict = Record<string, unknown>;
@@ -70,6 +71,7 @@ export function buildMobilePersistence(
   memberFields: ReadonlySet<string> = new Set(),
   selectionFields: ReadonlyMap<string, NativeSelectionPolicy> = new Map(),
   numericFields: ReadonlyMap<string, NumericFieldPolicy> = new Map(),
+  temporalFields: ReadonlyMap<string, TemporalPolicy> = new Map(),
 ) {
   if (operation !== baseline.operation || model !== baseline.model || id !== baseline.id) {
     throw new Error('保存动作与当前记录不一致，请重新加载。');
@@ -88,6 +90,11 @@ export function buildMobilePersistence(
     if (isNumericFieldType(type)) {
       const numeric = numericWriteValue(value, baseline.row[name], numericFields.get(name) ?? { type, label: name }, operation);
       if (numeric !== undefined) vals[name] = numeric;
+      continue;
+    }
+    if (isTemporalFieldType(type)) {
+      const temporal = temporalWriteValue(temporalFields.get(name), value, baseline.row[name], operation);
+      if (temporal !== undefined) vals[name] = temporal;
       continue;
     }
     if (value === undefined) continue;

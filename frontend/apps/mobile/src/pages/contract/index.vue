@@ -160,32 +160,27 @@
           >
             {{ remoteSelectionLoadingKey === fieldOptionKey(field) ? '加载中...' : '加载选项' }}
           </button>
-          <picker
-            v-else-if="isDateField(field)"
-            mode="date"
-            :value="datePickerValue(records[0][field.fieldCode])"
-            :disabled="field.disabled"
-            @change="handleDateChange(field, $event)"
-          >
-            <view class="field-row__picker">{{ datePickerValue(records[0][field.fieldCode]) || '请选择' }}</view>
-          </picker>
-          <view v-else-if="isDateTimeField(field)" class="field-row__datetime">
-            <picker
-              mode="date"
-              :value="datePickerValue(records[0][field.fieldCode])"
-              :disabled="field.disabled"
-              @change="handleDateTimeDateChange(field, $event)"
-            >
-              <view class="field-row__picker field-row__picker--datetime">{{ datePickerValue(records[0][field.fieldCode]) || '日期' }}</view>
-            </picker>
-            <picker
-              mode="time"
-              :value="timePickerValue(records[0][field.fieldCode])"
-              :disabled="field.disabled"
-              @change="handleDateTimeTimeChange(field, $event)"
-            >
-              <view class="field-row__picker field-row__picker--time">{{ timePickerValue(records[0][field.fieldCode]) || '时间' }}</view>
-            </picker>
+          <view v-else-if="canEditTemporalField(field)" :key="temporalControlKey(field)" class="field-row__editor">
+            <view class="field-row__datetime">
+              <picker mode="date" :value="temporalPickerParts(field).date" @change="handleTemporalDate(field, $event)">
+                <view class="field-row__picker field-row__picker--datetime">{{ temporalPickerParts(field).date || '日期' }}</view>
+              </picker>
+              <picker v-if="field.fieldType === 'datetime'" mode="time" :value="temporalPickerParts(field).time.slice(0, 5)"
+                @change="handleTemporalTime(field, $event)">
+                <view class="field-row__picker field-row__picker--datetime">{{ temporalPickerParts(field).time || '时间' }}</view>
+              </picker>
+              <button v-if="temporalDrafts.has(field.fieldCode)" class="field-row__load" @click="cancelTemporalDraft(field)">撤销</button>
+              <button v-else-if="!field.required && !temporalEmpty(records[0][field.fieldCode])" class="field-row__load"
+                @click="clearTemporalField(field)">清空</button>
+            </view>
+            <text v-if="temporalDrafts.get(field.fieldCode)?.error" class="relation-block__error">{{ temporalDrafts.get(field.fieldCode)?.error }}</text>
+          </view>
+          <view v-else-if="isTemporalFieldType(field.fieldType)" class="field-row__value">
+            {{ formatFieldValue(field, records[0][field.fieldCode]) }}
+            <text v-if="temporalFieldIssue(field)" class="relation-block__error">{{ temporalFieldIssue(field) }}</text>
+            <button v-if="needsSessionTimeZone(field)" class="field-row__load" :disabled="loadingSessionTimeZone"
+              @click="retrySessionTimeZone">{{ loadingSessionTimeZone ? '读取时区中…' : '读取账号时区' }}</button>
+            <button v-if="temporalDrafts.has(field.fieldCode)" class="field-row__load" @click="cancelTemporalDraft(field)">撤销</button>
           </view>
           <view v-else-if="isEditableField(field)" class="field-row__editor">
             <input
@@ -352,6 +347,10 @@ import {
 } from './relationPersistence';
 import { stageNativeRelation } from './relationNativeCommands';
 import {
+  combinePickedTime, datetimeParts, isTemporalFieldType, localDatetimeWire, readCalendarDate, readUserTimeZone,
+  sameTemporalValue, temporalAuthority, temporalEmpty, temporalOnchangeValue, temporalWireValue, type TemporalParts, type TemporalPolicy,
+} from './temporalField';
+import {
   isNumericFieldType, matchesNumericBaseline, normalizeNumericValue, numericInputText, numericOnchangeValue, type NumericFieldPolicy,
 } from './numericField';
 import {
@@ -391,6 +390,7 @@ interface ContractWidget {
   nativeWidget: string;
   nativeSelection: SelectionOption[] | null;
   numericDigits: unknown;
+  temporal: unknown;
   currencyField: string;
   descriptorDomain: unknown;
   domainExpression: unknown;
@@ -532,6 +532,12 @@ const relationPicker = shallowRef<RelationPickerState | null>(null);
 const selectionEditor = shallowRef<SelectionEditorState | null>(null);
 const editedNativeSelections = new Set<string>();
 const editedNumericFields = new Set<string>();
+const editedTemporalFields = new Set<string>();
+const temporalDrafts = shallowRef(new Map<string, TemporalParts & { error: string }>());
+const sessionTimeZone = ref('');
+const loadingSessionTimeZone = ref(false);
+let attemptedTimeZoneCredential = '';
+let timeZoneRequest: { endpoint: string; token: string } | null = null;
 const selectionRequestOwner = createRelationRequestOwner();
 const selectionEditorCurrent = computed(() => Boolean(selectionEditor.value && currentSelectionOptions(selectionEditor.value)));
 const openingRelationPicker = ref(false);
@@ -611,6 +617,10 @@ const editableRelationPickerFields = computed(() => {
 });
 const nativeSelectionPolicies = computed(collectNativeSelectionPolicies);
 const nativeNumericPolicies = computed(collectNativeNumericPolicies);
+const nativeTemporalPolicies = computed(() => new Map(widgets.value.flatMap(field => {
+  const policy = canEditTemporalField(field) && temporalPolicy(field);
+  return policy ? [[field.fieldCode, policy] as const] : [];
+})));
 const recordCountLabel = computed(() => {
   if (recordTotal.value !== null) return `${recordTotal.value} 条`;
   return `${records.value.length} 条`;
@@ -780,6 +790,7 @@ async function loadContract(loadRelationPages = true) {
   closeSelectionEditor();
   editedNativeSelections.clear();
   editedNumericFields.clear();
+  clearTemporalEdits();
   selectionRequestOwner.invalidate();
   openingRelationPicker.value = false;
   activeFieldFlush = null;
@@ -789,6 +800,7 @@ async function loadContract(loadRelationPages = true) {
   const baseUrl = normalizeBaseUrl(readStorage('sc_mobile_base_url'));
   const dbName = readStorage('sc_mobile_db');
   const token = readStorage('sc_mobile_token');
+  sessionTimeZone.value = readUserTimeZone(readStorage('sc_mobile_user_timezone'));
   if (!baseUrl || !dbName || !token) {
     uni.reLaunch({ url: '/pages/login/index' });
     return;
@@ -829,6 +841,9 @@ async function loadContract(loadRelationPages = true) {
       return;
     }
     contract.value = nextContract;
+    if (!sessionTimeZone.value && widgets.value.some(field => temporalAuthority(field.fieldType, field.temporal) === 'user')) {
+      void loadSessionTimeZone(endpoint, token);
+    }
     originalRelationRows.value = asDict(asDict(nextContract.dataContract).relationRows);
     await loadRecords(endpoint, token, nextContract, false);
     if (loadRelationPages && generation === contractGeneration) await loadInitialRelationRows();
@@ -841,6 +856,39 @@ async function loadContract(loadRelationPages = true) {
   } finally {
     if (generation === contractGeneration) loading.value = false;
   }
+}
+
+async function loadSessionTimeZone(endpoint: string, token: string, retry = false) {
+  if (timeZoneRequest?.endpoint === endpoint && timeZoneRequest.token === token) return;
+  if (!retry && attemptedTimeZoneCredential === token) return;
+  const request = { endpoint, token };
+  timeZoneRequest = request;
+  attemptedTimeZoneCredential = token;
+  loadingSessionTimeZone.value = true;
+  try {
+    const response = await requestIntent(endpoint, token, {
+      intent: 'system.init', params: { with: [], with_preload: false, client_type: CLIENT_TYPE, delivery_profile: 'mobile_compact' },
+    });
+    const runtime = resolveRuntimeEndpoint();
+    if (timeZoneRequest !== request || runtime?.endpoint !== endpoint || runtime.token !== token) return;
+    const timezone = readUserTimeZone(asDict(asDict(response.data).user).tz);
+    if (timezone) {
+      uni.setStorageSync('sc_mobile_user_timezone', timezone);
+      sessionTimeZone.value = timezone;
+    }
+  } catch {
+    // The form can still use calendar dates and keep its current values.
+  } finally {
+    if (timeZoneRequest === request) {
+      timeZoneRequest = null;
+      loadingSessionTimeZone.value = false;
+    }
+  }
+}
+
+function retrySessionTimeZone() {
+  const runtime = resolveRuntimeEndpoint();
+  if (runtime) void loadSessionTimeZone(runtime.endpoint, runtime.token, true);
 }
 
 async function loadRecords(endpoint: string, token: string, nextContract: Dict, append: boolean) {
@@ -901,6 +949,7 @@ async function loadRecords(endpoint: string, token: string, nextContract: Dict, 
       }
       editedNativeSelections.clear();
       editedNumericFields.clear();
+      clearTemporalEdits();
       persistenceBaseline.value = { ...baseline, endpoint, credential: token };
       if (plan.op === 'read') persistenceRecovery.value = '';
       result.rows = [baseline.row];
@@ -1154,6 +1203,7 @@ function collectWidgets(layout: Dict, status: Dict): ContractWidget[] {
           nativeWidget: asText(config.nativeWidget || descriptor.widgetType),
           nativeSelection: nativeSelectionOptions(descriptor.selection),
           numericDigits: descriptor.digits,
+          temporal: descriptor.temporal,
           currencyField: asText(descriptor.currencyField),
           descriptorDomain: descriptor.domain,
           domainExpression: descriptor.domainExpression,
@@ -1237,7 +1287,7 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
   const containerPatchRows = asList(statusPatch.containerStatus).map((item) => asDict(item));
   const selectorPatchRows = asList(statusPatch.selectorStatus).map((item) => asDict(item));
   const widgetPatchRows = asList(statusPatch.widgetStatus).map((item) => asDict(item));
-  const fieldStatusRows = widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection' || isNumericFieldType(field.fieldType)).flatMap(field => {
+  const fieldStatusRows = widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection' || isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType)).flatMap(field => {
     if (field.widgetId === `field.${field.fieldCode}`) return [];
     const patch = widgetPatchRows.find(row => row.widgetId === `field.${field.fieldCode}`);
     return patch ? [{ ...patch, widgetId: field.widgetId }] : [];
@@ -1856,11 +1906,11 @@ function canUseRelationPicker(field: ContractWidget) {
 
 function normalizeFormDefaults(row: Dict, fields: readonly string[], readableFields: readonly string[]) {
   const result = { ...row };
-  for (const field of widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection' || isNumericFieldType(field.fieldType))) {
+  for (const field of widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection' || isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType))) {
     const name = field.fieldCode;
     if (!fields.includes(name)) continue;
     if (!Object.prototype.hasOwnProperty.call(row, name)) {
-      if (readableFields.includes(name)) result[name] = isNumericFieldType(field.fieldType) ? null : isMemberWidget(field) ? [] : false;
+      if (readableFields.includes(name)) result[name] = isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType) ? null : isMemberWidget(field) ? [] : false;
       continue;
     }
     if (!isMemberWidget(field)) continue;
@@ -2093,7 +2143,7 @@ function isEditableField(field: ContractWidget): boolean {
   if (isListSurface.value || isPageReadonly.value || field.readonly || field.disabled || !field.fieldCode) return false;
   const type = field.widgetType.toLowerCase();
   const component = field.componentKey.toLowerCase();
-  return ['input', 'date', 'datetime'].includes(type) || component.includes('input') || component.includes('textarea');
+  return type === 'input' || component.includes('input') || component.includes('textarea');
 }
 
 function isBooleanField(field: ContractWidget): boolean {
@@ -2126,16 +2176,113 @@ function isRemoteSelectionField(field: ContractWidget): boolean {
     && !selectionOptions(field).length && Boolean(resolveFieldOptionDataSource(field));
 }
 
-function isDateField(field: ContractWidget): boolean {
-  if (isListSurface.value || isPageReadonly.value || field.readonly || field.disabled || !field.fieldCode) return false;
-  const type = `${field.widgetType} ${field.componentKey} ${field.valueType}`.toLowerCase();
-  return type.includes('date') && !type.includes('datetime');
+function temporalPolicy(field: ContractWidget): TemporalPolicy | null {
+  if (!isTemporalFieldType(field.fieldType)) return null;
+  const authority = temporalAuthority(field.fieldType, field.temporal);
+  if (authority === 'not_applicable') return { type: 'date', label: field.label, required: field.required };
+  if (authority === 'user' && sessionTimeZone.value) {
+    return { type: 'datetime', label: field.label, required: field.required, timezone: sessionTimeZone.value };
+  }
+  return null;
 }
 
-function isDateTimeField(field: ContractWidget): boolean {
-  if (isListSurface.value || isPageReadonly.value || field.readonly || field.disabled || !field.fieldCode) return false;
-  const type = `${field.widgetType} ${field.componentKey} ${field.valueType}`.toLowerCase();
-  return type.includes('datetime');
+function temporalFieldIssue(field: ContractWidget) {
+  const baseline = formWriteBaseline.value;
+  if (!baseline || field.readonly || field.disabled || !baseline.fields.includes(field.fieldCode) || temporalPolicy(field)) return '';
+  const authority = temporalAuthority(field.fieldType, field.temporal);
+  if (authority === 'user') return '缺少可用的账号时区，暂时无法编辑。';
+  if (authority === 'record') return '缺少记录时区声明，暂时无法编辑。';
+  return '缺少日期字段契约。';
+}
+
+function needsSessionTimeZone(field: ContractWidget) {
+  return !sessionTimeZone.value && Boolean(temporalFieldIssue(field))
+    && temporalAuthority(field.fieldType, field.temporal) === 'user';
+}
+
+function canEditTemporalField(field: ContractWidget) {
+  const baseline = formWriteBaseline.value;
+  return Boolean(baseline && isBusinessDisplayField(field) && !field.readonly && !field.disabled && temporalPolicy(field)
+    && baseline.fields.includes(field.fieldCode) && Object.prototype.hasOwnProperty.call(baseline.row, field.fieldCode));
+}
+
+function temporalControlKey(field: ContractWidget) {
+  return `${contractGeneration}:${currentRecordId()}:${field.widgetId}`;
+}
+
+function temporalPickerParts(field: ContractWidget): TemporalParts {
+  const partial = temporalDrafts.value.get(field.fieldCode);
+  if (partial) return partial;
+  const value = records.value[0]?.[field.fieldCode];
+  if (field.fieldType === 'date') return { date: readCalendarDate(value) ?? '', time: '' };
+  const timezone = temporalPolicy(field)?.timezone;
+  return (timezone ? datetimeParts(value, timezone) : null) ?? { date: '', time: '' };
+}
+
+function liveTemporalField(field: ContractWidget) {
+  return pageActive && !runningActionId.value && !relationPicker.value && !selectionEditor.value
+    && widgets.value.includes(field) && canEditTemporalField(field);
+}
+
+function deleteTemporalDraft(field: ContractWidget) {
+  const drafts = new Map(temporalDrafts.value);
+  drafts.delete(field.fieldCode);
+  temporalDrafts.value = drafts;
+}
+
+function clearTemporalEdits() {
+  editedTemporalFields.clear();
+  temporalDrafts.value = new Map();
+}
+
+function cancelTemporalDraft(field: ContractWidget) {
+  if (!pageActive || !widgets.value.includes(field) || !temporalDrafts.value.has(field.fieldCode)) return;
+  deleteTemporalDraft(field);
+  queuePendingFieldActions(0);
+}
+
+function setTemporalValue(field: ContractWidget, value: string | false) {
+  deleteTemporalDraft(field);
+  if (isTemporalFieldType(field.fieldType) && !sameTemporalValue(value, records.value[0]?.[field.fieldCode], field.fieldType)) {
+    editedTemporalFields.add(field.fieldCode);
+    setEditableFieldValue(field, value);
+  }
+  if (!fieldActionTimer) queuePendingFieldActions(0);
+}
+
+function clearTemporalField(field: ContractWidget) {
+  if (liveTemporalField(field) && !field.required) setTemporalValue(field, false);
+}
+
+function setTemporalParts(field: ContractWidget, parts: TemporalParts) {
+  const policy = temporalPolicy(field);
+  const timezone = policy?.type === 'datetime' && policy.timezone;
+  if (!timezone) return;
+  try {
+    const wire = localDatetimeWire(parts, timezone, records.value[0]?.[field.fieldCode]);
+    setTemporalValue(field, wire);
+  } catch (err) {
+    ++onchangeGeneration;
+    clearScheduledFieldAction();
+    temporalDrafts.value = new Map(temporalDrafts.value).set(field.fieldCode, {
+      ...parts, error: normalizeError(err, '请选择完整有效的日期和时间。'),
+    });
+  }
+}
+
+function handleTemporalDate(field: ContractWidget, event: unknown) {
+  if (!liveTemporalField(field)) return;
+  const date = readCalendarDate(asDict(asDict(event).detail).value);
+  if (!date) return;
+  if (field.fieldType === 'date') setTemporalValue(field, date);
+  else setTemporalParts(field, { ...temporalPickerParts(field), date });
+}
+
+function handleTemporalTime(field: ContractWidget, event: unknown) {
+  if (!liveTemporalField(field) || field.fieldType !== 'datetime') return;
+  const parts = temporalPickerParts(field);
+  const time = combinePickedTime(asDict(asDict(event).detail).value, parts.time);
+  if (time) setTemporalParts(field, { ...parts, time });
 }
 
 function numericInputMode(type: string) {
@@ -2279,21 +2426,6 @@ function updateSelectionDraft(field: ContractWidget, value: SelectionOption['val
   setEditableFieldValue(field, value);
 }
 
-function handleDateChange(field: ContractWidget, event: unknown) {
-  const value = asText(asDict(asDict(event).detail).value);
-  if (value) setEditableFieldValue(field, value);
-}
-
-function handleDateTimeDateChange(field: ContractWidget, event: unknown) {
-  const value = asText(asDict(asDict(event).detail).value);
-  if (value) setEditableFieldValue(field, combineDateTimeValue(value, timePickerValue(records.value[0]?.[field.fieldCode])));
-}
-
-function handleDateTimeTimeChange(field: ContractWidget, event: unknown) {
-  const value = asText(asDict(asDict(event).detail).value);
-  if (value) setEditableFieldValue(field, combineDateTimeValue(datePickerValue(records.value[0]?.[field.fieldCode]), value));
-}
-
 function setEditableFieldValue(field: ContractWidget, value: unknown) {
   if (updateDraftField(field, value)) scheduleFieldAction(field, 'change');
 }
@@ -2308,24 +2440,6 @@ function updateDraftField(field: ContractWidget, value: unknown) {
     ...records.value.slice(1),
   ];
   return true;
-}
-
-function datePickerValue(value: unknown): string {
-  const text = formatEditableValue(value);
-  const match = text.match(/\d{4}-\d{2}-\d{2}/);
-  return match ? match[0] : '';
-}
-
-function timePickerValue(value: unknown): string {
-  const text = formatEditableValue(value);
-  const match = text.match(/\d{2}:\d{2}/);
-  return match ? match[0] : '00:00';
-}
-
-function combineDateTimeValue(dateValue: string, timeValue: string): string {
-  const datePart = dateValue || new Date().toISOString().slice(0, 10);
-  const timePart = timeValue || '00:00';
-  return `${datePart} ${timePart}:00`;
 }
 
 function selectionOptions(field: ContractWidget): readonly SelectionOption[] {
@@ -2511,7 +2625,7 @@ async function runFieldAction(field: ContractWidget, triggerType: string) {
   pendingFieldActions.set(key, task);
   if (relationEditor.value.visible || relationPicker.value) return;
   const currentRecord = records.value[0];
-  if (numericDraftError(currentRecord)) return;
+  if (numericDraftError(currentRecord) || temporalDrafts.value.size) return;
   const relationDraft = dataContract.value.relationRows;
   const recordId = currentRecordId();
   const baseline = persistenceBaseline.value;
@@ -2586,7 +2700,8 @@ function changedNativeSelectionFields(baseline: MobilePersistenceBaseline | null
 
 function hasTypedScalarDraftChanges(baseline: MobilePersistenceBaseline | null, record: Dict | undefined) {
   if (!baseline || !record) return false;
-  if (changedNativeSelectionFields(baseline, record).length) return true;
+  if (changedNativeSelectionFields(baseline, record).length || temporalDrafts.value.size
+    || [...editedTemporalFields].some(name => !equalRecordValue(baseline.row[name], record[name]))) return true;
   return [...editedNumericFields].some(name => {
     if (equalRecordValue(baseline.row[name], record[name])) return false;
     const policy = nativeNumericPolicies.value.get(name);
@@ -2601,6 +2716,13 @@ function hasTypedScalarDraftChanges(baseline: MobilePersistenceBaseline | null, 
 
 function formOnchangeValues(baseline: MobilePersistenceBaseline | null, record: Dict) {
   const values = { ...record };
+  for (const field of widgets.value) {
+    const name = field.fieldCode;
+    if (!isTemporalFieldType(field.fieldType) || !Object.prototype.hasOwnProperty.call(values, name)) continue;
+    const value = temporalOnchangeValue(record[name], baseline?.row[name], field.fieldType);
+    if (value === undefined) delete values[name];
+    else values[name] = value;
+  }
   for (const field of widgets.value) {
     const name = field.fieldCode;
     if (!isNumericFieldType(field.fieldType) || !Object.prototype.hasOwnProperty.call(values, name)) continue;
@@ -2951,6 +3073,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     if (!snapshot || !baseline || !draft || baseline.endpoint !== endpoint || baseline.credential !== token) {
       throw new Error('请在当前登录和业务范围内重新加载记录后保存。');
     }
+    if (temporalDrafts.value.size) throw new Error('请完成或撤销正在编辑的日期时间。');
     const numericError = numericDraftError(draft);
     if (numericError) throw new Error(numericError);
     if (pendingFieldActions.size || fieldActionTimer || relationEditor.value.visible || relationPicker.value || selectionEditor.value || relationLoadingKey.value) {
@@ -2962,7 +3085,8 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     const liveAction = actions.value.find(item => item.actionId === action.actionId);
     if (!liveAction || liveAction.disabled || JSON.stringify(liveAction) !== JSON.stringify(action)) return;
     const writable = new Map(widgets.value.filter(field => field.fieldType === 'one2many' || field.fieldType === 'many2many'
-      || (isNumericFieldType(field.fieldType) ? canEditNumericField(field)
+      || (isTemporalFieldType(field.fieldType) ? canEditTemporalField(field)
+        : isNumericFieldType(field.fieldType) ? canEditNumericField(field)
         : isBusinessDisplayField(field) && !field.readonly && !field.disabled && field.fieldType))
       .map(field => [field.fieldCode, field.fieldType]));
     const bindings = relationBlocks.value;
@@ -2976,7 +3100,12 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
     if (changedNativeSelectionFields(baseline, draft).some(name => !selectionFields.has(name))) {
       throw new Error('已修改的选择字段当前不可写，请重新加载后核对。');
     }
-    const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields, selectionFields, nativeNumericPolicies.value);
+    const temporalFields = nativeTemporalPolicies.value;
+    if ([...editedTemporalFields].some(name => !equalRecordValue(baseline.row[name], draft[name]) && !temporalFields.has(name))) {
+      throw new Error('已修改的日期字段当前不可写，请重新加载后核对。');
+    }
+    const params = buildMobilePersistence(baseline, operation, model, id, draft, writable, relationCommands, memberFields,
+      selectionFields, nativeNumericPolicies.value, temporalFields);
     if (!params) {
       uni.showToast({ title: '当前记录没有需要保存的修改', icon: 'none' });
       return;
@@ -3037,6 +3166,7 @@ async function saveMobileRecord(action: ContractAction, endpoint: string, token:
       const current = contract.value ?? snapshot;
       editedNativeSelections.clear();
       editedNumericFields.clear();
+      clearTemporalEdits();
       records.value = [result.row];
       persistenceBaseline.value = { ...baseline, row: result.row, token: result.token,
         fields: baseline.fields.filter(name => Object.prototype.hasOwnProperty.call(result.row, name)) };
@@ -3428,6 +3558,17 @@ function recordKey(record: Dict): string {
 }
 
 function formatFieldValue(field: ContractWidget, value: unknown): string {
+  if (field.fieldType === 'datetime' && !temporalEmpty(value)) {
+    const timezone = temporalPolicy(field)?.timezone;
+    const parts = timezone && datetimeParts(value, timezone);
+    if (parts) return `${parts.date} ${parts.time}`;
+    try {
+      const wire = temporalWireValue(value, 'datetime');
+      if (wire) return `${wire} UTC`;
+    } catch {
+      return formatValue(value);
+    }
+  }
   if (field.fieldType === 'many2many') {
     const members = relationRowIds(value);
     if (!members) return '-';
@@ -3493,6 +3634,7 @@ function leavePage() {
   closeSelectionEditor();
   editedNativeSelections.clear();
   editedNumericFields.clear();
+  clearTemporalEdits();
   selectionRequestOwner.invalidate();
   openingRelationPicker.value = false;
   activeFieldFlush = null;

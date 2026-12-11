@@ -295,6 +295,7 @@ async function openNavEntry(entry: NavEntry) {
 
 function logout() {
   uni.removeStorageSync('sc_mobile_token');
+  uni.removeStorageSync('sc_mobile_user_timezone');
   uni.removeStorageSync('sc_mobile_login');
   uni.removeStorageSync('sc_mobile_user_name');
   uni.removeStorageSync('sc_mobile_company_name');

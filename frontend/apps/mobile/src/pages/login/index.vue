@@ -171,6 +171,7 @@ async function submitLogin() {
     const token = String(data.token || session.token || '').trim();
     uni.setStorageSync('sc_mobile_base_url', normalizedBaseUrl);
     uni.setStorageSync('sc_mobile_db', normalizedDb);
+    uni.setStorageSync('sc_mobile_user_timezone', typeof user.tz === 'string' ? user.tz.trim() : '');
     uni.setStorageSync('sc_mobile_token', token);
     uni.setStorageSync('sc_mobile_login', normalizedLogin);
     uni.setStorageSync('sc_mobile_user_name', String(user.name || normalizedLogin));
