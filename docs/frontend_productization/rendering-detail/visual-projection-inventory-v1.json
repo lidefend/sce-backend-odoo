@@ -2795,7 +2795,7 @@
     },
     {
       "category": "public-entry",
-      "digest": "817e03e8e26b40ae83e04abbd01dcde93c9440f49d03c4b7b47e2fcbf5106986",
+      "digest": "b27f8caef33f37351ccb87f128cdc56be221bd5ec588be130f3125684469c8c9",
       "nativeStyleSelectors": [],
       "path": "views/AccountActivationView.vue",
       "referenceNativeStyleSelectors": [
@@ -2888,7 +2888,7 @@
     },
     {
       "category": "public-entry",
-      "digest": "13834b3f1e64dee9df50bb5d39eeab3856a270373a56e54b6e623432ca8b1190",
+      "digest": "ec3ef78274cbfe87a12e81cb22e07b0bf48b66f03be2dcbc5db91c8941329c4c",
       "nativeStyleSelectors": [],
       "path": "views/LoginView.vue",
       "referenceNativeStyleSelectors": [
@@ -2931,7 +2931,7 @@
     },
     {
       "category": "other",
-      "digest": "c7953c32393058f1193a1fd738ade47a1a92b7adfc4b2617f9806c7d84970a1d",
+      "digest": "375b59512de82d172e0325060f3f0a616f2e46c2c0b039d3c3f30a3e77d74155",
       "nativeStyleSelectors": [],
       "path": "views/MyCapabilitiesView.vue",
       "referenceNativeStyleSelectors": [],
@@ -2980,7 +2980,7 @@
     },
     {
       "category": "public-entry",
-      "digest": "0c77dfb1d46c6e2e517ddc1b904fe502f9ff52d014dd5f25db848f573ecfb062",
+      "digest": "64c240b268fdb36d2bb019022c589cf6ab624c025843abe600fa7d1007be71c6",
       "nativeStyleSelectors": [],
       "path": "views/PasswordRecoveryView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3006,7 +3006,7 @@
     },
     {
       "category": "other",
-      "digest": "8f61bc5f9433c807f82bf9faf0148c4a6b13ce2758d57247da3b57d81c889f01",
+      "digest": "a129aed90085aeb188a8f1e6702a2975a9254bb18f69d70a04da21d0dffd73cf",
       "nativeStyleSelectors": [],
       "path": "views/PlatformCapabilityExplorerView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3373,7 +3373,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "8b50870fa35bbfbf1b59c934f7bff94b2a1d167b1276e25c8d3e60312d66b4a0",
+  "currentInputDigest": "d050eb16bcd91220dd12be259cfd58568b387fdd739db21b26058dd95a0e8264",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

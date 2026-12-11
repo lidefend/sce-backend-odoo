@@ -313,48 +313,6 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
-      "decisionKey": "R3_router_literal_destination|/|frontend/apps/web/src/views/LoginView.vue",
-      "rule": "R3_router_literal_destination",
-      "literal": "/",
-      "path": "frontend/apps/web/src/views/LoginView.vue",
-      "lines": [
-        308
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "shell_navigation_destination",
-      "declaredClass": "navigation_shell",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
-      "decisionKey": "R3_router_literal_destination|/activate-account|frontend/apps/web/src/views/LoginView.vue",
-      "rule": "R3_router_literal_destination",
-      "literal": "/activate-account",
-      "path": "frontend/apps/web/src/views/LoginView.vue",
-      "lines": [
-        300
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "shell_navigation_destination",
-      "declaredClass": "navigation_shell",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
-      "decisionKey": "R3_router_literal_destination|/password-recovery|frontend/apps/web/src/views/LoginView.vue",
-      "rule": "R3_router_literal_destination",
-      "literal": "/password-recovery",
-      "path": "frontend/apps/web/src/views/LoginView.vue",
-      "lines": [
-        304
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "shell_navigation_destination",
-      "declaredClass": "navigation_shell",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
       "decisionKey": "R3_router_literal_destination|/|frontend/apps/web/src/views/MenuView.vue",
       "rule": "R3_router_literal_destination",
       "literal": "/",
@@ -1848,22 +1806,22 @@
     }
   ],
   "summary": {
-    "totalFindings": 159,
-    "distinctDecisions": 126,
+    "totalFindings": 156,
+    "distinctDecisions": 123,
     "byRule": {
       "R2_intent_literal": 16,
-      "R3_router_literal_destination": 14,
+      "R3_router_literal_destination": 11,
       "R4_business_state_literal": 129
     },
     "byClassification": {
       "contract-derived": 71,
-      "excluded-render-interaction": 87,
+      "excluded-render-interaction": 84,
       "unclassified": 1
     },
     "unclassified": 1,
     "contractDerived": 71,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
-    "excludedRenderInteraction": 87
+    "excludedRenderInteraction": 84
   }
 }

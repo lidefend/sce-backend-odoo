@@ -261,6 +261,7 @@ export interface PageContract {
   sections?: Array<{ key?: string; enabled?: boolean; order?: number; tag?: string; open?: boolean }>;
   page_orchestration?: {
     contract_version?: string;
+    schema_version?: string;
     scene_key?: string;
     page?: Record<string, unknown>;
     zones?: Array<Record<string, unknown>>;
@@ -1598,10 +1599,19 @@ export const useSessionStore = defineStore('session', {
         if (!result.ok || result.data?.schema_version !== '1.0.0' || !pages
           || Object.keys(pages).length !== 3
           || !['login', 'account_activation', 'password_recovery'].every(key => {
-            const actions = pages[key]?.page_orchestration?.action_schema?.actions as Record<string, { target?: { kind?: string; path?: string } }> | undefined;
+            const orchestration = pages[key]?.page_orchestration;
+            const published = orchestration?.page?.global_actions;
+            const actions = orchestration?.action_schema?.actions as Record<string, { target?: { kind?: string; path?: string } }> | undefined;
             const required = key === 'login' ? ['open_account_activation', 'open_password_recovery'] : ['open_login'];
-            return required.every(name => actions?.[name]?.target?.kind === 'route.path'
-              && actions[name].target?.path?.startsWith('/') && !actions[name].target?.path?.startsWith('//'));
+            return orchestration?.contract_version === '2.0.0' && orchestration.schema_version === '2.0.0'
+              && Array.isArray(published) && published.length === required.length
+              && required.every(name => {
+                const target = actions?.[name]?.target;
+                return published.filter(action => action?.key === name).length === 1
+                  && target?.kind === 'route.path' && Object.keys(target).length === 2
+                  && typeof target.path === 'string' && target.path.startsWith('/') && !target.path.startsWith('//')
+                  && !target.path.includes('\\');
+              });
           })) {
           throw new Error('Invalid public page contract');
         }

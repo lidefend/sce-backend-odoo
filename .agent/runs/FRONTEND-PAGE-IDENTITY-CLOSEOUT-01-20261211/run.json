@@ -53,6 +53,7 @@
     "frontend/apps/web/scripts/p0_contract_producer_p0c_test.ts",
     "frontend/apps/web/scripts/payment_settlement_introduce_dialog_amount_test.mjs",
     "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+    "frontend/apps/web/scripts/public_auth_bootstrap_test.mjs",
     "frontend/apps/web/scripts/published_page_header_actions_test.ts",
     "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
     "frontend/apps/web/scripts/relation_heading_component_test.mjs",
@@ -188,8 +189,13 @@
     "frontend/apps/web/src/router/index.ts",
     "frontend/apps/web/src/stores/session.ts",
     "frontend/apps/web/src/stores/sessionPersistence.ts",
+    "frontend/apps/web/src/views/AccountActivationView.vue",
     "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/apps/web/src/views/LoginView.vue",
     "frontend/apps/web/src/views/MenuView.vue",
+    "frontend/apps/web/src/views/MyCapabilitiesView.vue",
+    "frontend/apps/web/src/views/PasswordRecoveryView.vue",
+    "frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue",
     "frontend/apps/web/src/views/SceneHealthView.vue",
     "frontend/apps/web/src/views/ScenePackagesView.vue",
     "frontend/apps/web/src/views/UsageAnalyticsView.vue",
@@ -205,6 +211,7 @@
     "scripts/verify/contract_form_runtime_state_protocol_guard.py",
     "scripts/verify/contract_form_side_effect_regression_guard.py",
     "scripts/verify/frontend_action_view_route_lease_race.test.mjs",
+    "scripts/verify/frontend_auth_surface_guard.py",
     "scripts/verify/frontend_collection_action_toolbar_guard.py",
     "scripts/verify/frontend_collection_navigation_controls_guard.py",
     "scripts/verify/frontend_my_work_approval_guard.py",
@@ -626,10 +633,23 @@
         "scripts/verify/frontend_page_contract_orchestration_consumption_guard.py",
         "make/dev_test.mk"
       ]
+    },
+    "published-public-account-navigation": {
+      "target": "verify.frontend.public_auth_bootstrap.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/page_contracts_builder.py",
+        "addons/smart_core/core/page_orchestration_data_provider.py",
+        "addons/smart_core/core/action_target_schema.py",
+        "addons/smart_core/tests/test_page_contracts_builder_boundaries.py",
+        "frontend/apps/web/scripts/public_auth_bootstrap_test.mjs",
+        "frontend/apps/web/src/stores/session.ts",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Reconcile the pre-existing page action and section coverage failures by tracing the published carriers for public account recovery, personal capabilities and platform capability exploration.",
+  "next_exact_step": "Trace the remaining scene and scene_contract_block_grid section declarations to the canonical /p/:sceneKey consumer, retire unused declarations, and reconcile the orchestration completion guard with the effective renderer path.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "e76b2343684d15afcb691239ec6e568ea1bf822c53e17b2552de98ca1a7ee76c",
+  "sourceIdentity": "a2b34ffb348cb42a4afa6c8217fb52406b49e6b951ba6b98f1b818b05f58ab9b",
   "generatorDigest": "925b8b44796f05984f8a61c01195e8c182378417bff7984bde9f19f674b386fd",
   "ownershipDigest": "d3bd0f2dac5c200374e131f9a5913f7c376257d3ff78ada4f3b62c8468ad080f",
-  "inputDigest": "17375487195848a3afab17662e46888f35b8758ad84eab2dfcb2bbd02e60cf98",
+  "inputDigest": "aba5f9272533dd23b41d6c5ae3accf666dd724df3447fe2a372e65359700e802",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -2480,7 +2480,8 @@
       "status": "governed_composite",
       "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
-        "error"
+        "error",
+        "disabled"
       ],
       "rawControls": {},
       "governedStatePrimitives": [],

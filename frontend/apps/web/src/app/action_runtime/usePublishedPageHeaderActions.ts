@@ -12,13 +12,13 @@ export function usePublishedPageHeaderActions(options: {
   pageKey: string;
   pageContract: PageContract;
   router: Router;
-  onRefresh: () => void | Promise<void>;
-  isBusy: () => boolean;
+  onRefresh?: () => void | Promise<void>;
+  isBusy?: () => boolean;
   query?: () => LocationQueryRaw;
 }) {
   const { pageContract, pageKey } = options;
   const pending = ref(false);
-  const headerActionBusy = computed(() => pending.value || options.isBusy());
+  const headerActionBusy = computed(() => pending.value || options.isBusy?.() === true);
   const path = `page_contracts.pages.${pageKey}.page_orchestration`;
   const owner = 'P0:smart_core:page_contracts_builder';
   const projection = computed(() => {
@@ -68,7 +68,9 @@ export function usePublishedPageHeaderActions(options: {
         if (decoded.kind === 'scene.key' && !resolveScenePageKey(decoded.scene_key)) {
           throw new PageOrchestrationDecodeError([{ path: `${targetPath}.scene_key`, message: 'requires a scene identity' }]);
         }
-        if (decoded.kind !== 'page.refresh' && decoded.kind !== 'route.path' && decoded.kind !== 'scene.key') {
+        const supported = decoded.kind === 'route.path' || decoded.kind === 'scene.key'
+          || (decoded.kind === 'page.refresh' && options.onRefresh);
+        if (!supported) {
           throw frontendCapabilityGap({
             semanticType: 'page_header_action',
             missing: targetPath,

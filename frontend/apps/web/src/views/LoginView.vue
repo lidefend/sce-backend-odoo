@@ -32,6 +32,7 @@
       </section>
 
       <section class="auth-panel">
+        <StatusPanel v-if="headerActionDefect" title="账号导航契约错误" :contract-defect="headerActionDefect" variant="error" />
         <section v-if="headerActions.length" class="page-actions">
           <ScButton
             v-for="action in headerActions"
@@ -40,7 +41,7 @@
             appearance="outline-action"
             variant="ghost"
             size="small"
-            :disabled="loading"
+            :disabled="headerActionBusy"
             @click="executeHeaderAction(action.key)"
           >
             {{ action.label || action.key }}
@@ -69,7 +70,7 @@
               appearance="auth-link"
               type="button"
               variant="ghost"
-              :disabled="loading"
+              :disabled="headerActionBusy"
               @click="executeHeaderAction(activationAction.key)"
             >
               {{ activationAction.label || activationAction.key }}
@@ -142,7 +143,7 @@
                 appearance="auth-link"
                 type="button"
                 variant="ghost"
-                :disabled="loading"
+                :disabled="headerActionBusy"
                 @click="executeHeaderAction(passwordRecoveryAction.key)"
               >
                 {{ passwordRecoveryAction.label || passwordRecoveryAction.key }}
@@ -176,7 +177,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import { requireDeclaredText } from '../app/contract/contractGap';
 import { usePageContract } from '../app/pageContract';
-import { executePageContractAction } from '../app/pageContractActionRuntime';
+import { usePublishedPageHeaderActions } from '../app/action_runtime/usePublishedPageHeaderActions';
+import StatusPanel from '../components/StatusPanel.vue';
 import { isPlatformAdminEntryRuntime } from '../services/dbContext';
 import { config } from '../config';
 import { normalizeLegacyWorkbenchPath } from '../app/routeQuery';
@@ -205,20 +207,28 @@ const sessionExpiredNotice = computed(() => requireDeclaredText(pageContract.con
 const pageSectionEnabled = pageContract.sectionEnabled;
 const pageSectionStyle = pageContract.sectionStyle;
 const pageSectionTagIs = pageContract.sectionTagIs;
-const pageActionIntent = pageContract.actionIntent;
-const pageActionTarget = pageContract.actionTarget;
-const pageGlobalActions = pageContract.globalActions;
 
 const username = ref('');
 const password = ref('');
 const loading = ref(false);
 const error = ref('');
+const { headerActions: publishedActions, headerActionDefect, headerActionBusy, executeHeaderAction } = usePublishedPageHeaderActions({
+  pageKey: 'login',
+  pageContract,
+  router,
+  isBusy: () => loading.value,
+  onRefresh: () => {
+    error.value = '';
+    username.value = '';
+    password.value = '';
+  },
+});
 const sessionExpired = computed(() => route.query.reason === 'session_expired');
 const authActionKeys = new Set(['open_account_activation', 'open_password_recovery']);
-const authEntryActions = computed(() => pageGlobalActions.value.filter((action) => authActionKeys.has(action.key)));
+const authEntryActions = computed(() => publishedActions.value.filter((action) => authActionKeys.has(action.key)));
 const activationAction = computed(() => authEntryActions.value.find((action) => action.key === 'open_account_activation'));
 const passwordRecoveryAction = computed(() => authEntryActions.value.find((action) => action.key === 'open_password_recovery'));
-const headerActions = computed(() => pageGlobalActions.value.filter((action) => !authActionKeys.has(action.key)));
+const headerActions = computed(() => publishedActions.value.filter((action) => !authActionKeys.has(action.key)));
 const loginTitleFallback = computed(() => isPlatformAdminEntryRuntime() ? '登录到平台管理端' : '登录到');
 const brandSlogan = computed(() => pageText('brand_slogan', config.appBrand.slogan).trim());
 const valueLines = computed(() => config.appBrand.valueLines.map((line, index) => pageText(`value_line_${index + 1}`, line)));
@@ -283,38 +293,6 @@ async function onSubmit() {
   }
 }
 
-async function executeHeaderAction(actionKey: string) {
-  const handled = await executePageContractAction({
-    actionKey,
-    router,
-    actionIntent: pageActionIntent,
-    actionTarget: pageActionTarget,
-    query: {},
-    onRefresh: async () => {
-      error.value = '';
-      username.value = '';
-      password.value = '';
-    },
-    onFallback: async (key) => {
-      if (key === 'open_account_activation') {
-        await router.push('/activate-account');
-        return true;
-      }
-      if (key === 'open_password_recovery') {
-        await router.push('/password-recovery');
-        return true;
-      }
-      if (key === 'open_landing' || key === 'open_workbench') {
-        await router.push('/');
-        return true;
-      }
-      return false;
-    },
-  });
-  if (!handled) {
-    error.value = pageText('error_login_failed', '登录失败，请稍后重试');
-  }
-}
 </script>
 
 <style scoped>

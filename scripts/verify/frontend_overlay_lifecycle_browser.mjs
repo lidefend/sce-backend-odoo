@@ -190,9 +190,12 @@ async function runPageRendererScope() {
         return `
           import { createApp, h, reactive, nextTick } from 'vue';
           import { createPinia } from 'pinia';
-          import { createMemoryHistory, createRouter } from 'vue-router';
+          import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
           import PageRenderer from '/src/components/page/PageRenderer.vue';
           import WorkbenchView from '/src/views/WorkbenchView.vue';
+          import LoginView from '/src/views/LoginView.vue';
+          import AccountActivationView from '/src/views/AccountActivationView.vue';
+          import PasswordRecoveryView from '/src/views/PasswordRecoveryView.vue';
           import { useSessionStore } from '/src/stores/session';
           import '/src/styles/design-system.css';
           const types = ['metric_row','todo_list','alert_panel','entry_grid','record_summary','record_table','progress_summary','activity_feed','accordion_group','boq_import_preview','chart_dataset','rich_text_overview'];
@@ -225,6 +228,9 @@ async function runPageRendererScope() {
             {path:'/workbench',name:'workbench',component:WorkbenchView},
             {path:'/p/:sceneKey',name:'page',component:{render:()=>null}},
             {path:'/my-work',component:{render:()=>null}},
+            {path:'/published-login',component:LoginView},
+            {path:'/published-activation',component:AccountActivationView},
+            {path:'/published-recovery',component:PasswordRecoveryView},
           ]});
           const session = useSessionStore(pinia);
           window.showWorkbench = async (unified) => {
@@ -246,8 +252,26 @@ async function runPageRendererScope() {
             probe.workbench = true;
             await nextTick();
           };
+          window.showAuth = async (path, recoveryTarget = {kind:'route.path',path:'/published-login'}) => {
+            const authContract = (entries) => ({page_orchestration:{
+              contract_version:'2.0.0',schema_version:'2.0.0',
+              page:{global_actions:entries.map(([key,label]) => ({key,label,intent:'ui.contract'}))},
+              action_schema:{actions:Object.fromEntries(entries.map(([key,,target]) => [key,{target}]))},
+            }});
+            session.pageContracts = {
+              login: authContract([
+                ['open_account_activation','Published activation',{kind:'route.path',path:'/published-activation'}],
+                ['open_password_recovery','Published recovery',{kind:'route.path',path:'/published-recovery'}],
+              ]),
+              account_activation: authContract([['open_login','Published sign in',{kind:'route.path',path:'/published-login'}]]),
+              password_recovery: authContract([['open_login','Published sign in',recoveryTarget]]),
+            };
+            probe.auth = true;
+            await router.push(path);
+            await nextTick();
+          };
           window.workbenchDestination = () => router.currentRoute.value.fullPath;
-          createApp({render:()=>probe.workbench
+          createApp({render:()=>probe.auth ? h(RouterView) : probe.workbench
             ? h(WorkbenchView)
             : h(PageRenderer,{contract:probe.contract,datasets:probe.datasets,primaryHeading:true,onAction:event=>probe.events.push(event)})
           }).use(pinia).use(router).mount('#app');
@@ -270,6 +294,9 @@ async function runPageRendererScope() {
     page.on('pageerror', error => errors.push(`page:${error.message}`));
     await page.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url());
+      if (request.method() === 'GET' && url.pathname === '/api/v1/auth/password-recovery/status') {
+        return route.fulfill({ json: { ok: true, self_service_enabled: false, message: 'Published recovery status' } });
+      }
       if (url.origin !== origin || request.method() !== 'GET' || url.pathname.startsWith('/api/')) {
         forbiddenRequests.push(`${request.method()} ${url.origin}${url.pathname}`); await route.abort();
       } else await route.continue();
@@ -343,6 +370,20 @@ async function runPageRendererScope() {
     await page.getByRole('button', {name:'Published tile'}).click();
     await page.waitForFunction(() => window.workbenchDestination() === '/p/projects.workspace?preset=fixture');
     checks += 1;
+    await page.evaluate(() => window.showAuth('/published-login'));
+    await page.getByRole('button', {name:'Published activation'}).click();
+    await page.locator('#activation-code').waitFor();
+    check(await page.evaluate(() => window.workbenchDestination()) === '/published-activation', 'login opens the published activation route');
+    await page.getByRole('button', {name:'Published sign in'}).click();
+    await page.getByRole('button', {name:'Published recovery'}).click();
+    await page.getByText('Published recovery status').waitFor();
+    check(await page.evaluate(() => window.workbenchDestination()) === '/published-recovery', 'login opens the published recovery route');
+    await page.getByRole('button', {name:'Published sign in'}).click();
+    await page.getByRole('button', {name:'Published activation'}).waitFor();
+    check(await page.evaluate(() => window.workbenchDestination()) === '/published-login', 'recovery returns through the published action');
+    await page.evaluate(() => window.showAuth('/published-recovery', {}));
+    await page.locator('[data-contract-gap]').waitFor();
+    check(await page.getByRole('button', {name:'Published sign in'}).count() === 0, 'unusable public return action displays a contract defect');
     check(errors.length===0, `zero browser errors: ${JSON.stringify(errors)}`);
     check(forbiddenRequests.length===0, `no business or external requests: ${JSON.stringify(forbiddenRequests)}`);
     console.log(JSON.stringify({pass:true,scope:'page-renderer',checks,real_chain:'PageRenderer/ZoneRenderer/registry/Sc/TDesign',entry_driver:'browser-structured',transport:'not_exercised',backend_acceptance:false,errors,forbiddenRequests}));

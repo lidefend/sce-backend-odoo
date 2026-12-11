@@ -3,7 +3,25 @@ import fs from 'node:fs';
 import test from 'node:test';
 const source = fs.readFileSync('frontend/apps/web/src/stores/session.ts', 'utf8');
 const body = source.split('    async loadPublicPageContracts(force = false) {')[1].split('\n    async loadWorkspaceHomeOnDemand')[0].replace(/\n    },\s*$/, '').replace(' as Record<string, { target?: { kind?: string; path?: string } }> | undefined', '');
-const valid = () => ({ ok: true, data: { schema_version: '1.0.0', pages: Object.fromEntries(['login','account_activation','password_recovery'].map(key => [key, { page_orchestration: { action_schema: { actions: Object.fromEntries((key === 'login' ? ['open_account_activation', 'open_password_recovery'] : ['open_login']).map(name => [name, { target: { kind: 'route.path', path: '/public-test-target' } }])) } } }])) } });
+const valid = () => ({
+  ok: true,
+  data: {
+    schema_version: '1.0.0',
+    pages: Object.fromEntries(['login', 'account_activation', 'password_recovery'].map(key => {
+      const names = key === 'login' ? ['open_account_activation', 'open_password_recovery'] : ['open_login'];
+      return [key, {
+        page_orchestration: {
+          contract_version: '2.0.0',
+          schema_version: '2.0.0',
+          page: { global_actions: names.map(name => ({ key: name })) },
+          action_schema: {
+            actions: Object.fromEntries(names.map(name => [name, { target: { kind: 'route.path', path: '/public-test-target' } }])),
+          },
+        },
+      }];
+    })),
+  },
+});
 function setup() {
   let epoch = 0;
   const pending = [];
@@ -50,19 +68,43 @@ test('missing public navigation action fails visibly', async () => {
   h.pending[0].resolve(payload); await task; assert.equal(h.state.publicPageContractStatus,'error');
 });
 
+test('anonymous readiness requires exact published declarations and internal route targets', async () => {
+  for (const corrupt of [
+    pages => { pages.password_recovery.page_orchestration.page.global_actions = []; },
+    pages => { pages.login.page_orchestration.page.global_actions[1].key = 'open_account_activation'; },
+    pages => { pages.account_activation.page_orchestration.action_schema.actions.open_login.target.path = '//external'; },
+  ]) {
+    const h = setup();
+    const task = h.action();
+    const payload = valid();
+    corrupt(payload.data.pages);
+    h.pending[0].resolve(payload);
+    await task;
+    assert.equal(h.state.publicPageContractStatus, 'error');
+    assert.deepEqual(h.state.pageContracts, {});
+  }
+});
+
 test('clearing the real session invalidates public readiness before dropping declarations', () => {
   const clearBody = source.split('    clearSession() {')[1].split('\n    setActionMeta(')[0].replace(/\n    },\s*$/, '');
   const storage = { removeItem() {} };
   for (const priorStatus of ['ready', 'loading']) {
-    const state = { publicPageContractStatus: priorStatus, pageContracts: { login: { texts: { session_expired_notice: 'declared' } } } };
+    const state = {
+      publicPageContractStatus: priorStatus,
+      pageContracts: { login: { texts: { session_expired_notice: 'declared' } } },
+      invalidateWorkspaceScenarioProjection() {},
+      invalidateProductCapabilityCatalog() {},
+    };
     const writes = [];
     const observed = new Proxy(state, { set(target, key, value) {
       if (key === 'pageContracts') assert.equal(target.publicPageContractStatus, 'idle', 'removed declaration must never remain ready');
       writes.push(key); target[key] = value; return true;
     } });
-    const clear = new Function('invalidateContextRequests', 'setSceneRegistry', 'localStorage', 'sessionStorage', 'sessionStorageKey', 'scopedTokenStorageKey', 'TOKEN_STORAGE_KEY_LEGACY',
-      `let appInitInFlight=null, appInitEpoch=-1; return function() {${clearBody}}`)(
-      () => {}, () => {}, storage, storage, () => 'session', () => 'token', 'legacy');
+    const clear = new Function('invalidateDurablePersistence', 'invalidateContextRequests', 'setSceneRegistry', 'removeStorageItem',
+      'localStorage', 'sessionStorage', 'sessionStorageKey', 'scopedTokenStorageKey', 'TOKEN_STORAGE_KEY_LEGACY',
+      `let appInitSequence=0, appInitInFlight=null, appInitEpoch=-1; return function() {${clearBody}}`)(
+      () => {}, () => {}, () => {}, (target, key) => target.removeItem(key),
+      storage, storage, () => 'session', () => 'token', 'legacy');
     clear.call(observed);
     assert.equal(state.publicPageContractStatus, 'idle');
     assert.deepEqual(state.pageContracts, {});
