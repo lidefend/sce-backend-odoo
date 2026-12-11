@@ -666,7 +666,9 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
       if (!saveOperationOwnsSurface(operation)) return false;
       if (created?.id) {
         pendingCreatedActivityPageKey = operation.activityPageKey;
-        const attachmentsUploaded = await uploadPendingNativeAttachments(Number(created.id));
+        const attachmentsUploaded = await uploadPendingNativeAttachments(
+          Number(created.id), () => saveOperationOwnsSurface(operation),
+        );
         if (!saveOperationOwnsSurface(operation)) return false;
         if (!attachmentsUploaded) {
           // Creation already committed. Continue on that record rather than

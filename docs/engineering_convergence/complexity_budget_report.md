@@ -44,7 +44,7 @@ Generated from repository source files. This report is informational during the 
 | 2650 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
-| 2317 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2322 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2300 | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2251 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
@@ -269,7 +269,7 @@ Generated from repository source files. This report is informational during the 
 | 814 | Python source | `addons/smart_construction_core/services/capability_registry.py` |
 | 814 | TypeScript source | `frontend/apps/web/src/api/businessConfig.ts` |
 | 813 | Python source | `addons/smart_core/models/platform_database_registry.py` |
-| 811 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts` |
+| 813 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts` |
 | 807 | Python source | `addons/smart_construction_core/models/core/material_rental.py` |
 | 806 | Python source | `addons/smart_construction_core/models/core/funding_baseline.py` |
 | 805 | Python source | `addons/smart_core/tests/test_entry_publication_authority.py` |
@@ -328,7 +328,7 @@ Generated from repository source files. This report is informational during the 
 | 2650 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
-| 2317 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2322 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2300 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2251 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |

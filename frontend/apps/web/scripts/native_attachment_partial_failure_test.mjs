@@ -1,59 +1,112 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
+import { Buffer } from 'node:buffer';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { build } from 'esbuild';
 
-const require = createRequire(new URL('../package.json', import.meta.url));
-const ts = require('typescript');
-const vue = require('vue');
-const source = fs.readFileSync(new URL('../src/pages/contractForm/useNativeAttachmentRuntime.ts', import.meta.url), 'utf8');
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+const require = createRequire(import.meta.url);
+const output = await build({
+  stdin: {
+    contents: `export { createRenderer, ref } from 'vue';
+      export { useNativeAttachmentRuntime } from './src/pages/contractForm/useNativeAttachmentRuntime';
+      export { beginContextTransition } from './src/app/contextEpoch';`,
+    resolveDir: 'frontend/apps/web',
+  },
+  bundle: true, write: false, platform: 'node', format: 'esm', define: { 'import.meta.env': '{}' },
+  alias: { vue: require.resolve('vue/dist/vue.runtime.esm-bundler.js') },
+  plugins: [{
+    name: 'attachment-gateway-fixture',
+    setup(builder) {
+      builder.onResolve({ filter: /^\.\.\/\.\.\/api\/(chatter|files)$/ }, ({ path }) => ({
+        path: path.split('/').at(-1), namespace: 'attachment-fixture',
+      }));
+      builder.onLoad({ filter: /.*/, namespace: 'attachment-fixture' }, ({ path }) => ({
+        contents: (path === 'files' ? ['fileToBase64', 'uploadFile'] : ['deleteChatterAttachment'])
+          .map((name) => `export function ${name}(input) { return globalThis.__attachmentGateway.${name}(input); }`)
+          .join('\n'),
+      }));
+    },
+  }],
+});
+const { createRenderer, ref, useNativeAttachmentRuntime, beginContextTransition } = await import(
+  'data:text/javascript;base64,' + Buffer.from(output.outputFiles[0].text).toString('base64')
+);
+const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {} });
+const completedUpload = ({ model, res_id, name }) => ({ id: 121, model, res_id, name });
+const attachmentEntry = {
+  id: 13, type: 'attachment', attachment: { id: 13, can_delete: true, delete_intent: 'chatter.attachment.delete' },
+};
 
-function runtime({
+function runtime(t, {
   failUpload = () => false,
-  failRead = () => false,
   failEncode = () => false,
   acceptedTypes = () => ['text/plain'],
+  initialRecordId = 0,
 } = {}) {
-  const calls = [], errors = [], refreshes = [];
-  const api = {
-    nativeAttachmentMimetypeAllowed: (mimetype, acceptedTypes) => {
-      const candidate = String(mimetype || '').split(';', 1)[0].trim().toLowerCase();
-      return acceptedTypes.some(rule => (
-        rule === candidate
-        || (rule.endsWith('/*') && candidate.startsWith(rule.slice(0, -1)))
-      ));
-    },
-    fileToBase64: async file => {
+  const calls = [];
+  const deletes = [];
+  const errors = [];
+  const refreshes = [];
+  const dismissed = [];
+  const surface = ref('initial-page');
+  const recordId = ref(initialRecordId);
+  const active = ref(true);
+  const allowed = ref(true);
+  const saveOwnsQueue = ref(true);
+  let viewerClosures = 0;
+  const handlers = {
+    encode: async (file) => {
       if (failEncode(file.name)) throw new Error('cannot read file');
-      return { data: file.name, mimetype: 'text/plain' };
+      return { data: file.name, mimetype: file.type };
     },
-    uploadFile: async params => {
-      calls.push(params);
-      if (failUpload(params.name)) throw new Error('upload rejected');
-      return { id: calls.length };
+    upload: async (input) => {
+      if (failUpload(input.name)) throw new Error('upload rejected');
+      return completedUpload(input);
     },
+    delete: async () => undefined,
+    refresh: async () => undefined,
+    open: async () => undefined,
   };
-  const exports = {};
-  vm.runInNewContext(compiled, { exports, require: name => name === 'vue' ? vue : api, Date, Math });
-  const state = exports.useNativeAttachmentRuntime({
-    model: () => 'x.document', recordId: () => 0, maxBytes: () => 100, acceptedTypes,
-    canUpload: () => true, resolveLabel: (_key, fallback) => fallback,
-    reloadTimeline: async (id, model) => { refreshes.push([id, model]); if (failRead()) throw new Error('read unavailable'); },
-    viewerRef: vue.ref(null), onPendingUploadFailed: message => errors.push(message),
+  globalThis.__attachmentGateway = {
+    fileToBase64: (file) => handlers.encode(file),
+    uploadFile: (input) => { calls.push(input); return handlers.upload(input); },
+    deleteChatterAttachment: (input) => { deletes.push(input); return handlers.delete(input); },
+  };
+  let state;
+  const app = renderer.createApp({
+    setup() {
+      state = useNativeAttachmentRuntime({
+        model: () => 'x.document', recordId: () => recordId.value,
+        active: () => active.value, surfaceIdentity: () => `${surface.value}:${recordId.value}`,
+        maxBytes: () => 100, acceptedTypes, canUpload: () => allowed.value,
+        resolveLabel: (_key, fallback) => fallback,
+        refreshRecord: async (id, model, ownsOperation) => {
+          refreshes.push([id, model]);
+          await handlers.refresh(ownsOperation);
+        },
+        dismissConfirmation: (owner) => dismissed.push(owner),
+        viewerRef: ref({
+          open: (target, name) => handlers.open(target, name),
+          close: () => { viewerClosures += 1; },
+        }),
+        onPendingUploadFailed: (message) => errors.push(message),
+      });
+      return () => null;
+    },
   });
+  app.mount({});
+  t.after(() => { app.unmount(); delete globalThis.__attachmentGateway; });
   return {
-    state,
-    calls,
-    errors,
-    refreshes,
+    state, handlers, calls, deletes, errors, refreshes, dismissed,
+    surface, recordId, active, allowed, saveOwnsQueue,
+    viewerClosures: () => viewerClosures,
     add: (name, type = 'text/plain', size = 1) => state.onAttachmentSelected({ name, type, size }),
+    flush: (id) => state.uploadPendingAttachments(id, () => saveOwnsQueue.value),
   };
 }
 
-test('upload selection consumes declared MIME types and byte limits', async () => {
-  const r = runtime({ acceptedTypes: () => ['text/plain', 'image/*'] });
+test('upload selection consumes declared MIME types and byte limits', async (t) => {
+  const r = runtime(t, { acceptedTypes: () => ['text/plain', 'image/*'] });
   await r.add('evidence.txt');
   await r.add('photo.png', 'image/png');
   await r.add('archive.zip', 'application/zip');
@@ -64,43 +117,203 @@ test('upload selection consumes declared MIME types and byte limits', async () =
   assert.equal(r.calls.length, 0);
 });
 
-test('partial failure retries only failed and unattempted files on the same record', async () => {
+test('partial failure retries only failed and unattempted files on the same record', async (t) => {
   let reject = true;
-  const r = runtime({ failUpload: name => reject && name === 'second' });
+  const r = runtime(t, { failUpload: name => reject && name === 'second' });
   for (const name of ['first', 'second', 'third']) await r.add(name);
-  assert.equal(await r.state.uploadPendingAttachments(91), false);
+  assert.equal(await r.flush(91), false);
   assert.deepEqual(r.calls.map(p => p.name), ['first', 'second']);
   assert.deepEqual(Array.from(r.state.pendingAttachments.value, p => p.name), ['second', 'third']);
   assert.equal(r.errors.length, 1);
   assert.equal(r.state.uploading.value, false);
   reject = false;
-  assert.equal(await r.state.uploadPendingAttachments(91), true);
+  assert.equal(await r.flush(91), true);
   assert.deepEqual(r.calls.map(p => p.name), ['first', 'second', 'second', 'third']);
   assert.ok(r.calls.every(p => p.model === 'x.document' && p.res_id === 91));
   assert.equal(r.state.pendingAttachments.value.length, 0);
-  assert.deepEqual(r.refreshes, [[91, 'x.document']]);
+  assert.deepEqual(r.refreshes, [], 'the created record will load after navigation');
 });
 
-test('file conversion failure retains the remaining queue without replaying confirmed upload', async () => {
-  const r = runtime({ failEncode: name => name === 'second' });
+test('file conversion failure retains the remaining queue without replaying confirmed upload', async (t) => {
+  const r = runtime(t, { failEncode: name => name === 'second' });
   await r.add('first'); await r.add('second');
-  assert.equal(await r.state.uploadPendingAttachments(91), false);
+  assert.equal(await r.flush(91), false);
   assert.deepEqual(r.calls.map(p => p.name), ['first']);
   assert.deepEqual(Array.from(r.state.pendingAttachments.value, p => p.name), ['second']);
 });
 
-test('first upload failure removes no file', async () => {
-  const r = runtime({ failUpload: () => true });
+test('first upload failure removes no file', async (t) => {
+  const r = runtime(t, { failUpload: () => true });
   await r.add('first'); await r.add('second');
-  assert.equal(await r.state.uploadPendingAttachments(91), false);
+  assert.equal(await r.flush(91), false);
   assert.deepEqual(Array.from(r.state.pendingAttachments.value, p => p.name), ['first', 'second']);
 });
 
-test('timeline failure after confirmed uploads does not requeue uploaded files', async () => {
-  const r = runtime({ failRead: () => true });
-  await r.add('first'); await r.add('second');
-  assert.equal(await r.state.uploadPendingAttachments(91), false);
-  assert.equal(r.state.pendingAttachments.value.length, 0);
-  assert.equal(await r.state.uploadPendingAttachments(91), true);
-  assert.deepEqual(r.calls.map(p => p.name), ['first', 'second']);
+test('conversion from the former record cannot dispatch a write or release the current upload', async (t) => {
+  const r = runtime(t, { initialRecordId: 7 });
+  const beforeNavigation = Promise.withResolvers();
+  const currentUpload = Promise.withResolvers();
+  r.handlers.encode = ({ name }) => name === 'old' ? beforeNavigation.promise : currentUpload.promise;
+  const former = r.add('old');
+  r.recordId.value = 8;
+  const current = r.add('current');
+  beforeNavigation.resolve({ data: 'old', mimetype: 'text/plain' });
+  await former;
+  assert.deepEqual(r.calls, []);
+  assert.equal(r.state.uploading.value, true);
+  currentUpload.resolve({ data: 'current', mimetype: 'text/plain' });
+  await current;
+  assert.deepEqual(r.calls.map(({ res_id }) => res_id), [8]);
+  assert.deepEqual(r.refreshes, [[8, 'x.document']]);
+  assert.equal(r.state.uploading.value, false);
+});
+
+test('the current upload declaration is required after file conversion', async (t) => {
+  const r = runtime(t, { initialRecordId: 7 });
+  const encoding = Promise.withResolvers();
+  r.handlers.encode = () => encoding.promise;
+  const pending = r.add('attachment');
+  r.allowed.value = false;
+  encoding.resolve({ data: 'data', mimetype: 'text/plain' });
+  await pending;
+  assert.deepEqual(r.calls, []);
+  assert.match(r.state.error.value, /未授权/);
+});
+
+test('a late upload receipt cannot refresh the next menu on the same record', async (t) => {
+  const r = runtime(t, { initialRecordId: 7 });
+  const received = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  r.handlers.upload = (input) => { started.resolve(input); return received.promise; };
+  const oldUpload = r.add('old');
+  const input = await started.promise;
+  r.surface.value = 'same-record-other-menu';
+  received.resolve(completedUpload(input));
+  await oldUpload;
+  assert.deepEqual(r.refreshes, []);
+});
+
+test('a canceled delete prompt receives its owner token and cannot dispatch a late approval', async (t) => {
+  const r = runtime(t, { initialRecordId: 7 });
+  const prompt = Promise.withResolvers();
+  let triggerOwner;
+  const deletion = r.state.deleteAttachment(attachmentEntry, (owner) => {
+    triggerOwner = owner;
+    return prompt.promise;
+  });
+  r.surface.value = 'next-scene';
+  assert.deepEqual(r.dismissed, [triggerOwner]);
+  prompt.resolve(true);
+  await deletion;
+  assert.deepEqual(r.deletes, []);
+});
+
+test('a stale delete rejection cannot clear a newer lock for the same attachment', async (t) => {
+  const r = runtime(t, { initialRecordId: 7 });
+  const oldDelete = Promise.withResolvers();
+  const oldStarted = Promise.withResolvers();
+  const currentDelete = Promise.withResolvers();
+  const currentStarted = Promise.withResolvers();
+  r.handlers.delete = () => { oldStarted.resolve(); return oldDelete.promise; };
+  const former = r.state.deleteAttachment(attachmentEntry, async () => true);
+  await oldStarted.promise;
+  r.surface.value = 'next-scene';
+  r.handlers.delete = () => { currentStarted.resolve(); return currentDelete.promise; };
+  const current = r.state.deleteAttachment(attachmentEntry, async () => true);
+  await currentStarted.promise;
+  oldDelete.reject(new Error('obsolete delete error'));
+  await former;
+  assert.deepEqual(r.state.deletingIds.value, [13]);
+  assert.equal(r.state.error.value, '');
+  currentDelete.resolve();
+  await current;
+  assert.deepEqual(r.state.deletingIds.value, []);
+  assert.deepEqual(r.refreshes, [[7, 'x.document']]);
+});
+
+test('an issued preview closes when its record changes and its late error stays hidden', async (t) => {
+  const r = runtime(t, { initialRecordId: 7 });
+  const preview = Promise.withResolvers();
+  r.handlers.open = () => preview.promise;
+  const reading = r.state.openAttachment({ id: 13, can_download: true, download_intent: 'file.download' });
+  r.recordId.value = 8;
+  assert.equal(r.viewerClosures(), 1);
+  preview.reject(new Error('obsolete preview error'));
+  await reading;
+  assert.equal(r.state.error.value, '');
+});
+
+test('leaving a create surface stops remaining writes and keeps the new form queue intact', async (t) => {
+  const r = runtime(t);
+  const started = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  r.handlers.upload = (input) => { started.resolve(input); return response.promise; };
+  await r.add('first');
+  await r.add('second');
+  const batch = r.flush(91);
+  const first = await started.promise;
+  beginContextTransition();
+  await r.add('new company attachment');
+  response.resolve(completedUpload(first));
+  assert.equal(await batch, false);
+  assert.deepEqual(r.calls.map(({ name }) => name), ['first']);
+  assert.deepEqual(r.state.pendingAttachments.value.map(({ name }) => name), ['new company attachment']);
+  assert.deepEqual(r.errors, []);
+});
+
+test('the pending queue cannot be redirected to a different created record on retry', async (t) => {
+  let rejected = true;
+  const r = runtime(t, { failUpload: (name) => rejected && name === 'second' });
+  await r.add('first');
+  await r.add('second');
+  assert.equal(await r.flush(91), false);
+  rejected = false;
+  assert.equal(await r.flush(92), false);
+  assert.deepEqual(r.calls.map(({ res_id }) => res_id), [91, 91]);
+  assert.equal(await r.flush(91), true);
+  assert.deepEqual(r.calls.map(({ res_id }) => res_id), [91, 91, 91]);
+});
+
+test('a replaced save cannot stage its queued upload after encoding', async (t) => {
+  const r = runtime(t);
+  const encoding = Promise.withResolvers();
+  r.handlers.encode = () => encoding.promise;
+  await r.add('first');
+  const batch = r.flush(91);
+  r.saveOwnsQueue.value = false;
+  encoding.resolve({ data: 'data', mimetype: 'text/plain' });
+  assert.equal(await batch, false);
+  assert.deepEqual(r.calls, []);
+  assert.deepEqual(r.state.pendingAttachments.value.map(({ name }) => name), ['first']);
+  assert.equal(r.state.uploading.value, false);
+});
+
+test('a wrong-record upload receipt never confirms the queue or refreshes the form', async (t) => {
+  const r = runtime(t);
+  r.handlers.upload = (input) => ({ ...completedUpload(input), res_id: 92 });
+  await r.add('first');
+  assert.equal(await r.flush(91), false);
+  assert.deepEqual(r.state.pendingAttachments.value.map(({ name }) => name), ['first']);
+  assert.deepEqual(r.refreshes, []);
+  assert.match(r.errors[0], /回执与目标记录不一致/);
+});
+
+test('a retained draft retires a confirmed upload without replaying it when reactivated', async (t) => {
+  const r = runtime(t);
+  const started = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  r.handlers.upload = (input) => { started.resolve(input); return response.promise; };
+  await r.add('first');
+  await r.add('second');
+  const batch = r.flush(91);
+  const first = await started.promise;
+  r.active.value = false;
+  r.active.value = true;
+  assert.equal(await r.flush(91), false, 'no replay while the original write is outstanding');
+  response.resolve(completedUpload(first));
+  assert.equal(await batch, false);
+  assert.deepEqual(r.state.pendingAttachments.value.map(({ name }) => name), ['second']);
+  r.handlers.upload = completedUpload;
+  assert.equal(await r.flush(91), true);
+  assert.deepEqual(r.calls.map(({ name }) => name), ['first', 'second']);
 });

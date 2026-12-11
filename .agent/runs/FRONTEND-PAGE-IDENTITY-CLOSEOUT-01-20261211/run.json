@@ -61,6 +61,7 @@
     "frontend/apps/web/scripts/native_action_contract_consumption_test.ts",
     "frontend/apps/web/scripts/native_action_execution_test.mjs",
     "frontend/apps/web/scripts/native_action_notification_test.ts",
+    "frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs",
     "frontend/apps/web/scripts/native_chatter_ownership_test.mjs",
     "frontend/apps/web/scripts/native_import_lifecycle_test.ts",
     "frontend/apps/web/scripts/native_modifier_test.ts",
@@ -987,10 +988,22 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "record-attachment-ownership": {
+      "target": "verify.frontend.create_record_user_journey.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/create_record_user_journey_test.ts",
+        "frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs",
+        "frontend/apps/web/src",
+        "frontend/packages/schema",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit the separate record attachment panel for stale upload and delete receipts. Keep pending relation-search contract additions in the separate producer track.",
+  "next_exact_step": "Verify contract failure rendering through the actual form route and reconcile the inherited professional workflow guard. Keep pending producer-side relation search and attachment version declarations separate.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

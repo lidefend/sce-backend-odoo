@@ -674,7 +674,7 @@ import {
 import { resolveRecordWritePolicy, type RecordWriteBaseline } from './contractForm/recordWriteProtocol';
 import {
   useNativeAttachmentRuntime,
-  nativeAttachmentRefreshDecision,
+  refreshNativeAttachmentRecord,
   type NativeAttachmentViewerLike,
 } from './contractForm/useNativeAttachmentRuntime';
 import { useNativeChatterRuntime } from './contractForm/useNativeChatterRuntime';
@@ -736,7 +736,7 @@ import { useFormNavigationActionsRuntime } from './contractForm/useFormNavigatio
 import { useContractV2ShadowDiagnostics } from './contractForm/useContractV2ShadowDiagnostics';
 import { useContractFormPageState } from './contractForm/useContractFormPageState';
 import { buildFormRequestContext } from './contractForm/formRequestContext';
-import { normalizeFormRouteOwnerIdentity } from './contractForm/formRouteInstanceIdentity';
+import { formRouteInstanceOwnsRoute, normalizeFormRouteOwnerIdentity } from './contractForm/formRouteInstanceIdentity';
 import {
   resolveContractFormRouteModel,
   resolveContractFormRouteRecordId,
@@ -1087,16 +1087,23 @@ const {
 } = useNativeAttachmentRuntime({
   model: () => model.value,
   recordId: () => recordId.value,
+  active: () => isComponentActive.value && isFormPageRouteOwner(route.name)
+    && formRouteInstanceOwnsRoute(instanceRouteIdentity.value, formRouteOwnerIdentity()),
+  surfaceIdentity: formActionSurfaceIdentity,
+  dismissConfirmation: (owner) => intentConfirmationRef.value?.cancel(owner),
   maxBytes: () => nativeAttachmentMaxBytes.value,
   acceptedTypes: () => nativeAttachmentAcceptedTypes.value,
   canUpload: () => nativeAttachmentUploadEnabled.value,
   resolveLabel: (key, fallback) => resolveNativeAttachmentLabel(key, fallback),
-  reloadTimeline: async (resId = recordId.value, targetModel = model.value) => {
-    await loadNativeChatterTimeline(resId, targetModel);
-    const decision = nativeAttachmentRefreshDecision(targetModel, resId, model.value, recordId.value, hasChanges.value);
-    if (decision === 'refresh') await reload();
-    if (decision === 'deferred') submissionFeedback.value = { kind: 'warn', message: '附件已更新，请先保存当前修改以更新办理条件。' };
-  },
+  refreshRecord: (resId, targetModel, ownsOperation) => refreshNativeAttachmentRecord({
+    ownsOperation,
+    isDirty: () => hasChanges.value,
+    refreshTimeline: () => loadNativeChatterTimeline(resId, targetModel),
+    refreshForm: () => reload(),
+    deferFormRefresh: () => {
+      submissionFeedback.value = { kind: 'warn', message: '附件已更新，当前修改已保留。办理条件将在重新加载表单后更新。' };
+    },
+  }),
   viewerRef: attachmentViewerRef,
   onPendingUploadFailed: (message) => {
     validationErrors.value = [message];
@@ -1107,12 +1114,10 @@ const {
 const nativeChatterAutoLoadKey = ref('');
 async function confirmAndDeleteNativeAttachment(entry: ChatterTimelineEntry) {
   const attachmentName = String(entry.attachment?.name || entry.title || '当前附件').trim() || '当前附件';
-  const confirmed = await intentConfirmationRef.value?.confirm({
+  await deleteNativeAttachment(entry, (owner) => intentConfirmationRef.value?.confirm({
     actionLabel: '删除附件',
     message: `附件“${attachmentName}”删除后无法恢复，是否继续？`,
-  });
-  if (confirmed !== true) return;
-  await deleteNativeAttachment(entry);
+  }, owner) ?? Promise.resolve(false));
 }
 async function confirmAndDeleteNativeMessage(entry: ChatterTimelineEntry) {
   const author = String(entry.message?.author_name || entry.typeLabel || '当前用户').trim() || '当前用户';
