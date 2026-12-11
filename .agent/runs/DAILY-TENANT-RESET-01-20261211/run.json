@@ -69,10 +69,10 @@
   "local_validation": {
     "status": "PASS",
     "entrypoint": "make ci.local.iteration",
-    "receipt": ".runtime/frontend-dev-validation/executions/20261211T023923Z-2838486-269157730/receipt.json",
+    "receipt": ".runtime/frontend-dev-validation/executions/20261211T024315Z-2872601-828558810/receipt.json",
     "executed_targets": 2,
     "reused_targets": 16,
-    "customer_bootstrap_tests": 19,
+    "customer_bootstrap_tests": 20,
     "verification_lane_coverage": "PASS"
   },
   "blockers": [

@@ -113,9 +113,9 @@ PR #1207 合并后的首次 Practice reset 已完成数据库删除/重建、基
 
 全租户入口验证：
 
-- `verify.daily.runtime.tenant.customer_bootstrap.unit`: 19 tests passed；
+- `verify.daily.runtime.tenant.customer_bootstrap.unit`: 20 tests passed；
 - `ci.local.iteration`: PASS，2 个最终受影响目标实际执行、16 个未变目标复用既有通过证据，
-  receipt `.runtime/frontend-dev-validation/executions/20261211T023923Z-2838486-269157730/receipt.json`；
+  receipt `.runtime/frontend-dev-validation/executions/20261211T024315Z-2872601-828558810/receipt.json`；
 - 现网只读 discovery/preflight: 识别 `customer_tenant_dev` 与
   `customer_tenant_practice`，在缺失宝盛签名载体时于任何数据库写入前阻断，evidence
   `.runtime/daily-tenant-reset/all-customer-preflight.json`。

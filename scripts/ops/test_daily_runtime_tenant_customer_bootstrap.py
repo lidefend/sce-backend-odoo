@@ -307,6 +307,36 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 self.assertEqual(bootstrap.main(argv), 2)
                 execute.assert_not_called()
 
+    def test_batch_reset_uses_tenant_runtime_entries_without_single_entry_flag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            argv = [
+                "--ssh-host", "sc-root",
+                "--declaration", str(
+                    ROOT / "config/ops/daily_runtime_database_duties.v1.json"
+                ),
+                "--all-customer-dev",
+                "--carrier-root", str(root / "carriers"),
+                "--operation", "reset",
+                "--expected-sha", "a" * 40,
+                "--evidence", str(root / "evidence.json"),
+            ]
+            environment = {
+                bootstrap.CONFIRM_ENV: bootstrap.CONFIRM_VALUE,
+                bootstrap.RESET_CONFIRM_ENV: bootstrap.RESET_CONFIRM_VALUE,
+            }
+            with mock.patch.dict(os.environ, environment), \
+                 mock.patch.object(
+                     bootstrap,
+                     "execute_all",
+                     return_value={"status": "PASS"},
+                 ) as execute, \
+                 mock.patch("sys.stdout"), \
+                 mock.patch("sys.stderr"):
+                self.assertEqual(bootstrap.main(argv), 0)
+                execute.assert_called_once()
+                self.assertNotIn("entry_path", execute.call_args.kwargs)
+
     def test_reset_confirmation_precedes_remote_execution(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

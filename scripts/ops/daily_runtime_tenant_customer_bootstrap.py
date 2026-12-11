@@ -1080,7 +1080,7 @@ def main(argv=None) -> int:
                         RESET_SKIP_RECOVERY_CONFIRM_VALUE,
                     )
                 )
-            if not options.entry:
+            if not batch_mode and not options.entry:
                 raise BootstrapError("--entry is required for customer reset")
             if options.skip_recovery_point and not options.reset_reason.strip():
                 raise BootstrapError("--reset-reason is required when recovery is skipped")
