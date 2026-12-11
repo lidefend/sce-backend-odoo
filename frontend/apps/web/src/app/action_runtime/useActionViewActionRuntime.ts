@@ -66,6 +66,13 @@ type ContractActionResponseNavigation = {
   query?: Dict;
 };
 
+export type RecordActionInvocation = {
+  recordId: number;
+  isCurrent: () => boolean;
+  canDispatch: () => boolean;
+  refreshScene: (ownsOperation: () => boolean) => Promise<void>;
+};
+
 type UseActionViewActionRuntimeOptions = {
   selectedIds: Ref<number[]>;
   batchBusy: Ref<boolean>;
@@ -128,10 +135,13 @@ function buildMutationContext(action: ContractActionButtonLike, recordId: number
 }
 
 export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOptions) {
-  async function applyActionRefreshPolicy(ownsOperation: () => boolean, policy?: ProjectionRefreshPolicy) {
+  async function applyActionRefreshPolicy(
+    ownsOperation: () => boolean, policy?: ProjectionRefreshPolicy, invocation?: RecordActionInvocation,
+  ) {
+    const refreshScene = invocation ? () => invocation.refreshScene(ownsOperation) : options.load;
     if (!ownsOperation()) return;
     if (!policy) {
-      await options.load();
+      await refreshScene();
       return;
     }
     if (!policy.on_success.length) return;
@@ -139,7 +149,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     await options.executeProjectionRefresh({
       policy,
       ownsOperation,
-      refreshScene: options.load,
+      refreshScene,
       refreshSession: options.sessionLoadAppInit,
       recordTrace: ({ intent, writeMode, latencyMs }) => {
         options.recordIntentTrace({ intent, writeMode: writeMode ?? '', latencyMs: latencyMs ?? undefined });
@@ -147,11 +157,13 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     });
   }
 
-  async function runContractAction(action: ContractActionButtonLike) {
-    if (action.enabled === false || options.batchBusy.value) return;
+  async function runContractAction(action: ContractActionButtonLike, invocation?: RecordActionInvocation) {
+    if (options.batchBusy.value || (invocation ? !invocation.canDispatch() : action.enabled === false)) return;
     const ownsView = options.captureOperation();
-    const ownsOperation = () => ownsView() && options.isActionCurrent?.(action) !== false;
+    const ownsOperation = () => ownsView() && options.isActionCurrent?.(action) !== false
+      && invocation?.isCurrent() !== false;
     if (!ownsOperation()) return;
+    if (invocation) options.batchMessage.value = '';
     const releaseBusy = beginBooleanActivity(options.batchBusy);
     try {
       let actionParams: Dict = {};
@@ -159,7 +171,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
         try {
           const confirmation = contractActionConfirmationPrompt(action);
           if (confirmation && !await options.requestConfirmation?.(confirmation)) return;
-          if (!ownsOperation()) return;
+          if (!ownsOperation() || (invocation && !invocation.canDispatch())) return;
           const supplied = await collectActionParams(action, (failure) => {
             if (!ownsOperation()) return;
             options.batchMessage.value = failure === 'unsupported_params'
@@ -173,13 +185,16 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
           return;
         }
       }
-      await executeCurrentAction(action, actionParams, ownsOperation);
+      if (invocation && !invocation.canDispatch()) return;
+      await executeCurrentAction(action, actionParams, ownsOperation, invocation);
     } finally {
       releaseBusy();
     }
   }
 
-  async function executeCurrentAction(action: ContractActionButtonLike, actionParams: Dict, ownsOperation: () => boolean) {
+  async function executeCurrentAction(
+    action: ContractActionButtonLike, actionParams: Dict, ownsOperation: () => boolean, invocation?: RecordActionInvocation,
+  ) {
     const kind = String(action.kind || '').trim();
     const selection = action.selection || 'none';
     if (kind === 'open') {
@@ -210,7 +225,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     }
 
     if (action.mutation) {
-      const ids = resolveSelectedIdsForAction(selection, options.selectedIds.value);
+      const ids = invocation ? [invocation.recordId] : resolveSelectedIdsForAction(selection, options.selectedIds.value);
       const contextRecordId = options.resolveActionContextRecordId();
       const execIds = options.resolveExecIds({ selectedIds: ids, contextRecordId });
       if (!execIds.length && mutationRequiresRecordContext(action)) {
@@ -248,12 +263,12 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
       }
       options.batchMessage.value = options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
       if (successCount > 0) {
-        await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy);
+        await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy, invocation);
       }
       return;
     }
 
-    const ids = resolveSelectedIdsForAction(selection, options.selectedIds.value);
+    const ids = invocation ? [invocation.recordId] : resolveSelectedIdsForAction(selection, options.selectedIds.value);
     const selectionMessage = options.resolveSelectionBlockMessage({
       selection,
       selectedCount: ids.length,
@@ -330,7 +345,14 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     options.batchMessage.value = terminalFeedback?.message
       || options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
     if (successCount > 0) {
-      await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy);
+      try {
+        await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy, invocation);
+      } catch (error) {
+        if (!invocation) throw error;
+        if (ownsOperation()) {
+          options.batchMessage.value += `。${options.pageText('action_refresh_failed', '操作已执行，页面刷新失败')}`;
+        }
+      }
     }
   }
 

@@ -39,6 +39,7 @@ export type ContractActionButton = ActionPromptDeclaration & {
   entryTarget?: Dict;
   sceneKey?: string;
   enabled: boolean;
+  authorityEnabled: boolean;
   hint: string;
   mutation?: MutationContract;
   refreshPolicy?: ProjectionRefreshPolicy;
@@ -148,6 +149,7 @@ export function useActionViewContractActionButtonRuntime(options: UseActionViewC
       entryTarget: Object.keys(entryTarget).length ? entryTarget : undefined,
       sceneKey: String(payload.scene_key || payload.sceneKey || entryTarget.scene_key || '').trim() || undefined,
       enabled,
+      authorityEnabled: authorityAllowed,
       hint,
       mutation: protocol?.mutation,
       refreshPolicy: protocol?.refresh_policy,

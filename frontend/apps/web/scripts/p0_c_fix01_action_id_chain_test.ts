@@ -94,9 +94,11 @@ const toolbarRow = rows.find((row) => row.key === 'button_immediate_install');
 assert.ok(toolbarRow);
 assert.equal(toolbarRow.selection, 'multi');
 assert.equal(toolbarRow.unified_page_contract_v2_source_channel, 'native_tree_toolbar_action');
+const declaredRefresh = { on_success: ['role_surface_projection'], mode: 'partial' };
 const decodedPromptRule = decodeContractV2ActionRule({
   ...treeToolbarRule,
   requiredParams: ['reason'],
+  refreshPolicy: declaredRefresh,
   required_params: ['record_note'],
   requiresReason: true,
 });
@@ -105,7 +107,9 @@ assert.equal(decodedPromptRule.requires_reason, true);
 assert.throws(() => decodeContractV2ActionRule({ ...treeToolbarRule, requiredParams: 'reason' }));
 const decodedStore = structuredClone(store);
 decodedStore.snapshot.actionContract.actionRuleList = [decodedPromptRule];
-assert.deepEqual(normalizeV2ActionRows(decodedStore)[0].required_params, ['record_note', 'reason']);
+const decodedRow = normalizeV2ActionRows(decodedStore)[0];
+assert.deepEqual(decodedRow.required_params, ['record_note', 'reason']);
+assert.deepEqual(normalizeSceneActionProtocol(decodedRow)?.refresh_policy?.on_success, ['role_surface_projection']);
 const selectedIds = ref([7]);
 const buttonRuntime = useActionViewContractActionButtonRuntime({
   selectedIds,

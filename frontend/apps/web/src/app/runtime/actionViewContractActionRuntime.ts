@@ -10,6 +10,7 @@ export type ContractActionSelection = 'none' | 'single' | 'multi';
 export type ActionViewContractStatusButton = {
   key: string;
   enabled: boolean;
+  authorityEnabled?: boolean;
   hint: string;
   nativeButton?: boolean;
   contractActionId?: string;
@@ -131,7 +132,8 @@ export function applyActionViewV2ButtonStatus<T extends ActionViewContractStatus
   if (status?.visible === false) return null;
   if (status?.disabled === true || (action.nativeButton && (status?.visible !== true || status.disabled !== false))) {
     action.enabled = false;
-    action.hint = status?.reasonMessage || status?.reasonCode || action.hint || '当前契约未授予此操作';
+    action.authorityEnabled = false;
+    action.hint = status?.reasonMessage || status?.reasonCode || '当前契约未授予此操作';
   }
   return action;
 }

@@ -31,7 +31,7 @@
     </dl>
 
     <div v-if="errorMessage" class="planner-error" role="alert">{{ errorMessage }}</div>
-    <div v-if="successMessage" class="planner-success" role="status">{{ successMessage }}</div>
+    <ScInlineState v-if="commandFeedback" state="info" :label="commandFeedback" />
     <main class="planner-canvas">
       <div class="planner-toolbar">
         <div class="planner-selection">
@@ -42,7 +42,7 @@
           <ScButton
             v-for="command in toolbarCommands"
             :key="command.key"
-            :disabled="!commandEnabled(command) || commandBusy"
+            :disabled="Boolean(commandDisabledReason(command)) || commandBusy" :title="commandDisabledReason(command) || undefined"
             variant="secondary"
             @click="runCommand(command)"
           >{{ command.label }}</ScButton>
@@ -51,7 +51,7 @@
           <div class="planner-menu">
             <ScButton :aria-expanded="activeMenu === 'more'" @click="toggleMenu('more')">{{ labels.more }}</ScButton>
             <div v-if="activeMenu === 'more'" class="planner-menu-popover">
-              <ScButton v-for="command in overflowCommands" :key="command.key" :disabled="!commandEnabled(command) || commandBusy" variant="ghost" @click="runCommand(command)">{{ command.label }}</ScButton>
+              <ScButton v-for="command in overflowCommands" :key="command.key" :disabled="Boolean(commandDisabledReason(command)) || commandBusy" :title="commandDisabledReason(command) || undefined" variant="ghost" @click="runCommand(command)">{{ command.label }}</ScButton>
             </div>
           </div>
           <div class="planner-menu">
@@ -98,20 +98,18 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
-  executeHierarchyCommand,
-  hierarchyCommandHasExecutableAuthority,
-  normalizeHierarchyCommand,
   loadHierarchyRows,
   loadHierarchyTree,
-  type HierarchyCommand,
   type HierarchyLevelConfig,
   type HierarchyTreeNode,
 } from '../../app/action_runtime/hierarchyCollectionDataSource';
+import { useHierarchyCommandRuntime } from '../../app/action_runtime/useHierarchyCommandRuntime';
 import { formatDisplayValue } from '../../utils/display';
 import { requireDeclaredNumber } from '../../app/contract/contractGap';
 import ScButton from '../design-system/ScButton.vue';
 import ScTable from '../design-system/ScTable.vue';
 import ScEmptyState from '../design-system/ScEmptyState.vue';
+import ScInlineState from '../design-system/ScInlineState.vue';
 import ScIcon from '../design-system/ScIcon.vue';
 import ScIconButton from '../design-system/ScIconButton.vue';
 import ProductListHeader from '../product-list/ProductListHeader.vue';
@@ -139,7 +137,7 @@ const props = withDefaults(defineProps<{ config: Dict; preferenceScope?: string 
 const emit = defineEmits<{ 'open-record': [row: Dict]; 'open-action': [action: SurfaceAction] }>();
 const defaultLabels: Record<string, string> = {
   surface_aria: 'hierarchy planner', search_label: 'Search', search_placeholder: '', total_prefix: '', total_suffix: '',
-  loading: 'Loading…', refresh: 'Refresh', load_error: 'Unable to load data', open: 'Open', expand_all: 'Expand all', collapse_all: 'Collapse all', more: 'More', view: 'View', details: 'Details', close_details: 'Close details', selected_prefix: 'Selected', select_hint: 'Select a record', operation_success: 'Completed',
+  loading: 'Loading…', refresh: 'Refresh', load_error: 'Unable to load data', open: 'Open', expand_all: 'Expand all', collapse_all: 'Collapse all', more: 'More', view: 'View', details: 'Details', close_details: 'Close details', selected_prefix: 'Selected', select_hint: 'Select a record',
 };
 const labels = computed(() => ({ ...defaultLabels, ...(props.config.labels && typeof props.config.labels === 'object' ? props.config.labels as Dict : {}) }) as Record<string, string>);
 const title = computed(() => String(props.config.title || labels.value.surface_aria));
@@ -148,11 +146,6 @@ const createConfig = computed(() => {
   return { enabled: raw.enabled === true && Boolean(String(raw.label || '').trim()), label: String(raw.label || '') };
 });
 const actions = computed<SurfaceAction[]>(() => (Array.isArray(props.config.actions) ? props.config.actions : []).map((row) => row as SurfaceAction));
-const commands = computed<HierarchyCommand[]>(() => (Array.isArray(props.config.commands) ? props.config.commands : [])
-  .map(normalizeHierarchyCommand)
-  .filter(hierarchyCommandHasExecutableAuthority));
-const toolbarCommands = computed(() => commands.value.filter((command) => command.placement !== 'overflow'));
-const overflowCommands = computed(() => commands.value.filter((command) => command.placement === 'overflow'));
 const detailSections = computed<DetailSection[]>(() => {
   const raw = props.config.detail && typeof props.config.detail === 'object' ? props.config.detail as Dict : {};
   return (Array.isArray(raw.sections) ? raw.sections : []).map((row) => row as DetailSection);
@@ -204,9 +197,7 @@ const activeMenu = ref<'' | 'more' | 'view'>('');
 const plannerElement = ref<HTMLElement | null>(null);
 const keyword = ref('');
 const loading = ref(false);
-const commandBusy = ref(false);
 const errorMessage = ref('');
-const successMessage = ref('');
 const indentSize = 20;
 const allPlannerNodes = computed(() => {
   const output: HierarchyTreeNode[] = [];
@@ -286,11 +277,15 @@ function selectEntry(entry: OutlineEntry): void { selectedRecord.value = entry.r
 function openRecord(record: Dict): void { if (Number(record.id || 0)) emit('open-record', record); }
 function openSelected(): void { if (selectedRecord.value) openRecord(selectedRecord.value); }
 function createRecord(): void { emit('open-record', { id: 'new' }); }
-function commandEnabled(command: HierarchyCommand): boolean {
-  if (!selectedRecord.value) return false;
-  const field = String(command.availability_field || '');
-  return !field || selectedRecord.value[field] === true;
-}
+const { commands, commandBusy, commandFeedback, commandDisabledReason, runCommand } = useHierarchyCommandRuntime({
+  config: () => props.config,
+  model: () => listConfig.value.model,
+  record: () => selectedRecord.value,
+  loading,
+  refresh: refreshAfterCommand,
+});
+const toolbarCommands = computed(() => commands.value.filter((command) => command.placement !== 'overflow'));
+const overflowCommands = computed(() => commands.value.filter((command) => command.placement === 'overflow'));
 function toggleMenu(menu: 'more' | 'view'): void { activeMenu.value = activeMenu.value === menu ? '' : menu; }
 function closeMenus(): void { activeMenu.value = ''; }
 function closeMenusFromOutside(event: MouseEvent): void {
@@ -311,30 +306,24 @@ function defaultExpandedNodeKeys(): Set<string> {
   plannerRoots.value.forEach((node) => visit(node, 0));
   return keys;
 }
-async function reload(): Promise<void> {
+async function reload(ownsOperation = () => true): Promise<void> {
   loading.value = true; errorMessage.value = '';
   try {
-    roots.value = await loadHierarchyTree(levels.value);
+    const nextRoots = await loadHierarchyTree(levels.value, ownsOperation);
+    if (!ownsOperation()) return;
     const result = await loadHierarchyRows({ config: listConfig.value, selectedNode: null, keyword: '', offset: 0 });
+    if (!ownsOperation()) return;
+    roots.value = nextRoots;
     records.value = new Map(result.rows.map((row) => [Number(row.id), row]));
     const nodeKeys = new Set(allPlannerNodes.value.map((node) => node.key));
     expandedKeys.value = expandedKeys.value.size ? new Set([...expandedKeys.value].filter((key) => nodeKeys.has(key))) : defaultExpandedNodeKeys();
     if (selectedRecord.value) selectedRecord.value = records.value.get(Number(selectedRecord.value.id)) || null;
-  } catch (error) { errorMessage.value = error instanceof Error ? error.message : labels.value.load_error; }
+  } catch (error) { if (ownsOperation()) errorMessage.value = error instanceof Error ? error.message : labels.value.load_error; }
   finally { loading.value = false; }
 }
-async function runCommand(command: HierarchyCommand): Promise<void> {
-  if (!commandEnabled(command) || !selectedRecord.value || commandBusy.value) return;
-  commandBusy.value = true; errorMessage.value = '';
-  successMessage.value = '';
-  try {
-    await executeHierarchyCommand({ model: listConfig.value.model, recordId: Number(selectedRecord.value.id), command });
-    closeMenus();
-    await reload();
-    successMessage.value = `${command.label}：${labels.value.operation_success}`;
-  }
-  catch (error) { errorMessage.value = error instanceof Error ? error.message : labels.value.load_error; }
-  finally { commandBusy.value = false; }
+async function refreshAfterCommand(ownsOperation: () => boolean): Promise<void> {
+  closeMenus();
+  await reload(ownsOperation);
 }
 onMounted(() => { document.addEventListener('click', closeMenusFromOutside); document.addEventListener('keydown', closeMenusFromKeyboard); void reload(); });
 onBeforeUnmount(() => { document.removeEventListener('click', closeMenusFromOutside); document.removeEventListener('keydown', closeMenusFromKeyboard); });
@@ -367,7 +356,6 @@ onBeforeUnmount(() => { document.removeEventListener('click', closeMenusFromOuts
 .outline-toggle :deep(.sc-icon.is-expanded) { transform: rotate(90deg); }
 .planner-state { display: grid; min-height: 420px; place-content: center; color: var(--sc-app-text-secondary); }
 .planner-error { padding: var(--sc-space-xs) var(--sc-space-sm); border: 1px solid var(--sc-app-danger-border); background: var(--sc-app-danger-bg); color: var(--sc-app-danger-text); }
-.planner-success { padding: var(--sc-space-xs) var(--sc-space-sm); border: 1px solid var(--sc-app-success-border); background: var(--sc-app-success-bg); color: var(--sc-app-success-text); }
 .planner-drawer { position: absolute; z-index: 4; inset-block: 0; right: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(420px, 42vw); border-left: 1px solid var(--sc-app-border); background: var(--sc-app-panel); box-shadow: var(--sc-app-shadow-lg); }
 .planner-drawer header { display: flex; align-items: center; justify-content: space-between; gap: var(--sc-space-sm); min-height: var(--sc-product-list-toolbar-height); padding: var(--sc-space-xs) var(--sc-surface-padding); border-bottom: 1px solid var(--sc-app-border); }
 .planner-drawer-body { overflow: auto; padding: var(--sc-surface-padding); }

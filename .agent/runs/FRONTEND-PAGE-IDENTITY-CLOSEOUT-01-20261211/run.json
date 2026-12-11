@@ -39,6 +39,7 @@
     "frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts",
     "frontend/apps/web/scripts/create_record_user_journey_test.ts",
     "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
+    "frontend/apps/web/scripts/hierarchy_command_authority_test.ts",
     "frontend/apps/web/scripts/native_action_contract_consumption_test.ts",
     "frontend/apps/web/scripts/native_action_notification_test.ts",
     "frontend/apps/web/scripts/native_modifier_test.ts",
@@ -57,6 +58,7 @@
     "frontend/apps/web/scripts/standard_shell_composition_test.ts",
     "frontend/apps/web/src/App.vue",
     "frontend/apps/web/src/app/actionViewRouteLeaseCore.js",
+    "frontend/apps/web/src/app/action_runtime/hierarchyCollectionDataSource.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewActionPresentationRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewActionRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewCollectionActionRuntime.ts",
@@ -72,6 +74,7 @@
     "frontend/apps/web/src/app/action_runtime/useActionViewSelectionActionRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewTriggerRuntime.ts",
     "frontend/apps/web/src/app/action_runtime/useCollectionViewContextRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useHierarchyCommandRuntime.ts",
     "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
     "frontend/apps/web/src/app/activityPageRetention.ts",
     "frontend/apps/web/src/app/activityRuntimeQuery.ts",
@@ -121,6 +124,8 @@
     "frontend/apps/web/src/app/sessionExpiredRecovery.ts",
     "frontend/apps/web/src/app/usePublishedPageIdentity.ts",
     "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue",
+    "frontend/apps/web/src/components/action/HierarchyBrowser.vue",
+    "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
     "frontend/apps/web/src/components/business/ContractReasonDialog.vue",
     "frontend/apps/web/src/components/business/IntentConfirmationDialog.vue",
     "frontend/apps/web/src/components/business/NativeImportWizard.vue",
@@ -178,6 +183,7 @@
     "scripts/verify/frontend_state_presentation_guard.py",
     "scripts/verify/frontend_system_state_recovery_guard.py",
     "scripts/verify/group_summary_runtime_guard.py",
+    "scripts/verify/hierarchy_browser_architecture_guard.py",
     "scripts/verify/search_groupby_savedfilters_guard.py",
     "scripts/verify/test_frontend_state_presentation_guard.py",
     "scripts/verify/test_frontend_system_state_recovery_guard.py",
@@ -481,10 +487,23 @@
         "frontend/pnpm-lock.yaml",
         "make/frontend.mk"
       ]
+    },
+    "hierarchy-command-consumption": {
+      "target": "verify.frontend.hierarchy_command_authority.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/hierarchy_command_authority_test.ts",
+        "frontend/apps/web/src/app",
+        "frontend/apps/web/src/components/action/HierarchyBrowser.vue",
+        "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Audit collection action admission across layouts and reconcile remaining non-native action carriers.",
+  "next_exact_step": "Audit the installed hierarchy command declarations against the generated collection action rules, starting with the six WBS command placements.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

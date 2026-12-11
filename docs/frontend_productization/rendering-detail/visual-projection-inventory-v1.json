@@ -293,7 +293,7 @@
     },
     {
       "category": "other",
-      "digest": "7cc56ad116611e2441d917d70ff947987ad83b4e14544ddd7734e6d039e989cb",
+      "digest": "cf2ff82d183d91f097f0536bfe3e5346a3f62d762ef8a30462008f30db81c4e9",
       "nativeStyleSelectors": [],
       "path": "components/action/HierarchyBrowser.vue",
       "referenceNativeStyleSelectors": [],
@@ -306,12 +306,13 @@
       "scComponents": [
         "ScButton",
         "ScEmptyState",
+        "ScInlineState",
         "ScTable"
       ]
     },
     {
       "category": "other",
-      "digest": "0af27b3a15be253c21162f18801b8aa4c504f4ba5d88ab1110f2dc0d563b577d",
+      "digest": "cdb6779ee30e1277517b501cd74e3822916732eb9bf412ad88558bec84c3ad1c",
       "nativeStyleSelectors": [],
       "path": "components/action/HierarchyPlanner.vue",
       "referenceNativeStyleSelectors": [],
@@ -328,6 +329,7 @@
         "ScEmptyState",
         "ScIcon",
         "ScIconButton",
+        "ScInlineState",
         "ScTable"
       ]
     },
@@ -2813,7 +2815,7 @@
     },
     {
       "category": "collection",
-      "digest": "8560d28355098f2409a95a6b09911d54172bfa78ac9c5c58c5d6bcfba32d6e39",
+      "digest": "c2cd863e3c10e4b84e3a5fe6eec79145212d62c7f01852d8598dbb10f4bf1ead",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3371,7 +3373,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "44e77710479bbe16f9cd97bb3f54748d1a9c42af66a202068dac04eea11c85ba",
+  "currentInputDigest": "6f2733fb472b27720aef284179f9cac648ad98c5708081de1c84b2d2728858cf",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

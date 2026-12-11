@@ -96,7 +96,7 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
             xml_id: button.xml_id ?? button.xmlId,
             context: button.context ?? button.context_raw ?? button.contextRaw,
           },
-      refresh_policy: projectionRefreshPolicyForMode(action.refreshMode),
+      refresh_policy: action.refreshPolicy ?? projectionRefreshPolicyForMode(action.refreshMode),
       target_model: String(target.model || '').trim(),
       selection: declaredSelection || (action.executionScope === 'recordset' ? 'multi' : 'none'),
       execution_scope: action.executionScope,

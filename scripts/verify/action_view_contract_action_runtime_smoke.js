@@ -274,6 +274,47 @@ async function main() {
   assertState(events.length === 0 && requests.length === beforePrompts + 1
     && batchMessage.value.includes('未支持'), 'unsupported required parameters have an explicit outcome and no write');
 
+  const beforeRecord = requests.length;
+  let recordAvailable = true;
+  let stillOnHierarchy = true;
+  const recordInvocation = {
+    recordId: 42,
+    canDispatch: () => recordAvailable,
+    isCurrent: () => stillOnHierarchy,
+    refreshScene: async () => { events.push('hierarchy'); },
+  };
+  const hierarchyAction = {
+    ...protectedAction, enabled: false, selection: 'single', executionScope: 'record',
+  };
+  confirm = async () => { recordAvailable = false; return true; };
+  events.length = 0;
+  await hook.runContractAction(hierarchyAction, recordInvocation);
+  assertState(events.join(',') === 'confirm' && requests.length === beforeRecord,
+    'a change in the recorded command selection during a prompt prevents dispatch');
+
+  confirm = async () => true;
+  recordAvailable = true;
+  events.length = 0;
+  await hook.runContractAction(hierarchyAction, recordInvocation);
+  assertState(events.join(',') === 'confirm,reason' && requests.length === beforeRecord + 1
+    && requests.at(-1).res_id === 42 && requests.at(-1).action_params.reason === 'declared reason',
+    'the hierarchy command uses its selected record and respects the no-refresh declaration');
+
+  events.length = 0;
+  const refreshable = { ...hierarchyAction, requiresConfirmation: false, requiredParams: [],
+    refreshPolicy: { on_success: ['scene_projection'] } };
+  await hook.runContractAction(refreshable, recordInvocation);
+  assertState(events.join(',') === 'hierarchy,trace', 'hierarchy refresh reads its own projection only');
+
+  events.length = 0;
+  pendingButton = () => new Promise(resolve => { release = resolve; });
+  const lateHierarchy = hook.runContractAction(refreshable, recordInvocation);
+  stillOnHierarchy = false;
+  release({});
+  await lateHierarchy;
+  assertState(events.length === 0 && batchMessage.value === '',
+    'leaving the hierarchy suppresses late feedback and refresh');
+
   const nativeWithoutStatus = runtime.applyActionViewV2ButtonStatus(
     { key: 'confirm', contractActionId: 'action.confirm', backendIdentity: 'native.confirm', nativeButton: true, enabled: true, hint: '' }, {},
   );

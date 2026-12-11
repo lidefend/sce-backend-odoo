@@ -2807,6 +2807,7 @@ function decodeActionRule(
   const modifiers = optionalRecord(raw, 'modifiers', path, issues);
   const presentation = optionalRecord(raw, 'presentation', path, issues);
   const actionSafety = optionalRecord(raw, 'actionSafety', path, issues);
+  const refreshPolicy = optionalRecord(raw, 'refreshPolicy', path, issues);
   const requiredParamKeys = ['required_params', 'requiredParams'].filter(key => Object.prototype.hasOwnProperty.call(raw, key));
   const requiredParams = [...new Set(requiredParamKeys.flatMap(key =>
     decodeUniqueStringArray(raw[key], `${path}.${key}`, issues),
@@ -2879,6 +2880,7 @@ function decodeActionRule(
     ...(visibleProfiles !== undefined ? { visibleProfiles } : {}),
     ...(presentation && Object.keys(presentation).length ? { presentation } : {}),
     ...(actionSafety && Object.keys(actionSafety).length ? { actionSafety } : {}),
+    ...(refreshPolicy && Object.keys(refreshPolicy).length ? { refreshPolicy } : {}),
     ...(requiredParamKeys.length ? { required_params: requiredParams } : {}),
     ...(requiresReason !== undefined || requiresReasonAlias !== undefined
       ? { requires_reason: requiresReason === true || requiresReasonAlias === true } : {}),

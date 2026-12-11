@@ -461,7 +461,7 @@
       "literal": "success",
       "path": "frontend/apps/web/src/app/action_runtime/useActionViewActionRuntime.ts",
       "lines": [
-        311
+        326
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1369,7 +1369,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1294
+        1295
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1396,7 +1396,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2892
+        2900
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

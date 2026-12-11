@@ -33,7 +33,7 @@ def main() -> int:
             ("ScTable", "standard ScTable adapter"),
             ("ScEmptyState", "standard ScEmptyState"),
             ("hierarchyCollectionDataSource", "action-runtime hierarchy data source"),
-            ("executeHierarchyCommand", "contract command runtime"),
+            ("useHierarchyCommandRuntime", "shared collection command runtime"),
             ("formatDisplayValue", "shared field display formatter"),
         ):
             require(component, needle, f"{component_name} must reuse {label}", errors)
@@ -54,6 +54,7 @@ def main() -> int:
 
     require(action_view, '@open-record="handleRowClick"', "Hierarchy record navigation must use ActionView navigation runtime", errors)
     require(action_view, '@open-action="openHierarchyAction"', "Hierarchy actions must use the ActionView navigation adapter", errors)
+    require(action_view, "provide(hierarchyCommandSurface", "Hierarchy commands must consume the current ActionView contract and executor", errors)
     require(header, "product-list-header__tools--aligned", "ProductListHeader must own the reusable aligned-toolbar mode", errors)
 
     if errors:

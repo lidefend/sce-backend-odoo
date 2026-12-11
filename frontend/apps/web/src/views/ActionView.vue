@@ -599,7 +599,7 @@
 import { collectColumnSelections } from '../app/presentation/collectionStatusPresentation';
 import { listColumnVisibilityBlockReason } from '../pages/listPage/listColumnVisibility';
 import { FIELD_VALUE_FALSE_TEXT, FIELD_VALUE_TRUE_TEXT } from '../utils/fieldSemantics.ts';
-import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, onErrorCaptured, onMounted, ref, watch, type Ref } from 'vue';
+import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, onErrorCaptured, onMounted, provide, ref, watch, type Ref } from 'vue';
 import { logger } from '../utils/logger';
 import {
   buildActionViewFieldFilter,
@@ -674,6 +674,7 @@ import { normalizeSceneActionProtocol } from '../app/sceneActionProtocol';
 import { executeProjectionRefresh } from '../app/projectionRefreshRuntime';
 import { executeSceneMutation } from '../app/sceneMutationRuntime';
 import { useActionViewActionRuntime } from '../app/action_runtime/useActionViewActionRuntime';
+import { hierarchyCommandSurface } from '../app/action_runtime/useHierarchyCommandRuntime';
 import { useActionViewSelectionRuntime } from '../app/action_runtime/useActionViewSelectionRuntime';
 import { useActionViewSelectionActionRuntime, type ActionBatchPolicy } from '../app/action_runtime/useActionViewSelectionActionRuntime';
 import { useActionViewCollectionActionRuntime } from '../app/action_runtime/useActionViewCollectionActionRuntime';
@@ -2280,6 +2281,13 @@ const { runContractAction } = useActionViewActionRuntime({
   buildButtonRequest: buildContractActionButtonRequest,
   resolveResponseNavigation: resolveContractActionResponseNavigation,
   shouldNavigate: shouldNavigateContractAction,
+});
+
+provide(hierarchyCommandSurface, {
+  actions: computed(() => actionId.value && menuId.value ? contractActionButtons.value : []),
+  busy: batchBusy,
+  feedback: batchMessage,
+  run: runContractAction,
 });
 
 const loadAssigneeOptions = async () => {};

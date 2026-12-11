@@ -26,6 +26,7 @@ or industry-owned business rules.
 | `usePageContract('action')` | Consumes action-page contract text, actions, sections, and targets. | Contract consumption only; no local permission invention. |
 | `useActionPageModel` | Builds the current action-page view model from records, contracts, and runtime state. | View-model assembly; no API writes. |
 | `useActionViewActionRuntime` | Executes declared action commands and applies navigation, feedback and refresh while the initiating collection query owns the operation. | Keep dispatch and asynchronous settlement together. |
+| `useHierarchyCommandRuntime` | Matches hierarchy command placements to the current page action rule and validates the selected row. | Hierarchy renderers supply selection and their read callback. ActionView owns dispatch, dialogs, feedback and the refresh policy. |
 
 ## Responsibility Bands
 
