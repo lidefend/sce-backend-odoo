@@ -3,7 +3,7 @@
   "goal": {
     "id": "DAILY-TENANT-RESET-01-20261211",
     "title": "Add governed reset for declared customer development tenants",
-    "status": "active",
+    "status": "verification_pending",
     "formal_product_layer": "P4",
     "layer_target": "daily customer tenant lifecycle and signed first-business bootstrap",
     "module": [

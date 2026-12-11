@@ -51,7 +51,8 @@ DAILY_RUNTIME_TENANT_RESET_REASON='<owner-authorized reason>'
 
 - `verify.daily.runtime.database.duty`
 - `verify.daily.runtime.tenant.customer_bootstrap.unit`
-- `ci.local.iteration`
+- `ci.local.iteration`: PASS，24 个受影响目标；receipt
+  `.runtime/frontend-dev-validation/executions/20261211T013710Z-2257150-790099821/receipt.json`
 - exact-head required PR CI
 
 验证面登记：新增入口 `daily.runtime.tenant.customer_reset` 以

@@ -65,11 +65,20 @@
       "kind": "offline"
     }
   },
+  "local_validation": {
+    "status": "PASS",
+    "entrypoint": "make ci.local.iteration",
+    "receipt": ".runtime/frontend-dev-validation/executions/20261211T013710Z-2257150-790099821/receipt.json",
+    "executed_targets": 24,
+    "database_duty_tests": 181,
+    "customer_bootstrap_tests": 13,
+    "verification_lane_coverage": "PASS"
+  },
   "blockers": [],
-  "next_exact_step": "Run the repository iteration gate, commit the exact candidate, publish it and complete exact-head required CI.",
+  "next_exact_step": "Publish the exact committed HEAD and complete current-base required PR CI.",
   "id": "DAILY-TENANT-RESET-01-20261211",
   "branch": "fix/daily-tenant-reset-20261211",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/DAILY-TENANT-RESET-01-20261211.yaml",
   "record": "docs/ops/iterations/daily_tenant_reset_01_20261211.md"
 }
