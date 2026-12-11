@@ -299,8 +299,17 @@ if database != expected_database:
     raise RuntimeError("TCB_DATABASE_TARGET_MISMATCH")
 if provisioning.environment_role(env) != "customer_production":
     raise RuntimeError("TCB_CUSTOMER_PRODUCTION_ROLE_REQUIRED")
-if env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key", "") != contract["tenant_key"]:
-    raise RuntimeError("TCB_TENANT_KEY_MISMATCH")
+params = env["ir.config_parameter"].sudo()
+bound_tenant_key = str(params.get_param("sc.tenant.bound_tenant_key", "") or "").strip()
+if bound_tenant_key != contract["tenant_key"]:
+    if operation != "apply":
+        raise RuntimeError("TCB_TENANT_KEY_MISMATCH")
+    if bound_tenant_key:
+        raise RuntimeError("TCB_TENANT_KEY_MISMATCH")
+    params.set_param("sc.tenant.bound_tenant_key", contract["tenant_key"])
+    bound_tenant_key = str(params.get_param("sc.tenant.bound_tenant_key", "") or "").strip()
+    if bound_tenant_key != contract["tenant_key"]:
+        raise RuntimeError("TCB_TENANT_KEY_BIND_FAILED")
 
 Company = env["res.company"].sudo().with_context(active_test=False)
 Users = env["res.users"].sudo().with_context(active_test=False)
@@ -468,6 +477,7 @@ print(__MARKER__ + json.dumps({
     "operation": operation,
     "database": database,
     "tenant_key": contract["tenant_key"],
+    "bound_tenant_key": bound_tenant_key,
     "changed": changed,
     "company": {
         "id": company.id,
@@ -538,6 +548,8 @@ def validate_receipt(payload: dict, contract: dict, operation: str, duty: dict) 
         raise BootstrapError("receipt names another database")
     if payload.get("tenant_key") != contract["tenant_key"]:
         raise BootstrapError("receipt names another tenant")
+    if payload.get("bound_tenant_key") != contract["tenant_key"]:
+        raise BootstrapError("receipt did not bind the signed tenant key")
     company = payload.get("company")
     registration = payload.get("registration")
     admin = payload.get("admin")
