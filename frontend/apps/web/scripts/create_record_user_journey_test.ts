@@ -172,6 +172,7 @@ const stagedState = useRecordFormState({
   setRelationKeyword: (name: string, keyword: string) => { stagedKeywords[name] = keyword; },
   clearDynamicRelationDependents: () => {},
   relationOptionsForField: () => [{ id: 17, label: 'Selected' }, { id: 31, label: 'Replacement' }],
+  mergeRelationOptions: () => {},
   queryRelationOptions: async () => [],
   quickCreateRelation: async (_name: string, _descriptor: unknown, label: string) => {
     stagedCreateCalls.push(label); stagedDraft.owner_id = 28; return true;

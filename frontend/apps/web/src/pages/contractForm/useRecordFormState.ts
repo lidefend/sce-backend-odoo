@@ -8,7 +8,7 @@ import { triggerOnchange } from '../../api/onchange';
 import { fieldRequiresServerOnchange } from './contractActionRules';
 import { fieldType, normalizeRelationIds, sanitizeUiErrorMessage } from './fieldUtils';
 import { normalizeComparable, normalizeContractFieldValue } from './valueUtils';
-import { buildOnchangeRequestPayload, normalizeOnchangeFieldPatch, normalizeOnchangeResponse } from './onchangeNormalization';
+import { buildOnchangeRequestPayload, normalizeOnchangeFieldPatch, normalizeOnchangeResponse, type NormalizedOnchangeResponse } from './onchangeNormalization';
 import { shouldWriteFieldValue } from './saveRecordHelpers';
 import { buildFormRequestContext } from './formRequestContext';
 import { buildOnchangeDraftSnapshot, matchesOnchangeDraft } from './onchangeRoundtripIdentity';
@@ -27,6 +27,9 @@ export function useRecordFormState(context: {
   executeRelationQuickCreate?: ExecuteRelationQuickCreate;
   canQuickCreateRelation?: (field: string, occurrenceKey: string) => boolean;
   resolveOnchangeViewId?: () => unknown;
+  resolveOnchangeContext?: () => Record<string, unknown>;
+  applyOnchangeWidgetStatus?: (rows: NormalizedOnchangeResponse['widgetStatus']) => void;
+  resetOnchangeWidgetStatus?: () => void;
   onchangeSurfaceIdentity?: () => string | null;
   childInteractionsPending?: () => boolean;
   formFields:ComputedRef<Record<string,FieldDescriptor>>; model:ComputedRef<string>; recordId:ComputedRef<number|null>;
@@ -120,6 +123,7 @@ export function useRecordFormState(context: {
     context.onchangeWarnings.value = [];
     context.onchangeLinePatches.value = [];
     context.onchangeModifiersPatch.value = {};
+    context.resetOnchangeWidgetStatus?.();
   }
 
   function adoptOnchangeSurface(surface: string | null) {
@@ -373,11 +377,12 @@ export function useRecordFormState(context: {
         view_id: onchangeViewId(),
         values,
         changed_fields: changed,
-        context: buildFormRequestContext(context.route.query),
+        context: context.resolveOnchangeContext?.() ?? buildFormRequestContext(context.route.query),
+        includeV2Patch: true,
       });
       // Patches, row deltas, modifiers and warnings all describe the same input draft.
       if (!ownsOnchangeDraft(ticket, draft)) return false;
-      const { patch, modifiersPatch, linePatches, warnings } = normalizeOnchangeResponse(response);
+      const { patch, modifiersPatch, linePatches, warnings, widgetStatus } = normalizeOnchangeResponse(response);
       const commits: Array<() => void> = [];
       const feedbackChanged: string[] = [];
       Object.entries(patch).forEach(([name, value]) => {
@@ -403,6 +408,7 @@ export function useRecordFormState(context: {
         context.onchangeWarnings.value = warnings;
         context.onchangeLinePatches.value = linePatches;
         if (Object.keys(modifiersPatch).length) context.onchangeModifiersPatch.value = { ...context.onchangeModifiersPatch.value, ...modifiersPatch };
+        if (widgetStatus.length) context.applyOnchangeWidgetStatus?.(widgetStatus);
         if (linePatches.length) context.applyOnchangeLinePatches(linePatches);
       } finally { context.applyingOnchangePatch.value = false; }
       changed.forEach((name) => {
@@ -427,7 +433,7 @@ export function useRecordFormState(context: {
     // Binary field's `filename`) and onchange-updated technical values.  If the
     // UI explicitly changed such a field, persist it even though it has no
     // visible layout node; the native model/ACL remains the write authority.
-    for(const name of context.dirtyFieldSet){if(name in values)continue;const descriptor=context.formFields.value[name];if(!descriptor||descriptor.readonly===true)continue;const value=normalizeFieldValue(name,context.formData[name]);if(!shouldWriteFieldValue({recordId:context.recordId.value,dirty:true,value,descriptor}))continue;values[name]=value;}
+    for(const name of context.dirtyFieldSet){if(name in values||context.canonicalFieldWritable?.(name)===false)continue;const descriptor=context.formFields.value[name];if(!descriptor||descriptor.readonly===true)continue;const value=normalizeFieldValue(name,context.formData[name]);if(!shouldWriteFieldValue({recordId:context.recordId.value,dirty:true,value,descriptor}))continue;values[name]=value;}
     const status=context.nativeStatusbar.value.field;if(context.recordId.value&&status&&context.dirtyFieldSet.has(status)&&!context.nativeStatusbar.value.readonly&&status in context.formFields.value&&!(status in values))values[status]=normalizeFieldValue(status,context.formData[status]);return values;};
   return {runOnchangeRoundtrip, hasPendingOnchange, queueOnchange, resetOnchange, adoptOnchangeSurface, captureOnchangeSurface, collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,setBooleanField,setMany2oneField,setMany2oneOption,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
 }

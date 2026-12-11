@@ -393,6 +393,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
 import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app';
+import { readOnchangeWidgetStatus } from '../../../../../packages/schema/src/onchangeWidgetStatus';
 import { asDict, readPrimaryRecordResult, resolvePrimaryRecordPlan } from './primaryRecordSource';
 import { buildNativeCommand, commandEntryAuthority, commandFeedbackFor, type NativeCommand } from './commandAuthority';
 import { readRelationPage, resolveOptionDataSource, resolveRelationPage } from './followupDataSource';
@@ -1443,7 +1444,7 @@ function collectGlobalStatus(status: Dict): Dict {
   return asDict(status.globalStatus);
 }
 
-function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage) {
+function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage, exactOnchangeStatus = false) {
   const patch = asDict(patchRaw);
   const layoutPatch = asDict(patch.layoutPatch);
   const runtimePatch = asDict(patch.runtimePatch);
@@ -1463,8 +1464,10 @@ function applyUnifiedPagePatchV2(patchRaw: unknown, native?: NativeRelationStage
   const globalPatch = asDict(statusPatch.globalStatus);
   const containerPatchRows = asList(statusPatch.containerStatus).map((item) => asDict(item));
   const selectorPatchRows = asList(statusPatch.selectorStatus).map((item) => asDict(item));
-  const widgetPatchRows = asList(statusPatch.widgetStatus).map((item) => asDict(item));
-  const fieldStatusRows = widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection' || isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType) || isPlainScalarType(field.fieldType)).flatMap(field => {
+  const widgetPatchRows = exactOnchangeStatus
+    ? readOnchangeWidgetStatus(statusPatch.widgetStatus).filter(({ widgetId }) => widgets.value.some(field => field.widgetId === widgetId))
+    : asList(statusPatch.widgetStatus).map((item) => asDict(item));
+  const fieldStatusRows = exactOnchangeStatus ? [] : widgets.value.filter(field => isRelationPickerField(field) || field.fieldType === 'selection' || isNumericFieldType(field.fieldType) || isTemporalFieldType(field.fieldType) || isPlainScalarType(field.fieldType)).flatMap(field => {
     if (field.widgetId === `field.${field.fieldCode}`) return [];
     const patch = widgetPatchRows.find(row => row.widgetId === `field.${field.fieldCode}`);
     return patch ? [{ ...patch, widgetId: field.widgetId }] : [];
@@ -3172,7 +3175,7 @@ async function applyOnchangeDataPatch(
     native = result;
   }
   if (!ownsDraft()) return false;
-  applyUnifiedPagePatchV2(projectedPatch, native);
+  applyUnifiedPagePatchV2(projectedPatch, native, domainsOnly);
   applyOnchangeModifiersPatch(asDict(response.data).modifiers_patch, domainsOnly);
   return true;
 }

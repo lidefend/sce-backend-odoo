@@ -35,7 +35,8 @@ def main() -> int:
     backend_markers = [
         'class ApiOnchangeHandler(BaseIntentHandler):',
         'INTENT_TYPE = "api.onchange"',
-        'env_model.onchange(values, changed_fields, fields_spec)',
+        'env_model.onchange(',
+        'native_input if authority else values, applied_fields, fields_spec',
         '"patch": patch',
         '"modifiers_patch": modifiers_patch',
     ]
@@ -47,6 +48,8 @@ def main() -> int:
         'export async function triggerOnchange(',
         "intent: 'api.onchange'",
         'changed_fields: params.changed_fields',
+        'include_v2_patch: true',
+        'rawBody as OnchangeResponse',
     ]
     for marker in api_markers:
         if marker not in api:
@@ -57,7 +60,7 @@ def main() -> int:
         'context.changedFieldSet.add(key)',
         'function queueOnchange()',
         'onchangeRequests.currentIdentityKey()',
-        'watch([onchangeSurfaceIdentity, v2ContractStore], ([surface]) => {\n'
+        'watch([onchangeSurfaceIdentity, () => formContractStore.value.loaded], ([surface]) => {\n'
         '  invalidateOne2manyRequests();\n'
         '  recordFormStateRuntime.adoptOnchangeSurface(surface);',
         'onContextEpochChange(() => {\n'
@@ -77,7 +80,8 @@ def main() -> int:
     ownership = apply.find('if (!ownsOnchangeDraft(ticket, draft)) return false;')
     normalize = apply.find('normalizeOnchangeResponse(response)')
     publish = apply.find('Object.entries(patch)')
-    if not 0 <= response < ownership < normalize < publish:
+    publish_status = apply.find('context.applyOnchangeWidgetStatus?.(widgetStatus)')
+    if not 0 <= response < ownership < normalize < publish < publish_status:
         errors.append('onchange output must be checked for current draft ownership before publication')
 
     if errors:

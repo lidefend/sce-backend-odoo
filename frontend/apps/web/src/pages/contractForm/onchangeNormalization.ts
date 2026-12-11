@@ -1,4 +1,5 @@
 import type { FieldDescriptor } from '@sc/schema';
+import { readOnchangeWidgetStatus, type OnchangeWidgetStatus } from '../../../../../packages/schema/src/onchangeWidgetStatus';
 import type { OnchangeLinePatch, OnchangeResponse } from '../../api/onchange';
 import {
   fieldType,
@@ -38,6 +39,7 @@ export function buildOnchangeRequestPayload(params: OnchangeRequestPayloadBuildI
 export type NormalizedOnchangeResponse = {
   patch: Record<string, unknown>;
   modifiersPatch: Record<string, Record<string, unknown>>;
+  widgetStatus: OnchangeWidgetStatus[];
   linePatches: OnchangeLinePatch[];
   warnings: Array<{ title?: string; message?: string; reason_code?: string }>;
 };
@@ -46,12 +48,17 @@ export function normalizeOnchangeResponse(response?: OnchangeResponse | null): N
   const patch = response?.patch && typeof response.patch === 'object'
     ? response.patch as Record<string, unknown>
     : {};
-  const modifiersPatch = response?.modifiers_patch && typeof response.modifiers_patch === 'object'
+  const formalPatch = response?.unified_page_patch_v2 as { statusPatch?: { widgetStatus?: unknown } } | undefined;
+  const rawModifiers = response?.modifiers_patch && typeof response.modifiers_patch === 'object'
     ? response.modifiers_patch as Record<string, Record<string, unknown>>
     : {};
+  const modifiersPatch = formalPatch ? Object.fromEntries(Object.entries(rawModifiers).map(([field, modifiers]) => [
+    field, Object.fromEntries(Object.entries(modifiers ?? {}).filter(([key]) => ['domain', 'domain_raw', 'domainRaw'].includes(key))),
+  ]).filter(([, modifiers]) => Object.keys(modifiers).length)) : rawModifiers;
   return {
     patch,
     modifiersPatch,
+    widgetStatus: readOnchangeWidgetStatus(formalPatch?.statusPatch?.widgetStatus),
     linePatches: Array.isArray(response?.line_patches) ? response.line_patches : [],
     warnings: Array.isArray(response?.warnings) ? response.warnings : [],
   };

@@ -29,9 +29,10 @@ function formContract(mode) {
   const global = snapshot.statusContract.globalStatus;
   const referenceCase = mode === 'reference' || mode === 'reference-denied';
   const relationCase = mode === 'relation-search';
+  const onchangeCase = mode === 'onchange-authority';
   const readonly = mode === 'detail' || referenceCase;
   global.effectiveRenderProfile = readonly ? 'readonly' : 'edit';
-  if (referenceCase || relationCase) {
+  if (referenceCase || relationCase || onchangeCase) {
     const group = snapshot.layoutContract.containerTree[0];
     group.columns = 2;
     const [name, stage] = group.widgetList;
@@ -67,6 +68,21 @@ function formContract(mode) {
       });
     }
   }
+  if (onchangeCase) {
+    const group = snapshot.layoutContract.containerTree[0];
+    for (const [widgetId, label] of [['field.note', 'Primary note'], ['field.note.sibling', 'Sibling note']]) {
+      group.widgetList.push({
+        widgetId, fieldCode: 'note', label, widgetType: 'input', semanticType: 'text',
+        ownerContainerId: group.containerId, span: 6, capabilities: [], componentConfig: {},
+        fieldDescriptor: { schemaVersion: '1.0.0', fieldCode: 'note', label, fieldType: 'char', widgetType: 'input', semanticType: 'text' },
+      });
+      snapshot.statusContract.widgetStatus.push({ widgetId, visible: true, readonly: true, required: false, disabled: false, auth: 'read' });
+    }
+    snapshot.dataContract.dataMeta.visibleFields.fields.push('note');
+    snapshot.dataContract.dataMeta.sourceContext = { formViewId: 9, context: { allowed_company_ids: [7] } };
+    snapshot.actionContract.actionRuleList.push({ ...publishedForm.actionContract.actionRuleList[0],
+      backendIdentity: 'onchange:field.name', targetIds: ['field.note'] });
+  }
   if (referenceCase) {
     const group = snapshot.layoutContract.containerTree[0];
     group.widgetList.push({
@@ -86,7 +102,7 @@ function formContract(mode) {
   if (mode !== 'capabilities') {
     global.effectiveRecordCapabilities = { read: true, write: !readonly, create: false, unlink: false, duplicate: false };
   }
-  if (['semantics', 'operation', 'valid', 'relation-search'].includes(mode)) {
+  if (['semantics', 'operation', 'valid', 'relation-search', 'onchange-authority'].includes(mode)) {
     const operation = mode === 'operation' ? 'create' : 'write';
     snapshot.actionContract.actionRuleList.push({
       ...legacySave,
@@ -159,7 +175,7 @@ try {
     ['missing', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
     ['semantics', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
     ['operation', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
-    ['detail'], ['preview'], ['valid'], ['reference'], ['reference-denied'], ['relation-search'],
+    ['detail'], ['preview'], ['valid'], ['reference'], ['reference-denied'], ['relation-search'], ['onchange-authority'],
   ];
   for (const [mode, gap, reason] of cases) {
     const page = await browser.newPage();
@@ -174,7 +190,18 @@ try {
     await page.route('**/api/v1/intent*', async (route) => {
       const { intent, params } = route.request().postDataJSON();
       calls.push({ intent, op: params?.op || params?.operation, fields: params?.fields,
-        model: params?.model, search: params?.search_term, limit: params?.limit, relationContext: params?.relation_context });
+        model: params?.model, search: params?.search_term, limit: params?.limit, relationContext: params?.relation_context,
+        includeV2: params?.include_v2_patch, viewId: params?.view_id, context: params?.context });
+      if (mode === 'onchange-authority' && intent === 'api.onchange') {
+        const editable = params.values.name === 'Unlock';
+        const main = params.values.name === 'Partial' ? { widgetId: 'field.note', readonly: false } : {
+          widgetId: 'field.note', auth: editable ? 'edit' : 'read', readonly: !editable,
+          visible: true, required: false, disabled: false, reasonCode: '',
+        };
+        await route.fulfill({ json: { ok: true, data: { patch: {}, modifiers_patch: { note: { readonly: false } } },
+          unified_page_patch_v2: { statusPatch: { widgetStatus: [main, { ...main, widgetId: 'unrelated' }] } } } });
+        return;
+      }
       const row = { id: recordId, display_name: '表单契约测试记录', name: '表单契约测试记录', stage_id: 1 };
       if (mode === 'reference' || mode === 'reference-denied') {
         row.source_id = 24;
@@ -182,6 +209,7 @@ try {
       }
       if (mode === 'reference') row.source_model = 'project.project';
       if (mode === 'relation-search') row.stage_id = false;
+      if (mode === 'onchange-authority') { row.note = 'Originally readonly'; row.stage_id = [1, 'Stage']; }
       let records = [row];
       if (mode === 'relation-search' && params?.op === 'list') {
         records = params.search_term === 'REF-700'
@@ -206,7 +234,7 @@ try {
         await page.locator('[data-form-record="17"][data-state="ok"]').waitFor({ timeout: 20000 });
         assert.equal(await form.locator('[data-contract-gap]').count(), 0);
         await form.locator('[data-workspace-primary-content]').waitFor();
-        if (mode !== 'valid' && mode !== 'relation-search') {
+        if (!['valid', 'relation-search', 'onchange-authority'].includes(mode)) {
           assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
         }
         assert.ok(calls.some(({ intent, op }) => intent === 'api.data' && op === 'read'), JSON.stringify(calls));
@@ -237,6 +265,29 @@ try {
         await page.waitForFunction(() => document.querySelector('[data-semantic-component="ScRelationField"] input')?.value === '阶段 10');
         await form.getByText('已修改 1 项', { exact: true }).waitFor();
         assert.ok(!calls.some(({ op }) => op === 'write' || op === 'create'));
+      }
+      if (mode === 'onchange-authority') {
+        const name = form.getByRole('textbox', { name: /^Name/ });
+        const note = form.getByRole('textbox', { name: 'Primary note', exact: true });
+        const sibling = form.getByRole('textbox', { name: 'Sibling note', exact: true });
+        await note.waitFor({ state: 'hidden' });
+        await Promise.all([
+          page.waitForResponse(response => response.request().postDataJSON()?.params?.values?.name === 'Partial', { timeout: 8000 }),
+          name.fill('Partial', { timeout: 8000 }),
+        ]);
+        await name.fill('Unlock');
+        await note.waitFor({ timeout: 8000 });
+        await sibling.waitFor({ state: 'hidden' });
+        await note.fill('Edit after release');
+        await name.fill('Lock');
+        await note.waitFor({ state: 'hidden', timeout: 8000 });
+        const requests = calls.filter(call => call.intent === 'api.onchange');
+        assert.equal(requests.length, 3);
+        for (const request of requests) {
+          assert.equal(request.includeV2, true);
+          assert.equal(request.viewId, 9);
+          assert.deepEqual(request.context.allowed_company_ids, [7]);
+        }
       }
       assert.deepEqual(errors, []);
       console.log(`[form_contract_authority_browser] ${mode} PASS`);

@@ -1,4 +1,4 @@
-import { intentRequest } from './intents';
+import { intentRequest, intentRequestRaw } from './intents';
 import type { FeedbackDescribeRequest, FeedbackEvaluateRequest } from '../app/contracts/onchangeFeedbackEvaluation';
 
 export type OnchangeLinePatch = {
@@ -21,6 +21,7 @@ export type OnchangeResponse = {
   warnings?: Array<{ title?: string; message?: string; reason_code?: string }>;
   applied_fields?: string[];
   feedback_evaluation?: unknown;
+  unified_page_patch_v2?: unknown;
 };
 
 export async function triggerOnchange(params: {
@@ -34,8 +35,9 @@ export async function triggerOnchange(params: {
   child_onchange?: { field: string; fields: string[]; values: Record<string, unknown>; changed_fields: string[]; record_id: number };
   feedback_evaluation?: FeedbackDescribeRequest | FeedbackEvaluateRequest;
   client_contract_capabilities?: string[];
+  includeV2Patch?: boolean;
 }) {
-  return intentRequest<OnchangeResponse>({
+  const request = {
     intent: 'api.onchange',
     params: {
       model: params.model,
@@ -44,6 +46,7 @@ export async function triggerOnchange(params: {
       values: params.values,
       changed_fields: params.changed_fields,
       context: params.context || {},
+      ...(params.includeV2Patch ? { include_v2_patch: true } : {}),
       ...(params.child_initialization ? { child_initialization: params.child_initialization } : {}),
       ...(params.child_onchange ? { child_onchange: params.child_onchange } : {}),
       ...(params.feedback_evaluation ? { feedback_evaluation: params.feedback_evaluation } : {}),
@@ -51,5 +54,12 @@ export async function triggerOnchange(params: {
         ? { client_contract_capabilities: params.client_contract_capabilities }
         : {}),
     },
-  });
+  };
+  if (!params.includeV2Patch) return intentRequest<OnchangeResponse>(request);
+  const { data, rawBody } = await intentRequestRaw<OnchangeResponse>(request);
+  return {
+    ...data,
+    unified_page_patch_v2: (rawBody as OnchangeResponse | undefined)?.unified_page_patch_v2
+      ?? data.unified_page_patch_v2,
+  };
 }

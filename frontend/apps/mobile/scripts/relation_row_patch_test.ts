@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readOnchangeWidgetStatus } from '../../../packages/schema/src/onchangeWidgetStatus';
 import { applyRelationRowReceipts, projectedRelationValues, readRelationRowReceipts, relationRowIdentity, resolveOnchangePagePatch,
   resolveRelationEditPolicy, uniqueRelationRow } from '../src/pages/contract/relationRowPatch';
 
@@ -79,6 +80,15 @@ test('a V2 receipt wins over raw values and rows even when its line patch is emp
   assert.deepEqual(resolveOnchangePagePatch({ data }), {
     patch: { dataPatch: { mainData: data.patch, relationRows: { line_patches: data.line_patches } } }, domainsOnly: false,
   });
+});
+
+test('only complete and unique widget authorization rows can change a field occurrence', () => {
+  const unlocked = { widgetId: 'field.note.occ.primary', auth: 'edit', readonly: false,
+    visible: true, required: false, disabled: false, reasonCode: '' };
+  const sibling = { ...unlocked, widgetId: 'field.note.occ.sibling', auth: 'read', readonly: true };
+  assert.deepEqual(readOnchangeWidgetStatus([unlocked, sibling, { widgetId: 'field.note', readonly: false }]),
+    [unlocked, sibling]);
+  assert.deepEqual(readOnchangeWidgetStatus([unlocked, { widgetId: unlocked.widgetId, readonly: true }, sibling]), [sibling]);
 });
 
 test('local relation actions require their own permission, and input requires declared edit fields', () => {

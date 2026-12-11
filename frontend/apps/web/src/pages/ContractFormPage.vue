@@ -815,7 +815,14 @@ const {
   isActive: () => isComponentActive.value,
   reload: () => reload(),
 });
-const v2ContractStore = shallowRef<ContractV2NormalizedStore | null>(null);
+const formContractStore = shallowRef<{
+  loaded: ContractV2NormalizedStore | null;
+  current: ContractV2NormalizedStore | null;
+}>({ loaded: null, current: null });
+const v2ContractStore = computed({
+  get: () => formContractStore.value.current,
+  set: (store: ContractV2NormalizedStore | null) => { formContractStore.value = { loaded: store, current: store }; },
+});
 const canonicalFormFields = computed(() => resolveContractV2FormFieldMap(v2ContractStore.value));
 const v2ContractDecodeError = ref('');
 const formSceneKey = computed(() => String(
@@ -2193,6 +2200,32 @@ const onchangeSurfaceIdentity = () => isComponentActive.value && !routeContextNa
   ? formActionSurfaceIdentity() : null;
 recordFormStateRuntime = useRecordFormState({
   resolveOnchangeViewId,
+  resolveOnchangeContext: () => {
+    const store = v2ContractStore.value;
+    const target = store?.snapshot.sceneEnvelope?.nativeTarget;
+    return {
+      ...resolveContractFormReadContext(store),
+      ...(target?.actionId ? { active_action_id: target.actionId } : {}),
+      ...(target?.menuId ? { active_menu_id: target.menuId } : {}),
+    };
+  },
+  applyOnchangeWidgetStatus: (rows) => {
+    const { loaded, current } = formContractStore.value;
+    if (!current) return;
+    const updates = rows.filter(({ widgetId }) => current.widgetsById.has(widgetId) && current.widgetStatusById.has(widgetId));
+    if (!updates.length) return;
+    const widgetStatusById = new Map(current.widgetStatusById);
+    for (const row of updates) widgetStatusById.set(row.widgetId, { ...widgetStatusById.get(row.widgetId), ...row });
+    const statusContract = {
+      ...current.snapshot.statusContract,
+      widgetStatus: Array.from(widgetStatusById.values()),
+    };
+    formContractStore.value = { loaded, current: { ...current, widgetStatusById, snapshot: { ...current.snapshot, statusContract } } };
+  },
+  resetOnchangeWidgetStatus: () => {
+    const { loaded, current } = formContractStore.value;
+    if (loaded !== current) formContractStore.value = { loaded, current: loaded };
+  },
   onchangeSurfaceIdentity,
   childInteractionsPending: () => one2manyDefaultsPending.value,
   pendingInlineCreateFields,
@@ -2220,7 +2253,7 @@ const {
   setBooleanField, setMany2oneField, setRelationIds,
   setRelationMultiField, setSelectionField, setTechnicalCompanionTextField, setTextField,
 } = recordFormStateRuntime;
-watch([onchangeSurfaceIdentity, v2ContractStore], ([surface]) => {
+watch([onchangeSurfaceIdentity, () => formContractStore.value.loaded], ([surface]) => {
   invalidateOne2manyRequests();
   recordFormStateRuntime.adoptOnchangeSurface(surface);
 }, { immediate: true, flush: 'sync' });

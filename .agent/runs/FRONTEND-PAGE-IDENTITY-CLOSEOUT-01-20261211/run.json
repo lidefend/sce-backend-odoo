@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "5c46398eefdff5dc756d03a8c8118fce2ba34784",
+  "baseline_sha": "dc4c92122cb67e8f96095881b60b88ad05cb8da1",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211.yaml",
@@ -420,6 +420,9 @@
     "frontend/packages/schema/src/referenceWire.ts",
     "docs/architecture/split_usage_allowlist.json",
     "scripts/verify/frontend_rich_text_guard.py",
+    "frontend/apps/web/src/api/onchange.ts",
+    "frontend/apps/web/src/pages/contractForm/onchangeNormalization.ts",
+    "frontend/packages/schema/src/onchangeWidgetStatus.ts",
     ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {
@@ -1469,7 +1472,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Re-verify field unlock, draft relation context, and relation dialog search contract gaps after a mainline producer update.",
+  "next_exact_step": "Re-verify draft relation context and scoped relation search filters, groups and facets after a mainline producer update.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",
