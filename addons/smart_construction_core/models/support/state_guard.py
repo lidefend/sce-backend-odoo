@@ -20,4 +20,6 @@ def raise_guard(code, obj, action, reasons=None, hints=None):
     if hints:
         lines.append(_("建议："))
         lines.extend([f"- {h}" for h in hints])
-    raise UserError("\n".join(lines))
+    error = UserError("\n".join(lines))
+    error.sc_guard_details = {"code": code, "reasons": tuple(reasons), "hints": tuple(hints)}
+    raise error

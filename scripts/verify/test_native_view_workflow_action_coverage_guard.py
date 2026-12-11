@@ -410,6 +410,31 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
                 if state != "eligible":
                     self.assertIn("Native reason", fact["message"])
 
+    def test_payment_readiness_displays_shared_funding_guidance_once(self):
+        root = Path(__file__).resolve().parents[2]
+        source = root / "addons/smart_construction_core/services/baseline_readiness.py"
+        function = next(
+            node for node in ast.parse(source.read_text()).body
+            if isinstance(node, ast.FunctionDef) and node.name == "readiness_display"
+        )
+        reason = "项目未满足资金承载条件"
+        first_hint = "先完成资金承载设置"
+        second_hint = "核对生效期间"
+        message = f"{reason}；{first_hint}"
+        result = {
+            "status": "blocked", "message": message,
+            "next_step": {"label": "处理阻塞原因"},
+            "checks": [
+                {"status": "blocked", "message": message, "next_step": f"{first_hint}；{second_hint}"},
+            ],
+        }
+        namespace = {"build_readiness": lambda *args: result}
+        exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), "exec"), namespace)
+        model = SimpleNamespace(id=1, env=None, _name="payment.request")
+        rendered = namespace["readiness_display"](model)
+        for detail in (reason, first_hint, second_hint):
+            self.assertEqual(rendered.count(detail), 1, rendered)
+
     def test_risk_exception_allowlist_and_ledger_policy_share_native_resolver(self):
         import re
         root = Path(__file__).resolve().parents[2]
@@ -429,6 +454,19 @@ class NativeViewActionCoverageGuardTest(unittest.TestCase):
             for code in ("P0_PAYMENT_OVER_BALANCE", "P0_MATERIAL_PAYMENT_OVER_BALANCE"):
                 result = ns["_payment_advisory_from_exception"](record, UserError("[SC_GUARD:%s] risk" % code))
                 self.assertEqual(result["force_block_enabled"], global_force or code_force)
+            funding_code = "P0_PAYMENT_FUNDING_NOT_READY"
+            funding_error = UserError(f"[SC_GUARD:{funding_code}] 提交付款申请 被拒绝")
+            funding_error.sc_guard_details = {
+                "code": funding_code, "reasons": ("项目未满足资金承载条件",),
+                "hints": ("完成项目资金承载设置",),
+            }
+            funding = ns["_payment_advisory_from_exception"](record, funding_error)
+            self.assertEqual(funding["reasons"], ["项目未满足资金承载条件"])
+            self.assertEqual(funding["hints"], ["完成项目资金承载设置"])
+            if global_force or code_force:
+                self.assertEqual(funding["message"], str(funding_error))
+            else:
+                self.assertEqual(funding["message"], "风险提示：项目未满足资金承载条件；完成项目资金承载设置")
             ledger = SimpleNamespace(env=SimpleNamespace(context={"payment_soft_gate": True}))
             if global_force or code_force:
                 with self.assertRaises(UserError): ns["_check_request_state"](ledger, record)
