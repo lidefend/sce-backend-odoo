@@ -1,4 +1,4 @@
-import type { ProductCapabilityCatalog } from '../api/productCapabilityCatalog';
+import { fetchProductCapabilityHomeCatalog, type ProductCapabilityCatalog, type ProductCapabilityHomeCatalog } from '../api/productCapabilityCatalog';
 import { intentRequest } from '../api/intents';
 import { PRODUCT_CAPABILITY_INTENTS } from '../app/businessConfigBoundaries';
 import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
@@ -18,6 +18,8 @@ export interface NavigationProjectionState {
   workspaceScenarioRequestSequence: number;
   productCapabilityCatalog: ProductCapabilityCatalog | null;
   productCapabilityCatalogRequestSequence: number;
+  productCapabilityHomeCatalog: ProductCapabilityHomeCatalog | null;
+  productCapabilityHomeCatalogRequestSequence: number;
 }
 
 interface ProjectionStore extends NavigationProjectionState {
@@ -30,6 +32,8 @@ export const navigationProjectionActions = {
     invalidateProductCapabilityCatalog(this: ProjectionStore) {
       this.productCapabilityCatalogRequestSequence += 1;
       this.productCapabilityCatalog = null;
+      this.productCapabilityHomeCatalogRequestSequence += 1;
+      this.productCapabilityHomeCatalog = null;
     },
     invalidateWorkspaceScenarioProjection(this: ProjectionStore) {
       this.workspaceScenarioRequestSequence += 1;
@@ -66,6 +70,23 @@ export const navigationProjectionActions = {
       };
       return this.workspaceScenarioProjection;
     },
+    async loadProductCapabilityHomeCatalog(this: ProjectionStore) {
+      const token = this.token;
+      if (!token) return null;
+      if (this.productCapabilityCatalog) return this.productCapabilityCatalog;
+      if (this.productCapabilityHomeCatalog) return this.productCapabilityHomeCatalog;
+      const requestSequence = ++this.productCapabilityHomeCatalogRequestSequence;
+      const requestEpoch = currentContextEpoch();
+      const ownsProjection = () => isCurrentContextEpoch(requestEpoch) && token === this.token
+        && requestSequence === this.productCapabilityHomeCatalogRequestSequence;
+      const result = await fetchProductCapabilityHomeCatalog().catch(error => {
+        if (ownsProjection()) throw error;
+        return null;
+      });
+      if (!ownsProjection()) return null;
+      this.productCapabilityHomeCatalog = result;
+      return result;
+    },
     async loadProductCapabilityCatalog(this: ProjectionStore, force = false) {
       const requestEpoch = currentContextEpoch();
       if (!force && this.productCapabilityCatalog) return this.productCapabilityCatalog;
@@ -92,5 +113,7 @@ export function navigationProjectionState(): NavigationProjectionState {
     workspaceScenarioRequestSequence: 0,
     productCapabilityCatalog: null,
     productCapabilityCatalogRequestSequence: 0,
+    productCapabilityHomeCatalog: null,
+    productCapabilityHomeCatalogRequestSequence: 0,
   };
 }

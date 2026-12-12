@@ -197,6 +197,7 @@ Generated from repository source files. This report is informational during the 
 | 1062 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
 | 1050 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 1039 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py` |
+| 1019 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |
 | 1005 | Python source | `addons/smart_core/core/scene_dsl_compiler.py` |
@@ -205,7 +206,6 @@ Generated from repository source files. This report is informational during the 
 | 996 | Python source | `scripts/contract/snapshot_export.py` |
 | 996 | Python source | `scripts/ops/daily_runtime_legacy_stack_retire.py` |
 | 992 | Python source | `addons/smart_construction_core/tests/test_boq_dangerous_import_handler.py` |
-| 991 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 991 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
 | 985 | TypeScript source | `frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts` |
 | 983 | Python source | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` |

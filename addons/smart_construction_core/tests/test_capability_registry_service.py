@@ -550,6 +550,34 @@ class TestCapabilityVerdictProjection(TransactionCase):
         self.assertEqual(data['configuration_cards'], [])
         self.assertEqual(data['capabilities'], [])
 
+    def test_home_catalog_preserves_published_blocks_without_personal_capabilities(self):
+        from unittest.mock import patch
+        from ..handlers.industry_product_configuration_capability import ProductConfigurationCapabilityCatalogHandler
+
+        groups = (
+            "base.group_user",
+            "smart_construction_core.group_sc_business_full",
+            "smart_construction_core.group_sc_cap_business_config_admin",
+        )
+        for index, group in enumerate(groups):
+            with self.subTest(group=group):
+                user = self.env["res.users"].with_context(no_reset_password=True).create({
+                    "name": "Home catalog actor",
+                    "login": "home-catalog-actor-%s" % index,
+                    "groups_id": [(6, 0, [self.env.ref("base.group_user").id, self.env.ref(group).id])],
+                })
+                handler = ProductConfigurationCapabilityCatalogHandler(user.with_user(user).env)
+                provider = "odoo.addons.smart_core.core.capability_provider.load_capabilities_for_user"
+                with patch(provider, return_value=[]) as full_provider:
+                    full = handler.handle()["data"]
+                    full_provider.assert_called_once()
+                with patch(provider, side_effect=AssertionError("home requested personal capabilities")):
+                    home = handler.handle({"params": {"projection": "login_home"}})["data"]
+                self.assertEqual(home, {key: full[key] for key in (
+                    "schema_version", "login_home", "success", "reason_code",
+                )})
+                self.assertEqual(bool(home["login_home"]), bool(index))
+
 
 @tagged("post_install", "-at_install", "query_capability_native_acl")
 class TestQueryCapabilityNativeAcl(TransactionCase):

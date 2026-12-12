@@ -192,7 +192,7 @@ export function useWorkspaceHome() {
     catalogError.value = '';
     catalogGap.value = '';
     try {
-      const catalog = await session.loadProductCapabilityCatalog();
+      const catalog = await session.loadProductCapabilityHomeCatalog();
       if (!current()) return;
       loginBlocks.value = projectLoginHomeBlocks(catalog);
     } catch (err) {

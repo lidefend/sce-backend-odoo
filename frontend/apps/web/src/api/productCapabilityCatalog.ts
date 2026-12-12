@@ -82,3 +82,12 @@ export function fetchProductCapabilityCatalog() {
     intent: PRODUCT_CAPABILITY_INTENTS.catalog,
   });
 }
+
+export type ProductCapabilityHomeCatalog = Pick<ProductCapabilityCatalog, 'schema_version' | 'login_home'>;
+
+export function fetchProductCapabilityHomeCatalog() {
+  return intentRequest<ProductCapabilityHomeCatalog>({
+    intent: PRODUCT_CAPABILITY_INTENTS.catalog,
+    params: { projection: 'login_home' },
+  });
+}
