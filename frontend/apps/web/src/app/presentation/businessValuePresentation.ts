@@ -14,6 +14,7 @@ import {
   type CollectionStatusTone,
 } from './collectionStatusPresentation.ts';
 import {
+  normalizeLocale,
   resolveLocalizedDisplayValue,
   type LocalizedDisplayOptions,
 } from '../../utils/localizedDisplay.ts';
@@ -73,6 +74,10 @@ export function toneToBadgeSemantic(
   tone: CollectionStatusTone,
 ): 'default' | 'info' | 'success' | 'warning' | 'danger' {
   return tone === 'neutral' ? 'default' : tone;
+}
+
+function intlLocale(value?: string): string {
+  return (normalizeLocale(value) || 'zh_CN').replace('_', '-');
 }
 
 export function statusBadgeSemantic(value: unknown): 'default' | 'info' | 'success' | 'warning' | 'danger' {
@@ -137,6 +142,7 @@ export function formatMonetaryDisplayValue(
   locale = 'zh-CN',
   emptyText = FIELD_VALUE_EMPTY_TEXT,
 ): string {
+  const resolvedLocale = intlLocale(locale);
   if (value === null || value === undefined || value === false || value === '') return emptyText;
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return emptyText;
@@ -151,9 +157,9 @@ export function formatMonetaryDisplayValue(
   };
   const currencyCode = /^[A-Z]{3}$/.test(currencyLabel) ? currencyLabel : '';
   if (currencyCode) {
-    return new Intl.NumberFormat(locale, { ...options, style: 'currency', currency: currencyCode }).format(numeric);
+    return new Intl.NumberFormat(resolvedLocale, { ...options, style: 'currency', currency: currencyCode }).format(numeric);
   }
-  const formatted = new Intl.NumberFormat(locale, options).format(numeric);
+  const formatted = new Intl.NumberFormat(resolvedLocale, options).format(numeric);
   return currencyLabel ? `${formatted} ${currencyLabel}` : formatted;
 }
 
@@ -163,10 +169,11 @@ export function formatDecimalDisplayValue(
   emptyText = FIELD_VALUE_EMPTY_TEXT,
   locale = 'zh-CN',
 ): string {
+  const resolvedLocale = intlLocale(locale);
   if (value === null || value === undefined || value === false || value === '') return emptyText;
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return emptyText;
-  return new Intl.NumberFormat(locale, { maximumFractionDigits }).format(numeric);
+  return new Intl.NumberFormat(resolvedLocale, { maximumFractionDigits }).format(numeric);
 }
 
 export function formatBusinessPercentage(
@@ -174,6 +181,7 @@ export function formatBusinessPercentage(
   emptyText = FIELD_VALUE_EMPTY_TEXT,
   digits?: [number, number],
   unit?: DeclaredBusinessField['unit'],
+  locale = 'zh-CN',
 ): string {
   const numeric = numericFieldValue(value);
   if (numeric === null) return emptyText;
@@ -193,7 +201,7 @@ export function formatBusinessPercentage(
     }, '百分比缺少契约声明 unit.kind=percent/code/label');
   }
   const options = { minimumFractionDigits: scale, maximumFractionDigits: scale };
-  return `${new Intl.NumberFormat('zh-CN', options).format(numeric)}${unit.label}`;
+  return `${new Intl.NumberFormat(intlLocale(locale), options).format(numeric)}${unit.label}`;
 }
 
 function requireDeclaredBusinessDigits(
@@ -236,6 +244,7 @@ export function formatBusinessDuration(
   emptyText = FIELD_VALUE_EMPTY_TEXT,
   digits?: [number, number],
   unit?: DeclaredBusinessField['unit'],
+  locale = 'zh-CN',
 ): string {
   if (value === false || value === null || value === undefined || value === '') return emptyText;
   const scale = requireDeclaredBusinessDigits({ name: 'duration', digits }, 'duration')[1];
@@ -248,7 +257,7 @@ export function formatBusinessDuration(
   }
   const numeric = numericFieldValue(value);
   if (numeric === null) return emptyText;
-  const formatted = new Intl.NumberFormat('zh-CN', {
+  const formatted = new Intl.NumberFormat(intlLocale(locale), {
     minimumFractionDigits: scale,
     maximumFractionDigits: scale,
   }).format(numeric);
@@ -563,7 +572,7 @@ export function presentDeclaredBusinessValue(input: {
       input.value,
       declaredDigits,
       input.currencyLabel || input.field.currencyLabel || '',
-      'zh-CN',
+      intlLocale(input.locale),
       emptyText,
     );
     return Object.freeze({
@@ -576,13 +585,13 @@ export function presentDeclaredBusinessValue(input: {
   if (kind === 'percentage') {
     return Object.freeze({
       kind: 'percentage',
-      text: formatBusinessPercentage(input.value, emptyText, declaredDigits, declaredUnit),
+      text: formatBusinessPercentage(input.value, emptyText, declaredDigits, declaredUnit, intlLocale(input.locale)),
       tone: 'neutral',
       badgeSemantic: 'default',
     });
   }
   if (kind === 'duration') {
-    const text = formatBusinessDuration(input.value, emptyText, declaredDigits, declaredUnit);
+    const text = formatBusinessDuration(input.value, emptyText, declaredDigits, declaredUnit, intlLocale(input.locale));
     return Object.freeze({
       kind: text === emptyText ? 'empty' : 'duration',
       text,

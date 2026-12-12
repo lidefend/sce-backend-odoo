@@ -24,7 +24,7 @@ function normalizedDigits(value: unknown) {
   return digits;
 }
 
-export function formatProductMyWorkFact(fact: ProductMyWorkFact, timeZone = ''): string {
+export function formatProductMyWorkFact(fact: ProductMyWorkFact, timeZone = '', locale = ''): string {
   if (fact.display_role === 'money') {
     const money = fact.money;
     if (money?.value == null || !Number.isFinite(Number(money.value))) return FIELD_VALUE_EMPTY_TEXT;
@@ -33,7 +33,7 @@ export function formatProductMyWorkFact(fact: ProductMyWorkFact, timeZone = ''):
       Number(money.value),
       digits,
       money.currency || money.currency_symbol || '',
-      'zh-CN',
+      locale || 'zh-CN',
       FIELD_VALUE_EMPTY_TEXT,
     );
   }

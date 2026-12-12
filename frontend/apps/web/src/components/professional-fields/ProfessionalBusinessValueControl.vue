@@ -60,6 +60,7 @@ import {
   monetaryInputStep,
   statusBadgeSemantic,
 } from '../../app/presentation/businessValuePresentation';
+import { runtimeLocale } from '../../utils/localizedDisplay';
 import { useRuntimeTimeZone } from '../../app/runtimeTimeZone';
 import type { FormSectionFieldSchema } from '../template/formSection.types';
 import {
@@ -99,11 +100,12 @@ const suffix = computed(() => {
   return '';
 });
 const emptyDisplayText = computed(() => resolveReadonlyEmptyText(props.field));
+const valueLocale = computed(() => runtimeLocale() || 'zh-CN');
 const moneyDisplay = computed(() => formatMonetaryDisplayValue(
   props.field.value,
   props.field.digits,
   props.field.currencyLabel,
-  'zh-CN',
+  valueLocale.value,
   emptyDisplayText.value,
 ));
 const displayText = computed(() => {
@@ -123,6 +125,7 @@ const displayText = computed(() => {
       },
       value: props.field.inputValue ?? value,
       emptyText: emptyDisplayText.value,
+      locale: valueLocale.value,
       timeZone: timeZone.value,
     }).text;
   }
