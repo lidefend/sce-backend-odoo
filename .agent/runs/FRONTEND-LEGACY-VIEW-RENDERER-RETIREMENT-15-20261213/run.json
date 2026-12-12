@@ -1,0 +1,177 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "09011cbfb91942b8c593eda882d8486efa87e60a",
+  "scope": [
+    "frontend/apps/web/src/components/view/ViewLayoutRenderer.vue",
+    "frontend/apps/web/src/components/view/ViewGroupRenderer.vue",
+    "frontend/apps/web/src/components/view/ViewNotebookRenderer.vue",
+    "frontend/apps/web/src/components/view/ViewFieldRenderer.vue",
+    "frontend/apps/web/src/components/view/ViewRelationalRenderer.vue",
+    "scripts/verify/web_contract_v2_frontend_architecture_guard.py",
+    "scripts/verify/test_web_contract_v2_frontend_architecture_guard.py",
+    "scripts/verify/frontend_relational_action_primitives_guard.py",
+    "scripts/verify/test_frontend_relational_action_primitives_guard.py",
+    "scripts/verify/frontend_contract_query_context_guard.py",
+    "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+    "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "scripts/verify/baselines/frontend_no_new_any.json",
+    "config/acceptance/evolution_binding.v1.json",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "docs/frontend_productization/component-coverage-inventory.json",
+    "docs/frontend_productization/design-token-inventory.json",
+    "docs/frontend_productization/navigation-authority-inventory.json",
+    "docs/frontend_productization/page-surface-inventory.json",
+    "docs/frontend_productization/professionalization-gap-plan.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/ops/iterations/frontend_presentation_legacy_view_renderer_retirement_15_20261213.md",
+    ".agent/goals/FRONTEND-LEGACY-VIEW-RENDERER-RETIREMENT-15-20261213.yaml",
+    ".agent/runs/FRONTEND-LEGACY-VIEW-RENDERER-RETIREMENT-15-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing frontend architecture, relational primitive, contract query, inventory, incremental-selection, typecheck, lint, no-any and agent ledger checks only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.unified_page_contract.v2.web_architecture verify.frontend.relational_action_primitives.unit verify.frontend.contract_query_context.guard verify.frontend.rendering_detail_state.unit verify.frontend.component_driver_takeover.unit verify.frontend.no_new_any_guard verify.frontend.dev.incremental.unit verify.frontend.typecheck.strict verify.frontend.lint.src verify.agent.ledger.unit",
+      "reason": "The batch removes an orphaned presentation component family, updates every active guard and generated inventory, and replaces undeclared route-query spreading in the surviving view switch/edit/designer navigation paths."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The final presentation architecture and generated evidence must be validated against the current target main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused P0 cleanup."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The active Contract V2 presentation contract remains unchanged."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "web_architecture": {
+      "target": "verify.unified_page_contract.v2.web_architecture",
+      "inputs": [
+        "scripts/verify/web_contract_v2_frontend_architecture_guard.py",
+        "scripts/verify/test_web_contract_v2_frontend_architecture_guard.py",
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue"
+      ],
+      "kind": "offline"
+    },
+    "relational_action_primitives": {
+      "target": "verify.frontend.relational_action_primitives.unit",
+      "inputs": [
+        "scripts/verify/frontend_relational_action_primitives_guard.py",
+        "scripts/verify/test_frontend_relational_action_primitives_guard.py",
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/components/template/One2ManyCellEditor.vue"
+      ],
+      "kind": "offline"
+    },
+    "contract_query_context": {
+      "target": "verify.frontend.contract_query_context.guard",
+      "inputs": [
+        "scripts/verify/frontend_contract_query_context_guard.py",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/views/MenuView.vue",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/app/navigationContext.ts"
+      ],
+      "kind": "offline"
+    },
+    "rendering_detail_state": {
+      "target": "verify.frontend.rendering_detail_state.unit",
+      "inputs": [
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json"
+      ],
+      "kind": "offline"
+    },
+    "component_driver_takeover": {
+      "target": "verify.frontend.component_driver_takeover.unit",
+      "inputs": [
+        "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+        "scripts/audit/generate_frontend_component_driver_takeover_inventory.py",
+        "scripts/audit/test_generate_frontend_component_driver_takeover_inventory.py"
+      ],
+      "kind": "offline"
+    },
+    "no_new_any": {
+      "target": "verify.frontend.no_new_any_guard",
+      "inputs": [
+        "scripts/verify/no_new_any_guard.py",
+        "scripts/verify/baselines/frontend_no_new_any.json"
+      ],
+      "kind": "offline"
+    },
+    "dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "config/acceptance/evolution_binding.v1.json",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/pnpm-lock.yaml",
+        "frontend/apps/web/tsconfig.json"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/pnpm-lock.yaml",
+        "frontend/apps/web/package.json"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-LEGACY-VIEW-RENDERER-RETIREMENT-15-20261213.yaml",
+        ".agent/runs/FRONTEND-LEGACY-VIEW-RENDERER-RETIREMENT-15-20261213/run.json",
+        "docs/ops/iterations/frontend_presentation_legacy_view_renderer_retirement_15_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Finalize the retirement record and receipts, commit the exact candidate, then run one precise-head PR CI and protected merge.",
+  "id": "FRONTEND-LEGACY-VIEW-RENDERER-RETIREMENT-15-20261213",
+  "branch": "feature/frontend-presentation-legacy-renderer-retirement-20261213",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-LEGACY-VIEW-RENDERER-RETIREMENT-15-20261213.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_legacy_view_renderer_retirement_15_20261213.md"
+}

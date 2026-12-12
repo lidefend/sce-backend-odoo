@@ -42,6 +42,46 @@
       "viewRef": "smart_construction_core.view_sc_supplier_partner_tree"
     },
     {
+      "actionXmlidLocal": "action_business_role",
+      "authority": "declarative_action_definition",
+      "model": "sc.business.role",
+      "source": "addons/smart_construction_core/views/support/business_role_views.xml",
+      "viewMode": "tree,form",
+      "viewRef": "view_business_role_tree"
+    },
+    {
+      "actionXmlidLocal": "action_business_role_assignment_wizard",
+      "authority": "declarative_action_definition",
+      "model": "sc.business.role.assignment.wizard",
+      "source": "addons/smart_construction_core/views/support/business_role_views.xml",
+      "viewMode": "form",
+      "viewRef": "view_business_role_assignment_wizard_form"
+    },
+    {
+      "actionXmlidLocal": "action_business_role_change",
+      "authority": "declarative_action_definition",
+      "model": "sc.business.role.change",
+      "source": "addons/smart_construction_core/views/support/business_role_views.xml",
+      "viewMode": "tree,form",
+      "viewRef": "view_business_role_change_tree"
+    },
+    {
+      "actionXmlidLocal": "action_business_role_event",
+      "authority": "declarative_action_definition",
+      "model": "sc.business.role.event",
+      "source": "addons/smart_construction_core/views/support/business_role_views.xml",
+      "viewMode": "tree,form",
+      "viewRef": "view_business_role_event_tree"
+    },
+    {
+      "actionXmlidLocal": "action_business_role_version",
+      "authority": "declarative_action_definition",
+      "model": "sc.business.role.version",
+      "source": "addons/smart_construction_core/views/support/business_role_views.xml",
+      "viewMode": "tree,form",
+      "viewRef": "view_business_role_version_tree"
+    },
+    {
       "actionXmlidLocal": "action_construction_contract",
       "authority": "declarative_action_definition",
       "model": "construction.contract",
@@ -674,6 +714,14 @@
       "viewRef": null
     },
     {
+      "actionXmlidLocal": "action_sc_account_chart_foundation",
+      "authority": "declarative_action_definition",
+      "model": "account.account",
+      "source": "addons/smart_construction_core/views/menu_product_accounting_foundation.xml",
+      "viewMode": "tree,form",
+      "viewRef": null
+    },
+    {
       "actionXmlidLocal": "action_sc_account_journal_foundation",
       "authority": "declarative_action_definition",
       "model": "account.journal",
@@ -774,14 +822,6 @@
       "authority": "declarative_action_definition",
       "model": "sc.hr.payroll.document",
       "source": "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
-      "viewMode": "tree,form",
-      "viewRef": null
-    },
-    {
-      "actionXmlidLocal": "action_sc_business_category",
-      "authority": "declarative_action_definition",
-      "model": "sc.business.category",
-      "source": "addons/smart_construction_core/views/support/business_category_views.xml",
       "viewMode": "tree,form",
       "viewRef": null
     },
@@ -1056,6 +1096,14 @@
       "source": "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
       "viewMode": "form",
       "viewRef": "view_sc_enterprise_initialization_form"
+    },
+    {
+      "actionXmlidLocal": "action_sc_enterprise_scenario_activation",
+      "authority": "declarative_action_definition",
+      "model": "sc.product.scenario",
+      "source": "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
+      "viewMode": "tree",
+      "viewRef": "view_sc_product_scenario_company_activation_tree"
     },
     {
       "actionXmlidLocal": "action_sc_entitlement",
@@ -2138,6 +2186,14 @@
       "viewRef": null
     },
     {
+      "actionXmlidLocal": "action_sc_platform_database_create_wizard",
+      "authority": "declarative_action_definition",
+      "model": "sc.platform.database.create.wizard",
+      "source": "addons/smart_core/views/platform_company_access_views.xml",
+      "viewMode": "form",
+      "viewRef": null
+    },
+    {
       "actionXmlidLocal": "action_sc_platform_maintenance_access",
       "authority": "declarative_action_definition",
       "model": "sc.platform.maintenance.access",
@@ -2146,11 +2202,27 @@
       "viewRef": null
     },
     {
+      "actionXmlidLocal": "action_sc_platform_maintenance_request_wizard",
+      "authority": "declarative_action_definition",
+      "model": "sc.platform.maintenance.request.wizard",
+      "source": "addons/smart_core/views/platform_company_access_views.xml",
+      "viewMode": "form",
+      "viewRef": null
+    },
+    {
       "actionXmlidLocal": "action_sc_platform_namespace",
       "authority": "declarative_action_definition",
       "model": "sc.platform.namespace",
       "source": "addons/smart_core/views/platform_company_access_views.xml",
       "viewMode": "tree,form",
+      "viewRef": null
+    },
+    {
+      "actionXmlidLocal": "action_sc_platform_tenant_onboard_wizard",
+      "authority": "declarative_action_definition",
+      "model": "sc.platform.tenant.onboard.wizard",
+      "source": "addons/smart_core/views/platform_company_access_views.xml",
+      "viewMode": "form",
       "viewRef": null
     },
     {
@@ -3192,6 +3264,14 @@
       "source": "addons/smart_core/views/ui_menu_config_policy_views.xml",
       "viewMode": "tree,form",
       "viewRef": "smart_core.view_ui_menu_config_policy_tree"
+    },
+    {
+      "actionXmlidLocal": "action_user_role_assignment",
+      "authority": "declarative_action_definition",
+      "model": "sc.user.role.assignment",
+      "source": "addons/smart_construction_core/views/support/business_role_views.xml",
+      "viewMode": "tree,form",
+      "viewRef": "view_user_role_assignment_tree"
     },
     {
       "actionXmlidLocal": "action_work_breakdown",
@@ -5540,6 +5620,14 @@
       "source": "addons/smart_construction_core/views/menu_finance_center.xml"
     },
     {
+      "actionRef": "smart_construction_core.action_sc_account_chart_foundation",
+      "authority": "declarative_menu_definition_not_runtime_visibility",
+      "label": "会计科目表",
+      "menuXmlidLocal": "menu_sc_account_chart_foundation",
+      "parentRef": "smart_construction_core.menu_sc_accounting_center",
+      "source": "addons/smart_construction_core/views/menu_product_accounting_foundation.xml"
+    },
+    {
       "actionRef": "smart_construction_core.action_sc_account_journal_foundation",
       "authority": "declarative_menu_definition_not_runtime_visibility",
       "label": "日记账",
@@ -5672,7 +5760,7 @@
       "authority": "declarative_menu_definition_not_runtime_visibility",
       "label": "客商黑名单",
       "menuXmlidLocal": "menu_sc_product_partner_blacklist_v1",
-      "parentRef": "smart_construction_core.menu_sc_project_partner_group_wave1",
+      "parentRef": "smart_construction_core.menu_sc_procurement_management_group",
       "source": "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml"
     },
     {
@@ -6166,6 +6254,14 @@
     {
       "actionRef": null,
       "authority": "declarative_menu_definition_not_runtime_visibility",
+      "label": "采购与供应商",
+      "menuXmlidLocal": "menu_sc_procurement_management_group",
+      "parentRef": "smart_construction_core.menu_sc_supply_chain_center",
+      "source": "addons/smart_construction_core/views/menu_product_project_wave1.xml"
+    },
+    {
+      "actionRef": null,
+      "authority": "declarative_menu_definition_not_runtime_visibility",
       "label": "客商管理",
       "menuXmlidLocal": "menu_sc_project_partner_group_wave1",
       "parentRef": "smart_construction_core.menu_sc_project_center",
@@ -6340,14 +6436,6 @@
       "source": "addons/smart_construction_core/views/support/approval_scope_views.xml"
     },
     {
-      "actionRef": "action_sc_business_category",
-      "authority": "declarative_menu_definition_not_runtime_visibility",
-      "label": "业务分类字典",
-      "menuXmlidLocal": "menu_sc_business_category",
-      "parentRef": "smart_construction_core.menu_sc_business_base_config_group",
-      "source": "addons/smart_construction_core/views/support/business_category_views.xml"
-    },
-    {
       "actionRef": "smart_construction_core.action_sc_business_config_workbench",
       "authority": "declarative_menu_definition_not_runtime_visibility",
       "label": "配置工作台",
@@ -6370,6 +6458,46 @@
       "menuXmlidLocal": "menu_sc_legacy_business_entity_map",
       "parentRef": "smart_construction_core.menu_sc_data_center",
       "source": "addons/smart_construction_core/views/support/business_entity_views.xml"
+    },
+    {
+      "actionRef": "action_business_role",
+      "authority": "declarative_menu_definition_not_runtime_visibility",
+      "label": "企业业务角色",
+      "menuXmlidLocal": "menu_business_role",
+      "parentRef": "menu_sc_business_config_center",
+      "source": "addons/smart_construction_core/views/support/business_role_views.xml"
+    },
+    {
+      "actionRef": "action_business_role_change",
+      "authority": "declarative_menu_definition_not_runtime_visibility",
+      "label": "角色授权调整",
+      "menuXmlidLocal": "menu_business_role_change",
+      "parentRef": "menu_sc_business_config_center",
+      "source": "addons/smart_construction_core/views/support/business_role_views.xml"
+    },
+    {
+      "actionRef": "action_business_role_event",
+      "authority": "declarative_menu_definition_not_runtime_visibility",
+      "label": "企业角色授权记录",
+      "menuXmlidLocal": "menu_business_role_event",
+      "parentRef": "menu_sc_business_config_center",
+      "source": "addons/smart_construction_core/views/support/business_role_views.xml"
+    },
+    {
+      "actionRef": "action_business_role_version",
+      "authority": "declarative_menu_definition_not_runtime_visibility",
+      "label": "角色业务职责配置",
+      "menuXmlidLocal": "menu_business_role_version_config",
+      "parentRef": "menu_sc_business_config_center",
+      "source": "addons/smart_construction_core/views/support/business_role_views.xml"
+    },
+    {
+      "actionRef": "action_user_role_assignment",
+      "authority": "declarative_menu_definition_not_runtime_visibility",
+      "label": "企业角色分配",
+      "menuXmlidLocal": "menu_user_role_assignment",
+      "parentRef": "menu_sc_business_config_center",
+      "source": "addons/smart_construction_core/views/support/business_role_views.xml"
     },
     {
       "actionRef": "action_project_quota_center",
@@ -6740,7 +6868,7 @@
   ],
   "generatedFromDirtyWorktree": true,
   "generatorDigest": "efa7cd47e50a0c8b732cce71f11dab319dddab0c7cdd33f6113637cbbb5fab8d",
-  "inputDigest": "ff6ba8bf84303dae4c1511fd25c2162ef73df62c4f6b866199344932ceb4f1de",
+  "inputDigest": "d5cb0be8b23d512f2dbbe3dc01e79e8014ea021bde3502504f455ed664c4092c",
   "inputScopes": [
     {
       "path": "frontend/apps/web/src",
@@ -6763,73 +6891,9 @@
   ],
   "routes": [
     {
-      "component": "LoginView",
-      "evidence": {
-        "line": 336,
-        "source": "frontend/apps/web/src/router/index.ts"
-      },
-      "header": "unknown",
-      "mobileState": "unknown",
-      "presentationMode": "not_applicable_or_runtime",
-      "renderProfile": "runtime_or_not_applicable",
-      "renderer": "unknown",
-      "route": "/login",
-      "routeName": "login",
-      "shell": "none",
-      "surfaceType": "utility"
-    },
-    {
-      "component": "LoginView",
-      "evidence": {
-        "line": 337,
-        "source": "frontend/apps/web/src/router/index.ts"
-      },
-      "header": "unknown",
-      "mobileState": "unknown",
-      "presentationMode": "not_applicable_or_runtime",
-      "renderProfile": "runtime_or_not_applicable",
-      "renderer": "unknown",
-      "route": "/platform-admin/login",
-      "routeName": "platform-admin-login",
-      "shell": "none",
-      "surfaceType": "utility"
-    },
-    {
-      "component": "AccountActivationView",
-      "evidence": {
-        "line": 339,
-        "source": "frontend/apps/web/src/router/index.ts"
-      },
-      "header": "unknown",
-      "mobileState": "unknown",
-      "presentationMode": "not_applicable_or_runtime",
-      "renderProfile": "runtime_or_not_applicable",
-      "renderer": "unknown",
-      "route": "/activate-account",
-      "routeName": "account-activation",
-      "shell": "none",
-      "surfaceType": "utility"
-    },
-    {
-      "component": "PasswordRecoveryView",
-      "evidence": {
-        "line": 340,
-        "source": "frontend/apps/web/src/router/index.ts"
-      },
-      "header": "unknown",
-      "mobileState": "unknown",
-      "presentationMode": "not_applicable_or_runtime",
-      "renderProfile": "runtime_or_not_applicable",
-      "renderer": "unknown",
-      "route": "/password-recovery",
-      "routeName": "password-recovery",
-      "shell": "none",
-      "surfaceType": "utility"
-    },
-    {
       "component": "views/HomeView.vue",
       "evidence": {
-        "line": 341,
+        "line": 240,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "PageHeader",
@@ -6845,7 +6909,7 @@
     {
       "component": "views/HomeView.vue",
       "evidence": {
-        "line": 342,
+        "line": 241,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "PageHeader",
@@ -6861,7 +6925,7 @@
     {
       "component": "views/MyCapabilitiesView.vue",
       "evidence": {
-        "line": 344,
+        "line": 243,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "none_detected",
@@ -6877,7 +6941,7 @@
     {
       "component": "views/MyWorkView.vue",
       "evidence": {
-        "line": 345,
+        "line": 244,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "PageHeader",
@@ -6891,28 +6955,28 @@
       "surfaceType": "scene"
     },
     {
-      "component": "views/SceneView.vue",
+      "component": "pages/ContractPageRoute.vue",
       "evidence": {
-        "line": 346,
+        "line": 245,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "none_detected",
-      "mobileState": "component_media_query",
+      "mobileState": "shell_or_shared_css",
       "presentationMode": "not_applicable_or_runtime",
       "renderProfile": "runtime_or_not_applicable",
       "renderer": "ActionView",
-      "route": "/s/:sceneKey",
-      "routeName": "scene",
+      "route": "/p/:sceneKey",
+      "routeName": "page",
       "shell": "AppShell",
       "surfaceType": "scene"
     },
     {
       "component": "views/MenuView.vue",
       "evidence": {
-        "line": 347,
+        "line": 246,
         "source": "frontend/apps/web/src/router/index.ts"
       },
-      "header": "none_detected",
+      "header": "PageHeader",
       "mobileState": "shell_or_shared_css",
       "presentationMode": "not_applicable_or_runtime",
       "renderProfile": "runtime_or_not_applicable",
@@ -6925,7 +6989,7 @@
     {
       "component": "views/AccessDeniedView.vue",
       "evidence": {
-        "line": 348,
+        "line": 247,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "none_detected",
@@ -6939,9 +7003,25 @@
       "surfaceType": "utility"
     },
     {
+      "component": "views/RouteErrorView.vue",
+      "evidence": {
+        "line": 248,
+        "source": "frontend/apps/web/src/router/index.ts"
+      },
+      "header": "ScPageHeader",
+      "mobileState": "shell_or_shared_css",
+      "presentationMode": "not_applicable_or_runtime",
+      "renderProfile": "runtime_or_not_applicable",
+      "renderer": "not_directly_declared",
+      "route": "/route-error",
+      "routeName": "route-error",
+      "shell": "AppShell",
+      "surfaceType": "utility"
+    },
+    {
       "component": "views/WorkbenchView.vue",
       "evidence": {
-        "line": 350,
+        "line": 250,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "none_detected",
@@ -6957,10 +7037,10 @@
     {
       "component": "views/SceneHealthView.vue",
       "evidence": {
-        "line": 351,
+        "line": 251,
         "source": "frontend/apps/web/src/router/index.ts"
       },
-      "header": "none_detected",
+      "header": "PageHeader",
       "mobileState": "shell_or_shared_css",
       "presentationMode": "not_applicable_or_runtime",
       "renderProfile": "runtime_or_not_applicable",
@@ -6973,10 +7053,10 @@
     {
       "component": "views/ScenePackagesView.vue",
       "evidence": {
-        "line": 352,
+        "line": 252,
         "source": "frontend/apps/web/src/router/index.ts"
       },
-      "header": "none_detected",
+      "header": "PageHeader",
       "mobileState": "shell_or_shared_css",
       "presentationMode": "not_applicable_or_runtime",
       "renderProfile": "runtime_or_not_applicable",
@@ -6989,10 +7069,10 @@
     {
       "component": "views/UsageAnalyticsView.vue",
       "evidence": {
-        "line": 353,
+        "line": 253,
         "source": "frontend/apps/web/src/router/index.ts"
       },
-      "header": "none_detected",
+      "header": "PageHeader",
       "mobileState": "shell_or_shared_css",
       "presentationMode": "not_applicable_or_runtime",
       "renderProfile": "runtime_or_not_applicable",
@@ -7005,7 +7085,7 @@
     {
       "component": "views/ReleaseOperatorView.vue",
       "evidence": {
-        "line": 354,
+        "line": 254,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "PageHeader",
@@ -7021,10 +7101,10 @@
     {
       "component": "views/PlatformCapabilityExplorerView.vue",
       "evidence": {
-        "line": 355,
+        "line": 255,
         "source": "frontend/apps/web/src/router/index.ts"
       },
-      "header": "none_detected",
+      "header": "PageHeader",
       "mobileState": "component_media_query",
       "presentationMode": "not_applicable_or_runtime",
       "renderProfile": "runtime_or_not_applicable",
@@ -7037,7 +7117,7 @@
     {
       "component": "views/PlatformDutyView.vue",
       "evidence": {
-        "line": 356,
+        "line": 256,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "PageHeader",
@@ -7053,7 +7133,7 @@
     {
       "component": "views/BusinessConfigSurfaceView.vue",
       "evidence": {
-        "line": 357,
+        "line": 257,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "none_detected",
@@ -7069,7 +7149,7 @@
     {
       "component": "views/systemParameter/SystemParameterCatalogView.vue",
       "evidence": {
-        "line": 358,
+        "line": 258,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "none_detected",
@@ -7085,7 +7165,7 @@
     {
       "component": "views/MenuConfigView.vue",
       "evidence": {
-        "line": 359,
+        "line": 259,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "ScPageHeader",
@@ -7101,7 +7181,7 @@
     {
       "component": "views/ActionViewShell.vue",
       "evidence": {
-        "line": 360,
+        "line": 260,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "none_detected",
@@ -7117,7 +7197,7 @@
     {
       "component": "views/ApiKeyManagementView.vue",
       "evidence": {
-        "line": 361,
+        "line": 261,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "ScPageHeader",
@@ -7131,57 +7211,9 @@
       "surfaceType": "utility"
     },
     {
-      "component": "views/ActionViewShell.vue",
-      "evidence": {
-        "line": 362,
-        "source": "frontend/apps/web/src/router/index.ts"
-      },
-      "header": "none_detected",
-      "mobileState": "shell_or_shared_css",
-      "presentationMode": "not_applicable_or_runtime",
-      "renderProfile": "runtime_or_not_applicable",
-      "renderer": "ActionView",
-      "route": "/a/:actionId",
-      "routeName": "action",
-      "shell": "AppShell",
-      "surfaceType": "collection"
-    },
-    {
-      "component": "pages/ContractFormRoute.vue",
-      "evidence": {
-        "line": 363,
-        "source": "frontend/apps/web/src/router/index.ts"
-      },
-      "header": "none_detected",
-      "mobileState": "shell_or_shared_css",
-      "presentationMode": "runtime_contract_required",
-      "renderProfile": "edit_or_create",
-      "renderer": "ContractFormRoute",
-      "route": "/f/:model/:id",
-      "routeName": "model-form",
-      "shell": "AppShell",
-      "surfaceType": "form_edit_or_create"
-    },
-    {
-      "component": "pages/ContractFormRoute.vue",
-      "evidence": {
-        "line": 364,
-        "source": "frontend/apps/web/src/router/index.ts"
-      },
-      "header": "none_detected",
-      "mobileState": "shell_or_shared_css",
-      "presentationMode": "runtime_contract_required",
-      "renderProfile": "readonly",
-      "renderer": "ContractFormRoute",
-      "route": "/r/:model/:id",
-      "routeName": "record",
-      "shell": "AppShell",
-      "surfaceType": "form_readonly"
-    },
-    {
       "component": "views/NotFoundView.vue",
       "evidence": {
-        "line": 365,
+        "line": 262,
         "source": "frontend/apps/web/src/router/index.ts"
       },
       "header": "ScPageHeader",
@@ -8253,5 +8285,5 @@
     "runtimeEvidence": "docs/frontend_productization/frontend_surface_inventory_v1.csv",
     "staticRoutes": "frontend/apps/web/src/router/index.ts"
   },
-  "sourceCommit": "200185560d5b745e1e7369694bfa9e9d7947f91f"
+  "sourceCommit": "09011cbfb91942b8c593eda882d8486efa87e60a"
 }

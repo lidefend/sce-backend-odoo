@@ -904,7 +904,7 @@ import {
   buildWorkbenchRouteTarget,
 } from '../app/runtime/actionViewRouteRuntime';
 import { buildCanonicalSceneRouteTarget, buildEntryTargetRouteTarget } from '../app/routeQuery';
-import { buildBusinessEntryNavQuery, buildBusinessEntryRequestContext, contextReturnHref as resolveContextReturnHref } from '../app/navigationContext';
+import { buildBusinessEntryNavQuery, buildBusinessEntryRequestContext, contextReturnHref as resolveContextReturnHref, pickContractNavQuery } from '../app/navigationContext';
 import {
   hasRoutePresetGroupPageStateChanged,
   resolveRoutePresetActiveFilterValue,
@@ -1522,7 +1522,7 @@ const {
   normalizeActionViewMode,
   resolveActionViewModeLabel,
   contract: actionContract,
-  navigateToView: (mode) => { void replaceQuery({ ...route.query, view_mode: mode }); },
+  navigateToView: (mode) => { void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, { view_mode: mode })); },
 });
 const {
   contractColumnLabels,

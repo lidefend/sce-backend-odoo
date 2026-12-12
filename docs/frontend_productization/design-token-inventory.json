@@ -12,14 +12,14 @@
       },
       {
         "condition": "max-width: 860px",
-        "count": 9
-      },
-      {
-        "condition": "max-width: 900px",
         "count": 8
       },
       {
         "condition": "max-width: 960px",
+        "count": 7
+      },
+      {
+        "condition": "max-width: 900px",
         "count": 7
       },
       {
@@ -67,6 +67,10 @@
         "count": 2
       },
       {
+        "condition": "max-width: 600px",
+        "count": 2
+      },
+      {
         "condition": "min-width: 961px",
         "count": 2
       },
@@ -96,10 +100,6 @@
       },
       {
         "condition": "max-width:860px",
-        "count": 1
-      },
-      {
-        "condition": "max-width: 600px",
         "count": 1
       },
       {
@@ -149,12 +149,8 @@
         "source": "frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue"
       },
       {
-        "score": 43,
+        "score": 44,
         "source": "frontend/apps/web/src/components/template/FormSection.vue"
-      },
-      {
-        "score": 40,
-        "source": "frontend/apps/web/src/components/scene/SceneBlocksRenderer.vue"
       },
       {
         "score": 34,
@@ -177,6 +173,10 @@
         "source": "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue"
       },
       {
+        "score": 26,
+        "source": "frontend/apps/web/src/components/StatusPanel.vue"
+      },
+      {
         "score": 23,
         "source": "frontend/apps/web/src/components/action/HierarchyBrowser.vue"
       },
@@ -189,16 +189,12 @@
         "source": "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue"
       },
       {
-        "score": 22,
-        "source": "frontend/apps/web/src/components/view/ViewRelationalRenderer.vue"
-      },
-      {
         "score": 20,
-        "source": "frontend/apps/web/src/components/action/HierarchyPlanner.vue"
+        "source": "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue"
       },
       {
-        "score": 17,
-        "source": "frontend/apps/web/src/components/StatusPanel.vue"
+        "score": 19,
+        "source": "frontend/apps/web/src/components/action/HierarchyPlanner.vue"
       },
       {
         "score": 17,
@@ -217,6 +213,10 @@
         "source": "frontend/apps/web/src/components/product-record/ProductFormLoadingSkeleton.vue"
       },
       {
+        "score": 16,
+        "source": "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue"
+      },
+      {
         "score": 15,
         "source": "frontend/apps/web/src/components/chart/ChartDatasetPanel.vue"
       },
@@ -227,6 +227,10 @@
       {
         "score": 14,
         "source": "frontend/apps/web/src/components/product-list/CollectionRowCell.vue"
+      },
+      {
+        "score": 13,
+        "source": "frontend/apps/web/src/components/page/blocks/BlockRichTextOverview.vue"
       },
       {
         "score": 12,
@@ -262,10 +266,6 @@
       },
       {
         "score": 11,
-        "source": "frontend/apps/web/src/components/page/blocks/BlockRichTextOverview.vue"
-      },
-      {
-        "score": 11,
         "source": "frontend/apps/web/src/components/product-shell/ProductShellSidebarFooter.vue"
       },
       {
@@ -275,10 +275,6 @@
       {
         "score": 10,
         "source": "frontend/apps/web/src/components/product-page-header/ProductPageHeader.vue"
-      },
-      {
-        "score": 10,
-        "source": "frontend/apps/web/src/components/scene/EnterpriseReadinessPanel.vue"
       },
       {
         "score": 9,
@@ -298,15 +294,7 @@
       },
       {
         "score": 9,
-        "source": "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.vue"
-      },
-      {
-        "score": 9,
         "source": "frontend/apps/web/src/components/product-list/CollectionKanbanRecordCard.vue"
-      },
-      {
-        "score": 9,
-        "source": "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue"
       },
       {
         "score": 8,
@@ -319,6 +307,10 @@
       {
         "score": 8,
         "source": "frontend/apps/web/src/components/platform-duty/PlatformDutyPanel.vue"
+      },
+      {
+        "score": 8,
+        "source": "frontend/apps/web/src/components/product-list/CollectionBatchActionBar.vue"
       },
       {
         "score": 8,
@@ -385,8 +377,8 @@
         "source": "frontend/apps/web/src/components/template/One2ManyCellEditor.vue"
       },
       {
-        "score": 6,
-        "source": "frontend/apps/web/src/components/view/ViewFieldRenderer.vue"
+        "score": 5,
+        "source": "frontend/apps/web/src/components/business/NativeImportWizard.vue"
       },
       {
         "score": 5,
@@ -477,10 +469,6 @@
         "source": "frontend/apps/web/src/components/template/PageFooter.vue"
       },
       {
-        "score": 4,
-        "source": "frontend/apps/web/src/components/view/ViewNotebookRenderer.vue"
-      },
-      {
         "score": 3,
         "source": "frontend/apps/web/src/components/FieldValue.vue"
       },
@@ -537,12 +525,12 @@
         "source": "frontend/apps/web/src/components/template/NativeWeightedRelationDisplay.vue"
       },
       {
-        "score": 3,
-        "source": "frontend/apps/web/src/components/view/ViewGroupRenderer.vue"
+        "score": 2,
+        "source": "frontend/apps/web/src/components/MenuTree.vue"
       },
       {
         "score": 2,
-        "source": "frontend/apps/web/src/components/MenuTree.vue"
+        "source": "frontend/apps/web/src/components/action/BatchFailureResult.vue"
       },
       {
         "score": 2,
@@ -625,8 +613,8 @@
         "source": "frontend/apps/web/src/components/template/LayoutShell.vue"
       },
       {
-        "score": 2,
-        "source": "frontend/apps/web/src/components/view/ViewLayoutRenderer.vue"
+        "score": 1,
+        "source": "frontend/apps/web/src/components/business/ContractReasonDialog.vue"
       },
       {
         "score": 1,
@@ -1468,11 +1456,11 @@
     "otherVariablesNeedingTaxonomy": [],
     "pageWidthValues": [
       {
-        "count": 430,
+        "count": 422,
         "value": "0"
       },
       {
-        "count": 282,
+        "count": 281,
         "value": "100%"
       },
       {
@@ -1500,12 +1488,12 @@
         "value": "480px)"
       },
       {
-        "count": 10,
-        "value": "860px)"
+        "count": 9,
+        "value": "220px"
       },
       {
         "count": 9,
-        "value": "220px"
+        "value": "860px)"
       },
       {
         "count": 8,
@@ -1514,10 +1502,6 @@
       {
         "count": 8,
         "value": "960px)"
-      },
-      {
-        "count": 8,
-        "value": "900px)"
       },
       {
         "count": 8,
@@ -1530,6 +1514,10 @@
       {
         "count": 7,
         "value": "44px"
+      },
+      {
+        "count": 7,
+        "value": "900px)"
       },
       {
         "count": 7,
@@ -1589,6 +1577,10 @@
       },
       {
         "count": 4,
+        "value": "600px)"
+      },
+      {
+        "count": 4,
         "value": "768px)"
       },
       {
@@ -1614,10 +1606,6 @@
       {
         "count": 3,
         "value": "min(480px, calc(100vw - 32px))"
-      },
-      {
-        "count": 3,
-        "value": "600px)"
       },
       {
         "count": 3,
@@ -1653,6 +1641,10 @@
       },
       {
         "count": 3,
+        "value": "260px"
+      },
+      {
+        "count": 3,
         "value": "120px"
       },
       {
@@ -1666,10 +1658,6 @@
       {
         "count": 3,
         "value": "128px"
-      },
-      {
-        "count": 3,
-        "value": "34px"
       },
       {
         "count": 3,
@@ -1721,6 +1709,10 @@
       },
       {
         "count": 2,
+        "value": "190px"
+      },
+      {
+        "count": 2,
         "value": "640px"
       },
       {
@@ -1749,10 +1741,6 @@
       },
       {
         "count": 2,
-        "value": "260px"
-      },
-      {
-        "count": 2,
         "value": "4px"
       },
       {
@@ -1769,6 +1757,10 @@
       },
       {
         "count": 2,
+        "value": "760px"
+      },
+      {
+        "count": 2,
         "value": "420px"
       },
       {
@@ -1782,6 +1774,10 @@
       {
         "count": 2,
         "value": "calc(var(--sc-component-button-section-tab-height) * 1px)"
+      },
+      {
+        "count": 2,
+        "value": "34px"
       },
       {
         "count": 2,
@@ -1921,10 +1917,6 @@
       },
       {
         "count": 1,
-        "value": "190px"
-      },
-      {
-        "count": 1,
         "value": "auto` then refuses to shrink, which pushes the trailing submit and"
       },
       {
@@ -2002,6 +1994,10 @@
       {
         "count": 1,
         "value": "min(280px, calc(100vw - 32px))"
+      },
+      {
+        "count": 1,
+        "value": "26px"
       },
       {
         "count": 1,
@@ -2237,23 +2233,23 @@
       },
       {
         "count": 1,
+        "value": "76ch"
+      },
+      {
+        "count": 1,
         "value": "260, cell: (_h: unknown,"
       },
       {
         "count": 1,
-        "value": "96, cell: (_h: unknown,"
+        "value": "220,"
+      },
+      {
+        "count": 1,
+        "value": "132, cell: (_h: unknown,"
       },
       {
         "count": 1,
         "value": "128, cell: (_h: unknown,"
-      },
-      {
-        "count": 1,
-        "value": "26px"
-      },
-      {
-        "count": 1,
-        "value": "760px"
       },
       {
         "count": 1,
@@ -2282,11 +2278,11 @@
         "value": "6px"
       },
       {
-        "count": 65,
+        "count": 62,
         "value": "8px"
       },
       {
-        "count": 57,
+        "count": 53,
         "value": "999px"
       },
       {
@@ -2294,7 +2290,7 @@
         "value": "0"
       },
       {
-        "count": 20,
+        "count": 19,
         "value": "var(--sc-component-panel-radius)"
       },
       {
@@ -2314,8 +2310,12 @@
         "value": "var(--sc-product-panel-radius)"
       },
       {
-        "count": 11,
+        "count": 10,
         "value": "10px"
+      },
+      {
+        "count": 10,
+        "value": "var(--sc-radius-md)"
       },
       {
         "count": 8,
@@ -2323,19 +2323,19 @@
       },
       {
         "count": 8,
-        "value": "var(--sc-radius-md)"
+        "value": "5px"
       },
       {
-        "count": 8,
-        "value": "5px"
+        "count": 6,
+        "value": "50%"
+      },
+      {
+        "count": 6,
+        "value": "var(--sc-radius-sm)"
       },
       {
         "count": 5,
         "value": "var(--sc-component-input-radius)"
-      },
-      {
-        "count": 5,
-        "value": "50%"
       },
       {
         "count": 4,
@@ -2387,15 +2387,15 @@
       },
       {
         "count": 2,
+        "value": "14px"
+      },
+      {
+        "count": 2,
         "value": "var(--sc-component-badge-radius)"
       },
       {
         "count": 2,
         "value": "16px"
-      },
-      {
-        "count": 2,
-        "value": "var(--sc-radius-sm)"
       },
       {
         "count": 1,
@@ -2420,10 +2420,6 @@
       {
         "count": 1,
         "value": "999px 999px 0 0"
-      },
-      {
-        "count": 1,
-        "value": "14px"
       },
       {
         "count": 1,
@@ -2630,47 +2626,47 @@
     ],
     "spacingValues": [
       {
-        "count": 323,
+        "count": 318,
         "value": "0"
       },
       {
-        "count": 177,
+        "count": 165,
         "value": "8px"
       },
       {
-        "count": 128,
+        "count": 118,
         "value": "12px"
       },
       {
-        "count": 115,
+        "count": 112,
         "value": "6px"
       },
       {
-        "count": 95,
+        "count": 92,
         "value": "10px"
       },
       {
-        "count": 62,
+        "count": 58,
         "value": "4px"
       },
       {
-        "count": 50,
+        "count": 54,
         "value": "var(--sc-space-xs)"
+      },
+      {
+        "count": 48,
+        "value": "var(--sc-space-sm)"
       },
       {
         "count": 42,
         "value": "var(--sc-product-space-2)"
       },
       {
-        "count": 39,
-        "value": "var(--sc-space-sm)"
-      },
-      {
         "count": 33,
         "value": "16px"
       },
       {
-        "count": 31,
+        "count": 32,
         "value": "10px 12px"
       },
       {
@@ -2678,32 +2674,36 @@
         "value": "8px 10px"
       },
       {
-        "count": 24,
+        "count": 28,
         "value": "2px"
       },
       {
-        "count": 23,
+        "count": 25,
         "value": "4px 0 0"
       },
       {
-        "count": 21,
-        "value": "14px"
+        "count": 22,
+        "value": "var(--sc-space-md)"
       },
       {
         "count": 20,
         "value": "0 8px"
       },
       {
-        "count": 18,
-        "value": "4px 8px"
+        "count": 19,
+        "value": "14px"
       },
       {
         "count": 18,
         "value": "var(--sc-product-space-1)"
       },
       {
-        "count": 18,
-        "value": "var(--sc-space-md)"
+        "count": 17,
+        "value": "4px 8px"
+      },
+      {
+        "count": 17,
+        "value": "5px"
       },
       {
         "count": 17,
@@ -2714,15 +2714,11 @@
         "value": "8px 12px"
       },
       {
-        "count": 14,
+        "count": 12,
         "value": "2px 8px"
       },
       {
-        "count": 14,
-        "value": "5px"
-      },
-      {
-        "count": 13,
+        "count": 12,
         "value": "var(--sc-space-xs) var(--sc-space-sm)"
       },
       {
@@ -2738,20 +2734,16 @@
         "value": "var(--sc-product-space-3)"
       },
       {
-        "count": 10,
-        "value": "3px 8px"
-      },
-      {
-        "count": 10,
-        "value": "2px 0"
-      },
-      {
-        "count": 10,
+        "count": 11,
         "value": "6px 0 0"
       },
       {
+        "count": 11,
+        "value": "var(--sc-product-panel-gap)"
+      },
+      {
         "count": 10,
-        "value": "2px 0 0"
+        "value": "3px 8px"
       },
       {
         "count": 10,
@@ -2767,10 +2759,6 @@
       },
       {
         "count": 10,
-        "value": "var(--sc-product-panel-gap)"
-      },
-      {
-        "count": 10,
         "value": "var(--sc-product-workspace-gap)"
       },
       {
@@ -2779,11 +2767,19 @@
       },
       {
         "count": 9,
+        "value": "2px 0"
+      },
+      {
+        "count": 9,
         "value": "18px"
       },
       {
         "count": 8,
         "value": "0 0 8px"
+      },
+      {
+        "count": 8,
+        "value": "2px 0 0"
       },
       {
         "count": 7,
@@ -2811,15 +2807,11 @@
       },
       {
         "count": 6,
-        "value": "4px 10px"
-      },
-      {
-        "count": 6,
         "value": "1px 6px"
       },
       {
         "count": 6,
-        "value": "6px 12px"
+        "value": "10px 0 0"
       },
       {
         "count": 5,
@@ -2843,15 +2835,7 @@
       },
       {
         "count": 5,
-        "value": "12px 14px"
-      },
-      {
-        "count": 5,
         "value": "0 2px"
-      },
-      {
-        "count": 4,
-        "value": "14px 16px"
       },
       {
         "count": 4,
@@ -2875,15 +2859,27 @@
       },
       {
         "count": 4,
-        "value": "0 0 12px"
+        "value": "6px 12px"
       },
       {
         "count": 4,
-        "value": "10px 0 0"
+        "value": "12px 14px"
+      },
+      {
+        "count": 4,
+        "value": "0 0 12px"
+      },
+      {
+        "count": 3,
+        "value": "14px 16px"
       },
       {
         "count": 3,
         "value": "0 0 10px"
+      },
+      {
+        "count": 3,
+        "value": "4px 10px"
       },
       {
         "count": 3,
@@ -2904,10 +2900,6 @@
       {
         "count": 3,
         "value": "10px 0"
-      },
-      {
-        "count": 3,
-        "value": "9px 10px"
       },
       {
         "count": 3,
@@ -3011,11 +3003,15 @@
       },
       {
         "count": 2,
-        "value": "16px 0 0"
+        "value": "9px 10px"
       },
       {
         "count": 2,
-        "value": "16px 0"
+        "value": "8px 14px"
+      },
+      {
+        "count": 2,
+        "value": "6px 0"
       },
       {
         "count": 2,
@@ -3098,16 +3094,16 @@
         "value": "4px 0"
       },
       {
-        "count": 2,
-        "value": "5px 11px"
-      },
-      {
         "count": 1,
         "value": "8px 9px 8px 8px"
       },
       {
         "count": 1,
         "value": "20px 0 0"
+      },
+      {
+        "count": 1,
+        "value": "props.contractDefect.missing"
       },
       {
         "count": 1,
@@ -3311,6 +3307,22 @@
       },
       {
         "count": 1,
+        "value": "8px 18px"
+      },
+      {
+        "count": 1,
+        "value": "16px 0 0"
+      },
+      {
+        "count": 1,
+        "value": "16px 0"
+      },
+      {
+        "count": 1,
+        "value": "6px 0 0 10px"
+      },
+      {
+        "count": 1,
         "value": "-4px 0 10px"
       },
       {
@@ -3352,10 +3364,6 @@
       {
         "count": 1,
         "value": "8px 0 2px"
-      },
-      {
-        "count": 1,
-        "value": "16px 24px"
       },
       {
         "count": 1,
@@ -3483,10 +3491,6 @@
       },
       {
         "count": 1,
-        "value": "8px 14px"
-      },
-      {
-        "count": 1,
         "value": "1px 7px"
       },
       {
@@ -3508,6 +3512,10 @@
       {
         "count": 1,
         "value": "10px 12px calc(10px + env(safe-area-inset-bottom, 0px))"
+      },
+      {
+        "count": 1,
+        "value": "4px 12px"
       },
       {
         "count": 1,
@@ -3584,10 +3592,6 @@
       {
         "count": 1,
         "value": "12% 9%"
-      },
-      {
-        "count": 1,
-        "value": "6px 0"
       },
       {
         "count": 1,
@@ -4986,7 +4990,7 @@
       "name": "--sc-component-input-form-height",
       "sources": [
         {
-          "line": 329,
+          "line": 396,
           "source": "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue"
         },
         {
@@ -6492,7 +6496,7 @@
   ],
   "generatedFromDirtyWorktree": true,
   "generatorDigest": "efa7cd47e50a0c8b732cce71f11dab319dddab0c7cdd33f6113637cbbb5fab8d",
-  "inputDigest": "dfd459571733c132fefde711c143b3f3da91a47161fa01b7b6b33a94ca044115",
+  "inputDigest": "a9f217b41af884dec68ef26e6c4bcdd5fd9b12e6bd93c9294de328029408c583",
   "inputScopes": [
     {
       "path": "frontend/apps/web/src/**/*.{css,scss,sass,vue}",
@@ -6506,5 +6510,5 @@
   },
   "kind": "design_token_inventory",
   "schemaVersion": "1.0",
-  "sourceCommit": "200185560d5b745e1e7369694bfa9e9d7947f91f"
+  "sourceCommit": "09011cbfb91942b8c593eda882d8486efa87e60a"
 }

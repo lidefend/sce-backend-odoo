@@ -9,7 +9,6 @@ TARGETS = [
     ROOT / "frontend/apps/web/src/views/ActionView.vue",
     ROOT / "frontend/apps/web/src/views/MenuView.vue",
     ROOT / "frontend/apps/web/src/pages/ContractFormPage.vue",
-    ROOT / "frontend/apps/web/src/components/view/ViewRelationalRenderer.vue",
 ]
 FORBIDDEN = "...route.query"
 

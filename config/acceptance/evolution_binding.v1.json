@@ -587,7 +587,6 @@
         "frontend/apps/web/src/components/design-system/relationSelectPanelA11y.ts",
         "frontend/apps/web/src/components/professional-fields/*Relation*",
         "frontend/apps/web/src/components/template/*Relation*",
-        "frontend/apps/web/src/components/view/ViewRelationalRenderer.vue",
         "frontend/apps/web/src/pages/contractForm/Relation*",
         "frontend/apps/web/src/pages/contractForm/relation*",
         "frontend/apps/web/src/pages/contractForm/nativeRelationDomain.ts",

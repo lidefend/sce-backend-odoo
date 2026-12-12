@@ -354,6 +354,7 @@
     "feature/frontend-presentation-followup-20261213": ".agent/runs/FRONTEND-PRESENTATION-LOCALE-FOLLOWUP-10-20261213/run.json",
     "feature/frontend-presentation-identity-20261213": ".agent/runs/FRONTEND-PRESENTATION-ACTION-PRIORITY-11-20261213/run.json",
     "feature/frontend-presentation-state-20261213": ".agent/runs/FRONTEND-PRESENTATION-FIELD-ORDER-13-20261213/run.json",
-    "feature/frontend-presentation-consolidation-20261213": ".agent/runs/FRONTEND-PRESENTATION-LOCALE-DEFAULTS-14-20261213/run.json"
+    "feature/frontend-presentation-consolidation-20261213": ".agent/runs/FRONTEND-PRESENTATION-LOCALE-DEFAULTS-14-20261213/run.json",
+    "feature/frontend-presentation-legacy-renderer-retirement-20261213": ".agent/runs/FRONTEND-LEGACY-VIEW-RENDERER-RETIREMENT-15-20261213/run.json"
   }
 }
