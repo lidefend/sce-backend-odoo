@@ -1,0 +1,162 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "64fcbfb4169bab8db0340364bfc003712cc27f8f",
+  "scope": [
+    "docs/architecture/frontend_presentation_expression_v1.md",
+    "docs/architecture/native_view_reuse_frontend_spec_v1.md",
+    "docs/ops/iterations/frontend_presentation_expression_v1_20261212.md",
+    ".agent/goals/FRONTEND-PRESENTATION-RULES-01-20261212.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-RULES-01-20261212/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local documentation governance and contract-basis Make entries; no database, service or browser access."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.docs.inventory, make verify.docs.links, make verify.docs.temp_guard, make verify.docs.product_boundary, make verify.native_scene.inventory.unit, and make verify.frontend.contract_basis.enforce",
+      "reason": "The batch changes architecture governance documents and the run registry; it must prove document links/contract synchronization and preserve the existing frontend fail-closed ledger."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Any published candidate must integrate against the current target base before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This governance-only batch changes no deployable product behavior and does not qualify a release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The selected frontend contract-basis receipt remains bound to the same run and source identity even though this documentation-only batch changes no backend contract target."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "docs_governance": {
+      "target": "verify.docs.all",
+      "inputs": [
+        "docs/architecture/frontend_presentation_expression_v1.md",
+        "docs/architecture/native_view_reuse_frontend_spec_v1.md",
+        "docs/ops/iterations/frontend_presentation_expression_v1_20261212.md",
+        "scripts/verify/docs_inventory.py",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py",
+        "scripts/verify/docs_temp_guard.py",
+        "scripts/verify/docs_contract_sync.py",
+        "scripts/verify/product_boundary_catalog_guard.py",
+        "scripts/verify/test_product_boundary_catalog_guard.py",
+        "scripts/audit/native_scene_inventory.py",
+        "scripts/audit/test_native_scene_inventory.py",
+        "make/dev_test.mk",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    },
+    "docs_inventory": {
+      "target": "verify.docs.inventory",
+      "inputs": [
+        "docs/architecture/frontend_presentation_expression_v1.md",
+        "docs/architecture/native_view_reuse_frontend_spec_v1.md",
+        "docs/ops/iterations/frontend_presentation_expression_v1_20261212.md",
+        "scripts/verify/docs_inventory.py"
+      ],
+      "kind": "offline"
+    },
+    "docs_links": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "docs/architecture/frontend_presentation_expression_v1.md",
+        "docs/architecture/native_view_reuse_frontend_spec_v1.md",
+        "docs/ops/iterations/frontend_presentation_expression_v1_20261212.md",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py"
+      ],
+      "kind": "offline"
+    },
+    "docs_temp_guard": {
+      "target": "verify.docs.temp_guard",
+      "inputs": [
+        "docs/architecture/frontend_presentation_expression_v1.md",
+        "docs/architecture/native_view_reuse_frontend_spec_v1.md",
+        "docs/ops/iterations/frontend_presentation_expression_v1_20261212.md",
+        "scripts/verify/docs_temp_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "docs_product_boundary": {
+      "target": "verify.docs.product_boundary",
+      "inputs": [
+        "docs/architecture/frontend_presentation_expression_v1.md",
+        "docs/architecture/native_view_reuse_frontend_spec_v1.md",
+        "docs/ops/iterations/frontend_presentation_expression_v1_20261212.md",
+        "scripts/verify/product_boundary_catalog_guard.py",
+        "scripts/verify/test_product_boundary_catalog_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "native_scene_inventory": {
+      "target": "verify.native_scene.inventory.unit",
+      "inputs": [
+        "docs/architecture/frontend_presentation_expression_v1.md",
+        "docs/ops/iterations/frontend_presentation_expression_v1_20261212.md",
+        "scripts/audit/native_scene_inventory.py",
+        "scripts/audit/test_native_scene_inventory.py",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    },
+    "contract_basis": {
+      "target": "verify.frontend.contract_basis.enforce",
+      "inputs": [
+        "docs/architecture/frontend_presentation_expression_v1.md",
+        "docs/architecture/frontend_contract_basis_ledger.json",
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/frontend_contract_projection_authority_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-RULES-01-20261212.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-RULES-01-20261212/run.json",
+        "docs/ops/iterations/frontend_presentation_expression_v1_20261212.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    {
+      "check": "docs_governance",
+      "classification": "tool_stale",
+      "pitfall_id": "PIT-017",
+      "detail": "verify.identity.architecture.audit.unit compares the current tree with the historical 2026-11-23 audit baseline and therefore reports every subsequent product change on current main."
+    },
+    {
+      "check": "native_scene_inventory",
+      "classification": "generated_baseline_stale",
+      "pitfall_id": "PIT-010",
+      "detail": "The checked-in native Scene inventory JSON files are stale against their current generators; this is outside the documentation-only batch input."
+    }
+  ],
+  "next_exact_step": "Commit the FE-PRESENTATION-00 governance baseline, then open FE-PRESENTATION-01 to reconcile stale guards, generated inventories and presentation ownership without running unrelated ORM or browser lanes.",
+  "id": "FRONTEND-PRESENTATION-RULES-01-20261212",
+  "branch": "feature/frontend-presentation-convergence-20261212",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-RULES-01-20261212.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_expression_v1_20261212.md"
+}
