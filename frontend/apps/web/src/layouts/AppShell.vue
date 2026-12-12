@@ -442,7 +442,7 @@ import {
 import { config } from '../config';
 import { openAction } from '../services/action_service';
 import { routeAuthorityContextAllowed, routeAuthorityEntries } from '../app/routeAuthority';
-import { isRecordWorkItemNavigation } from '../services/actionRoutePolicy';
+import { isRecordWorkItemNavigation, resolveActionWebRoute } from '../services/actionRoutePolicy';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { contractGapError } from '../app/contract/contractGap';
 import type { BusinessScopeOperationOption, CanonicalNavigationNode, NavNode, RecordContextOption } from '@sc/schema';
@@ -1511,29 +1511,23 @@ function handleCanonicalSelect(node: CanonicalNavigationNode) {
     selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null,
   };
   if (!routeAuthorityContextAllowed(selection.authority, target.query, scope)) return;
-  const source = node.source && typeof node.source === 'object'
-    ? node.source as unknown as Record<string, unknown>
-    : {};
-  const sourceMeta = source.meta && typeof source.meta === 'object'
-    ? source.meta as Record<string, unknown>
-    : {};
-  const sourceEntryTarget = source.entry_target && typeof source.entry_target === 'object'
-    ? source.entry_target as Record<string, unknown>
-    : {};
-  const metaEntryTarget = sourceMeta.entry_target && typeof sourceMeta.entry_target === 'object'
-    ? sourceMeta.entry_target as Record<string, unknown>
-    : {};
   const sceneKey = String(
-    source.scene_key
-    || source.sceneKey
-    || sourceMeta.scene_key
-    || sourceMeta.sceneKey
-    || sourceEntryTarget.scene_key
-    || metaEntryTarget.scene_key
+    selection.authority.entry_target?.scene_key
+    || selection.authority.scene_key
+    || selection.sceneKey
     || '',
   ).trim();
   let nextTarget: Parameters<typeof router.push>[0] = route;
-  if (sceneKey) {
+  const adminRoute = resolveActionWebRoute(selection.authority);
+  if (adminRoute) {
+    if (target.path !== adminRoute) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'navigation.entry.admin_surface.route_consistency',
+        requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+      }, `产品入口与管理面授权的路由不一致：${node.label}`);
+    }
+  } else if (sceneKey) {
     nextTarget = buildPageRouteTarget(sceneKey, target.query) as never;
   } else if (node.actionId && !target.path.startsWith('/admin/')) {
     throw contractGapError({

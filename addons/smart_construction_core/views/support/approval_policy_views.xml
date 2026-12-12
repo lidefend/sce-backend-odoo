@@ -59,7 +59,7 @@
                     <group name="sc_approval_policy_rules" data-sc-anchor="sc_approval_policy_rules" string="业务规则">
                         <group string="适用业务">
                             <field name="name" string="规则名称"/>
-                            <field name="target_model" string="业务单据" readonly="target_model == 'payment.request'"/>
+                            <field name="target_model" string="业务单据" readonly="id and target_model == 'payment.request'"/>
                             <field name="approval_required" string="启用审批" readonly="target_model == 'payment.request'"/>
                         </group>
                         <group string="执行方式">

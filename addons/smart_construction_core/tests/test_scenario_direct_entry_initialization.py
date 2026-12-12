@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree
 
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_core.core.contract_version_negotiation import (
@@ -380,11 +380,16 @@ class TestScenarioDirectInitialization(TransactionCase):
         })
 
     def _assert_practice_configuration_contracts(self):
+        from odoo.addons.smart_core.delivery.delivery_engine import DeliveryEngine
+        from odoo.addons.smart_core.delivery.menu_service import MenuService
         from odoo.addons.smart_core.delivery.native_config_menu_projection import _action_payload
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import SceneShellCompiler
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
         from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
 
         from ..handlers.product_system_parameter_catalog import ProductSystemParameterCatalogHandler
+        from ..handlers.product_system_parameter_change import ProductSystemParameterPublishHandler
         from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
 
         def contract(action, view_type, **params):
@@ -475,10 +480,63 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual((target["type"], target["surface"], target["route"], target["delivery_scope"]), (
             "admin_surface", "system_parameters", "/admin/system-parameters", "configuration",
         ))
+        parameter_action = parameter_menu.action
+        scene_key = "entry.smart_construction_core.menu_sc_product_system_parameter_v1"
+        scene_target = {"type": "scene", "scene_key": scene_key}
+        pair = {"menu_id": parameter_menu.id, "action_id": parameter_action.id}
+        nav = [{
+            **pair,
+            "key": "system_parameters",
+            "label": parameter_menu.name,
+            "entry_target": scene_target,
+            "scene_key": scene_key,
+            "children": [],
+            "meta": {**pair, "entry_target": scene_target,
+                     "menu_xmlid": "smart_construction_core.menu_sc_product_system_parameter_v1"},
+        }]
+        engine = DeliveryEngine(self.env)
+        normalized = engine._normalize_delivery_nav_refs(nav)
+        compiled = SceneShellCompiler().compile(normalized, designed_scene_keys=[]).nav
+        published = dict(normalized[0]["entry_target"])
+        final_nav, final_authority = MenuService.project_final_navigation_routes(compiled, {
+            "primary_actions": [{**pair, "entry_target": published, "route": published.get("route", "")}],
+        })
+        self.assertEqual(final_nav[0]["entry_target"]["type"], "admin_surface")
+        self.assertEqual(final_nav[0]["route"], "/admin/system-parameters")
+        self.assertEqual(final_authority["primary_actions"][0]["route"], "/admin/system-parameters")
+
+        approval_policy = self.env["sc.approval.policy"]
+        with self.assertRaisesRegex(ValidationError, "业务单据"):
+            approval_policy.create({"name": "Incomplete approval policy"})
+        ordinary_admin = approval_policy.with_user(self.env.ref("base.user_admin"))
+        self.assertFalse(ordinary_admin.env.su)
+        with self.assertRaisesRegex(AccessError, "系统参数"):
+            ordinary_admin.create({"name": "Payment approval policy", "target_model": "payment.request"})
+        rejected = ApiDataHandler(self.env).run(payload={"params": {
+            "op": "create", "model": approval_policy._name,
+            "vals": {"name": "Payment approval policy", "target_model": "payment.request"},
+        }})
+        self.assertFalse(rejected["ok"], rejected)
+        self.assertEqual(rejected["error"]["reason_code"], "PAYMENT_APPROVAL_PARAMETER_CHANGE_REQUIRED")
+        self.assertIn("系统参数", rejected["error"]["message"])
+        generic_policy = approval_policy.with_context(skip_tier_sync=True).create({
+            "name": "Custom approval policy", "target_model": "sc.safety.plan", "company_id": False,
+        })
+        self.assertTrue(generic_policy.code)
+
         catalog = ProductSystemParameterCatalogHandler(self.env).handle()
         self.assertTrue(catalog["ok"], catalog)
         [mode] = [row for row in catalog["data"]["parameters"] if row["key"] == "approval_mode"]
         self.assertTrue(mode["available"], mode)
+        published = ProductSystemParameterPublishHandler(self.env).run({
+            "parameter_key": "approval_mode", "proposed_value": "single",
+            "change_reason": "Verify the governed payment approval entry",
+        })
+        self.assertTrue(published["ok"], published)
+        payment = approval_policy.get_active_policy("payment.request", company=self.env.company)
+        self.assertTrue(payment.approval_required)
+        self.assertEqual(payment.mode, "single")
+        self.assertTrue(payment.step_ids.filtered(lambda step: step.active))
 
     def _assert_installed_wbs_command_facts(self):
         from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key

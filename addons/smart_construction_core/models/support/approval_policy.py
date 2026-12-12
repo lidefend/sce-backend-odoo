@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+from uuid import uuid4
+
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -180,7 +182,10 @@ class ScApprovalPolicy(models.Model):
     }
 
     name = fields.Char(required=True, tracking=True, string="业务名称")
-    code = fields.Char(required=True, index=True, tracking=True, string="规则编码")
+    code = fields.Char(
+        required=True, index=True, tracking=True, string="规则编码",
+        default=lambda self: f"custom_approval_policy_{uuid4().hex}",
+    )
     active = fields.Boolean(default=True, tracking=True, string="规则有效")
     sequence = fields.Integer(default=10, index=True, string="顺序")
     company_id = fields.Many2one("res.company", default=lambda self: self.env.company, index=True, string="公司")
@@ -209,9 +214,13 @@ class ScApprovalPolicy(models.Model):
     def _compute_processing_advisory(self):
         for policy in self:
             policy.processing_advisory = (
-                "付款申请的启用审批和审批方式请在“系统参数”中发布或回滚。"
+                self._payment_parameter_change_instruction()
                 if policy.target_model == "payment.request" else ""
             )
+
+    @api.model
+    def _payment_parameter_change_instruction(self):
+        return _("请从“产品配置 → 系统参数”设置付款申请审批模式并发布变更。")
 
     _compute_processing_advisory._sc_feedback_evaluation_review = {
         "purpose": "advisory",
@@ -974,12 +983,13 @@ class ScApprovalPolicy(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        default_target = self.default_get(["target_model"]).get("target_model") if not self.env.su else None
-        if not self.env.su and any(
-            vals.get("target_model", default_target) == "payment.request" for vals in vals_list
-        ):
-            raise AccessError(_("请通过系统参数变更集维护付款申请审批模式。"))
+        default_target = self.default_get(["target_model"]).get("target_model")
         for vals in vals_list:
+            target = vals.get("target_model", default_target)
+            if not target:
+                raise ValidationError(_("请先选择审批规则适用的业务单据。"))
+            if target == "payment.request" and not self.env.su:
+                raise AccessError(self._payment_parameter_change_instruction())
             vals.update(self._normalize_approval_toggle_vals(vals))
             scope_key = vals.get("manager_scope_key")
             if scope_key and not vals.get("manager_group_id"):
