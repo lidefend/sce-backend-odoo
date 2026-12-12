@@ -28,3 +28,8 @@ and a relative regression.
 The first incremental run completed its six checks but invalidated its receipt
 when the generated report changed during execution (PIT-057). The affected
 checks run again against the stable candidate.
+
+The full release unit target progressed past navigation and exposed a stale
+relation attachment guard (PIT-017). The guard now checks the selected options
+projection, the readonly and upload permission conditions, and the permission
+recheck at dispatch. The focused guard passed 15 tests.

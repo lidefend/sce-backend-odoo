@@ -118,7 +118,8 @@ def validate(
     if ':disabled="saving" @click="cancelEdit"' in view:
         failures.append("relational cancel changed the existing transaction settlement boundary")
     stateful_relation_controls = (
-        'v-for="att in adapter.selectedRelationOptions(field.name)"',
+        'v-for="att in attachmentOptions"',
+        "props.adapter.selectedRelationOptions(props.field.name)",
         'ProfessionalManyToManySelect',
     )
     for marker in stateful_relation_controls:
@@ -130,8 +131,10 @@ def validate(
         ':data-control-state="field.readonly ? \'readonly\' : \'editable\'"',
         'v-if="!field.readonly"\n            variant="ghost"',
         'v-else-if="field.readonly"\n        class="attachment-empty"',
-        'v-if="!field.readonly"\n        :key="uploadTick"',
-        'if (field.readonly) return;',
+        'v-if="!field.readonly && attachmentUpload?.canUpload()"\n        :key="uploadTick"',
+        "const attachmentUpload = inject(nativeFormAttachmentUpload, null);",
+        "if (field.readonly || !attachmentUpload?.canUpload()) return;",
+        "() => isCurrent() && !props.field.readonly && attachmentUpload.canUpload()",
     )
     for marker in readonly_attachment_markers:
         if marker not in x2m:

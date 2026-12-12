@@ -19,7 +19,9 @@
       "paths": [
         "scripts/verify/frontend_release_audit.py",
         "scripts/verify/test_frontend_release_audit.py",
-        ".github/workflows/frontend_release_gate.yml"
+        ".github/workflows/frontend_release_gate.yml",
+        "scripts/verify/frontend_relational_action_primitives_guard.py",
+        "scripts/verify/test_frontend_relational_action_primitives_guard.py"
       ],
       "product_behavior": "No product behavior changes."
     },
