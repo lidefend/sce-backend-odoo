@@ -248,6 +248,27 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             '原有场景和菜单设置继续生效',
             center_catalog['center_activation']['description'],
         )
+        from odoo.addons.smart_construction_core.services.scenario_surface_projection import runtime_menu_scope
+
+        runtime_index = runtime_menu_scope(actor)[0]
+        protected = [
+            (key, placement["scenario_key"])
+            for key, location in runtime_index.items()
+            if location.get("direct_platform_exempt")
+            for placement in location.get("scenario_locations") or []
+        ]
+        configured_rows = {row["scene_key"]: row for row in center_catalog["business_scenarios"]}
+        protected = [(key, scene) for key, scene in protected if scene in configured_rows]
+        self.assertTrue(protected)
+        for menu_xmlid, scene_key in protected:
+            self.assertNotIn(menu_xmlid, [menu["menu_xmlid"] for menu in configured_rows[scene_key]["menus"]])
+        menu_xmlid, scene_key = protected[0]
+        rejected = activation.run(payload={'intent': 'scenario.activation.set', 'params': {
+            'company_id': company.id, 'scene_key': scene_key, 'enablement_scope': 'business.menu.v1',
+            'menu_xmlid': menu_xmlid, 'enabled': False,
+        }})
+        self.assertFalse(rejected['ok'])
+        self.assertEqual(rejected['error']['code'], 404)
         project_center = next(
             center for center in center_catalog["business_centers"]
             if center["key"] == "construction.center.project"

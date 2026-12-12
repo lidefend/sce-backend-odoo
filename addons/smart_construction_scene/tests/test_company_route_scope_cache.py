@@ -970,6 +970,10 @@ class TestCompanyRouteScopeCache(TransactionCase):
 
         from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import (
+            resolve_scene_native_request,
+            scene_native_target_admitted,
+        )
 
         declaration = {
             "code": "test.project.legacy",
@@ -978,6 +982,23 @@ class TestCompanyRouteScopeCache(TransactionCase):
                 "model": "project.project", "menu_id": project_menu.id, "action_id": project_action.id,
             },
         }
+
+        normalized, error = resolve_scene_native_request(env, declaration, {
+            "action_xmlid": "test.unrelated_action",
+            "menuId": 999999,
+            "subject": "model",
+            "op": "model",
+            "model": "res.partner",
+        }, lambda code, message: (code, message))
+        self.assertIsNone(error)
+        self.assertEqual(normalized["action_id"], project_action.id)
+        self.assertEqual(normalized["menu_id"], project_menu.id)
+        self.assertEqual(normalized["model"], "project.project")
+        self.assertEqual(normalized["subject"], "action")
+        self.assertEqual(normalized["op"], "action_open")
+        self.assertNotIn("action_xmlid", normalized)
+        self.assertNotIn("menuId", normalized)
+        self.assertFalse(scene_native_target_admitted({}, company_a.id, 0, project_action.id))
 
         def read_legacy_scene():
             with patch.object(UiContractV2Handler, "_scene_declarations", return_value=[declaration]):

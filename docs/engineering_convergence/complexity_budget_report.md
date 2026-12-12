@@ -21,7 +21,7 @@ Generated from repository source files. This report is informational during the 
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4856 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
-| 4839 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4841 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4565 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4104 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
@@ -197,8 +197,8 @@ Generated from repository source files. This report is informational during the 
 | 1062 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 1062 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
 | 1050 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
+| 1050 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
 | 1039 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py` |
-| 1029 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |
 | 1005 | Python source | `addons/smart_core/core/scene_dsl_compiler.py` |
@@ -277,8 +277,8 @@ Generated from repository source files. This report is informational during the 
 | 813 | Python source | `addons/smart_core/models/platform_database_registry.py` |
 | 807 | Python source | `addons/smart_construction_core/models/core/material_rental.py` |
 | 806 | Python source | `addons/smart_construction_core/models/core/funding_baseline.py` |
+| 806 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 804 | Python source | `addons/smart_construction_core/tests/test_patch_b_read_aggregate_security.py` |
-| 804 | Python source | `addons/smart_core/handlers/ui_contract_v2_authority.py` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |
 | 389 | Shell script | `scripts/dev/local_clean_finance_fixture.sh` |
@@ -308,7 +308,7 @@ Generated from repository source files. This report is informational during the 
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4856 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
-| 4839 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4841 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4565 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4104 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |

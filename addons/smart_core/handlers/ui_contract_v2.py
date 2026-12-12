@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v269"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v270"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -970,7 +970,9 @@ class UiContractV2Handler(BaseIntentHandler):
         delivery_binding_started_at = time.monotonic()
         if scene_native_request and (menu_id or action_id):
             authority = published_route_authority(self.env)
-            if not _authority.scene_native_target_admitted(authority, menu_id, action_id):
+            if not _authority.scene_native_target_admitted(
+                authority, self.env.company.id, menu_id, action_id,
+            ):
                 denied = self._err(403, "当前公司的交付范围不包含此场景入口")
                 denied.error.update(reason_code=REASON_SCENE_TARGET_NOT_AUTHORIZED)
                 return denied

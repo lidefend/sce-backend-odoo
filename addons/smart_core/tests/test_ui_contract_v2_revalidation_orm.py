@@ -18,7 +18,7 @@ from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 @tagged("post_install", "-at_install", "smart_core", "ui_contract_v2_revalidation")
 class TestUiContractV2RevalidationOrm(TransactionCase):
     def _published_authority(self, authority=None):
-        facts = authority or {}
+        facts = {"principal_scope": {"company_id": self.env.company.id}, **(authority or {})}
         return patch.object(
             type(self.env["sc.product.policy"]),
             "_published_route_snapshot",
@@ -326,7 +326,7 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             "res.partner",
         )
 
-    def test_scene_only_runtime_action_identity_resolves_without_route_authority(self):
+    def test_scene_only_runtime_action_identity_resolves_without_navigation_entry(self):
         from odoo.addons.smart_core.delivery.scene_identity import (
             native_delegate_scene_key,
         )
@@ -340,6 +340,17 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             contract["sceneEnvelope"]["nativeTarget"]["actionId"],
             action.id,
         )
+
+    def test_scene_only_runtime_action_identity_rejects_wrong_company(self):
+        from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key
+
+        action = self._action("Partner runtime action Scene in unavailable company scope")
+        scene_key = native_delegate_scene_key(action_id=action.id)
+        with self._published_authority({"principal_scope": {"company_id": 0}}):
+            result = self._handler().handle(self._scene_payload(scene_key))
+        self.assertFalse(result.ok)
+        self.assertEqual(result.code, 403)
+        self.assertEqual(result.error["reason_code"], "SCENE_NATIVE_TARGET_NOT_AUTHORIZED")
 
     def test_scene_only_native_action_identity_rejects_missing_xmlid(self):
         with self._published_authority():

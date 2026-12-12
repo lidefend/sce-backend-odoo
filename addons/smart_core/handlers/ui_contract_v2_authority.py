@@ -186,8 +186,12 @@ def _scene_context(env) -> dict[str, Any]:
     }
 
 
-def scene_native_target_admitted(authority: dict, menu_id: int, action_id: int) -> bool:
+def scene_native_target_admitted(authority: dict, company_id: int, menu_id: int, action_id: int) -> bool:
     from ..delivery.runtime_route_authority import iter_published_entries, menu_publication_decision
+
+    scope = authority.get("principal_scope") if isinstance(authority, dict) else None
+    if not company_id or not isinstance(scope, dict) or scope.get("company_id") != company_id:
+        return False
 
     if menu_id:
         return menu_publication_decision(authority, menu_id, action_id) is True
@@ -231,10 +235,10 @@ def resolve_scene_native_request(
 
     action_id = _scene_target_action_id(scene, env)
     menu_id = _scene_target_menu_id(scene, env)
-    if action_id <= 0 and menu_id <= 0:
+    if action_id <= 0:
         return None, error_factory(
             409,
-            f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} has no Action or Menu",
+            f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} has no native Action",
         )
 
     action = None
@@ -288,18 +292,12 @@ def resolve_scene_native_request(
                 409,
                 f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} menu={menu_id} is missing",
             )
-        menu_action_id = _positive_int(getattr(menu, "action", False))
-        if menu_action_id and action_id > 0 and menu_action_id != action_id:
+        menu_action_id = _positive_int(getattr(menu.action, "id", 0))
+        if menu_action_id != action_id:
             return None, error_factory(
                 409,
                 f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} menu/action mismatch",
             )
-        if menu_action_id and action_id <= 0:
-            return None, error_factory(
-                409,
-                f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} action target is missing",
-            )
-
     declared_view_id = 0
     view_xmlid = str(target.get("view_xmlid") or target.get("viewXmlId") or "").strip()
     if view_xmlid:
@@ -341,20 +339,24 @@ def resolve_scene_native_request(
                     f"view={view_xmlid} is not bound to action={action_id}",
                 )
 
+    # Keep record and view options, but bind the native read target and
+    # dispatcher operation exclusively from the verified Scene.
     native_params = dict(params)
+    for key in (
+        "sourceType", "entry_intent", "intent", "id", "actionId", "action_xmlid",
+        "action_xml_id", "actionXmlId", "menuId", "menu_xmlid", "menu_xml_id", "menuXmlId",
+        "model_code", "modelCode", "view_xmlid", "viewXmlId",
+    ):
+        native_params.pop(key, None)
     native_params.update({
         "source_type": "ui.contract",
         "scene_key": scene_key,
+        "action_id": action_id,
+        "menu_id": menu_id,
+        "model": model,
+        "op": "action_open",
+        "subject": "action",
     })
-    native_params.pop("sourceType", None)
-    native_params.pop("entry_intent", None)
-    native_params.pop("intent", None)
-    if action_id > 0:
-        native_params["action_id"] = action_id
-    if menu_id > 0:
-        native_params["menu_id"] = menu_id
-    if model:
-        native_params["model"] = model
     if view_type:
         native_params["view_type"] = view_type
     if declared_view_id > 0:

@@ -52,7 +52,8 @@
         "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
         "frontend/apps/web/src/composables/useScenarioActivation.ts",
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-        "addons/smart_core/handlers/ui_contract_v2_authority.py"
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py"
       ],
       "product_behavior": "Startup scene navigation, route authority and legacy link admission; native personal business entry projection. My Capabilities consumes final company-scoped scene navigation and opens the same handling targets."
     },
