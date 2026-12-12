@@ -587,11 +587,23 @@ class TestScenarioDirectInitialization(TransactionCase):
         with self.assertRaisesRegex(UserError, "同步生成"):
             payment.step_ids.write({"tier_definition_id": False})
         self.assertEqual(shared.step_ids.name, "Shared review")
+        with self.assertRaisesRegex(UserError, "有效步骤"), self.env.cr.savepoint():
+            payment.step_ids.with_context(skip_tier_sync=True).write({"active": False})
+        with self.assertRaisesRegex(UserError, "有效步骤"), self.env.cr.savepoint():
+            payment.step_ids.with_context(skip_delete_guard=True).unlink()
+        self.assertTrue(definition.active)
+        payment.write({"step_ids": [
+            (1, payment.step_ids.id, {"active": False}),
+            (0, 0, {"name": "替换审核步骤", "approval_scope_key": "finance_manager"}),
+        ]})
+        replacement_definition = payment.step_ids.filtered("active").tier_definition_id.sudo()
+        self.assertTrue(replacement_definition.active)
+        self.assertFalse(definition.active)
         payment.write({"mode": "linear"})
-        self.assertTrue(payment.step_ids.tier_definition_id.sudo().approve_sequence)
+        self.assertTrue(replacement_definition.approve_sequence)
         payment.write({"approval_required": False})
         self.assertEqual(payment.mode, "none")
-        self.assertFalse(payment.step_ids.tier_definition_id.sudo().active)
+        self.assertFalse(replacement_definition.active)
 
         catalog = ProductSystemParameterCatalogHandler(actor.env).handle()
         self.assertTrue(catalog["ok"], catalog)

@@ -5,6 +5,10 @@ from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 
+# The parent validates its complete x2many update, after intermediate child writes.
+_APPROVAL_STEP_BATCH = object()
+
+
 class ScApprovalPolicy(models.Model):
     _name = "sc.approval.policy"
     _description = "业务审批规则"
@@ -870,6 +874,7 @@ class ScApprovalPolicy(models.Model):
             self.check_access_rights("write")
             self.check_access_rule("write")
             self._check_rule_companies()
+            self._check_payment_review_chain_after_step_change()
         TierDefinition = self.env["tier.definition"].sudo()
         synced = TierDefinition.browse()
         for policy in self.sudo().with_context(active_test=False):
@@ -970,10 +975,11 @@ class ScApprovalPolicy(models.Model):
             if scope_key and not vals.get("manager_group_id"):
                 group = self._group_for_approval_scope(scope_key)
                 vals["manager_group_id"] = group.id if group else False
-        records = super().create(vals_list)
+        batch = self.with_context(_sc_approval_step_batch=_APPROVAL_STEP_BATCH)
+        records = super(ScApprovalPolicy, batch).create(vals_list).with_env(self.env)
         if not self.env.su:
             records._check_payment_review_chain()
-        if not self.env.context.get("skip_tier_sync"):
+        if not (self.env.su and self.env.context.get("skip_tier_sync")):
             records.sync_tier_definitions()
         return records
 
@@ -993,6 +999,10 @@ class ScApprovalPolicy(models.Model):
             if policy.target_model == "payment.request" and policy.active and policy.approval_required:
                 policy._require_payment_review_chain(policy.step_ids)
 
+    def _check_payment_review_chain_after_step_change(self):
+        if not self.env.su and self.env.context.get("_sc_approval_step_batch") is not _APPROVAL_STEP_BATCH:
+            self._check_payment_review_chain()
+
     @api.model
     def _require_payment_review_chain(self, steps):
         if not any(step.active and step.approve_group_id for step in steps):
@@ -1006,6 +1016,7 @@ class ScApprovalPolicy(models.Model):
                 if vals.get("target_model", policy.target_model) != policy.target_model:
                     raise UserError(_("审批规则建立后不能更改适用的业务单据。"))
             self._check_rule_companies()
+        batch = self.with_context(_sc_approval_step_batch=_APPROVAL_STEP_BATCH)
         if "manager_scope_key" in vals and "manager_group_id" not in vals:
             group = self._group_for_approval_scope(vals.get("manager_scope_key"))
             vals = dict(vals, manager_group_id=group.id if group else False)
@@ -1015,20 +1026,20 @@ class ScApprovalPolicy(models.Model):
             res = True
             if records_with_none_mode:
                 none_mode_vals = records_with_none_mode._normalize_approval_toggle_vals(vals, current_mode="none")
-                res = super(ScApprovalPolicy, records_with_none_mode).write(none_mode_vals) and res
+                res = super(ScApprovalPolicy, records_with_none_mode.with_env(batch.env)).write(none_mode_vals) and res
             if records_with_active_mode:
                 active_mode_vals = records_with_active_mode._normalize_approval_toggle_vals(vals, current_mode="single")
-                res = super(ScApprovalPolicy, records_with_active_mode).write(active_mode_vals) and res
+                res = super(ScApprovalPolicy, records_with_active_mode.with_env(batch.env)).write(active_mode_vals) and res
             if not self.env.su:
                 self._check_payment_review_chain()
-            if not self.env.context.get("skip_tier_sync"):
+            if not (self.env.su and self.env.context.get("skip_tier_sync")):
                 self.sync_tier_definitions()
             return res
         vals = self._normalize_approval_toggle_vals(vals, current_mode=self[:1].mode if len(self) == 1 else None)
-        res = super().write(vals)
+        res = super(ScApprovalPolicy, batch).write(vals)
         if not self.env.su:
             self._check_payment_review_chain()
-        if not self.env.context.get("skip_tier_sync"):
+        if not (self.env.su and self.env.context.get("skip_tier_sync")):
             self.sync_tier_definitions()
         return res
 
@@ -1117,7 +1128,8 @@ class ScApprovalStep(models.Model):
                 group = self._group_for_approval_scope(scope_key)
                 vals["approve_group_id"] = group.id if group else False
         records = super().create(vals_list)
-        if not self.env.context.get("skip_tier_sync"):
+        if (self.env.context.get("_sc_approval_step_batch") is not _APPROVAL_STEP_BATCH
+                and not (self.env.su and self.env.context.get("skip_tier_sync"))):
             records.mapped("policy_id").sync_tier_definitions()
         return records
 
@@ -1132,23 +1144,19 @@ class ScApprovalStep(models.Model):
             group = self._group_for_approval_scope(vals.get("approval_scope_key"))
             vals = dict(vals, approve_group_id=group.id if group else False)
         res = super().write(vals)
-        if not self.env.context.get("skip_tier_sync"):
+        if (self.env.context.get("_sc_approval_step_batch") is not _APPROVAL_STEP_BATCH
+                and not (self.env.su and self.env.context.get("skip_tier_sync"))):
             self.mapped("policy_id").sync_tier_definitions()
         return res
 
     def unlink(self):
-        self.mapped("policy_id")._check_rule_companies()
-        if self.env.context.get("skip_delete_guard"):
-            tier_definitions = self.mapped("tier_definition_id").sudo()
-            res = super().unlink()
-            if tier_definitions:
-                tier_definitions.write({"active": False})
-            return res
-        active_steps = self.filtered("active")
-        if active_steps:
+        policies = self.mapped("policy_id")
+        policies._check_rule_companies()
+        if not self.env.context.get("skip_delete_guard") and self.filtered("active"):
             raise UserError("请先停用审批步骤后再删除。")
         tier_definitions = self.mapped("tier_definition_id").sudo()
         res = super().unlink()
+        policies._check_payment_review_chain_after_step_change()
         if tier_definitions:
             tier_definitions.write({"active": False})
         return res
