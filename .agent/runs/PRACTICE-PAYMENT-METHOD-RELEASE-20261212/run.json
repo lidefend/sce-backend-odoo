@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8f6a9e0e5985c71cc5796e87e60d7a59eae6001c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRACTICE-PAYMENT-METHOD-RELEASE-20261212.yaml",
+    ".agent/runs/PRACTICE-PAYMENT-METHOD-RELEASE-20261212/run.json",
+    "addons/smart_construction_core/views/core/payment_execution_views.xml",
+    "addons/smart_construction_core/tests/test_p1_payment_request_capability.py",
+    "addons/smart_construction_core/models/support/workflow_contract_service.py",
+    "addons/smart_construction_core/models/core/payment_execution.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/ops/iterations/practice_payment_method_release_20261212.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local Make entrypoints and the governed local test profile."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Affected static checks and the sole installed-fact-to-generated-contract ORM selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Integration of the exact payment and menu-fact candidate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The payment form contract change must be consumed from the same backend candidate evidence."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "contract_checks": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/views/core/payment_execution_views.xml"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify draft save and submit both work without a payment method, then run the sole product fact closure gate.",
+  "id": "PRACTICE-PAYMENT-METHOD-RELEASE-20261212",
+  "branch": "fix/practice-payment-method-release-20261212",
+  "status": "active",
+  "goal": ".agent/goals/PRACTICE-PAYMENT-METHOD-RELEASE-20261212.yaml",
+  "record": "docs/ops/iterations/practice_payment_method_release_20261212.md"
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PRACTICE-PAYMENT-METHOD-RELEASE-20261212",
+    "title": "Remove the payment-method submission constraint",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "Payment execution submission contract",
+    "module": [
+      "smart_construction_core",
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "standard_construction_product",
+    "objective": "Remove the low-value payment-method submission constraint while preserving draft save and payment-account completeness checks.",
+    "why_here": "P1 owns payment execution form and submit semantics.",
+    "why_not_elsewhere": [
+      "No frontend inference or model-specific matrix branch is allowed.",
+      "The payment guard remains the authoritative execution check."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/views/core/payment_execution_views.xml",
+        "addons/smart_construction_core/tests/test_p1_payment_request_capability.py",
+      "addons/smart_construction_core/models/core/payment_execution.py",
+      "addons/smart_construction_core/models/support/workflow_contract_service.py",
+      "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "product_behavior": "Payment execution draft save and submit"
+    },
+    "exclusions": [
+      "Approval policy semantics, permissions, routes, frontend inference, capability matrix and unrelated business facts"
+    ],
+    "run": ".agent/runs/PRACTICE-PAYMENT-METHOD-RELEASE-20261212/run.json"
+  }
+}

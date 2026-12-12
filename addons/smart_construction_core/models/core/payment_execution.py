@@ -131,7 +131,6 @@ class ScPaymentExecution(models.Model):
     document_no = fields.Char(string="来源单号", index=True)
     payment_family = fields.Char(string="付款族", index=True)
     payment_method = fields.Char(string="付款方式", index=True)
-    payment_method_required = fields.Boolean(compute="_compute_payment_method_required")
     bank_account = fields.Char(string="付款账户", index=True)
     payment_account_name = fields.Char(string="付款账户名称", index=True)
     payment_account_no = fields.Char(string="付款账号", index=True)
@@ -1015,14 +1014,6 @@ class ScPaymentExecution(models.Model):
             ("payment_account_name", "payment_bank_name", "payment_account_no"), snapshot,
         )
 
-    @api.depends("payment_request_id", "payment_account_name", "payment_bank_name", "payment_account_no",
-                 "payment_request_id.payer_unit", "payment_request_id.legacy_payment_account_name",
-                 "payment_request_id.legacy_payment_account_no")
-    def _compute_payment_method_required(self):
-        for rec in self:
-            snapshot = rec._payment_request_payer_snapshot(rec.payment_request_id)
-            rec.payment_method_required = not rec._payer_matches_request(snapshot)
-
     def _check_business_anchor_or_raise(self):
         for rec in self:
             if rec.source_origin == "legacy":
@@ -1109,13 +1100,6 @@ class ScPaymentExecution(models.Model):
                         f"付款执行[{rec.display_name}]",
                         _("办理付款执行"),
                         reasons=[_("新系统付款执行必须完整填写付款户名、开户行和账号")],
-                    )
-                if not (rec.payment_method or "").strip():
-                    raise_guard(
-                        "PAYMENT_EXECUTION_MISSING_PAYMENT_METHOD",
-                        f"付款执行[{rec.display_name}]",
-                        _("办理付款执行"),
-                        reasons=[_("付款执行必须选择付款方式")],
                     )
             if not payee_from_snapshot and not all(payee_fields):
                 raise_guard(

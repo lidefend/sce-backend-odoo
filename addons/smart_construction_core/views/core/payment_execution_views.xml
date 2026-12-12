@@ -91,7 +91,7 @@
                     <header>
                         <button name="action_confirm" string="提交审批" type="object" class="btn-primary"
                                 groups="smart_construction_core.group_sc_cap_finance_user"
-                                invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated') or (payment_method_required and not payment_method)"/>
+                                invisible="state != 'draft' or validation_status in ('waiting', 'pending', 'validated')"/>
                         <button name="validate_tier" string="审批通过" type="object" class="btn-primary"
                                 invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                         <button name="reject_tier" string="审批驳回" type="object"
@@ -137,8 +137,7 @@
                                 <field name="currency_id" invisible="1"/>
                             </group>
                             <group name="payment_note" data-sc-anchor="payment_note" string="办理说明">
-                                <field name="payment_method_required" invisible="1"/>
-                                <field name="payment_method" readonly="state != 'draft'" help="手工维护付款账户时，提交审批前必须选择付款方式。"/>
+                                <field name="payment_method" readonly="state != 'draft'"/>
                                 <field name="handler_name" readonly="state != 'draft'"/>
                                 <field name="document_no" readonly="state != 'draft'"/>
                                 <field name="note" readonly="state != 'draft'"/>

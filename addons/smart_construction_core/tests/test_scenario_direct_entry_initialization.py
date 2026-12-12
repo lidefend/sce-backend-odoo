@@ -342,6 +342,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_project_manager_payment_form_authority(business_company)
         self._assert_supplier_uses_native_payable_default(business_company)
         self._assert_practice_configuration_contracts()
+        payment_method_projection = self._assert_payment_execution_without_method_does_not_block_submit()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
@@ -362,11 +363,129 @@ class TestScenarioDirectInitialization(TransactionCase):
             'account_chart_cascade': account_chart_cascade,
             'project_manager_payment_form_authority': 'matched',
             'supplier_native_payable_default': 'matched',
+            'payment_execution_without_method': payment_method_projection,
             'relation_search_controls': 'matched',
             'relation_delivery_boundaries': 'matched',
             'mobile_row_entry_delivery': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
+
+    def _payment_execution_contract(self, env, execution, render_profile='edit'):
+        result = UiContractV2Handler(
+            env,
+            su_env=env['ir.model'].sudo().env,
+        ).handle({
+            'op': 'model',
+            'model': execution._name,
+            'record_id': execution.id,
+            'view_type': 'form',
+            'render_profile': render_profile,
+            'client_type': 'web_pc',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            'delivery_profile': 'full',
+        })
+        result = result.to_legacy_dict() if hasattr(result, 'to_legacy_dict') else result
+        self.assertTrue(result.get('ok', True), result.get('error'))
+        return result['data']
+
+    def _payment_execution_submit_status(self, contract):
+        identities = {
+            row.get('backendIdentity')
+            for row in contract['actionContract']['actionRuleList']
+            if (row.get('button') or {}).get('name') == 'action_confirm'
+        }
+        self.assertTrue(identities)
+        statuses = [
+            row for row in contract['statusContract']['buttonStatus']
+            if row.get('backendIdentity') in identities
+        ]
+        self.assertTrue(statuses)
+        return statuses
+
+    def _assert_payment_execution_without_method_does_not_block_submit(self):
+        project = self.env['project.project'].create({
+            'name': 'Gate payment method project',
+            'company_id': self.env.company.id,
+        })
+        partner = self.env['res.partner'].create({
+            'name': 'Gate payment method partner',
+            'supplier_rank': 1,
+            'sc_account_name': 'Gate payment method payee',
+            'sc_bank_name': 'Gate payment bank',
+            'sc_bank_account': 'GATE-PAYEE-ACCOUNT',
+        })
+        contract = self.env['construction.contract'].create({
+            'subject': 'Gate payment method contract',
+            'type': 'in',
+            'project_id': project.id,
+            'partner_id': partner.id,
+        })
+
+        def execution_for(name, payer_name='', payer_account=''):
+            request = self.env['payment.request'].create({
+                'type': 'pay',
+                'project_id': project.id,
+                'partner_id': partner.id,
+                'contract_id': contract.id,
+                'amount': 100,
+                'payer_unit': payer_name,
+                'legacy_payment_account_no': payer_account,
+            })
+            self.env.cr.execute(
+                'UPDATE payment_request SET state = %s, validation_status = %s WHERE id = %s',
+                ('approved', 'validated', request.id),
+            )
+            request.invalidate_recordset()
+            execution = self.env['sc.payment.execution'].create({
+                'payment_request_id': request.id,
+                'name': name,
+            })
+            return execution
+
+        manual = execution_for('GATE-MANUAL-METHOD')
+        manual.write({
+            'payment_account_name': 'Gate manual payer',
+            'payment_bank_name': 'Gate manual bank',
+            'payment_account_no': 'GATE-MANUAL-PAYER',
+            'payment_method': False,
+            'note': 'draft save remains available',
+        })
+        manual_contract = self._payment_execution_contract(self.env, manual)
+        method_status = next(
+            row for row in manual_contract['statusContract']['widgetStatus']
+            if str(row.get('widgetId') or '').startswith('field.payment_method.occ.')
+        )
+        self.assertIs(method_status.get('required'), False)
+        manual_statuses = self._payment_execution_submit_status(manual_contract)
+        self.assertTrue(any(
+            row.get('visible') is True and row.get('disabled') is False
+            for row in manual_statuses
+        ))
+        self.assertTrue(all(
+            row.get('reasonCode') != 'PAYMENT_EXECUTION_MISSING_PAYMENT_METHOD'
+            for row in manual_statuses
+        ))
+        manual.action_confirm()
+        self.assertNotEqual(manual.state, 'draft')
+
+        snapshot = execution_for(
+            'GATE-SNAPSHOT-METHOD',
+            payer_name='Gate snapshot payer',
+            payer_account='GATE-SNAPSHOT-PAYER',
+        )
+        snapshot_contract = self._payment_execution_contract(self.env, snapshot)
+        snapshot_statuses = self._payment_execution_submit_status(snapshot_contract)
+        self.assertTrue(any(
+            row.get('visible') is True and row.get('disabled') is False
+            for row in snapshot_statuses
+        ))
+        snapshot.action_confirm()
+        return {
+            'manual_account_without_method_submits': 'matched',
+            'draft_save_preserved': 'matched',
+            'snapshot_account_submits_without_method': 'matched',
+        }
 
     def _ensure_published_scenario_fixture(self):
         from hashlib import sha256
