@@ -555,7 +555,7 @@ export function presentDeclaredBusinessValue(input: {
   const declaredUnit = kind === 'percentage' || kind === 'duration'
     ? requireDeclaredBusinessUnit(input.field, kind)
     : undefined;
-  if (isEmptyFieldValue(input.value)) {
+  if (isEmptyFieldValue(input.value) || (input.value === false && kind !== 'boolean')) {
     return Object.freeze({ kind: 'empty', text: emptyText, tone: 'neutral', badgeSemantic: 'default' });
   }
   if (kind === 'money') {

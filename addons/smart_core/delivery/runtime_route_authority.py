@@ -93,6 +93,21 @@ def iter_published_entries(authority: dict):
             yield from (row for row in authority.get(bucket) or [] if isinstance(row, dict))
 
 
+
+def published_native_scene_rows(authority: dict, scene_key: str) -> dict:
+    """Find the native pairs the principal can resolve by this Scene key."""
+    pairs = {}
+    for row in iter_published_entries(authority):
+        if str(row.get("scene_key") or "").strip() != scene_key:
+            continue
+        if row.get("allowed") is False or row.get("allowed_operation") == "none":
+            continue
+        pair = (_positive_int(row.get("menu_id")), _positive_int(row.get("action_id")))
+        if any(pair):
+            pairs[pair] = row
+    return pairs
+
+
 def published_pairs(authority: dict) -> set:
     """Published ``(menu_id, action_id)`` route pairs, carriers included."""
     return set(iter_published_pairs(authority))

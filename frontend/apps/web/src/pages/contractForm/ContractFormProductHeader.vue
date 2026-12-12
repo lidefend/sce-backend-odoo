@@ -78,7 +78,8 @@
         ><ScIcon v-if="backSemanticIdentity === 'return-list'" name="arrow-left" :size="16" /> {{ backLabel }}</ScButton>
         <ScButton v-if="showReturn" variant="ghost" size="small" :disabled="busy" type="button" @click="$emit('return-workbench')">返回工作台</ScButton>
       </span>
-      <span v-if="showDraftSave || showPrimaryFormAction || directActions.length || canonicalDirectActions.length" class="form-header-primary-actions">
+      <span v-if="showEdit || showDraftSave || showPrimaryFormAction || directActions.length || canonicalDirectActions.length" class="form-header-primary-actions">
+        <ScButton v-if="showEdit" variant="secondary" size="small" type="button" data-form-edit :disabled="busy" @click="$emit('edit-record')">编辑</ScButton>
         <ScButton v-if="showDraftSave" variant="ghost" size="small" :disabled="draftSaveDisabled" type="button" data-form-draft-save="save-draft" @click="$emit('save-draft')">{{ draftSaveLabel }}</ScButton>
         <ScPopover v-if="showPrimaryFormAction" trigger="click" :disabled="!primaryFormActionDisabled || !primaryFormActionHint">
           <template #trigger><span :tabindex="primaryFormActionDisabled && primaryFormActionHint ? 0 : undefined" :role="primaryFormActionDisabled && primaryFormActionHint ? 'button' : undefined" :aria-label="primaryFormActionDisabled ? primaryFormActionHint : undefined" :class="{ 'form-action-denial-trigger': primaryFormActionDisabled && primaryFormActionHint }" @keydown="activateWorkflowReasonTrigger"><ScButton data-product-primary-action v-bind="actionEvidenceAttributes(primaryAction)" variant="primary" size="small" :disabled="primaryFormActionDisabled" :title="primaryFormActionHint || undefined" type="button" @click="!primaryFormActionDisabled && !busy && $emit('run-primary')">{{ submitLabel }}</ScButton></span></template>
@@ -146,7 +147,7 @@ const props = defineProps<{
   backLabel: string;
   backSemanticIdentity: 'return-list' | 'cancel-edit';
   statusInteractive?: boolean;
-  showDraftSave: boolean; draftSaveDisabled: boolean; draftSaveLabel: string; showPrimaryFormAction: boolean;
+  showEdit?: boolean; showDraftSave: boolean; draftSaveDisabled: boolean; draftSaveLabel: string; showPrimaryFormAction: boolean;
   primaryFormActionDisabled: boolean; primaryFormActionHint: string; submitLabel: string; primaryAction: ContractAction | null;
   directActions: ContractAction[]; overflowActions: ContractAction[];
   canonicalDirectActions: CanonicalFormAction[]; canonicalOverflowActions: CanonicalFormAction[];
@@ -264,7 +265,7 @@ const emit = defineEmits<{
   back: []; 'set-status': [value: string]; 'return-workbench': []; 'save-draft': []; 'run-primary': [];
   'run-action': [action: ContractAction]; discard: []; copy: []; export: []; reload: [];
   'canonical-action': [action: CanonicalFormAction]; 'canonical-save': [];
-  'record-action': [key: string];
+  'record-action': [key: string]; 'edit-record': [];
 }>();
 
 function actionEvidenceAttributes(action: ContractAction | null) {
@@ -436,7 +437,7 @@ function canonicalButtonVariant(action: CanonicalFormAction): 'primary' | 'ghost
   .form-header-config-action,
   .form-header-desktop-secondary-action { display: none; }
   .form-header-primary-actions { order: 1; flex: 1 1 auto; }
-  .form-header-primary-actions > .sc-btn:not([data-product-primary-action]) { display: none; }
+  .form-header-primary-actions > .sc-btn:not([data-product-primary-action], [data-form-edit]) { display: none; }
   .form-header-mobile-actions { display: block; order: 2; margin-left: auto; }
 }
 </style>

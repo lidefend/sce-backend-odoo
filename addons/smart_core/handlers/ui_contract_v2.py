@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v251"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v254"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -445,37 +445,23 @@ class UiContractV2Handler(BaseIntentHandler):
         key = str(scene_key or "").strip()
         if not key.startswith("entry."):
             return {}
-        authority = published_route_authority(self.env)
-        candidates: dict[tuple[int, int], dict[str, Any]] = {}
-        for bucket in _runtime_route_authority.ROUTE_AUTHORITY_BUCKETS:
-            for row in authority.get(bucket) or []:
-                if not isinstance(row, dict):
-                    continue
-                if str(row.get("scene_key") or "").strip() != key:
-                    continue
-                if row.get("allowed") is False or row.get("allowed_operation") == "none":
-                    continue
-                menu_id, _menu_error = parse_positive_int(row.get("menu_id"), allow_empty=True)
-                action_id, _action_error = parse_positive_int(row.get("action_id"), allow_empty=True)
-                menu_id = menu_id or 0
-                action_id = action_id or 0
-                if menu_id <= 0 and action_id <= 0:
-                    continue
-                pair = (menu_id, action_id)
-                candidates[pair] = {
-                    "code": key,
-                    "scene_type": "atomic",
-                    "target": {
-                        "menu_id": menu_id,
-                        "action_id": action_id,
-                        "menu_xmlid": str(row.get("menu_xmlid") or "").strip(),
-                        "action_xmlid": str(row.get("action_xmlid") or "").strip(),
-                        "model": str(row.get("model") or "").strip(),
-                    },
-                }
+        candidates = _runtime_route_authority.published_native_scene_rows(
+            published_route_authority(self.env), key,
+        )
         if len(candidates) == 1:
-            return next(iter(candidates.values()))
-        if len(candidates) > 1:
+            (menu_id, action_id), row = next(iter(candidates.items()))
+            return {
+                "code": key,
+                "scene_type": "atomic",
+                "target": {
+                    "menu_id": menu_id,
+                    "action_id": action_id,
+                    "menu_xmlid": str(row.get("menu_xmlid") or "").strip(),
+                    "action_xmlid": str(row.get("action_xmlid") or "").strip(),
+                    "model": str(row.get("model") or "").strip(),
+                },
+            }
+        if candidates:
             return {}
         reference = native_delegate_reference_from_scene_key(key)
         if not reference:

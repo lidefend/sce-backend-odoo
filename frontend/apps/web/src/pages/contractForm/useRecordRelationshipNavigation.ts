@@ -44,9 +44,8 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
       return;
     }
     const entry = relationEntry(descriptor);
-    const relationActionId = entry?.actionId || null;
     const relationSceneKey = String(entry?.sceneKey || '').trim();
-    if (!relationActionId || !relationSceneKey) {
+    if (!relationSceneKey) {
       validationErrors.value = [relationUiLabel(descriptor, 'missing_page_entry')];
       return;
     }

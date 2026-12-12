@@ -169,6 +169,25 @@ test('contextual native record execution', async (t) => {
     assert.deepEqual(state.calls[0].meta, input.meta);
   });
 
+  await t.test('work item selects its published action among rules sharing the method', async () => {
+    const selected = { ...rule, required_params: [],
+      sourceTrace: [{ sourceActionKey: 'payment_approve' }] };
+    const other = { ...rule, actionId: 'action.other', backendIdentity: 'native:other' };
+    fixture({ rules: [other, selected], statuses: [status, {
+      ...status, btnId: 'btn.action.other', backendIdentity: other.backendIdentity,
+    }] });
+    const item = { target: { model: input.model, record_id: input.recordId } };
+    const meta = { work_item_origin: { source: 'tier.review', id: 12 } };
+    const action = { intent: 'execute_button', params: {
+      model: input.model, res_id: input.recordId,
+      button: { name: input.method, type: 'object', source_action_key: 'payment_approve' }, meta,
+    } };
+    const prepared = await prepareProductMyWorkAction(item, action, () => true);
+    await prepared.execute('');
+    assert.equal(state.calls[0].button.backend_identity, selected.backendIdentity);
+    assert.deepEqual(state.calls[0].meta, meta);
+  });
+
   await t.test('assigned work item uses its origin, reads once and exposes published confirmation', async () => {
     fixture({ rules: [{
       ...rule, required_params: ['reason'],

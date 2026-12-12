@@ -12,12 +12,13 @@ a live Odoo runtime.
 from __future__ import annotations
 
 import copy
-from unittest.mock import patch
 import importlib.util
 import sys
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[3]
 MODULE_PATH = ROOT / "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py"
@@ -94,6 +95,37 @@ class TestRelationEntryContract(unittest.TestCase):
         self.assertTrue(helper(record_form))
         self.assertTrue(helper(types.SimpleNamespace(context="")))
 
+
+    def test_optional_company_relation_does_not_block_parent_form(self):
+        properties = {
+            "deferred_id": True,
+            "explicitly_required_id": True,
+            "business_relation_id": False,
+        }
+        self.assembler.env["x.record"] = types.SimpleNamespace(_fields={
+            name: types.SimpleNamespace(type="many2one", company_dependent=company_dependent)
+            for name, company_dependent in properties.items()
+        })
+        nodes = [{
+            "type": "field", "name": name,
+            "modifiers": {"required": name == "explicitly_required_id"},
+            "fieldInfo": {"required": True},
+        } for name in properties]
+        data = {
+            "fields": {name: {"required": True} for name in properties},
+            "views": {"form": {"layout": nodes}},
+            "field_groups": [{"name": "core", "fields": ["deferred_id"]}],
+        }
+
+        self.assembler._sync_visible_form_required_markers(data, model_name="x.record")
+
+        self.assertFalse(data["fields"]["deferred_id"]["required"])
+        self.assertFalse(nodes[0]["fieldInfo"]["required"])
+        self.assertEqual({rule["field"] for rule in data["validation_rules"]},
+                         {"explicitly_required_id", "business_relation_id"})
+        data["fields"]["deferred_id"]["relation_entry"] = {"can_read": False, "model": "x.account"}
+        self.assembler._apply_access_policy(data)
+        self.assertEqual(data["access_policy"]["mode"], "degrade")
 
     def test_preference_projection_keeps_relation_denial_and_core_block(self):
         self.assembler.include_relation_search_dialogs = False
@@ -275,7 +307,11 @@ class TestRelationEntryContract(unittest.TestCase):
     def test_build_relation_entry_page_mode(self):
         descriptor = {"relation": "res.users", "domain": []}
         base_entry = {"model": "res.users", "action_id": 88, "menu_id": 9, "can_read": True, "can_create": True}
-        entry = self.assembler._build_relation_entry_for_field("manager_id", descriptor, base_entry)
+        from odoo.addons.smart_core.handlers import ui_contract_v2_authority
+
+        self.assembler._relation_target_allows_create = lambda *_args: True
+        with patch.object(ui_contract_v2_authority, "published_relation_create_scene_key", return_value="entry.test"):
+            entry = self.assembler._build_relation_entry_for_field("manager_id", descriptor, base_entry)
         self.assertEqual(entry.get("create_mode"), "page")
         self.assertEqual(entry.get("default_vals"), {})
         self.assertTrue(entry.get("can_read"))
@@ -372,11 +408,90 @@ class TestRelationEntryContract(unittest.TestCase):
     def test_build_relation_entry_page_mode_for_dictionary_keeps_type_default(self):
         descriptor = {"relation": "sc.dictionary", "domain": "[('type','=','project_type')]"}
         base_entry = {"model": "sc.dictionary", "action_id": 101, "menu_id": 11, "can_read": True, "can_create": True}
-        entry = self.assembler._build_relation_entry_for_field("project_type_id", descriptor, base_entry)
+        from odoo.addons.smart_core.handlers import ui_contract_v2_authority
+
+        self.assembler._relation_target_allows_create = lambda *_args: True
+        with patch.object(ui_contract_v2_authority, "published_relation_create_scene_key", return_value="entry.test"):
+            entry = self.assembler._build_relation_entry_for_field("project_type_id", descriptor, base_entry)
         self.assertEqual(entry.get("create_mode"), "page")
         self.assertEqual(entry.get("default_vals", {}).get("type"), "project_type")
         self.assertTrue(entry.get("can_read"))
         self.assertEqual(entry.get("reason_code"), "PAGE_ENTRY_READY")
+
+    def test_explicit_dialog_requires_published_scene_for_exact_native_pair(self):
+        from odoo.addons.smart_core.delivery import runtime_route_authority
+        from odoo.addons.smart_core.handlers import ui_contract_v2_authority
+
+        descriptor = {
+            "relation": "x.related",
+            "widget_options": {
+                "relation_entry": {"create_mode": "dialog", "action_id": 88, "menu_id": 9},
+            },
+        }
+        base_entry = {"can_read": True, "can_create": True, "can_open": True, "action_id": 55, "menu_id": 6}
+        self.assembler._relation_target_allows_create = lambda *_args: True
+        self.assembler._relation_entry_authority_pair_error = lambda *_args: ""
+        scene_key = "entry.x.related_menu"
+        row = {"scene_key": scene_key, "action_id": 88, "menu_id": 9, "model": "x.related"}
+        scenarios = (
+            ("unpublished", [], False),
+            ("wrong pair", [{**row, "action_id": 89}], False),
+            ("ambiguous", [row, {**row, "action_id": 89}], False),
+            ("contextual", [{**row, "context_requirements": {"id": True}}], False),
+            ("published", [row], True),
+        )
+        for case, rows, allowed in scenarios:
+            with self.subTest(case=case), patch.object(
+                ui_contract_v2_authority, "native_relation_scene_key",
+                side_effect=lambda _env, action, _menu: scene_key if action == 88 else "entry.x.open_menu",
+            ), patch.object(
+                runtime_route_authority, "published_route_authority", return_value={"primary_actions": rows},
+            ):
+                entry = self.assembler._build_relation_entry_for_field(
+                    "relation_id", descriptor, base_entry, include_search_dialog=False,
+                )
+                self.assertIs(entry["can_create"], allowed)
+                if allowed:
+                    self.assertEqual(entry["create_mode"], "dialog")
+                    self.assertEqual(entry["scene_key"], scene_key)
+                else:
+                    self.assertEqual(entry["create_mode"], "disabled")
+                    self.assertEqual(entry["reason_code"], "RELATION_CREATE_SCENE_NOT_PUBLISHED")
+                    self.assertTrue(entry["can_open"])
+                    self.assertEqual(entry["action_id"], 55)
+                    self.assertEqual(entry["menu_id"], 6)
+                    self.assertEqual(entry["scene_key"], "entry.x.open_menu")
+
+    def test_routed_create_checks_the_native_target_action_and_form(self):
+        from odoo.addons.smart_core.app_config_engine.services.resolvers import action_resolver
+
+        view = types.SimpleNamespace(with_context=lambda **_context: view)
+        model = types.SimpleNamespace(check_access_rights=lambda *_args, **_kwargs: True)
+
+        class Env(dict):
+            uid = 7
+            user = object()
+
+        self.assembler.env = Env({"x.related": model, "app.view.config": view})
+        scenarios = (
+            ({"create": False}, "<form/>", False),
+            ({"no_create": True}, "<form/>", False),
+            ({}, '<form create="false"/>', False),
+            ({}, '<form create="off"/>', False),
+            ({}, '<form create="FALSE"/>', False),
+            ({}, '<form create="no"/>', False),
+            ({}, "<form/>", True),
+        )
+        for context, arch, allowed in scenarios:
+            view._safe_get_view_data = lambda _model, _type: {"_arch_root": ElementTree.fromstring(arch)}
+            resolver = types.SimpleNamespace(
+                resolve_action=lambda **_kwargs: object(),
+                drill_down_action=lambda _record: {"context": context},
+            )
+            with self.subTest(context=context, arch=arch), patch.object(
+                action_resolver, "ActionResolver", return_value=resolver,
+            ):
+                self.assertIs(self.assembler._relation_target_allows_create("x.related", 88), allowed)
 
     def test_build_relation_entry_page_mode_readonly_when_create_forbidden(self):
         descriptor = {"relation": "sc.dictionary", "domain": "[('type','=','project_type')]"}

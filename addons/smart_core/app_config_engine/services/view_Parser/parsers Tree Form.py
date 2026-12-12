@@ -17,7 +17,7 @@ import logging
 import ast
 import json
 import re
-from odoo.addons.smart_core.utils.native_modifier import normalize_native_modifier
+from odoo.addons.smart_core.utils.native_modifier import native_view_bool_attr, normalize_native_modifier
 from odoo.addons.smart_core.utils.native_action_scope import (
     native_expression_references_current_record,
     native_stat_button_requires_record,
@@ -588,7 +588,7 @@ class _TreeFormParserMixin:
                 default_order = root.get('default_order')
                 editable = (root.get('editable') or '').strip().lower()  # bottom/top/''/true
                 capabilities["inline_edit"] = editable in ('bottom', 'top', '1', 'true')
-                capabilities["can_write"] = self._view_bool_attr(root, "edit", True)
+                capabilities["can_write"] = native_view_bool_attr(root, "edit", True)
                 capabilities["can_create"] = (root.get('create', '1') not in ('0', 'false', 'False'))
                 capabilities["can_delete"] = (root.get('delete', '1') not in ('0', 'false', 'False'))
                 capabilities["can_import"] = (root.get('import', '1') not in ('0', 'false', 'False'))
@@ -797,14 +797,6 @@ class _TreeFormParserMixin:
         return schema
 
     # ---------------- form 解析（增强） ----------------
-    def _view_bool_attr(self, node, attr_name, default=True):
-        if node is None:
-            return bool(default)
-        raw = node.get(attr_name)
-        if raw is None:
-            return bool(default)
-        return str(raw).strip().lower() not in ('0', 'false', 'no', 'off')
-
     def _parse_form_view(self, arch, fields_info, model_name, root=None, parsed_structure=None):
         """
         返回契约块：
@@ -820,10 +812,10 @@ class _TreeFormParserMixin:
                 _logger.exception("FORM_PARSER_DEBUG: XML parse failed, fallback to minimal layout")
 
         capabilities = {
-            "can_create": self._view_bool_attr(root, "create", True),
-            "can_write": self._view_bool_attr(root, "edit", True),
-            "can_delete": self._view_bool_attr(root, "delete", True),
-            "can_duplicate": self._view_bool_attr(root, "duplicate", True),
+            "can_create": native_view_bool_attr(root, "create", True),
+            "can_write": native_view_bool_attr(root, "edit", True),
+            "can_delete": native_view_bool_attr(root, "delete", True),
+            "can_duplicate": native_view_bool_attr(root, "duplicate", True),
             "native_root_attributes": {
                 key: root.get(key)
                 for key in ("create", "edit", "delete", "duplicate")
@@ -1330,7 +1322,7 @@ class _TreeFormParserMixin:
             # Label presentation is a native view atom. Keep it explicit so
             # downstream renderers never infer it from container shape.
             node['label'] = meta.get('label') or fname
-            node['nolabel'] = self._view_bool_attr(el, 'nolabel', False)
+            node['nolabel'] = native_view_bool_attr(el, 'nolabel', False)
             if el.get('options'):
                 options_val = self._safe_eval_expr(el.get('options'))
                 meta['widget_options'] = options_val if isinstance(options_val, dict) else {}

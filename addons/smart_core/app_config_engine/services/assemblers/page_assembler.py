@@ -28,6 +28,7 @@ from odoo.addons.smart_core.core.record_write_version import (
     supports_record_version,
 )
 from odoo import _
+from odoo.addons.smart_core.utils.native_modifier import native_view_bool_attr
 from odoo.exceptions import AccessError
 from odoo.http import request
 from odoo.addons.smart_core.utils.delete_policy import resolve_unlink_policy
@@ -1127,7 +1128,7 @@ class PageAssembler:
             render_profile=requested_render_profile,
             record_id=requested_record_id,
         )
-        self._sync_visible_form_required_markers(data)
+        self._sync_visible_form_required_markers(data, model_name=model)
 
         # 8.x) 访问策略（后端唯一决策点）：allow/degrade/block
         self._apply_access_policy(data, model_name=model)
@@ -2773,7 +2774,7 @@ class PageAssembler:
                 names.add(field_name)
         return names
 
-    def _sync_visible_form_required_markers(self, data):
+    def _sync_visible_form_required_markers(self, data, *, model_name=""):
         if not isinstance(data, dict):
             return
         views = data.get("views") if isinstance(data.get("views"), dict) else {}
@@ -2790,12 +2791,38 @@ class PageAssembler:
         explicit_required = self._collect_layout_required_field_names(layout)
         validation_required = self._contract_validation_required_field_names(data)
         policy_required = self._contract_policy_required_field_names(data)
+        native_fields = self.env[model_name]._fields if model_name and model_name in self.env else {}
+        occurrences = {}
+        for node in owner_field_nodes(layout):
+            occurrences.setdefault(node.get("name"), []).append(node)
+
         required_names = []
         for name in sorted(visible_fields):
             descriptor = fields_map.get(name) if isinstance(fields_map.get(name), dict) else {}
             if not descriptor:
                 continue
             if descriptor.get("readonly") is True:
+                continue
+            field = native_fields.get(name)
+            field_nodes = occurrences.get(name) or []
+            # Optional placement of a native company property allows the
+            # parent form to use the company's default until it is maintained.
+            if (
+                getattr(field, "type", "") == "many2one"
+                and getattr(field, "company_dependent", False)
+                and field_nodes
+                and all((node.get("modifiers") or {}).get("required") is False for node in field_nodes)
+                and name not in validation_required
+                and name not in policy_required
+            ):
+                descriptor["required"] = False
+                descriptor["source_required"] = False
+                descriptor["deferred_company_default"] = True
+                for node in field_nodes:
+                    node["required"] = False
+                    field_info = node.get("fieldInfo")
+                    if isinstance(field_info, dict):
+                        field_info["required"] = False
                 continue
             if (
                 descriptor.get("required") is True
@@ -2955,6 +2982,7 @@ class PageAssembler:
                 relation_model = str(relation or "").strip().lower()
                 if (
                     str(field_name or "").strip() in core_fields
+                    and desc.get("deferred_company_default") is not True
                     and relation_model not in self._SYSTEM_RELATION_DEGRADE_MODELS
                 ):
                     blocked_fields.append(row)
@@ -3378,6 +3406,7 @@ class PageAssembler:
                     contract_context=contract_context,
                     relation_projection_cache=relation_projection_cache,
                     relation_cache_key=relation_cache_key,
+                    request_context=request_context,
                     include_search_dialog=(
                         str(field_name) in hierarchy_dialog_fields
                         or (
@@ -3625,6 +3654,7 @@ class PageAssembler:
         contract_context=None,
         relation_projection_cache=None,
         relation_cache_key="",
+        request_context=None,
         include_search_dialog=True,
     ):
         entry = dict(base_entry or {})
@@ -3774,6 +3804,33 @@ class PageAssembler:
         ):
             can_create = False
         projection_cache = relation_projection_cache if isinstance(relation_projection_cache, dict) else {}
+        create_scene_error = ""
+        if has_page and can_read and can_create and not override_authority_error:
+            from odoo.addons.smart_core.handlers.ui_contract_v2_authority import (
+                published_relation_create_scene_key,
+            )
+
+            create_action_id = int(entry.get("action_id") or 0)
+            create_menu_id = int(entry.get("menu_id") or 0)
+            scene_cache_key = ("create_scene", relation, create_menu_id, create_action_id)
+            if scene_cache_key not in projection_cache:
+                scene_key = published_relation_create_scene_key(
+                    self.env, create_action_id, create_menu_id, relation, request_context=request_context,
+                )
+                if not scene_key:
+                    scene_result = ("", "RELATION_CREATE_SCENE_NOT_PUBLISHED")
+                elif not self._relation_target_allows_create(relation, create_action_id):
+                    scene_result = ("", "RELATION_CREATE_SCENE_READONLY")
+                else:
+                    scene_result = (scene_key, "")
+                projection_cache[scene_cache_key] = scene_result
+            entry["scene_key"], create_scene_error = projection_cache[scene_cache_key]
+            if create_scene_error:
+                entry["action_id"] = (base_entry or {}).get("action_id")
+                entry["menu_id"] = (base_entry or {}).get("menu_id")
+                can_open = can_open and bool(entry["action_id"])
+        if create_scene_error or override_authority_error:
+            can_create = False
         inline_cache_key = (
             "inline_create",
             relation,
@@ -3821,6 +3878,8 @@ class PageAssembler:
             can_open = False
             create_mode = "disabled"
             reason_code = override_authority_error
+        elif create_scene_error:
+            reason_code = create_scene_error
         elif not can_read:
             create_mode = "disabled"
             reason_code = reason_code or "RELATION_READ_FORBIDDEN"
@@ -3893,6 +3952,12 @@ class PageAssembler:
                 },
             }
         )
+        if can_read and not override_authority_error and entry.get("action_id") and not entry.get("scene_key"):
+            from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
+
+            entry["scene_key"] = native_relation_scene_key(
+                self.env, int(entry["action_id"]), int(entry.get("menu_id") or 0),
+            )
         if include_search_dialog and can_read:
             entry["search_dialog"] = search_dialog
         return entry
@@ -3997,6 +4062,31 @@ class PageAssembler:
                 "record_rule_policy": "runtime_orm",
             },
         }
+
+    def _relation_target_allows_create(self, relation, action_id):
+        from ..resolvers.action_resolver import ActionResolver
+
+        try:
+            model = self.env[relation]
+            if not model.check_access_rights("create", raise_exception=False):
+                return False
+            resolver = ActionResolver(self.env)
+            action = resolver.drill_down_action(resolver.resolve_action(action_id=action_id))
+            action_context, _ = self._normalize_action_context(action, {
+                "uid": self.env.uid, "user": self.env.user,
+                "active_id": None, "active_ids": [], "active_model": relation,
+            })
+            if not self._entry_context_allows(action_context, *self._ENTRY_CAPABILITY_KEYS["create"]):
+                return False
+            view_context = {
+                "contract_action_id": action_id, "contract_projection_readonly": True,
+                "contract_view_id": False, "requested_view_id": False,
+            }
+            view = self.env["app.view.config"].with_context(**view_context)._safe_get_view_data(relation, "form")
+            root = (view or {}).get("_arch_root")
+            return root is not None and root.tag == "form" and native_view_bool_attr(root, "create")
+        except (AccessError, AttributeError, KeyError, TypeError, ValueError):
+            return False
 
     def _relation_entry_authority_pair_error(self, action_id, menu_id, relation):
         try:
@@ -4442,7 +4532,7 @@ class PageAssembler:
             render_profile=profile,
             record_id=record_id,
         )
-        self._sync_visible_form_required_markers(data)
+        self._sync_visible_form_required_markers(data, model_name=model_name)
         self._apply_access_policy(data, model_name=model_name)
         if isinstance(data.get("head"), dict) and isinstance(data.get("access_policy"), dict):
             data["head"]["access_policy"] = dict(data.get("access_policy") or {})

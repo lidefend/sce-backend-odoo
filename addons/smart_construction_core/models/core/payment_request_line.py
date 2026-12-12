@@ -248,6 +248,10 @@ class PaymentRequestLine(models.Model):
                     if vals.get("settlement_id") != line.settlement_line_id.settlement_id.id:
                         raise ValidationError("付款申请明细的结算单与结算行不一致。")
         result = super().write(vals)
+        if "request_id" in vals and self.env.user.has_group(
+            "smart_construction_core.group_sc_cap_project_manager"
+        ):
+            self.check_access_rule("write")
         if amount_authority_fields & set(vals):
             requests |= self.mapped("request_id")
             changed_requests = requests.filtered(

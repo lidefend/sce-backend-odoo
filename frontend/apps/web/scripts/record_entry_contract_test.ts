@@ -173,13 +173,16 @@ assert.equal(buildEntryTargetRouteTarget({
   scene_key: 'projects.ledger',
   record_entry: { model: 'x.model', record_id: 7, entry_intent: 'handling', model_write_authority: true },
 }, { actionId: 4, menuId: 3 }).params.sceneKey, 'projects.ledger');
-assert.equal(buildEntryTargetRouteTarget({
+const createContinuation = buildEntryTargetRouteTarget({
   type: 'compatibility',
   route: '/f/x.model/new',
   scene_key: 'projects.ledger',
   presentation: { title: 'Presentation-only title' },
   compatibility_refs: { model: 'x.model', action_id: 4, menu_id: 3 },
-}, { query: { entry_title: 'stale title' } }).query.entry_title, undefined);
+}, { query: { entry_title: 'stale title', context_raw: "{'default_request_id': 42}" } });
+assert.equal(createContinuation.query.entry_title, undefined);
+assert.equal(createContinuation.query.render_profile, 'create');
+assert.equal(createContinuation.query.context_raw, "{'default_request_id': 42}");
 assertGap('entry target missing write authority', () => buildEntryTargetRouteTarget({
   type: 'compatibility',
   route: '/r/x.model/7',

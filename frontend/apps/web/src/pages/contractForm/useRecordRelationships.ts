@@ -398,7 +398,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       domain: mergedRelationDomain(name, descriptor),
       context: resolveContractFormReadContext(v2ContractStore.value),
       createMode: relationCreateMode(descriptor),
-      createTarget: { actionId: entry.actionId, sceneKey: entry.sceneKey, defaults: entry.defaultVals },
+      createTarget: { sceneKey: entry.sceneKey, defaults: entry.defaultVals },
       createDefaults: Object.entries(entry.defaultFromFields).map(([target, source]) => [
         target, typeof source === 'string' ? formData[source] : undefined,
       ]),

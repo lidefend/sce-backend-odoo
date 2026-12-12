@@ -48,19 +48,18 @@ function topNodes(nodes: NavNode[]): NavNode[] {
 }
 
 function taskLink(item: ProductMyWorkItem): SurfaceTask | null {
-  const sceneKey = text(item.scene_key || item.target?.scene_key);
-  const route = productRoute(sceneKey, item.target?.route, {
-    record_id: Number(item.target?.record_id || 0) || undefined,
-  });
+  const sceneKey = text(item.scene_key || item.target.scene_key);
+  const recordId = Number(item.target.record_id || 0);
+  const route = productRoute(sceneKey, item.target.route, { record_id: recordId || undefined }) || '/my-work';
   const label = text(item.record?.label);
-  if (!route || !label) return null;
+  if (!label) return null;
   return {
     key: text(item.key) || route,
     label,
     detail: [text(item.business_type), text(item.state?.label)].filter(Boolean).join(' · '),
     route,
     kind: text(item.business_type),
-    recordId: Number(item.target?.record_id || 0),
+    recordId,
     state: item.state,
     facts: [],
     amount: (item.facts || []).find((fact) => fact.field_group !== 'audit' && fact.display_role === 'money'),

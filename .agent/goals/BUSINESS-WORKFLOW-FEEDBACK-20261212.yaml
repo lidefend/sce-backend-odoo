@@ -1,0 +1,8 @@
+goal:
+  id: BUSINESS-WORKFLOW-FEEDBACK-20261212
+  status: verification_pending
+  formal_product_layer: P1
+  objective: Restore standard business workflow use across payments, suppliers and role home.
+  acceptance: [installed product facts, generated contracts]
+  exclusions: [unrelated role permissions, deployment]
+  rollback: Revert the feedback fix as a unit.

@@ -152,6 +152,24 @@ def native_relation_scene_key(env, action_id, menu_id):
     )
 
 
+
+def published_relation_create_scene_key(env, action_id, menu_id, relation, *, request_context=None):
+    from ..delivery.runtime_route_authority import (
+        published_native_scene_rows,
+        published_route_authority,
+    )
+
+    key = native_relation_scene_key(env, action_id, menu_id)
+    authority = published_route_authority(env, request_context=request_context)
+    rows = published_native_scene_rows(authority, key) if key else {}
+    row = rows.get((menu_id, action_id))
+    if len(rows) != 1 or row is None or row.get("context_requirements"):
+        return ""
+    if str(row.get("model") or "").strip() != relation:
+        return ""
+    return key
+
+
 def _scene_context(env) -> dict[str, Any]:
     company = getattr(env, "company", None)
     company_id = _positive_int(getattr(company, "id", 0))
