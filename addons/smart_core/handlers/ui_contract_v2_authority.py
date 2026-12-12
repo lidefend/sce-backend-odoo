@@ -186,6 +186,28 @@ def _scene_context(env) -> dict[str, Any]:
     }
 
 
+def scene_native_target_admitted(authority: dict, menu_id: int, action_id: int) -> bool:
+    from ..delivery.runtime_route_authority import iter_published_entries, menu_publication_decision
+
+    if menu_id:
+        return menu_publication_decision(authority, menu_id, action_id) is True
+
+    # Menu-less native actions can still serve authorized nested operations.
+    # An explicit company denial removes a bare entry when no enabled
+    # placement still admits the action.
+    company_denied = any(
+        _positive_int(row.get("action_id")) == action_id
+        and row.get("reason_code") == "BUSINESS_SCENARIO_NOT_ENABLED"
+        for row in (authority or {}).get("denied_actions") or []
+        if isinstance(row, dict)
+    )
+    return not company_denied or any(
+        _positive_int(row.get("action_id")) == action_id
+        and row.get("allowed") is not False and row.get("allowed_operation") != "none"
+        for row in iter_published_entries(authority)
+    )
+
+
 def resolve_scene_native_request(
     env,
     declaration: dict[str, Any],

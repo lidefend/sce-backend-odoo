@@ -99,3 +99,11 @@ Final local hierarchy evidence is under `.runtime/company-scene-verification/`.
 test in the same scene-enabled template. `hierarchy-contract-final-unit.log`
 records the assembler, 109 activation tests, and 32 capability consumer cases.
 The final type check, static build and component browser checks also passed.
+
+Independent review identified admission, exemption and readiness mismatches.
+The Scene handler checks the resolved menu/action in the effective company before
+contract assembly or cache reads. Management uses the canonical runtime menu
+index and excludes protected direct entries from menu controls. Readiness counts
+effective business scenario placements. The ORM regression reads the actual
+legacy Scene contract before and after a company menu stop. The affected ORM
+suite passed 21 tests and the workspace and assembler checks passed.

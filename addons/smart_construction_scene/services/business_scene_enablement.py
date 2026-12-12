@@ -272,6 +272,19 @@ def enabled_scenario_locations(location, enabled):
     return sorted(rows, key=_location_sort_key)
 
 
+def effective_business_scene_keys(surface, index, enabled):
+    business_keys = {
+        scene["key"] for scene in surface.get("scenarios") or []
+        if scene.get("enablement_scope", BUSINESS_SCOPE) == BUSINESS_SCOPE
+    }
+    return {
+        placement["scenario_key"]
+        for location in index.values()
+        for placement in enabled_scenario_locations(location, enabled)
+        if placement["scenario_key"] in business_keys
+    }
+
+
 def location_business_enabled(location, enabled):
     if not location or location["location"] == "missing":
         return False

@@ -159,14 +159,18 @@ def evaluate_enterprise_readiness(env, *, company_id: int) -> dict[str, Any]:
         [("company_id", "=", company_id)]
     )
     from odoo.addons.smart_construction_core.services.scenario_surface_projection import (
-        build_menu_index,
         load_runtime_surface,
+        runtime_menu_scope,
     )
-    from odoo.addons.smart_construction_scene.services.business_scene_enablement import company_delivery_selection
+    from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
+        company_delivery_selection,
+        effective_business_scene_keys,
+    )
     surface = load_runtime_surface(env)
-    enabled, _, _ = company_delivery_selection(env, company_id, surface, build_menu_index(surface))
-    enabled_scene_count = sum(enabled.values())
-    project_enabled = any(enabled.get(key, False) for key in PROJECT_SCENARIO_KEYS)
+    enabled, _, index = company_delivery_selection(env, company_id, surface, runtime_menu_scope(env, surface)[0])
+    effective_scenes = effective_business_scene_keys(surface, index, enabled)
+    enabled_scene_count = len(effective_scenes)
+    project_enabled = bool(effective_scenes.intersection(PROJECT_SCENARIO_KEYS))
 
     def _count_status(count: int, reason: str) -> str:
         if count <= 0:

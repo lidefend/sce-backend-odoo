@@ -188,12 +188,12 @@ def _catalog(env, company_id=0, *, include_menus=True):
     release_projection = load_published_menu_release_projection(env)
     release_state_by_menu = release_projection.get("menu_release_states") or {}
     from odoo.addons.smart_construction_core.services.scenario_surface_projection import (
-        build_menu_index,
         load_runtime_surface,
+        runtime_menu_scope,
     )
 
     surface = load_runtime_surface(env)
-    index = build_menu_index(surface)
+    index = runtime_menu_scope(env, surface)[0]
     selection = company_delivery_selection(env, company_id, surface, index)
     _, choices, _ = selection
     can_manage = bool(env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin"))

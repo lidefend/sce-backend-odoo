@@ -35,7 +35,8 @@
     "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
     "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
     "frontend/apps/web/src/composables/useScenarioActivation.ts",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_core/handlers/ui_contract_v2_authority.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -154,7 +155,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run exact-head PR integration and the existing product capability browser journey against a paired frontend/backend candidate.",
+  "next_exact_step": "Finish exact-head independent review and PR checks, then merge and verify the daily main deployment.",
   "id": "COMPANY-SCENE-DELIVERY-AUTHORITY-20261212",
   "branch": "fix/company-scene-delivery-takeover-20261212",
   "status": "verification_pending",

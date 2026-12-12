@@ -968,6 +968,29 @@ class TestCompanyRouteScopeCache(TransactionCase):
             if expected:
                 self.assertEqual(capability["entry_target"]["scene_key"], entry["scene_key"])
 
+        from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+
+        declaration = {
+            "code": "test.project.legacy",
+            "scene_type": "atomic",
+            "target": {
+                "model": "project.project", "menu_id": project_menu.id, "action_id": project_action.id,
+            },
+        }
+
+        def read_legacy_scene():
+            with patch.object(UiContractV2Handler, "_scene_declarations", return_value=[declaration]):
+                return UiContractV2Handler(env).run({"intent": "ui.contract.v2", "params": {
+                    "source_type": "scene_contract",
+                    "scene_key": declaration["code"],
+                    "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                }})
+
+        initial_contract = read_legacy_scene()
+        self.assertTrue(initial_contract.ok, initial_contract.error)
         menu_settings = ScenarioActivationSetHandler(env)
         menu_params = {
             "company_id": company_a.id,
@@ -978,6 +1001,9 @@ class TestCompanyRouteScopeCache(TransactionCase):
         disabled = menu_settings.handle({**menu_params, "enabled": False})
         self.assertTrue(disabled["ok"], disabled)
         self.assertEqual(disabled["data"]["readback"]["menu_xmlid"], project_menu_xmlid)
+        denied_contract = read_legacy_scene()
+        self.assertFalse(denied_contract.ok)
+        self.assertEqual(denied_contract.error["reason_code"], "SCENE_NATIVE_TARGET_NOT_AUTHORIZED")
         self.assertNotIn(project_pair, published_pairs(published_route_authority(env)))
         configured_centers = ScenarioCenterActivationSetHandler(env)
         closed = configured_centers.handle({"company_id": company_a.id, "center_keys": []})
