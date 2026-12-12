@@ -211,10 +211,10 @@
   "blockers": [
     {
       "kind": "verification_pending",
-      "detail": "Exact local candidate 5c2c64889 measured cold driver medians of 1512 ms and 2197 ms before and after process restart. The restart series maximum was 2610 ms. Retained results met budget. Formal paired Practice deployment and stable S2 acceptance remain open."
+      "detail": "Exact local candidate 63ed2864b met the budget in both five-sample runs. Cold driver medians were 1579 ms and 1518 ms, with maxima of 2058 ms and 1554 ms. The second series ran after process restart. Formal paired Practice deployment and S2 acceptance remain open."
     }
   ],
-  "next_exact_step": "Trace final form projection and relation-search dependencies after a worker restart, then verify the immediate menu and retained reopen budgets on the exact paired Practice deployment.",
+  "next_exact_step": "Verify the immediate published-menu and retained reopen budgets on the exact paired Practice deployment, including a post-restart sample with the persisted runtime source.",
   "id": "PROJECT-INTAKE-FIRST-LOAD-20261212",
   "branch": "fix/project-intake-performance-on-main-1238",
   "status": "verification_pending",
