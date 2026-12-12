@@ -534,6 +534,27 @@ assert.equal(session.workspaceScenarioProjection, null);
 assert.deepEqual(readyHome.quickLinks.value, []);
 await readyAndResolve();
 readinessScope.stop();
+
+// An admitted scenario surface, including an empty one, already owns the home
+// shortcuts. The fallback projection must not compete with its home requests.
+for (const centers of [[], [{ key: 'business', name: '业务', sequence: 10,
+  scenarios: [nativeScenario(1)], entries: [] }]]) {
+  session.scenarioSurface = { centers };
+  session.invalidateWorkspaceScenarioProjection();
+  const nativeHomeScope = effectScope();
+  const offset = pending.length;
+  const nativeHome = app.runWithContext(() => nativeHomeScope.run(() => useWorkspaceHome()))!;
+  await flushHome();
+  const requests = pending.slice(offset);
+  assert.ok(requests.some(row => row.intent === 'my.work.summary'));
+  assert.ok(requests.every(row => !['workspace.scenario.projection.get', 'product.configuration.capability.catalog'].includes(row.intent)));
+  assert.deepEqual(nativeHome.quickLinks.value.map(row => row.route), centers.length ? [nativeEntry(1).route] : []);
+  nativeHomeScope.stop();
+  for (const request of requests) request.settle({});
+  await flushHome();
+  assert.equal(pending.length, offset + requests.length, 'leaving home skips its queued catalogue read');
+}
+session.scenarioSurface = null;
 // Home catalogue consumers must ignore obsolete success, failure and disposal.
 session.invalidateProductCapabilityCatalog();
 const catalogHomeScope = effectScope();
@@ -541,11 +562,14 @@ const homeRequestStart = pending.length;
 const catalogHome = app.runWithContext(() => catalogHomeScope.run(() => useWorkspaceHome()))!;
 await flushHome();
 const homeRequests = pending.slice(homeRequestStart);
-const oldHomeCatalog = homeRequests.find(item => item.intent === 'product.configuration.capability.catalog')!;
-assert.ok(oldHomeCatalog);
+assert.ok(homeRequests.every(item => item.intent !== 'product.configuration.capability.catalog'));
 for (const item of homeRequests) {
-  if (item !== oldHomeCatalog) item.settle(item.intent === 'workspace.scenario.projection.get' ? projection('allowed') : {});
+  item.settle(item.intent === 'workspace.scenario.projection.get' ? projection('allowed') : {});
 }
+await flushHome();
+const oldHomeCatalog = pending.slice(homeRequestStart + homeRequests.length)
+  .find(item => item.intent === 'product.configuration.capability.catalog')!;
+assert.ok(oldHomeCatalog, 'home reads the secondary catalogue after its primary work settles');
 const newestHomeCatalog = await nextRequest(catalogHome.loadCatalog);
 newestHomeCatalog.request.settle(capability('current-home'));
 await newestHomeCatalog.result;
