@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e99577ea796e2bb140990926c0d6818812c083e6",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/MAIN-SCHEDULED-FRONTEND-CI-20261212/run.json",
+    ".agent/goals/MAIN-SCHEDULED-FRONTEND-CI-20261212.yaml",
+    "docs/ops/iterations/main_scheduled_frontend_ci_20261212.md",
+    "scripts/verify/frontend_release_audit.py",
+    "scripts/verify/test_frontend_release_audit.py",
+    ".github/workflows/frontend_release_gate.yml"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run release tool and navigation tests and replay scheduled evidence."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the precise backend PR HEAD against the current GitHub main base before considering integration."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Verify the next full scheduled workflow on the integrated main SHA."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "frontend_release_tools": {
+      "kind": "offline",
+      "target": "verify.frontend.release_tools.unit",
+      "inputs": [
+        "scripts/verify/frontend_release_audit.py",
+        "scripts/verify/test_frontend_release_audit.py",
+        ".github/workflows/frontend_release_gate.yml",
+        "scripts/verify/frontend_performance_decision.mjs",
+        "scripts/verify/frontend_performance_gate.sh",
+        "config/frontend/release_performance_budgets_v1.json",
+        "make/runtime_ops.mk"
+      ]
+    },
+    "navigation_initialization": {
+      "kind": "offline",
+      "target": "verify.frontend.navigation_initialization_race.unit",
+      "inputs": [
+        "scripts/verify/frontend_navigation_initialization_race.test.mjs",
+        "frontend/apps/web/src/layouts/AppShell.vue"
+      ]
+    },
+    "workflow_contract": {
+      "kind": "offline",
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        ".github/workflows/frontend_release_gate.yml"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Restore the scheduled frontend release evidence audit.",
+  "id": "MAIN-SCHEDULED-FRONTEND-CI-20261212",
+  "branch": "fix/main-scheduled-frontend-ci-20261212",
+  "status": "active",
+  "goal": ".agent/goals/MAIN-SCHEDULED-FRONTEND-CI-20261212.yaml",
+  "record": "docs/ops/iterations/main_scheduled_frontend_ci_20261212.md"
+}
