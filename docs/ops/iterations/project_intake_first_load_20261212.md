@@ -188,3 +188,15 @@ Scene 单页读取原来会在入口及最终绑定阶段分别形成全量生�
 精确配对提交 `e7f5ae9f0` 的五次立即冷开，可编辑帧为 2800、1901、1595、1936、1740 ms，中位数为 1901 ms。驱动确认中位数为 2129 ms，保留重开帧中位数为 102 ms。同一配对从首页实际渲染核验三条待办卡片。工作项定向 ORM 用例、跨公司与审批人运行对账、动作语义守卫通过。付款状态机单测 200 项中有一个既有错误，在 `e56e65536` 原始代码复现。测试桩的 `env` 为字典，旧断言未覆盖审批策略现行的 `env.su` 检查。浏览器与 ORM 回执为 `.runtime/project-intake-summary-exact-menu.json`、`.runtime/project-intake-summary-home-ui.json`、`.runtime/project-intake-summary-orm.log`，主线错误回执为 `.runtime/project-intake-summary-main-unit.log`。
 
 S2 保持开放。首个样本原生源结构未命中，Scene 往返为 2276 ms。其余样本中三次首页能力目录在立项点击后发出，与 Scene 请求重叠。目录独立剖析显示，冷进程主要耗在发布路由资格构建，热态仍为 45 项能力执行 90 次原生目标构建。首页仅消费该目录的首页声明块，目录同时为能力中心投影完整用户能力。下一轮可验证为首页提供该声明块的专用读取，并保留完整能力目录的授权及调用语义。另保留原生源结构首次未命中的追踪。目录回执 `.runtime/project-intake-catalog-profile.log`。
+
+## 第十五轮首页能力声明与首次 Scene 源资产
+
+首页能力区通过现有 `product.configuration.capability.catalog` 传递 `params.projection=login_home`，只返回同一受众规则生成的 `schema_version`、`login_home` 和通用执行状态。省去完整个人能力投影及目标关联解析。未传投影的能力中心和配置工作台继续获取原目录。前端分别保管首页与完整目录，按原用户和上下文边界失效。完整目录已存在时首页可以直接消费其中的声明。后端定向 ORM 验证业务、配置管理员及没有行业受众时的区块完全一致，并断言首页请求不会调用个人能力提供器。源码、类型及首页生命周期验证通过。
+
+提交 `50d52f1a4` 在同一合成验收库精确配对五次。冷开可编辑帧中位数由上一轮 1901 ms 降至 1674 ms，候选五次中最大为 2559 ms。驱动确认中位数为 2107 ms，最大为 2611 ms。重开帧与驱动确认的中位数分别为 106 ms 和 132 ms。三次与 Scene 重叠的目录请求均为 `login_home`，往返 168–206 ms。留在首页时三条待办仍可见。回执为 `.runtime/project-intake-home-catalog-menu.json` 和 `.runtime/project-intake-home-catalog-ui.json`。
+
+首次未命中样本的 Scene 仍占约 2092 ms 往返。受控剖析先建立与登录一致的发布入口裁决，再绕过持久源缓存。耗时主要落在原生页面装配和随后整合的关系字段投影。仅本次请求内，读取与写入同一个源资产现在共用一次角色解析。源对象直接交给已有的热缓存复制和同步持久化，去掉调用者多余的一层深拷贝。关系权限、源令牌、公司分区、资产写后读回和最终契约校验按原路径执行。组装缓存版本升到 `v264`，摘要随版本重新确认。剖析回执 `.runtime/project-intake-native-miss-after-startup.log` 与 `.runtime/project-intake-native-miss-role-profile.log`，后一份回执记录一次角色解析。节点、源码缓存、组装及真实立项 Scene 创建定向 ORM 均通过。
+
+组装候选 `5c2c64889` 的两组源码配对回执均使用同一隔离库、同一项目经理和五个新浏览器上下文。第一组首次样本实际未命中源资产。冷开可编辑帧中位数 1270 ms，驱动确认中位数 1512 ms，最大 1967 ms。重开驱动中位数 101 ms，最大 113 ms。该组通过本地预算。随后重启同一后端镜像，首次样本命中持久源，其余命中进程热源。冷开帧中位数 1801 ms，驱动确认中位数 2197 ms，最大 2610 ms，仍超预算。重开驱动中位数 158 ms，最大 174 ms，继续通过。回执 `.runtime/project-intake-native-source-menu.json` 和 `.runtime/project-intake-native-source-restart-menu.json`。
+
+重启组的原生源已经命中，Scene 仍需 1074–1938 ms。最终组装及封装为 733–1153 ms，首次命中持久源的关系投影为 628 ms。下一项定位重点是进程重启后的最终投影及其关联搜索依赖。两组本地样本结果不同，不能把全部端到端变化归因于本次源资产去重。S2 保持开放，正式 Practice 的前后端配对验收仍待完成。
