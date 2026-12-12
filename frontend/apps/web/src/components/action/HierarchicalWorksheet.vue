@@ -154,6 +154,7 @@
 import { computed, h, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, useId, watch } from 'vue';
 import ScIcon from '../design-system/ScIcon.vue';
 import { formatDisplayValue } from '../../utils/display';
+import { formatNumericFieldValue } from '../../utils/fieldSemantics';
 import { requireDeclaredNumber } from '../../app/contract/contractGap';
 import {
   formatMonetaryDisplayValue,
@@ -671,10 +672,9 @@ function formatValue(value: unknown, field: DisplayField, record?: WorksheetDict
   ) {
     const numeric = typeof value === 'number' ? value : Number(value);
     if (Number.isFinite(numeric)) {
-      return numeric.toLocaleString('zh-CN', {
-        minimumFractionDigits: field.precision,
-        maximumFractionDigits: field.precision,
-      });
+      return formatNumericFieldValue(numeric, 'float', {
+        digits: [Math.max(16, field.precision), field.precision],
+      }) || '';
     }
   }
   return formatDisplayValue(value, {

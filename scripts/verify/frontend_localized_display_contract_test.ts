@@ -182,6 +182,11 @@ assert.throws(() => presentDeclaredBusinessValue({
 }), /pricing_mode.*缺少有效选择项标签/);
 
 assert.equal(formatNumericFieldValue('1234.5', 'float', { digits: [16, 2] }), '1,234.50');
+assert.equal(
+  formatNumericFieldValue('1234.5', 'float', { digits: [16, 2], locale: 'de-DE' }),
+  '1.234,50',
+  'shared numeric field values must follow the caller locale',
+);
 assert.equal(formatNumericFieldValue('1234', 'integer'), '1,234');
 assert.equal(formatDisplayValue(1234.5, { type: 'float', digits: [16, 2] }), '1,234.50');
 

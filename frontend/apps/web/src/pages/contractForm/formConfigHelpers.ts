@@ -6,6 +6,7 @@ import {
   normalizeLowCodeFieldSize,
 } from './fieldUtils';
 import { nativeLayoutNodeType, type NativeLayoutLikeNode } from './nativeLayoutUtils';
+import { runtimeLocale } from '../../utils/localizedDisplay';
 
 export function routeQueryText(query: Record<string, unknown>, key: string) {
   const value = query[key];
@@ -189,10 +190,16 @@ export function formConfigOperationCoalesceKey(action: string, summary: string) 
   return `${normalizedAction}:${subject}`;
 }
 
-export function formatFormConfigOperationTime(value: string) {
+export function formatFormConfigOperationTime(value: string, locale?: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const resolvedLocale = String(locale || runtimeLocale()).trim().replace('_', '-') || 'zh-CN';
+  return date.toLocaleTimeString(resolvedLocale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
 }
 
 export function formConfigOperationStatusLabel(status: FormConfigOperationLogEntry['status']) {
