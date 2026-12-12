@@ -37,6 +37,10 @@ class PaymentActionProjection:
         self.params = payload or {}
         self.request = request
 
+    @staticmethod
+    def work_item_action_key(action_key):
+        return f"payment_work_item_{action_key}" if action_key in {"approve", "reject"} else ""
+
     OPERATION_NAME = "payment_available_actions"
     DESCRIPTION = "Describe available payment request actions for current user"
     VERSION = "1.0.0"

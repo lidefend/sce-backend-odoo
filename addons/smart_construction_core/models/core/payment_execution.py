@@ -131,6 +131,7 @@ class ScPaymentExecution(models.Model):
     document_no = fields.Char(string="来源单号", index=True)
     payment_family = fields.Char(string="付款族", index=True)
     payment_method = fields.Char(string="付款方式", index=True)
+    payment_method_required = fields.Boolean(compute="_compute_payment_method_required")
     bank_account = fields.Char(string="付款账户", index=True)
     payment_account_name = fields.Char(string="付款账户名称", index=True)
     payment_account_no = fields.Char(string="付款账号", index=True)
@@ -373,8 +374,6 @@ class ScPaymentExecution(models.Model):
         receipt_account_name = request.payment_account_name or request.partner_account_name or ""
         receipt_bank_name = request.payment_bank_name or request.partner_bank_name or ""
         receipt_account_no = request.payment_account_no or request.partner_bank_account or ""
-        payment_account_name = request.payer_unit or request.legacy_payment_account_name or ""
-        payment_account_no = request.legacy_payment_account_no or ""
         return {
             "project_id": request.project_id.id,
             "partner_id": request.partner_id.id,
@@ -389,10 +388,16 @@ class ScPaymentExecution(models.Model):
             "receipt_account_name": receipt_account_name,
             "receipt_bank_name": receipt_bank_name,
             "receipt_account_no": receipt_account_no,
-            "payment_account_name": payment_account_name,
-            "payment_account_no": payment_account_no,
+            **self._payment_request_payer_snapshot(request),
             "note": request.note or "",
         }
+
+    @staticmethod
+    def _payment_request_payer_snapshot(request):
+        return {
+            "payment_account_name": request.payer_unit or request.legacy_payment_account_name or "",
+            "payment_account_no": request.legacy_payment_account_no or "",
+        } if request else {}
 
     @api.onchange("payment_request_id")
     def _onchange_payment_request_id(self):
@@ -999,6 +1004,25 @@ class ScPaymentExecution(models.Model):
             request._audit_transition("payment_reversed", before, after, action_name="payment_execution_cancel")
             rec._message_post_non_blocking(_("已撤销付款登记，并将付款申请退回已批准状态。"))
 
+    def _payment_request_account_matches(self, field_names, snapshot):
+        self.ensure_one()
+        return bool(snapshot) and all(
+            (self[name] or "") == (snapshot.get(name) or "") for name in field_names
+        )
+
+    def _payer_matches_request(self, snapshot):
+        return self._payment_request_account_matches(
+            ("payment_account_name", "payment_bank_name", "payment_account_no"), snapshot,
+        )
+
+    @api.depends("payment_request_id", "payment_account_name", "payment_bank_name", "payment_account_no",
+                 "payment_request_id.payer_unit", "payment_request_id.legacy_payment_account_name",
+                 "payment_request_id.legacy_payment_account_no")
+    def _compute_payment_method_required(self):
+        for rec in self:
+            snapshot = rec._payment_request_payer_snapshot(rec.payment_request_id)
+            rec.payment_method_required = not rec._payer_matches_request(snapshot)
+
     def _check_business_anchor_or_raise(self):
         for rec in self:
             if rec.source_origin == "legacy":
@@ -1074,19 +1098,9 @@ class ScPaymentExecution(models.Model):
                 else {}
             )
 
-            def _matches_snapshot(field_names):
-                if not request_snapshot:
-                    return False
-                return all(
-                    (getattr(rec, name) or "") == (request_snapshot.get(name) or "")
-                    for name in field_names
-                )
-
-            payer_from_snapshot = _matches_snapshot(
-                ("payment_account_name", "payment_bank_name", "payment_account_no")
-            )
-            payee_from_snapshot = _matches_snapshot(
-                ("receipt_account_name", "receipt_bank_name", "receipt_account_no")
+            payer_from_snapshot = rec._payer_matches_request(request_snapshot)
+            payee_from_snapshot = rec._payment_request_account_matches(
+                ("receipt_account_name", "receipt_bank_name", "receipt_account_no"), request_snapshot,
             )
             if not payer_from_snapshot:
                 if not all(payer_fields):

@@ -80,7 +80,7 @@ class TestApprovalContractClosure(BusinessTransactionCase):
     def _envelope(result):
         return result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
 
-    def _final_contract(self, env, model, record_id):
+    def _final_contract(self, env, model, record_id, work_item_origin=None):
         result = UiContractV2Handler(
             env,
             su_env=env["ir.model"].sudo().env,
@@ -92,7 +92,8 @@ class TestApprovalContractClosure(BusinessTransactionCase):
                 "record_id": record_id,
                 "action_id": 0,
                 "menu_id": 0,
-                "render_profile": "edit",
+                "render_profile": "readonly" if work_item_origin else "edit",
+                **({"work_item_origin": work_item_origin} if work_item_origin else {}),
                 "delivery_profile": "full",
                 "client_type": "web_pc",
                 "accepted_contract_versions": ["2.7.x"],
@@ -181,6 +182,7 @@ class TestApprovalContractClosure(BusinessTransactionCase):
             "action_id": row["actionId"],
             "backend_identity": row["backendIdentity"],
             "source_widget_id": row["sourceWidgetId"],
+            "source_channel": row.get("sourceChannel"),
         }
         request_params = {
             "model": record._name,
@@ -400,6 +402,20 @@ class TestApprovalContractClosure(BusinessTransactionCase):
                 "action_approval_reject": "reject",
             },
         )
+
+        work_contract = self._final_contract(reviewer_env, payment._name, payment.id, origin)
+        work_rules = work_contract["actionContract"]["actionRuleList"]
+        self.assertFalse(any(row.get("sourceChannel") == "assigned_work_item_action"
+                             for row in payment_data["actionContract"]["actionRuleList"]))
+        for action in current["actions"]:
+            button = action["params"]["button"]
+            matches = [row for row in work_rules if row.get("sourceActionKey") == button["source_action_key"]]
+            self.assertEqual(len(matches), 1, matches)
+            work_rule = matches[0]
+            self.assertEqual(work_rule["sourceChannel"], "assigned_work_item_action")
+            self.assertTrue(self._decision_is_available(work_contract, work_rule))
+            if action["key"] == "approve":
+                actions["action_approval_decision"] = work_rule
 
         result = self._execute_contract_action(
             reviewer_env,

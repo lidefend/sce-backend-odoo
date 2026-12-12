@@ -31,6 +31,7 @@ export async function prepareModelAction(input: NativeRecordActionReference & {
       menuId: Number(meta.menu_id || 0) || undefined,
       sceneKey,
     }),
+    workItemOrigin: meta.work_item_origin,
     context: input.context,
   });
   if (!owns()) return;

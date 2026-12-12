@@ -5619,7 +5619,7 @@ def _append_actions(contract: dict[str, Any], rows: Any, *, source_widget_id: st
         })
 
 
-def project_runtime_business_actions(contract: dict[str, Any]) -> dict[str, Any]:
+def project_runtime_business_actions(contract: dict[str, Any], *, work_item: bool = False) -> dict[str, Any]:
     """Promote extension business actions into the canonical V2 action authority."""
     runtime = _dict(contract.get("runtimeContract"))
     business_actions = _list(runtime.get("businessActions"))
@@ -5678,6 +5678,14 @@ def project_runtime_business_actions(contract: dict[str, Any]) -> dict[str, Any]
                 } for native_rule in native_occurrences)
             else:
                 projected.append(runtime_action)
+            work_item_key = _text(runtime_action.get("work_item_action_key"))
+            if work_item and work_item_key:
+                projected.append({
+                    **deepcopy(runtime_action),
+                    "key": work_item_key,
+                    "source_channel": "assigned_work_item_action",
+                    "source_widget_id": "page.header",
+                })
         _append_actions(contract, projected, source_widget_id="page.header")
         _merge_action_rules_by_backend_identity(contract)
     return reconcile_form_persistence_action(contract)
@@ -5850,6 +5858,8 @@ def _action_backend_identity(rule: dict[str, Any]) -> str:
     if (_dict(rule.get("actionSemantics")).get("executor") == "record.save"
             and rule.get("sourceChannel") == "platform_form_action"):
         return _text(rule.get("backendIdentity"))
+    if rule.get("sourceChannel") == "assigned_work_item_action":
+        return f"assigned_work_item:{_text(rule.get('sourceActionKey'))}"
     native_identity = _dict(rule.get("nativeIdentity") or rule.get("native_identity"))
     native_locator = _text(
         native_identity.get("nativeLocator") or native_identity.get("native_locator")

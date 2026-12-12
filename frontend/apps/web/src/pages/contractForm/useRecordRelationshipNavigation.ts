@@ -67,7 +67,8 @@ export function useRecordRelationshipNavigation(dependencies: NavigationDependen
     };
     if (mode === 'dialog') {
       const ownsCreateResult = captureRelationRequest('relation-create-dialog');
-      const nonce = window.crypto.randomUUID();
+      const nonce = Array.from(window.crypto.getRandomValues(new Uint8Array(16)),
+        byte => byte.toString(16).padStart(2, '0')).join('');
       const dialogRoute = router.resolve(buildPageRouteTarget(relationSceneKey, {
           ...nextQuery,
           relation_create_mode: 'dialog',

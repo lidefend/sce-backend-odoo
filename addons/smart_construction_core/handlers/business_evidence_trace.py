@@ -41,6 +41,7 @@ class BusinessEvidenceTraceHandler(BaseIntentHandler):
         if not business_model or business_id <= 0:
             return {
                 "ok": False,
+                "code": 400,
                 "error": {
                     "code": "INVALID_EVIDENCE_TRACE_INPUT",
                     "message": "business_model 和 business_id 必须有效",

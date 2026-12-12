@@ -1,0 +1,8 @@
+goal:
+  id: PRACTICE-ACCEPTANCE-FOLLOWUP-20261212
+  status: verification_pending
+  formal_product_layer: P1
+  objective: Close the non-performance findings from deployed Practice payment and supplier acceptance.
+  acceptance: [assigned work item execution, HTTP relation dialog, payment readiness, structured API errors, deployment version binding]
+  exclusions: [performance, persistent tenant writes, deployment]
+  rollback: Revert the Practice follow-up changes.

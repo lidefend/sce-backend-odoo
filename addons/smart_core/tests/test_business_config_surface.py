@@ -4,6 +4,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 class _BaseIntentHandler:
@@ -1121,6 +1122,20 @@ class BusinessConfigSurfaceTests(unittest.TestCase):
             ],
         )
         self.assertEqual(result["data"]["results"][0]["view_types"], ["form", "tree", "search"])
+
+    def test_coverage_bootstrap_keeps_per_target_failure_diagnostics(self):
+        target = {"action_id": 19, "model": "x.document", "runtime_missing_view_types": ["form"],
+                  "runtime_gap_reasons": {"form": "missing_contract"}}
+        handler = self.module.BusinessConfigCoverageBootstrapMissingHandler(env=_Env({"ir.actions.act_window": _ActionModel([])}), params={})
+        with patch.object(self.module.BusinessConfigCoverageScanHandler, "handle",
+                          return_value={"ok": True, "data": {"items": [target]}}), patch.object(
+            handler, "_bootstrap_row", return_value={"ok": False, "action_id": 19, "saved_count": 0,
+                                                   "error": {"code": "VALIDATION_ERROR", "message": "Invalid form"}},
+        ):
+            result = handler.handle()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["data"]["failed_count"], 1)
+        self.assertEqual(result["data"]["results"][0]["error"]["code"], "VALIDATION_ERROR")
 
     def test_coverage_bootstrap_missing_batches_analysis_gaps(self):
         calls = []

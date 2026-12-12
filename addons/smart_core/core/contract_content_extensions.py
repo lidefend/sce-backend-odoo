@@ -63,7 +63,7 @@ ACTION_CONTENT = {
         "key", "action_key", "label", "kind", "name", "level", "source_widget_id",
         "selection", "method", "intent", "reason_code", "blocked_message", "warning_message",
         "suggested_action", "required_role_key", "required_role_label", "handoff_hint",
-        "presentation_authority", "target_scope", "target", "url", "source_authority")},
+        "presentation_authority", "target_scope", "target", "url", "source_authority", "work_item_action_key")},
     **{key: bool for key in (
         "visible", "allowed", "enabled", "disabled", "business_available", "authorization_allowed",
         "force_block_available", "handoff_required", "requires_reason", "primary", "entitlement_evaluated")},

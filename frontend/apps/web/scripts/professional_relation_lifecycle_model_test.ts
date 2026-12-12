@@ -408,7 +408,10 @@ function deferred<T>() {
   const beforeWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
-    value: { location: { origin: 'https://app.test' }, crypto: { randomUUID: () => 'relation-nonce' } },
+    value: {
+      location: { origin: 'http://app.test' },
+      crypto: { getRandomValues: (buffer: Uint8Array) => buffer.fill(29) },
+    },
   });
   try {
     const parent = relationships.openRelationSearchDialog('partner_id', 'second-partner');

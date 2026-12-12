@@ -18,6 +18,7 @@ import {
 import type { ContractV2Dictionary, ContractV2NormalizedStore, ContractV2Snapshot } from './types';
 
 export interface ContractV2LoadOptions {
+  workItemOrigin?: { source: string; id: number };
   actionId?: number | null;
   sceneKey?: string | null;
   menuId?: number | null;
@@ -302,6 +303,7 @@ export function loadModelContractV2(model: string, options: ContractV2LoadOption
   }, { ...options, renderProfile: renderProfile || undefined });
   const actionId = normalizedRecordId(options.actionId);
   if (actionId) params.action_id = actionId;
+  if (options.workItemOrigin) params.work_item_origin = options.workItemOrigin;
   const cacheable = renderProfile === 'create'
     && !normalizedRecordId(options.recordId)
     && !hasConfigurationPreviewContext(options.previewToken);

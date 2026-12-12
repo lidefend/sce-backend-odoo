@@ -86,6 +86,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         menu_id: int,
         view_type: str = "form",
         scene_key: str = "",
+        work_item_origin: dict | None = None,
     ) -> Dict[str, Any]:
         # Import lazily so execute_button remains independent from the read-only
         # projection module during handler discovery.
@@ -101,6 +102,8 @@ class ExecuteButtonHandler(BaseIntentHandler):
         }
         if record_id and record_id > 0:
             params["record_id"] = record_id
+        if work_item_origin is not None:
+            params["work_item_origin"] = work_item_origin
         normalized_scene_key = str(scene_key or "").strip()
         if normalized_scene_key:
             # Re-enter through the same Scene admission as the page. Menu
@@ -214,6 +217,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             menu_id=menu_id,
             view_type=source_view_type,
             scene_key=scene_key,
+            **({"work_item_origin": work_origin} if source_channel == "assigned_work_item_action" else {}),
         )
         action_contract = contract.get("actionContract") if isinstance(contract.get("actionContract"), dict) else {}
         rules = action_contract.get("actionRuleList") if isinstance(action_contract.get("actionRuleList"), list) else []

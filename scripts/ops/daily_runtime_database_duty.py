@@ -1703,6 +1703,15 @@ def materialise_managed_instances():
     return entry
 
 
+def duty_product_version(credentials, served):
+    # The shared build environment is the release version authority for this
+    # revision. Duty credentials may predate the registered public tenant.
+    if (not served.get("error") and served.get("deployment_sha") == PAYLOAD["source_revision"]
+            and served.get("product_version")):
+        return served["product_version"]
+    return credentials.get("SC_PRODUCT_VERSION") or PAYLOAD["product_version"]
+
+
 def frontend_build_facts(duty=None):
     """Read the deployed frontend build environment back.
 
@@ -1766,6 +1775,8 @@ def frontend_build_facts(duty=None):
         "sha256": digest,
         "platform_admin_db": observed,
         "error": error,
+        "product_version": str(declared_values.get("SC_PRODUCT_VERSION") or "").strip(),
+        "deployment_sha": str(declared_values.get("SC_DEPLOYMENT_SHA") or "").strip(),
         "served_build_sha256": artifact,
         "build_env_build_sha256": build_env_sha256,
         "artifact_path": artifact_path,
@@ -2038,7 +2049,7 @@ def render_env(duty, credentials):
             if is_demo else DEMO_PASSWORD_ABSENT_LITERAL
         ),
         "SC_PRODUCT_ROOT": duty["stack"]["product_root"],
-        "SC_PRODUCT_VERSION": credentials.get("SC_PRODUCT_VERSION") or PAYLOAD["product_version"],
+        "SC_PRODUCT_VERSION": duty_product_version(credentials, served),
         "SC_SOURCE_REVISION": PAYLOAD["source_revision"],
         "FRONTEND_BUILD_SHA256": served["served_build_sha256"],
         "POSTGRES_IMAGE": duty["stack"]["postgres_image"],
@@ -3105,10 +3116,7 @@ def duty_runtime_identity(duty):
     *published* identity with the declared one instead of trusting the render.
     """
     served = frontend_build_facts(duty)
-    product_version = (
-        read_env_file(credentials_path(duty)).get("SC_PRODUCT_VERSION")
-        or PAYLOAD["product_version"]
-    )
+    product_version = duty_product_version(read_env_file(credentials_path(duty)), served)
     return {
         "declared": {
             "SC_PRODUCT_VERSION": str(product_version),

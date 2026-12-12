@@ -53,6 +53,7 @@ class ProjectExecutionEnterHandler(ProjectContextResolverMixin, BaseIntentHandle
             ).source_authority_contract()
             return {
                 "ok": False,
+                "code": 404,
                 "error": {
                     "code": "PROJECT_NOT_FOUND",
                     "message": "项目不存在或当前账号不可访问",
@@ -79,6 +80,7 @@ class ProjectExecutionEnterHandler(ProjectContextResolverMixin, BaseIntentHandle
         if not resolution.available:
             return {
                 "ok": False,
+                "code": 404,
                 "error": {
                     "code": "PROJECT_NOT_FOUND",
                     "message": "项目不存在或当前账号不可访问",

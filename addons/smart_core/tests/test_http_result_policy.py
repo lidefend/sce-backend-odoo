@@ -40,6 +40,14 @@ class TestHttpResultPolicy(unittest.TestCase):
     def setUp(self):
         self.policy = _load_policy()
 
+    def test_missing_parameters_and_producer_declared_not_found_keep_client_status(self):
+        self.assertEqual(self.policy.result_http_status({
+            "ok": False, "error": {"code": "MISSING_PARAMS", "message": "project_id is required"},
+        }), 400)
+        self.assertEqual(self.policy.result_http_status({
+            "ok": False, "code": 404, "error": {"code": "BATCH_NOT_FOUND", "message": "No batch"},
+        }), 404)
+
     def test_valid_int_or_string_status_is_preserved(self):
         self.assertEqual(self.policy.result_http_status({"code": 201}), 201)
         self.assertEqual(self.policy.result_http_status({"code": "404"}), 404)

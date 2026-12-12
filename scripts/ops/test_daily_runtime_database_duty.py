@@ -986,6 +986,21 @@ class RemoteProgramTests(unittest.TestCase):
     def test_the_rendered_program_is_valid_python(self):
         compile(self.rendered(), "<remote>", "exec")
 
+    def test_current_release_version_overrides_old_practice_credentials(self):
+        import ast
+
+        tree = ast.parse(self.rendered())
+        node = next(node for node in tree.body
+                    if isinstance(node, ast.FunctionDef) and node.name == "duty_product_version")
+        namespace = {"PAYLOAD": self.payload()}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), "<version>", "exec"), namespace)
+        selected = namespace["duty_product_version"]
+        credentials = {"SC_PRODUCT_VERSION": "1.2.3-rc.20"}
+        release = {"product_version": "1.2.3-rc.105", "deployment_sha": self.payload()["source_revision"]}
+        self.assertEqual(selected(credentials, release), "1.2.3-rc.105")
+        self.assertEqual(selected(credentials, {**release, "deployment_sha": "e" * 40}), "1.2.3-rc.20")
+        self.assertEqual(selected(credentials, {**release, "error": "wrong build database"}), "1.2.3-rc.20")
+
     def test_no_embedding_marker_survives_rendering(self):
         rendered = self.rendered()
         for marker in ("__MARKER__", "__PSQL_READBACK__", "__PAYLOAD_JSON__",
