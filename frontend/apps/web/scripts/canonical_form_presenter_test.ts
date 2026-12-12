@@ -17,7 +17,10 @@ import {
   formStructureFieldSemanticOrder,
   presentContractV2Form,
 } from '../src/app/presentation/contractFormPresenter';
-import { composeCanonicalFormFloorplan } from '../src/app/presentation/canonicalFormFloorplan';
+import {
+  composeCanonicalFormFloorplan,
+  suppressRepeatedTitles,
+} from '../src/app/presentation/canonicalFormFloorplan';
 import { buildContractFormActions } from '../src/pages/contractForm/contractActionPresentation';
 import { applyCanonicalFormValidation } from '../src/pages/contractForm/canonicalFormRenderState';
 import {
@@ -2722,6 +2725,27 @@ assert.deepEqual(
   collectFields(composeCanonicalFormFloorplan(repeatedSummaryModel).summaryNodes).map((field) => field.fieldCode),
   ['name'],
   'product summary must project one fact per canonical field even when the native layout repeats an occurrence',
+);
+const repeatedTitleBase = {
+  nodeId: 'section.shared', title: 'Shared semantic heading',
+  semanticRole: 'summary', semanticSlot: 'shared-slot', semanticGroup: 'shared-group',
+  children: [],
+} as never;
+assert.deepEqual(
+  suppressRepeatedTitles([
+    repeatedTitleBase,
+    { ...repeatedTitleBase, nodeId: 'section.shared.repeated' },
+  ], new Set()).map((node) => node.title),
+  ['Shared semantic heading', ''],
+  'the same declared semantic occurrence may suppress its repeated title',
+);
+assert.deepEqual(
+  suppressRepeatedTitles([
+    repeatedTitleBase,
+    { ...repeatedTitleBase, nodeId: 'section.other', semanticGroup: 'different-group' },
+  ], new Set()).map((node) => node.title),
+  ['Shared semantic heading', 'Shared semantic heading'],
+  'same title text must not collapse distinct declared semantic groups',
 );
 
 const semanticContextSnapshot = structuredClone(semanticReadonlySnapshot);

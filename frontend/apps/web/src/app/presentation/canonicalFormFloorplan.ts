@@ -333,11 +333,20 @@ function relationRoleNodes(nodes: CanonicalFormNode[]): CanonicalFormNode[] {
   return nodes.map(projectRelationNode).filter(nodeHasContent);
 }
 
-function suppressRepeatedTitles(nodes: CanonicalFormNode[], seen: Set<string>): CanonicalFormNode[] {
+function titleOccurrenceIdentity(node: CanonicalFormNode): string {
+  const role = node.semanticRole.trim();
+  const slot = node.semanticSlot.trim();
+  const group = node.semanticGroup.trim();
+  if (role || slot || group) return `semantic:${role}|${slot}|${group}`;
+  return `node:${node.nodeId}`;
+}
+
+export function suppressRepeatedTitles(nodes: CanonicalFormNode[], seen: Set<string>): CanonicalFormNode[] {
   function project(node: CanonicalFormNode): CanonicalFormNode {
-    const titleIdentity = node.title.trim().toLocaleLowerCase();
-    const repeated = Boolean(titleIdentity && seen.has(titleIdentity));
-    if (titleIdentity && !repeated) seen.add(titleIdentity);
+    const title = node.title.trim();
+    const occurrenceIdentity = titleOccurrenceIdentity(node);
+    const repeated = Boolean(title && seen.has(occurrenceIdentity));
+    if (title && !repeated) seen.add(occurrenceIdentity);
     return {
       ...node,
       ...(repeated ? { title: '' } : {}),
@@ -594,7 +603,10 @@ export function composeCanonicalFormFloorplan(
   );
   const titledRelationNodes = suppressRepeatedTitles(relationNodes, titleRegistry);
   const postRelationInputTitle = authoritativeSectionTitle(postRelationInputNodes);
-  if (postRelationInputTitle) titleRegistry.add(postRelationInputTitle.trim().toLocaleLowerCase());
+  if (postRelationInputTitle) {
+    const authoritativeNode = postRelationInputNodes.find((node) => node.title.trim() === postRelationInputTitle);
+    if (authoritativeNode) titleRegistry.add(titleOccurrenceIdentity(authoritativeNode));
+  }
   const titledPostRelationInputNodes = suppressRepeatedTitles(postRelationInputNodes, titleRegistry);
   const titledSubordinateNodes = suppressRepeatedTitles(
     semanticProductMode

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-TITLE-OCCURRENCE-04-20261212",
+    "title": "Use semantic occurrence identity for floorplan title suppression",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Canonical form floorplan presentation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Stop using title text alone to suppress Floorplan container titles; use declared semantic occurrence identity so distinct business groups remain distinct.",
+    "why_here": "Occurrence identity is already projected from the contract and the title text is presentation, not identity.",
+    "why_not_elsewhere": [
+      "No contract schema or backend change is required.",
+      "No record identity field will be hidden by string equality.",
+      "No ORM or runtime environment is involved."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts"
+      ],
+      "product_behavior": "Same-named containers with different declared groups remain visible; only repeated semantic occurrences can collapse their repeated title."
+    },
+    "exclusions": [
+      "Title identity protocol implementation",
+      "Contract V2 or backend changes",
+      "Field visibility, permissions or write behavior",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-TITLE-OCCURRENCE-04-20261212/run.json"
+  }
+}
