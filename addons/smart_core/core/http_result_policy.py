@@ -4,6 +4,7 @@ from typing import Any, Dict
 
 SYMBOLIC_ERROR_STATUS = {
     "BAD_REQUEST": 400,
+    "MISSING_PARAMS": 400,
     "AUTH_REQUIRED": 401,
     "PERMISSION_DENIED": 403,
     "FEATURE_DISABLED": 403,

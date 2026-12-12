@@ -42,6 +42,7 @@ class CostTrackingEnterHandler(ProjectContextResolverMixin, BaseIntentHandler):
             ).source_authority_contract()
             return {
                 "ok": False,
+                "code": 404,
                 "error": {
                     "code": "PROJECT_NOT_FOUND",
                     "message": "项目不存在或当前账号不可访问",
@@ -60,6 +61,7 @@ class CostTrackingEnterHandler(ProjectContextResolverMixin, BaseIntentHandler):
         if not resolution.available:
             return {
                 "ok": False,
+                "code": 404,
                 "error": {
                     "code": "PROJECT_NOT_FOUND",
                     "message": "项目不存在或当前账号不可访问",

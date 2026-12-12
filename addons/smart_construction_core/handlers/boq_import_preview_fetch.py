@@ -53,6 +53,7 @@ class BoqImportPreviewFetchHandler(BaseIntentHandler):
     def _error(self, code, message, suggested_action, ts0):
         return {
             "ok": False,
+            "code": 404 if code in {"BATCH_NOT_FOUND"} else 400,
             "error": {
                 "code": code,
                 "message": message,

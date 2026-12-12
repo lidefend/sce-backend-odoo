@@ -2930,6 +2930,8 @@ class BusinessConfigAnalysisBootstrapHandler(BusinessConfigListSearchBootstrapHa
                 continue
             field_meta = meta if isinstance(meta, dict) else {}
             field_type = str(field_meta.get("type") or getattr((getattr(self.env[model], "_fields", {}) or {}).get(name), "type", "") or "").strip()
+            if not _is_lowcode_business_field_candidate(field_name, field_type, field_meta.get("string") or ""):
+                continue
             if field_type in measure_types and field_name not in measures:
                 measures.append(field_name)
             if field_type in dimension_types and field_name not in dimensions:
@@ -2978,12 +2980,13 @@ class BusinessConfigAnalysisBootstrapHandler(BusinessConfigListSearchBootstrapHa
         except Exception as exc:
             return self._err(400, "无法从当前分析视图生成分析契约：%s" % type(exc).__name__, REASON_USER_ERROR)
 
-        model_fields = set(getattr(self.env[model], "_fields", {}) or {})
-        if model_fields:
-            pivot_measures = [name for name in pivot_measures if name in model_fields]
-            pivot_dimensions = [name for name in pivot_dimensions if name in model_fields]
-            graph_measures = [name for name in graph_measures if name in model_fields]
-            graph_dimensions = [name for name in graph_dimensions if name in model_fields]
+        business_fields = self._business_field_name_set(model)
+        valid_fields = business_fields or set(getattr(self.env[model], "_fields", {}) or {})
+        if valid_fields:
+            pivot_measures = [name for name in pivot_measures if name in valid_fields]
+            pivot_dimensions = [name for name in pivot_dimensions if name in valid_fields]
+            graph_measures = [name for name in graph_measures if name in valid_fields]
+            graph_dimensions = [name for name in graph_dimensions if name in valid_fields]
         if not pivot_measures and not pivot_dimensions and not graph_measures and not graph_dimensions:
             return self._err(400, "当前分析视图没有可固化的指标或维度配置", REASON_USER_ERROR)
 

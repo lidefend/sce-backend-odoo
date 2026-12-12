@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v265"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v266"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1667,7 +1667,20 @@ class UiContractV2Handler(BaseIntentHandler):
         # modifier hydration so every delivered occurrence has one status.
         self._ensure_native_layout_widget_status_visible(contract_v2)
         finalize_hook_at = time.monotonic()
-        contract_v2 = project_runtime_business_actions(contract_v2)
+        work_item_origin = params.get("work_item_origin")
+        if work_item_origin is not None:
+            from ..core.work_item_action_authority import validate_work_item_action_origin
+
+            try:
+                validate_work_item_action_origin(
+                    work_item_origin, model=model, record_id=runtime_record_id, method_name=None,
+                    authorize=lambda origin, **target: call_extension_hook_first(
+                        self.env, "smart_core_authorize_work_item_origin", self.env, origin, **target,
+                    ),
+                )
+            except ValueError as exc:
+                return self._err(403, str(exc))
+        contract_v2 = project_runtime_business_actions(contract_v2, work_item=work_item_origin is not None)
         # The workflow authority declares a purpose per available action.  Bind
         # it to the native occurrence that declares the same method, so the Web
         # consumes a declared purpose instead of inferring one from a method

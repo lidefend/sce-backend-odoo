@@ -239,3 +239,9 @@ S2 保持开放。首个样本原生源结构未命中，Scene 往返为 2276 ms
 已复核第十二轮登记的结算合规字段可见性问题。分别从 `e56e65536` 和对方候选 `057011150` 导出提交中的 XML、ACL 及断言后运行同一组五项静态检查。主线仍有一个组闭包断言失败，对方候选五项全过。状态登记为候选修复已核验，主线待集成。回执为 `.runtime/project-intake-capability-settlement-recheck.log`。
 
 `bb77dcef1` 的 `ci.local.iteration` 通过，产品套餐和核心模块独立安装各按唯一 selector 通过一项产品事实对账，均回报 `database_installation` 和 `installed_facts_to_generated_contract`。核心模块结果保留未发布关系入口的拒绝，产品套餐结果验证已发布入口可创建。回执见 `.runtime/test-baseline/1797062597941014466/receipt.json` 和 `.runtime/test-baseline/1797062679025934686/receipt.json`。
+
+## 第十八轮主线集成准备
+
+基线同步到 `84995b94e`（#1239）。保留主线工作项来源校验及执行语义，同时保留性能分支的关系字段去重、Scene 源投影和 Web 能力目标复用。组装缓存升到 `v266`，按合入后的完整依赖重新生成摘要和派生报告。
+
+结算合规字段守卫在 `84995b94e` 仍复现项目经理组闭包不匹配。第十七轮核验通过的 `057011150` 修复属于独立候选。该问题保持主线集成待处理，证据为 `.runtime/project-intake-integration-settlement.log`。立项 S2 的正式 Practice 配对验收保持开放。
