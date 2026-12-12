@@ -1,5 +1,6 @@
 import type { ChatterTimelineEntry } from '../../api/chatter';
 import type { CanonicalAuditEvent } from '../../app/presentation/canonicalFormRenderModel';
+import { normalizeLocale } from '../../utils/localizedDisplay';
 
 export function normalizeProfessionalAuditEvent(entry: ChatterTimelineEntry): CanonicalAuditEvent | null {
   if (entry.type !== 'audit' || !entry.audit) return null;
@@ -25,10 +26,11 @@ export function resolveProfessionalAuditEvents(entries: readonly ChatterTimeline
   });
 }
 
-export function formatProfessionalAuditTime(value: string): string {
+export function formatProfessionalAuditTime(value: string, locale = 'zh-CN'): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return new Intl.DateTimeFormat('zh-CN', {
+  const resolvedLocale = (normalizeLocale(locale) || 'zh_CN').replace('_', '-');
+  return new Intl.DateTimeFormat(resolvedLocale, {
     year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hour12: false,
   }).format(parsed);

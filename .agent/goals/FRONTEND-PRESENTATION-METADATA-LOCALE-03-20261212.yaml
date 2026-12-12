@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-METADATA-LOCALE-03-20261212",
+    "title": "Unify locale for shared message, collaboration and audit metadata",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Shared frontend metadata presentation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Make shared message, collaboration and audit timestamps consume runtime locale without changing temporal data, ordering or business identity.",
+    "why_here": "Locale is a frontend presentation concern and these surfaces currently duplicate a hard-coded Chinese locale.",
+    "why_not_elsewhere": [
+      "No contract or backend timestamp authority changes.",
+      "No ORM, permission or runtime environment is involved.",
+      "Existing shared localized display utilities own runtime locale resolution."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/components/GlobalMessagePanel.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalAuditModel.ts",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalAuditEvent.vue",
+        "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+        "frontend/apps/web/scripts/professional_audit_model_test.ts"
+      ],
+      "product_behavior": "Metadata timestamps follow runtime locale while preserving their source values and display role."
+    },
+    "exclusions": [
+      "Timezone authority changes",
+      "Contract V2 or backend changes",
+      "Message ordering, collaboration permission or audit visibility changes",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-METADATA-LOCALE-03-20261212/run.json"
+  }
+}

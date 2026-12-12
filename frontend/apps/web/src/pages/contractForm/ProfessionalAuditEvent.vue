@@ -10,7 +10,7 @@
     </header>
     <p class="professional-audit-event__meta">
       <span data-audit-actor>{{ event.actor }}</span>
-      <time :datetime="event.occurredAt" data-audit-time>{{ formatProfessionalAuditTime(event.occurredAt) }}</time>
+      <time :datetime="event.occurredAt" data-audit-time>{{ formatProfessionalAuditTime(event.occurredAt, runtimeLocale() || 'zh-CN') }}</time>
     </p>
     <p v-if="event.detail" class="professional-audit-event__detail" data-audit-detail>{{ event.detail }}</p>
   </article>
@@ -18,6 +18,7 @@
 
 <script setup lang="ts">
 import type { CanonicalAuditEvent } from '../../app/presentation/canonicalFormRenderModel';
+import { runtimeLocale } from '../../utils/localizedDisplay';
 import { formatProfessionalAuditTime } from './professionalAuditModel';
 
 defineProps<{ event: CanonicalAuditEvent }>();

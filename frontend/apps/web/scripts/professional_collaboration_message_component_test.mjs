@@ -50,12 +50,13 @@ import { ${browserMode ? 'createApp' : 'createSSRApp'}, h } from 'vue';
 ${browserMode ? '' : "import { renderToString } from 'vue/server-renderer';"}
 import Timeline from ${JSON.stringify(`${root}/frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue`)};
 import { formatCollaborationTimelineMeta } from ${JSON.stringify(`${root}/frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts`)};
+import { runtimeLocale } from ${JSON.stringify(`${root}/frontend/apps/web/src/utils/localizedDisplay.ts`)};
 const props = ${JSON.stringify(props)};
 ${browserMode ? `window.replyKeys = []; window.openedAttachmentIds = [];
 props.onReply = entry => window.replyKeys.push(entry.key);
 props.onOpenAttachment = attachment => window.openedAttachmentIds.push(attachment.id);
-window.expectedTime = formatCollaborationTimelineMeta(props.entries[0].at);
-createApp({render:()=>h(Timeline,props)}).mount('#app');` : `export const expectedTime = formatCollaborationTimelineMeta(props.entries[0].at);
+window.expectedTime = formatCollaborationTimelineMeta(props.entries[0].at, runtimeLocale() || 'zh-CN');
+createApp({render:()=>h(Timeline,props)}).mount('#app');` : `export const expectedTime = formatCollaborationTimelineMeta(props.entries[0].at, runtimeLocale() || 'zh-CN');
 export const render = () => renderToString(createSSRApp({render:()=>h(Timeline,props)}));`}
 `;
 const output = await build({ stdin: { contents: harness, resolveDir: `${root}/frontend/apps/web`, loader: 'js' },
