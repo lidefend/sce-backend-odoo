@@ -881,7 +881,10 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertNotIn("<pre", panel_source)
         self.assertNotIn("JSON.stringify", panel_source)
         router_source = (web / "router" / "index.ts").read_text(encoding="utf-8")
-        self.assertIn("if (to.name === 'page') return true;", router_source)
+        self.assertRegex(
+            router_source,
+            r"(?m)^\s*if \(to\.name === 'page'\) \{[^{}]*\breturn true;\s*\}",
+        )
         self.assertNotIn("name: 'action'", router_source)
         self.assertNotIn("if (!registeredScene) return true;", router_source)
 
