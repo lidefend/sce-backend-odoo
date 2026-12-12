@@ -332,6 +332,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_payment_funding_advisory_projection()
         self._assert_form_onchange_authorization()
         self._assert_account_chart_acceptance_identity()
+        self._assert_practice_configuration_contracts()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
@@ -347,12 +348,137 @@ class TestScenarioDirectInitialization(TransactionCase):
             'authorized_related_field_projections': 'matched',
             'payment_funding_advisory_projection': 'matched',
             'form_onchange_authorization': 'matched',
+            'practice_configuration_contracts': 'matched',
             'account_chart_acceptance_identity': 'matched',
             'relation_search_controls': 'matched',
             'relation_delivery_boundaries': 'matched',
             'mobile_row_entry_delivery': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
+
+    def _ensure_published_scenario_fixture(self):
+        from hashlib import sha256
+        from json import dumps
+
+        from odoo.addons.smart_core.delivery.product_scene_composition import compose_product_policy
+
+        snapshots = self.env["sc.edition.release.snapshot"].sudo()
+        if snapshots.search_count([
+            ("product_key", "=", "construction.standard"), ("state", "=", "released"), ("is_active", "=", True),
+        ]):
+            return
+        product = self.env["sc.product.policy"].sudo().search([("product_key", "=", "construction.standard")], limit=1)
+        policy = compose_product_policy(self.env, product.to_runtime_dict())
+        serialized = dumps(policy, ensure_ascii=False, sort_keys=True, default=str, separators=(",", ":"))
+        self.env["ir.config_parameter"].sudo().set_param("smart_core.platform_release_db", self.env.cr.dbname)
+        snapshots.create({
+            "product_key": product.product_key, "base_product_key": "construction",
+            "edition_key": "standard", "version": "scenario-fact-closure-test",
+            "state": "released", "is_active": True, "source_policy_id": product.id,
+            "snapshot_json": {"policy_snapshot_schema": "maintained_product_policy.v1",
+                              "policy": policy, "policy_sha256": sha256(serialized.encode()).hexdigest()},
+        })
+
+    def _assert_practice_configuration_contracts(self):
+        from odoo.addons.smart_core.delivery.native_config_menu_projection import _action_payload
+        from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
+        from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+
+        from ..handlers.product_system_parameter_catalog import ProductSystemParameterCatalogHandler
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
+
+        def contract(action, view_type, **params):
+            result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({
+                "params": {
+                    "source_type": "scene_contract",
+                    "scene_key": native_relation_scene_key(self.env, action.id, 0),
+                    "view_type": view_type,
+                    "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                    "delivery_profile": "full",
+                    **params,
+                },
+            })
+            self.assertTrue(result.ok, result.error)
+            return result.data
+
+        approval_action = self.env.ref("smart_construction_core.action_sc_approval_policy")
+        approval = contract(approval_action, "form", record_id="new", render_profile="edit")
+        view_id = approval["dataContract"]["dataMeta"]["sourceContext"]["formViewId"]
+        native_events = self.env[approval_action.res_model]._onchange_methods
+        expected_fields = {"approval_required", "mode"}
+        self.assertTrue(all(native_events.get(field) for field in expected_fields))
+        onchange_fields = {
+            row["sourceWidgetId"] for row in approval["actionContract"]["actionRuleList"]
+            if row.get("intent") == "api.onchange"
+        }
+        self.assertTrue({f"field.{field}" for field in expected_fields} <= onchange_fields, onchange_fields)
+        changed = ApiOnchangeHandler(self.env).run(payload={"params": {
+            "model": approval_action.res_model, "view_id": view_id, "include_v2_patch": True,
+            "changed_fields": ["approval_required"], "values": {"approval_required": False},
+            "context": {"active_action_id": approval_action.id},
+        }})
+        self.assertTrue(changed.get("ok"), changed)
+        self.assertEqual(changed["data"]["applied_fields"], ["approval_required"])
+        self.assertEqual(changed["data"]["patch"]["mode"], "none")
+
+        scenario_action = self.env.ref(
+            "smart_construction_scene.action_sc_enterprise_scenario_activation", raise_if_not_found=False,
+        )
+        if scenario_action:
+            scenario = contract(scenario_action, "tree")
+            [center_group] = [
+                row for row in scenario["searchContract"]["group_by"]
+                if row.get("field") == "sc_enablement_center"
+            ]
+            self.assertTrue(center_group["default"], center_group)
+            self.assertEqual(center_group["label"], "业务中心")
+            rules = {
+                row["button"]["name"]: row for row in scenario["actionContract"]["actionRuleList"]
+                if row.get("sourceChannel") == "native_tree_row_action"
+            }
+            self.assertEqual(set(rules), {
+                node.get("name") for node in scenario_action.view_id._get_combined_arch().iter("button")
+            })
+            statuses = {row.get("backendIdentity"): row for row in scenario["statusContract"]["buttonStatus"]}
+            for rule in rules.values():
+                self.assertEqual(rule["executionScope"], "record")
+                self.assertTrue(rule["allowed"], rule)
+                self.assertTrue(rule["entitlementEvaluated"], rule)
+                self.assertTrue(statuses[rule["backendIdentity"]]["visible"], rule)
+                self.assertFalse(statuses[rule["backendIdentity"]]["disabled"], rule)
+
+            self._ensure_published_scenario_fixture()
+            candidates = self.env[scenario_action.res_model].search([("active", "=", True)])
+            row = candidates.filtered(lambda record: record.sc_product_released and not record.sc_company_enabled)[:1]
+            self.assertTrue(row, "the installed release has no scenario available to enable")
+            self.assertFalse(row.sc_company_enabled)
+
+            for method, enabled in (("action_enable_for_company", True), ("action_disable_for_company", False)):
+                rule = rules[method]
+                result = ExecuteButtonHandler(self.env).run(payload={
+                    "meta": {"action_id": scenario_action.id,
+                             "scene_key": native_relation_scene_key(self.env, scenario_action.id, 0)},
+                    "params": {"model": row._name, "res_id": row.id, "button": {
+                        "name": method, "type": "object", "execution_scope": "record",
+                        "action_id": rule["actionId"], "source_channel": rule["sourceChannel"],
+                        "source_widget_id": rule["sourceWidgetId"], "backend_identity": rule["backendIdentity"],
+                    }},
+                })
+                self.assertTrue(result.get("ok"), result)
+                self.assertEqual(row.sc_company_enabled, enabled)
+
+
+        parameter_menu = self.env.ref("smart_construction_core.menu_sc_product_system_parameter_v1")
+        target = _action_payload(self.env, parameter_menu)
+        self.assertEqual((target["type"], target["surface"], target["route"], target["delivery_scope"]), (
+            "admin_surface", "system_parameters", "/admin/system-parameters", "configuration",
+        ))
+        catalog = ProductSystemParameterCatalogHandler(self.env).handle()
+        self.assertTrue(catalog["ok"], catalog)
+        [mode] = [row for row in catalog["data"]["parameters"] if row["key"] == "approval_mode"]
+        self.assertTrue(mode["available"], mode)
 
     def _assert_installed_wbs_command_facts(self):
         from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key
@@ -1053,6 +1179,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertAlmostEqual(tax.amount, 17.4321, places=4)
 
     def _assert_installed_relation_origin_contract(self):
+        if self.env.ref("smart_construction_scene.action_sc_enterprise_scenario_activation", raise_if_not_found=False):
+            self._ensure_published_scenario_fixture()
         menu = self.env.ref('smart_construction_core.menu_sc_project_project')
         action = menu.action
         role = self.env.ref('smart_construction_core.group_sc_role_operation_user')

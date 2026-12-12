@@ -119,7 +119,7 @@ def _target_scope_for_intent(intent: str, fallback: str = "page") -> str:
 def build_action_contract_v2(source_contract: dict[str, Any]) -> dict[str, Any]:
     source = _dict(source_contract)
     action_contract = {"actionRuleList": [], "dependencyGraph": {}}
-    _append_onchange_rules(action_contract, source)
+    append_onchange_rules(action_contract, source)
     _append_action_schema_rules(action_contract, source)
     _append_policy_action_rules(action_contract, source)
     _append_standard_form_rules(action_contract, source)
@@ -179,6 +179,7 @@ def _append_rule(
     dispatch_mode: str = "server",
     target_scope: str = "page",
     refresh_mode: str = "partial",
+    intent: str = "",
 ) -> None:
     normalized_action_id = _action_id(action_id)
     rule = {
@@ -190,6 +191,8 @@ def _append_rule(
         "targetScope": normalize_target_scope(target_scope),
         "refreshMode": _normalize_refresh(refresh_mode),
     }
+    if intent:
+        rule["intent"] = intent
     action_contract["actionRuleList"].append(rule)
     graph = action_contract.setdefault("dependencyGraph", {})
     graph.setdefault(rule["sourceWidgetId"], [])
@@ -197,7 +200,7 @@ def _append_rule(
         graph[rule["sourceWidgetId"]].append(normalized_action_id)
 
 
-def _append_onchange_rules(action_contract: dict[str, Any], source: dict[str, Any]) -> None:
+def append_onchange_rules(action_contract: dict[str, Any], source: dict[str, Any]) -> None:
     onchange = source.get("onchange")
     if isinstance(onchange, dict):
         rows = [{"field": key, **_dict(value)} for key, value in onchange.items()]
@@ -229,6 +232,7 @@ def _append_onchange_rules(action_contract: dict[str, Any], source: dict[str, An
             dispatch_mode=dispatch,
             target_scope="widget",
             refresh_mode="partial",
+            intent="api.onchange",
         )
 
 

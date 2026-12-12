@@ -1484,7 +1484,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1306
+        1318
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1511,7 +1511,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2994
+        3027
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

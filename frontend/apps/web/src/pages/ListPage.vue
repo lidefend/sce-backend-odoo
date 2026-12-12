@@ -250,7 +250,11 @@
           :open-label="uiLabel('open_record_detail', '查看详情')"
           @selection-change="onRowCheckboxChange(row, $event)"
           @open="handleRow(row)"
-        />
+        >
+          <template v-if="$slots['row-actions']" #row-actions>
+            <slot name="row-actions" :row="row" />
+          </template>
+        </CollectionMobileRecordRow>
       </section>
       <CollectionAggregateFooter
         v-if="!showGroupedRows"
@@ -1019,25 +1023,6 @@ function onGroupJumpInputChange(groupKey: string, value: string) {
   groupJumpPageInput.value = { ...groupJumpPageInput.value, [groupKey]: value };
 }
 
-watch(
-  sortedGroupedRows,
-  (rows) => {
-    const next: Record<string, string> = {};
-    rows.forEach((group) => {
-      const key = String(group.key || '').trim();
-      if (!key) return;
-      const existing = groupJumpPageInput.value[key];
-      if (existing && existing.trim()) {
-        next[key] = existing;
-      } else {
-        next[key] = String(groupCurrentPage(group));
-      }
-    });
-    groupJumpPageInput.value = next;
-  },
-  { immediate: true },
-);
-
 const groupSampleLimitOptions = computed(() => {
   const values = Array.isArray(props.listProfile?.grouping?.sample_limits)
     ? props.listProfile?.grouping?.sample_limits || []
@@ -1060,6 +1045,25 @@ const effectiveGroupSampleLimit = computed(() => {
   const candidate = Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : groupDefaultSampleLimit.value;
   return groupSampleLimitOptions.value.includes(candidate) ? candidate : groupDefaultSampleLimit.value;
 });
+
+watch(
+  sortedGroupedRows,
+  (rows) => {
+    const next: Record<string, string> = {};
+    rows.forEach((group) => {
+      const key = String(group.key || '').trim();
+      if (!key) return;
+      const existing = groupJumpPageInput.value[key];
+      if (existing && existing.trim()) {
+        next[key] = existing;
+      } else {
+        next[key] = String(groupCurrentPage(group));
+      }
+    });
+    groupJumpPageInput.value = next;
+  },
+  { immediate: true },
+);
 
 function collapseAllGroups() {
   if (!props.onGroupCollapsedChange) return;
@@ -1628,6 +1632,14 @@ function collectionTableColumns(groupKey = '') {
     align: columnLayoutRole(field) === 'money' || isNumericColumn(field) ? 'right' : undefined,
     cell: (_h: unknown, { row }: { row: Record<string, unknown> }) => collectionCell(row, field),
   }));
+  if (slots['row-actions']) {
+    columns.push({
+      colKey: '__rowActions',
+      title: uiLabel('row_actions', '操作'),
+      cell: (_h: unknown, { row }: { row: Record<string, unknown> }) =>
+        row.__aggregate === true ? null : slots['row-actions']?.({ row }),
+    });
+  }
   return columns;
 }
 function handleTableRowClick(context: unknown) {

@@ -29,10 +29,12 @@ import ProductFormLoadingSkeleton from '../components/product-record/ProductForm
 import ScButton from '../components/design-system/ScButton.vue';
 import ScErrorState from '../components/design-system/ScErrorState.vue';
 import { loadSceneContractV2 } from '../app/contracts/v2/client';
+import { findActionNodeBySceneKey } from '../app/sceneActionTarget';
 import {
   providePageContractBootstrap,
   normalizeScenePageViewType,
   resolveScenePageView,
+  resolvePageContractRenderKind,
   resolveScenePageKey,
   sceneContractActionIdentity,
   type PageContractBootstrap,
@@ -40,6 +42,7 @@ import {
 
 const loadCollectionRenderer = () => import('../views/ActionView.vue').then(module => module.default);
 const loadFormRenderer = () => import('./ContractFormPage.vue').then(module => module.default);
+const rendererLoaders = { collection: loadCollectionRenderer, form: loadFormRenderer };
 const ActionView = defineAsyncComponent(loadCollectionRenderer);
 const ContractFormPage = defineAsyncComponent(loadFormRenderer);
 
@@ -132,6 +135,12 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
   }
   loading.value = true;
 
+  // Navigation metadata can warm the component chunk. The admitted Page
+  // Contract still selects the renderer, including after a stale navigation.
+  const entry = identity.viewType ? null : findActionNodeBySceneKey(session.menuTree, identity.sceneKey);
+  const renderHint = resolvePageContractRenderKind(identity.viewType || entry?.meta?.view_modes?.[0]);
+  if (renderHint) void rendererLoaders[renderHint]().catch(() => {});
+
   const promise = loadSceneContractV2(identity.sceneKey, {
     recordId: identity.recordId,
     viewType: identity.viewType || undefined,
@@ -143,7 +152,7 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
     if (!requestOwnsPage()) return null;
     const { viewType, renderKind } = resolveScenePageView(result.snapshot, identity.viewType);
     const actionIdentity = sceneContractActionIdentity(result.snapshot);
-    await (renderKind === 'collection' ? loadCollectionRenderer() : loadFormRenderer());
+    await rendererLoaders[renderKind]();
     if (!requestOwnsPage()) return null;
     const resolved: PageContractBootstrap = {
       activityKey: ownActivityKey,

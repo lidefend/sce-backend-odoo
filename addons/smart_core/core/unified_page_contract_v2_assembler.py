@@ -42,7 +42,7 @@ from .contract_runtime.semantic_resolver import FALLBACK_SEMANTIC as _DISPLAY_SE
 from .source_authority import build_source_authority_contract
 from .unified_page_contract_v2_permissions import permission_auth_level, resolve_permission_rights
 from .unified_page_contract_v2_runtime_actions import normalize_runtime_business_actions
-from .unified_page_contract_v2_action import normalize_target_scope, normalize_trigger_type
+from .unified_page_contract_v2_action import append_onchange_rules, normalize_target_scope, normalize_trigger_type
 from .unified_page_contract_v2_form_structure import normalize_form_structure_contract_roles
 try:
     from ..utils.collection_action_capability import build_collection_capabilities
@@ -2792,6 +2792,8 @@ def _assemble_ui_contract(
         render_profile=render_profile,
         layout_type=layout_type,
     )
+    if view_type == "form":
+        append_onchange_rules(contract["actionContract"], source)
     _append_collection_create_entry_action(
         contract,
         source,
@@ -2924,6 +2926,7 @@ def _assemble_native_form_projection(
         "search": _dict(owned_marker.get("search")),
         "permissions": _dict(owned_marker.get("permissions")),
         "fields": _dict(owned_marker.get("fieldDescriptors")),
+        "onchange_fields": _list(actions.get("onchangeFields")),
         "buttons": _list(actions.get("buttons")),
         "business_actions": _list(actions.get("businessActions")),
         "toolbar": _dict(actions.get("toolbar")),
@@ -6743,7 +6746,7 @@ def _enforce_action_authorization_visibility(contract: dict[str, Any]) -> None:
                 status["reasonMessage"] = rule["reasonMessage"]
 
 
-def hydrate_final_action_modifier_status(contract: dict[str, Any]) -> None:
+def hydrate_final_action_modifier_status(contract: dict[str, Any], *, record_id: Any = None) -> None:
     """Seal action visibility after late modifier dependencies are hydrated."""
     action_contract = _dict(contract.get("actionContract"))
     status_contract = _dict(contract.get("statusContract"))
@@ -6802,6 +6805,16 @@ def hydrate_final_action_modifier_status(contract: dict[str, Any]) -> None:
             if _text(runtime_business.get("reasonCode")):
                 row["reasonCode"] = runtime_business.get("reasonCode")
         invisible = _action_invisible_constraint(row)
+        if row.get("sourceChannel") == "native_tree_row_action":
+            # Collection status describes permission. Row predicates use each
+            # list record and are sealed here when reauthorizing execution.
+            if not _positive_int(record_id, 0):
+                continue
+            visibility = _dict(row.get("visible"))
+            if visibility.get("domain") or (
+                visibility.get("states") and record.get("state") not in visibility["states"]
+            ):
+                invisible = True
         if invisible is None:
             continue
         action_key = _text(row.get("actionKey"))

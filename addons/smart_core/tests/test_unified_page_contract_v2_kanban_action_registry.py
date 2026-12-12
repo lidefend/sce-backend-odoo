@@ -210,6 +210,32 @@ class UnifiedPageContractV2KanbanActionRegistryTests(unittest.TestCase):
         self.assertIn("tree_toolbar_action", keys)
         self.assertNotIn("kanban_toolbar_action", keys)
 
+    def test_tree_row_status_keeps_collection_permission_and_rechecks_record_visibility(self):
+        rule = {
+            "actionId": "action.activate",
+            "actionKey": "activate",
+            "sourceChannel": "native_tree_row_action",
+            "allowed": True,
+            "enabled": True,
+            "disabled": False,
+            "visible": {"attrs": {"invisible": {"kind": "field_truthy", "field": "active"}}},
+        }
+        for record_id, main, visible in (
+            (0, {}, True),
+            (22, {"id": 22, "active": False}, True),
+            (22, {"id": 22, "active": True}, False),
+            (22, {"id": 22}, False),
+        ):
+            with self.subTest(record_id=record_id, main=main):
+                status = {"btnId": "btn.activate", "visible": True, "disabled": False}
+                contract = {
+                    "actionContract": {"actionRuleList": [copy.deepcopy(rule)]},
+                    "statusContract": {"buttonStatus": [status]},
+                    "dataContract": {"mainData": main},
+                }
+                self.assembler.hydrate_final_action_modifier_status(contract, record_id=record_id)
+                self.assertEqual(status["visible"], visible)
+
     def test_requested_view_type_must_match_the_delivered_contract(self):
         contract = {
             "pageInfo": {"viewType": "list", "model": "project.project"},

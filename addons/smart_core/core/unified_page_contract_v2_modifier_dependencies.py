@@ -413,7 +413,7 @@ def hydrate_final_modifier_dependencies(
     after final normalized visibility is known. Both use the same bulk read.
     """
 
-    if view_type != "form" or not model or not isinstance(contract_v2, dict):
+    if view_type not in {"form", "tree", "list"} or not model or not isinstance(contract_v2, dict):
         return
     # The request layer uses "new" for an unsaved form. Keep arbitrary invalid
     # identities rejected; create authority is checked again before hydration.
@@ -429,9 +429,18 @@ def hydrate_final_modifier_dependencies(
     fields_map = getattr(Model, "_fields", {})
     if not isinstance(fields_map, dict):
         return
+    modifier_source = contract_v2
+    if view_type != "form":
+        modifier_source = [
+            row for row in (contract_v2.get("actionContract") or {}).get("actionRuleList") or []
+            if row.get("sourceChannel") == "native_tree_row_action"
+        ]
+        if not modifier_source:
+            return
+    dependencies = collect_modifier_dependency_fields(modifier_source, known_fields=fields_map)
     data = contract_v2.get("dataContract")
     if isinstance(data, dict) and isinstance(data.get("mainData"), dict):
-        names = set(data["mainData"]) | set(collect_modifier_dependency_fields(contract_v2, known_fields=fields_map))
+        names = set(data["mainData"]) | set(dependencies)
         meta = data.setdefault("dataMeta", {})
         if isinstance(meta, dict):
             meta.pop("nativeModifierRelationSnapshots", None)
@@ -440,7 +449,8 @@ def hydrate_final_modifier_dependencies(
                 if name in fields_map and isinstance(getattr(fields_map[name], "type", None), str)
             }
     if record_id_int <= 0:
-        _hydrate_create_modifier_dependencies(Model, contract_v2, logger)
+        if view_type == "form":
+            _hydrate_create_modifier_dependencies(Model, contract_v2, logger)
         return
     data_contract = contract_v2.get("dataContract")
     if not isinstance(data_contract, dict):
@@ -448,9 +458,8 @@ def hydrate_final_modifier_dependencies(
     main_data = data_contract.get("mainData")
     if not isinstance(main_data, dict):
         return
-    dependencies = collect_modifier_dependency_fields(contract_v2, known_fields=fields_map)
-    visible_layout_fields = collect_visible_layout_hydration_fields(contract_v2)
-    fact_fields = collect_fact_hydration_fields(contract_v2)
+    visible_layout_fields = collect_visible_layout_hydration_fields(contract_v2) if view_type == "form" else []
+    fact_fields = collect_fact_hydration_fields(contract_v2) if view_type == "form" else []
     missing = []
     # Modifier/action dependencies are correctness inputs and therefore remain
     # outside the opportunistic layout budget. Both closures share one read.

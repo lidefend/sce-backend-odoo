@@ -36,7 +36,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     applyPageStatusEvent,
     buildRouteContractContext,
     changedFieldCount,
-    changedFieldSet,
     clearNativeAttachmentError,
     clearNativeChatterForRecordLoad,
     clearOne2manyRows,
@@ -83,7 +82,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     relationOptions,
     renderErrorMessage,
     renderProfile,
-    runOnchangeRoundtrip,
+    initializeOnchangeFromDefaults,
     requestedSourceMode,
     requestedSurface,
     resolveCreateDefaultsFromState,
@@ -428,11 +427,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         upsertRelationOption(name, { id, label });
         relationKeywords[name] = label;
       });
-      // New-record computed defaults (journal/date) are only derived through the
-      // native onchange; mark the default-set fields so the roundtrip recomputes
-      // the dependent fields before the draft is saved.
-      presentFields.forEach((name) => changedFieldSet.add(name));
-      await runOnchangeRoundtrip();
+      await initializeOnchangeFromDefaults(presentFields);
       if (!isCurrent()) return;
       prepareVisibleOne2manyHydration();
       originalValues.value = snapshotOriginalFormValues(fieldNames, formData);

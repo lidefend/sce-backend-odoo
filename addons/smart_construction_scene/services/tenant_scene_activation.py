@@ -25,6 +25,33 @@ def _enablement_param_key(company_id, scene_key) -> str:
     return enablement_param_key(company_id, scene_key)
 
 
+def _enabled_config_value(value) -> bool:
+    return str(value or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def read_tenant_enablements(env, company_id, scene_keys) -> dict[str, bool]:
+    """Read one company's native decisions and remaining legacy rows in batches."""
+    by_parameter = {enablement_param_key(company_id, key): key for key in scene_keys}
+    if not by_parameter:
+        return {}
+    rows = env["ir.config_parameter"].sudo().search_read(
+        [("key", "in", list(by_parameter))], ["key", "value"],
+    )
+    decisions = {
+        by_parameter[row["key"]]: _enabled_config_value(row["value"])
+        for row in rows
+        if row["value"]
+    }
+    missing = set(by_parameter.values()) - decisions.keys()
+    if missing and "sc.scene.company.enablement" in env:
+        rows = env["sc.scene.company.enablement"].sudo().search_read(
+            [("company_id", "=", company_id), ("scene_key", "in", sorted(missing))],
+            ["scene_key", "enabled"],
+        )
+        decisions.update({row["scene_key"]: bool(row["enabled"]) for row in rows})
+    return decisions
+
+
 def read_tenant_enablement(env, company_id, scene_key) -> bool:
     """Read the tenant enablement decision from the governed native config."""
     if env is None:
@@ -34,7 +61,7 @@ def read_tenant_enablement(env, company_id, scene_key) -> bool:
             enablement_param_key(company_id, scene_key)
         )
         if value:
-            return str(value or "").strip().lower() in ("1", "true", "yes", "on")
+            return _enabled_config_value(value)
     except Exception:
         pass
     # Legacy compatibility read: existing enablement records remain authoritative
@@ -119,6 +146,21 @@ def resolve_entry_surface(entry: dict[str, Any], surface_index: dict | None) -> 
     return dict(location) if location else None
 
 
+def published_business_scene_keys(env, release_state_by_menu=None) -> set[str]:
+    """Resolve the published business catalog once for a recordset."""
+    from odoo.addons.smart_construction_core.services.scenario_surface_projection import load_runtime_surface
+    from odoo.addons.smart_construction_scene.services.business_scene_enablement import BUSINESS_PREFIX, business_catalog
+    surface = load_runtime_surface(env)
+    if release_state_by_menu is None and not surface.get("runtime_scope"):
+        from odoo.addons.smart_construction_core.services.product_menu_source import load_published_menu_release_states
+        release_state_by_menu = load_published_menu_release_states(env)
+    return {
+        BUSINESS_PREFIX + row["scene_key"]
+        for row in business_catalog(surface, release_state_by_menu or {}, {})
+        if row["product_released"]
+    }
+
+
 def resolve_product_released(
     scene_key: str,
     *,
@@ -127,15 +169,9 @@ def resolve_product_released(
     release_state_by_menu: dict[str, str] | None = None,
 ) -> bool:
     """Whether the product publishes the scene's menu for the standard edition."""
-    from odoo.addons.smart_construction_scene.services.business_scene_enablement import BUSINESS_PREFIX, business_catalog
+    from odoo.addons.smart_construction_scene.services.business_scene_enablement import BUSINESS_PREFIX
     if scene_key.startswith(BUSINESS_PREFIX):
-        from odoo.addons.smart_construction_core.services.scenario_surface_projection import load_runtime_surface
-        if release_state_by_menu is None:
-            from odoo.addons.smart_construction_core.services.product_menu_source import load_published_menu_release_states
-            release_state_by_menu = load_published_menu_release_states(env)
-        key = scene_key[len(BUSINESS_PREFIX):]
-        return any(row["scene_key"] == key and row["product_released"]
-                   for row in business_catalog(load_runtime_surface(env), release_state_by_menu, {}))
+        return scene_key in published_business_scene_keys(env, release_state_by_menu)
     menu_xmlid = resolve_scene_menu(scene_key, entries=entries)
     if not menu_xmlid:
         return False

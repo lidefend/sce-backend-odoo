@@ -10,6 +10,9 @@
  */
 import assert from 'node:assert/strict';
 import { isContractGapError } from '../src/app/contract/contractGap';
+import { useActionViewActionPresentationRuntime } from '../src/app/action_runtime/useActionViewActionPresentationRuntime';
+import { useActionViewContractActionButtonRuntime } from '../src/app/action_runtime/useActionViewContractActionButtonRuntime';
+import { applyActionViewV2ButtonStatus } from '../src/app/runtime/actionViewContractActionRuntime';
 import {
   ROW_PLACEMENT_WIDGET_ID,
   isRowNavigationAction,
@@ -78,6 +81,7 @@ function makeStore(actionRuleList: Dict[], viewType = 'list') {
   return {
     snapshot: {
       pageInfo: { viewType, model: 'project.project' },
+      dataContract: { dataMeta: {} },
       actionContract: { actionRuleList, dependencyGraph: {} },
     },
     widgetsByFieldCode: new Map(),
@@ -290,3 +294,42 @@ for (const target of [
   formalBoundaryCases += 1;
 }
 console.log(`[OK] row formal carrier stop boundary: ${formalBoundaryCases} cases`);
+
+
+const rowCommand = rule({
+  ...rowMethodAction,
+  actionKey: 'activate',
+  sourceChannel: 'native_tree_row_action',
+  executionScope: 'record',
+  backendIdentity: 'native.button.activate',
+  visible: { attrs: { invisible: { kind: 'not', expr: { kind: 'field_truthy', field: 'released' } } } },
+  allowed: true,
+  entitlementEvaluated: true,
+  enabled: true,
+  disabled: false,
+});
+const commandStore = makeStore([rowCommand]);
+const { toContractActionButton } = useActionViewContractActionButtonRuntime({
+  selectedIds: { value: [] }, resolvedModelRef: { value: 'project.project' }, modelRef: { value: '' },
+  pageText: (_key, fallback) => fallback,
+  isActionViewNumericToken: () => false,
+  hasActionViewNoiseMarker: () => false,
+  normalizeSceneActionProtocol: () => null,
+  parseContractContextRaw: value => value && typeof value === 'object' ? value as Dict : {},
+  normalizeActionKind: value => String(value || ''),
+  toPositiveInt: () => null,
+  detectObjectMethodFromActionKey: (_key, value) => value,
+});
+const runtime = useActionViewActionPresentationRuntime({
+  actionContract: { value: commandStore } as never,
+  toContractActionButton: (row, dedup) => applyActionViewV2ButtonStatus(toContractActionButton(row, dedup), {
+    'btn.activate': { btnId: 'btn.activate', backendIdentity: 'native.button.activate', visible: true, disabled: false },
+  }),
+  resolveContractActionPresentation: () => { throw new Error('row commands must not need toolbar placement'); },
+  pageText: (_key, fallback) => fallback,
+});
+assert.equal(runtime.collectionToolbarActions.value.length, 0);
+assert.equal(runtime.resolveCollectionRowActions({ id: 1, released: true })[0]?.selection, 'none');
+assert.deepEqual(runtime.resolveCollectionRowActions({ id: 2, released: false }), []);
+assert.deepEqual(runtime.resolveCollectionRowActions({ id: 3 }), []);
+console.log('Native row commands require authorization, current row facts and no selection');

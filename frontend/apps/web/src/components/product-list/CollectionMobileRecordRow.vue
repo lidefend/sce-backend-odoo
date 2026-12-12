@@ -66,6 +66,7 @@
         </span>
       </ScDisclosure>
       <template #actions>
+        <slot name="row-actions" />
         <ScButton data-semantic-action="open-record" appearance="auth-link" variant="ghost" :aria-label="openAriaLabel" @click="emit('open')"><span class="collection-mobile-record-row__open">
           {{ openLabel }}
           <ScIcon name="arrow-right" :size="16" aria-hidden="true" />

@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v250"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v251"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -808,8 +808,13 @@ class UiContractV2Handler(BaseIntentHandler):
 
         self._onchange_authorization_result = None
         self._onchange_authorization_request = (record, params["view_id"])
+        # Resolve an action-bound form by its native view set. The supplied
+        # view identifies the expected result and cannot override the action.
+        projection_params = dict(params)
+        if projection_params.get("action_id"):
+            projection_params.pop("view_id")
         try:
-            result = self.run(payload={"params": params})
+            result = self.run(payload={"params": projection_params})
             if getattr(result, "ok", False) is not True or self._onchange_authorization_result is None:
                 raise AccessError("ONCHANGE_FORM_AUTHORITY_UNAVAILABLE")
             return self._onchange_authorization_result
@@ -1699,7 +1704,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 or ui_params.get("recordId")
             ),
         )
-        hydrate_final_action_modifier_status(contract_v2)
+        hydrate_final_action_modifier_status(contract_v2, record_id=runtime_record_id)
         from odoo.addons.smart_core.core.action_guidance import project_native_action_guidance
         def read_action_fact(field_name):
             from odoo.addons.smart_core.core.form_configuration_compiler import FormConfigurationError
@@ -4514,6 +4519,9 @@ class UiContractV2Handler(BaseIntentHandler):
             data["view_id"] = resolved_view_id
             data["view_ids_by_type"] = {"form": resolved_view_id}
         if resolved_view_type == "form":
+            data["onchange_fields"] = sorted(
+                set(UiContractV2Handler._native_form_onchange_fields(view_payload["layout"])) & fields.keys()
+            )
             data["nativeFormProjection"] = {
                 "schemaVersion": "2.0",
                 "model": model,
@@ -4554,6 +4562,19 @@ class UiContractV2Handler(BaseIntentHandler):
             "source_kind": "app_config_page_assembler",
             "versions": deepcopy(version_map),
         }
+
+    @staticmethod
+    def _native_form_onchange_fields(nodes):
+        """Read on_change from the effective native view, including computed dependencies."""
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            if node.get("type") == "field":
+                attributes = node.get("attributes") or {}
+                if attributes.get("on_change") in ("1", 1, True) and node.get("name"):
+                    yield node["name"]
+                continue  # Relational children use their own form model and event scope.
+            yield from UiContractV2Handler._native_form_onchange_fields(node.get("children") or [])
 
     @staticmethod
     def _refresh_native_form_projection(source: dict[str, Any]) -> None:
@@ -4633,6 +4654,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 source.get("permissions") if isinstance(source.get("permissions"), dict) else {}
             ),
             "actions": {
+                "onchangeFields": deepcopy(source.get("onchange_fields") or []),
                 "buttons": deepcopy(source.get("buttons") if isinstance(source.get("buttons"), list) else []),
                 "statButtons": deepcopy(stat_buttons),
                 "businessActions": deepcopy(

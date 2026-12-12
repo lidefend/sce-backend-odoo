@@ -411,6 +411,18 @@
       @column-widths-change="handleListColumnWidthsChange"
       @column-preferences-reset="handleListColumnPreferencesReset"
     >
+      <template v-if="collectionRowActions.length" #row-actions="{ row }">
+        <ScButton
+          v-for="action in resolveCollectionRowActions(row)"
+          :key="action.key"
+          :data-page-action="action.key"
+          variant="secondary"
+          size="small"
+          type="button"
+          :disabled="isUiBusy"
+          @click.stop="runCollectionRowAction(action, row)"
+        >{{ action.label }}</ScButton>
+      </template>
       <template #leading>
         <ScLinkButton v-if="standardListOperationsInCard && contextReturnHref" :href="contextReturnHref" variant="ghost">{{ contextReturnLabel }}</ScLinkButton>
         <ScButton v-if="canCreateRecord" variant="primary" size="small" type="button" @click="openCreateRecord"><ScIcon name="plus" :size="16" />{{ toolbarUiLabel('create', '新建') }}</ScButton>
@@ -1753,6 +1765,8 @@ const contractButtonStatusById = computed(() => collectContractV2ButtonStatusByI
 const {
   contractActionButtons,
   collectionToolbarActions,
+  collectionRowActions,
+  resolveCollectionRowActions,
   contractPrimaryTierActions,
   contractOverflowActionGroups,
 } = useActionViewActionPresentationRuntime({
@@ -2118,7 +2132,7 @@ function currentListRead(modelName: string) {
     && read.actor === (session.user?.id ?? null) && read.scopeKey === collectionSessionScopeKey() ? read : null;
 }
 
-function collectionFavoriteRowIsVisible(row: Record<string, unknown>) {
+function collectionRowIsVisible(row: Record<string, unknown>) {
   return currentPageGroupedRows.value.length
     ? currentPageGroupedRows.value.some(group => !group.loading && group.sampleRows.includes(row))
     : records.value.includes(row);
@@ -2140,7 +2154,7 @@ function collectionFavoriteDisabledReason(row: Record<string, unknown>, field: s
   if (routeQueryMap.value.preview_token || routeQueryMap.value.preview_role_key) return '预览模式下不可修改收藏';
   if (typeof row[field] !== 'boolean') return '当前记录缺少收藏状态';
   if (collectionFieldRuntime.busy.value) return '正在更新收藏';
-  if (isUiBusy.value || status.value !== 'ok' || !collectionOperationOwner.value || !collectionFavoriteRowIsVisible(row)) {
+  if (isUiBusy.value || status.value !== 'ok' || !collectionOperationOwner.value || !collectionRowIsVisible(row)) {
     return '等待列表读取完成';
   }
   return currentListRead(resolvedModelRef.value || model.value) ? '' : '当前列表缺少可用于收藏的读取范围';
@@ -2159,7 +2173,7 @@ const collectionFieldRuntime = useActionViewCollectionFieldRuntime({
     const ownsSurface = () => queryOwner() && session.user?.id === actor && read.scopeKey === collectionSessionScopeKey();
     const ownsDispatch = () => ownsSurface() && !isUiBusy.value && status.value === 'ok'
       && currentListRead(resolvedModelRef.value || model.value) === read
-      && row[field] === value && collectionFavoriteRowIsVisible(row)
+      && row[field] === value && collectionRowIsVisible(row)
       && collectionFavoriteActions.value.get(field) === action;
     return { scope: read.scope, action, id, value, ownsSurface, ownsDispatch };
   },
@@ -2311,6 +2325,25 @@ const {
 function runPresentedContractAction(key: string) {
   const currentAction = contractActionButtons.value.find(action => action.key === key);
   if (currentAction) void runContractAction(currentAction);
+}
+
+function runCollectionRowAction(
+  action: (typeof collectionRowActions.value)[number],
+  row: Record<string, unknown>,
+) {
+  const recordId = toPositiveInt(row.id);
+  if (!recordId || isUiBusy.value) return;
+  const ownsCollectionQuery = captureCollectionQueryOperation();
+  const canDispatch = () => ownsCollectionQuery()
+    && collectionRowIsVisible(row) && resolveCollectionRowActions(row).includes(action);
+  void runContractAction(action, {
+    recordId,
+    isCurrent: ownsCollectionQuery,
+    canDispatch,
+    refreshScene: async (ownsOperation) => {
+      if (ownsOperation()) await requestLoadPage(false);
+    },
+  });
 }
 
 const { runContractAction } = useActionViewActionRuntime({
