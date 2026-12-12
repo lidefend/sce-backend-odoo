@@ -200,11 +200,23 @@ const server = await createServer({
         session.token = 'form-contract-authority-fixture';
         const query = { record_id: '${recordId}', render_profile: 'edit' };
         const mode = new URL(location.href).searchParams.get('case');
-        if (mode === 'preview') query.preview_token = 'fixture-preview';
-        if (mode.startsWith('early-read')) router.beforeEach(to => { startSceneNavigationRead(to); });
-        await router.push({ name: 'page', params: { sceneKey: '${sceneKey}' }, query });
-        if (mode === 'early-read-context-changed') beginContextTransition();
-        createApp({ render: () => h(RouterView) }).use(pinia).use(router).mount('#app');
+        if (mode === 'section-navigation') {
+          const { default: SectionNavigation } = await import('/src/pages/contractForm/FormSectionNavigation.vue');
+          const items = [
+            { key: 'first', label: 'First section', selector: '#first-section' },
+            { key: 'second', label: 'Second section', selector: '#second-section' },
+          ];
+          createApp({ render: () => h('main', { id: 'section-root', style: 'height: 420px; overflow-y: auto;' }, [
+            h(SectionNavigation, { items, rootSelector: '#section-root' }),
+            ...items.map(item => h('section', { id: item.selector.slice(1), style: 'height: 450px;' }, item.label)),
+          ]) }).mount('#app');
+        } else {
+          if (mode === 'preview') query.preview_token = 'fixture-preview';
+          if (mode.startsWith('early-read')) router.beforeEach(to => { startSceneNavigationRead(to); });
+          await router.push({ name: 'page', params: { sceneKey: '${sceneKey}' }, query });
+          if (mode === 'early-read-context-changed') beginContextTransition();
+          createApp({ render: () => h(RouterView) }).use(pinia).use(router).mount('#app');
+        }
       `;
     },
   }],
@@ -469,6 +481,17 @@ try {
       releaseRecordRead?.();
       await page.close();
     }
+  }
+  const sectionPage = await browser.newPage();
+  try {
+    await sectionPage.goto(`${base}/__form_contract_authority.html?case=section-navigation`);
+    await sectionPage.locator('[data-section-link="first"][aria-current="location"]').waitFor();
+    await sectionPage.getByRole('button', { name: 'Second section', exact: true }).click();
+    await sectionPage.locator('[data-section-link="second"][aria-current="location"]').waitFor();
+    await sectionPage.waitForFunction(() => document.activeElement?.id === 'second-section');
+    console.log('[form_contract_authority_browser] section-navigation PASS');
+  } finally {
+    await sectionPage.close();
   }
   console.log(`[form_contract_authority_browser] PASS cases=${cases.length} actual_scene_route=true fixture_contract=true`);
 } finally {

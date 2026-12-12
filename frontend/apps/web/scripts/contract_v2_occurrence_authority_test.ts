@@ -772,3 +772,16 @@ assert.throws(
   /target\.record_entry is required for a native form row-open action/,
 );
 console.log('[contract_v2_occurrence_authority_test] delivery requirements PASS cases=3');
+
+const reservedIdentity = structuredClone(deliveryRequirements);
+Object.assign(reservedIdentity.runtimeContract, {
+  virtualization: { layout: [{ componentKey: 'client-internal' }] },
+});
+assert.throws(() => decodeContractV2Snapshot(reservedIdentity),
+  /\$\.runtimeContract\.virtualization\.layout\[0\]\.componentKey.*must not publish frontend implementation identity/);
+
+const opaqueContext = structuredClone(deliveryRequirements);
+Object.assign(opaqueContext.actionContract.actionRuleList[0], {
+  payload: { options: [{ componentKey: 'business-data' }] },
+});
+assert.doesNotThrow(() => decodeContractV2Snapshot(opaqueContext), 'business values remain opaque to the implementation identity guard');

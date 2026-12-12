@@ -22,7 +22,7 @@ Generated from repository source files. This report is informational during the 
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4849 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4815 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
-| 4559 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
+| 4565 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4096 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 3811 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
@@ -44,7 +44,7 @@ Generated from repository source files. This report is informational during the 
 | 2650 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2543 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
-| 2459 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2455 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2300 | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2250 | YAML workflow | `scripts/verify/registry.yaml` |
@@ -308,7 +308,7 @@ Generated from repository source files. This report is informational during the 
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4849 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4815 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
-| 4559 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
+| 4565 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4096 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 3811 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
@@ -330,7 +330,7 @@ Generated from repository source files. This report is informational during the 
 | 2650 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2543 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
-| 2459 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2455 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2300 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2250 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |

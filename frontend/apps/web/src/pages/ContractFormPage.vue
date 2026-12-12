@@ -1929,7 +1929,6 @@ const intakeAutosaveRuntime = useIntakeAutosaveRuntime({
   onNotice: (notice) => { intakeAutosaveNotice.value = notice; },
 });
 const {
-  key: intakeAutosaveKey,
   coverageText: intakeAutosaveCoverageText,
   candidate: intakeAutosaveCandidate,
   capture: captureIntakeAutosave,
@@ -2435,10 +2434,7 @@ const returnToPreviousPage = createRecordFormReturnHandler({
   navigateAfterConfirm: unsavedFormGuard.navigateAfterConfirm,
 });
 useFormAuxiliaryWatchersRuntime({
-  autosaveSource: () => [
-    intakeAutosaveKey.value,
-    ...Object.keys(formData).sort().map((key) => comparableFieldValue(key, formData[key])),
-  ],
+  autosaveSource: intakeAutosaveRuntime.watchSource,
   chatterLoading: () => chatterLoading.value,
   collaborationReady: () => Boolean(nativeChatterActions.value.length || nativeAttachments.value),
   isActive: () => isComponentActive.value,
