@@ -3,6 +3,8 @@ import type { CanonicalFormNode } from '../src/app/presentation/canonicalFormRen
 import {
   activeSectionKeyAtAnchor,
   authoritativeNativeBusinessSections,
+  declaredSectionNavigationEntries,
+  declaredSectionNavigationIdentity,
   governedFormStructureSectionNavigationItems,
   nextBusinessActionLabel,
   nativeSectionNavigationRole,
@@ -118,6 +120,48 @@ assert.equal(nativeSectionNavigationRole({
   },
 } as never), 'primary',
   'an authority facet is not a zone: the renderer must never re-derive a zone from it');
+assert.deepEqual(
+  declaredSectionNavigationEntries([
+    { title: '合同明细', sourceIdentity: 'lines.income' },
+    { title: '合同明细', sourceIdentity: 'lines.expense' },
+  ]).map(({ identity, title }) => ({ identity, title })),
+  [
+    { identity: 'section-source:lines.income', title: '合同明细' },
+    { identity: 'section-source:lines.expense', title: '合同明细' },
+  ],
+  'same-labeled sections with different declared identities must remain independently visible',
+);
+assert.deepEqual(
+  declaredSectionNavigationEntries([
+    { title: '合同明细', sourceIdentity: 'lines.income' },
+    { title: '合同明细', sourceIdentity: 'lines.income' },
+  ]).map((item) => item.identity),
+  ['section-source:lines.income'],
+  'only repeated projections of the same declared identity may collapse',
+);
+assert.deepEqual(
+  declaredSectionNavigationEntries([
+    { title: '未解析章节' },
+    { title: '未解析章节' },
+  ]).map(({ identity, title }) => ({ identity, title })),
+  [
+    { identity: 'occurrence:0', title: '未解析章节' },
+    { identity: 'occurrence:1', title: '未解析章节' },
+  ],
+  'unresolved identities remain visible as distinct DOM occurrences',
+);
+assert.equal(
+  declaredSectionNavigationIdentity({ title: '辅助章节', sourceIdentity: 'aux', navigationRole: 'subordinate' }, 0),
+  'section-source:aux',
+  'identity resolution does not reinterpret declared navigation role',
+);
+assert.deepEqual(
+  declaredSectionNavigationEntries([
+    { title: '辅助章节', sourceIdentity: 'aux', navigationRole: 'subordinate' },
+  ]),
+  [],
+  'declared subordinate sections do not enter primary navigation',
+);
 assert.equal(nextBusinessActionLabel({ label: '生成付款登记', enabled: true }, []), '生成付款登记');
 assert.equal(nextBusinessActionLabel({ label: '不可办理', enabled: false }, [{ label: '补充资料', enabled: true }]), '补充资料');
 assert.equal(nextBusinessActionLabel(null, [{ label: '不可办理', enabled: false }]), '');

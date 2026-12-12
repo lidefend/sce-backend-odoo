@@ -112,6 +112,74 @@ export function nativeSectionNavigationRole(node: NativeSectionAuthorityNode): N
   return 'primary';
 }
 
+export type DeclaredSectionNavigationOccurrence = {
+  title?: unknown;
+  navigationRole?: unknown;
+  sourceIdentity?: unknown;
+  formTarget?: unknown;
+  contractContainerId?: unknown;
+  canonicalNodeId?: unknown;
+  hasError?: unknown;
+};
+
+export type DeclaredSectionNavigationEntry = {
+  identity: string;
+  title: string;
+  hasError: boolean;
+};
+
+function sectionNavigationText(value: unknown): string {
+  return String(value ?? '').trim();
+}
+
+function sectionNavigationTitle(occurrence: DeclaredSectionNavigationOccurrence): string {
+  const title = sectionNavigationText(occurrence.title);
+  if (!title || /^默认分组\s+\d+$/.test(title)) return '';
+  if (['header', 'footer'].includes(title.toLowerCase())) return '';
+  return title;
+}
+
+/**
+ * A navigation key identifies the declared section occurrence, never its label.
+ * Renderer-provided source/target/container identities take precedence; a DOM
+ * occurrence without one remains visible under its position identity.
+ */
+export function declaredSectionNavigationIdentity(
+  occurrence: DeclaredSectionNavigationOccurrence,
+  occurrenceIndex: number,
+): string {
+  const sourceIdentity = sectionNavigationText(occurrence.sourceIdentity);
+  if (sourceIdentity) return `section-source:${sourceIdentity}`;
+  const formTarget = sectionNavigationText(occurrence.formTarget);
+  if (formTarget) return `form-target:${formTarget}`;
+  const contractContainerId = sectionNavigationText(occurrence.contractContainerId);
+  if (contractContainerId) return `contract-container:${contractContainerId}`;
+  const canonicalNodeId = sectionNavigationText(occurrence.canonicalNodeId);
+  if (canonicalNodeId) return `canonical-node:${canonicalNodeId}`;
+  return `occurrence:${occurrenceIndex}`;
+}
+
+export function declaredSectionNavigationEntries(
+  occurrences: DeclaredSectionNavigationOccurrence[],
+): DeclaredSectionNavigationEntry[] {
+  const seen = new Set<string>();
+  const entries: DeclaredSectionNavigationEntry[] = [];
+  occurrences.forEach((occurrence, index) => {
+    if (sectionNavigationText(occurrence.navigationRole).toLowerCase() === 'subordinate') return;
+    const title = sectionNavigationTitle(occurrence);
+    if (!title) return;
+    const identity = declaredSectionNavigationIdentity(occurrence, index);
+    if (seen.has(identity)) return;
+    seen.add(identity);
+    entries.push({
+      identity,
+      title,
+      hasError: occurrence.hasError === true,
+    });
+  });
+  return entries;
+}
+
 type BusinessActionCandidate = { label?: string; enabled?: boolean };
 
 export function nextBusinessActionLabel(

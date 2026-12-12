@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "221cbe4e117303981a91830a2f117a4af4308759",
+  "scope": [
+    "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+    "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue",
+    "frontend/apps/web/scripts/native_section_navigation_test.ts",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/frontend_presentation_section_nav_06_20261212.md",
+    ".agent/goals/FRONTEND-PRESENTATION-SECTION-NAV-06-20261212.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-SECTION-NAV-06-20261212/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing frontend section-navigation tests, typecheck, lint and agent ledger only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.native_section_navigation.unit, make verify.frontend.typecheck.strict, make verify.frontend.lint.src, and make verify.agent.ledger.unit",
+      "reason": "The batch changes the DOM-to-navigation identity adapter and must prove behavior, types and lint."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The final candidate must integrate against current main before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused presentation batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Section source and container identities continue to come from the current contract projection."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "native_section_navigation": {
+      "target": "verify.frontend.native_section_navigation.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue",
+        "frontend/apps/web/scripts/native_section_navigation_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-SECTION-NAV-06-20261212.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-SECTION-NAV-06-20261212/run.json",
+        "docs/ops/iterations/frontend_presentation_section_nav_06_20261212.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Finish the final ledger receipt after the batch record is frozen, commit FE-PRESENTATION-06, and resume from the next unresolved generic presentation gap.",
+  "id": "FRONTEND-PRESENTATION-SECTION-NAV-06-20261212",
+  "branch": "feature/frontend-presentation-convergence-20261212",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-SECTION-NAV-06-20261212.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_section_nav_06_20261212.md"
+}
