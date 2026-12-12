@@ -263,7 +263,6 @@
 | 文件 | 层级 | 边界 | 预期 source |
 | --- | --- | --- | --- |
 | `addons/smart_construction_core/handlers/approval_policy_configuration.py` | L2/L4 | 行业审批策略低代码配置：`approval_policy_runtime_configuration` | `smart_core.lowcode.approval_policy` |
-| `addons/smart_construction_core/services/product_system_parameter_change.py` | L2/L4 | 受管参数变更集的审批模式映射，并在启用策略时补齐默认可执行审批步骤：`governed_system_parameter_approval_mode` | `sc.product.system.parameter.change` |
 
 ## 当前允许直接写低代码运行时策略的入口
 
@@ -421,6 +420,5 @@ V2 解引用。动作、模型、视图入口已经经过页面装配、权限�
 这一约束不授权删除关联权限、原生 form 策略依赖或按用户角色猜测所需视图。
 关系弹窗投影和复制成本仍需独立取证与优化，不能用一次路径改善宣称整个平台达标。
 
-首版参数 `approval_mode` 的写入复用参数变更集的权限、值域、影响预览、审计和回滚快照；
-仅映射 `payment.request` 策略的模式与启用状态，不编辑审批步骤。通用审批配置 handler
-不能替代参数变更记录及其 previous-value 回滚语义，因此登记上述精确服务路径为独立写入边界。
+审批方式和步骤通过所属公司的审批规则设置。审批定义由规则同步生成，付款审批启用时须具备有效审核步骤。
+系统参数变更集的发布和回滚只操作当前参数目录中的可维护项。

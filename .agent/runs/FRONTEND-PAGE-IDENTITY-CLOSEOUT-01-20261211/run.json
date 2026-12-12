@@ -510,7 +510,9 @@
     "scripts/verify/local_dev_workspace_feedback.mjs",
     "addons/smart_construction_core/handlers/approval_policy_configuration.py",
     "addons/smart_construction_core/tests/test_approval_policy_configuration_handler.py",
-    "config/ci/path_ownership_v1.json"
+    "config/ci/path_ownership_v1.json",
+    "addons/smart_core/tests/test_backend_contract_boundary_guard.py",
+    "docs/architecture/backend_contract_boundaries.md"
   ],
   "environment": {
     "kind": "offline",
