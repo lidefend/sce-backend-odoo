@@ -2181,7 +2181,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "scripts/verify/test_frontend_relational_action_primitives_guard.py",
             "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
             "frontend/apps/web/src/components/template/One2ManyCellEditor.vue",
-            "frontend/apps/web/src/components/view/ViewRelationalRenderer.vue",
         ):
             with self.subTest(path=path):
                 self.assertIn("verify.frontend.relational_action_primitives.unit", select_targets([path]))

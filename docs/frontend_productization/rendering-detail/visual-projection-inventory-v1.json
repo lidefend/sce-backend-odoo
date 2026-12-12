@@ -167,7 +167,7 @@
     },
     {
       "category": "other",
-      "digest": "a96ba6f5edadde4be3f9207b013ea30bbda8f2401996e1c041922dbebeb68795",
+      "digest": "db3c2a9bff63776ea5710d6c7259d04707b2537d7accc78bbd7062c19d6d95f4",
       "nativeStyleSelectors": [],
       "path": "components/GlobalMessagePanel.vue",
       "referenceNativeStyleSelectors": [
@@ -1952,7 +1952,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "6cc538565a3ab049b517a91a6640f3cefe25d7a060dba7dc787049d99e776d89",
+      "digest": "1069ffb518498722565c8248bbbb931c16605c875f1f05c4641ffc49a33ea632",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/ProfessionalBusinessValueControl.vue",
       "referenceNativeStyleSelectors": [],
@@ -2227,57 +2227,6 @@
       ]
     },
     {
-      "category": "form-fields",
-      "digest": "970ffe0be8f15930371ae247430e0731f143085fad1282b8cc53684391ccb7af",
-      "nativeStyleSelectors": [],
-      "path": "components/view/ViewFieldRenderer.vue",
-      "referenceNativeStyleSelectors": [],
-      "referencePresent": true,
-      "referenceScComponents": [],
-      "scComponents": [
-        "ScInput",
-        "ScSelect"
-      ]
-    },
-    {
-      "category": "other",
-      "digest": "05a7442fc0cbbc0490872929f1f55ed99cb6df76e1b8354bf791c2260c2b37b3",
-      "nativeStyleSelectors": [],
-      "path": "components/view/ViewGroupRenderer.vue",
-      "referenceNativeStyleSelectors": [],
-      "referencePresent": true,
-      "referenceScComponents": [],
-      "scComponents": []
-    },
-    {
-      "category": "other",
-      "digest": "0f7b056f3a52d29d9698bbe75a8d55c98087a398a0437733b068e7981e63633b",
-      "nativeStyleSelectors": [],
-      "path": "components/view/ViewNotebookRenderer.vue",
-      "referenceNativeStyleSelectors": [],
-      "referencePresent": true,
-      "referenceScComponents": [],
-      "scComponents": [
-        "ScTabItem",
-        "ScTabs"
-      ]
-    },
-    {
-      "category": "relations-x2many",
-      "digest": "816d42746841fe5da0b15de96c8d4e7df9449c34bebc1b22c398237de37450cb",
-      "nativeStyleSelectors": [],
-      "path": "components/view/ViewRelationalRenderer.vue",
-      "referenceNativeStyleSelectors": [],
-      "referencePresent": true,
-      "referenceScComponents": [],
-      "scComponents": [
-        "ScButton",
-        "ScCard",
-        "ScInlineState",
-        "ScInput"
-      ]
-    },
-    {
       "category": "shell",
       "digest": "73f1d77df075731a8b95289fae3c4e4c234af9630dfabcf99310e6ebb4667458",
       "nativeStyleSelectors": [],
@@ -2358,7 +2307,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "ca9715173d907e24303292f5abc5f996f3ee89bdc5b7853986676cc17ca8c2af",
+      "digest": "6536d937bc45cdbb62cb34bc1f2c47f372c3107ba9d9cda51fd4569f79005055",
       "nativeStyleSelectors": [],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2686,7 +2635,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "72c9a9b414793cae0a459f3e27879dea330d6c6c5b7e4790927b33f89199c1a0",
+      "digest": "4ad376cc11b5f09fef55a6ea9e560af8e1fa4dd7bfea8bb66a7b23308230c68b",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ProfessionalAuditEvent.vue",
       "referenceNativeStyleSelectors": [],
@@ -2727,7 +2676,7 @@
     },
     {
       "category": "collaboration",
-      "digest": "baeaa51d5a434d52544a1014470a98409dce1518177084c679d31c951b59fb31",
+      "digest": "b5ba57b03c476a3821dfb27d381243cacd32b1833378d308a2b3b555f2dee222",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ProfessionalCollaborationTimeline.vue",
       "referenceNativeStyleSelectors": [],
@@ -2844,7 +2793,7 @@
     },
     {
       "category": "collection",
-      "digest": "d29795b68d9bc8f27f30d1369c4b623ec63cf6d636ac82a4a18e87d1085e0e2e",
+      "digest": "a4b8f3f261d4baad8437145e05509f29770d50249320138c79e424e5fd90400c",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3402,7 +3351,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "7035cc94ce14e2cfbbcac41414053174c61563cdb9579b942bf6f033341449a1",
+  "currentInputDigest": "67ddb871be0f35e3ab5cfd53a05cdff5f0a5cadd4efce7398846b78a6572b8bc",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3650,9 +3599,9 @@
   "scope": "repository formal P0/P1 frontend source projection",
   "summary": {
     "adapterCount": 18,
-    "changedSourceCount": 235,
+    "changedSourceCount": 231,
     "consumerPrimitiveVisualChromeCount": 0,
-    "currentSourceCount": 248,
+    "currentSourceCount": 243,
     "invalidFormalVisualEvidenceBindingCount": 0,
     "projectedAdapterCount": 18,
     "referenceSourceCount": 132,

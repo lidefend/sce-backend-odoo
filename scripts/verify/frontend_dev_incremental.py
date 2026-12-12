@@ -669,7 +669,6 @@ RULES = (
     Rule((
         'frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue',
         'frontend/apps/web/src/components/template/One2ManyCellEditor.vue',
-        'frontend/apps/web/src/components/view/ViewRelationalRenderer.vue',
     ), ("verify.frontend.relational_action_primitives.unit",), exact_paths=True),
     *(Rule(tuple(producers), (target,), exact_paths=True)
       for target, producers in AUDITED_TEST_PRODUCER_OWNERS.items()),

@@ -3,35 +3,34 @@
   "candidateRegistryOrRendererFiles": [
     "frontend/apps/web/src/app/contracts/unifiedPageContractLiteTerminalRenderer.ts",
     "frontend/apps/web/src/app/contracts/unifiedPageContractLiteTerminalRendererInput.ts",
+    "frontend/apps/web/src/app/contracts/v2/pageRenderers.ts",
     "frontend/apps/web/src/app/presentation/industry_renderer_manifest.generated.ts",
-    "frontend/apps/web/src/app/presentation/nodeComponentPresentation.ts",
     "frontend/apps/web/src/app/presentation/professionalComponentRegistry.ts",
     "frontend/apps/web/src/app/presentation/rendererProtocolVersion.ts",
     "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts",
     "frontend/apps/web/src/app/renderers/actionSurfaceRendererRegistry.ts",
     "frontend/apps/web/src/app/runtime/relationRendererDataRuntime.ts",
+    "frontend/apps/web/src/components/FieldValue.vue",
     "frontend/apps/web/src/components/action/ActionSurfaceRendererHost.vue",
+    "frontend/apps/web/src/components/action/HierarchyBrowser.vue",
+    "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
     "frontend/apps/web/src/components/action/SceneReadonlyCollectionRenderer.vue",
     "frontend/apps/web/src/components/action/actionSurfaceRendererComponents.ts",
     "frontend/apps/web/src/components/page/BlockRenderer.vue",
     "frontend/apps/web/src/components/page/PageRenderer.vue",
     "frontend/apps/web/src/components/page/ZoneRenderer.vue",
+    "frontend/apps/web/src/components/page/blocks/BlockMetricRow.vue",
+    "frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue",
     "frontend/apps/web/src/components/professional-fields/ProfessionalBusinessValueControl.vue",
     "frontend/apps/web/src/components/professional-fields/paymentSettlementDetailCollectionModel.ts",
     "frontend/apps/web/src/components/professional-fields/professionalBusinessValueModel.ts",
     "frontend/apps/web/src/components/professional-fields/professionalDetailCollectionModel.ts",
     "frontend/apps/web/src/components/professional-fields/professionalRelationFieldModel.ts",
-    "frontend/apps/web/src/components/scene/SceneBlocksRenderer.vue",
     "frontend/apps/web/src/components/template/FormSection.vue",
     "frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue",
     "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
     "frontend/apps/web/src/components/template/formSection.mapper.ts",
     "frontend/apps/web/src/components/template/formSection.types.ts",
-    "frontend/apps/web/src/components/view/ViewFieldRenderer.vue",
-    "frontend/apps/web/src/components/view/ViewGroupRenderer.vue",
-    "frontend/apps/web/src/components/view/ViewLayoutRenderer.vue",
-    "frontend/apps/web/src/components/view/ViewNotebookRenderer.vue",
-    "frontend/apps/web/src/components/view/ViewRelationalRenderer.vue",
     "frontend/apps/web/src/extensions/industryRenderers.ts",
     "frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue",
     "frontend/apps/web/src/pages/contractForm/canonicalFormRenderer.ts"
@@ -73,6 +72,7 @@
         "sc.input.number",
         "sc.input.text",
         "sc.input.textarea",
+        "sc.relation.activity",
         "sc.relation.many2many",
         "sc.relation.many2one",
         "sc.relation.table",
@@ -118,7 +118,7 @@
         "sc.select.tags"
       ],
       "lines": [
-        165
+        167
       ],
       "source": "frontend/apps/web/src/components/template/formSection.mapper.ts"
     }
@@ -1209,7 +1209,7 @@
   ],
   "generatedFromDirtyWorktree": true,
   "generatorDigest": "efa7cd47e50a0c8b732cce71f11dab319dddab0c7cdd33f6113637cbbb5fab8d",
-  "inputDigest": "15afd595cb507e7a31aaf3f83b09e2f1cc6b157af6e549f4b8e1dc6b614ec4ac",
+  "inputDigest": "0058c9cca7fbe642d288f80c3319ee71743d8c787a87dee17ba10cdeebd285e6",
   "inputScopes": [
     {
       "path": "frontend/apps/web/src",
@@ -1305,5 +1305,5 @@
     }
   ],
   "schemaVersion": "1.0",
-  "sourceCommit": "200185560d5b745e1e7369694bfa9e9d7947f91f"
+  "sourceCommit": "09011cbfb91942b8c593eda882d8486efa87e60a"
 }

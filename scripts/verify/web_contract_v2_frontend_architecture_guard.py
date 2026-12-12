@@ -124,16 +124,6 @@ DEBT_RULES: tuple[DebtRule, ...] = (
         regex=True,
     ),
     DebtRule(
-        key="relation_renderer_direct_data_imports",
-        severity="P1",
-        path="components/view/ViewRelationalRenderer.vue",
-        pattern=r"from '../../api/data'",
-        max_count=0,
-        rationale="Relation renderer performs its own CRUD instead of dispatching contract operations.",
-        next_action="Move relation operations behind the v2 runtime relation action executor.",
-        regex=True,
-    ),
-    DebtRule(
         key="contract_form_groups_usage",
         severity="P1",
         path="pages/ContractFormPage.vue",
@@ -178,6 +168,22 @@ DEBT_RULES: tuple[DebtRule, ...] = (
         rationale="API contract adapter still exposes lite legacy fallback mode.",
         next_action="Remove from product default path when lite pilot is retired.",
     ),
+)
+
+RETIRED_LEGACY_VIEW_RENDERERS: tuple[str, ...] = (
+    "components/view/ViewLayoutRenderer.vue",
+    "components/view/ViewGroupRenderer.vue",
+    "components/view/ViewNotebookRenderer.vue",
+    "components/view/ViewFieldRenderer.vue",
+    "components/view/ViewRelationalRenderer.vue",
+)
+
+RETIRED_LEGACY_VIEW_SYMBOLS: tuple[str, ...] = (
+    "ViewLayoutRenderer",
+    "ViewGroupRenderer",
+    "ViewNotebookRenderer",
+    "ViewFieldRenderer",
+    "ViewRelationalRenderer",
 )
 
 
@@ -431,6 +437,26 @@ def validate_router(
     return errors
 
 
+def validate_retired_legacy_view_renderers(source_root: Path = WEB_ROOT) -> list[str]:
+    errors: list[str] = []
+    for relative_path in RETIRED_LEGACY_VIEW_RENDERERS:
+        if (WEB_ROOT / relative_path).exists():
+            errors.append(f"retired legacy view renderer returned: {relative_path}")
+    if not source_root.is_dir():
+        return errors + [f"frontend source root is missing: {source_root}"]
+    for path in sorted(source_root.rglob("*")):
+        if not path.is_file() or path.suffix not in {".ts", ".tsx", ".vue", ".js", ".mjs", ".cjs"}:
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for symbol in RETIRED_LEGACY_VIEW_SYMBOLS:
+            if symbol in text:
+                errors.append(
+                    f"active frontend source references retired renderer {symbol}: "
+                    f"{path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.as_posix()}"
+                )
+    return errors
+
+
 def validate_docs() -> list[str]:
     errors: list[str] = []
     audit = read(AUDIT_DOC)
@@ -572,6 +598,7 @@ def main() -> int:
     strict = os.environ.get("WEB_CONTRACT_V2_ARCH_GUARD_STRICT") == "1"
     findings, errors = scan_debt(strict)
     errors.extend(validate_router())
+    errors.extend(validate_retired_legacy_view_renderers())
     errors.extend(validate_docs())
     errors.extend(validate_v2_boundary())
     errors.extend(validate_form_shadow_host())

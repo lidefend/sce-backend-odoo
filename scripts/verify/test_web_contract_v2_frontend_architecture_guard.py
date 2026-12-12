@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import tempfile
 import unittest
+from pathlib import Path
 
 from scripts.verify import web_contract_v2_frontend_architecture_guard as guard
 
@@ -53,6 +55,18 @@ class WebContractV2FrontendArchitectureGuardTests(unittest.TestCase):
         errors = guard.validate_router(contract_page_route_text=page_route)
         self.assertTrue(any("path: '/r/:model/:id'" in error for error in errors))
         self.assertTrue(any("name: 'record'" in error for error in errors))
+
+    def test_retired_legacy_view_renderers_stay_absent(self) -> None:
+        self.assertEqual(guard.validate_retired_legacy_view_renderers(), [])
+
+    def test_retired_legacy_view_renderer_cannot_return(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            source_root = Path(directory)
+            active = source_root / "pages/ActivePage.vue"
+            active.parent.mkdir(parents=True)
+            active.write_text("<ViewFieldRenderer />", encoding="utf-8")
+            errors = guard.validate_retired_legacy_view_renderers(source_root)
+            self.assertTrue(any("ViewFieldRenderer" in error for error in errors), errors)
 
 
 if __name__ == "__main__":

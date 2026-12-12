@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-LEGACY-VIEW-RENDERER-RETIREMENT-15-20261213",
+    "title": "Retire the orphaned legacy view renderer presentation stack",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Generic frontend field, group, notebook and relation presentation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Delete the unreferenced legacy ViewLayout/ViewGroup/ViewNotebook/ViewField/ViewRelational renderer stack, remove stale guard and inventory assumptions, fail closed if the retired presentation chain returns, and route remaining query preservation through the declared Contract V2 navigation whitelist.",
+    "why_here": "The five SFCs form a second frontend presentation authority with no runtime ingress, field-name inference and direct relation data access; Contract V2 already owns the active presentation path and navigation query contract.",
+    "why_not_elsewhere": [
+      "No Contract V2, backend, schema or runtime contract change is required.",
+      "The active Contract V2 renderer and relation runtime are not being rewritten.",
+      "No database, permission, workflow or deployment state is involved."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/components/view/ViewLayoutRenderer.vue",
+        "frontend/apps/web/src/components/view/ViewGroupRenderer.vue",
+        "frontend/apps/web/src/components/view/ViewNotebookRenderer.vue",
+        "frontend/apps/web/src/components/view/ViewFieldRenderer.vue",
+        "frontend/apps/web/src/components/view/ViewRelationalRenderer.vue",
+        "scripts/verify/web_contract_v2_frontend_architecture_guard.py",
+        "scripts/verify/test_web_contract_v2_frontend_architecture_guard.py",
+        "scripts/verify/frontend_relational_action_primitives_guard.py",
+        "scripts/verify/test_frontend_relational_action_primitives_guard.py",
+        "scripts/verify/frontend_contract_query_context_guard.py",
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+        "config/acceptance/evolution_binding.v1.json",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
+        "docs/frontend_productization/component-coverage-inventory.json",
+        "docs/frontend_productization/design-token-inventory.json",
+        "docs/frontend_productization/navigation-authority-inventory.json",
+        "docs/frontend_productization/page-surface-inventory.json",
+        "docs/frontend_productization/professionalization-gap-plan.md",
+        "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+        "docs/ops/iterations/frontend_presentation_legacy_view_renderer_retirement_15_20261213.md"
+      ],
+      "product_behavior": "No active product route loses a renderer because the five files have no incoming runtime imports; generated inventories stop advertising a second presentation chain; view switching, edit mode and designer navigation preserve only declared contract navigation query keys."
+    },
+    "exclusions": [
+      "Contract V2 or backend changes",
+      "Active ActionView, ContractFormPage, X2ManyRelationRenderer or relation lifecycle changes",
+      "Permission, workflow, write, data-source or user-journey changes",
+      "ORM, database, browser matrix, deployment or user acceptance"
+    ],
+    "run": ".agent/runs/FRONTEND-LEGACY-VIEW-RENDERER-RETIREMENT-15-20261213/run.json"
+  }
+}
