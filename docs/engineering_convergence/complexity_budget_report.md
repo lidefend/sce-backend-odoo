@@ -13,8 +13,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 8170 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7660 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7640 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7671 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7648 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7232 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6930 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
@@ -105,7 +105,7 @@ Generated from repository source files. This report is informational during the 
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 998 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 922 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
-| 704 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
+| 706 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
 | 551 | Shell script | `scripts/ops/audit_project_actions.sh` |
 
@@ -298,8 +298,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 8170 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7660 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7640 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7671 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7648 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7232 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6930 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |

@@ -97,16 +97,27 @@ class RelationalActionPrimitivesGuardTest(unittest.TestCase):
         )
 
     def test_readonly_attachment_cannot_restore_upload_control(self):
-        altered = self.x2many.replace('v-if="!field.readonly"\n        :key="uploadTick"', ':key="uploadTick"', 1)
-        self.assertTrue(any("readonly attachment authority" in error for error in validate(altered, self.view_relation)))
+        before = 'v-if="!field.readonly && attachmentUpload?.canUpload()"'
+        self.assertIn(before, self.x2many)
+        for after in ('v-if="attachmentUpload?.canUpload()"', 'v-if="!field.readonly"'):
+            with self.subTest(condition=after):
+                altered = self.x2many.replace(before, after, 1)
+                self.assertTrue(any("readonly attachment authority" in error for error in validate(altered, self.view_relation)))
 
     def test_readonly_attachment_cannot_restore_remove_control(self):
         altered = self.x2many.replace('v-if="!field.readonly"\n            variant="ghost"', 'variant="ghost"', 1)
         self.assertTrue(any("readonly attachment authority" in error for error in validate(altered, self.view_relation)))
 
     def test_readonly_attachment_upload_handler_fails_closed(self):
-        altered = self.x2many.replace('if (field.readonly) return;', '', 1)
-        self.assertTrue(any("readonly attachment authority" in error for error in validate(altered, self.view_relation)))
+        cases = (
+            ("if (field.readonly || !attachmentUpload?.canUpload()) return;", "if (field.readonly) return;"),
+            ("() => isCurrent() && !props.field.readonly && attachmentUpload.canUpload()", "() => isCurrent()"),
+        )
+        for before, after in cases:
+            with self.subTest(guard=before):
+                self.assertIn(before, self.x2many)
+                altered = self.x2many.replace(before, after, 1)
+                self.assertTrue(any("readonly attachment authority" in error for error in validate(altered, self.view_relation)))
 
     def test_parallel_command_is_rejected(self):
         altered = self.view_relation.replace('</template>', '<ScButton>parallel</ScButton>\n</template>', 1)
