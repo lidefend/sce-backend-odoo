@@ -1,3 +1,4 @@
+import { computed, type ComputedRef } from 'vue';
 import { bindNativeContext, bindNativeFieldTypes } from '../../nativeModifierContext';
 import type {
   ContractV2ActionRule,
@@ -601,21 +602,26 @@ export function toContractV2FormFieldDescriptor(row: ContractV2FieldDescriptor):
   };
 }
 
-const formFieldsByStore = new WeakMap<ContractV2NormalizedStore, Record<string, ContractV2FormFieldDescriptor>>();
+const formFieldsByStore = new WeakMap<
+  ContractV2NormalizedStore,
+  ComputedRef<Record<string, ContractV2FormFieldDescriptor>>
+>();
 
 export function resolveContractV2FormFieldMap(
   store: ContractV2NormalizedStore | null,
 ): Record<string, ContractV2FormFieldDescriptor> {
   if (!store) return {};
-  const existing = formFieldsByStore.get(store);
-  if (existing) return existing;
-  // Widgets belong to this decoded snapshot. A replacement contract creates a
-  // different store and rebuilds its own form descriptors.
-  const fields = Object.freeze(Object.fromEntries(Object.entries(resolveContractV2FieldDescriptorMap(store)).map(
-    ([fieldCode, row]) => [fieldCode, Object.freeze(toContractV2FormFieldDescriptor(row))],
-  )));
-  formFieldsByStore.set(store, fields);
-  return fields;
+  let fields = formFieldsByStore.get(store);
+  if (!fields) {
+    // Share one projection across form consumers and track reactive edits to its source.
+    fields = computed(() => Object.freeze(Object.fromEntries(
+      Object.entries(resolveContractV2FieldDescriptorMap(store)).map(
+        ([fieldCode, row]) => [fieldCode, Object.freeze(toContractV2FormFieldDescriptor(row))],
+      ),
+    )));
+    formFieldsByStore.set(store, fields);
+  }
+  return fields.value;
 }
 
 export function resolveContractV2VisibleFieldCodes(store: ContractV2NormalizedStore | null): string[] {
