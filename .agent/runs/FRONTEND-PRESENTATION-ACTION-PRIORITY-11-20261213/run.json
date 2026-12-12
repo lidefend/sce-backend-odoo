@@ -1,0 +1,106 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "71f027a3327af7554b46da31ad024396cbc1cb0e",
+  "scope": [
+    "frontend/apps/web/src/pages/contractForm/types.ts",
+    "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+    "frontend/apps/web/scripts/approval_contract_closure_test.ts",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/frontend_presentation_action_priority_11_20261213.md",
+    ".agent/goals/FRONTEND-PRESENTATION-ACTION-PRIORITY-11-20261213.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-ACTION-PRIORITY-11-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing action presentation, canonical form presenter, typecheck, lint and agent ledger tests only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.approval_contract.closure.unit verify.frontend.canonical_form_presenter.unit verify.frontend.typecheck.strict verify.frontend.lint.src verify.agent.ledger.unit",
+      "reason": "The batch changes the shared form action ordering consumed by approval and canonical form surfaces."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The final candidate must integrate against current main before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused presentation batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Action tier, priority and declaration order continue to come from Contract V2."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "approval_contract": {
+      "target": "verify.frontend.approval_contract.closure.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/types.ts",
+        "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+        "frontend/apps/web/scripts/approval_contract_closure_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "canonical_form_presenter": {
+      "target": "verify.frontend.canonical_form_presenter.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/types.ts",
+        "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/types.ts",
+        "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/types.ts",
+        "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-ACTION-PRIORITY-11-20261213.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-ACTION-PRIORITY-11-20261213/run.json",
+        "docs/ops/iterations/frontend_presentation_action_priority_11_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Finish the ledger receipt and commit FE-PRESENTATION-11, then publish the exact HEAD and run required PR CI.",
+  "id": "FRONTEND-PRESENTATION-ACTION-PRIORITY-11-20261213",
+  "branch": "feature/frontend-presentation-identity-20261213",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-ACTION-PRIORITY-11-20261213.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_action_priority_11_20261213.md"
+}

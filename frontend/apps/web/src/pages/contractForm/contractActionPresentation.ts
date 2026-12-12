@@ -171,6 +171,7 @@ export function buildContractFormActions(params: {
         required_params: row.required_params ?? row.requiredParams,
         requires_reason: row.requires_reason ?? row.requiresReason,
         presentation: row.presentation,
+        presentationPriority: row.presentationPriority ?? row.presentation_priority,
         warning_message: parseMaybeJsonRecord(row.presentation).warning_message,
         action_safety: row.actionSafety ?? row.action_safety,
         refresh_policy: row.refreshPolicy ?? row.refresh_policy ?? projectionRefreshPolicyForMode(row.refreshMode),
@@ -253,6 +254,12 @@ export function buildContractFormActions(params: {
       .filter((item): item is 'create' | 'edit' | 'readonly' => ['create', 'edit', 'readonly'].includes(item));
     const prompts = readActionPromptDeclaration(row);
     const presentationTier = String(presentation.tier || '').trim().toLowerCase();
+    const presentationPriority = toPositiveInt(
+      row.presentationPriority
+      ?? row.presentation_priority
+      ?? presentation.priority
+      ?? presentation.presentation_priority,
+    ) ?? undefined;
     const presentationSemantic = String(presentation.semantic || '').trim();
     if (row.visible === false || row.invisible === true) continue;
     const declaredAuthorizationAllowed = row.authorizationAllowed === false
@@ -384,14 +391,23 @@ export function buildContractFormActions(params: {
       requiredParams: prompts.requiredParams ?? [],
       requiresReason: prompts.requiresReason === true || prompts.requiredParams?.includes('reason') === true,
       presentationTier,
+      presentationPriority,
       destructive: presentation.semantic === 'destructive',
       mutation: protocol?.mutation,
       refreshPolicy: protocol?.refresh_policy,
     });
   }
   const tierOrder: Record<string, number> = { primary: 0, secondary: 1, overflow: 2 };
-  return out.sort((a, b) => (tierOrder[a.presentationTier || ''] ?? 3) - (tierOrder[b.presentationTier || ''] ?? 3)
-    || a.level.localeCompare(b.level) || a.label.localeCompare(b.label, 'zh-CN'))
+  return out
+    .map((action, index) => ({ action, index }))
+    .sort((left, right) => (
+      (tierOrder[left.action.presentationTier || ''] ?? 3)
+        - (tierOrder[right.action.presentationTier || ''] ?? 3)
+      || Number(right.action.presentationPriority || 0)
+        - Number(left.action.presentationPriority || 0)
+      || left.index - right.index
+    ))
+    .map(({ action }) => action)
     .filter((item) => (!item.visibleProfiles.length || item.visibleProfiles.includes(params.renderProfile)) && item.selection === 'none' && item.level !== 'toolbar');
 }
 

@@ -97,6 +97,38 @@ assert.deepEqual(
   ['action_approval_decision', 'action_approval_reject'],
   'the consumer must present the two delivered decision actions in declared order',
 );
+const prioritizedActions = buildContractFormActions({
+  model: 'payment.request',
+  recordId: 41,
+  renderProfile: 'readonly',
+  sceneReadyActions: [],
+  v2ButtonStatus: statuses,
+  v2ActionRuleList: [
+    { ...approveRow, label: 'A low priority', presentation_priority: 10 },
+    { ...rejectRow, label: 'Z high priority', presentation: { ...rejectRow.presentation, tier: 'primary' }, presentation_priority: 400 },
+  ],
+});
+assert.deepEqual(
+  prioritizedActions.map((action) => action.key),
+  ['action_approval_reject', 'action_approval_decision'],
+  'declared presentation priority must precede local label ordering within one tier',
+);
+const equalPriorityActions = buildContractFormActions({
+  model: 'payment.request',
+  recordId: 41,
+  renderProfile: 'readonly',
+  sceneReadyActions: [],
+  v2ButtonStatus: statuses,
+  v2ActionRuleList: [
+    { ...rejectRow, label: 'Z declared first', presentation: { ...rejectRow.presentation, tier: 'primary' }, presentation_priority: 100 },
+    { ...approveRow, label: 'A declared second', presentation_priority: 100 },
+  ],
+});
+assert.deepEqual(
+  equalPriorityActions.map((action) => action.key),
+  ['action_approval_reject', 'action_approval_decision'],
+  'equal declared priority must preserve contract declaration order instead of sorting by label',
+);
 const approve = actions.find((action) => action.key === 'action_approval_decision');
 const reject = actions.find((action) => action.key === 'action_approval_reject');
 assert.equal(approve?.enabled, true);

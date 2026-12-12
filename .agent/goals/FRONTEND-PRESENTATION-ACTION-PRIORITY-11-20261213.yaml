@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-ACTION-PRIORITY-11-20261213",
+    "title": "Honor declared presentation priority in form action ordering",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Canonical form action presentation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Order form actions by declared presentation tier and presentationPriority, preserving declaration order for equal declarations instead of using local label text as a second ordering authority.",
+    "why_here": "The contract already declares presentationPriority and declaration order; action ordering is presentation consumption, not a locale-dependent frontend inference.",
+    "why_not_elsewhere": [
+      "No Contract V2 or backend change is required.",
+      "No action availability, visibility, permission or execution changes.",
+      "No ORM or runtime environment is involved."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/pages/contractForm/types.ts",
+        "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+        "frontend/apps/web/scripts/approval_contract_closure_test.ts"
+      ],
+      "product_behavior": "Higher declared presentationPriority appears first within the same presentation tier; ties preserve contract declaration order."
+    },
+    "exclusions": [
+      "Action labels, permissions, visibility, availability or execution targets",
+      "Contract V2 or backend changes",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-ACTION-PRIORITY-11-20261213/run.json"
+  }
+}

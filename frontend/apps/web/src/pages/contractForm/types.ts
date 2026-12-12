@@ -52,6 +52,7 @@ export type ContractAction = {
   requiresReason: boolean;
   reasonPresentation?: ReasonPresentation;
   presentationTier?: 'primary' | 'secondary' | 'overflow' | string;
+  presentationPriority?: number;
   destructive?: boolean;
   confirmationMessage?: string;
   requiresConfirmation?: boolean;
