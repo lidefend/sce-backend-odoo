@@ -54,6 +54,8 @@ def _load_page_assembler():
     _install_module(
         "odoo.addons.smart_core.utils.delete_policy",
         resolve_unlink_policy=lambda *_args, **_kwargs: {},
+        unlink_policy_for_model=lambda policies, model: dict(policies.get(model, {})),
+        unlink_policy_map=lambda _env: {},
     )
     _install_module(
         "odoo.addons.smart_core.utils.extension_hooks",
@@ -181,6 +183,19 @@ class TestRelationEntryContract(unittest.TestCase):
         ])
         self.assertEqual(pairs, {(0, 1), (8, 2), (9, 3), (10, 4)})
         self.assertEqual(choices, {"x.related": (9, scoped_actions[1])})
+
+    def test_relation_map_loads_delete_policy_once_for_all_targets(self):
+        class Env(dict):
+            user = types.SimpleNamespace(groups_id=types.SimpleNamespace(ids=[]))
+
+        env = Env()
+        self.assembler.env = env
+        self.assembler._relation_open_authority = Mock(return_value=(set(), {}))
+        policies = {"x.first": {"allowed": True}, "x.second": {"allowed": False}}
+        with patch.object(sys.modules[self.assembler.__module__], "unlink_policy_map", return_value=policies) as load:
+            entries = self.assembler._build_relation_entry_map(["x.first", "x.second"])
+        load.assert_called_once_with(env)
+        self.assertEqual({model: entry["delete_policy"] for model, entry in entries.items()}, policies)
 
     def test_relation_map_reuses_native_action_metadata_only_for_equal_active_scope(self):
         module_name = "odoo.addons.smart_core.delivery.runtime_route_authority"

@@ -2,6 +2,9 @@
   "schema_version": 2,
   "baseline_sha": "e56e6553668f087c752227423620e68206b395ca",
   "scope": [
+    "addons/smart_core/utils/delete_policy.py",
+    "addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py",
+    "addons/smart_core/tests/test_record_denied_reason_projection.py",
     "frontend/apps/web/src/router/index.ts",
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts",

@@ -106,8 +106,12 @@ def unlink_policy_map(env, *, default_allowed_models: Iterable[str] | None = Non
 
 
 def resolve_unlink_policy(env, model: str, *, default_allowed_models: Iterable[str] | None = None) -> Dict[str, Any]:
-    model_name = str(model or "").strip()
     policies = unlink_policy_map(env, default_allowed_models=default_allowed_models)
+    return unlink_policy_for_model(policies, model)
+
+
+def unlink_policy_for_model(policies: Dict[str, Dict[str, Any]], model: str) -> Dict[str, Any]:
+    model_name = str(model or "").strip()
     if model_name in policies:
         return dict(policies[model_name])
     return _normalize_policy(

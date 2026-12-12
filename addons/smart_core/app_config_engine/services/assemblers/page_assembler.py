@@ -31,7 +31,11 @@ from odoo import _
 from odoo.addons.smart_core.utils.native_modifier import native_view_bool_attr
 from odoo.exceptions import AccessError
 from odoo.http import request
-from odoo.addons.smart_core.utils.delete_policy import resolve_unlink_policy
+from odoo.addons.smart_core.utils.delete_policy import (
+    resolve_unlink_policy,
+    unlink_policy_for_model,
+    unlink_policy_map,
+)
 from odoo.addons.smart_core.utils.extension_hooks import call_extension_hook_first
 from odoo.addons.smart_core.utils.contract_governance_field_semantics import project_declared_field_temporal
 from odoo.addons.smart_core.core.unified_page_contract_v2_modifier_dependencies import collect_modifier_dependency_fields
@@ -3437,7 +3441,7 @@ class PageAssembler:
                         "reason_code": override_error,
                     })
                 desc["relation_entry"] = relation_entry
-                projected_relation_entries[str(field_name or "").strip()] = deepcopy(relation_entry)
+                projected_relation_entries[str(field_name or "").strip()] = relation_entry
         self._project_relation_entries_into_views(
             data.get("views"),
             projected_relation_entries,
@@ -4358,6 +4362,10 @@ class PageAssembler:
         if not relation_models:
             return {}
         user_group_ids = set(self.env.user.groups_id.ids)
+        try:
+            delete_policies = unlink_policy_map(self.env)
+        except Exception:
+            delete_policies = None
 
         def _allowed_by_groups(record):
             group_ids = set(record.groups_id.ids)
@@ -4379,20 +4387,19 @@ class PageAssembler:
             except Exception:
                 return False
         def _safe_delete_policy(model_name):
-            try:
-                return resolve_unlink_policy(self.env, model_name)
-            except Exception:
-                return {
-                    "model": model_name,
-                    "allowed": False,
-                    "delete_mode": "none",
-                    "reason_code": "DELETE_POLICY_DENIED",
-                    "message": _("当前模型未开放删除"),
-                    "source": "delete_policy_error",
-                    "requires_acl": True,
-                    "requires_record_rule": True,
-                    "dry_run_supported": True,
-                }
+            if delete_policies is not None:
+                return unlink_policy_for_model(delete_policies, model_name)
+            return {
+                "model": model_name,
+                "allowed": False,
+                "delete_mode": "none",
+                "reason_code": "DELETE_POLICY_DENIED",
+                "message": _("当前模型未开放删除"),
+                "source": "delete_policy_error",
+                "requires_acl": True,
+                "requires_record_rule": True,
+                "dry_run_supported": True,
+            }
 
         try:
             visible_menu_ids = set(self.env["ir.ui.menu"]._visible_menu_ids())
