@@ -2,6 +2,7 @@
   "schema_version": 2,
   "baseline_sha": "84995b94eb8262af28bcde2bfb12a943a2e8db34",
   "scope": [
+    "addons/smart_construction_core/views/core/settlement_views.xml",
     ".agent/EXECUTION_PITFALLS.md",
     "addons/smart_construction_core/services/capability_registry.py",
     "addons/smart_construction_scene/services/capability_scene_targets.py",
@@ -185,6 +186,7 @@
       "target": "verify.product.fact_closure.orm",
       "kind": "runtime",
       "inputs": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
         "addons/smart_construction_core/services/capability_registry.py",
         "addons/smart_construction_scene/services/capability_scene_targets.py",
         "addons/smart_core/utils/delete_policy.py",
@@ -220,7 +222,7 @@
       "detail": "Exact local candidate 63ed2864b met the budget in both five-sample runs. Cold driver medians were 1579 ms and 1518 ms, with maxima of 2058 ms and 1554 ms. The second series ran after process restart. Formal paired Practice deployment and S2 acceptance remain open."
     }
   ],
-  "next_exact_step": "Run integration preflight against main 84995b94e and recheck the settlement visibility guard after its verified dependency reaches main. Verify the published-menu and retained-reopen budgets on the exact paired Practice deployment, including a post-restart sample.",
+  "next_exact_step": "Verify the integrated candidate against main 84995b94e, then verify the published-menu and retained-reopen budgets on the exact paired Practice deployment, including a post-restart sample.",
   "id": "PROJECT-INTAKE-FIRST-LOAD-20261212",
   "branch": "fix/project-intake-performance-on-main-1238",
   "status": "verification_pending",
