@@ -1730,21 +1730,20 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
             execution.with_user(user).action_confirm()
         self.assertEqual(execution.state, "draft")
 
-    def test_payment_execution_requires_complete_accounts_method_and_amount_ceiling(self):
+    def test_payment_execution_requires_complete_accounts_and_amount_ceiling(self):
         request, execution = self._approved_execution()
         base_values = {
             "payment_account_name": "P1 Company Operating Account",
             "payment_bank_name": "P1 Construction Bank",
             "payment_account_no": "P1-SYNTH-PAYMENT-ACCOUNT",
-            "payment_method": "bank_transfer",
         }
         execution.write(base_values)
         execution.write({"paid_amount": request.amount + 1})
         with self.assertRaisesRegex(UserError, "实付金额不得超过付款申请剩余可付金额"):
             execution.action_confirm()
         execution.write({"paid_amount": request.amount, "payment_method": False})
-        self.assertTrue(execution.payment_method_required)
         self.assertFalse(execution.payment_method)
+        execution.write({"note": "draft remains saveable"})
 
         def submission_status():
             result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({
@@ -1761,16 +1760,19 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
             return [row for row in data["statusContract"]["buttonStatus"]
                     if row.get("backendIdentity") in identities]
 
-        blocked = submission_status()
-        self.assertTrue(blocked)
-        self.assertTrue(all(status["disabled"] or not status["visible"] for status in blocked))
-        with self.assertRaisesRegex(UserError, "必须选择付款方式"):
-            execution.action_confirm()
-        execution.write({"payment_method": "bank_transfer"})
-        self.assertTrue(any(status["visible"] and not status["disabled"] for status in submission_status()))
+        submit_status = submission_status()
+        self.assertTrue(submit_status)
+        self.assertTrue(any(status["visible"] and not status["disabled"] for status in submit_status))
+        self.assertTrue(all(
+            status.get("reasonCode") != "PAYMENT_EXECUTION_MISSING_PAYMENT_METHOD"
+            for status in submit_status
+        ))
         execution.write({"payment_bank_name": False})
         with self.assertRaisesRegex(UserError, "完整填写付款户名、开户行和账号"):
             execution.action_confirm()
+        execution.write({"payment_bank_name": "P1 Construction Bank"})
+        execution.action_confirm()
+        self.assertNotEqual(execution.state, "draft")
 
     def test_payment_execution_payee_snapshot_cannot_be_overridden(self):
         request = self._set_request_state(self._request())
