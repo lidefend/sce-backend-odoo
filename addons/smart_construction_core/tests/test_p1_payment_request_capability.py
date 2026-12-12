@@ -1743,9 +1743,32 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
         with self.assertRaisesRegex(UserError, "实付金额不得超过付款申请剩余可付金额"):
             execution.action_confirm()
         execution.write({"paid_amount": request.amount, "payment_method": False})
+        self.assertTrue(execution.payment_method_required)
+        self.assertFalse(execution.payment_method)
+
+        def submission_status():
+            result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({
+                "op": "model", "model": execution._name, "record_id": execution.id,
+                "view_type": "form", "render_profile": "edit", "client_type": "web_pc",
+                "delivery_profile": "full", "accepted_contract_versions": ["2.7.x"],
+            })
+            envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
+            self.assertTrue(envelope["ok"], envelope)
+            data = envelope["data"]
+            identities = {row["backendIdentity"] for row in data["actionContract"]["actionRuleList"]
+                          if (row.get("button") or {}).get("name") == "action_confirm"}
+            self.assertTrue(identities)
+            return [row for row in data["statusContract"]["buttonStatus"]
+                    if row.get("backendIdentity") in identities]
+
+        blocked = submission_status()
+        self.assertTrue(blocked)
+        self.assertTrue(all(status["disabled"] or not status["visible"] for status in blocked))
         with self.assertRaisesRegex(UserError, "必须选择付款方式"):
             execution.action_confirm()
-        execution.write({"payment_method": "bank_transfer", "payment_bank_name": False})
+        execution.write({"payment_method": "bank_transfer"})
+        self.assertTrue(any(status["visible"] and not status["disabled"] for status in submission_status()))
+        execution.write({"payment_bank_name": False})
         with self.assertRaisesRegex(UserError, "完整填写付款户名、开户行和账号"):
             execution.action_confirm()
 

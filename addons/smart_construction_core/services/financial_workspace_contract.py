@@ -590,6 +590,7 @@ def build_financial_form_business_actions(env, model_name, record_id):
                 blocked_message = str(row.get("handoff_hint") or "当前角色无权执行该动作。")
             actions.append({
                 "key": f"payment_{action_key}", "action_key": action_key, "label": label,
+                "work_item_action_key": PaymentActionProjection.work_item_action_key(action_key),
                 "kind": "object", "name": method, "payload": {"method": method, "type": "object"},
                 "level": "header", "source_widget_id": "page.header",
                 "selection": "none", "visible_profiles": ["edit", "readonly"], "method": method,

@@ -136,7 +136,7 @@ def _load_handler():
         captured["scene_envelope"] = deepcopy(kwargs.get("scene_envelope"))
         return {"pageInfo": {}, "meta": {}}
 
-    def _project_runtime_business_actions(contract):
+    def _project_runtime_business_actions(contract, *, work_item=False):
         captured["runtime_business_actions_projected"] = True
         return contract
 

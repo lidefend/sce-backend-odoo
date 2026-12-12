@@ -676,7 +676,9 @@ class BusinessConfigSnapshotCompareHandler(_BusinessConfigSurfaceBase):
         params = self.params if isinstance(self.params, dict) else {}
         snapshot = self._load_snapshot_payload(params.get("snapshot") or params.get("snapshot_json") or params.get("snapshotJson"))
         if not snapshot:
-            return self._err(400, "snapshot 必须是 make verify.business_config.snapshot 导出的 JSON 对象", "USER_ERROR")
+            return {"ok": False, "code": 400, "error": {
+                "code": "USER_ERROR", "message": "snapshot 必须是 make verify.business_config.snapshot 导出的 JSON 对象",
+            }}
         return {
             "ok": True,
             "data": self._compare_snapshot(snapshot),
@@ -1392,6 +1394,15 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
         contract["runtime_carrier"] = cls.INTENT_TYPE
         return contract
 
+    def _bootstrap_target(self, intent, *, payload):
+        try:
+            return self.execute_intent(intent, payload=payload)
+        except (AccessError, ValidationError) as exc:
+            return {"ok": False, "error": {
+                "code": "PERMISSION_DENIED" if isinstance(exc, AccessError) else "VALIDATION_ERROR",
+                "message": str(exc),
+            }}
+
     def _bootstrap_row(self, row: dict, *, role_key: str, view_id: int = 0) -> dict:
         from .form_field_configuration import (
             BusinessConfigAnalysisBootstrapHandler,
@@ -1408,7 +1419,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
         action_id = _to_int(row.get("action_id"))
         model = _to_text(row.get("model"))
         if "form" in missing:
-            form_result = self.execute_intent(BusinessConfigFormBootstrapHandler.INTENT_TYPE, payload={
+            form_result = self._bootstrap_target(BusinessConfigFormBootstrapHandler.INTENT_TYPE, payload={
                     "params": {
                         "model": model,
                         "action_id": action_id,
@@ -1432,7 +1443,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                 failed = True
         list_search_types = [view_type for view_type in missing if view_type in {"tree", "search"}]
         if list_search_types:
-            list_result = self.execute_intent(BusinessConfigListSearchBootstrapHandler.INTENT_TYPE, payload={
+            list_result = self._bootstrap_target(BusinessConfigListSearchBootstrapHandler.INTENT_TYPE, payload={
                     "params": {
                         "model": model,
                         "action_id": action_id,
@@ -1457,7 +1468,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                 failed = True
         analysis_types = [view_type for view_type in missing if view_type in {"pivot", "graph"}]
         if analysis_types:
-            analysis_result = self.execute_intent(BusinessConfigAnalysisBootstrapHandler.INTENT_TYPE, payload={
+            analysis_result = self._bootstrap_target(BusinessConfigAnalysisBootstrapHandler.INTENT_TYPE, payload={
                     "params": {
                         "model": model,
                         "action_id": action_id,
@@ -1502,6 +1513,8 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
         raw_batch_limit = _to_int(params.get("batch_limit") or params.get("batchLimit")) or 300
         batch_limit = max(1, min(raw_batch_limit, 300))
         scan = BusinessConfigCoverageScanHandler.handle(self)
+        if isinstance(scan, dict) and scan.get("ok") is False:
+            return scan
         rows = (scan.get("data") or {}).get("items") if isinstance(scan, dict) else []
         candidates = [
             row for row in (rows or [])
@@ -1521,8 +1534,10 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
             else:
                 failed_count += 1
                 saved_count += int(item.get("saved_count") or 0)
+        # Nested intents roll back failing operations. The batch result still
+        # reports successful operations and per-target failures.
         return {
-            "ok": failed_count == 0,
+            "ok": True,
             "data": {
                 "model": _to_text((scan.get("data") or {}).get("model")) if isinstance(scan, dict) else "",
                 "view_id": view_id,

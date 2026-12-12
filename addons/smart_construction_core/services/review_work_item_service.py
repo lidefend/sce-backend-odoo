@@ -3,6 +3,7 @@ from urllib.parse import urlencode
 
 from odoo.exceptions import AccessError
 from odoo.addons.smart_core.core.project_context import record_in_business_scope
+from .payment_request_action_projection import PaymentActionProjection
 from .payment_request_work_item_service import PaymentRequestWorkItemService
 
 _REVIEW_DECISION_METHODS = {
@@ -76,7 +77,12 @@ class CurrentWorkItemService:
                         item["target"] = target
                         for action in item.get("actions") or []:
                             if action.get("intent") == "execute_button":
-                                action["params"] = {**action.get("params", {}),
+                                params = dict(action.get("params") or {})
+                                button = dict(params.get("button") or {})
+                                source_key = PaymentActionProjection.work_item_action_key(action.get("key"))
+                                if source_key:
+                                    button["source_action_key"] = source_key
+                                action["params"] = {**params, "button": button,
                                                     "meta": {"work_item_origin": dict(origin)}}
                     continue
                 todo["items"].append({

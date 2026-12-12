@@ -24,7 +24,10 @@ class ScenarioDependencyDiagnosisGetHandler(BaseIntentHandler):
     }
 
     def handle(self, payload=None, params=None, ctx=None):
-        params = payload if payload is not None else params if params is not None else self.params
+        if payload is not None:
+            params = payload.get("params", payload) if isinstance(payload, dict) else payload
+        elif params is None:
+            params = self.params
         if not isinstance(params, dict):
             return {"ok": False, "error": {"code": 400, "message": "invalid diagnosis parameters"}}
         scene_key = params.get("scene_key")

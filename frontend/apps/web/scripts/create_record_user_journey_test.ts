@@ -197,6 +197,40 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
 }
 
 {
+  const priorWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const calls: Array<{ nonce: string; src: string }> = [];
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      location: { origin: 'http://practice.example' },
+      crypto: { getRandomValues: (bytes: Uint8Array) => bytes.fill(calls.length + 1) },
+    },
+  });
+  try {
+    const navigation = useRecordRelationshipNavigation({
+      captureRelationRequest: () => () => true,
+      relationCreateMode: () => 'dialog',
+      relationEntry: () => ({ sceneKey: 'entry.account.create' }),
+      router: { resolve: ({ query }: { query: Record<string, string> }) =>
+        ({ href: `/s/entry.account.create?${new URLSearchParams(query)}` }) },
+      openRelationCreateDialog: (options: { nonce: string; src: string }) => calls.push(options),
+      relationUiLabel: () => 'Create account',
+      model: ref('res.partner'),
+    });
+    const field = { relation: 'account.account' } as never;
+    await navigation.openRelationCreateForm('property_account_payable_id', field);
+    await navigation.openRelationCreateForm('property_account_payable_id', field);
+    assert.equal(calls.length, 2);
+    assert.match(calls[0].nonce, /^[0-9a-f]{32}$/);
+    assert.notEqual(calls[0].nonce, calls[1].nonce);
+    assert.equal(new URL(calls[0].src).searchParams.get('relation_dialog_nonce'), calls[0].nonce);
+  } finally {
+    if (priorWindow) Object.defineProperty(globalThis, 'window', priorWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
+}
+
+{
   const descriptor = { fieldType: 'many2one', relation: 'x.related', relationEntry: {
     can_read: true, can_create: true,
     inline_create: { enabled: true, create_on_no_match: true, name_field: 'name', match: 'single_contains_or_exact' },

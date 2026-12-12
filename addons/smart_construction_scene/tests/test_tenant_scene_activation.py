@@ -1213,10 +1213,13 @@ class TestDiagnosisCompanyContext(unittest.TestCase):
             result = self.handler.handle({"scene_key": " new.scene ", "company_id": 2},
                                          params={"scene_key": "ignored.scene", "company_id": 1})
             self.assertEqual(result["data"], {"scene_key": "new.scene", "company_id": 2})
+            self.assertTrue(self.handler.handle({
+                "intent": "scenario.dependency.diagnosis.get", "params": {"scene_key": "public.scene"},
+            })["ok"])
             self.assertTrue(self.handler.handle(params={"scene_key": "params.scene"})["ok"])
             self.assertTrue(self.handler.handle()["ok"])
         self.assertEqual(calls[0], ("new.scene", 2, 2, 7, {"lang": "zh_CN", "allowed_company_ids": [2]}))
-        self.assertEqual([call[0] for call in calls], ["new.scene", "params.scene", "old.scene"])
+        self.assertEqual([call[0] for call in calls], ["new.scene", "public.scene", "params.scene", "old.scene"])
         self.assertEqual(self.handler.env.company.id, 1)
 
     def test_invalid_company_is_rejected_before_service_or_orm(self):

@@ -53,6 +53,7 @@ class ProjectPlanBootstrapEnterHandler(ProjectContextResolverMixin, BaseIntentHa
             ).source_authority_contract()
             return {
                 "ok": False,
+                "code": 400,
                 "error": {
                     "code": "PROJECT_CONTEXT_MISSING",
                     "message": "缺少 project_id，无法进入计划编排场景",
@@ -81,6 +82,7 @@ class ProjectPlanBootstrapEnterHandler(ProjectContextResolverMixin, BaseIntentHa
         if not resolution.available:
             return {
                 "ok": False,
+                "code": 404,
                 "error": {
                     "code": "PROJECT_NOT_FOUND",
                     "message": "项目不存在或当前账号不可访问",

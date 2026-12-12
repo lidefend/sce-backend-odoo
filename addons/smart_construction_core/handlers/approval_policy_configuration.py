@@ -245,7 +245,9 @@ class ApprovalPolicyConfigGetHandler(BaseIntentHandler):
         params = self.params if isinstance(self.params, dict) else {}
         model = _to_text(params.get("model") or params.get("target_model") or params.get("targetModel"))
         if not model:
-            raise ValidationError("请选择需要配置审批的业务。")
+            return {"ok": False, "code": 400, "error": {
+                "code": "MISSING_PARAMS", "message": "请选择需要配置审批的业务。",
+            }}
         Policy = self._policy_model()
         return {"ok": True, "data": self._payload(Policy, model), "meta": {"intent": self.INTENT_TYPE, "source_authority": self.source_authority_contract()}}
 

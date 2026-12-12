@@ -56,6 +56,9 @@ class VisualizationChartFetchHandler(BaseIntentHandler):
     def _error(self, code, message, suggested_action, ts0, data=None):
         return {
             "ok": False,
+            "code": {
+                "MISSING_PARAMS": 400, "PROJECT_NOT_FOUND": 404, "CHART_NOT_REGISTERED": 404,
+            }.get(code, 500),
             "error": {
                 "code": code,
                 "message": message,

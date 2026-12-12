@@ -2697,6 +2697,42 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             for row in contract["actionContract"]["actionRuleList"]
         ))
 
+    def test_assigned_work_item_retains_one_identity_across_three_native_occurrences(self):
+        method = "action_approval_decision"
+        headers = [{
+            "key": f"approve_{index}", "label": "Approve", "kind": "object",
+            "payload": {"method": method, "type": "object"},
+            "native_identity": {
+                "authoritative": True, "type": "object", "name": method,
+                "canonical_region": "form.header", "native_locator": f"/form[1]/header[1]/button[{index}]",
+                "occurrence_index": index,
+            },
+            "allowed": True, "enabled": True, "entitlement_evaluated": True,
+        } for index in range(1, 4)]
+        for work_item in (False, True):
+            with self.subTest(work_item=work_item):
+                contract = assembler.assemble_unified_page_contract_v2(
+                    {"model": "x.document", "view_type": "form",
+                     "views": {"form": {"layout": [], "header_buttons": headers}}},
+                    source_type="ui.contract", client_type="web_pc", request_id="test.work.item.action",
+                )
+                contract["runtimeContract"]["businessActions"] = [{
+                    "key": "payment_approve", "work_item_action_key": "payment_work_item_approve",
+                    "label": "Approve", "kind": "object", "method": method, "intent": "execute_button",
+                    "allowed": True, "enabled": True,
+                }]
+                assembler.project_runtime_business_actions(contract, work_item=work_item)
+                rules = contract["actionContract"]["actionRuleList"]
+                native_rules = [row for row in rules if (row.get("nativeIdentity") or {}).get("name") == method]
+                self.assertEqual(len(native_rules), 3, native_rules)
+                self.assertTrue(all(any(trace.get("sourceActionKey") == "payment_approve"
+                                        for trace in row["sourceTrace"]) for row in native_rules))
+                assigned = [row for row in rules if row.get("sourceChannel") == "assigned_work_item_action"]
+                self.assertEqual(len(assigned), int(work_item), assigned)
+                if assigned:
+                    self.assertEqual(assigned[0]["backendIdentity"], "assigned_work_item:payment_work_item_approve")
+                    self.assertIs(assigned[0]["entitlementEvaluated"], True)
+
     def test_runtime_business_action_identity_matrix_and_final_seal(self):
         contract = assembler.assemble_unified_page_contract_v2(
             {"model": "x.document", "view_type": "form", "views": {"form": {"layout": []}}},
