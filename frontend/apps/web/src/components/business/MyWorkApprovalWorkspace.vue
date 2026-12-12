@@ -120,7 +120,12 @@ import { createContextRequestOwner, currentContextEpoch, isCurrentContextEpoch, 
 import { executeProjectionRefresh } from '../../app/projectionRefreshRuntime';
 import { useSessionStore } from '../../stores/session';
 import { buildPagePath } from '../../app/contracts/v2/pageEntry';
-import { formatProductMyWorkFact, partitionProductMyWorkFacts, productMyWorkIdentityDisplay } from '../../app/presentation/productMyWorkPresentation';
+import {
+  formatProductMyWorkFact,
+  partitionProductMyWorkFacts,
+  productMyWorkIdentityDisplay,
+  productMyWorkSearchMatches,
+} from '../../app/presentation/productMyWorkPresentation';
 import { statusBadgeSemantic } from '../../app/presentation/businessValuePresentation';
 import { useRuntimeTimeZone } from '../../app/runtimeTimeZone';
 import ScActionBar from '../design-system/ScActionBar.vue';
@@ -178,11 +183,11 @@ function selectOverflowAction(item: ProductMyWorkItem, value: ScDropdownItem['va
 const visibleSections = computed(() => {
   const selected = props.workspace.sections.find((row) => row.key === activeSection.value);
   const sections = selected ? [selected] : props.workspace.sections;
-  const query = searchText.value.toLocaleLowerCase('zh-CN');
+  const query = searchText.value.trim();
   return sections.map((section) => {
     const items = section.items.filter((item) => {
       if (!query) return true;
-      return String(item.search_text || '').toLocaleLowerCase('zh-CN').includes(query);
+      return productMyWorkSearchMatches(item.search_text, query);
     });
     const option = props.workspace.presentation.sort_options.find((row) => row.key === sortMode.value);
     items.sort((left, right) => {

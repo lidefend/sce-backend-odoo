@@ -5,6 +5,7 @@ import {
 } from './businessValuePresentation';
 import { contractGapError } from '../contract/contractGap';
 import { FIELD_VALUE_EMPTY_TEXT, formatTemporalFieldValue } from '../../utils/fieldSemantics';
+import { runtimeLocale } from '../../utils/localizedDisplay';
 
 export type ProductMyWorkFactPresentation = {
   key: string;
@@ -64,6 +65,19 @@ export function productMyWorkTaskFacts(
   return hasAmountChip
     ? facts.filter((fact) => fact.display_role !== 'money')
     : facts;
+}
+
+export function productMyWorkSearchMatches(
+  searchText: unknown,
+  query: unknown,
+  locale = '',
+): boolean {
+  const requested = String(query ?? '').trim();
+  if (!requested) return true;
+  const resolvedLocale = String(locale || runtimeLocale()).trim().replace('_', '-') || 'zh-CN';
+  return String(searchText ?? '')
+    .toLocaleLowerCase(resolvedLocale)
+    .includes(requested.toLocaleLowerCase(resolvedLocale));
 }
 
 export function partitionProductMyWorkFacts(
