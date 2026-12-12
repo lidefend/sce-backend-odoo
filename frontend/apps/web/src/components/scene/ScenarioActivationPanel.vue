@@ -54,13 +54,13 @@
                 />
                 <span>{{ group.center.status_label }}</span>
               </div>
-              <details
+              <ScDisclosure
                 v-if="group.scenarios.length"
                 class="scenario-activation-panel__branch"
                 :open="expandedCenters.has(group.center.key)"
-                @toggle="rememberExpansion(expandedCenters, group.center.key, $event)"
+                :title="`${group.scenarios.length} 个场景 · ${group.center.enabled_scene_count} 个生效`"
+                @update:open="rememberExpansion(expandedCenters, group.center.key, $event)"
               >
-                <summary>{{ group.scenarios.length }} 个场景 · {{ group.center.enabled_scene_count }} 个生效</summary>
                 <ul class="scenario-activation-panel__tree">
                   <li
                     v-for="row in group.scenarios"
@@ -86,13 +86,13 @@
                     <p v-if="row.enablement_blockers.length" class="scenario-activation-panel__blockers">
                       {{ row.product_qualification.label }} · {{ qualificationVersion(row) }}
                     </p>
-                    <details
+                    <ScDisclosure
                       v-if="row.menus.length"
                       class="scenario-activation-panel__branch"
                       :open="expandedScenarios.has(row.scene_key)"
-                      @toggle="rememberExpansion(expandedScenarios, row.scene_key, $event)"
+                      :title="`${row.menus.length} 个菜单`"
+                      @update:open="rememberExpansion(expandedScenarios, row.scene_key, $event)"
                     >
-                      <summary>{{ row.menus.length }} 个菜单</summary>
                       <ul class="scenario-activation-panel__tree">
                         <li
                           v-for="menu in row.menus"
@@ -115,10 +115,10 @@
                           </ScButton>
                         </li>
                       </ul>
-                    </details>
+                    </ScDisclosure>
                   </li>
                 </ul>
-              </details>
+              </ScDisclosure>
             </li>
           </ul>
           <div v-if="actor?.can_manage_enterprise_configuration" class="scenario-activation-panel__center-actions">
@@ -141,6 +141,7 @@
 import { computed, reactive } from 'vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScCheckbox from '../design-system/ScCheckbox.vue';
+import ScDisclosure from '../design-system/ScDisclosure.vue';
 import ScInlineState from '../design-system/ScInlineState.vue';
 import {
   groupScenariosByCenter,
@@ -166,8 +167,8 @@ const {
 const expandedCenters = reactive(new Set<string>());
 const expandedScenarios = reactive(new Set<string>());
 
-function rememberExpansion(branches: Set<string>, key: string, event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open) branches.add(key);
+function rememberExpansion(branches: Set<string>, key: string, open: boolean) {
+  if (open) branches.add(key);
   else branches.delete(key);
 }
 
@@ -258,8 +259,7 @@ function qualificationVersion(row: BusinessScenario) {
   gap: 8px 14px;
   min-height: 28px;
 }
-.scenario-activation-panel__node-heading > span:nth-child(2),
-.scenario-activation-panel__branch > summary {
+.scenario-activation-panel__node-heading > span:nth-child(2) {
   color: var(--sc-app-text-secondary);
   font-size: 12px;
 }
@@ -268,7 +268,6 @@ function qualificationVersion(row: BusinessScenario) {
   padding-left: 12px;
   border-left: 1px solid var(--sc-app-border);
 }
-.scenario-activation-panel__branch > summary { cursor: pointer; }
 .scenario-activation-panel__center-actions {
   margin-top: 14px;
 }
