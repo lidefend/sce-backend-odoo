@@ -300,7 +300,28 @@ function fieldIsDecisionMoney(field: CanonicalFormNode['fields'][number]): boole
     && !field.disabled;
 }
 
-function projectRelationNode(node: CanonicalFormNode): CanonicalFormNode {
+function declaredSemanticOccurrenceIdentity(value: {
+  semanticRole: string;
+  semanticSlot: string;
+  semanticGroup: string;
+}): string {
+  const role = value.semanticRole.trim();
+  const slot = value.semanticSlot.trim();
+  const group = value.semanticGroup.trim();
+  return role || slot || group ? `semantic:${role}|${slot}|${group}` : '';
+}
+
+function relationTitleFoldsIntoOnlyField(
+  node: CanonicalFormNode,
+  relationFields: CanonicalFormNode['fields'],
+): boolean {
+  if (relationFields.length !== 1) return false;
+  const nodeIdentity = declaredSemanticOccurrenceIdentity(node);
+  const fieldIdentity = declaredSemanticOccurrenceIdentity(relationFields[0]);
+  return Boolean(nodeIdentity && fieldIdentity && nodeIdentity === fieldIdentity);
+}
+
+export function projectRelationNode(node: CanonicalFormNode): CanonicalFormNode {
   const directRelation = node.semanticRole === 'relation' || node.kind.trim().toLowerCase() === 'relation';
   const revealRelationIdentity = (field: CanonicalFormNode['fields'][number]) => (
     fieldHasBusinessRelationCapability(field) ? { ...field, hideLabel: false } : field
@@ -312,8 +333,7 @@ function projectRelationNode(node: CanonicalFormNode): CanonicalFormNode {
       children: node.children.map(projectRelationNode).filter(nodeHasContent),
     };
     const relationFields = collectVisibleFields(projected).filter(fieldHasBusinessRelationCapability);
-    const onlyRelationLabel = relationFields.length === 1 ? relationFields[0].label.trim().toLocaleLowerCase() : '';
-    return projected.title.trim().toLocaleLowerCase() === onlyRelationLabel
+    return relationTitleFoldsIntoOnlyField(projected, relationFields)
       ? { ...projected, title: '' }
       : projected;
   }
@@ -323,8 +343,7 @@ function projectRelationNode(node: CanonicalFormNode): CanonicalFormNode {
     children: node.children.map(projectRelationNode).filter(nodeHasContent),
   };
   const relationFields = collectVisibleFields(projected).filter(fieldHasBusinessRelationCapability);
-  const onlyRelationLabel = relationFields.length === 1 ? relationFields[0].label.trim().toLocaleLowerCase() : '';
-  return projected.title.trim().toLocaleLowerCase() === onlyRelationLabel
+  return relationTitleFoldsIntoOnlyField(projected, relationFields)
     ? { ...projected, title: '' }
     : projected;
 }
@@ -334,10 +353,8 @@ function relationRoleNodes(nodes: CanonicalFormNode[]): CanonicalFormNode[] {
 }
 
 function titleOccurrenceIdentity(node: CanonicalFormNode): string {
-  const role = node.semanticRole.trim();
-  const slot = node.semanticSlot.trim();
-  const group = node.semanticGroup.trim();
-  if (role || slot || group) return `semantic:${role}|${slot}|${group}`;
+  const declared = declaredSemanticOccurrenceIdentity(node);
+  if (declared) return declared;
   return `node:${node.nodeId}`;
 }
 

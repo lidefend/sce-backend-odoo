@@ -19,6 +19,7 @@ import {
 } from '../src/app/presentation/contractFormPresenter';
 import {
   composeCanonicalFormFloorplan,
+  projectRelationNode,
   suppressRepeatedTitles,
 } from '../src/app/presentation/canonicalFormFloorplan';
 import { buildContractFormActions } from '../src/pages/contractForm/contractActionPresentation';
@@ -2747,6 +2748,38 @@ assert.deepEqual(
   ['Shared semantic heading', 'Shared semantic heading'],
   'same title text must not collapse distinct declared semantic groups',
 );
+const relationTitleField = {
+  label: 'Relationship lines', fieldType: 'one2many', semanticRole: 'relation',
+  semanticSlot: 'lines', semanticGroup: 'lines', visible: true, readonly: false,
+  disabled: false, value: [], hideLabel: false,
+  fieldDescriptor: { widgetType: 'one2many', relation: 'x.line' },
+} as never;
+const relationTitleNode = {
+  nodeId: 'section.relation-lines', kind: 'group', title: 'Relationship lines',
+  semanticRole: 'relation', semanticSlot: 'lines', semanticGroup: 'lines',
+  fields: [relationTitleField], children: [], visible: true,
+} as never;
+assert.equal(
+  projectRelationNode(relationTitleNode).title,
+  '',
+  'matching declared semantic identities may fold the relation container title',
+);
+assert.equal(
+  projectRelationNode({
+    ...relationTitleNode,
+    semanticGroup: 'different-group',
+  }).title,
+  'Relationship lines',
+  'same label text must not fold a relation title from a different semantic group',
+);
+assert.equal(
+  projectRelationNode({
+    ...relationTitleNode,
+    semanticRole: '', semanticSlot: '', semanticGroup: '',
+  }).title,
+  'Relationship lines',
+  'unresolved relation title identity stays visible',
+);
 
 const semanticContextSnapshot = structuredClone(semanticReadonlySnapshot);
 function addContextGroup(groupId: string, fieldCodes: string[]) {
@@ -2794,7 +2827,15 @@ const semanticLineNode = [...semanticContextModel.zones.primary, ...semanticCont
   })
   .find((node) => node.fields.some((field) => field.fieldCode === 'line_ids'));
 assert.ok(semanticLineNode, 'semantic context fixture must expose its detail collection node');
-semanticLineNode.title = semanticLineNode.fields.find((field) => field.fieldCode === 'line_ids')?.label || '';
+const semanticLineField = semanticLineNode.fields.find((field) => field.fieldCode === 'line_ids');
+assert.ok(semanticLineField, 'semantic context fixture must expose its detail collection field');
+semanticLineNode.title = semanticLineField.label || '';
+semanticLineNode.semanticRole = 'relation';
+semanticLineNode.semanticSlot = 'lines';
+semanticLineNode.semanticGroup = 'lines';
+semanticLineField.semanticRole = 'relation';
+semanticLineField.semanticSlot = 'lines';
+semanticLineField.semanticGroup = 'lines';
 const semanticContextFloorplan = composeCanonicalFormFloorplan(semanticContextModel);
 assert.equal(
   collectTitles(semanticContextFloorplan.relationNodes).includes(semanticLineNode.title),
