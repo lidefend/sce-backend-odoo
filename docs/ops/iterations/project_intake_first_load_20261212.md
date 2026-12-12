@@ -218,3 +218,24 @@ S2 保持开放。首个样本原生源结构未命中，Scene 往返为 2276 ms
 候选两组均通过冷开中位数 1600 ms、P95 和单次上限 2500 ms，以及重开预算。十次重开均未重复读取 Scene、默认值或初始化联动。两组候选使用了不同的首次缓存状态，端到端变化包含运行时波动。正式 Practice 配对部署的 S2 仍待验收。候选回执为 `.runtime/project-intake-assembled-candidate.json` 与 `.runtime/project-intake-assembled-candidate-restart.json`。
 
 在相同 ORM 环境交替执行新旧实现，两次关系投影分别覆盖 36 个目标，全部关系映射逐项相等。删除策略映射调用每次由 36 次降至 1 次，两个投影的耗时中位数分别由 37.6 ms 和 38.1 ms 降至 9.5 ms 和 8.2 ms。定向关系、删除策略、节点验证、契约组装守卫及立项 Scene 创建 ORM 用例通过。对账和 ORM 回执为 `.runtime/project-intake-assembled-equivalence.log` 与 `.runtime/project-intake-assembled-orm.log`。
+
+## 第十七轮 Web 能力入口与执行参数共用目标
+
+本轮同步主线为 `e56e65536`。另一个专题报告的 `capability.matrix` 对照为导航扫描 83 次降至 1 次，服务端投影 2.69 秒降至 0.39 秒。对应提交 `057011150` 位于 `fix/practice-acceptance-followup-20261212`，当前主线和本分支未包含该提交。本轮验证自定义 Web 使用的 `system.init` 能力提供器和完整 `product.configuration.capability.catalog`。
+
+能力提供器原先给单个能力分别生成入口和执行参数。每次生成又分别解析一次原生入口和 Scene 身份。提交 `0094018a7` 使执行参数消费已解析的目标，并让 Scene 身份读取同一份原生目标。授权仍沿用原发布路由和角色裁决，原生目标覆盖、显式目标与缺省路由的优先级保持，复用仅限本次投影。
+
+在 `885ec8b21` 的隔离合成库中，使用同公司下项目经理和财务用户，交替执行 `87afd6f0d` 的原实现和候选实现，各测六次。完整能力投影的目标、执行参数、可用状态及完整目录回执均逐项一致。
+
+| 角色 | 能力条目 | 原生目标解析次数 | 启动能力投影中位数 | 完整目录中位数 |
+| --- | ---: | ---: | ---: | ---: |
+| 项目经理 | 54 | 180 → 45 | 148.8 → 75.9 ms | 141.0 → 71.3 ms |
+| 财务 | 52 | 172 → 43 | 161.3 → 80.9 ms | 148.9 → 77.3 ms |
+
+启动数字覆盖 `system.init` 中的能力提供阶段。目录数字覆盖服务端处理器。本地未采集此候选的整页登录或正式 Practice 菜单时延。原始回执为 `.runtime/project-intake-capability-ab.log`。
+
+核心模块单独安装的产品事实门禁起初在立项 Scene 返回 409。立项验收需要临时发布夹具，而供应商应付科目断言需要核验原安装的发布状态。用同一事务的保存点安排立项夹具并回滚后继续其余断言。保留唯一产品事实 selector 和原有断言，历史教训登记为 `PIT-140`。
+
+已复核第十二轮登记的结算合规字段可见性问题。分别从 `e56e65536` 和对方候选 `057011150` 导出提交中的 XML、ACL 及断言后运行同一组五项静态检查。主线仍有一个组闭包断言失败，对方候选五项全过。状态登记为候选修复已核验，主线待集成。回执为 `.runtime/project-intake-capability-settlement-recheck.log`。
+
+`bb77dcef1` 的 `ci.local.iteration` 通过，产品套餐和核心模块独立安装各按唯一 selector 通过一项产品事实对账，均回报 `database_installation` 和 `installed_facts_to_generated_contract`。核心模块结果保留未发布关系入口的拒绝，产品套餐结果验证已发布入口可创建。回执见 `.runtime/test-baseline/1797062597941014466/receipt.json` 和 `.runtime/test-baseline/1797062679025934686/receipt.json`。

@@ -185,6 +185,9 @@
       "target": "verify.product.fact_closure.orm",
       "kind": "runtime",
       "inputs": [
+        "addons/smart_construction_core/services/capability_registry.py",
+        "addons/smart_construction_scene/services/capability_scene_targets.py",
+        "addons/smart_core/utils/delete_policy.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/core/native_view_parsed_cache.py",
         "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
