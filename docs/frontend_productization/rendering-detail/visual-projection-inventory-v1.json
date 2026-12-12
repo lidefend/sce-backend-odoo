@@ -167,7 +167,7 @@
     },
     {
       "category": "other",
-      "digest": "c1e509b57b86c393133d524ccdc2c692e743a6906c7dd271a47693ccc7272428",
+      "digest": "a96ba6f5edadde4be3f9207b013ea30bbda8f2401996e1c041922dbebeb68795",
       "nativeStyleSelectors": [],
       "path": "components/GlobalMessagePanel.vue",
       "referenceNativeStyleSelectors": [
@@ -1952,7 +1952,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "6366a5262eabbd8aeff4d0d3f0ab5a63b93b66d15e2bdc66d2fcfdf119c43626",
+      "digest": "6cc538565a3ab049b517a91a6640f3cefe25d7a060dba7dc787049d99e776d89",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/ProfessionalBusinessValueControl.vue",
       "referenceNativeStyleSelectors": [],
@@ -2528,7 +2528,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "97e4657b0ac9471c42ce9d0fe3458d7604e7a77225f596c1b07e6498011641bb",
+      "digest": "90b08fffb193210d698a31d76f0bcd6d1a890e3d0af23d1ace6cad35b722e33c",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ContractFormNativeCanvas.vue",
       "referenceNativeStyleSelectors": [
@@ -2686,7 +2686,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "4ad376cc11b5f09fef55a6ea9e560af8e1fa4dd7bfea8bb66a7b23308230c68b",
+      "digest": "72c9a9b414793cae0a459f3e27879dea330d6c6c5b7e4790927b33f89199c1a0",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ProfessionalAuditEvent.vue",
       "referenceNativeStyleSelectors": [],
@@ -2727,7 +2727,7 @@
     },
     {
       "category": "collaboration",
-      "digest": "b5ba57b03c476a3821dfb27d381243cacd32b1833378d308a2b3b555f2dee222",
+      "digest": "baeaa51d5a434d52544a1014470a98409dce1518177084c679d31c951b59fb31",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ProfessionalCollaborationTimeline.vue",
       "referenceNativeStyleSelectors": [],
@@ -3402,7 +3402,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "807cff1e7eaf739c78afadd3b9ff9cd58d1eef4c66887e690864967eac3cf458",
+  "currentInputDigest": "2be4626946ddbdc8444dc1ea9fcc8687ec7b3434c9751d39b86cb12e8f64a3c1",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
