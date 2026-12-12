@@ -2175,6 +2175,17 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     ["verify.frontend.evidence_bundle.unit"],
                 )
 
+    def test_relational_action_primitives_run_for_each_guard_input(self) -> None:
+        for path in (
+            "scripts/verify/frontend_relational_action_primitives_guard.py",
+            "scripts/verify/test_frontend_relational_action_primitives_guard.py",
+            "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+            "frontend/apps/web/src/components/template/One2ManyCellEditor.vue",
+            "frontend/apps/web/src/components/view/ViewRelationalRenderer.vue",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("verify.frontend.relational_action_primitives.unit", select_targets([path]))
+
     def test_performance_measurement_decision_and_gate_inputs_are_owned(self) -> None:
         for path in (
             "scripts/verify/frontend_performance_decision.mjs",

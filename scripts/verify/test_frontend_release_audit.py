@@ -230,7 +230,7 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_ATTEMPT_EXECUTION_INVALID"):
             validate_performance(report, SHA)
 
-    def test_two_complete_inconclusive_batches_pass_after_real_aggregation(self):
+    def performance_attempt(self, near_scenario):
         policy = json.loads(
             (ROOT / "config/frontend/release_performance_budgets_v1.json").read_text(
                 encoding="utf-8"
@@ -260,67 +260,68 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
             "runner_diagnostics": {"before": runner, "after": runner},
         }
 
-        def report(near_scenario):
-            samples = {
-                name: [1000, 1000, 1000, 1000, 1000]
-                for name in policy["scenarios"]
-            }
-            samples[near_scenario] = (
-                [2947, 2942, 3205, 3004, 3006]
-                if near_scenario == "login_to_interactive"
-                else [1901, 1903, 2219, 2215, 2244]
-            )
-            return {
-                "schema_version": "frontend-performance/v2",
-                "git_sha": SHA,
-                "generated_at": "2026-12-03T00:00:00Z",
-                "environment": {
-                    "browser": "147.0.7727.15",
-                    "platform": "linux-x64",
-                    "database": "sc_frontend_acceptance",
-                    "base_url": "http://127.0.0.1:5175",
-                },
-                "measurement": {
-                    "attempt": 1,
-                    "maximum_attempts": 2,
-                    "session_id": "cross-layer",
-                    "protocol": "frontend-performance-protocol/v1",
-                },
-                "execution": {
-                    "measurement_completed": True,
-                    "probe_exit_code": 75,
-                    "cleanup_exit_code": 0,
-                    "command_exit_code": 2,
-                },
-                "budgets": policy["scenarios"],
-                "budget_source": "config/frontend/release_performance_budgets_v1.json",
-                "scenarios": {
-                    name: summary(values)
-                    for name, values in samples.items()
-                },
-                "runtime_samples": {
-                    "login_to_interactive": [runtime],
-                    "company_switch": [runtime],
-                },
-                "decision": {
-                    "status": "INCONCLUSIVE",
-                    "reason": "MEASUREMENT_UNCERTAIN",
-                },
-                "result": "INCONCLUSIVE",
-                "relative_budget_pass": True,
-            }
+        samples = {
+            name: [1000, 1000, 1000, 1000, 1000]
+            for name in policy["scenarios"]
+        }
+        samples[near_scenario] = (
+            [2947, 2942, 3205, 3004, 3006]
+            if near_scenario == "login_to_interactive"
+            else [1901, 1903, 2219, 2215, 2244]
+        )
+        return {
+            "schema_version": "frontend-performance/v2",
+            "git_sha": SHA,
+            "generated_at": "2026-12-03T00:00:00Z",
+            "environment": {
+                "browser": "147.0.7727.15",
+                "platform": "linux-x64",
+                "database": "sc_frontend_acceptance",
+                "base_url": "http://127.0.0.1:5175",
+            },
+            "measurement": {
+                "attempt": 1,
+                "maximum_attempts": 2,
+                "session_id": "cross-layer",
+                "protocol": "frontend-performance-protocol/v1",
+            },
+            "execution": {
+                "measurement_completed": True,
+                "probe_exit_code": 75,
+                "cleanup_exit_code": 0,
+                "command_exit_code": 2,
+            },
+            "budgets": policy["scenarios"],
+            "budget_source": "config/frontend/release_performance_budgets_v1.json",
+            "scenarios": {
+                name: summary(values)
+                for name, values in samples.items()
+            },
+            "runtime_samples": {
+                "login_to_interactive": [runtime],
+                "company_switch": [runtime],
+            },
+            "decision": {
+                "status": "INCONCLUSIVE",
+                "reason": "MEASUREMENT_UNCERTAIN",
+            },
+            "result": "INCONCLUSIVE",
+            "relative_budget_pass": True,
+        }
 
+
+    def test_two_complete_inconclusive_batches_pass_after_real_aggregation(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             first = root / "first.json"
             second = root / "second.json"
             output = root / "performance.json"
             first.write_text(
-                json.dumps(report("login_to_interactive")),
+                json.dumps(self.performance_attempt("login_to_interactive")),
                 encoding="utf-8",
             )
             second.write_text(
-                json.dumps(report("company_switch")),
+                json.dumps(self.performance_attempt("company_switch")),
                 encoding="utf-8",
             )
             subprocess.run(
@@ -345,6 +346,88 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
                 ["INCONCLUSIVE", "INCONCLUSIVE"],
             )
             validate_performance(aggregate, SHA)
+
+    def test_hosted_qualification_replays_original_attempt_and_control(self):
+        candidate = self.performance_attempt("login_to_interactive")
+        candidate["decision"] = {"status": "FAIL", "reason": "DEFINITIVE_BUDGET_REGRESSION"}
+        candidate["scenarios"]["login_to_interactive"] = {
+            "samples_ms": [6000] * 5, "sample_count": 5, "median_ms": 6000,
+            "p95_ms": 6000, "max_ms": 6000, "slowest_ms": 6000,
+        }
+        candidate.update(result="FAIL", execution={
+            "measurement_completed": True,
+            "probe_exit_code": 1,
+            "cleanup_exit_code": 0,
+            "command_exit_code": 2,
+        })
+        control_sha = "b" * 40
+        control = {**candidate, "git_sha": control_sha}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            attempt = root / "attempts/cross-layer/attempt-1/performance.json"
+            control_path = root / "control/performance.json"
+            output = root / "performance.json"
+            for path, report in ((attempt, candidate), (control_path, control)):
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps(report), encoding="utf-8")
+            def produce(*attempts):
+                subprocess.run([
+                    "node", "scripts/verify/frontend_performance_decision.mjs", "aggregate",
+                    "--budget", "config/frontend/release_performance_budgets_v1.json",
+                    "--output", str(output), "--control", str(control_path),
+                    "--control-sha", control_sha, *(str(path) for path in attempts),
+                ], cwd=ROOT, check=True)
+                return read_json(output)
+
+            report = produce(attempt)
+            args = {"evidence_dir": root, "control_sha": control_sha, "session_id": "cross-layer"}
+            result = validate_performance(report, SHA, **args)
+            self.assertFalse(result["absolute_budget_pass"])
+            self.assertEqual(result["decision"]["absolute_status"], "FAIL")
+            self.assertEqual(result["decision"]["control_sha"], control_sha)
+
+            with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_CONTROL_IDENTITY_MISSING"):
+                validate_performance(report, SHA)
+            with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_CONTROL_REPLAY_MISMATCH"):
+                validate_performance(report, SHA, **{**args, "control_sha": "c" * 40})
+            with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_CONTROL_REPLAY_MISMATCH"):
+                validate_performance({**report, "same_environment_regression": {"status": "PASS"}}, SHA, **args)
+
+            incomplete = {key: value for key, value in candidate.items() if key != "decision"}
+            attempt.write_text(json.dumps(incomplete), encoding="utf-8")
+            with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_CONTROL_NON_BUDGET_FAILURE"):
+                validate_performance(produce(attempt), SHA, **args)
+            attempt.write_text(json.dumps(candidate), encoding="utf-8")
+
+            control["scenarios"]["login_to_interactive"]["samples_ms"] = [1000] * 5
+            control_path.write_text(json.dumps(control), encoding="utf-8")
+            with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_CONTROL_REPLAY_MISMATCH"):
+                validate_performance(report, SHA, **args)
+            attempt.unlink()
+            with self.assertRaisesRegex(EvidenceError, "EVIDENCE_INVALID"):
+                validate_performance(report, SHA, **args)
+
+            first = self.performance_attempt("login_to_interactive")
+            second = {**candidate, "measurement": {**candidate["measurement"], "attempt": 2}}
+            second_attempt = root / "attempts/cross-layer/attempt-2/performance.json"
+            second_attempt.parent.mkdir()
+            for path, payload in (
+                (attempt, first), (second_attempt, second), (control_path, {**first, "git_sha": control_sha}),
+            ):
+                path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_FINAL_ATTEMPT_NOT_PASS"):
+                validate_performance(produce(attempt, second_attempt), SHA, **args)
+
+            second = self.performance_attempt("company_switch")
+            second["measurement"]["attempt"] = 2
+            second_attempt.write_text(json.dumps(second), encoding="utf-8")
+            control = {**first, "git_sha": control_sha, "scenarios": {
+                name: {"samples_ms": metrics["samples_ms"] + second["scenarios"][name]["samples_ms"]}
+                for name, metrics in first["scenarios"].items()
+            }}
+            control_path.write_text(json.dumps(control), encoding="utf-8")
+            combined = validate_performance(produce(attempt, second_attempt), SHA, **args)
+            self.assertEqual(combined["decision"]["attempt_count"], 2)
 
     def test_responsive_and_error_recovery_fail_closed(self):
         responsive = {

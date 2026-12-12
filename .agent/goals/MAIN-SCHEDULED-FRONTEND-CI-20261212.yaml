@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "MAIN-SCHEDULED-FRONTEND-CI-20261212",
+    "status": "active",
+    "title": "Restore scheduled frontend CI",
+    "formal_product_layer": "P4",
+    "layer_target": "P4 delivery validation",
+    "module": [
+      "scripts/verify"
+    ],
+    "standard_vs_user_specific": "platform_engineering_standard",
+    "objective": "Restore the scheduled frontend release evidence audit.",
+    "why_here": "The defect belongs to the P4 consumer of performance qualification evidence.",
+    "why_not_elsewhere": [
+      "The performance producer already applies the governed policy."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/verify/frontend_release_audit.py",
+        "scripts/verify/test_frontend_release_audit.py",
+        ".github/workflows/frontend_release_gate.yml",
+        "scripts/verify/frontend_relational_action_primitives_guard.py",
+        "scripts/verify/test_frontend_relational_action_primitives_guard.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "product_behavior": "No product behavior changes."
+    },
+    "exclusions": [
+      "Frontend edits",
+      "Additional ORM selectors",
+      "Deployment and persistent data writes"
+    ],
+    "run": ".agent/runs/MAIN-SCHEDULED-FRONTEND-CI-20261212/run.json"
+  }
+}

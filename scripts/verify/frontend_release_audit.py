@@ -6,13 +6,16 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+PERFORMANCE_POLICY = ROOT / "config/frontend/release_performance_budgets_v1.json"
 
 
 class EvidenceError(ValueError):
@@ -279,12 +282,101 @@ def validate_accessibility(report: dict[str, Any], expected_sha: str) -> dict[st
     }
 
 
-def validate_performance(report: dict[str, Any], expected_sha: str) -> dict[str, Any]:
+def replay_same_environment_performance(
+    report: dict[str, Any],
+    expected_sha: str,
+    *,
+    attempt_root: Path,
+    control_path: Path,
+    control_sha: str,
+    session_id: str,
+) -> None:
+    if not re.fullmatch(r"[0-9a-f]{40}", control_sha) or not session_id:
+        raise EvidenceError("PERFORMANCE_CONTROL_IDENTITY_MISSING")
+    session_key = re.sub(r"[^A-Za-z0-9._-]", "_", session_id)
+    if session_key in {".", ".."}:
+        raise EvidenceError("PERFORMANCE_MEASUREMENT_SESSION_INVALID")
+    session_root = attempt_root / session_key
+    attempt_paths = [session_root / "attempt-1/performance.json"]
+    second_attempt = session_root / "attempt-2/performance.json"
+    if second_attempt.exists():
+        attempt_paths.append(second_attempt)
+        # A definitive retry can leave only the first attempt's timings in the aggregate.
+        if report["decision"].get("combined_sample_sets") != len(attempt_paths):
+            raise EvidenceError("PERFORMANCE_CONTROL_RETRY_NOT_COMBINED")
+    attempts = report["decision"]["attempts"]
+    if len(attempts) != len(attempt_paths):
+        raise EvidenceError("PERFORMANCE_CONTROL_ATTEMPT_COUNT_MISMATCH")
+    for number, (attempt_path, attempt_evidence) in enumerate(zip(attempt_paths, attempts), start=1):
+        attempt = read_json(attempt_path)
+        require_sha(attempt, expected_sha, f"performance_attempt_{number}")
+        measurement = attempt.get("measurement")
+        if (
+            attempt.get("schema_version") != "frontend-performance/v2"
+            or not isinstance(measurement, dict)
+            or measurement.get("session_id") != session_id
+            or measurement.get("attempt") != number
+            or measurement.get("protocol") != "frontend-performance-protocol/v1"
+        ):
+            raise EvidenceError(f"PERFORMANCE_ATTEMPT_MEASUREMENT_MISMATCH:{number}")
+        if len(attempt_paths) == 1 and report.get("absolute_result") == "FAIL":
+            raw_decision = attempt.get("decision") or {}
+            scenario_decisions = attempt_evidence["decision"].get("scenario_decisions") or {}
+            if (
+                attempt.get("result") != "FAIL"
+                or not isinstance(raw_decision, dict)
+                or raw_decision.get("status") != "FAIL"
+                or raw_decision.get("reason") != "DEFINITIVE_BUDGET_REGRESSION"
+                or not isinstance(scenario_decisions, dict)
+                or not any(
+                    isinstance(scenario, dict)
+                    and scenario.get("status") == "FAIL"
+                    and scenario.get("reason") in {"TAIL_OR_MAX_BUDGET_EXCEEDED", "MEDIAN_BUDGET_EXCEEDED"}
+                    for scenario in scenario_decisions.values()
+                )
+            ):
+                raise EvidenceError(f"PERFORMANCE_CONTROL_NON_BUDGET_FAILURE:{number}")
+
+    with tempfile.TemporaryDirectory(prefix="frontend-performance-audit-") as directory:
+        output = Path(directory) / "performance.json"
+        try:
+            completed = subprocess.run(
+                [
+                    "node",
+                    "scripts/verify/frontend_performance_decision.mjs",
+                    "aggregate",
+                    "--budget", str(PERFORMANCE_POLICY),
+                    "--output", str(output),
+                    "--control", str(control_path),
+                    "--control-sha", control_sha,
+                    *(str(path) for path in attempt_paths),
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+            )
+        except OSError as exc:
+            raise EvidenceError("PERFORMANCE_CONTROL_REPLAY_UNAVAILABLE") from exc
+        if completed.returncode != 0 or read_json(output) != report:
+            raise EvidenceError("PERFORMANCE_CONTROL_REPLAY_MISMATCH")
+
+
+def validate_performance(
+    report: dict[str, Any],
+    expected_sha: str,
+    *,
+    evidence_dir: Path | None = None,
+    control_sha: str = "",
+    session_id: str = "",
+) -> dict[str, Any]:
     require_sha(report, expected_sha, "performance")
     decision = report.get("decision") or {}
     if not isinstance(decision, dict) or not decision:
         raise EvidenceError("PERFORMANCE_DECISION_MISSING")
     same_environment = report.get("same_environment_regression")
+    uses_control = decision.get("qualification_basis") == "same_environment_control"
+    if control_sha and not uses_control:
+        raise EvidenceError("PERFORMANCE_CONTROL_QUALIFICATION_MISSING")
     if isinstance(same_environment, dict):
         if same_environment.get("status") == "INCONCLUSIVE":
             raise InconclusiveEvidenceError(
@@ -329,20 +421,26 @@ def validate_performance(report: dict[str, Any], expected_sha: str) -> dict[str,
                 attempt_status == "INCONCLUSIVE"
                 and attempt_reason == "MEASUREMENT_UNCERTAIN"
             )
+            and not (
+                uses_control
+                and len(attempts) == 1
+                and attempt_status == "FAIL"
+                and attempt_reason in {"PERFORMANCE_REPORT_FAILED", "DEFINITIVE_BUDGET_REGRESSION"}
+            )
         ):
             raise EvidenceError(f"PERFORMANCE_FINAL_ATTEMPT_NOT_PASS:{index + 1}")
     if decision.get("retry_eligible") is not False:
         raise EvidenceError("PERFORMANCE_RETRY_REMAINS_ELIGIBLE")
     scenarios = report.get("scenarios") or {}
     budgets = report.get("budgets") or {}
-    policy = read_json(ROOT / "config/frontend/release_performance_budgets_v1.json")
+    policy = read_json(PERFORMANCE_POLICY)
     if budgets != policy.get("scenarios"):
         raise EvidenceError("PERFORMANCE_BUDGET_AUTHORITY_MISMATCH")
     if set(scenarios) != set(budgets):
         raise EvidenceError("PERFORMANCE_BUDGET_COVERAGE_MISMATCH")
     relative_pass = report.get("relative_budget_pass") is True
     absolute_pass = report.get("absolute_budget_pass") is True
-    if not absolute_pass:
+    if not uses_control and not absolute_pass:
         raise EvidenceError("PERFORMANCE_BUDGET_NOT_PASS")
     for name, metrics in scenarios.items():
         budget = budgets[name]
@@ -358,12 +456,29 @@ def validate_performance(report: dict[str, Any], expected_sha: str) -> dict[str,
         if any(type(metrics.get(key)) not in (int, float) or metrics[key] != value for key, value in observed.items()):
             raise EvidenceError(f"PERFORMANCE_SUMMARY_MISMATCH:{name}")
         scenario_decision = (decision.get("scenario_decisions") or {}).get(name) or {}
-        if scenario_decision.get("status") != "PASS":
+        if not uses_control and scenario_decision.get("status") != "PASS":
             raise EvidenceError(f"PERFORMANCE_DECISION_NOT_PASS:{name}")
-        for metric in ("median_ms", "p95_ms", "max_ms"):
-            within_absolute = float(metrics.get(metric) or 0) <= float(budget.get(metric) or 0)
-            if not within_absolute:
-                raise EvidenceError(f"PERFORMANCE_BUDGET_EXCEEDED:{name}:{metric}")
+        if not uses_control:
+            for metric in ("median_ms", "p95_ms", "max_ms"):
+                if float(metrics.get(metric) or 0) > float(budget.get(metric) or 0):
+                    raise EvidenceError(f"PERFORMANCE_BUDGET_EXCEEDED:{name}:{metric}")
+    qualification = {}
+    if uses_control:
+        if evidence_dir is None or not control_sha or not session_id:
+            raise EvidenceError("PERFORMANCE_CONTROL_IDENTITY_MISSING")
+        replay_same_environment_performance(
+            report, expected_sha,
+            attempt_root=evidence_dir / "attempts",
+            control_path=evidence_dir / "control/performance.json",
+            control_sha=control_sha,
+            session_id=session_id,
+        )
+        qualification = {
+            "qualification_basis": "same_environment_control",
+            "absolute_status": decision["absolute_status"],
+            "control_sha": control_sha,
+            "session_id": session_id,
+        }
     return {
         "result": "PASS",
         "scenario_count": len(scenarios),
@@ -373,6 +488,7 @@ def validate_performance(report: dict[str, Any], expected_sha: str) -> dict[str,
         "relative_baseline_path": report.get("relative_baseline_path"),
         "decision": {
             "status": "PASS",
+            **qualification,
             "attempt_count": len(attempts),
             "retry_count": int(decision.get("retry_count") or 0),
             "environment_fingerprint": (decision.get("environment") or {}).get("fingerprint"),
@@ -461,6 +577,13 @@ def aggregate(evidence_root: Path, expected_sha: str) -> dict[str, Any]:
             report = read_json(paths[name])
             if name == "role_release_projection":
                 sections[name] = validator(report, expected_sha, snapshot_receipt)
+            elif name == "performance":
+                sections[name] = validator(
+                    report, expected_sha,
+                    evidence_dir=paths[name].parent,
+                    control_sha=os.environ.get("DELIVERY_HARDENING_CONTROL_SHA", ""),
+                    session_id=os.environ.get("DELIVERY_HARDENING_MEASUREMENT_SESSION_ID", ""),
+                )
             else:
                 sections[name] = validator(report, expected_sha)
             evidence[name] = {

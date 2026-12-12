@@ -402,6 +402,8 @@ jobs:
         env:
           FRONTEND_RELEASE_PR_HEAD_SHA: ${{ env.PR_HEAD_SHA }}
           SC_REUSE_RELEASE_PERFORMANCE: '1'
+          DELIVERY_HARDENING_CONTROL_SHA: ${{ steps.performance_control.outputs.sha }}
+          DELIVERY_HARDENING_MEASUREMENT_SESSION_ID: ${{ env.PERFORMANCE_SESSION_ID }}
         run: |
           set -euo pipefail
           cd frontend/apps/web

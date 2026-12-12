@@ -234,7 +234,10 @@ AUDITED_TEST_PRODUCER_OWNERS = {
     'verify.frontend.professional_relation_field.unit': ('scripts/verify/test_frontend_professional_relation_field_guard.py',),
     'verify.frontend.professional_relation_lifecycle.unit': ('scripts/verify/test_frontend_professional_relation_lifecycle_guard.py',),
     'verify.frontend.professionalization.systemwide_public_metric.unit': ('scripts/verify/test_frontend_systemwide_public_metric_report.py',),
-    'verify.frontend.relational_action_primitives.unit': ('scripts/verify/test_frontend_relational_action_primitives_guard.py',),
+    'verify.frontend.relational_action_primitives.unit': (
+        'scripts/verify/frontend_relational_action_primitives_guard.py',
+        'scripts/verify/test_frontend_relational_action_primitives_guard.py',
+    ),
     'verify.frontend.performance.decision.unit': (
         'scripts/verify/frontend_performance_decision.mjs',
         'scripts/verify/frontend_performance_decision.test.mjs',
@@ -663,6 +666,11 @@ RULES = (
          ("verify.frontend.x2many_inline_edit.guard",)),
     Rule(("scripts/ci/lane_telemetry.py",),
          ("verify.lane.telemetry.unit",)),
+    Rule((
+        'frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue',
+        'frontend/apps/web/src/components/template/One2ManyCellEditor.vue',
+        'frontend/apps/web/src/components/view/ViewRelationalRenderer.vue',
+    ), ("verify.frontend.relational_action_primitives.unit",), exact_paths=True),
     *(Rule(tuple(producers), (target,), exact_paths=True)
       for target, producers in AUDITED_TEST_PRODUCER_OWNERS.items()),
     # Stable projection guards read these producer and consumer facts together.
