@@ -22,8 +22,8 @@ REQUIRED = {
         "path: '/p/:sceneKey', name: 'page', component: () => import('../pages/ContractPageRoute.vue')",
     ],
     "frontend/apps/web/src/pages/ContractPageRoute.vue": [
-        "loadSceneContractV2(identity.sceneKey, {",
-        "resolveScenePageView(result.snapshot, identity.viewType)",
+        "loadSceneContractV2(identity.sceneKey, identity.options)",
+        "resolveScenePageView(result.snapshot, requestedViewType)",
         "<ActionView v-else-if=\"bootstrap?.renderKind === 'collection'\"",
         "<ContractFormPage v-else-if=\"bootstrap?.renderKind === 'form'\"",
     ],

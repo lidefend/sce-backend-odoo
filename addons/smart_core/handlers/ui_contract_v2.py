@@ -60,7 +60,7 @@ from ..utils.contract_governance import (
     resolve_contract_mode,
     resolve_contract_surface,
 )
-from ..utils.extension_hooks import call_extension_hook_first
+from ..utils.extension_hooks import call_extension_hook_first, call_extension_hook_first_compatible
 from ..core.workflow_contract_injection import inject_workflow_contract
 from ..utils.load_contract_response_cache import (
     CONTRACT_PROJECTION_HOT_CACHE,
@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v254"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v263"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -133,7 +133,7 @@ def _create_defaults_fingerprint(env, model_name, params, ui_params):
     context = _merge_route_default_context(raw_context, context_raw)
     try:
         Model = env[model].with_context(**(context if isinstance(context, dict) else {}))
-        fields_map = Model.fields_get()
+        fields_map = Model.fields_get(attributes=["type", "relation"])
         field_names = [name for name in fields_map if name not in {"id", "display_name"}]
         defaults = Model.default_get(field_names) if field_names else {}
         normalized = {}
@@ -393,14 +393,17 @@ class UiContractV2Handler(BaseIntentHandler):
     def _project_action_group_entitlements(self, source_contract: dict[str, Any]) -> None:
         _authority.project_action_group_entitlements(self.env, source_contract, _logger)
 
-    def _scene_declarations(self) -> list[dict[str, Any]]:
+    def _scene_declarations(self, scene_key: str) -> list[dict[str, Any]]:
         """Load the effective Scene declarations once for admission."""
         declaration_env = getattr(self, "su_env", None) or self.env
-        declarations = call_extension_hook_first(
+        declarations = call_extension_hook_first_compatible(
             declaration_env,
             "smart_core_delivery_scene_declarations",
             declaration_env,
+            optional_kwargs={"scene_key": scene_key},
         )
+        if isinstance(declarations, dict) and isinstance(declarations.get("declarations"), list):
+            return declarations["declarations"]
         if isinstance(declarations, list) and declarations:
             return declarations
         return list(
@@ -417,23 +420,30 @@ class UiContractV2Handler(BaseIntentHandler):
             or []
         )
 
-    def _scene_declaration(self, scene_key: str) -> dict[str, Any]:
+    def _scene_declaration(self, scene_key: str, timings: dict[str, float]) -> dict[str, Any]:
         key = str(scene_key or "").strip()
         if not key:
             return {}
+        started_at = time.monotonic()
         declaration = next(
             (
                 row
-                for row in self._scene_declarations()
+                for row in self._scene_declarations(scene_key)
                 if isinstance(row, dict)
                 and str(row.get("code") or row.get("key") or row.get("scene_key") or "").strip()
                 == key
             ),
             {},
         )
-        return declaration or self._native_delegate_scene_declaration(key)
+        registry_ready_at = time.monotonic()
+        timings["declaration_registry"] = round((registry_ready_at - started_at) * 1000, 3)
+        if declaration:
+            return declaration
+        declaration = self._native_delegate_scene_declaration(key, timings)
+        timings["native_delegate_resolution"] = round((time.monotonic() - registry_ready_at) * 1000, 3)
+        return declaration
 
-    def _native_delegate_scene_declaration(self, scene_key: str) -> dict[str, Any]:
+    def _native_delegate_scene_declaration(self, scene_key: str, timings: dict[str, float]) -> dict[str, Any]:
         """Resolve a synthetic entry Scene from the effective route authority.
 
         Native-delegate Scenes are generated from native menu/action identities;
@@ -445,23 +455,12 @@ class UiContractV2Handler(BaseIntentHandler):
         key = str(scene_key or "").strip()
         if not key.startswith("entry."):
             return {}
-        candidates = _runtime_route_authority.published_native_scene_rows(
-            published_route_authority(self.env), key,
-        )
+        authority_started_at = time.monotonic()
+        candidates = _runtime_route_authority.published_scene_targets(self.env, key)
+        timings["published_route_authority"] = round((time.monotonic() - authority_started_at) * 1000, 3)
         if len(candidates) == 1:
-            (menu_id, action_id), row = next(iter(candidates.items()))
-            return {
-                "code": key,
-                "scene_type": "atomic",
-                "target": {
-                    "menu_id": menu_id,
-                    "action_id": action_id,
-                    "menu_xmlid": str(row.get("menu_xmlid") or "").strip(),
-                    "action_xmlid": str(row.get("action_xmlid") or "").strip(),
-                    "model": str(row.get("model") or "").strip(),
-                },
-            }
-        if candidates:
+            return {"code": key, "scene_type": "atomic", "target": dict(candidates[0])}
+        if len(candidates) > 1:
             return {}
         reference = native_delegate_reference_from_scene_key(key)
         if not reference:
@@ -526,7 +525,7 @@ class UiContractV2Handler(BaseIntentHandler):
         declarations = (
             declarations
             if declarations is not None
-            else self._scene_declarations() if scene_key else []
+            else self._scene_declarations(scene_key) if scene_key else []
         )
         return _authority.resolve_scene_delivery_envelope(
             self.env,
@@ -760,6 +759,8 @@ class UiContractV2Handler(BaseIntentHandler):
     def handle(self, payload: Optional[Dict[str, Any]] = None, ctx: Optional[Dict[str, Any]] = None):
         try:
             result = self._handle_contract(payload, ctx)
+            if getattr(self, "_onchange_authorization_request", None):
+                return result
             if result.ok and result.code != 304:
                 delivered_etag = str((result.data.get("meta") or {}).get("etag") or "").strip()
                 if delivered_etag and self._client_contract_etag() == delivered_etag:
@@ -787,6 +788,7 @@ class UiContractV2Handler(BaseIntentHandler):
             if carrier is not None:
                 carrier.close()
                 self._request_carrier = None
+            self._native_form_view_projection = None
 
     def project_onchange_authorization(self, params, record):
         """Re-enter ordinary contract authorization and capture its status for onchange."""
@@ -964,6 +966,7 @@ class UiContractV2Handler(BaseIntentHandler):
             action_record = self.env["ir.actions.act_window"].sudo().browse(action_id)
             if action_record.exists():
                 cache_model = str(action_record.res_model or "").strip()
+        delivery_binding_started_at = time.monotonic()
         scene_envelope, scene_binding_error = self._resolve_scene_delivery_envelope(
             params,
             action_id=action_id,
@@ -979,11 +982,13 @@ class UiContractV2Handler(BaseIntentHandler):
         )
         if scene_binding_error is not None:
             return scene_binding_error
+        assembler_stages["scene_delivery_binding"] = round((time.monotonic() - delivery_binding_started_at) * 1000, 3)
         # Record identity is checked before source caching/projection. Missing
         # records must not reach action guidance as an empty configuration.
         record_error = self._validate_form_record(cache_model, ui_params)
         if record_error is not None:
             return record_error
+        onchange_authorization = getattr(self, "_onchange_authorization_request", None)
         # Record-bound sources mutate the assembled source graph, so they must
         # never take the shared assembled read. Create requests may share only
         # when the live-default fingerprint makes the entry exact; their returned
@@ -1115,6 +1120,7 @@ class UiContractV2Handler(BaseIntentHandler):
             ) if (
                 is_create_request
                 and not runtime_record_id
+                and not onchange_authorization
                 and cache_key
                 and source_token
                 and client_contract_etag
@@ -1137,7 +1143,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 )
             if cache_key and source_token:
                 cached_source = None
-                if not runtime_record_id and (
+                if not runtime_record_id and not onchange_authorization and (
                     not is_create_request
                     or bool(str((base_params or {}).get("_create_defaults_fingerprint") or "").strip())
                 ):
@@ -1215,19 +1221,22 @@ class UiContractV2Handler(BaseIntentHandler):
             ui_meta = source_meta_for_identity(cached_source.get("ui_meta"))
         else:
             try:
+                dispatch_started_at = time.monotonic()
                 ui_data, ui_meta = self._dispatch_native_surface_source(
                     projection_env,
                     projection_su_env,
                     base_ui_params or ui_params,
                     carrier=self._request_carrier,
                 )
+                dispatch_ready_at = time.monotonic()
+                assembler_stages["source_native_dispatch"] = int((dispatch_ready_at - dispatch_started_at) * 1000)
                 if str(ui_data.get("view_type") or "").strip().lower() == "form":
                     self._enrich_native_form_composition(
                         ui_data,
                         projection_su_env,
                         action_id=int((base_ui_params or ui_params).get("action_id") or 0),
-                        carrier=self._request_carrier,
                     )
+                    assembler_stages["source_form_composition"] = int((time.monotonic() - dispatch_ready_at) * 1000)
             except FormConfigurationError:
                 raise
             except (KeyError, ValueError) as exc:
@@ -1236,7 +1245,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 _logger.exception("native projection failed")
                 return self._err(500, "native projection failed")
             ui_meta = source_meta_for_identity(ui_meta)
-            if cache_key and source_token:
+            if cache_key and source_token and not onchange_authorization:
                 cached_payload = {
                     "source_type": runtime_source_type,
                     "ui_data": deepcopy(ui_data),
@@ -1302,7 +1311,6 @@ class UiContractV2Handler(BaseIntentHandler):
             from ..core.draft_feedback import ControlledDraftProof
             return ControlledDraftProof(model, source_view_id)
 
-        onchange_authorization = getattr(self, "_onchange_authorization_request", None)
         assembled_cached = (
             cached_source.get("_assembled_v2")
             if not runtime_record_id and isinstance(cached_source, dict) and not onchange_authorization
@@ -1714,45 +1722,10 @@ class UiContractV2Handler(BaseIntentHandler):
             model_fields=model_fields,
             relation_parent=self.env[model] if is_create_request and model in self.env else None,
         )
-        if runtime_record_id and record_fact_record:
-            from odoo.exceptions import AccessError
-            from ..core.relation_action_authority import project_relation_origins
-
-            try:
-                project_relation_origins(
-                    contract_v2, parent=record_fact_record, action_id=action_id or 0, menu_id=menu_id or 0,
-                    published_entries=_runtime_route_authority.iter_published_entries(published_route_authority(self.env)),
-                )
-            except AccessError:
-                pass
-        if (runtime_record_id or is_create_request) and action_id:
-            from odoo.exceptions import AccessError
-            from ..core.relation_quick_create import project_quick_create
-
-            parent = record_fact_record if runtime_record_id else self.env[model]
-            if parent is not None:
-                try:
-                    project_quick_create(contract_v2, parent=parent, action_id=action_id, menu_id=menu_id or 0,
-                                         published_entries=_runtime_route_authority.iter_published_entries(published_route_authority(self.env)))
-                except AccessError:
-                    pass
-        relation_search_projected = False
-        relation_page = contract_v2.get("pageInfo") or {}
-        relation_capabilities = (
-            (contract_v2.get("statusContract") or {}).get("globalStatus") or {}
-        ).get("effectiveRecordCapabilities") or {}
-        if (relation_page.get("viewType") == "form" and (runtime_record_id or is_create_request)
-                and relation_capabilities.get("read" if runtime_record_id else "create") is True):
-            # Use the same final occurrence and source authority as native relation navigation.
-            parent = record_fact_record if runtime_record_id else self.env[model]
-            if parent is not None:
-                from ..core.native_relation_search import project_relation_search
-
-                relation_search_projected = project_relation_search(
-                    contract_v2, parent, action_id=action_id or 0, menu_id=menu_id or 0,
-                    published_entries=(_runtime_route_authority.iter_published_entries(
-                        published_route_authority(self.env)) if action_id else ()),
-                )
+        relation_search_projected = self._project_form_relation_actions(
+            contract_v2, model=model, action_id=action_id, menu_id=menu_id,
+            record_id=runtime_record_id, record=record_fact_record, is_create=is_create_request,
+        )
         _projection.project_v2_collaboration_policies(contract_v2, self.env, model=model)
         modifier_status_at = time.monotonic()
         from odoo.addons.smart_core.core.node_component_validation import validate_final_nodes, validate_delivered_references
@@ -1810,6 +1783,9 @@ class UiContractV2Handler(BaseIntentHandler):
         validate_contract_v2_delivery_requirements(contract_v2)
         if onchange_authorization:
             self._capture_onchange_authorization(contract_v2, source_contract)
+            # The caller consumes the captured authorization in this request.
+            # It never delivers a contract, so sealing and cache writes have no consumer.
+            return IntentExecutionResult(ok=True, data=contract_v2)
         # Filled from the seal result below. The stored entry references this
         # exact dict, so the next hit carries the digests this request paid for
         # without a second walk over the payload.
@@ -1942,6 +1918,48 @@ class UiContractV2Handler(BaseIntentHandler):
                 },
                 "elapsed_ms": int((time.monotonic() - started_at) * 1000),
             },
+        )
+
+    def _project_form_relation_actions(
+        self, contract, *, model, action_id, menu_id, record_id, record, is_create,
+    ):
+        if (contract.get("pageInfo") or {}).get("viewType") != "form" or not (record_id or is_create):
+            return False
+        parent = record if record_id else self.env[model]
+        if parent is None:
+            return False
+
+        # All three projections run under this exact Environment. Reuse the
+        # published authority once without sharing it across requests or actors.
+        entries = tuple(_runtime_route_authority.iter_published_entries(
+            published_route_authority(self.env)
+        )) if action_id or (record_id and record) else ()
+        route = {"action_id": action_id or 0, "menu_id": menu_id or 0}
+        if record_id and record:
+            from odoo.exceptions import AccessError
+            from ..core.relation_action_authority import project_relation_origins
+
+            try:
+                project_relation_origins(contract, parent=parent, published_entries=entries, **route)
+            except AccessError:
+                pass
+        if action_id:
+            from odoo.exceptions import AccessError
+            from ..core.relation_quick_create import project_quick_create
+
+            try:
+                project_quick_create(contract, parent=parent, published_entries=entries, **route)
+            except AccessError:
+                pass
+        capabilities = ((contract.get("statusContract") or {}).get("globalStatus") or {}).get(
+            "effectiveRecordCapabilities"
+        ) or {}
+        if capabilities.get("read" if record_id else "create") is not True:
+            return False
+        from ..core.native_relation_search import project_relation_search
+
+        return project_relation_search(
+            contract, parent, published_entries=entries if action_id else (), **route,
         )
 
     def _apply_business_config_form_groups_to_v2(
@@ -2476,6 +2494,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 model,
                 stage_timings=stage_timings,
                 relation_cache_key=relation_cache_key,
+                carrier=getattr(self, "_request_carrier", None),
             )
             relation_contract_at = time.monotonic()
             _apply_form_view_capabilities(source_contract)
@@ -2660,7 +2679,10 @@ class UiContractV2Handler(BaseIntentHandler):
         # current user's environment; never use sudo or infer Contract fields
         # from registry metadata alone.
         try:
-            authorized_field_descriptors = model_obj.fields_get(list(model_fields)) or {}
+            carrier = getattr(self, "_request_carrier", None)
+            authorized_field_descriptors = carrier.take_actor_fields(model_obj.env, model) if carrier is not None else None
+            if authorized_field_descriptors is None:
+                authorized_field_descriptors = model_obj.fields_get(list(model_fields)) or {}
         except Exception:
             _logger.debug(
                 "ui.contract.v2 permission-aware field hydration failed for model=%s",
@@ -3014,14 +3036,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     if str(name).strip()
                 ]
                 try:
-                    native_view = project_native_view(
-                        self.env,
-                        model,
-                        action_id=action_id,
-                        view_id=form_view_id,
-                        view_type="form",
-                        carrier=getattr(self, "_request_carrier", None),
-                    )
+                    native_view = self._project_native_form_view(model, action_id=action_id, view_id=form_view_id)
                     form_structure = build_native_form_structure_contract(
                         native_view,
                         model=model,
@@ -3266,7 +3281,7 @@ class UiContractV2Handler(BaseIntentHandler):
         if model:
             model_obj = self._surface_capability_model(model)
             if model_obj is not None:
-                names = set(model_obj.fields_get() or {})
+                names = set(model_obj.fields_get(["message_ids", "activity_ids", "attachment_ids"]) or {})
         return {
             "collaboration": bool({"message_ids", "activity_ids"} & names),
             "remarks": "message_ids" in names,
@@ -4140,7 +4155,9 @@ class UiContractV2Handler(BaseIntentHandler):
         _limit_params, limit_error = self._trim_limit_params(params)
         if limit_error:
             return self._err(400, f"{limit_error} 无效")
-        declaration = self._scene_declaration(scene_key)
+        entry_timings: dict[str, float] = {}
+        declaration = self._scene_declaration(scene_key, entry_timings)
+        declaration_ready_at = time.monotonic()
         native_params, target_error = self._resolve_scene_native_request(
             declaration,
             params,
@@ -4157,7 +4174,12 @@ class UiContractV2Handler(BaseIntentHandler):
         native_params["delivery_profile"] = delivery_profile
         native_params["source_type"] = "ui.contract"
         native_params.pop("sourceType", None)
-        return self._handle_contract(native_params, scene_native_request=True)
+        binding_ready_at = time.monotonic()
+        result = self._handle_contract(native_params, scene_native_request=True)
+        if result.ok and result.code != 304:
+            entry_timings["native_target_binding"] = round((binding_ready_at - declaration_ready_at) * 1000, 3)
+            result.meta["scene_entry_timing_ms"] = entry_timings
+        return result
 
     def _resolve_scene_native_request(
         self,
@@ -4231,13 +4253,26 @@ class UiContractV2Handler(BaseIntentHandler):
         ).split(",", 1)[0].strip().lower()
         return first_view_type == "form"
 
+    def _project_native_form_view(self, model: str, *, action_id: int, view_id: int):
+        carrier = getattr(self, "_request_carrier", None)
+        key = (model, action_id, view_id)
+        cached = getattr(self, "_native_form_view_projection", None)
+        # Both form structure consumers only read the native tree. Each still
+        # applies its own field labels and policy to the emitted structure.
+        if carrier is not None and cached and cached[0] is carrier and cached[1] is self.env and cached[2] == key:
+            return cached[3]
+        projection = project_native_view(self.env, model, action_id=action_id, view_id=view_id,
+                                         view_type="form", carrier=carrier)
+        if carrier is not None:
+            self._native_form_view_projection = (carrier, self.env, key, projection)
+        return projection
+
     def _enrich_native_form_composition(
         self,
         ui_data: dict[str, Any],
         su_env,
         *,
         action_id: int = 0,
-        carrier: Any | None = None,
     ) -> None:
         if not isinstance(ui_data, dict):
             return
@@ -4330,14 +4365,7 @@ class UiContractV2Handler(BaseIntentHandler):
         navigation_title = str(ui_data.get("title") or "").strip()
         identity_fields = [str(name).strip() for name in (governance.get("identity_fields") if isinstance(governance.get("identity_fields"), list) else []) if str(name).strip()]
         try:
-            native_view = project_native_view(
-                self.env,
-                model,
-                action_id=action_id,
-                view_id=view_id,
-                view_type="form",
-                carrier=carrier,
-            )
+            native_view = self._project_native_form_view(model, action_id=action_id, view_id=view_id)
             form_structure = build_native_form_structure_contract(
                 native_view,
                 model=model,

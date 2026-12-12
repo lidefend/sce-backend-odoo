@@ -10,7 +10,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from copy import deepcopy
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 class _BaseIntentHandler:
@@ -122,7 +122,11 @@ def _load_handler():
             "error": {"code": 501, "message": "nested intent not configured in standalone boundary test"},
         },
     )
-    _install_module("odoo.addons.smart_core.utils.extension_hooks", call_extension_hook_first=lambda *args, **kwargs: None)
+    _install_module(
+        "odoo.addons.smart_core.utils.extension_hooks",
+        call_extension_hook_first=lambda *args, **kwargs: None,
+        call_extension_hook_first_compatible=lambda *args, **kwargs: None,
+    )
     _install_module(
         "odoo.addons.smart_core.core.scene_provider",
         load_scenes_from_db_or_fallback=lambda *args, **kwargs: {
@@ -514,7 +518,9 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
         end = next(i for i in range(start, len(handle.body)) if isinstance(handle.body[i], ast.If)
                    and "CONTRACT_PROJECTION_HOT_CACHE.put_generated" in ast.unparse(handle.body[i]))
         segment = [n for n in handle.body[start:end] if not isinstance(n, (ast.Import, ast.ImportFrom))]
-        program = compile(ast.Module(body=segment, type_ignores=[]), str(path), "exec")
+        boundary = ast.parse("def validate_contract(contract_v2):\n    pass").body[0]
+        boundary.body = [*segment, ast.parse("return node_validation_contract").body[0]]
+        program = compile(ast.fix_missing_locations(ast.Module(body=[boundary], type_ignores=[])), str(path), "exec")
         for record, create, key, token, copies, onchange in [
             (7, False, "key", "token", 0, False), (0, True, "key", "token", 0, False),
             (0, False, None, "token", 0, False), (0, False, "key", None, 0, False),
@@ -524,11 +530,14 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
             for rejected in (None, "nodes", "capabilities", "references", "delivery"):
                 with self.subTest(record=record, create=create, key=key, token=token, rejected=rejected, onchange=onchange):
                     events = []
+                    snapshots = []
                     source = {"nested": {"value": "before"}}
                     source_contract = {"model": "x.form"}
                     def copy(value):
                         events.append("copy")
-                        return deepcopy(value)
+                        snapshot = deepcopy(value)
+                        snapshots.append(snapshot)
+                        return snapshot
                     def validate(label, value):
                         events.append(label)
                         value["nested"]["value"] = label
@@ -544,7 +553,7 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
 
                     ns = dict(runtime_record_id=record, is_create_request=create, cache_key=key, source_token=token,
                               contract_v2=source, source_contract=source_contract, deepcopy=copy,
-                              onchange_authorization=onchange,
+                              onchange_authorization=onchange, IntentExecutionResult=types.SimpleNamespace,
                               self=types.SimpleNamespace(env=object(), _capture_onchange_authorization=capture_onchange),
                               node_validation_native_tree={}, draft_feedback_proof=None, params={},
                               client_type="web", delivery_profile="full", limit_params={},
@@ -553,15 +562,21 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                               validate_component_capabilities=lambda value, params: validate("capabilities", value),
                               validate_delivered_references=lambda value: validate("references", value),
                               validate_contract_v2_delivery_requirements=lambda value: validate("delivery", value))
+                    exec(program, ns)
                     if rejected:
                         with self.assertRaisesRegex(ValueError, rejected):
-                            exec(program, ns)
+                            ns["validate_contract"](source)
                     else:
-                        exec(program, ns)
+                        result = ns["validate_contract"](source)
+                        if onchange:
+                            self.assertTrue(result.ok)
+                            self.assertIs(result.data, source)
+                        else:
+                            self.assertEqual(result, {"nested": {"value": "before"}} if copies else None)
                     order = ["nodes", "capabilities", "trim", "references", "delivery"]
                     expected = order[:order.index(rejected)+1] if rejected else order + (["onchange"] if onchange else [])
                     self.assertEqual(events, (["copy"] if copies else []) + expected)
-                    self.assertEqual(ns["node_validation_contract"], {"nested": {"value": "before"}} if copies else None)
+                    self.assertEqual(snapshots, [{"nested": {"value": "before"}}] if copies else [])
 
 
 class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
@@ -614,6 +629,109 @@ class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
 class TestUiContractV2Boundaries(unittest.TestCase):
     def setUp(self):
         self.module = _load_handler()
+
+    def test_form_view_projection_is_reused_only_in_its_exact_request_scope(self):
+        handler = self.module.UiContractV2Handler(env=object())
+        handler._request_carrier = object()
+        with patch.object(self.module, "project_native_view", side_effect=lambda *args, **kwargs: object()) as project:
+            first = handler._project_native_form_view("x.document", action_id=11, view_id=12)
+            self.assertIs(handler._project_native_form_view("x.document", action_id=11, view_id=12), first)
+            project.assert_called_once_with(handler.env, "x.document", action_id=11, view_id=12,
+                                            view_type="form", carrier=handler._request_carrier)
+            second = handler._project_native_form_view("x.document", action_id=11, view_id=13)
+            handler.env = object()
+            third = handler._project_native_form_view("x.document", action_id=11, view_id=13)
+            handler._request_carrier = object()
+            fourth = handler._project_native_form_view("x.document", action_id=11, view_id=13)
+            self.assertEqual(len({first, second, third, fourth}), 4)
+            self.assertEqual(project.call_count, 4)
+
+    def test_surface_capabilities_fetch_only_their_declared_model_fields(self):
+        Model = Mock()
+        Model.sudo.return_value = Model
+        Model.fields_get.return_value = {"activity_ids": {}, "attachment_ids": {}}
+        handler = self.module.UiContractV2Handler(env={"x.document": Model})
+        self.assertEqual(handler._model_surface_capabilities("x.document"), {
+            "collaboration": True, "remarks": False, "attachments": True,
+        })
+        Model.fields_get.assert_called_once_with(["message_ids", "activity_ids", "attachment_ids"])
+
+    def test_actor_field_snapshot_is_copied_once_and_bound_to_exact_environment(self):
+        cursor = types.SimpleNamespace(closed=False)
+        env = types.SimpleNamespace(cr=cursor, uid=17, su=False, context={"allowed_company_ids": [7]})
+        other_env = types.SimpleNamespace(**vars(env))
+        carrier = self.module.RequestScopedCarrier(env)
+        fields = {"state": {"selection": [("draft", "草稿")]}}
+        carrier.remember_actor_fields(env, "x.document", fields)
+        fields["state"]["selection"].append(("new", "新增"))
+
+        self.assertIsNone(carrier.take_actor_fields(other_env, "x.document"))
+        self.assertIsNone(carrier.take_actor_fields(env, "x.other"))
+        self.assertEqual(carrier.take_actor_fields(env, "x.document"), {
+            "state": {"selection": [("draft", "草稿")]},
+        })
+        self.assertIsNone(carrier.take_actor_fields(env, "x.document"))
+
+        sudo_env = types.SimpleNamespace(**{**vars(env), "su": True})
+        sudo_carrier = self.module.RequestScopedCarrier(sudo_env)
+        sudo_carrier.remember_actor_fields(sudo_env, "x.document", fields)
+        self.assertIsNone(sudo_carrier.take_actor_fields(sudo_env, "x.document"))
+
+    def test_internal_onchange_does_not_apply_the_client_delivery_etag(self):
+        handler = self.module.UiContractV2Handler(env=object())
+        handler._onchange_authorization_request = (object(), 9)
+        authorization = types.SimpleNamespace(ok=True, code=200, data={"meta": {"etag": "same"}})
+        with patch.object(handler, "_handle_contract", return_value=authorization), patch.object(
+            handler, "_client_contract_etag", return_value="same",
+        ) as client_etag:
+            self.assertIs(handler.handle(), authorization)
+            client_etag.assert_not_called()
+
+    def test_relation_action_projections_share_one_current_authority_read(self):
+        entries = [{"menu_id": 3, "action_id": 7}]
+        parent = object()
+        contract = {
+            "pageInfo": {"viewType": "form"},
+            "statusContract": {"globalStatus": {"effectiveRecordCapabilities": {"read": True}}},
+        }
+        core = "odoo.addons.smart_core.core"
+        origins = Mock()
+        quick = Mock()
+        search = Mock(return_value=True)
+
+        def shim(name, **values):
+            module = types.ModuleType(name)
+            module.__dict__.update(values)
+            return module
+
+        with patch.dict(sys.modules, {
+            "odoo.exceptions": shim("odoo.exceptions", AccessError=type("AccessError", (Exception,), {})),
+            f"{core}.relation_action_authority": shim("relation_action_authority", project_relation_origins=origins),
+            f"{core}.relation_quick_create": shim("relation_quick_create", project_quick_create=quick),
+            f"{core}.native_relation_search": shim("native_relation_search", project_relation_search=search),
+        }), patch.object(self.module, "published_route_authority", return_value={"entries": entries}) as authority, patch.object(
+            self.module._runtime_route_authority, "iter_published_entries",
+            side_effect=lambda row: iter(row["entries"]), create=True,
+        ):
+            handler = self.module.UiContractV2Handler(env=object())
+            self.assertTrue(handler._project_form_relation_actions(
+                contract, model="x.document", action_id=7, menu_id=3,
+                record_id=8, record=parent, is_create=False,
+            ))
+            authority.assert_called_once_with(handler.env)
+            for projection in (origins, quick, search):
+                self.assertEqual(projection.call_args.kwargs["published_entries"], tuple(entries))
+                self.assertIs(
+                    projection.call_args.kwargs["published_entries"],
+                    origins.call_args.kwargs["published_entries"],
+                )
+            new_handler = self.module.UiContractV2Handler(env=object())
+            new_handler._project_form_relation_actions(
+                contract, model="x.document", action_id=7, menu_id=3,
+                record_id=8, record=parent, is_create=False,
+            )
+            self.assertEqual(authority.call_count, 2)
+            self.assertIs(authority.call_args.args[0], new_handler.env)
 
     def test_runtime_delivery_rejects_an_incomplete_contract_before_sealing(self):
         contract = {
@@ -668,7 +786,9 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 self.context = dict(context)
                 return self
 
-            def fields_get(self):
+            def fields_get(self, *, attributes):
+                if attributes != ["type", "relation"]:
+                    raise AssertionError(attributes)
                 return {"name": {"type": "char"}, "amount": {"type": "float"}}
 
             def default_get(self, names):
@@ -2470,7 +2590,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             su_env=declaration_env,
         )
         declarations = [{"code": "contract.income", "target": {"action_id": 786}}]
-        with patch.object(self.module, "call_extension_hook_first", return_value=declarations) as hook, \
+        with patch.object(self.module, "call_extension_hook_first_compatible", return_value={"declarations": declarations}) as hook, \
              patch.object(self.module, "load_scenes_from_db_or_fallback", side_effect=AssertionError("unused tile projection")):
             self.assertIsNone(handler._validate_scene_action_binding(
                 {"scene_key": "contract.income", "action_id": 786}))
@@ -2484,13 +2604,14 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 declaration_env,
                 "smart_core_delivery_scene_declarations",
                 declaration_env,
+                optional_kwargs={"scene_key": "contract.income"},
             )
         self.assertEqual(declarations, [{"code": "contract.income", "target": {"action_id": 786}}])
 
     def test_scene_binding_empty_declaration_fails_closed(self):
         from unittest.mock import patch
         handler = self.module.UiContractV2Handler(env=object())
-        with patch.object(self.module, "call_extension_hook_first", return_value=[]), \
+        with patch.object(self.module, "call_extension_hook_first_compatible", return_value=[]), \
              patch.object(
                  self.module,
                  "load_scenes_from_db_or_fallback",
@@ -2508,7 +2629,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         handler = self.module.UiContractV2Handler(env=object())
         for declaration in (None, {}):
             with self.subTest(declaration=declaration), \
-                 patch.object(self.module, "call_extension_hook_first", return_value=declaration), \
+                 patch.object(self.module, "call_extension_hook_first_compatible", return_value=declaration), \
                  patch.object(self.module, "load_scenes_from_db_or_fallback", return_value={
                      "scenes": [{"code": "contract.income", "target": {"action_id": 786}}]
                  }) as legacy:
@@ -2518,6 +2639,13 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 self.assertEqual(result.code, 409)
                 self.assertIn("SCENE_ADMISSION_INVALID", result.error["message"])
                 legacy.assert_called_once()
+
+    def test_empty_scoped_scene_registry_does_not_reintroduce_fallback_declarations(self):
+        handler = self.module.UiContractV2Handler(env=object())
+        with patch.object(self.module, "call_extension_hook_first_compatible", return_value={"declarations": []}), patch.object(
+            self.module, "load_scenes_from_db_or_fallback", side_effect=AssertionError("scoped registry is authoritative"),
+        ):
+            self.assertEqual(handler._scene_declarations("entry.example"), [])
 
     def test_scene_envelope_distinguishes_atomic_composite_and_technical_exemption(self):
         atomic = self.module._authority.resolve_scene_delivery_envelope(

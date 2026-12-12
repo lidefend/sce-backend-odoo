@@ -811,6 +811,123 @@ async function returnPaymentCreateToList(page, target, label) {
   await form.waitFor({ state: 'hidden', timeout: 15000 });
   return { status: 'PASS', discarded_unsaved_form: discarded };
 }
+async function measureProjectIntake(browser, role, samples) {
+  const scenarios = { project_intake_cold: [], project_intake_warm: [] };
+  const intents = new Set(['ui.contract.v2', 'api.data', 'api.onchange']);
+  for (let i = 0; i < samples; i += 1) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-CN' });
+    try {
+      const page = await context.newPage();
+      const runtime = capture(page);
+      const navigation = captureReleasedNavigation(page);
+      await login(page, role);
+      const target = await navigation.targetByMenuXmlid('smart_construction_core.menu_sc_project_initiation');
+      const nav = page.locator('.nav-shell[data-navigation-state="ready"]:visible');
+      const menu = nav.locator(`[data-navigation-menu-id="${target.menu_id}"][data-navigation-action-id="${target.action_id}"]:visible`);
+      const form = page.locator('[data-semantic-component="ContractFormPage"]:visible');
+      const readyForm = form.and(page.locator('[data-state="ok"]'));
+      const name = readyForm.locator('[data-field-name="name"] input:not([readonly]):not([disabled]):visible').first();
+      const submit = readyForm.getByRole('button', { name: '创建项目', exact: true });
+      const landing = page.url();
+      const documentStartedAt = await page.evaluate(() => performance.timeOrigin);
+      for (const [scenario, cacheState] of [
+        ['project_intake_cold', 'fresh_browser_context'],
+        ['project_intake_warm', 'same_document_reopen'],
+      ]) {
+        await nav.getByRole('searchbox', { name: '搜索菜单', exact: true }).fill('新项目立项');
+        await menu.waitFor({ state: 'visible', timeout: 45000 });
+        const clickMark = `${scenario}-menu-click`;
+        const frameReadyMark = `${scenario}-frame-ready`;
+        await menu.evaluate((element, { clickMark, frameReadyMark }) => {
+          const visible = (node) => {
+            const bounds = node.getBoundingClientRect();
+            return bounds.width > 0 && bounds.height > 0 && getComputedStyle(node).visibility === 'visible';
+          };
+          element.addEventListener('click', () => {
+            performance.mark(clickMark);
+            const deadline = performance.now() + 45000;
+            const recordReadyFrame = (frameTime) => {
+              const forms = document.querySelectorAll('[data-semantic-component="ContractFormPage"][data-state="ok"]');
+              for (const form of forms) {
+                if (!visible(form)) continue;
+                const editableName = Array.from(form.querySelectorAll(
+                  '[data-field-name="name"] input:not([readonly]):not([disabled])',
+                )).some(visible);
+                const create = Array.from(form.querySelectorAll('button')).some((button) =>
+                  (button.getAttribute('aria-label') || button.textContent).trim() === '创建项目' && visible(button));
+                if (editableName && create) {
+                  performance.mark(frameReadyMark);
+                  return;
+                }
+              }
+              if (frameTime < deadline) requestAnimationFrame(recordReadyFrame);
+            };
+            requestAnimationFrame(recordReadyFrame);
+          }, { capture: true, once: true });
+        }, { clickMark, frameReadyMark });
+        let readyTiming;
+        const sample = await measureRuntimeSample(page, async () => {
+          await menu.click();
+          await Promise.all([
+            name.waitFor({ state: 'visible', timeout: 45000 }),
+            submit.waitFor({ state: 'visible', timeout: 45000 }),
+          ]);
+          readyTiming = await page.evaluate((mark) => {
+            const click = performance.getEntriesByName(mark, 'mark').at(-1);
+            if (click) return {
+              click: click.startTime,
+              epoch: performance.timeOrigin + click.startTime,
+              duration: Math.round(performance.now() - click.startTime),
+            };
+          }, clickMark);
+          check(readyTiming, 'project intake menu click mark missing');
+        }, { index: i + 1, role: 'project_manager', cache_state: cacheState }, intents);
+        sample.click_to_ready_ms = readyTiming.duration;
+        sample.click_to_frame_ready_ms = await page.evaluate(({ mark, start }) => {
+          const frame = performance.getEntriesByName(mark, 'mark').at(-1);
+          return frame ? Math.round(frame.startTime - start) : null;
+        }, { mark: frameReadyMark, start: readyTiming.click });
+        for (const request of sample.requests) {
+          if (request.browser_started_epoch_ms === null || request.browser_started_epoch_ms === undefined) continue;
+          const requestStart = Math.round(request.browser_started_epoch_ms - readyTiming.epoch);
+          if (requestStart < 0 || requestStart > sample.click_to_ready_ms) continue;
+          request.after_click_start_ms = requestStart;
+          if (request.request_duration_ms !== null) {
+            const requestEnd = Math.round(requestStart + request.request_duration_ms);
+            if (requestEnd <= sample.click_to_ready_ms) request.after_click_end_ms = requestEnd;
+          }
+        }
+        const pagePath = entryRelativePath(new URL(page.url()).pathname);
+        check(pagePath === `/p/${encodeURIComponent(target.scene_key)}`, `project intake reached unexpected Scene: ${pagePath}`);
+        sample.assets = await page.evaluate((start) => performance.getEntriesByType('resource')
+          .filter(entry => entry.startTime >= start && /\/assets\/[^/]+\.(?:js|css)$/.test(new URL(entry.name).pathname))
+          .map(entry => ({
+            name: new URL(entry.name).pathname.split('/').pop(),
+            started_ms: Math.round(entry.startTime - start),
+            response_end_ms: Math.round(entry.responseEnd - start),
+            transferred_bytes: entry.transferSize,
+            encoded_bytes: entry.encodedBodySize,
+            decoded_bytes: entry.decodedBodySize,
+          })), readyTiming.click);
+        scenarios[scenario].push(sample);
+        if (scenario === 'project_intake_cold') {
+          const contractReads = sample.requests.filter(row => row.intent === 'ui.contract.v2');
+          check(contractReads.length === 1 && contractReads[0].status === 200,
+            'cold project intake must use one successful Scene contract read');
+          await page.goBack({ waitUntil: 'commit', timeout: 45000 });
+          await page.waitForURL(landing);
+          await form.waitFor({ state: 'hidden', timeout: 45000 });
+          check(await page.evaluate(() => performance.timeOrigin) === documentStartedAt, 'project intake reopened in a new document');
+        }
+      }
+      assertRuntimeClean(runtime, 'project intake first load');
+    } finally {
+      await context.close();
+    }
+  }
+  return scenarios;
+}
+
 async function openMyWorkFromRoleHome(page) {
   const roleHome = page.locator('[data-role-home]');
   await roleHome.waitFor({ state: 'visible', timeout: 45000 });
@@ -1511,8 +1628,21 @@ async function main() {
           .filter((sample) => sample?.sample?.target_company === direction)
           .map((sample) => sample.total_ms)),
       ]));
+      const projectIntake = await measureProjectIntake(browser, PROJECT_MANAGER_LOGIN, PERF_RUNS);
+      for (const [scenario, samples] of Object.entries(projectIntake)) {
+        performanceReport.scenarios[scenario] = stats(samples.map(sample => sample.click_to_ready_ms));
+        performanceReport.runtime_samples[scenario] = samples;
+        performanceReport.operation_phases[scenario] = samples.map(sample => operationPhases({
+          total_ms: sample.click_to_ready_ms,
+          requests: sample.requests.map(request => ({
+            started_ms: request.after_click_start_ms,
+            response_end_ms: request.after_click_end_ms,
+          })),
+        }));
+      }
+
       if (PERF_BASELINE_CAPTURE) {
-        performanceReport.baseline_scope = 'login_initialized_navigation_and_governed_company_switch';
+        performanceReport.baseline_scope = 'login_navigation_company_switch_and_project_intake';
         performanceReport.result = 'CAPTURED';
         fs.writeFileSync(path.join(OUT, 'performance-baseline.json'), `${JSON.stringify(performanceReport, null, 2)}\n`);
         console.log('[verify.frontend.delivery_hardening.performance_baseline] CAPTURED');
@@ -1537,7 +1667,8 @@ async function main() {
         const baseline = JSON.parse(fs.readFileSync(PERF_BASELINE_PATH, 'utf8'));
         const relative = evaluateRelativePerformanceBudget({
           scenarios: performanceReport.scenarios,
-          budgets: performanceReport.budgets,
+          budgets: Object.fromEntries(Object.entries(performanceReport.budgets)
+            .filter(([name]) => !(performanceBudgets.absolute_only_scenarios || []).includes(name))),
           baseline,
           maximumRegressionPercent: performanceBudgets.maximum_relative_regression_percent,
         });

@@ -31,7 +31,7 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v254"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v263"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
@@ -40,6 +40,10 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_construction_core/models/support/account_tax_contract_rate.py",
     "addons/smart_construction_core/core_extension_relation_entry_policy.py",
     "addons/smart_core/delivery/runtime_route_authority.py",
+    "addons/smart_core/models/release_management.py",
+    "addons/smart_core/core/system_init_request_context.py",
+    "addons/smart_construction_scene/core_extension.py",
+    "addons/smart_construction_scene/scene_registry.py",
     ASSEMBLED_CACHE_HANDLER,
     "addons/smart_core/core/file_transfer_policy.py",
     "addons/smart_core/handlers/chatter_timeline.py",
@@ -48,6 +52,8 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/core/native_subview_descriptors.py",
     "addons/smart_core/core/form_configuration_compiler.py",
     "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/services/role_catalog_contract.py",
+    "addons/smart_construction_core/services/role_surface_contract.py",
     "addons/smart_construction_core/core_extension_contract_normalizers.py",
     ASSEMBLED_CACHE_MODULE,
     "addons/smart_core/handlers/ui_contract_v2_authority.py",
@@ -126,7 +132,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/contract_governance_field_semantics.py",
     "addons/smart_core/utils/native_field_descriptor.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = 'd6ab62ff114a4f63bb283a74add96482348b573695ab42f2794f79c1cbd88970'
+ASSEMBLED_CACHE_INPUTS_SHA256 = 'bc765f8d630fadc9ade53cf6688d1b699eb7e1a3a926e44170acc2bdf6896976'
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and
@@ -136,9 +142,9 @@ ASSEMBLED_CACHE_INPUTS_SHA256 = 'd6ab62ff114a4f63bb283a74add96482348b573695ab42f
 #     use the isolated deep-copy read rather than the loaned shared read;
 #   * the persistent asset stores the source projection only;
 #   * the browser may reuse a record-free create snapshot under the existing
-#     explicit snapshot policy, and may revalidate only an explicitly declared
-#     tree/list collection contract online by ETag. List contracts never gain a
-#     local TTL path; previews, records, forms and unknown views bypass.
+#     explicit snapshot policy. An admitted record-free create Scene and an
+#     eligible collection may revalidate online by ETag. Neither Scene nor
+#     collection gains a local TTL path; previews and persisted forms bypass.
 # The checks below fail closed if a future change lets a record-bound contract
 # enter any of those layers.
 FRONTEND_CONTRACT_CLIENT = "frontend/apps/web/src/app/contracts/v2/client.ts"
@@ -217,6 +223,7 @@ def check_frontend_contract_cache_boundary(errors: list[str]) -> None:
         "&& !admits(candidate.result.snapshot)",
         "supportsContractV2CollectionEtagRevalidation(snapshot, admission)",
         "actionId: envelope.nativeTarget.actionId",
+        "supportsContractV2SceneCreateRevalidation(snapshot, request)",
         "envelope?.admission.mode !== 'scene' || envelope.identity.key !== key",
         "const conditionalEtag = candidate?.policy === 'etag' ? candidate.etag : ''",
         "loadContractV2(params, conditionalEtag)",
@@ -231,7 +238,7 @@ def check_frontend_contract_cache_boundary(errors: list[str]) -> None:
                 f"revalidation, scope and current-trace boundaries ({marker!r} is missing)",
             )
 
-    start = client_code.find("function loadCollectionContractV2")
+    start = client_code.find("function loadEtagContractV2")
     end = client_code.find("export function loadActionContractV2", start)
     collection_body = client_code[start:end] if start >= 0 and end > start else ""
     if not collection_body:
@@ -372,7 +379,7 @@ def check_cache_layer_boundaries(errors: list[str]) -> None:
     if not shared_read_nodes:
         fail(errors, "the handler no longer performs the shared assembled-cache read")
     expected_read_gate = (
-        "not runtime_record_id and (not is_create_request or "
+        "not runtime_record_id and (not onchange_authorization) and (not is_create_request or "
         "bool(str((base_params or {}).get('_create_defaults_fingerprint') or '').strip()))"
     )
     for node in shared_read_nodes:

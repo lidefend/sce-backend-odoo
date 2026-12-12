@@ -17,7 +17,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -84,6 +84,28 @@ class TestRelationEntryContract(unittest.TestCase):
         self.assembler = assembler_cls.__new__(assembler_cls)
         self.assembler.env = {}
 
+    def test_inline_create_requests_only_acl_filtered_required_field_metadata(self):
+        relation = types.SimpleNamespace(
+            _rec_name="name",
+            fields_get=Mock(return_value={"name": {"required": True}, "company_id": {"required": True}}),
+            default_get=Mock(return_value={}),
+        )
+        self.assembler.env = {"res.partner": relation}
+
+        missing_default = self.assembler._build_relation_inline_create_contract(
+            "res.partner", can_read=True, can_create=True,
+        )
+        relation.fields_get.assert_called_once_with(attributes=["required"])
+        relation.default_get.assert_called_once_with(["company_id"])
+        self.assertEqual(missing_default["required_fields"], ["company_id"])
+        self.assertFalse(missing_default["enabled"])
+
+        relation.default_get.return_value = {"company_id": 14}
+        with_default = self.assembler._build_relation_inline_create_contract(
+            "res.partner", can_read=True, can_create=True,
+        )
+        self.assertTrue(with_default["enabled"])
+
 
     def test_relation_open_excludes_declared_web_surface_workspace_actions(self):
         module_name = "odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler"
@@ -126,6 +148,79 @@ class TestRelationEntryContract(unittest.TestCase):
         data["fields"]["deferred_id"]["relation_entry"] = {"can_read": False, "model": "x.account"}
         self.assembler._apply_access_policy(data)
         self.assertEqual(data["access_policy"]["mode"], "degrade")
+
+    def test_relation_open_projects_only_requested_models_and_preserves_published_order(self):
+        module_name = "odoo.addons.smart_core.delivery.runtime_route_authority"
+        entries = [
+            {"menu_id": 0, "action_id": 1},
+            {"menu_id": 8, "action_id": 2},
+            {"menu_id": 9, "action_id": 3},
+            {"menu_id": 10, "action_id": 4},
+            {"menu_id": 11, "action_id": 5, "allowed": False},
+        ]
+        scoped_actions = [
+            types.SimpleNamespace(id=1, res_model="x.related", views=[(11, "form")]),
+            types.SimpleNamespace(id=3, res_model="x.related"),
+            types.SimpleNamespace(id=4, res_model="x.related"),
+        ]
+        action_model = Mock()
+        action_model.sudo.return_value = action_model
+        action_model.with_context.return_value = action_model
+        action_model.search.return_value = scoped_actions
+        self.assembler.env = {"ir.actions.act_window": action_model}
+        route_authority = types.ModuleType(module_name)
+        route_authority.build_runtime_route_authority = Mock(return_value=entries)
+        route_authority.iter_published_entries = iter
+        with patch.dict(sys.modules, {module_name: route_authority}):
+            pairs, choices = self.assembler._relation_open_authority(["x.related"])
+
+        action_model.with_context.assert_called_once_with(active_test=False)
+        action_model.search.assert_called_once_with([
+            ("id", "in", [1, 2, 3, 4]),
+            ("res_model", "in", ["x.related"]),
+        ])
+        self.assertEqual(pairs, {(0, 1), (8, 2), (9, 3), (10, 4)})
+        self.assertEqual(choices, {"x.related": (9, scoped_actions[1])})
+
+    def test_relation_map_reuses_native_action_metadata_only_for_equal_active_scope(self):
+        module_name = "odoo.addons.smart_core.delivery.runtime_route_authority"
+        route_authority = types.ModuleType(module_name)
+        route_authority.build_runtime_route_authority = lambda env: [
+            {"menu_id": 8, "action_id": 2}, {"menu_id": 9, "action_id": 1},
+        ]
+        route_authority.iter_published_entries = iter
+
+        class Env(dict):
+            user = types.SimpleNamespace(groups_id=types.SimpleNamespace(ids=[]))
+
+        class Actions(list):
+            @property
+            def ids(self):
+                return [action.id for action in self]
+
+        all_actions = Actions([
+            types.SimpleNamespace(id=1, res_model="x.related", view_mode="form"),
+            types.SimpleNamespace(id=2, res_model="x.related", view_mode="form"),
+        ])
+        for active_field in (None, "active"):
+            with self.subTest(active_field=active_field):
+                action_model = Mock(_active_name=active_field, env=types.SimpleNamespace(context={}))
+                action_model.sudo.return_value = action_model
+                action_model.search.return_value = Actions(all_actions[:1]) if active_field else all_actions
+                action_model.with_context.return_value.search.return_value = all_actions
+                menu_model = Mock()
+                menu_model._visible_menu_ids.return_value = {8, 9}
+                menu_model.sudo.return_value.search.return_value.ids = []
+                menu_model.browse.return_value.exists.return_value.sorted.return_value = []
+                self.assembler.env = Env({"ir.actions.act_window": action_model, "ir.ui.menu": menu_model})
+                with patch.dict(sys.modules, {module_name: route_authority}):
+                    entry = self.assembler._build_relation_entry_map(["x.related"])["x.related"]
+                action_model.search.assert_called_once_with([("res_model", "in", ["x.related"])])
+                self.assertEqual((entry["menu_id"], entry["action_id"]), (8, 2))
+                if active_field:
+                    action_model.with_context.assert_called_once_with(active_test=False)
+                else:
+                    action_model.with_context.assert_not_called()
 
     def test_preference_projection_keeps_relation_denial_and_core_block(self):
         self.assembler.include_relation_search_dialogs = False
@@ -234,6 +329,45 @@ class TestRelationEntryContract(unittest.TestCase):
         off_view = data["fields"]["create_uid"]["relation_entry"]
         self.assertNotIn("search_dialog", off_view)
         self.assertTrue(off_view["can_read"])
+
+    def test_request_reuses_completed_dialogs_in_the_original_environment_only(self):
+        from odoo.addons.smart_core.core.native_view_parsed_cache import RequestScopedCarrier
+
+        class Environment(dict):
+            cr = types.SimpleNamespace(closed=False)
+            uid = 17
+            context = {"allowed_company_ids": [7]}
+
+        self.assembler.env = Environment()
+        self.assembler.include_relation_search_dialogs = True
+        carrier = RequestScopedCarrier(self.assembler.env)
+        base = {"can_read": True, "can_create": False}
+        self.assembler._build_relation_entry_map = lambda models: {model: base for model in models}
+
+        def project():
+            data = {
+                "fields": {"project_id": {"type": "many2one", "relation": "project.project"}},
+                "views": {"form": {"type": "field", "name": "project_id"}},
+            }
+            self.assembler._inject_relation_entry_contract(data, "payment.request", carrier=carrier)
+            return data["fields"]["project_id"]["relation_entry"]
+
+        fallback = {"read_fields": [], "source_trace": {}}
+        completed = {"read_fields": ["name"], "source_trace": {"view_orchestration": {"view_id": 8}}}
+        with patch.object(self.assembler, "_build_relation_search_dialog_contract",
+                          side_effect=[fallback, copy.deepcopy(completed), copy.deepcopy(completed)]) as build:
+            self.assertEqual(project()["search_dialog"], fallback)
+            first = project()["search_dialog"]
+            first["read_fields"].append("name_from_other_occurrence")
+            self.assertEqual(project()["search_dialog"], completed)
+            self.assertEqual(build.call_count, 2)
+
+            base["can_read"] = False
+            self.assertNotIn("search_dialog", project())
+            base["can_read"] = True
+            self.assembler.env = Environment()
+            self.assertEqual(project()["search_dialog"], completed)
+            self.assertEqual(build.call_count, 3)
 
     def test_off_view_relation_field_never_builds_a_dialog(self):
         self.assembler.include_relation_search_dialogs = True

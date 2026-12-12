@@ -93,19 +93,44 @@ def iter_published_entries(authority: dict):
             yield from (row for row in authority.get(bucket) or [] if isinstance(row, dict))
 
 
-
-def published_native_scene_rows(authority: dict, scene_key: str) -> dict:
-    """Find the native pairs the principal can resolve by this Scene key."""
-    pairs = {}
+def _iter_published_native_scene_entries(authority: dict):
     for row in iter_published_entries(authority):
-        if str(row.get("scene_key") or "").strip() != scene_key:
-            continue
-        if row.get("allowed") is False or row.get("allowed_operation") == "none":
+        key = str(row.get("scene_key") or "").strip()
+        if not key or row.get("allowed") is False or row.get("allowed_operation") == "none":
             continue
         pair = (_positive_int(row.get("menu_id")), _positive_int(row.get("action_id")))
         if any(pair):
-            pairs[pair] = row
-    return pairs
+            yield key, pair, row
+
+
+def published_native_scene_rows(authority: dict, scene_key: str) -> dict:
+    """Find the native pairs the principal can resolve by this Scene key."""
+    return {pair: row for key, pair, row in _iter_published_native_scene_entries(authority) if key == scene_key}
+
+
+def index_published_scene_targets(authority: dict) -> dict:
+    """Index the final publication verdicts, preserving ambiguity by native pair."""
+    index = {}
+    for key, (menu_id, action_id), row in _iter_published_native_scene_entries(authority):
+        index.setdefault(key, {})[(menu_id, action_id)] = {
+            "menu_id": menu_id,
+            "action_id": action_id,
+            "menu_xmlid": str(row.get("menu_xmlid") or "").strip(),
+            "action_xmlid": str(row.get("action_xmlid") or "").strip(),
+            "model": str(row.get("model") or "").strip(),
+        }
+    return {key: tuple(pairs.values()) for key, pairs in index.items()}
+
+
+def published_scene_targets(env, scene_key: str) -> tuple:
+    """Read one Scene from the same principal-scoped authority as navigation."""
+    try:
+        return env["sc.product.policy"]._published_route_snapshot()[1].get(scene_key, ())
+    except Exception:
+        try:
+            return index_published_scene_targets(_build_runtime_route_authority(env)).get(scene_key, ())
+        except Exception:
+            return ()
 
 
 def published_pairs(authority: dict) -> set:
@@ -256,6 +281,10 @@ def _build_runtime_route_authority(env, *, request_context=None) -> dict:
     # Let the outer consumer fail closed. An exception must not become an
     # apparently valid empty result stored by the principal's ormcache.
     from .effective_delivery_service import EffectiveDeliveryService
+    if request_context is None:
+        from ..core.system_init_request_context import SystemInitRequestContext
+
+        request_context = SystemInitRequestContext(env)
     return EffectiveDeliveryService(env).resolve(
         dict(env.context or {}),
         request_context=request_context,

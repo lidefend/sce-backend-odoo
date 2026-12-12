@@ -1351,6 +1351,11 @@ class SystemInitHandler(BaseIntentHandler):
             lambda: effective_delivery.route_authority,
         )
 
+        try:
+            env["sc.product.policy"]._remember_startup_route_authority(effective_delivery)
+        except Exception:
+            _logger.debug("Could not reuse startup route authority in this worker", exc_info=True)
+
         # -------- 2) 导航（消费唯一有效交付导航 + 指纹）--------
         effective_nav = effective_delivery.payload.get("nav")
         if not isinstance(effective_nav, list):

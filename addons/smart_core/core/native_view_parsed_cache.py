@@ -13,6 +13,7 @@ effective view context, and a closed or mismatched cursor can never hit.
 from __future__ import annotations
 
 from collections import OrderedDict
+from copy import Error as CopyError, deepcopy
 from typing import Any
 
 _MAX_ENTRIES = 32
@@ -34,11 +35,14 @@ class RequestScopedCarrier:
     """One request, one cursor, one user, one effective view context."""
 
     def __init__(self, env: Any):
+        self._owner_env = env
         self._cursor = getattr(env, "cr", None)
         self._uid = int(getattr(env, "uid", 0) or 0)
         self._su = bool(getattr(env, "su", False))
         self._context_digest = _context_digest(env)
         self._entries: "OrderedDict[tuple, dict[str, Any]]" = OrderedDict()
+        self._relation_dialogs: dict[tuple, dict[str, Any]] = {}
+        self._actor_fields: dict[str, dict[str, Any]] = {}
 
     def _matches(self, env: Any) -> bool:
         cursor = getattr(env, "cr", None)
@@ -79,7 +83,29 @@ class RequestScopedCarrier:
             return None
         return self._entries.get((model, view_type, view_id))
 
+    def relation_dialogs(self, env: Any) -> dict[tuple, dict[str, Any]] | None:
+        """Share completed dialog projections in the exact original environment."""
+        if env is self._owner_env and self._matches(env):
+            return self._relation_dialogs
+        return None
+
+    def remember_actor_fields(self, env: Any, model: str, fields: dict[str, Any]) -> None:
+        if not self._su and env is self._owner_env and self._matches(env):
+            try:
+                self._actor_fields[model] = deepcopy(fields)
+            except (CopyError, TypeError):
+                # Legacy descriptor extensions can supply values that cannot be copied.
+                self._actor_fields.pop(model, None)
+
+    def take_actor_fields(self, env: Any, model: str) -> dict[str, Any] | None:
+        if not self._su and env is self._owner_env and self._matches(env):
+            return self._actor_fields.pop(model, None)
+        return None
+
     def close(self) -> None:
         self._entries.clear()
+        self._relation_dialogs.clear()
+        self._actor_fields.clear()
+        self._owner_env = None
         self._cursor = None
 

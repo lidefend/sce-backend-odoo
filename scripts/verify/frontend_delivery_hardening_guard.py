@@ -249,11 +249,15 @@ baseline_path = ROOT / str(performance_policy.get("relative_baseline_path") or "
 if not baseline_path.is_file():
     raise SystemExit("[frontend_delivery_hardening_guard] FAIL governed performance baseline is missing")
 performance_baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-required_baseline_scenarios = set((performance_policy.get("scenarios") or {}).keys())
+policy_scenarios = set((performance_policy.get("scenarios") or {}).keys())
+absolute_only_scenarios = set(performance_policy.get("absolute_only_scenarios") or [])
+if absolute_only_scenarios != {"project_intake_cold", "project_intake_warm"} or not absolute_only_scenarios <= policy_scenarios:
+    raise SystemExit("[frontend_delivery_hardening_guard] FAIL project intake cold and warm must have absolute release budgets")
+required_baseline_scenarios = policy_scenarios - absolute_only_scenarios
 actual_baseline_scenarios = set((performance_baseline.get("scenarios") or {}).keys())
-if actual_baseline_scenarios != required_baseline_scenarios:
-    missing = sorted(required_baseline_scenarios - actual_baseline_scenarios)
-    unexpected = sorted(actual_baseline_scenarios - required_baseline_scenarios)
+missing = sorted(required_baseline_scenarios - actual_baseline_scenarios)
+unexpected = sorted(actual_baseline_scenarios - policy_scenarios)
+if missing or unexpected:
     raise SystemExit(
         "[frontend_delivery_hardening_guard] FAIL governed performance baseline scenario mismatch "
         f"missing={missing} unexpected={unexpected}"
@@ -468,6 +472,7 @@ forbid(
 delivery_hardening_browser = require(
     "scripts/verify/frontend_delivery_hardening_browser.mjs",
     "performanceReport.scenarios.company_switch = stats(switchSamples);",
+    "const projectIntake = await measureProjectIntake(browser, PROJECT_MANAGER_LOGIN, PERF_RUNS);",
     "[verify.frontend.delivery_hardening.performance_baseline] CAPTURED",
     "noEagerCandidateSurfaces.has(surface.name)",
     "surface eagerly enumerated construction.contract relation candidates",

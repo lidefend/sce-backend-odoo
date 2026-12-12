@@ -92,7 +92,7 @@
     <StatusPanel v-else-if="recordMissing" :title="pageDisplayTitle" :message="submissionFeedback?.message || '该记录不存在，可能已被删除或当前链接已经失效。'" :error-code="submissionFeedback ? undefined : 404" variant="error" retry-label="返回安全页面" :on-retry="() => router.push('/')" />
     <ScCard v-else :class="['card', 'sc-product-main-surface', { 'card--flow': isIntakeCreateMode, 'card--detail': standardDetailComposition.adopted.value, 'is-refreshing': status === 'loading' }]"
       :appearance="isIntakeCreateMode || standardDetailComposition.adopted.value ? 'flow' : 'main-surface'" :bordered="!isIntakeCreateMode && !standardDetailComposition.adopted.value"
-      :aria-busy="status === 'loading' || undefined" data-workspace-primary-content>
+      :aria-busy="status === 'loading' || undefined" :inert="status === 'loading' || undefined" data-workspace-primary-content>
       <ContractFormActionBlocks
         v-if="!isConfigurationPreview && !canonicalProductFloorplan?.decisionMode && ((pageSectionEnabled('next_actions', true) && pageSectionTagIs('next_actions', 'section')) || (pageSectionEnabled('stat_buttons', true) && pageSectionTagIs('stat_buttons', 'div')))"
         :style="[pageSectionStyle('next_actions'), pageSectionStyle('stat_buttons')]"
@@ -281,7 +281,8 @@
       />
     </ScCard>
     <DevContextPanel
-      :visible="showHud && pageSectionEnabled('dev_context', true) && pageSectionTagIs('dev_context', 'div')"
+      v-if="showHud && pageSectionEnabled('dev_context', true) && pageSectionTagIs('dev_context', 'div')"
+      :visible="true"
       :style="pageSectionStyle('dev_context')"
       title="表单上下文"
       :entries="hudEntries"
@@ -321,7 +322,6 @@ import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractFor
 import { computed, defineAsyncComponent, nextTick, onErrorCaptured, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
-import DevContextPanel from '../components/DevContextPanel.vue';
 import ProductFormErrorSummary from '../components/product-record/ProductFormErrorSummary.vue';
 import IntentConfirmationDialog from '../components/business/IntentConfirmationDialog.vue';
 import ContractReasonDialog from '../components/business/ContractReasonDialog.vue';
@@ -339,7 +339,6 @@ import NativeCollaborationPanel, {
 } from './contractForm/NativeCollaborationPanel.vue';
 import ContractFormDriverHost from './contractForm/ContractFormDriverHost.vue';
 import { composeCanonicalFormFloorplan } from '../app/presentation/canonicalFormFloorplan';
-import ContractFormNativeCanvas from './contractForm/ContractFormNativeCanvas.vue';
 import {
   collectCanonicalFormActions,
   resolveCanonicalFormActionExecution,
@@ -353,7 +352,6 @@ import {
   type RelationCreateDialogState,
   type RelationCreatedDialogResult,
 } from './contractForm/relationCreateDialogRuntime';
-import ContractModeSupportPanel from './contractForm/ContractModeSupportPanel.vue';
 import ContractFormActionBlocks from './contractForm/ContractFormActionBlocks.vue';
 import ContractFormProductHeader from './contractForm/ContractFormProductHeader.vue';
 import { resolveCanonicalHeaderActionPresentation } from './contractForm/contractFormHeaderCanonicalActions';
@@ -800,7 +798,8 @@ const {
 provideActionExecutionIdentity(busyActionIdentity);
 const intentConfirmationRef = ref<InstanceType<typeof IntentConfirmationDialog> | null>(null);
 const actionReasonDialogRef = ref<InstanceType<typeof ContractReasonDialog> | null>(null);
-const initialFormLoading = computed(() => status.value === 'loading' && !contract.value);
+const initialFormLoading = computed(() => status.value === 'loading'
+  && (!contract.value || retainedRouteIdentity.value !== formRouteIdentity()));
 type PageStatusEvent = Extract<FormRuntimeStateEvent, { kind: 'status' }>;
 const applyPageStatusEvent = (event: PageStatusEvent) => applyFormRuntimeStatusEvent({ status, errorMessage }, event);
 const {
@@ -886,6 +885,9 @@ const resolvedModifierValues = computed(() => {
 });
 const feedbackDependencyPresence = ref<Set<string>>(new Set());
 let feedbackEvaluationRuntime: ReturnType<typeof useDraftFeedbackEvaluation> | undefined;
+const ContractFormNativeCanvas = defineAsyncComponent(() => import('./contractForm/ContractFormNativeCanvas.vue'));
+const ContractModeSupportPanel = defineAsyncComponent(() => import('./contractForm/ContractModeSupportPanel.vue'));
+const DevContextPanel = defineAsyncComponent(() => import('../components/DevContextPanel.vue'));
 const RelationSearchDialog = defineAsyncComponent(() => import('./contractForm/RelationSearchDialog.vue'));
 const RelationCreateDialog = defineAsyncComponent(() => import('./contractForm/RelationCreateDialog.vue'));
 const CurrentFormFieldSettingsPanel = defineAsyncComponent(() => import('./contractForm/CurrentFormFieldSettingsPanel.vue'));

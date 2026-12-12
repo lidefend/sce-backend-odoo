@@ -265,7 +265,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       : null;
   }
 
-  async function loadContract(isCurrent = () => true) {
+  async function loadContract(isCurrent = () => true, initializeRecord?: () => Promise<void>) {
     contract.value = null;
     v2ContractStore.value = null;
     v2ContractDecodeError.value = '';
@@ -297,6 +297,8 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     markStartupPhase('contract_loaded', 'record.loadContract');
     const hasCore = coreFieldNames.value.length > 0;
     advancedExpanded.value = renderProfile.value !== 'create' || !hasCore;
+    // Start the required data read before yielding to the queued render.
+    if (initializeRecord) await initializeRecord();
     return true;
   }
 
@@ -509,9 +511,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       validationFieldErrors.value = {};
       showOne2manyErrors.value = false;
       try {
-        if (!await loadContract(reloadIsCurrent) || !reloadIsCurrent()) return;
-        await loadRecord(reloadIsCurrent);
-        if (!reloadIsCurrent()) return;
+        if (!await loadContract(reloadIsCurrent, () => loadRecord(reloadIsCurrent)) || !reloadIsCurrent()) return;
         applyPageStatusEvent({ kind: 'status', transaction: 'formReload', status: 'ok' });
         retainedRouteIdentity.value = formRouteIdentity();
         if (recordMissing.value) return;

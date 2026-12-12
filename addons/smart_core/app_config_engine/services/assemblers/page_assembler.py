@@ -678,12 +678,16 @@ class PageAssembler:
                 model,
                 fields_get_snapshot=model_fields_snapshot,
             )
-            data["fields"] = self._to_fields_map(mcfg.get_model_contract().get("fields", []), env=env, model=mcfg.model)
+            data["fields"] = self._to_fields_map(
+                mcfg.get_model_contract().get("fields", []), env=env, model=mcfg.model, carrier=p.get("_request_carrier"),
+            )
             versions["model"] = mcfg.version
         except KeyError:
             mark_missing("app.model.config")
             _logger.warning("app.model.config missing; fallback to ORM fields for model=%s", model)
-            data["fields"] = self._to_fields_map(list(env[model]._fields.keys()), env=env, model=model)
+            data["fields"] = self._to_fields_map(
+                list(env[model]._fields), env=env, model=model, carrier=p.get("_request_carrier"),
+            )
             versions["model"] = 0
 
         # 2) 视图契约（多视图）——单次 get_view/解析后复用统一投影结果
@@ -863,6 +867,7 @@ class PageAssembler:
             data,
             model,
             request_context=request_context,
+            carrier=p.get("_request_carrier"),
         )
 
         # 5) 权限契约（★ 关键改造点）
@@ -3324,6 +3329,7 @@ class PageAssembler:
         stage_timings=None,
         relation_cache_key="",
         request_context=None,
+        carrier=None,
     ):
         fields = data.get("fields") if isinstance(data, dict) else None
         if not isinstance(fields, dict) or not fields:
@@ -3377,12 +3383,16 @@ class PageAssembler:
         relation_projection_cache = {}
         projected_relation_entries = {}
         relation_cache_key = str(relation_cache_key or "").strip()
-        if relation_cache_key:
+        request_dialogs = carrier.relation_dialogs(self.env) if carrier is not None else None
+        if request_dialogs is not None or relation_cache_key:
             for relation in relation_models:
-                shared_key = (relation_cache_key, relation, model_name)
-                cached_dialog = _RELATION_SEARCH_DIALOG_HOT_CACHE.get(shared_key)
+                local_key = ("search_dialog", relation, model_name)
+                cached_dialog = request_dialogs.get(local_key) if request_dialogs is not None else None
+                if cached_dialog is None and relation_cache_key:
+                    cached_dialog = _RELATION_SEARCH_DIALOG_HOT_CACHE.get((relation_cache_key, relation, model_name))
                 if isinstance(cached_dialog, dict):
-                    relation_projection_cache[("search_dialog", relation, model_name)] = deepcopy(cached_dialog)
+                    # The field projection copies this before attaching it to an occurrence.
+                    relation_projection_cache[local_key] = cached_dialog
         for field_name, desc in fields.items():
             if not isinstance(desc, dict):
                 continue
@@ -3439,16 +3449,20 @@ class PageAssembler:
             resolve_context=self._resolve_embedded_context,
             fields_get_in_context=lambda name, context: self.env[name].with_context(**context).fields_get(),
         )
-        if relation_cache_key:
+        if request_dialogs is not None or relation_cache_key:
             for relation in relation_models:
                 local_key = ("search_dialog", relation, model_name)
                 dialog = relation_projection_cache.get(local_key)
                 if not isinstance(dialog, dict):
                     continue
-                shared_key = (relation_cache_key, relation, model_name)
-                if len(_RELATION_SEARCH_DIALOG_HOT_CACHE) >= _RELATION_SEARCH_DIALOG_HOT_CACHE_MAX:
-                    _RELATION_SEARCH_DIALOG_HOT_CACHE.pop(next(iter(_RELATION_SEARCH_DIALOG_HOT_CACHE)))
-                _RELATION_SEARCH_DIALOG_HOT_CACHE[shared_key] = deepcopy(dialog)
+                # A fallback has no native source trace and remains eligible for a later projection.
+                if request_dialogs is not None and dialog.get("source_trace"):
+                    request_dialogs[local_key] = dialog
+                if relation_cache_key:
+                    shared_key = (relation_cache_key, relation, model_name)
+                    if len(_RELATION_SEARCH_DIALOG_HOT_CACHE) >= _RELATION_SEARCH_DIALOG_HOT_CACHE_MAX:
+                        _RELATION_SEARCH_DIALOG_HOT_CACHE.pop(next(iter(_RELATION_SEARCH_DIALOG_HOT_CACHE)))
+                    _RELATION_SEARCH_DIALOG_HOT_CACHE[shared_key] = deepcopy(dialog)
         if stage_timings is not None:
             stage_timings.update({
                 "relation_models_collect": int((relation_models_ready_at - started_at) * 1000),
@@ -4230,7 +4244,7 @@ class PageAssembler:
             }
         try:
             Model = self.env[relation]
-            fields_map = Model.fields_get()
+            fields_map = Model.fields_get(attributes=["required"])
             rec_name = str(getattr(Model, "_rec_name", "") or "name").strip() or "name"
         except Exception:
             fields_map = {}
@@ -4274,7 +4288,7 @@ class PageAssembler:
             "reason_code": "INLINE_CREATE_READY",
         }
 
-    def _relation_open_authority(self, relation_models, *, request_context=None):
+    def _relation_open_authority(self, relation_models, *, request_context=None, resolved_actions=None):
         """Published relation open entries for the current principal.
 
         A relation open declaration is the same publication decision as a
@@ -4315,17 +4329,26 @@ class PageAssembler:
         published_pairs = set(ordered_pairs)
         if not ordered_pairs:
             return published_pairs, published_open_by_model
-        action_ids = sorted({action_id for _menu_id, action_id in ordered_pairs})
-        actions = self.env["ir.actions.act_window"].sudo().browse(action_ids).exists()
+        # The native menu scan may already have read the same action metadata
+        # with an equivalent active-record scope.
+        actions = resolved_actions
+        if actions is None:
+            action_ids = sorted({action_id for _menu_id, action_id in ordered_pairs})
+            actions = self.env["ir.actions.act_window"].sudo().with_context(active_test=False).search([
+                ("id", "in", action_ids),
+                ("res_model", "in", sorted(wanted)),
+            ])
         action_by_id = {int(action.id): action for action in actions}
         for menu_id, action_id in sorted(ordered_pairs, key=lambda pair: pair[0] == 0):
             action = action_by_id.get(int(action_id))
-            if not action or not _relation_action_is_record_open_form(action):
-                continue
-            if not menu_id and "form" not in {mode for _view, mode in action.views}:
+            if not action:
                 continue
             model_name = str(action.res_model or "").strip()
             if model_name not in wanted or model_name in published_open_by_model:
+                continue
+            if not _relation_action_is_record_open_form(action):
+                continue
+            if not menu_id and "form" not in {mode for _view, mode in action.views}:
                 continue
             published_open_by_model[model_name] = (int(menu_id), action)
         return published_pairs, published_open_by_model
@@ -4371,20 +4394,24 @@ class PageAssembler:
                     "dry_run_supported": True,
                 }
 
-        if request_context is None:
-            published_pairs, published_open_by_model = self._relation_open_authority(
-                relation_models,
-            )
-        else:
-            published_pairs, published_open_by_model = self._relation_open_authority(
-                relation_models,
-                request_context=request_context,
-            )
-        entry_map = {}
         try:
             visible_menu_ids = set(self.env["ir.ui.menu"]._visible_menu_ids())
         except Exception:
             visible_menu_ids = set()
+        candidate_action_ids = []
+        resolved_actions = None
+        if visible_menu_ids:
+            action_model = self.env["ir.actions.act_window"].sudo()
+            actions = action_model.search([("res_model", "in", relation_models)])
+            candidate_action_ids = sorted(actions.ids)
+            if not action_model._active_name or not action_model.env.context.get("active_test", True):
+                resolved_actions = actions
+        published_pairs, published_open_by_model = self._relation_open_authority(
+            relation_models,
+            request_context=request_context,
+            resolved_actions=resolved_actions,
+        )
+        entry_map = {}
         action_by_model = {}
         menu_by_action = {}
         # 只为目标关系模型解析候选菜单，而不是浏览并扫描全部可见菜单。
@@ -4392,25 +4419,14 @@ class PageAssembler:
         # 但候选集被缩小到 action.res_model 命中的菜单；选择顺序与原有
         # (sequence, id) 排序完全一致。
         candidate_menus = []
-        if visible_menu_ids:
-            candidate_action_ids = set(
-                self.env["ir.actions.act_window"].sudo().search(
-                    [("res_model", "in", sorted(relation_models))]
-                ).ids
-            )
-            if candidate_action_ids:
-                candidate_menu_ids = set(
-                    self.env["ir.ui.menu"].sudo().search([
-                        ("id", "in", sorted(visible_menu_ids)),
-                        ("action", "in", [
-                            "ir.actions.act_window,%d" % action_id
-                            for action_id in sorted(candidate_action_ids)
-                        ]),
-                    ]).ids
-                )
-                candidate_menus = self.env["ir.ui.menu"].browse(
-                    sorted(candidate_menu_ids)
-                ).exists().sorted(key=lambda row: (row.sequence, row.id))
+        if candidate_action_ids:
+            candidate_menu_ids = self.env["ir.ui.menu"].sudo().search([
+                ("id", "in", sorted(visible_menu_ids)),
+                ("action", "in", ["ir.actions.act_window,%d" % action_id for action_id in candidate_action_ids]),
+            ]).ids
+            candidate_menus = self.env["ir.ui.menu"].browse(
+                sorted(candidate_menu_ids)
+            ).exists().sorted(key=lambda row: (row.sequence, row.id))
         for menu in candidate_menus:
             if not self._relation_menu_chain_is_visible(menu, visible_menu_ids):
                 continue
@@ -4671,7 +4687,7 @@ class PageAssembler:
         known_fields = fields_map.keys() if isinstance(fields_map, dict) and fields_map else None
         return collect_modifier_dependency_fields(*sources, known_fields=known_fields)
 
-    def _to_fields_map(self, fields, env=None, model=None):
+    def _to_fields_map(self, fields, env=None, model=None, *, carrier=None):
         """
         将多种字段描述格式统一为 {name:{name,string,type,relation,...}}：
         - 支持完整 dict、(name,label) 元组、"name" 简写；
@@ -4683,6 +4699,8 @@ class PageAssembler:
             try:
                 m = env[model]
                 translated_fields = m.fields_get()
+                if carrier is not None and isinstance(translated_fields, dict):
+                    carrier.remember_actor_fields(m.env, model, translated_fields)
                 def _resolve_selection(field_obj):
                     raw = getattr(field_obj, "selection", None)
                     if isinstance(raw, (list, tuple)):

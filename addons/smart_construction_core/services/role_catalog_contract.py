@@ -57,11 +57,11 @@ def load_database_role_contract(env, *, published=True):
             'path': 'sc.edition.release.snapshot' if published else 'sc.product.policy'}
 
 
-def load_role_catalog_contract(env=None, *, published=True) -> dict:
+def load_role_catalog_contract(env=None, *, published=True, load_contract=None) -> dict:
     """Project the published database role catalog into resolver-ready maps."""
     result: dict[str, Any] = {"status": "unavailable", "reason": "database_role_facts_unavailable"}
     try:
-        contract = load_database_role_contract(env, published=published)
+        contract = load_contract() if load_contract is not None else load_database_role_contract(env, published=published)
         catalog = role_catalog(contract)
         resolution = role_catalog_resolution(contract)
         if not catalog or not resolution.get("precedence"):
@@ -105,7 +105,7 @@ def _merged_order(declared, base) -> tuple:
     return tuple(ordered)
 
 
-def apply_contract_role_catalog(base: dict | None, env=None) -> tuple[dict, dict]:
+def apply_contract_role_catalog(base: dict | None, env=None, *, load_contract=None) -> tuple[dict, dict]:
     """Overlay the contract-declared role catalog onto the provider slot.
 
     Roles declared by the contract are authoritative for their own group
@@ -131,7 +131,7 @@ def apply_contract_role_catalog(base: dict | None, env=None) -> tuple[dict, dict
         "role_count": len(source.get("role_precedence") or ()),
     }
 
-    contract = load_role_catalog_contract(env)
+    contract = load_role_catalog_contract(env, load_contract=load_contract)
     overlaid: list[str] = []
     if contract.get("status") == "ok":
         projected["role_precedence"] = _merged_order(contract.get("role_precedence"), projected["role_precedence"])

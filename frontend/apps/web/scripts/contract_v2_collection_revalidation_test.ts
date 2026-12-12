@@ -166,6 +166,35 @@ function sceneCollectionSnapshot(actionId: number, sceneKey: string, etag: strin
   };
 }
 
+test('Scene create revalidation retains same-scope structure and asks again after scope changes', async () => {
+  const sceneKey = 'entry.test.project_intake';
+  const etag = 'scene-create-etag';
+  const form = JSON.parse(fs.readFileSync(
+    'docs/architecture/unified_page_contract_v2/examples/form_project.json', 'utf8',
+  ));
+  const scene = sceneCollectionSnapshot(7, sceneKey, etag);
+  form.meta.etag = etag;
+  form.pageInfo.sceneKey = sceneKey;
+  form.statusContract.globalStatus.effectiveRenderProfile = 'create';
+  form.dataContract.mainData = {};
+  form.sceneEnvelope = scene.sceneEnvelope;
+  form.sceneEnvelope.nativeTarget.viewType = 'form';
+  const calls = setFetch(req => req.ifNoneMatch
+    ? response(undefined, 304, etag, 'form-revalidated')
+    : response(form));
+  const first = await loadSceneContractV2(sceneKey);
+  const second = await loadSceneContractV2(sceneKey);
+  assert.equal(second.traceId, 'form-revalidated');
+  assert.equal(calls[1]!.ifNoneMatch, etag);
+  assert.notEqual(first.store, second.store, 'each returned contract keeps its own runtime indexes');
+  beginContextTransition();
+  await loadSceneContractV2(sceneKey);
+  assert.equal(calls[2]!.ifNoneMatch, '');
+  await loadSceneContractV2(sceneKey, { previewRoleKey: 'other-role' });
+  await loadSceneContractV2(sceneKey, { previewRoleKey: 'other-role' });
+  assert.deepEqual(calls.slice(3).map(call => call.ifNoneMatch), ['', '']);
+});
+
 test('Scene collection revalidation keeps the exact Scene request identity and fresh trace', async () => {
   const actionId = 9021;
   const firstScene = 'entry.test.first_menu';

@@ -116,7 +116,7 @@
       "literal": "ui.contract.v2",
       "path": "frontend/apps/web/src/app/contracts/v2/client.ts",
       "lines": [
-        126
+        127
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1194,7 +1194,7 @@
         93,
         95
       ],
-      "occurrences": 3,
+      "occurrences": 4,
       "classification": "excluded-render-interaction",
       "reason": "declared UI state-machine value",
       "declaredClass": "ui_state_machine",
@@ -1895,21 +1895,21 @@
     }
   ],
   "summary": {
-    "totalFindings": 162,
+    "totalFindings": 163,
     "distinctDecisions": 130,
     "byRule": {
       "R2_intent_literal": 23,
       "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 128
+      "R4_business_state_literal": 129
     },
     "byClassification": {
       "contract-derived": 81,
-      "excluded-render-interaction": 81
+      "excluded-render-interaction": 82
     },
     "unclassified": 0,
     "contractDerived": 81,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
-    "excludedRenderInteraction": 81
+    "excludedRenderInteraction": 82
   }
 }

@@ -28,6 +28,20 @@ function numericMap(value) {
   return Object.fromEntries(Object.entries(value || {}).filter(([key, item]) =>
     /^[a-zA-Z0-9_.:-]{1,120}$/.test(key) && typeof item === 'number' && Number.isFinite(item) && item >= 0));
 }
+const dispatcherPhases = new Set([
+  'request_prepare', 'context_auth', 'permission', 'dispatch', 'response_policy_transaction', 'json_response',
+  'dispatch_extension_and_envelope', 'dispatch_environment', 'dispatch_resolve', 'dispatch_prepare_handler', 'dispatch_handler_run',
+]);
+function dispatcherTiming(header) {
+  const phases = {};
+  for (const row of (header || '').split(',')) {
+    const entry = /^([a-z_]+);dur=([0-9]+(?:\.[0-9]+)?)$/.exec(row.trim());
+    if (!entry || !dispatcherPhases.has(entry[1])) continue;
+    const duration = Number(entry[2]);
+    if (Number.isFinite(duration)) phases[entry[1]] = duration;
+  }
+  return phases;
+}
 export function startupTiming(value) {
   if (!value || typeof value !== 'object') return null;
   const total = value.total_ms;
@@ -39,15 +53,18 @@ export function startupTiming(value) {
       .map(([key, item]) => [key, numericMap(item)])),
   };
 }
-export async function measureRuntimeSample(page, run, identity) {
+export async function measureRuntimeSample(page, run, identity, additionalIntents = new Set()) {
   const requests = [];
   const runnerBefore = runnerSnapshot();
   const started = performance.now();
   const capture = request => {
     if (!request.url().includes('/api/v1/intent')) return;
-    let intent;
-    try { intent = JSON.parse(request.postData() || '{}').intent; } catch { return; }
-    if (measuredIntents.has(intent)) requests.push({ request, intent, started_ms: performance.now() - started });
+    let payload;
+    try { payload = JSON.parse(request.postData() || '{}'); } catch { return; }
+    const intent = payload?.intent;
+    if (measuredIntents.has(intent) || additionalIntents.has(intent)) {
+      requests.push({ request, intent, operation: payload?.params?.op, started_ms: performance.now() - started });
+    }
   };
   page.on('request', capture);
   let total;
@@ -60,7 +77,7 @@ export async function measureRuntimeSample(page, run, identity) {
   const runnerAfter = runnerSnapshot();
   // Read diagnostics after the original UI-ready measurement ends, so JSON
   // parsing/serialization does not become part of the product timing budget.
-  const observations = await Promise.all(requests.map(async ({ request, intent, started_ms }) => {
+  const observations = await Promise.all(requests.map(async ({ request, intent, operation, started_ms }) => {
     const row = { intent, started_ms: Math.round(started_ms), status: null,
       response_end_ms: null, request_duration_ms: null, startup_profile: null, diagnostic: 'unavailable' };
     try {
@@ -77,6 +94,23 @@ export async function measureRuntimeSample(page, run, identity) {
       if (intent === 'system.init') {
         const envelope = await response.json();
         row.startup_profile = startupTiming(envelope?.meta?.startup_profile);
+      } else if (additionalIntents.has(intent)) {
+        const envelope = await response.json();
+        const elapsed = envelope?.meta?.elapsed_ms;
+        row.operation = operation === 'default_get' || operation === 'read' ? operation : null;
+        row.server_ms = typeof elapsed === 'number' && Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : null;
+        row.contract_stages_ms = numericMap(envelope?.meta?.projection_cache?.stages_ms);
+        row.dispatcher_stages_ms = dispatcherTiming(response.headers()['server-timing']);
+        row.scene_entry_stages_ms = numericMap(envelope?.meta?.scene_entry_timing_ms);
+        const handlerDuration = row.dispatcher_stages_ms.dispatch_handler_run;
+        if (intent === 'ui.contract.v2' && handlerDuration !== undefined && row.server_ms !== null) {
+          row.handler_outside_contract_projection_ms = Math.round(handlerDuration - row.server_ms);
+        }
+        row.browser_started_epoch_ms = timing.startTime > 0 ? timing.startTime : null;
+        row.request_to_first_byte_ms = timing.requestStart >= 0 && timing.responseStart >= timing.requestStart
+          ? Math.round(timing.responseStart - timing.requestStart) : null;
+        row.first_byte_to_end_ms = timing.responseStart >= 0 && timing.responseEnd >= timing.responseStart
+          ? Math.round(timing.responseEnd - timing.responseStart) : null;
       }
       row.diagnostic = intent === 'system.init' && !row.startup_profile ? 'startup_profile_missing' : 'captured';
     } catch { /* Missing diagnostics never fabricate zero server time. */ }

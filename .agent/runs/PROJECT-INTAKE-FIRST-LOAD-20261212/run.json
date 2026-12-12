@@ -1,0 +1,193 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e56e6553668f087c752227423620e68206b395ca",
+  "scope": [
+    "frontend/apps/web/src/router/index.ts",
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "frontend/apps/web/src/app/contracts/v2/pageNavigationRead.ts",
+    "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+    "config/nginx/conf.d/production-candidate.conf",
+    ".agent/active-runs.json",
+    ".agent/goals/PROJECT-INTAKE-FIRST-LOAD-20261212.yaml",
+    ".agent/runs/PROJECT-INTAKE-FIRST-LOAD-20261212/run.json",
+    "docs/ops/iterations/project_intake_first_load_20261212.md",
+    "scripts/verify/frontend_contract_projection_authority_guard.py",
+    "scripts/verify/page_orchestration_target_completion_guard.py",
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "scripts/verify/frontend_page_renderer_default_guard.py",
+    "scripts/verify/frontend_runtime_performance_sample.mjs",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "config/frontend/release_performance_budgets_v1.json",
+    "config/ci/path_ownership_v1.json",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
+    "config/nginx/templates/default.conf.template",
+    "scripts/verify/frontend_delivery_hardening_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/ci/test_ci_path_ownership.py",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/core/native_view_parsed_cache.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "frontend/apps/web/src/app/contracts/v2/store.ts",
+    "frontend/apps/web/scripts/contract_shape_projection_test.ts",
+    "frontend/apps/web/src/app/contracts/v2/runtime.ts",
+    "frontend/apps/web/src/app/contracts/v2/client.ts",
+    "frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/test_frontend_performance_gate.py",
+    "scripts/verify/test_frontend_release_audit.py",
+    "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+    "scripts/verify/frontend_form_loading_continuity_guard.py",
+    "scripts/verify/registry.yaml",
+    "scripts/verify/retired/frontend_form_loading_continuity_guard.py",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/tests/test_relation_entry_contract.py",
+    "addons/smart_construction_scene/core_extension.py",
+    "addons/smart_construction_scene/scene_registry.py",
+    "addons/smart_construction_scene/tests/test_scene_registry_yaml_asset_merge.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/services/role_catalog_contract.py",
+    "addons/smart_construction_core/services/role_surface_contract.py",
+    "addons/smart_core/delivery/runtime_route_authority.py",
+    "addons/smart_core/tests/test_route_authority_single_consumer.py",
+    "addons/smart_core/handlers/system_init.py",
+    "addons/smart_core/models/release_management.py",
+    "scripts/verify/system_init_contract_closure_guard.py",
+    "scripts/verify/test_system_init_contract_closure_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Registered local checks and read-only Practice browser navigation with an existing user."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Lint, strict typecheck, build, Scene identity, form browser navigation and Nginx topology guard."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Integration on the exact candidate and current main through required PR checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "page-identity": {
+      "target": "verify.frontend.page_identity",
+      "inputs": [
+        "frontend/apps/web/src/router",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "frontend/apps/web/src/app/contracts/v2",
+        "scripts/verify/frontend_page_identity_guard.py",
+        "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "form-browser": {
+      "target": "verify.frontend.native_form_action_presentation.browser",
+      "inputs": [
+        "frontend/apps/web/src",
+        "frontend/apps/web/scripts",
+        "scripts/verify/frontend_native_form_action_presentation_browser.mjs",
+        "scripts/verify/playwright_runtime.mjs",
+        "frontend/pnpm-lock.yaml",
+        "frontend/apps/web/vite.config.ts",
+        "docs/architecture/unified_page_contract_v2/examples"
+      ],
+      "kind": "offline"
+    },
+    "nginx-topology": {
+      "target": "verify.environment.topology.guard",
+      "inputs": [
+        "config/nginx",
+        "scripts/verify/environment_topology_guard.py",
+        "scripts/verify/nginx_proxy_db_authority_guard.py",
+        "scripts/verify/test_nginx_proxy_db_authority_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "release-performance-policy": {
+      "target": "verify.frontend.release_tools.unit",
+      "inputs": [
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "scripts/verify/frontend_runtime_performance_sample.mjs",
+        "scripts/verify/frontend_delivery_hardening_guard.py",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "scripts/verify/frontend_performance_decision.mjs",
+        "config/frontend/release_performance_budgets_v1.json",
+        "docs/frontend_productization/frontend_delivery_performance_baseline_v1.json"
+      ],
+      "kind": "offline"
+    },
+    "validation-routing": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/ci/test_ci_path_ownership.py",
+        "config/ci/path_ownership_v1.json"
+      ],
+      "kind": "offline"
+    },
+    "product-fact-closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/core/native_view_parsed_cache.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/services/role_catalog_contract.py",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "scripts/dev/local_test_runner.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_relation_entry_contract.py",
+        "addons/smart_construction_scene/core_extension.py",
+        "addons/smart_construction_scene/scene_registry.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/core/system_init_request_context.py",
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/models/release_management.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    }
+  },
+  "blockers": [
+    {
+      "kind": "verification_pending",
+      "detail": "Cold load remains above the 1600 ms median budget. Practice Server-Timing shows ui.contract.v2 handler 1020\u20131324 ms inclusive, with 399\u2013622 ms outside the inner projection timer. Exact paired deployed candidate verification remains open."
+    }
+  ],
+  "next_exact_step": "Measure strict interactive readiness from the Practice menu with the paired frontend and backend candidate, preserving the cold and retained budgets and Server-Timing stages.",
+  "id": "PROJECT-INTAKE-FIRST-LOAD-20261212",
+  "branch": "fix/project-intake-performance-main-1238",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PROJECT-INTAKE-FIRST-LOAD-20261212.yaml",
+  "record": "docs/ops/iterations/project_intake_first_load_20261212.md"
+}

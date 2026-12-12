@@ -342,6 +342,24 @@ class RouteAuthoritySingleConsumerTest(unittest.TestCase):
     # ------------------------------------------------------------------ #
     # the shared authority keeps native execution independent from product pages
     # ------------------------------------------------------------------ #
+    def test_scene_index_uses_only_published_pairs_and_preserves_ambiguity(self):
+        spec = importlib.util.spec_from_file_location("scene_index_test", ROOT / "delivery/runtime_route_authority.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        row = {"scene_key": "entry.menu", "menu_id": 1, "action_id": 2, "model": "x.form"}
+        index = module.index_published_scene_targets({
+            "primary_actions": [row, {**row, "scene_key": "entry.hidden", "allowed": False}],
+            "contextual_actions": [dict(row), {**row, "action_id": 3},
+                                   {**row, "scene_key": "entry.closed", "allowed_operation": "none"}],
+            "denied_actions": [{**row, "scene_key": "entry.denied"}],
+        })
+        self.assertEqual(set(index), {"entry.menu"})
+        self.assertEqual([(target["menu_id"], target["action_id"]) for target in index["entry.menu"]],
+                         [(1, 2), (1, 3)])
+        policy = SimpleNamespace(_published_route_snapshot=lambda: ({}, index))
+        self.assertEqual(module.published_scene_targets({"sc.product.policy": policy}, "entry.menu"), index["entry.menu"])
+        self.assertEqual(module.published_scene_targets({"sc.product.policy": policy}, "entry.hidden"), ())
+
     def test_the_shared_authority_keeps_native_execution_unfiltered(self):
         """Installed/SEC-qualified actions do not require a product page row."""
         source = (ROOT / "delivery" / "runtime_route_authority.py").read_text(encoding="utf-8")
@@ -364,6 +382,49 @@ class RouteAuthoritySingleConsumerTest(unittest.TestCase):
         self.assertIn("EFFECTIVE_ROUTE_AUTHORITY_FACT", published)
         self.assertIn("request_context.fact", published)
         self.assertIn("request_context=request_context", published)
+
+    def test_route_qualification_uses_one_fact_scope_per_resolution(self):
+        from unittest.mock import patch
+
+        calls = []
+        class FactScope:
+            def __init__(self, env):
+                self.env = env
+                self.values = {}
+
+            def resolve(self, key, loader):
+                if key not in self.values:
+                    self.values[key] = loader()
+                return self.values[key]
+
+        class Delivery:
+            def __init__(self, env):
+                self.env = env
+
+            def resolve(self, _params, *, request_context):
+                calls.append(request_context)
+                load = lambda: object()
+                self_outer.assertIs(request_context.env, self.env)
+                self_outer.assertIs(request_context.resolve("declarations", load),
+                                    request_context.resolve("declarations", load))
+                return SimpleNamespace(route_authority={})
+
+        self_outer = self
+        route_module = "odoo.addons.smart_core.delivery.runtime_route_authority"
+        spec = importlib.util.spec_from_file_location(route_module, ROOT / "delivery/runtime_route_authority.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        env = SimpleNamespace(context={})
+        provided = FactScope(env)
+        with patch.dict(sys.modules, {
+            "odoo.addons.smart_core.delivery.effective_delivery_service": SimpleNamespace(EffectiveDeliveryService=Delivery),
+            "odoo.addons.smart_core.core.system_init_request_context": SimpleNamespace(SystemInitRequestContext=FactScope),
+        }):
+            module._build_runtime_route_authority(env)
+            module._build_runtime_route_authority(env)
+            module._build_runtime_route_authority(env, request_context=provided)
+        self.assertIsNot(calls[0], calls[1])
+        self.assertIs(calls[2], provided)
 
     def test_plain_dict_request_context_keeps_the_legacy_authority_path(self):
         module_path = ROOT / "delivery" / "runtime_route_authority.py"

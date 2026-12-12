@@ -25,8 +25,8 @@ REQUIRED_SCENE_TOKENS = {
     ),
     PAGE_ROUTE: (
         "resolveScenePageKey(route.params.sceneKey)",
-        "loadSceneContractV2(identity.sceneKey, {",
-        "resolveScenePageView(result.snapshot, identity.viewType)",
+        "loadSceneContractV2(identity.sceneKey, identity.options)",
+        "resolveScenePageView(result.snapshot, requestedViewType)",
         "providePageContractBootstrap(bootstrap, loadPageContract)",
         "if (!requestOwnsPage()) return null;",
         "pending?.key === identity.key",

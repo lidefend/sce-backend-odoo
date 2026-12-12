@@ -185,11 +185,12 @@ const server = await createServer({
         import { createPinia } from 'pinia';
         import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
         import { useSessionStore } from '/src/stores/session.ts';
-        import ContractPageRoute from '/src/pages/ContractPageRoute.vue';
+        import { startSceneNavigationRead } from '/src/app/contracts/v2/pageNavigationRead.ts';
+        import { beginContextTransition } from '/src/app/contextEpoch.ts';
         import '/src/styles/design-system.css';
 
         const router = createRouter({
-          routes: [{ path: '/p/:sceneKey', name: 'page', component: ContractPageRoute }],
+          routes: [{ path: '/p/:sceneKey', name: 'page', component: () => import('/src/pages/ContractPageRoute.vue') }],
           history: createMemoryHistory(),
         });
         const pinia = createPinia();
@@ -198,8 +199,11 @@ const server = await createServer({
         session.initStatus = 'ready';
         session.token = 'form-contract-authority-fixture';
         const query = { record_id: '${recordId}', render_profile: 'edit' };
-        if (new URL(location.href).searchParams.get('case') === 'preview') query.preview_token = 'fixture-preview';
+        const mode = new URL(location.href).searchParams.get('case');
+        if (mode === 'preview') query.preview_token = 'fixture-preview';
+        if (mode.startsWith('early-read')) router.beforeEach(to => { startSceneNavigationRead(to); });
         await router.push({ name: 'page', params: { sceneKey: '${sceneKey}' }, query });
+        if (mode === 'early-read-context-changed') beginContextTransition();
         createApp({ render: () => h(RouterView) }).use(pinia).use(router).mount('#app');
       `;
     },
@@ -219,7 +223,7 @@ try {
     ['missing', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
     ['semantics', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
     ['operation', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
-    ['detail'], ['preview'], ['valid'], ['reference'], ['reference-denied'], ['relation-search'], ['relation-tags'], ['relation-controls'], ['onchange-authority'],
+    ['detail'], ['preview'], ['valid'], ['delayed-read'], ['early-read'], ['early-read-context-changed'], ['reference'], ['reference-denied'], ['relation-search'], ['relation-tags'], ['relation-controls'], ['onchange-authority'],
   ];
   for (const [mode, gap, reason] of cases) {
     const page = await browser.newPage();
@@ -231,6 +235,18 @@ try {
     });
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    let releasePageModule;
+    if (mode.startsWith('early-read')) {
+      const moduleGate = new Promise(resolve => { releasePageModule = resolve; });
+      await page.route('**/src/pages/ContractPageRoute.vue', async (route) => {
+        await moduleGate;
+        await route.continue();
+      });
+    }
+    let releaseRecordRead;
+    const recordGate = mode === 'delayed-read'
+      ? new Promise(resolve => { releaseRecordRead = resolve; })
+      : null;
     await page.route('**/api/v1/intent*', async (route) => {
       const { intent, params } = route.request().postDataJSON();
       calls.push({ intent, op: params?.op || params?.operation, fields: params?.fields,
@@ -279,12 +295,27 @@ try {
         await route.fulfill({ json: { ok: true, data } });
         return;
       }
-      const data = intent === 'ui.contract.v2' ? formContract(mode) : { records };
+      if (params?.op === 'read' && recordGate) await recordGate;
+      const formMode = mode.startsWith('early-read') || mode === 'delayed-read' ? 'valid' : mode;
+      const data = intent === 'ui.contract.v2' ? formContract(formMode) : { records };
       await route.fulfill({ json: { ok: true, data } });
+      if (intent === 'ui.contract.v2') releasePageModule?.();
     });
     try {
-      await page.goto(`${base}/__form_contract_authority.html?case=${mode}`);
+      const pendingRecordRead = mode === 'delayed-read' ? page.waitForRequest((request) => {
+        if (!request.url().includes('/api/v1/intent')) return false;
+        const { intent, params } = request.postDataJSON();
+        return intent === 'api.data' && params?.op === 'read';
+      }, { timeout: 20000 }) : null;
+      await page.goto(`${base}/__form_contract_authority.html?case=${mode}`, { waitUntil: 'commit' });
       const form = page.locator('[data-semantic-component="ContractFormPage"]');
+      if (pendingRecordRead) {
+        await pendingRecordRead;
+        await form.and(page.locator('[data-state="loading"]')).waitFor({ timeout: 20000 });
+        assert.equal(await form.locator('[data-workspace-primary-content]').count(), 0,
+          'a cold form must not mount the editable tree before its record read finishes');
+        releaseRecordRead();
+      }
       if (gap) {
         const status = form.locator(`[data-contract-gap=${JSON.stringify(gap)}][role="alert"]`);
         await status.waitFor({ timeout: 20000 });
@@ -297,11 +328,19 @@ try {
         await page.locator('[data-form-record="17"][data-state="ok"]').waitFor({ timeout: 20000 });
         assert.equal(await form.locator('[data-contract-gap]').count(), 0);
         await form.locator('[data-workspace-primary-content]').waitFor();
-        if (!['valid', 'relation-search', 'relation-tags', 'relation-controls', 'onchange-authority'].includes(mode)) {
+        if (!['valid', 'delayed-read', 'early-read', 'early-read-context-changed', 'relation-search', 'relation-tags', 'relation-controls', 'onchange-authority'].includes(mode)) {
           assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
         }
         assert.ok(calls.some(({ intent, op }) => intent === 'api.data' && op === 'read'), JSON.stringify(calls));
         assert.ok(calls.every(({ intent, op }) => intent !== 'execute_button' && !['create', 'write', 'unlink'].includes(op)));
+      }
+      if (mode === 'early-read') {
+        assert.equal(calls.filter(({ intent }) => intent === 'ui.contract.v2').length, 1,
+          'the committed route consumes the contract read completed while its code was loading');
+      }
+      if (mode === 'early-read-context-changed') {
+        assert.equal(calls.filter(({ intent }) => intent === 'ui.contract.v2').length, 2,
+          'the new context must read its own contract after discarding the early reply');
       }
       assert.ok(renderers.some(url => url.includes('/ContractFormPage.vue')));
       assert.ok(!renderers.some(url => url.includes('/ActionView.vue')));
@@ -426,6 +465,8 @@ try {
     } catch (error) {
       throw new Error(`${mode}: ${error.message}\npage errors=${JSON.stringify(errors)}\ncalls=${JSON.stringify(calls)}\nDOM=${(await page.locator('body').innerText()).slice(0, 1300)}`, { cause: error });
     } finally {
+      releasePageModule?.();
+      releaseRecordRead?.();
       await page.close();
     }
   }

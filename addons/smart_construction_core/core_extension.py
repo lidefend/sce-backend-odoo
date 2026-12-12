@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import logging
 from copy import deepcopy
+from functools import cache
 from typing import Any, Dict, List
 from odoo.tools.safe_eval import safe_eval
 from odoo.addons.smart_core.core.form_configuration_compiler import FormConfigurationError
@@ -727,7 +728,7 @@ def smart_core_workflow_approval_required(env, record):
 
 ROLE_SURFACE_OVERRIDES = _policy_maps.ROLE_SURFACE_OVERRIDES
 
-def _contract_role_surface_overrides(env=None) -> dict:
+def _contract_role_surface_overrides(env=None, *, load_contract=None) -> dict:
     """Role landing surface projected from the versioned product contract.
 
     The released role landing policy is contract data; the code map above keeps
@@ -735,7 +736,9 @@ def _contract_role_surface_overrides(env=None) -> dict:
     contract must cover.  Landing candidates are always taken from the contract
     so adjusting the first hop stays a metadata change with zero code drift.
     """
-    overrides, _receipt = _role_surface_contract.apply_contract_role_landing(ROLE_SURFACE_OVERRIDES, env=env)
+    overrides, _receipt = _role_surface_contract.apply_contract_role_landing(
+        ROLE_SURFACE_OVERRIDES, env=env, load_contract=load_contract,
+    )
     return overrides
 
 ROLE_GROUPS_EXPLICIT = _policy_maps.ROLE_GROUPS_EXPLICIT
@@ -889,7 +892,7 @@ def _build_home_object_rows(env) -> List[Dict[str, Any]]:
     return _system_init_rows.build_home_object_rows(env)
 
 
-def _contract_role_catalog_maps(env=None) -> tuple[dict, dict]:
+def _contract_role_catalog_maps(env=None, *, load_contract=None) -> tuple[dict, dict]:
     """Project the versioned role catalog over the code-declared role maps.
 
     The shipped default role set and every role's group binding are contract
@@ -915,13 +918,17 @@ def _contract_role_catalog_maps(env=None) -> tuple[dict, dict]:
         "capability_fallback_order": (),
         "synthetic_role_codes": (),
     }
-    return _role_catalog_contract.apply_contract_role_catalog(base, env=env)
+    return _role_catalog_contract.apply_contract_role_catalog(base, env=env, load_contract=load_contract)
 
 
 def smart_core_identity_profile(env):
-    role_catalog_maps, _receipt = _contract_role_catalog_maps(env)
+    @cache
+    def load_contract():
+        return _role_catalog_contract.load_database_role_contract(env)
+
+    role_catalog_maps, _receipt = _contract_role_catalog_maps(env, load_contract=load_contract)
     return {
-        "role_surface_map": _contract_role_surface_overrides(env),
+        "role_surface_map": _contract_role_surface_overrides(env, load_contract=load_contract),
         "role_groups_explicit": role_catalog_maps.get("role_groups_explicit") or ROLE_GROUPS_EXPLICIT,
         "role_groups_capability_fallback": role_catalog_maps.get("role_groups_capability_fallback")
         or ROLE_GROUPS_CAPABILITY_FALLBACK,

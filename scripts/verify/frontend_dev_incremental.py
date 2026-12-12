@@ -2751,6 +2751,8 @@ RULES = (
         "scripts/verify/registry.yaml",
         "scripts/verify/guard_registry_audit.py",
         "scripts/verify/test_guard_registry_audit.py",
+        "scripts/verify/frontend_form_loading_continuity_guard.py",
+        "scripts/verify/retired/frontend_form_loading_continuity_guard.py",
         "make/guards.mk",
     ), (
         "verify.guard.registry",
@@ -4440,6 +4442,9 @@ RULES = (
         "verify.daily.runtime.duty.identity.unit",
         "verify.daily.runtime.database.duty",
         "verify.daily.runtime.product_version.unit",
+    )),
+    Rule(("config/nginx/conf.d/production-candidate.conf",), (
+        "verify.environment.topology.guard",
     )),
     Rule((
         "scripts/ops/daily_runtime_namespace_route_entry.py",

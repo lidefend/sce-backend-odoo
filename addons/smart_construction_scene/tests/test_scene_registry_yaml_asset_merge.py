@@ -204,6 +204,32 @@ class TestSceneRegistryYamlAssetMerge(unittest.TestCase):
         self.assertEqual(declared["handling_entry_catalog"], rendered["handling_entry_catalog"])
         self.assertEqual(declared["handling_entry_catalog"]["groups"][0]["items"][0]["action_xmlid"], "test.new_action")
 
+    def test_scoped_declarations_match_full_merge_without_materializing_unrelated_db_payloads(self):
+        registry = _load_module()
+        read = []
+        def record(code):
+            def load():
+                read.append(code)
+                return {"code": code, "name": "Published " + code}
+            return SimpleNamespace(code=code, to_effective_definition_dict=load)
+        candidates = [record("projects.target"), record("unrelated.another")]
+        with patch.object(registry, "_published_db_scenes", return_value=candidates), \
+                patch.object(registry, "_load_imported_scenes", side_effect=lambda *_args, **_kw: [
+                    {"code": "imported.only", "name": "Imported"},
+                ]), \
+                patch.object(registry, "_load_scene_registry_content_entries_with_timings", side_effect=lambda: ([
+                    {"code": "projects.target", "target": {"action_xmlid": "test.entry"}},
+                    {"code": "fallback.only", "name": "Fallback"},
+                ], {})), \
+                patch.object(registry, "_load_scene_asset_entries_with_timings", return_value=([], {})):
+            full = registry.load_effective_scene_declarations(None)
+            self.assertEqual(read, ["projects.target", "unrelated.another"])
+            read.clear()
+            for key in ("projects.target", "imported.only", "fallback.only", "entry.native.delegate"):
+                scoped = registry.load_effective_scene_declarations_for_request(None, scene_key=key)
+                self.assertEqual(scoped, [row for row in full if row["code"] == key])
+            self.assertEqual(read, ["projects.target"])
+
     def test_db_declaration_read_never_calls_capability_projection(self):
         registry = _load_module()
         definition = {"code": "effective.frozen", "name": "Frozen", "tiles": [{"key": "cap", "payload": {"action_id": 101}}]}

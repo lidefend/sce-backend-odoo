@@ -37,7 +37,7 @@ def _normalize_view_mode(raw: Any) -> str:
     return value
 
 
-def _load_effective_scene_declarations_for_request(env, request_context=None):
+def _load_effective_scene_declarations_for_request(env, request_context=None, *, scene_key=""):
     from odoo.addons.smart_construction_scene.profiles import scene_registry_content
 
     loader = getattr(
@@ -46,13 +46,15 @@ def _load_effective_scene_declarations_for_request(env, request_context=None):
         None,
     )
     if callable(loader):
-        declared = loader(env, request_context=request_context)
+        options = {"scene_key": scene_key} if scene_key else {}
+        declared = loader(env, request_context=request_context, **options)
     else:
         declared = scene_registry.load_effective_scene_declarations(env)
     by_key = {
         str(row.get("code") or row.get("key") or "").strip(): row
         for row in (declared or [])
         if isinstance(row, dict) and str(row.get("code") or row.get("key") or "").strip()
+        and (not scene_key or str(row.get("code") or row.get("key") or "").strip() == scene_key)
     }
     # Action-only scenes have a product target action but no native menu
     # carrier, so they do not appear as menu-bound effective declarations.
@@ -66,6 +68,7 @@ def _load_effective_scene_declarations_for_request(env, request_context=None):
         target = row.get("target") if isinstance(row.get("target"), dict) else {}
         if (
             key
+            and (not scene_key or key == scene_key)
             and key not in by_key
             and str(target.get("action_xmlid") or "").strip()
             and not str(target.get("menu_xmlid") or "").strip()
@@ -306,16 +309,18 @@ def smart_core_critical_scene_target_route_overrides(env):
     return dict(CRITICAL_SCENE_TARGET_ROUTE_OVERRIDES)
 
 
-def smart_core_delivery_scene_declarations(env, *, request_context=None):
-    """Effective declarations shared with pages, without capability consumers."""
+def smart_core_delivery_scene_declarations(env, *, request_context=None, scene_key=""):
+    """Effective declarations shared with pages, optionally for one Scene."""
     declarations = _load_effective_scene_declarations_for_request(
         env,
         request_context=request_context,
+        scene_key=scene_key,
     )
     from odoo.addons.smart_construction_scene.services.product_scene_entry_projection import (
         project_declarations,
     )
-    return project_declarations(env, declarations)
+    projected = project_declarations(env, declarations)
+    return {"declarations": projected} if scene_key else projected
 
 
 def smart_core_navigation_authority_filter(env, authority, *, request_context=None):

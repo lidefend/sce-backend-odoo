@@ -266,6 +266,7 @@
     "fix/product-default-role-consumption-20261130": ".agent/runs/P0-P1-PRODUCT-DEFAULT-ROLE-CONSUMPTION-20261130/run.json",
     "fix/product-menu-config-entry-20261019": ".agent/runs/PRODUCT-MENU-CONFIG-ENTRY-20261019/run.json",
     "fix/project-form-header-density-20261023": ".agent/runs/PROJECT-FORM-HEADER-DENSITY-20261023/run.json",
+    "fix/project-intake-performance-main-1238": ".agent/runs/PROJECT-INTAKE-FIRST-LOAD-20261212/run.json",
     "fix/project-kanban-primary-field-20261130": ".agent/runs/PROJECT-KANBAN-PRIMARY-FIELD-20261130/run.json",
     "fix/project-kanban-row-entry-20261130": ".agent/runs/PROJECT-KANBAN-ROW-ENTRY-20261130/run.json",
     "fix/project-ledger-registry-closure-20261125": ".agent/runs/P0-FORM-COMPONENT-REGISTRY-CLOSURE-20261125/run.json",

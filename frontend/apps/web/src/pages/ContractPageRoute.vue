@@ -29,10 +29,10 @@ import ProductFormLoadingSkeleton from '../components/product-record/ProductForm
 import ScButton from '../components/design-system/ScButton.vue';
 import ScErrorState from '../components/design-system/ScErrorState.vue';
 import { loadSceneContractV2 } from '../app/contracts/v2/client';
+import { sceneNavigationOptions, takeSceneNavigationRead } from '../app/contracts/v2/pageNavigationRead';
 import { pageRendererLoaders } from '../app/contracts/v2/pageRenderers';
 import {
   providePageContractBootstrap,
-  normalizeScenePageViewType,
   resolveScenePageView,
   resolveScenePageKey,
   sceneContractActionIdentity,
@@ -67,40 +67,16 @@ const rendererIdentity = computed(() => {
   return current ? JSON.stringify([current.sceneKey, current.actionId, current.menuId, current.model]) : '';
 });
 
-function queryText(key: string): string {
-  const raw = route.query[key];
-  return String(Array.isArray(raw) ? raw[0] ?? '' : raw ?? '').trim();
-}
-
 const pageIdentity = computed(() => {
   if (routeContextNavigationPending.value || !session.isReady || route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey
     || activityKey.value !== ownActivityKey) {
     return null;
   }
-  const recordId = queryText('record_id');
-  const renderProfile = queryText('render_profile');
-  const viewType = normalizeScenePageViewType(route.query.view_mode);
-  const contextRaw = queryText('context_raw');
-  const previewToken = queryText('preview_token');
-  const previewRoleKey = queryText('preview_role_key');
+  const options = sceneNavigationOptions(route.query);
   return {
     sceneKey: ownSceneKey,
-    recordId: recordId ? Number(recordId) || undefined : undefined,
-    renderProfile: renderProfile || undefined,
-    viewType,
-    contextRaw: contextRaw || undefined,
-    previewToken: previewToken || undefined,
-    previewRoleKey: previewRoleKey || undefined,
-    key: JSON.stringify([
-      ownSceneKey,
-      recordId,
-      renderProfile,
-      viewType,
-      contextRaw,
-      previewToken,
-      previewRoleKey,
-      contextEpoch.value,
-    ]),
+    options,
+    key: JSON.stringify([ownSceneKey, options, contextEpoch.value]),
   };
 });
 
@@ -131,16 +107,12 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
   }
   loading.value = true;
 
-  const promise = loadSceneContractV2(identity.sceneKey, {
-    recordId: identity.recordId,
-    viewType: identity.viewType || undefined,
-    renderProfile: identity.renderProfile as 'create' | 'edit' | 'readonly' | undefined,
-    contextRaw: identity.contextRaw,
-    previewToken: identity.previewToken,
-    previewRoleKey: identity.previewRoleKey,
-  }).then(async (result) => {
+  const read = takeSceneNavigationRead(route.meta)
+    ?? loadSceneContractV2(identity.sceneKey, identity.options);
+  const promise = read.then(async (result) => {
     if (!requestOwnsPage()) return null;
-    const { viewType, renderKind } = resolveScenePageView(result.snapshot, identity.viewType);
+    const requestedViewType = identity.options.viewType || '';
+    const { viewType, renderKind } = resolveScenePageView(result.snapshot, requestedViewType);
     const actionIdentity = sceneContractActionIdentity(result.snapshot);
     await pageRendererLoaders[renderKind]();
     if (!requestOwnsPage()) return null;
@@ -150,9 +122,9 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
       actionId: actionIdentity.actionId,
       menuId: actionIdentity.menuId,
       model: actionIdentity.model,
-      recordId: identity.recordId || null,
+      recordId: identity.options.recordId || null,
       viewType,
-      requestedViewType: identity.viewType,
+      requestedViewType,
       renderKind,
       store: result.store,
       snapshot: result.snapshot,

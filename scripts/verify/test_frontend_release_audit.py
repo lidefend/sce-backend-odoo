@@ -261,8 +261,8 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
         }
 
         samples = {
-            name: [1000, 1000, 1000, 1000, 1000]
-            for name in policy["scenarios"]
+            name: [min(1000, budget["median_ms"] - 100)] * 5
+            for name, budget in policy["scenarios"].items()
         }
         samples[near_scenario] = (
             [2947, 2942, 3205, 3004, 3006]

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PROJECT-INTAKE-FIRST-LOAD-20261212",
+    "title": "Project initiation cold menu-to-form latency",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Generic Web Scene contract transport and lazy renderer scheduling",
+    "module": [
+      "frontend/apps/web",
+      "config/nginx"
+    ],
+    "standard_vs_user_specific": "platform_generic_contract_consumption",
+    "objective": "Reduce cold menu-to-ready time for project initiation by overlapping independent network operations and compressing fingerprinted frontend assets.",
+    "why_here": "Frontend navigation owns request ordering; deployment static asset delivery owns compression.",
+    "why_not_elsewhere": [
+      "P1-P3 own product facts which do not need to change."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "frontend/apps/web/src/app/contracts/v2/pageNavigationRead.ts",
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+        "config/nginx/conf.d/production-candidate.conf"
+      ],
+      "product_behavior": "Canonical Web Scene routes and production static assets"
+    },
+    "exclusions": [
+      "Backend business behavior, database writes, deployment and release qualification"
+    ],
+    "run": ".agent/runs/PROJECT-INTAKE-FIRST-LOAD-20261212/run.json"
+  }
+}

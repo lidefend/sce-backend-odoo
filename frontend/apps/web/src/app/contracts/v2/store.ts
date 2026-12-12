@@ -73,38 +73,29 @@ function asText(value: unknown): string {
   return String(value || '').trim();
 }
 
-function collectWidgets(snapshot: ContractV2Snapshot): ContractV2Widget[] {
-  const out: ContractV2Widget[] = [];
-  const seen = new Set<string>();
-  const pushWidget = (widget: ContractV2Widget | null) => {
-    if (!widget || !widget.widgetId || seen.has(widget.widgetId)) return;
-    seen.add(widget.widgetId);
-    out.push(widget);
-  };
-  walkContainers(snapshot.layoutContract.containerTree, (container) => {
-    container.widgetList.forEach(pushWidget);
-  });
-  return out;
-}
-
 export function createContractV2Store(snapshot: ContractV2Snapshot): ContractV2NormalizedStore {
-  const widgets = collectWidgets(snapshot);
+  const widgetsById = new Map<string, ContractV2Widget>();
+  const widgetsByFieldCode = new Map<string, ContractV2Widget>();
   const widgetsByFieldCodeAll = new Map<string, ContractV2Widget[]>();
-  widgets.forEach((widget) => {
-    const rows = widgetsByFieldCodeAll.get(widget.fieldCode) || [];
-    rows.push(widget);
-    widgetsByFieldCodeAll.set(widget.fieldCode, rows);
-  });
   const widgetsByOwnerContainerId = new Map<string, ContractV2Widget[]>();
-  widgets.forEach((widget) => {
-    const rows = widgetsByOwnerContainerId.get(widget.ownerContainerId) || [];
-    rows.push(widget);
-    widgetsByOwnerContainerId.set(widget.ownerContainerId, rows);
+  walkContainers(snapshot.layoutContract.containerTree, (container) => {
+    for (const widget of container.widgetList) {
+      if (!widget?.widgetId || widgetsById.has(widget.widgetId)) continue;
+      widgetsById.set(widget.widgetId, widget);
+      const { fieldCode, ownerContainerId } = widget;
+      if (fieldCode) widgetsByFieldCode.set(fieldCode, widget);
+      const occurrences = widgetsByFieldCodeAll.get(fieldCode) || [];
+      occurrences.push(widget);
+      widgetsByFieldCodeAll.set(fieldCode, occurrences);
+      const ownedWidgets = widgetsByOwnerContainerId.get(ownerContainerId) || [];
+      ownedWidgets.push(widget);
+      widgetsByOwnerContainerId.set(ownerContainerId, ownedWidgets);
+    }
   });
   return {
     snapshot,
-    widgetsById: indexBy<ContractV2Widget>(widgets, (widget) => widget.widgetId),
-    widgetsByFieldCode: indexBy<ContractV2Widget>(widgets, (widget) => widget.fieldCode),
+    widgetsById,
+    widgetsByFieldCode,
     widgetsByFieldCodeAll,
     widgetsByOwnerContainerId,
     actionsById: indexBy<ContractV2ActionRule>(snapshot.actionContract.actionRuleList, (action) => action.actionId),
@@ -610,12 +601,21 @@ export function toContractV2FormFieldDescriptor(row: ContractV2FieldDescriptor):
   };
 }
 
+const formFieldsByStore = new WeakMap<ContractV2NormalizedStore, Record<string, ContractV2FormFieldDescriptor>>();
+
 export function resolveContractV2FormFieldMap(
   store: ContractV2NormalizedStore | null,
 ): Record<string, ContractV2FormFieldDescriptor> {
-  return Object.fromEntries(Object.entries(resolveContractV2FieldDescriptorMap(store)).map(
-    ([fieldCode, row]) => [fieldCode, toContractV2FormFieldDescriptor(row)],
-  ));
+  if (!store) return {};
+  const existing = formFieldsByStore.get(store);
+  if (existing) return existing;
+  // Widgets belong to this decoded snapshot. A replacement contract creates a
+  // different store and rebuilds its own form descriptors.
+  const fields = Object.freeze(Object.fromEntries(Object.entries(resolveContractV2FieldDescriptorMap(store)).map(
+    ([fieldCode, row]) => [fieldCode, Object.freeze(toContractV2FormFieldDescriptor(row))],
+  )));
+  formFieldsByStore.set(store, fields);
+  return fields;
 }
 
 export function resolveContractV2VisibleFieldCodes(store: ContractV2NormalizedStore | null): string[] {

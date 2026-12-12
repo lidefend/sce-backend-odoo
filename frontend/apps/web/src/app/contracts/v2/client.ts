@@ -14,6 +14,7 @@ import {
   permitsContractV2SnapshotReuse,
   requiresContractV2EtagRevalidation,
   supportsContractV2CollectionEtagRevalidation,
+  supportsContractV2SceneCreateRevalidation,
 } from './runtime';
 import type { ContractV2Dictionary, ContractV2NormalizedStore, ContractV2Snapshot } from './types';
 
@@ -165,7 +166,7 @@ function cachedContractResult(result: ContractV2LoadResult): CachedContractV2Loa
   };
 }
 
-function cachedCollectionCandidate(result: ContractV2LoadResult): CachedContractV2LoadResult {
+function cachedEtagCandidate(result: ContractV2LoadResult): CachedContractV2LoadResult {
   return {
     snapshot: cloneJson(result.snapshot),
     traceId: result.traceId,
@@ -205,11 +206,11 @@ function collectionAdmission(options: ContractV2LoadOptions) {
     viewType: options.viewType,
     recordId: normalizedRecordId(options.recordId),
     renderProfile: options.renderProfile,
-    hasConfigurationPreview: hasConfigurationPreviewContext(options.previewToken),
+    hasConfigurationPreview: hasConfigurationPreviewContext(options.previewToken) || Boolean(options.previewRoleKey),
   };
 }
 
-function loadCollectionContractV2(
+function loadEtagContractV2(
   params: ContractV2Dictionary,
   admits: (snapshot: ContractV2Snapshot) => boolean,
 ): Promise<ContractV2LoadResult> {
@@ -244,7 +245,7 @@ function loadCollectionContractV2(
       contractCache.set(key, {
         policy: 'etag',
         etag: String(result.snapshot.meta.etag || '').trim(),
-        result: cachedCollectionCandidate(result),
+        result: cachedEtagCandidate(result),
       });
     } else {
       contractCache.delete(key);
@@ -263,7 +264,7 @@ export function loadActionContractV2(actionId: number, options: ContractV2LoadOp
     action_id: normalizedActionId,
   }, options);
   const admission = { ...collectionAdmission(options), actionId: normalizedActionId };
-  return loadCollectionContractV2(params, (snapshot) =>
+  return loadEtagContractV2(params, (snapshot) =>
     supportsContractV2CollectionEtagRevalidation(snapshot, admission));
 }
 
@@ -277,15 +278,14 @@ export function loadSceneContractV2(
   }
   const params = applyCommonOptions({ source_type: 'scene_contract' }, { ...options, sceneKey: key });
   const admission = collectionAdmission(options);
-  return loadCollectionContractV2(params, (snapshot) => {
+  return loadEtagContractV2(params, (snapshot) => {
     const envelope = snapshot.sceneEnvelope;
     if (envelope?.admission.mode !== 'scene' || envelope.identity.key !== key) {
       throw new Error('ui.contract.v2 returned a different Scene identity');
     }
-    return supportsContractV2CollectionEtagRevalidation(snapshot, {
-      ...admission,
-      actionId: envelope.nativeTarget.actionId,
-    });
+    const request = { ...admission, actionId: envelope.nativeTarget.actionId };
+    return supportsContractV2SceneCreateRevalidation(snapshot, request)
+      || supportsContractV2CollectionEtagRevalidation(snapshot, request);
   });
 }
 

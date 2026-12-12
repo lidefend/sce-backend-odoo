@@ -259,9 +259,12 @@ assert.equal(startupTiming(null),null);
 assert.equal(startupTiming({total_ms:-1}).total_ms,null);
 const page = new EventEmitter();
 const request = (intent, profile=true) => ({url:()=>'/api/v1/intent',
- postData:()=>JSON.stringify({intent,params:{password:'never-export'}}),
- timing:()=>({responseEnd:5}),response:async()=>({status:()=>200,finished:async()=>null,
- json:async()=>({meta:profile?{startup_profile:{total_ms:3,timings_ms:{build:2}}}:{},data:{private:'never-export'}})})});
+ postData:()=>JSON.stringify({intent,params:{op:'default_get',password:'never-export'}}),
+ timing:()=>({startTime:1000,requestStart:1,responseStart:3,responseEnd:5}),response:async()=>({status:()=>200,finished:async()=>null,
+ headers:()=>({'server-timing':'dispatch_handler_run;dur=23.5, json_response;dur=1.4, token;dur=99, permission;dur=-2, context_auth;desc="never-export"'}),
+ json:async()=>({meta:profile?{startup_profile:{total_ms:3,timings_ms:{build:2}},elapsed_ms:17,
+ scene_entry_timing_ms:{declaration_lookup:5,private_value:"never-export"},
+ projection_cache:{stages_ms:{source_projection:5,private_value:"never-export"}}}:{},data:{private:'never-export'}})})});
 const sample=await measureRuntimeSample(page,async()=>{
  page.emit('request',request('system.init'));page.emit('request',request('api.data'));
  await new Promise(resolve=>setTimeout(resolve,15));
@@ -272,6 +275,19 @@ assert.equal(sample.requests[0].diagnostic,'captured');
 assert.ok(sample.total_ms>=10);
 assert.ok(!JSON.stringify(sample).includes('never-export'));
 assert.equal(page.listenerCount('request'),0);
+const form=await measureRuntimeSample(page,async()=>page.emit('request',request('api.data')),{},new Set(['api.data']));
+assert.equal(form.requests.length,1);
+assert.equal(form.requests[0].operation,'default_get');
+assert.equal(form.requests[0].server_ms,17);
+assert.equal(form.requests[0].browser_started_epoch_ms,1000);
+assert.equal(form.requests[0].request_to_first_byte_ms,2);
+assert.equal(form.requests[0].first_byte_to_end_ms,2);
+assert.deepEqual(form.requests[0].contract_stages_ms,{source_projection:5});
+assert.ok(!JSON.stringify(form).includes('never-export'));
+assert.deepEqual(form.requests[0].dispatcher_stages_ms, {dispatch_handler_run:23.5, json_response:1.4});
+assert.deepEqual(form.requests[0].scene_entry_stages_ms, {declaration_lookup:5});
+const scene=await measureRuntimeSample(page,async()=>page.emit('request',request('ui.contract.v2')),{},new Set(['ui.contract.v2']));
+assert.equal(scene.requests[0].handler_outside_contract_projection_ms,7);
 const missing=await measureRuntimeSample(page,async()=>page.emit('request',request('system.init',false)),{});
 assert.equal(missing.requests[0].startup_profile,null);
 assert.equal(missing.requests[0].diagnostic,'startup_profile_missing');

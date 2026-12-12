@@ -30,7 +30,7 @@ export function requiresContractV2EtagRevalidation(runtime: ContractV2RuntimeCon
   return runtime.cachePolicy === 'etag';
 }
 
-export interface ContractV2CollectionRevalidationRequest {
+export interface ContractV2EtagRevalidationRequest {
   actionId: number;
   viewId?: number;
   viewType?: string;
@@ -54,6 +54,21 @@ function usableContractEtag(value: unknown): string {
   return etag;
 }
 
+export function supportsContractV2SceneCreateRevalidation(
+  snapshot: ContractV2Snapshot,
+  request: ContractV2EtagRevalidationRequest,
+): boolean {
+  if (!requiresContractV2EtagRevalidation(snapshot.runtimeContract) || !usableContractEtag(snapshot.meta?.etag)) return false;
+  if (request.recordId || request.hasConfigurationPreview || request.viewId) return false;
+  if (request.viewType && request.viewType !== 'form') return false;
+  if (request.renderProfile && request.renderProfile !== 'create') return false;
+  const target = snapshot.sceneEnvelope?.nativeTarget;
+  return Boolean(target && target.actionId > 0 && target.menuId > 0
+    && snapshot.pageInfo.viewType === 'form' && snapshot.pageInfo.model === target.model
+    && snapshot.statusContract.globalStatus.effectiveRenderProfile === 'create'
+    && !snapshot.dataContract.mainData?.id);
+}
+
 /**
  * First-batch collection admission is deliberately narrower than
  * `!recordId`: the action identity, active native view, collection role,
@@ -61,7 +76,7 @@ function usableContractEtag(value: unknown): string {
  */
 export function supportsContractV2CollectionEtagRevalidation(
   snapshot: ContractV2Snapshot,
-  request: ContractV2CollectionRevalidationRequest,
+  request: ContractV2EtagRevalidationRequest,
 ): boolean {
   if (!requiresContractV2EtagRevalidation(snapshot.runtimeContract)) return false;
   if (!usableContractEtag(snapshot.meta?.etag)) return false;

@@ -326,6 +326,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(load_role_surface_contract(self.env)['roles'], expected_landings)
         self._assert_installed_collection_favorite_contract()
         self._assert_installed_relation_origin_contract()
+        self._assert_installed_project_intake_scene()
         self._assert_installed_tax_quick_create_contract()
         self._assert_attachment_upload_parent_receipt()
         self._assert_authorized_related_field_projections()
@@ -386,6 +387,104 @@ class TestScenarioDirectInitialization(TransactionCase):
             "snapshot_json": {"policy_snapshot_schema": "maintained_product_policy.v1",
                               "policy": policy, "policy_sha256": sha256(serialized.encode()).hexdigest()},
         })
+
+    def _assert_installed_project_intake_scene(self):
+        import logging
+        from collections import Counter
+        from dataclasses import replace
+        from time import perf_counter_ns
+        from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
+        from odoo.addons.smart_core.core.native_view_projection import project_native_view
+        from odoo.addons.smart_core.core.system_init_request_context import SystemInitRequestContext
+        from odoo.addons.smart_core.delivery.effective_delivery_service import EffectiveDeliveryService
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
+        from ..services import role_catalog_contract
+
+        menu = self.env.ref("smart_construction_core.menu_sc_project_initiation")
+        action = menu.action
+        actor = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Project intake contract fact", "login": "project-intake-contract-fact",
+            "company_id": self.env.company.id, "company_ids": [(6, 0, self.env.company.ids)],
+            "groups_id": [(6, 0, [self.env.ref("base.group_user").id,
+                                  self.env.ref("smart_construction_core.group_sc_role_project_manager").id])],
+        })
+        env = menu.with_user(actor).with_context(allowed_company_ids=actor.company_ids.ids).env
+        scene_key = native_relation_scene_key(env, action.id, menu.id)
+        published = EffectiveDeliveryService(env).resolve(request_context=SystemInitRequestContext(env))
+        policy = env["sc.product.policy"]
+        foreign_product = replace(published, identity={**published.identity, "product_key": "other.product"})
+        with patch.object(type(policy), "_published_route_snapshot") as remember:
+            policy._remember_startup_route_authority(foreign_product)
+            remember.assert_not_called()
+        dialog_builds = Counter()
+        full_actor_field_reads = Counter()
+        full_actor_field_ms = 0.0
+        build_dialog = PageAssembler._build_relation_search_dialog_contract
+        project_model = type(env[action.res_model])
+        project_fields_get = project_model.fields_get
+
+        def count_dialog(assembler, relation, *, model_name):
+            dialog_builds[(id(assembler.env), relation, model_name)] += 1
+            return build_dialog(assembler, relation, model_name=model_name)
+
+        def count_project_fields(recordset, allfields=None, attributes=None):
+            nonlocal full_actor_field_ms
+            started = perf_counter_ns()
+            result = project_fields_get(recordset, allfields=allfields, attributes=attributes)
+            if not recordset.env.su and not attributes and (
+                not allfields or set(allfields) == set(recordset._fields)
+            ):
+                full_actor_field_reads[id(recordset.env)] += 1
+                full_actor_field_ms += (perf_counter_ns() - started) / 1_000_000
+            return result
+
+        with patch("odoo.addons.smart_core.delivery.runtime_route_authority._build_runtime_route_authority",
+                   side_effect=AssertionError("Scene open must reuse the startup publication verdict")) as rebuild, patch(
+            "odoo.addons.smart_core.handlers.ui_contract_v2.project_native_view", wraps=project_native_view,
+        ) as native_projection, patch.object(
+            role_catalog_contract, "load_database_role_contract", wraps=role_catalog_contract.load_database_role_contract,
+        ) as load_role_contract, patch.object(PageAssembler, "_build_relation_search_dialog_contract", count_dialog), patch.object(
+            project_model, "fields_get", count_project_fields,
+        ):
+            policy._remember_startup_route_authority(published)
+            load_role_contract.reset_mock()
+            full_actor_field_reads.clear()
+            full_actor_field_ms = 0.0
+            result = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env).handle({
+                "params": {
+                    "source_type": "scene_contract",
+                    "scene_key": scene_key,
+                    "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                },
+            })
+            rebuild.assert_not_called()
+
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(result.data["sceneEnvelope"]["nativeTarget"]["actionId"], action.id)
+        self.assertEqual(result.data["sceneEnvelope"]["nativeTarget"]["menuId"], menu.id)
+        self.assertEqual(result.data["pageInfo"]["viewType"], "form")
+        self.assertLessEqual(load_role_contract.call_count, 2)
+        self.assertTrue(dialog_builds)
+        self.assertEqual(sum(dialog_builds.values()), len(dialog_builds), dialog_builds)
+        self.assertLessEqual(sum(full_actor_field_reads.values()), 4, full_actor_field_reads)
+        timings = result.meta["scene_entry_timing_ms"]
+        self.assertIn("declaration_registry", timings)
+        self.assertIn("native_target_binding", timings)
+        logging.getLogger(__name__).info(
+            "project_intake_candidate profile=%s", json.dumps({
+                "entry_ms": timings,
+                "projection_stages_ms": result.meta["projection_cache"]["stages_ms"],
+                "projection_ms": result.meta["elapsed_ms"],
+                "native_view_projection_calls": native_projection.call_count,
+                "role_policy_loads": load_role_contract.call_count,
+                "relation_dialog_builds": sum(dialog_builds.values()),
+                "relation_dialog_build_scopes": len(dialog_builds),
+                "full_actor_field_reads_per_environment": sorted(full_actor_field_reads.values()),
+                "full_actor_field_ms": round(full_actor_field_ms, 3),
+            }, sort_keys=True),
+        )
 
     def _assert_practice_configuration_contracts(self):
         from odoo.addons.smart_core.delivery.delivery_engine import DeliveryEngine

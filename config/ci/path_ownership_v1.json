@@ -935,6 +935,21 @@
       "local_targeted": true
     },
     {
+      "id": "production_frontend_static_delivery",
+      "patterns": [
+        "config/nginx/conf.d/production-candidate.conf"
+      ],
+      "risk": "standard",
+      "frontend": true,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.environment.topology.guard"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "production_route_manifest",
       "patterns": [
         "scripts/release/production_route_manifest.py",
