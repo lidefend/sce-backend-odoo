@@ -111,7 +111,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v263"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v264"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1060,6 +1060,7 @@ class UiContractV2Handler(BaseIntentHandler):
             base_params = projection_base_params(params)
         cache_key = ""
         source_token = ""
+        source_asset_role = None
         cached_source = None
         # True only while ``cached_source`` aliases the cache entry's own source
         # graphs. The assembled branch below reads them and seals its own copy of
@@ -1168,11 +1169,12 @@ class UiContractV2Handler(BaseIntentHandler):
                     projection_cache_status = "hot"
                     projection_cache_reason = "hot_cache_hit"
                 if cached_source is None:
+                    source_asset_role = projection_role_code(self.env)
                     cached_source = get_runtime_source_asset(
                         self.env,
                         cache_key=f"ui.contract.v2:{cache_key}",
                         source_token=source_token,
-                        role_code=projection_role_code(self.env),
+                        role_code=source_asset_role,
                         company_id=self.env.company.id,
                     ) or None
                     if cached_source is not None:
@@ -1246,12 +1248,15 @@ class UiContractV2Handler(BaseIntentHandler):
                 return self._err(500, "native projection failed")
             ui_meta = source_meta_for_identity(ui_meta)
             if cache_key and source_token and not onchange_authorization:
+                if source_asset_role is None:
+                    source_asset_role = projection_role_code(self.env)
+                # The hot cache copies on put and the repository serializes
+                # synchronously. Both consumers finish before source assembly
+                # resumes, so the caller need not create another source copy.
                 cached_payload = {
                     "source_type": runtime_source_type,
-                    "ui_data": deepcopy(ui_data),
-                    # ``ui_meta`` reached here through ``source_meta_for_identity``:
-                    # per-request transport and diagnostic identity is already gone.
-                    "ui_meta": deepcopy(ui_meta),
+                    "ui_data": ui_data,
+                    "ui_meta": ui_meta,
                 }
                 CONTRACT_PROJECTION_HOT_CACHE.put(cache_key, source_token, cached_payload)
                 persisted_asset = upsert_runtime_source_asset(
@@ -1259,7 +1264,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     cache_key=f"ui.contract.v2:{cache_key}",
                     source_token=source_token,
                     payload=cached_payload,
-                    role_code=projection_role_code(self.env),
+                    role_code=source_asset_role,
                     company_id=self.env.company.id,
                     source_ref=f"ui.contract.v2:{cache_model}",
                 )
