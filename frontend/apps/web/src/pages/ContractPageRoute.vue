@@ -31,6 +31,7 @@ import ScErrorState from '../components/design-system/ScErrorState.vue';
 import { loadSceneContractV2 } from '../app/contracts/v2/client';
 import { sceneNavigationOptions, takeSceneNavigationRead } from '../app/contracts/v2/pageNavigationRead';
 import { pageRendererLoaders } from '../app/contracts/v2/pageRenderers';
+import { prepareSceneCreateDefaults } from './contractForm/prepareSceneCreateDefaults';
 import {
   providePageContractBootstrap,
   resolveScenePageView,
@@ -114,6 +115,9 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
     const requestedViewType = identity.options.viewType || '';
     const { viewType, renderKind } = resolveScenePageView(result.snapshot, requestedViewType);
     const actionIdentity = sceneContractActionIdentity(result.snapshot);
+    const takeCreateDefaultsRead = renderKind === 'form' && !bootstrap.value && !identity.options.recordId
+      && !identity.options.previewToken && !identity.options.previewRoleKey && !route.query.config_mode
+      ? prepareSceneCreateDefaults(result.store) : undefined;
     await pageRendererLoaders[renderKind]();
     if (!requestOwnsPage()) return null;
     const resolved: PageContractBootstrap = {
@@ -129,6 +133,7 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
       store: result.store,
       snapshot: result.snapshot,
       traceId: String(result.traceId || '').trim(),
+      takeCreateDefaultsRead,
     };
     bootstrap.value = resolved;
     loadedIdentity.value = identity.key;

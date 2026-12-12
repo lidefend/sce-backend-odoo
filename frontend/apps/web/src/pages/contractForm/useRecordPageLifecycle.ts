@@ -16,6 +16,7 @@ import {
   resolveCreateRouteRelationLabels,
   shouldHydrateCreateDefaults,
 } from './createDefaults';
+import type { TakeCreateDefaultsRead } from '../../app/runtime/contractFormDataRuntime';
 import { currentContextEpoch, isCurrentContextEpoch } from '../../app/contextEpoch';
 import { resolveSceneRouteKey } from '../../app/sceneEntryContract';
 import { findActionMeta } from '../../app/menu';
@@ -265,7 +266,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       : null;
   }
 
-  async function loadContract(isCurrent = () => true, initializeRecord?: () => Promise<void>) {
+  async function loadContract(isCurrent = () => true, initializeRecord?: (takePreparedRead?: TakeCreateDefaultsRead) => Promise<void>) {
     contract.value = null;
     v2ContractStore.value = null;
     v2ContractDecodeError.value = '';
@@ -298,7 +299,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     const hasCore = coreFieldNames.value.length > 0;
     advancedExpanded.value = renderProfile.value !== 'create' || !hasCore;
     // Start the required data read before yielding to the queued render.
-    if (initializeRecord) await initializeRecord();
+    if (initializeRecord) await initializeRecord(scenePage ? response.takeCreateDefaultsRead : undefined);
     return true;
   }
 
@@ -370,7 +371,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     recordMissing.value = true;
   }
 
-  async function loadRecord(isCurrent = () => true) {
+  async function loadRecord(isCurrent = () => true, takePreparedRead?: TakeCreateDefaultsRead) {
     if (!isCurrent()) return;
     const versionPolicy = recordVersionPolicy();
     const fieldNames = [...new Set([...formDataFieldNames(), 'display_name'])]
@@ -402,6 +403,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
           return [name, String(field?.type || field?.ttype || '')];
         })),
         fetchDefaults: defaultContractFormRecord,
+        takePreparedRead,
       });
       if (!isCurrent()) return;
       const presentFields = new Set<string>();
@@ -511,7 +513,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       validationFieldErrors.value = {};
       showOne2manyErrors.value = false;
       try {
-        if (!await loadContract(reloadIsCurrent, () => loadRecord(reloadIsCurrent)) || !reloadIsCurrent()) return;
+        if (!await loadContract(reloadIsCurrent, (takePreparedRead) => loadRecord(reloadIsCurrent, takePreparedRead)) || !reloadIsCurrent()) return;
         applyPageStatusEvent({ kind: 'status', transaction: 'formReload', status: 'ok' });
         retainedRouteIdentity.value = formRouteIdentity();
         if (recordMissing.value) return;

@@ -1,3 +1,4 @@
+import type { CreateDefaultGetRequest, TakeCreateDefaultsRead } from '../../app/runtime/contractFormDataRuntime';
 import {
   resolveContractV2FormFieldMap,
   resolveContractV2MainData,
@@ -5,12 +6,6 @@ import {
 } from '../../app/contracts/v2/store';
 import type { ContractV2NormalizedStore } from '../../app/contracts/v2/types';
 import { normalizeRouteDefault } from './valueUtils';
-
-export interface CreateDefaultGetRequest {
-  model: string;
-  fields: string[];
-  context: Record<string, unknown>;
-}
 
 function createDefaultsDictionary(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -119,10 +114,11 @@ export async function loadAuthoritativeCreateDefaults(params: {
   baseDefaults: Record<string, unknown>;
   fieldTypes?: Record<string, string>;
   fetchDefaults: (request: CreateDefaultGetRequest) => Promise<{ record?: Record<string, unknown> }>;
+  takePreparedRead?: TakeCreateDefaultsRead;
 }): Promise<Record<string, unknown>> {
   const request = resolveCreateDefaultGetRequest(params);
   if (!request) return { ...params.baseDefaults };
-  const result = await params.fetchDefaults(request);
+  const result = await (params.takePreparedRead?.(request) ?? params.fetchDefaults(request));
   if (!result || !result.record || typeof result.record !== 'object' || Array.isArray(result.record)) {
     throw new Error('create default_get response record is required');
   }

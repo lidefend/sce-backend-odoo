@@ -4,6 +4,13 @@
   "scope": [
     "frontend/apps/web/src/router/index.ts",
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+    "frontend/apps/web/src/app/runtime/contractFormDataRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/createDefaults.ts",
+    "frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+    "frontend/apps/web/src/pages/contractForm/formPersistenceAuthority.ts",
+    "frontend/apps/web/src/pages/contractForm/prepareSceneCreateDefaults.ts",
     "frontend/apps/web/src/app/contracts/v2/pageNavigationRead.ts",
     "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
     "config/nginx/conf.d/production-candidate.conf",
@@ -190,7 +197,7 @@
   "blockers": [
     {
       "kind": "verification_pending",
-      "detail": "Cold load remains above the 1600 ms median budget. Practice Server-Timing shows ui.contract.v2 handler 1020\u20131324 ms inclusive, with 399\u2013622 ms outside the inner projection timer. Exact paired deployed candidate verification remains open."
+      "detail": "The current Practice backend paired with the round-12 Web build measured 2129 ms cold median and 126 ms retained median. The cold median exceeds the 1600 ms budget. Exact paired deployed candidate verification remains open."
     }
   ],
   "next_exact_step": "Measure strict interactive readiness from the Practice menu with the paired frontend and backend candidate, preserving the cold and retained budgets and Server-Timing stages.",

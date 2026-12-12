@@ -3,6 +3,7 @@ import { useRoute } from 'vue-router';
 import { resolveActivityRouteKey } from '../../activityPageCacheIdentity';
 import type { ContractV2NormalizedStore } from './types';
 import { contractGapError, frontendCapabilityGap } from '../../contract/contractGap';
+import type { TakeCreateDefaultsRead } from '../../runtime/contractFormDataRuntime';
 
 export type PageContractRenderKind = 'collection' | 'form';
 
@@ -19,6 +20,7 @@ export type PageContractBootstrap = {
   store: ContractV2NormalizedStore;
   snapshot: ContractV2NormalizedStore['snapshot'];
   traceId: string;
+  takeCreateDefaultsRead?: TakeCreateDefaultsRead;
 };
 
 type ScenePageContractRead = (revalidate?: boolean) => Promise<PageContractBootstrap | null>;

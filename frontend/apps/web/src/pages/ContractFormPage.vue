@@ -367,6 +367,7 @@ import { config } from '../config';
 import { intentRequest } from '../api/intents';
 import { ApiError } from '../api/client';
 import { contractGapError } from '../app/contract/contractGap';
+import { resolveFormPersistenceAuthorityError } from './contractForm/formPersistenceAuthority';
 import { currentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
 import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import type { ChatterTimelineEntry } from '../api/chatter';
@@ -1558,30 +1559,7 @@ const formContractAuthorityError = computed(() => {
     }, '页面有效操作能力未声明');
   }
   if (!saveActionRequired.value) return null;
-  const action = declaredSaveAction.value;
-  if (!action) {
-    return contractGapError({
-      kind: 'contract_defect',
-      missing: 'actionContract.actionRuleList[actionId=form.save]',
-      requiredDeclarationLayer: 'P0:smart_core:form_persistence_action',
-    }, '可编辑表单未声明保存动作');
-  }
-  const semantics = action.actionSemantics;
-  const operation = recordId.value ? 'write' : 'create';
-  if (
-    semantics?.kind !== 'persistence'
-    || semantics.executor !== 'record.save'
-    || (semantics.operation !== undefined && semantics.operation !== operation)
-    || (semantics.purpose !== 'save' && semantics.purpose !== 'save_draft')
-  ) {
-    return contractGapError({
-      kind: 'contract_defect',
-      failureClass: 'contract_mismatch',
-      missing: 'actionContract.actionRuleList[actionId=form.save].actionSemantics',
-      requiredDeclarationLayer: 'P0:smart_core:action_semantics_vocabulary',
-    }, '保存动作语义声明非法');
-  }
-  return null;
+  return resolveFormPersistenceAuthorityError(declaredSaveAction.value, recordId.value ? 'write' : 'create');
 });
 const contractSaveAction = computed(() => formAccessBlocked.value || formContractAuthorityError.value
   ? null : declaredSaveAction.value);
