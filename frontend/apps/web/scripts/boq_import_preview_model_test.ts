@@ -230,6 +230,26 @@ assert.match(formatBoqPreviewImportedAt('2026-12-12T15:04:05Z', 'de-DE') || '', 
 assert.match(formatBoqPreviewImportedAt('2026-12-12T15:04:05Z', 'en-US') || '', /\d{1,2}\/\d{1,2}\/\d{4}/,
   'BOQ imported timestamp must follow the US locale');
 assert.equal(formatBoqPreviewImportedAt('not-a-date', 'en-US'), 'not-a-date');
+const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+Object.defineProperty(globalThis, 'document', {
+  configurable: true,
+  value: { documentElement: { lang: 'de-DE' } },
+});
+try {
+  assert.equal(
+    formatBoqPreviewAmount(1234.5),
+    '1.234,5',
+    'BOQ preview amount must use the runtime locale when no locale is supplied',
+  );
+  assert.match(
+    formatBoqPreviewImportedAt('2026-12-12T15:04:05Z') || '',
+    /\d{2}\.\d{2}\.\d{4}/,
+    'BOQ imported timestamp must use the runtime locale when no locale is supplied',
+  );
+} finally {
+  if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument);
+  else Reflect.deleteProperty(globalThis, 'document');
+}
 
 // ── 非数字计数的字符串容错 ──────────────────────────────────
 const stringyCounts = projectBoqImportPreview({

@@ -1,0 +1,186 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d3fe03a5ceb355a11629a846578215f02d725901",
+  "scope": [
+    "frontend/apps/web/src/app/presentation/businessValuePresentation.ts",
+    "frontend/apps/web/src/app/presentation/boqImportPreview.ts",
+    "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+    "frontend/apps/web/src/utils/fieldSemantics.ts",
+    "frontend/apps/web/src/utils/localizedDisplay.ts",
+    "frontend/apps/web/src/components/GlobalMessagePanel.vue",
+    "frontend/apps/web/src/components/professional-fields/ProfessionalBusinessValueControl.vue",
+    "frontend/apps/web/src/pages/contractForm/ProfessionalAuditEvent.vue",
+    "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+    "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+    "frontend/apps/web/src/pages/contractForm/professionalAuditModel.ts",
+    "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+    "scripts/verify/frontend_localized_display_contract_test.ts",
+    "frontend/apps/web/scripts/boq_import_preview_model_test.ts",
+    "frontend/apps/web/scripts/bound_form_configuration_test.ts",
+    "frontend/apps/web/scripts/business_semantics_consistency_test.ts",
+    "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+    "frontend/apps/web/scripts/professional_audit_model_test.ts",
+    "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/frontend_presentation_locale_defaults_14_20261213.md",
+    ".agent/goals/FRONTEND-PRESENTATION-LOCALE-DEFAULTS-14-20261213.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-LOCALE-DEFAULTS-14-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing localized display, business semantics, BOQ, bound form configuration, My Work, professional audit/collaboration, typecheck, lint and agent ledger tests only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.business_semantics.unit verify.frontend.boq_import_preview.unit verify.frontend.bound_form_configuration.unit verify.frontend.state_dashboard.unit verify.frontend.professional_audit.unit verify.frontend.professional_collaboration.unit verify.frontend.typecheck.strict verify.frontend.lint.src verify.agent.ledger.unit",
+      "reason": "The batch changes locale boundaries across shared values, numeric fields, BOQ, form configuration, messages, My Work, audit and collaboration presentation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI in the single consolidated frontend presentation PR",
+      "reason": "The owner requested a larger PR capacity and one PR for this consolidation."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused presentation batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Value types, digits, currency, unit and timestamps continue to come from current contracts."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "business_semantics": {
+      "target": "verify.frontend.business_semantics.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/businessValuePresentation.ts",
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "frontend/apps/web/src/utils/fieldSemantics.ts",
+        "frontend/apps/web/src/utils/localizedDisplay.ts",
+        "frontend/apps/web/scripts/business_semantics_consistency_test.ts",
+        "scripts/verify/frontend_localized_display_contract_test.ts",
+        "scripts/verify/frontend_business_semantics_guard.py",
+        "scripts/verify/test_frontend_business_semantics_guard.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "boq_import_preview": {
+      "target": "verify.frontend.boq_import_preview.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/boqImportPreview.ts",
+        "frontend/apps/web/scripts/boq_import_preview_model_test.ts",
+        "scripts/verify/frontend_boq_import_preview_guard.py",
+        "scripts/verify/test_frontend_boq_import_preview_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "bound_form_configuration": {
+      "target": "verify.frontend.bound_form_configuration.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+        "frontend/apps/web/scripts/bound_form_configuration_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "state_dashboard": {
+      "target": "verify.frontend.state_dashboard.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "professional_audit": {
+      "target": "verify.frontend.professional_audit.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/professionalAuditModel.ts",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalAuditEvent.vue",
+        "frontend/apps/web/scripts/professional_audit_model_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "professional_collaboration": {
+      "target": "verify.frontend.professional_collaboration.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/businessValuePresentation.ts",
+        "frontend/apps/web/src/app/presentation/boqImportPreview.ts",
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "frontend/apps/web/src/utils/fieldSemantics.ts",
+        "frontend/apps/web/src/utils/localizedDisplay.ts",
+        "frontend/apps/web/src/components/GlobalMessagePanel.vue",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalBusinessValueControl.vue",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalAuditEvent.vue",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+        "frontend/apps/web/src/pages/contractForm/professionalAuditModel.ts",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/businessValuePresentation.ts",
+        "frontend/apps/web/src/app/presentation/boqImportPreview.ts",
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "frontend/apps/web/src/utils/fieldSemantics.ts",
+        "frontend/apps/web/src/utils/localizedDisplay.ts",
+        "frontend/apps/web/src/components/GlobalMessagePanel.vue",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalBusinessValueControl.vue",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalAuditEvent.vue",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+        "frontend/apps/web/src/pages/contractForm/professionalAuditModel.ts",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-LOCALE-DEFAULTS-14-20261213.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-LOCALE-DEFAULTS-14-20261213/run.json",
+        "docs/ops/iterations/frontend_presentation_locale_defaults_14_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Finish the ledger receipt, commit the expanded FE-PRESENTATION-14 batch, then open one PR containing this large batch.",
+  "id": "FRONTEND-PRESENTATION-LOCALE-DEFAULTS-14-20261213",
+  "branch": "feature/frontend-presentation-consolidation-20261213",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-LOCALE-DEFAULTS-14-20261213.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_locale_defaults_14_20261213.md"
+}

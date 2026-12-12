@@ -31,6 +31,7 @@ const money = presentDeclaredBusinessValue({
   value: 1234.5,
   currencyLabel: 'CNY',
   emptyText: FIELD_VALUE_EMPTY_TEXT,
+  locale: 'zh_CN',
 });
 assert.deepEqual(money, {
   kind: 'money',
@@ -38,7 +39,7 @@ assert.deepEqual(money, {
   tone: 'neutral',
   badgeSemantic: 'default',
 });
-assert.equal(formatMonetaryDisplayValue(1234.5, moneyField.digits, 'CNY'), money.text);
+assert.equal(formatMonetaryDisplayValue(1234.5, moneyField.digits, 'CNY', 'zh-CN'), money.text);
 const englishMoney = presentDeclaredBusinessValue({
   field: moneyField,
   value: 1234.5,
@@ -62,7 +63,7 @@ assert.equal(presentCollectionKanbanCell({
     digits: [20, 2],
     currencyField: 'currency_id',
   }],
-}).text, money.text);
+}).text, formatMonetaryDisplayValue(1234.5, moneyField.digits, 'CNY'));
 
 const amountNamedText = presentDeclaredBusinessValue({
   field: { name: 'amount_total_note', type: 'char', componentKey: 'sc.input.text' },
@@ -770,7 +771,7 @@ assert.equal(formatProductMyWorkFact({
   label: '金额',
   display_role: 'money',
   money: { value: 50, currency: 'CNY', digits: 2 },
-}), '¥50.00');
+}, '', 'zh_CN'), '¥50.00');
 assert.equal(formatProductMyWorkFact({
   key: 'amount',
   label: 'Amount',

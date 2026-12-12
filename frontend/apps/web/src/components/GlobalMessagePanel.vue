@@ -169,7 +169,7 @@ import {
   type GlobalMessageConversation,
   type GlobalMessageItem,
 } from '../api/globalMessages';
-import { runtimeLocale } from '../utils/localizedDisplay';
+import { runtimeIntlLocale } from '../utils/localizedDisplay';
 import { useSessionStore } from '../stores/session';
 
 const session = useSessionStore();
@@ -359,7 +359,7 @@ function formatTime(value: string) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(runtimeLocale() || 'zh-CN', {
+  return date.toLocaleString(runtimeIntlLocale(), {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',

@@ -22,6 +22,10 @@ export function runtimeLocale(): string {
   return '';
 }
 
+export function runtimeIntlLocale(value?: unknown): string {
+  return (normalizeLocale(value) || runtimeLocale() || 'zh_CN').replace('_', '-');
+}
+
 function parseQuotedValue(source: string, start: number): { value: string; end: number } | null {
   let cursor = start;
   while (cursor < source.length && /\s/.test(source[cursor] || '')) cursor += 1;

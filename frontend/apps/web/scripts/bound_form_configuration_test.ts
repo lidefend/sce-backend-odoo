@@ -81,4 +81,19 @@ assert.match(
   'form configuration operation time must follow the runtime locale digits',
 );
 assert.equal(formatFormConfigOperationTime('not-a-date', 'en-US'), '');
-console.log('[bound_form_configuration_test] PASS operation locale cases=2');
+const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+Object.defineProperty(globalThis, 'document', {
+  configurable: true,
+  value: { documentElement: { lang: 'ar-EG' } },
+});
+try {
+  assert.match(
+    formatFormConfigOperationTime(operationAt),
+    /[\u0660-\u0669]{2}:[\u0660-\u0669]{2}:[\u0660-\u0669]{2}/,
+    'form configuration operation time must use the runtime locale digits by default',
+  );
+} finally {
+  if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument);
+  else Reflect.deleteProperty(globalThis, 'document');
+}
+console.log('[bound_form_configuration_test] PASS operation locale cases=3');

@@ -6,7 +6,7 @@ import {
   normalizeLowCodeFieldSize,
 } from './fieldUtils';
 import { nativeLayoutNodeType, type NativeLayoutLikeNode } from './nativeLayoutUtils';
-import { runtimeLocale } from '../../utils/localizedDisplay';
+import { runtimeIntlLocale } from '../../utils/localizedDisplay';
 
 export function routeQueryText(query: Record<string, unknown>, key: string) {
   const value = query[key];
@@ -193,7 +193,7 @@ export function formConfigOperationCoalesceKey(action: string, summary: string) 
 export function formatFormConfigOperationTime(value: string, locale?: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  const resolvedLocale = String(locale || runtimeLocale()).trim().replace('_', '-') || 'zh-CN';
+  const resolvedLocale = runtimeIntlLocale(locale);
   return date.toLocaleTimeString(resolvedLocale, {
     hour: '2-digit',
     minute: '2-digit',

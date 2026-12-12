@@ -24,4 +24,19 @@ assert.match(
   /08\/25\/2026/,
   'audit metadata consumes the caller locale',
 );
-console.log('[professional_audit_model_test] PASS cases=9');
+const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+Object.defineProperty(globalThis, 'document', {
+  configurable: true,
+  value: { documentElement: { lang: 'de-DE' } },
+});
+try {
+  assert.equal(
+    formatProfessionalAuditTime('2026-08-25T08:30:00Z'),
+    formatProfessionalAuditTime('2026-08-25T08:30:00Z', 'de-DE'),
+    'audit metadata must use the runtime locale by default',
+  );
+} finally {
+  if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument);
+  else Reflect.deleteProperty(globalThis, 'document');
+}
+console.log('[professional_audit_model_test] PASS cases=10');
