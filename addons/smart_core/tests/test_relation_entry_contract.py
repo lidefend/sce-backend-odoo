@@ -12,8 +12,6 @@ a live Odoo runtime.
 from __future__ import annotations
 
 import copy
-from unittest.mock import patch
-from xml.etree import ElementTree
 import importlib.util
 import sys
 import types

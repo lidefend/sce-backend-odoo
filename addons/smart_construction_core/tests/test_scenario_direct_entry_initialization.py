@@ -331,7 +331,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_authorized_related_field_projections()
         self._assert_payment_funding_advisory_projection()
         self._assert_form_onchange_authorization()
-        self._assert_account_chart_acceptance_identity()
+        account_chart_cascade = self._assert_account_chart_acceptance_identity()
         business_company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
             tenant_key="business-workflow-feedback", purpose="test", company_name="Business workflow test",
         ).company_id
@@ -355,6 +355,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'form_onchange_authorization': 'matched',
             'practice_configuration_contracts': 'matched',
             'account_chart_acceptance_identity': 'matched',
+            'account_chart_cascade': account_chart_cascade,
             'project_manager_payment_form_authority': 'matched',
             'supplier_native_payable_default': 'matched',
             'relation_search_controls': 'matched',
@@ -852,6 +853,10 @@ class TestScenarioDirectInitialization(TransactionCase):
             'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id, role.id])],
         })
+        scene_publisher = self.env.ref(
+            'smart_construction_scene.action_sc_enterprise_scenario_activation',
+            raise_if_not_found=False,
+        )
         env = supplier_view.with_user(user).env
         form = UiContractV2Handler(env, su_env=env['ir.model'].sudo().env).handle({
             'op': 'model', 'model': supplier_view.model,
@@ -875,6 +880,13 @@ class TestScenarioDirectInitialization(TransactionCase):
         entry = info.get('relation_entry') or info['relationEntry']
         self.assertIs(ast.literal_eval(field.get('required')), False)
         self.assertIs(info['required'], False, info)
+        self.assertTrue(form.data['statusContract']['globalStatus']['effectiveRecordCapabilities']['create'])
+        if not scene_publisher:
+            # A leaf installation has native views and ACLs, but no business Scene publisher.
+            self.assertIs(entry['can_create'], False, entry)
+            self.assertEqual(entry['create_mode'], 'disabled', entry)
+            self.assertEqual(entry['reason_code'], 'RELATION_CREATE_SCENE_NOT_PUBLISHED')
+            return 'unpublished_scene_create_disabled'
         self.assertEqual(entry['create_mode'], declared['create_mode'], entry.get('reason_code'))
         self.assertTrue(entry['can_create'], entry.get('reason_code'))
         self.assertEqual(entry['action_id'], self.env.ref(declared['action_xmlid']).id)
@@ -892,6 +904,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertTrue(cascade.ok, cascade.error)
         self.assertEqual(cascade.data['pageInfo']['model'], action.res_model)
         self.assertTrue(cascade.data['statusContract']['globalStatus']['effectiveRecordCapabilities']['create'])
+        return 'published_scene_create_available'
 
     def _assert_project_manager_payment_form_authority(self, company):
         menu_key = 'smart_construction_core.menu_sc_user_payment_apply'

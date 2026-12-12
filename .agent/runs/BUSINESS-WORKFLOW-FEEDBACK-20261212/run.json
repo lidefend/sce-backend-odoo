@@ -144,7 +144,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify the revised Scene and native create-capability checks on the frozen candidate, close the independent review, and run protected PR integration.",
+  "next_exact_step": "Reconcile the frozen complete-product Scene path and refresh the existing PR checks after the core-only fixture correction.",
   "id": "BUSINESS-WORKFLOW-FEEDBACK-20261212",
   "branch": "fix/business-workflow-feedback-20261212",
   "status": "verification_pending",
