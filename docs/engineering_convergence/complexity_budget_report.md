@@ -123,7 +123,7 @@ Generated from repository source files. This report is informational during the 
 | 1410 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
-| 1378 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
+| 1381 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1374 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1368 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |

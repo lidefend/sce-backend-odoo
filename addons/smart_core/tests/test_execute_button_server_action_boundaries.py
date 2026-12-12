@@ -1201,6 +1201,7 @@ class WorkItemActionOriginTest(unittest.TestCase):
         nodes = [n for n in ast.parse(path.read_text()).body if isinstance(n, ast.FunctionDef) and n.name in {'check_intent_permission', 'check_intent_target_permission'}]
         model = Mock()
         model._sc_read_scoped_button_methods = ("action_enable_for_company",)
+        model._sc_readonly_navigation_button_methods = ("action_open_project_partner_rows",)
         acl_path = path.parents[1] / "core/native_action_permission.py"
         acl_spec = importlib.util.spec_from_file_location("native_button_acl_test", acl_path)
         acl = importlib.util.module_from_spec(acl_spec)
@@ -1216,7 +1217,7 @@ class WorkItemActionOriginTest(unittest.TestCase):
             'call_extension_hook_first': hook, '_resolve_model': lambda *a: model,
             '_is_ui_only_config_intent': lambda *a: False, '_model_acl_policy': lambda *a, **kw: {},
             '_record_ids': lambda *a: [], '_capability_key': lambda *a: '', '_find_capability': lambda *a: None,
-            'is_read_scoped_button': acl.is_read_scoped_button,
+            'button_access_mode': acl.button_access_mode,
             'authorize_intent': Mock()}
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), 'exec'), namespace)
         payload = {'intent': 'execute_button', 'params': {'model': 'x.record', 'res_id': 7,
@@ -1231,10 +1232,12 @@ class WorkItemActionOriginTest(unittest.TestCase):
         payload.pop('meta')
         self.assertTrue(namespace['check_intent_permission'](ctx))
         model.check_access_rights.assert_called_once_with('write')
-        model.reset_mock()
-        payload['params']['button']['name'] = 'action_enable_for_company'
-        self.assertTrue(namespace['check_intent_permission'](ctx))
-        model.check_access_rights.assert_called_once_with('read')
+        for method in ('action_open_project_partner_rows', 'action_enable_for_company'):
+            with self.subTest(method=method):
+                model.reset_mock()
+                payload['params']['button']['name'] = method
+                self.assertTrue(namespace['check_intent_permission'](ctx))
+                model.check_access_rights.assert_called_once_with('read')
         model.reset_mock()
         payload['params']['button']['type'] = 'server'
         self.assertTrue(namespace['check_intent_permission'](ctx))

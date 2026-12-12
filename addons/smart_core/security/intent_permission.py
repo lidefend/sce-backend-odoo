@@ -5,7 +5,7 @@ from odoo.http import request
 from odoo.exceptions import AccessError, MissingError
 from ..core.intent_operation_policy import access_mode_for_intent, nested_params
 from ..core.work_item_action_authority import work_item_request_access_mode
-from ..core.native_action_permission import is_read_scoped_button
+from ..core.native_action_permission import button_access_mode
 from ..core.request_identity import identity_id
 from ..utils.backend_contract_boundaries import (
     APPROVAL_POLICY_INTENTS,
@@ -468,8 +468,8 @@ def check_intent_target_permission(env, intent_name, params, *, meta=None):
         button = _param_value(ctx_params, "button")
         if isinstance(button, dict) and button.get("type") == "object":
             method = button.get("name")
-            if isinstance(method, str) and is_read_scoped_button(model_obj, method):
-                access_mode = "read"
+            if isinstance(method, str):
+                access_mode = button_access_mode(model_obj, method)
     skip_model_acl = _is_ui_only_config_intent(intent_name)
     if model and not skip_model_acl:
         model_acl_policy = _model_acl_policy(
