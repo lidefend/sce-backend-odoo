@@ -186,7 +186,7 @@
   ],
   "next_exact_step": "Measure strict interactive readiness from the Practice menu with the paired frontend and backend candidate, preserving the cold and retained budgets and Server-Timing stages.",
   "id": "PROJECT-INTAKE-FIRST-LOAD-20261212",
-  "branch": "fix/project-intake-performance-main-1238",
+  "branch": "fix/project-intake-performance-on-main-1238",
   "status": "verification_pending",
   "goal": ".agent/goals/PROJECT-INTAKE-FIRST-LOAD-20261212.yaml",
   "record": "docs/ops/iterations/project_intake_first_load_20261212.md"
