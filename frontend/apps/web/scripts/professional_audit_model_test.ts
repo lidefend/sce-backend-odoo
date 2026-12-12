@@ -19,4 +19,9 @@ assert.equal(normalizeProfessionalAuditEvent(audit({ audit: { actor: 'A', occurr
 assert.equal(resolveProfessionalAuditEvents([audit(), { ...audit(), key: 'message', type: 'message' } as never]).length, 1);
 assert.equal(formatProfessionalAuditTime('not-a-date'), 'not-a-date');
 assert.match(formatProfessionalAuditTime('2026-08-25T08:30:00Z'), /2026/);
+assert.match(
+  formatProfessionalAuditTime('2026-08-25T08:30:00Z', 'en_US'),
+  /08\/25\/2026/,
+  'audit metadata consumes the caller locale',
+);
 console.log('[professional_audit_model_test] PASS cases=9');

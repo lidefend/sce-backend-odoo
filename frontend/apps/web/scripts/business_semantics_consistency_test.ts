@@ -39,6 +39,17 @@ assert.deepEqual(money, {
   badgeSemantic: 'default',
 });
 assert.equal(formatMonetaryDisplayValue(1234.5, moneyField.digits, 'CNY'), money.text);
+const englishMoney = presentDeclaredBusinessValue({
+  field: moneyField,
+  value: 1234.5,
+  currencyLabel: 'USD',
+  locale: 'en_US',
+});
+assert.equal(englishMoney.text, '$1,234.50', 'money presentation consumes the caller locale');
+assert.equal(
+  formatMonetaryDisplayValue(1234.5, moneyField.digits, 'USD', 'en-US'),
+  englishMoney.text,
+);
 assert.equal(presentCollectionKanbanCell({
   field: 'opaque_value',
   value: 1234.5,
@@ -133,6 +144,17 @@ assert.equal(formatBusinessPercentage(
   [16, 4],
   { kind: 'percent', code: 'percent', label: '%' },
 ), declaredPercentage.text);
+assert.equal(
+  formatBusinessPercentage(
+    1234.5,
+    FIELD_VALUE_EMPTY_TEXT,
+    [16, 2],
+    { kind: 'percent', code: 'percent', label: '%' },
+    'en_US',
+  ),
+  '1,234.50%',
+  'percentage presentation consumes the caller locale',
+);
 assert.throws(
   () => formatBusinessPercentage(12.5),
   { name: 'ContractGapError' },
@@ -231,6 +253,17 @@ const durationCases: Array<[unknown, string]> = [
   [Number.NaN, FIELD_VALUE_EMPTY_TEXT],
   [Number.POSITIVE_INFINITY, FIELD_VALUE_EMPTY_TEXT],
 ];
+assert.equal(
+  formatBusinessDuration(
+    1234.5,
+    FIELD_VALUE_EMPTY_TEXT,
+    [16, 2],
+    { kind: 'duration', code: 'hour', label: 'h' },
+    'en_US',
+  ),
+  '1,234.50 h',
+  'duration presentation consumes the caller locale',
+);
 const durationField = {
   name: 'opaque_hours',
   type: 'float',
@@ -738,6 +771,12 @@ assert.equal(formatProductMyWorkFact({
   display_role: 'money',
   money: { value: 50, currency: 'CNY', digits: 2 },
 }), '¥50.00');
+assert.equal(formatProductMyWorkFact({
+  key: 'amount',
+  label: 'Amount',
+  display_role: 'money',
+  money: { value: 1234.5, currency: 'USD', digits: 2 },
+}, '', 'en_US'), '$1,234.50', 'My Work money facts consume the requested locale');
 assert.equal(formatProductMyWorkFact({
   key: 'created_at',
   label: '创建时间',

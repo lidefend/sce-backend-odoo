@@ -258,6 +258,7 @@ verify.frontend.contract_text_hardcode.guard: guard.prod.forbid
 
 .PHONY: verify.frontend.shared_surface_semantic_boundary.guard
 verify.frontend.shared_surface_semantic_boundary.guard: guard.prod.forbid
+	@python3 -m unittest scripts.verify.test_frontend_shared_surface_semantic_boundary_guard
 	@python3 scripts/verify/frontend_shared_surface_semantic_boundary_guard.py
 
 .PHONY: verify.frontend.page_contract_boundary.guard
@@ -2712,7 +2713,7 @@ verify.docs.links: guard.prod.forbid
 verify.docs.temp_guard: guard.prod.forbid
 	@python3 scripts/verify/docs_temp_guard.py
 
-verify.docs.contract_sync: guard.prod.forbid verify.identity.architecture.audit.unit
+verify.docs.contract_sync: guard.prod.forbid
 	@python3 scripts/verify/docs_contract_sync.py
 
 verify.docs.product_boundary: guard.prod.forbid

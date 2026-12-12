@@ -48,7 +48,12 @@ RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ),
     (
         "model-branch",
-        re.compile(r"(?:model|res_model)\s*(?:===|==|!==|!=|includes\(|startsWith\(|match\(|\.test\()"),
+        re.compile(
+            r"(?:\b(?:model|res_model)\s*(?:===|==|!==|!=)\s*(?:['\"`]|\[[^\]]*['\"`]))"
+            r"|(?:['\"`][^'\"`\r\n]+['\"`]\s*(?:===|==|!==|!=)\s*\b(?:model|res_model)\b)"
+            r"|(?:\b(?:model|res_model)\s*\.?\s*(?:includes|startsWith|match)\(\s*(?:['\"`]|\[))"
+            r"|(?:\[[^\]]*['\"`][^\]]*\]\s*\.includes\(\s*(?:model|res_model)\b)"
+        ),
         "共享层不得按业务模型分支。",
     ),
     (
@@ -98,15 +103,21 @@ def source_files() -> list[Path]:
     return sorted(set(files))
 
 
+def findings_for_text(relative: str, text: str) -> list[tuple[str, str, int, str]]:
+    findings: list[tuple[str, str, int, str]] = []
+    for rule_id, pattern, message in RULES:
+        for match in pattern.finditer(text):
+            line = text.count("\n", 0, match.start()) + 1
+            findings.append((rule_id, relative, line, message))
+    return findings
+
+
 def main() -> int:
     findings: list[tuple[str, str, int, str]] = []
     for path in source_files():
         text = path.read_text(encoding="utf-8", errors="ignore")
         rel = path.relative_to(ROOT).as_posix()
-        for rule_id, pattern, message in RULES:
-            for match in pattern.finditer(text):
-                line = text.count("\n", 0, match.start()) + 1
-                findings.append((rule_id, rel, line, message))
+        findings.extend(findings_for_text(rel, text))
 
     if findings:
         print("[frontend_shared_surface_semantic_boundary_guard] FAIL")

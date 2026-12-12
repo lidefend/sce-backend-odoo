@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-PUBLISH-08-20261212",
+    "title": "Refresh generated presentation inventories for exact-head publication",
+    "status": "active",
+    "formal_product_layer": "P4",
+    "layer_target": "Frontend generated rendering evidence and exact-head publication",
+    "module": [
+      "frontend/apps/web",
+      "docs/frontend_productization"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Regenerate stale frontend rendering inventories so the exact committed presentation candidate passes its registered evidence gate before remote publication.",
+    "why_here": "The product behavior is already committed; only fingerprint-bound generated inventories are stale.",
+    "why_not_elsewhere": [
+      "No product semantics or behavior change is required.",
+      "No contract, backend, database or runtime state changes.",
+      "The generator and guard remain fail closed."
+    ],
+    "blast_radius": {
+      "paths": [
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json"
+      ],
+      "product_behavior": "No product behavior change; generated evidence is rebound to the current source bytes."
+    },
+    "exclusions": [
+      "Product source or UI behavior changes",
+      "Guard relaxation or exclusion changes",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-PUBLISH-08-20261212/run.json"
+  }
+}

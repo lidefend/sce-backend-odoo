@@ -144,6 +144,7 @@ import ScButton from '../../components/design-system/ScButton.vue';
 import ScIcon from '../../components/design-system/ScIcon.vue';
 import ScInlineState from '../../components/design-system/ScInlineState.vue';
 import ScList, { type ScListItem } from '../../components/design-system/ScList.vue';
+import { runtimeLocale } from '../../utils/localizedDisplay';
 import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadAttachment, canDownloadCollaborationAttachment, canReplyCollaborationMessage, formatCollaborationTimelineMeta, parseAttachmentEntry, parseMessageEntry, parseActivityEntry, type ParsedAttachmentInfo, type ParsedMessageInfo, type ParsedActivityInfo } from './professionalCollaborationModel';
 
 const props = withDefaults(defineProps<{
@@ -175,8 +176,8 @@ function isDeletingAttachment(entry: ChatterTimelineEntry) { const id = Number(e
 function isDeletingMessage(entry: ChatterTimelineEntry) { const id = Number(entry.message?.id || entry.id || 0); return Boolean(id && props.messageDeletingIds.includes(id)); }
 function entryFrom(item: ScListItem): ChatterTimelineEntry | null { return item as unknown as ChatterTimelineEntry; }
 function attachmentInfo(entry: ChatterTimelineEntry): ParsedAttachmentInfo { return parseAttachmentEntry(entry); }
-function messageInfo(entry: ChatterTimelineEntry): ParsedMessageInfo { return parseMessageEntry(entry); }
-function activityInfo(entry: ChatterTimelineEntry): ParsedActivityInfo { return parseActivityEntry(entry); }
+function messageInfo(entry: ChatterTimelineEntry): ParsedMessageInfo { return parseMessageEntry(entry, runtimeLocale() || 'zh-CN'); }
+function activityInfo(entry: ChatterTimelineEntry): ParsedActivityInfo { return parseActivityEntry(entry, runtimeLocale() || 'zh-CN'); }
 function messageAttachment(entry: ChatterTimelineEntry, attachmentId: number): ChatterAttachment | undefined {
   return entry.message?.attachments?.find((attachment) => Number(attachment.id || 0) === Number(attachmentId));
 }

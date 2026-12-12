@@ -33,15 +33,16 @@
         <span class="form-section-nav-label">章节</span>
         <ScButton
           v-for="item in sectionItems"
-          :key="item.title"
+          :key="item.identity"
           type="button"
           variant="ghost"
           size="small"
           appearance="section-tab"
           :data-section-tab="item.title"
-          :class="{ 'is-active': activeSection === item.title, 'has-error': item.hasError }"
-          :aria-current="activeSection === item.title ? 'location' : undefined"
-          @click="scrollToSection(item.title)"
+          :data-section-key="item.identity"
+          :class="{ 'is-active': activeSection === item.identity, 'has-error': item.hasError }"
+          :aria-current="activeSection === item.identity ? 'location' : undefined"
+          @click="scrollToSection(item.identity)"
         >{{ item.title }}<span v-if="item.hasError" class="section-error-dot" aria-label="本章节存在错误"></span></ScButton>
       </nav>
       <label class="form-section-nav-mobile">
@@ -49,7 +50,7 @@
         <ScSelect
           data-mobile-section-selector
           :model-value="activeSection"
-          :options="sectionItems.map((item) => ({ value: item.title, label: `${item.title}${item.hasError ? '（有错误）' : ''}` }))"
+          :options="sectionItems.map((item) => ({ value: item.identity, label: `${item.title}${item.hasError ? '（有错误）' : ''}` }))"
           aria-label="选择表单章节"
           @change="scrollToSection(String($event))"
         />
@@ -153,6 +154,12 @@ import NativeCollaborationPanel, {
   type NativeCollaborationPanelListeners,
   type NativeCollaborationPanelProps,
 } from './NativeCollaborationPanel.vue';
+import {
+  declaredSectionNavigationEntries,
+  declaredSectionNavigationIdentity,
+  type DeclaredSectionNavigationEntry,
+  type DeclaredSectionNavigationOccurrence,
+} from './nativeSectionNavigation';
 
 type NativeColumns = 1 | 2 | 3;
 type FieldOrderPlacement = 'before' | 'after' | '';
@@ -195,14 +202,14 @@ const props = defineProps<{
   collaborationPanelListeners: NativeCollaborationPanelListeners;
 }>();
 
-type SectionItem = { title: string; hasError: boolean };
+type SectionItem = DeclaredSectionNavigationEntry;
 const canvasRef = ref<HTMLElement | null>(null);
 const sectionNavRef = ref<HTMLElement | null>(null);
 const sectionItems = ref<SectionItem[]>([]);
 const activeSection = ref('');
 const sectionHasMoreBefore = ref(false);
 const sectionHasMoreAfter = ref(false);
-const activeSectionIndex = computed(() => Math.max(0, sectionItems.value.findIndex((item) => item.title === activeSection.value)));
+const activeSectionIndex = computed(() => Math.max(0, sectionItems.value.findIndex((item) => item.identity === activeSection.value)));
 let sectionObserver: IntersectionObserver | null = null;
 let sectionMutationObserver: MutationObserver | null = null;
 let sectionNavResizeObserver: ResizeObserver | null = null;
@@ -215,23 +222,36 @@ function visibleSectionElements() {
     .filter((element) => Boolean(element.dataset.groupTitle?.trim()) && element.getClientRects().length > 0);
 }
 
+function sectionNavigationOccurrence(element: HTMLElement): DeclaredSectionNavigationOccurrence {
+  return {
+    title: element.dataset.groupTitle,
+    navigationRole: element.dataset.sectionNavigationRole,
+    sourceIdentity: element.dataset.sectionSourceIdentity,
+    formTarget: element.dataset.formSectionTarget,
+    contractContainerId: element.dataset.contractContainerId,
+    canonicalNodeId: element.dataset.canonicalNodeId,
+    hasError: Boolean(element.querySelector('[aria-invalid="true"], .field-error-text')),
+  };
+}
+
+function sectionNavigationIdentity(element: HTMLElement, index: number): string {
+  return declaredSectionNavigationIdentity(sectionNavigationOccurrence(element), index);
+}
+
 function refreshSectionNavigation() {
   const elements = visibleSectionElements();
-  const seen = new Set<string>();
-  const next = elements.reduce<SectionItem[]>((items, element) => {
-    const title = String(element.dataset.groupTitle || '').trim();
-    if (!title || /^默认分组\s+\d+$/.test(title) || ['header', 'footer'].includes(title.toLowerCase()) || seen.has(title)) return items;
-    seen.add(title);
-    items.push({ title, hasError: Boolean(element.querySelector('[aria-invalid="true"], .field-error-text')) });
-    return items;
-  }, []);
+  const next = declaredSectionNavigationEntries(elements.map(sectionNavigationOccurrence));
   if (JSON.stringify(next) !== JSON.stringify(sectionItems.value)) sectionItems.value = next;
-  if (!activeSection.value && next.length) activeSection.value = next[0].title;
+  if (!next.some((item) => item.identity === activeSection.value)) {
+    activeSection.value = next[0]?.identity || '';
+  }
   sectionObserver?.disconnect();
   sectionObserver = new IntersectionObserver((entries) => {
     const visible = entries.filter((entry) => entry.isIntersecting).sort((left, right) => left.boundingClientRect.top - right.boundingClientRect.top)[0];
-    const title = String((visible?.target as HTMLElement | undefined)?.dataset.groupTitle || '').trim();
-    if (title) activeSection.value = title;
+    const target = visible?.target as HTMLElement | undefined;
+    if (!target) return;
+    const index = Math.max(0, elements.indexOf(target));
+    activeSection.value = sectionNavigationIdentity(target, index);
   }, { rootMargin: '-18% 0px -70% 0px', threshold: 0 });
   elements.forEach((element) => sectionObserver?.observe(element));
   void nextTick(() => {
@@ -252,10 +272,11 @@ function queueSectionRefresh() {
   });
 }
 
-function scrollToSection(title: string) {
-  const target = visibleSectionElements().find((element) => element.dataset.groupTitle === title);
+function scrollToSection(identity: string) {
+  const elements = visibleSectionElements();
+  const target = elements.find((element, index) => sectionNavigationIdentity(element, index) === identity);
   if (!target) return;
-  activeSection.value = title;
+  activeSection.value = identity;
   target.setAttribute('tabindex', '-1');
   target.focus({ preventScroll: true });
   const commandBottom = document.querySelector<HTMLElement>('.contract-form-command-bar')?.getBoundingClientRect().bottom || 0;

@@ -100,6 +100,26 @@ class FrontendBusinessSemanticsGuardTest(unittest.TestCase):
         ))
         self.assertTrue(any("precede empty-value return" in failure for failure in failures))
 
+    def test_first_empty_return_must_follow_status_contract_resolution(self):
+        valid = (
+            "export function presentDeclaredBusinessValue(\n"
+            "  const statusContract = kind === 'status'\n"
+            "    ? resolveDeclaredStatusContract(input.field)\n"
+            "    : null;\n"
+            "  if (isEmptyFieldValue(input.value) || input.value === false) return empty;\n"
+            "}"
+        )
+        invalid = (
+            "export function presentDeclaredBusinessValue(\n"
+            "  if (isEmptyFieldValue(input.value) || input.value === false) return empty;\n"
+            "  const statusContract = kind === 'status'\n"
+            "    ? resolveDeclaredStatusContract(input.field)\n"
+            "    : null;\n"
+            "}"
+        )
+        self.assertTrue(guard.status_validation_precedes_first_empty_return(valid))
+        self.assertFalse(guard.status_validation_precedes_first_empty_return(invalid))
+
     def test_numeric_zero_empty_fails(self):
         failures = guard.validate(lambda path: source(
             path,

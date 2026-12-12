@@ -1,0 +1,79 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "1874c6956fb50096e848be15d8feaa0b8de4cfb1",
+  "scope": [
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "docs/ops/iterations/frontend_presentation_publish_08_20261212.md",
+    ".agent/goals/FRONTEND-PRESENTATION-PUBLISH-08-20261212.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-PUBLISH-08-20261212/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing rendering-detail inventory generators, guard and agent ledger only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.rendering_detail_state.unit and make verify.agent.ledger.unit",
+      "reason": "Only generated inventory identity and governance bookkeeping change."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "managed make pr.push followed by exact-head required PR CI",
+      "reason": "The presentation branch must be published and integrate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused presentation branch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "This P4 batch changes generated frontend evidence only."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "rendering_detail": {
+      "target": "verify.frontend.rendering_detail_state.unit",
+      "inputs": [
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/generate_frontend_visual_projection_inventory.py",
+        "scripts/audit/generate_frontend_official_design_alignment_inventory.py",
+        "scripts/verify/frontend_rendering_detail_state_guard.py",
+        "scripts/verify/test_frontend_rendering_detail_state_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-PUBLISH-08-20261212.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-PUBLISH-08-20261212/run.json",
+        "docs/ops/iterations/frontend_presentation_publish_08_20261212.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Finish the ledger receipt, commit the refreshed evidence, and publish the clean exact HEAD through the managed pr.push entry with the declared targeted checks.",
+  "id": "FRONTEND-PRESENTATION-PUBLISH-08-20261212",
+  "branch": "feature/frontend-presentation-convergence-20261212",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-PUBLISH-08-20261212.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_publish_08_20261212.md"
+}

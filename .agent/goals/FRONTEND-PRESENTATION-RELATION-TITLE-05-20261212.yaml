@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-RELATION-TITLE-05-20261212",
+    "title": "Use semantic identity for relation container title folding",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Canonical relation group presentation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Stop folding relation container titles by label text alone and require matching declared semantic occurrence identity.",
+    "why_here": "The canonical presenter already exposes semantic role, slot and group for occurrence-aware presentation.",
+    "why_not_elsewhere": [
+      "No Contract V2 or backend change is required.",
+      "No relation permission, value or write behavior changes.",
+      "No ORM or runtime environment is involved."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts"
+      ],
+      "product_behavior": "Only relation titles sharing the sole relation field's semantic identity collapse; same-named unrelated groups keep their titles."
+    },
+    "exclusions": [
+      "Contract V2 or backend changes",
+      "Field visibility, relation permissions or write behavior",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-RELATION-TITLE-05-20261212/run.json"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-VALUE-LOCALE-02-20261212",
+    "title": "Unify locale consumption across shared business value presentation",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Shared frontend business value presentation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Make money, percentage and duration display consume the locale supplied by the contract presentation caller instead of silently forcing a Chinese locale.",
+    "why_here": "Locale is a frontend presentation concern; business type, precision, currency and unit remain contract declarations.",
+    "why_not_elsewhere": [
+      "No contract or backend field semantics need to change.",
+      "The shared business value authority already owns cross-page formatting.",
+      "No ORM, permission or runtime environment is involved."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/app/presentation/businessValuePresentation.ts",
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalBusinessValueControl.vue",
+        "frontend/apps/web/scripts/business_semantics_consistency_test.ts",
+        "frontend/apps/web/scripts/professional_business_value_model_test.ts"
+      ],
+      "product_behavior": "Business values use the declared caller locale while preserving contract precision, currency, unit and write-value semantics."
+    },
+    "exclusions": [
+      "Contract V2 or backend changes",
+      "Timezone authority changes",
+      "Runtime locale persistence or user preference storage",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-VALUE-LOCALE-02-20261212/run.json"
+  }
+}

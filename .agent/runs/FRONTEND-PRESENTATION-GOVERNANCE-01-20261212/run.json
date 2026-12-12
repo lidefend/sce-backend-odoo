@@ -1,0 +1,123 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "74e740a467d65b75e9ad3a69f6f7301c8e2da17b",
+  "scope": [
+    "scripts/verify/frontend_business_semantics_guard.py",
+    "scripts/verify/test_frontend_business_semantics_guard.py",
+    "scripts/verify/frontend_shared_surface_semantic_boundary_guard.py",
+    "scripts/verify/test_frontend_shared_surface_semantic_boundary_guard.py",
+    "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+    "make/dev_test.mk",
+    "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "docs/audit/native-scene-01/inventories/",
+    "docs/ops/iterations/frontend_presentation_governance_01_20261212.md",
+    ".agent/goals/FRONTEND-PRESENTATION-GOVERNANCE-01-20261212.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-GOVERNANCE-01-20261212/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local static guards and deterministic inventory generators only; no database, service or browser access."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.business_semantics.unit, make verify.frontend.shared_surface_semantic_boundary.guard, make verify.frontend.rendering_detail_state.unit, make verify.docs.all, and make verify.agent.ledger.unit",
+      "reason": "The batch changes guard logic, generated ownership inventories and docs governance."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The final static candidate must integrate against current main before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product behavior changes in this governance batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend guard selection remains bound to this run even though no backend contract target changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "business_semantics": {
+      "target": "verify.frontend.business_semantics.unit",
+      "inputs": [
+        "scripts/verify/frontend_business_semantics_guard.py",
+        "scripts/verify/test_frontend_business_semantics_guard.py",
+        "frontend/apps/web/src/app/presentation/businessValuePresentation.ts",
+        "frontend/apps/web/scripts/business_semantics_consistency_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "shared_surface_boundary": {
+      "target": "verify.frontend.shared_surface_semantic_boundary.guard",
+      "inputs": [
+        "scripts/verify/frontend_shared_surface_semantic_boundary_guard.py",
+        "scripts/verify/test_frontend_shared_surface_semantic_boundary_guard.py",
+        "frontend/apps/web/src/api/myWork.ts",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    },
+    "rendering_detail": {
+      "target": "verify.frontend.rendering_detail_state.unit",
+      "inputs": [
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/generate_frontend_visual_projection_inventory.py",
+        "scripts/audit/generate_frontend_official_design_alignment_inventory.py",
+        "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+        "frontend/apps/web/src/components/action/BatchFailureResult.vue",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "docs_all": {
+      "target": "verify.docs.all",
+      "inputs": [
+        "docs/ops/iterations/frontend_presentation_governance_01_20261212.md",
+        "docs/audit/native-scene-01/inventories/",
+        "scripts/verify/docs_contract_sync.py",
+        "scripts/audit/native_scene_inventory.py",
+        "make/dev_test.mk",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-GOVERNANCE-01-20261212.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-GOVERNANCE-01-20261212/run.json",
+        "docs/ops/iterations/frontend_presentation_governance_01_20261212.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Implement the four owned governance corrections, regenerate deterministic inventories, then execute the declared static checks only.",
+  "id": "FRONTEND-PRESENTATION-GOVERNANCE-01-20261212",
+  "branch": "feature/frontend-presentation-convergence-20261212",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-GOVERNANCE-01-20261212.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_governance_01_20261212.md"
+}

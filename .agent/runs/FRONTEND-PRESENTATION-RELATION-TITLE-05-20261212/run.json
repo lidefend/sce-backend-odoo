@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "2fed845366a2de3b6af2142eb55f1ba333ba6009",
+  "scope": [
+    "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+    "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+    "docs/ops/iterations/frontend_presentation_relation_title_05_20261212.md",
+    ".agent/goals/FRONTEND-PRESENTATION-RELATION-TITLE-05-20261212.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-RELATION-TITLE-05-20261212/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing canonical presenter tests, typecheck, lint and agent ledger only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.canonical_form_presenter.unit, make verify.frontend.typecheck.strict, make verify.frontend.lint.src, and make verify.agent.ledger.unit",
+      "reason": "The batch changes relation title projection and must prove presenter behavior, types and lint."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The final candidate must integrate against current main before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused presentation batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The canonical form continues consuming the same contract occurrence identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "canonical_form_presenter": {
+      "target": "verify.frontend.canonical_form_presenter.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-RELATION-TITLE-05-20261212.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-RELATION-TITLE-05-20261212/run.json",
+        "docs/ops/iterations/frontend_presentation_relation_title_05_20261212.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Finish the final ledger receipt after the batch record is frozen, commit FE-PRESENTATION-05, and resume from the next unresolved generic presentation gap.",
+  "id": "FRONTEND-PRESENTATION-RELATION-TITLE-05-20261212",
+  "branch": "feature/frontend-presentation-convergence-20261212",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-RELATION-TITLE-05-20261212.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_relation_title_05_20261212.md"
+}

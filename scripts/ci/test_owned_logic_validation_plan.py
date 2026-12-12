@@ -13,7 +13,7 @@ BASE = "b" * 40
 
 
 class OwnedLogicValidationPlanTests(unittest.TestCase):
-    def test_plan_binds_exact_head_and_semantic_targets(self) -> None:
+    def test_non_product_plan_binds_exact_head_and_offline_targets_only(self) -> None:
         head = mock.Mock(stdout=HEAD + "\n")
         diff = mock.Mock(stdout="docs/example.md\0")
         with mock.patch.object(planner.subprocess, "run", side_effect=[head, diff]):
@@ -24,7 +24,28 @@ class OwnedLogicValidationPlanTests(unittest.TestCase):
             )
         self.assertEqual(plan["baseline_id"], "OWNED-LOGIC-CONTRACT-V1")
         self.assertEqual(plan["channel"], "backend")
-        self.assertEqual(plan["targets"], baseline_targets("backend"))
+        baseline = planner.load_baseline()
+        runtime_targets = {
+            target for target, contract in baseline["target_contracts"].items()
+            if contract["kind"] == "runtime"
+        }
+        self.assertEqual(
+            runtime_targets,
+            {
+                "verify.p0_contract_producer.p0a.descriptor_conformance",
+                "verify.ui_contract.v2.revalidation.orm",
+            },
+        )
+        self.assertEqual(
+            set(baseline_targets("backend")) - set(plan["targets"]),
+            runtime_targets,
+            "frontend, docs and control-plane candidates must not execute product runtime targets",
+        )
+        self.assertTrue(plan["targets"])
+        self.assertTrue(all(
+            baseline["target_contracts"][target]["kind"] != "runtime"
+            for target in plan["targets"]
+        ))
         self.assertNotIn("product_fact_closure", plan)
         self.assertRegex(plan["plan_sha256"], r"^[0-9a-f]{64}$")
 

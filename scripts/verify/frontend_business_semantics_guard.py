@@ -10,10 +10,29 @@ ROOT = Path(__file__).resolve().parents[2]
 FRONTEND = ROOT / "frontend/apps/web/src"
 AUTHORITY = "app/presentation/businessValuePresentation.ts"
 KANBAN_ADAPTER = "app/presentation/collectionKanbanPresentation.ts"
+STATUS_CONTRACT_MARKER = (
+    "const statusContract = kind === 'status'\n"
+    "    ? resolveDeclaredStatusContract(input.field)\n"
+    "    : null;"
+)
 
 
 def _read(path: str, read_text: Callable[[str], str]) -> str:
     return read_text(path)
+
+
+def status_validation_precedes_first_empty_return(authority: str) -> bool:
+    function_start = authority.find("export function presentDeclaredBusinessValue(")
+    if function_start < 0:
+        return False
+    status_position = authority.find(STATUS_CONTRACT_MARKER, function_start)
+    empty_match = re.search(
+        r"if \(isEmptyFieldValue\(input\.value\)",
+        authority[function_start:],
+    )
+    if status_position < 0 or empty_match is None:
+        return False
+    return status_position < function_start + empty_match.start()
 
 
 def validate(read_text: Callable[[str], str] | None = None) -> list[str]:
@@ -61,14 +80,7 @@ def validate(read_text: Callable[[str], str] | None = None) -> list[str]:
         authority,
     ):
         failures.append("status type identity must be explicitly selection or char")
-    status_contract_marker = (
-        "const statusContract = kind === 'status'\n"
-        "    ? resolveDeclaredStatusContract(input.field)\n"
-        "    : null;"
-    )
-    status_position = authority.find(status_contract_marker)
-    empty_position = authority.find("if (isEmptyFieldValue(input.value))", status_position + 1)
-    if status_position < 0 or empty_position < 0:
+    if not status_validation_precedes_first_empty_return(authority):
         failures.append("status declaration validation must precede empty-value return")
     if "function requireDeclaredBusinessDigits(" not in authority:
         failures.append("money and percentage values do not require declared precision")

@@ -1,0 +1,120 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "cb2ba91487766d9a8e47e5ed224b3696e8edbd45",
+  "scope": [
+    "frontend/apps/web/src/components/GlobalMessagePanel.vue",
+    "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+    "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+    "frontend/apps/web/src/pages/contractForm/professionalAuditModel.ts",
+    "frontend/apps/web/src/pages/contractForm/ProfessionalAuditEvent.vue",
+    "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+    "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
+    "frontend/apps/web/scripts/professional_audit_model_test.ts",
+    "docs/ops/iterations/frontend_presentation_metadata_locale_03_20261212.md",
+    ".agent/goals/FRONTEND-PRESENTATION-METADATA-LOCALE-03-20261212.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-METADATA-LOCALE-03-20261212/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing frontend pure/component test entries, typecheck, lint and agent ledger only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.professional_collaboration.unit, make verify.frontend.professional_audit.unit, make verify.frontend.typecheck.strict, make verify.frontend.lint.src, and make verify.agent.ledger.unit",
+      "reason": "The batch changes shared metadata consumers and must prove collaboration, audit, types and lint."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The final static candidate must integrate against current main before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused presentation batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The collaboration and audit metadata contracts remain unchanged and bound to this run."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "collaboration": {
+      "target": "verify.frontend.professional_collaboration.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+        "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
+        "scripts/verify/frontend_professional_collaboration_guard.py",
+        "scripts/verify/test_frontend_professional_collaboration_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "audit": {
+      "target": "verify.frontend.professional_audit.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/professionalAuditModel.ts",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalAuditEvent.vue",
+        "frontend/apps/web/scripts/professional_audit_model_test.ts",
+        "scripts/verify/frontend_professional_audit_guard.py",
+        "scripts/verify/test_frontend_professional_audit_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/components/GlobalMessagePanel.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalAuditModel.ts",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalAuditEvent.vue",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/components/GlobalMessagePanel.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalAuditModel.ts",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalAuditEvent.vue",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-METADATA-LOCALE-03-20261212.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-METADATA-LOCALE-03-20261212/run.json",
+        "docs/ops/iterations/frontend_presentation_metadata_locale_03_20261212.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Propagate runtime locale into global messages, collaboration and audit metadata, add locale-sensitive tests, then run the five declared checks.",
+  "id": "FRONTEND-PRESENTATION-METADATA-LOCALE-03-20261212",
+  "branch": "feature/frontend-presentation-convergence-20261212",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-METADATA-LOCALE-03-20261212.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_metadata_locale_03_20261212.md"
+}

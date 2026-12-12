@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-RULES-01-20261212",
+    "title": "Freeze frontend presentation expression rules and convergence baseline",
+    "status": "verification_pending",
+    "formal_product_layer": "P0",
+    "layer_target": "Generic frontend presentation governance",
+    "module": [
+      "frontend/apps/web",
+      "docs/architecture",
+      ".agent"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Establish one governed rule set for contract-driven frontend presentation and freeze the next convergence batches without changing product runtime behavior.",
+    "why_here": "The current presentation gaps cross generic field, layout, action, status and renderer consumers and require one upstream rule baseline before localized fixes.",
+    "why_not_elsewhere": [
+      "Odoo business facts, permissions and native mechanisms are not the presentation authority.",
+      "Industry, customer and low-code configuration cannot define the P0 generic presentation protocol.",
+      "The batch is governance-only and does not require a runtime environment."
+    ],
+    "blast_radius": {
+      "paths": [
+        "docs/architecture/frontend_presentation_expression_v1.md",
+        "docs/architecture/native_view_reuse_frontend_spec_v1.md",
+        "docs/ops/iterations/frontend_presentation_expression_v1_20261212.md",
+        ".agent/goals/FRONTEND-PRESENTATION-RULES-01-20261212.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-RULES-01-20261212/run.json",
+        ".agent/active-runs.json"
+      ],
+      "product_behavior": "Documentation and execution governance only; no runtime behavior changes."
+    },
+    "exclusions": [
+      "Frontend product code changes",
+      "Contract V2 schema or backend contract changes",
+      "Odoo ACL, Record Rule, group inheritance or native authorization regression",
+      "Database, fixture, deployment or runtime writes",
+      "Page redesign and title identity protocol implementation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-RULES-01-20261212/run.json"
+  }
+}

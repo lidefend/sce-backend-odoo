@@ -42,6 +42,11 @@ const entries = [{ key: 'm', type: 'message' }, { key: 'a', type: 'audit' }, { k
 assert.deepEqual(visibleCollaborationTimeline(entries).map((entry) => entry.key), ['m', 't']);
 assert.equal(formatCollaborationTimelineMeta('plain'), 'plain');
 assert.match(formatCollaborationTimelineMeta('at 2026-08-25T08:30:00Z'), /2026/);
+assert.match(
+  formatCollaborationTimelineMeta('at 2026-08-25T08:30:00Z', 'en_US'),
+  /08\/25\/2026/,
+  'collaboration metadata consumes the caller locale',
+);
 assert.equal(canDownloadCollaborationAttachment({ key: 'missing', type: 'attachment', attachment: { id: 1, name: 'a' } } as never), false);
 assert.equal(canDownloadCollaborationAttachment({ key: 'denied', type: 'attachment', attachment: { id: 1, name: 'a', can_download: false } } as never), false);
 assert.equal(canDownloadCollaborationAttachment({ key: 'missing-intent', type: 'attachment', attachment: { id: 1, name: 'a', can_download: true } } as never), false);

@@ -1,6 +1,7 @@
 import type { ChatterAttachment, ChatterTimelineEntry, CollaborationUserOption } from '../../api/chatter';
 import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import type { ScIconName } from '../../components/design-system/scIcon';
+import { normalizeLocale } from '../../utils/localizedDisplay';
 import type { NativeChatterAction } from './types';
 
 export type ProfessionalCollaborationCapability = 'comment' | 'attachment' | 'activity' | 'follower';
@@ -185,13 +186,14 @@ export function collaborationActionDeclaresField(
   ));
 }
 
-export function formatCollaborationTimelineMeta(value: string): string {
+export function formatCollaborationTimelineMeta(value: string, locale = 'zh-CN'): string {
+  const resolvedLocale = (normalizeLocale(locale) || 'zh_CN').replace('_', '-');
   return String(value || '').replace(
     /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?/g,
     (raw) => {
       const parsed = new Date(raw);
       if (Number.isNaN(parsed.getTime())) return raw;
-      return new Intl.DateTimeFormat('zh-CN', {
+      return new Intl.DateTimeFormat(resolvedLocale, {
         year: 'numeric', month: '2-digit', day: '2-digit',
         hour: '2-digit', minute: '2-digit', hour12: false,
       }).format(parsed);
@@ -336,7 +338,7 @@ function formatTrackingValue(value: string | null | undefined): string {
   return value == null || String(value).trim() === '' ? '空' : String(value);
 }
 
-export function parseMessageEntry(entry: ChatterTimelineEntry): ParsedMessageInfo {
+export function parseMessageEntry(entry: ChatterTimelineEntry, locale = 'zh-CN'): ParsedMessageInfo {
   // Author and body are independent server fields; absent optional author stays blank.
   return {
     author: entry.message?.author_name ?? '',
@@ -360,7 +362,7 @@ export function parseMessageEntry(entry: ChatterTimelineEntry): ParsedMessageInf
         icon: getFileIcon(attachment.mimetype),
       })),
     at: entry.at,
-    atLabel: entry.at ? formatCollaborationTimelineMeta(entry.at) : undefined,
+    atLabel: entry.at ? formatCollaborationTimelineMeta(entry.at, locale) : undefined,
     icon: 'chat',
   };
 }
@@ -381,7 +383,7 @@ export interface ParsedActivityInfo {
   statusLabel: string;
 }
 
-export function parseActivityEntry(entry: ChatterTimelineEntry): ParsedActivityInfo {
+export function parseActivityEntry(entry: ChatterTimelineEntry, locale = 'zh-CN'): ParsedActivityInfo {
   const activity = entry.activity || {};
   const title = entry.title || entry.body || '待办活动';
   const deadline = activity.deadline ? new Date(activity.deadline) : undefined;
@@ -394,12 +396,12 @@ export function parseActivityEntry(entry: ChatterTimelineEntry): ParsedActivityI
     title,
     assignee: activity.assignee_name,
     deadline: activity.deadline,
-    deadlineLabel: deadline ? formatCollaborationTimelineMeta(activity.deadline!) : undefined,
+    deadlineLabel: deadline ? formatCollaborationTimelineMeta(activity.deadline!, locale) : undefined,
     activityType: activity.activity_type,
     canComplete: Boolean(activity.can_complete),
     canCancel: Boolean(activity.can_cancel),
     at: entry.at,
-    atLabel: entry.at ? formatCollaborationTimelineMeta(entry.at) : undefined,
+    atLabel: entry.at ? formatCollaborationTimelineMeta(entry.at, locale) : undefined,
     icon: 'calendar',
     status,
     statusLabel,

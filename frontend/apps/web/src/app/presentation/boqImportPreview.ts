@@ -22,6 +22,7 @@ import type {
   BoqImportPreviewPayload,
 } from '../../api/boqImportPreview';
 import { FIELD_VALUE_EMPTY_TEXT } from '../../utils/fieldSemantics';
+import { runtimeLocale } from '../../utils/localizedDisplay';
 
 export const BOQ_IMPORT_PREVIEW_VIEW_READONLY = true;
 export const BOQ_IMPORT_PREVIEW_STATE_READY = 'ready';
@@ -82,17 +83,24 @@ function toText(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** 金额千分位格式化（无货币断言，展示层仅做分组） */
-export function formatBoqPreviewAmount(value: number | null | undefined): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return FIELD_VALUE_EMPTY_TEXT;
-  return value.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+function previewIntlLocale(locale?: string): string {
+  return String(locale || runtimeLocale()).trim().replace('_', '-') || 'zh-CN';
 }
 
-function formatImportedAt(value: unknown): string | null {
+/** 金额千分位格式化（无货币断言，展示层仅做分组） */
+export function formatBoqPreviewAmount(
+  value: number | null | undefined,
+  locale?: string,
+): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return FIELD_VALUE_EMPTY_TEXT;
+  return value.toLocaleString(previewIntlLocale(locale), { maximumFractionDigits: 2 });
+}
+
+export function formatBoqPreviewImportedAt(value: unknown, locale?: string): string | null {
   if (typeof value !== 'string' || !value.trim()) return null;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleString('zh-CN', { hour12: false });
+  return parsed.toLocaleString(previewIntlLocale(locale), { hour12: false });
 }
 
 function normalizePreviewPayload(raw: unknown): BoqImportPreviewPayload {
@@ -271,7 +279,7 @@ export function projectBoqImportPreview(
         state: batch.state,
         filename: batch.filename,
         fileDigest: batch.file_digest,
-        importedAtLabel: formatImportedAt(batch.imported_at),
+        importedAtLabel: formatBoqPreviewImportedAt(batch.imported_at),
       },
       stats: [],
       diagnostics: [],
@@ -292,7 +300,7 @@ export function projectBoqImportPreview(
       state: batch.state,
       filename: batch.filename,
       fileDigest: batch.file_digest,
-      importedAtLabel: formatImportedAt(batch.imported_at),
+      importedAtLabel: formatBoqPreviewImportedAt(batch.imported_at),
     },
     stats: buildStats(payload),
     diagnostics: buildDiagnostics(payload),

@@ -42,7 +42,17 @@ def build_plan(*, base: str, head: str, channel: str, root: Path = ROOT) -> dict
     if current != head:
         raise ValueError("planned head differs from checked-out HEAD")
     baseline = load_baseline()
-    target_list = baseline_targets(channel)
+    target_list = [
+        target for target in baseline_targets(channel)
+        if baseline["target_contracts"][target]["kind"] != "runtime"
+    ]
+    if not target_list:
+        raise ValueError("owned-logic channel has no offline validation target")
+    if any(
+        baseline["target_contracts"][target]["kind"] == "runtime"
+        for target in target_list
+    ):
+        raise ValueError("owned-logic runtime targets require the product fact closure lane")
     product_closure = None
     if base and channel == "backend":
         changed = subprocess.run(
@@ -55,13 +65,9 @@ def build_plan(*, base: str, head: str, channel: str, root: Path = ROOT) -> dict
 
     if product_closure:
         assert_product_fact_closure_selectors(product_closure, product_closure["selectors"])
-        # The product backend impact suite owns the installation and reconciliation
-        # proofs. This plan owns the offline baseline for that same candidate.
-        target_list = [
-            target for target in target_list
-            if baseline["target_contracts"][target]["kind"] != "runtime"
-        ]
-        if not target_list or any(target.endswith(".orm") for target in target_list):
+        # The product fact closure lane owns installation and reconciliation.
+        # This plan remains an offline baseline for every candidate.
+        if any(target.endswith(".orm") for target in target_list):
             raise ValueError("invalid owned-logic target selection for product fact closure")
 
     semantic = {

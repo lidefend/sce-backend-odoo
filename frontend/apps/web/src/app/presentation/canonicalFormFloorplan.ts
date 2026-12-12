@@ -300,7 +300,28 @@ function fieldIsDecisionMoney(field: CanonicalFormNode['fields'][number]): boole
     && !field.disabled;
 }
 
-function projectRelationNode(node: CanonicalFormNode): CanonicalFormNode {
+function declaredSemanticOccurrenceIdentity(value: {
+  semanticRole: string;
+  semanticSlot: string;
+  semanticGroup: string;
+}): string {
+  const role = value.semanticRole.trim();
+  const slot = value.semanticSlot.trim();
+  const group = value.semanticGroup.trim();
+  return role || slot || group ? `semantic:${role}|${slot}|${group}` : '';
+}
+
+function relationTitleFoldsIntoOnlyField(
+  node: CanonicalFormNode,
+  relationFields: CanonicalFormNode['fields'],
+): boolean {
+  if (relationFields.length !== 1) return false;
+  const nodeIdentity = declaredSemanticOccurrenceIdentity(node);
+  const fieldIdentity = declaredSemanticOccurrenceIdentity(relationFields[0]);
+  return Boolean(nodeIdentity && fieldIdentity && nodeIdentity === fieldIdentity);
+}
+
+export function projectRelationNode(node: CanonicalFormNode): CanonicalFormNode {
   const directRelation = node.semanticRole === 'relation' || node.kind.trim().toLowerCase() === 'relation';
   const revealRelationIdentity = (field: CanonicalFormNode['fields'][number]) => (
     fieldHasBusinessRelationCapability(field) ? { ...field, hideLabel: false } : field
@@ -312,8 +333,7 @@ function projectRelationNode(node: CanonicalFormNode): CanonicalFormNode {
       children: node.children.map(projectRelationNode).filter(nodeHasContent),
     };
     const relationFields = collectVisibleFields(projected).filter(fieldHasBusinessRelationCapability);
-    const onlyRelationLabel = relationFields.length === 1 ? relationFields[0].label.trim().toLocaleLowerCase() : '';
-    return projected.title.trim().toLocaleLowerCase() === onlyRelationLabel
+    return relationTitleFoldsIntoOnlyField(projected, relationFields)
       ? { ...projected, title: '' }
       : projected;
   }
@@ -323,8 +343,7 @@ function projectRelationNode(node: CanonicalFormNode): CanonicalFormNode {
     children: node.children.map(projectRelationNode).filter(nodeHasContent),
   };
   const relationFields = collectVisibleFields(projected).filter(fieldHasBusinessRelationCapability);
-  const onlyRelationLabel = relationFields.length === 1 ? relationFields[0].label.trim().toLocaleLowerCase() : '';
-  return projected.title.trim().toLocaleLowerCase() === onlyRelationLabel
+  return relationTitleFoldsIntoOnlyField(projected, relationFields)
     ? { ...projected, title: '' }
     : projected;
 }
@@ -333,11 +352,18 @@ function relationRoleNodes(nodes: CanonicalFormNode[]): CanonicalFormNode[] {
   return nodes.map(projectRelationNode).filter(nodeHasContent);
 }
 
-function suppressRepeatedTitles(nodes: CanonicalFormNode[], seen: Set<string>): CanonicalFormNode[] {
+function titleOccurrenceIdentity(node: CanonicalFormNode): string {
+  const declared = declaredSemanticOccurrenceIdentity(node);
+  if (declared) return declared;
+  return `node:${node.nodeId}`;
+}
+
+export function suppressRepeatedTitles(nodes: CanonicalFormNode[], seen: Set<string>): CanonicalFormNode[] {
   function project(node: CanonicalFormNode): CanonicalFormNode {
-    const titleIdentity = node.title.trim().toLocaleLowerCase();
-    const repeated = Boolean(titleIdentity && seen.has(titleIdentity));
-    if (titleIdentity && !repeated) seen.add(titleIdentity);
+    const title = node.title.trim();
+    const occurrenceIdentity = titleOccurrenceIdentity(node);
+    const repeated = Boolean(title && seen.has(occurrenceIdentity));
+    if (title && !repeated) seen.add(occurrenceIdentity);
     return {
       ...node,
       ...(repeated ? { title: '' } : {}),
@@ -594,7 +620,10 @@ export function composeCanonicalFormFloorplan(
   );
   const titledRelationNodes = suppressRepeatedTitles(relationNodes, titleRegistry);
   const postRelationInputTitle = authoritativeSectionTitle(postRelationInputNodes);
-  if (postRelationInputTitle) titleRegistry.add(postRelationInputTitle.trim().toLocaleLowerCase());
+  if (postRelationInputTitle) {
+    const authoritativeNode = postRelationInputNodes.find((node) => node.title.trim() === postRelationInputTitle);
+    if (authoritativeNode) titleRegistry.add(titleOccurrenceIdentity(authoritativeNode));
+  }
   const titledPostRelationInputNodes = suppressRepeatedTitles(postRelationInputNodes, titleRegistry);
   const titledSubordinateNodes = suppressRepeatedTitles(
     semanticProductMode

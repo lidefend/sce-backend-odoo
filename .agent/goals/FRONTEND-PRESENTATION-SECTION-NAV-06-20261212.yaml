@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-SECTION-NAV-06-20261212",
+    "title": "Use declared occurrence identity for form section navigation",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Canonical form section navigation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Stop using section title text as the form navigation identity so same-labeled sections with different declared identities remain independently visible and selectable.",
+    "why_here": "Section source identity, form target and contract container identity are already projected by the renderer; the navigation-only DOM adapter discards them and keys by title text.",
+    "why_not_elsewhere": [
+      "No Contract V2 or backend change is required.",
+      "No section ordering, visibility, permission, field value or action behavior changes.",
+      "No ORM or runtime environment is involved."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue",
+        "frontend/apps/web/scripts/native_section_navigation_test.ts"
+      ],
+      "product_behavior": "Same-named form sections keep separate navigation identities when their declared source/container identities differ; unresolved identities remain visible as distinct occurrences."
+    },
+    "exclusions": [
+      "Contract V2 or backend changes",
+      "Section title, order, visibility, permission or business content",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-SECTION-NAV-06-20261212/run.json"
+  }
+}
