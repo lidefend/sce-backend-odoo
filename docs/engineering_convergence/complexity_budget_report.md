@@ -197,7 +197,7 @@ Generated from repository source files. This report is informational during the 
 | 1062 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
 | 1050 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 1039 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py` |
-| 1019 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
+| 1030 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |
 | 1005 | Python source | `addons/smart_core/core/scene_dsl_compiler.py` |
@@ -271,8 +271,8 @@ Generated from repository source files. This report is informational during the 
 | 826 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
 | 822 | Python source | `scripts/verify/test_frontend_acceptance_runtime_profile.py` |
 | 821 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts` |
-| 814 | Python source | `addons/smart_construction_core/services/capability_registry.py` |
 | 814 | TypeScript source | `frontend/apps/web/src/api/businessConfig.ts` |
+| 813 | Python source | `addons/smart_construction_core/services/capability_registry.py` |
 | 813 | Python source | `addons/smart_core/models/platform_database_registry.py` |
 | 807 | Python source | `addons/smart_construction_core/models/core/material_rental.py` |
 | 806 | Python source | `addons/smart_construction_core/models/core/funding_baseline.py` |

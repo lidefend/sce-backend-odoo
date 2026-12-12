@@ -83,7 +83,10 @@ class TestCapabilityRegistryService(TransactionCase):
             definition["entry_target"]["action_xmlid"],
             "smart_construction_core.action_project_initiation",
         )
-        payload, _timings = capability_registry.resolve_capability_entry_target_payload_with_timings(
+        from odoo.addons.smart_construction_scene.services.capability_scene_targets import (
+            resolve_capability_entry_target_payload_with_timings,
+        )
+        payload, _timings = resolve_capability_entry_target_payload_with_timings(
             self.env,
             "project.initiation.enter",
             explicit_target=definition["entry_target"],
@@ -959,8 +962,8 @@ class TestQueryCapabilityNativeAcl(TransactionCase):
             wraps=capability_registry.build_capability_entry_target,
         ) as build_target, patch.object(
             capability_registry,
-            'resolve_capability_entry_target_payload_with_timings',
-            wraps=capability_registry.resolve_capability_entry_target_payload_with_timings,
+            'project_capability_entry_target_payload',
+            wraps=capability_registry.project_capability_entry_target_payload,
         ) as resolve_payload:
             rows = capability_registry.list_capabilities_for_user(
                 env,
@@ -971,7 +974,15 @@ class TestQueryCapabilityNativeAcl(TransactionCase):
 
         self.assertTrue(rows)
         self.assertTrue(build_target.call_args_list)
-        self.assertTrue(resolve_payload.call_args_list)
+        self.assertEqual(build_target.call_count, resolve_payload.call_count)
+        query_keys = {
+            definition["key"] for definition in capability_registry.capability_definitions()
+            if definition.get("access_action")
+        }
+        self.assertCountEqual(
+            [row["entry_target"] for row in rows if row["key"] not in query_keys],
+            [call.args[1] for call in resolve_payload.call_args_list],
+        )
         for call in build_target.call_args_list:
             self.assertNotIn('published_authority', call.kwargs)
             self.assertIs(call.kwargs.get('request_context'), request_context)

@@ -524,6 +524,12 @@ def resolve_capability_entry_scene_key(
         capability_key,
         env=env,
     )
+    return _resolve_capability_entry_scene_key(
+        capability_key, native_target, env, explicit_target, request_context,
+    )
+
+
+def _resolve_capability_entry_scene_key(capability_key, native_target, env, explicit_target, request_context):
     native_scene_key = _native_target_scene_key(native_target)
     if native_scene_key:
         return native_scene_key
@@ -552,11 +558,8 @@ def build_capability_entry_target(
     if native_target:
         target = {**native_target, **target}
         target["target_mode"] = "native_delegate"
-    scene_key = resolve_capability_entry_scene_key(
-        capability_key,
-        env=env,
-        explicit_target=explicit_target,
-        request_context=request_context,
+    scene_key = _resolve_capability_entry_scene_key(
+        capability_key, native_target, env, explicit_target, request_context,
     )
     if scene_key and not str(target.get("scene_key") or "").strip():
         target["scene_key"] = scene_key
@@ -587,6 +590,28 @@ def resolve_capability_entry_target_payload_with_timings(
     *,
     request_context=None,
 ) -> Tuple[dict[str, Any], dict[str, int]]:
+    started_at = time.perf_counter()
+    target = build_capability_entry_target(
+        capability_key,
+        explicit_target=explicit_target,
+        env=env,
+        request_context=request_context,
+    )
+    build_ms = int((time.perf_counter() - started_at) * 1000)
+    payload, timings_ms = project_capability_entry_target_payload(
+        env, target, ref_id_cache=ref_id_cache, request_context=request_context,
+    )
+    return payload, {"build_capability_entry_target": build_ms, **timings_ms}
+
+
+def project_capability_entry_target_payload(
+    env,
+    target: dict[str, Any],
+    *,
+    ref_id_cache: dict[str, int | None] | None = None,
+    request_context=None,
+) -> Tuple[dict[str, Any], dict[str, int]]:
+    """Project execution parameters from the target already delivered to the caller."""
     timings_ms: dict[str, int] = {}
 
     def _mark(stage: str, started_at: float) -> float:
@@ -594,13 +619,6 @@ def resolve_capability_entry_target_payload_with_timings(
         return time.perf_counter()
 
     stage_ts = time.perf_counter()
-    target = build_capability_entry_target(
-        capability_key,
-        explicit_target=explicit_target,
-        env=env,
-        request_context=request_context,
-    )
-    stage_ts = _mark("build_capability_entry_target", stage_ts)
     scene_key = str(target.get("scene_key") or "").strip()
     native_delegate = target.get("target_mode") == "native_delegate"
     payload: dict[str, Any] = {}
