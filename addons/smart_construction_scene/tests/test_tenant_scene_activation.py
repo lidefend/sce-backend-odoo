@@ -2305,6 +2305,37 @@ class TestEnablementModelLifecycle(unittest.TestCase):
 
 
 class TestTenantSceneActivation(unittest.TestCase):
+    def test_batch_enablement_keeps_company_scope_and_native_false(self):
+        read_enabled = tenant_scene_activation.read_tenant_enablements
+        key = tenant_scene_activation.enablement_param_key
+        calls = []
+
+        class Model:
+            def __init__(self, name, rows):
+                self.name = name
+                self.rows = rows
+
+            def sudo(self):
+                return self
+
+            def search_read(self, domain, fields):
+                calls.append((self.name, domain, fields))
+                return self.rows
+
+        native = "ir.config_parameter"
+        legacy = "sc.scene.company.enablement"
+        env = {
+            native: Model(native, [{"key": key(10, "explicit-off"), "value": "0"}]),
+            legacy: Model(legacy, [{"scene_key": "legacy", "enabled": True}]),
+        }
+        self.assertEqual(read_enabled(env, 10, ["explicit-off", "legacy", "unset"]), {
+            "explicit-off": False, "legacy": True,
+        })
+        self.assertEqual(calls, [
+            (native, [("key", "in", [key(10, name) for name in ("explicit-off", "legacy", "unset")])], ["key", "value"]),
+            (legacy, [("company_id", "=", 10), ("scene_key", "in", ["legacy", "unset"])], ["scene_key", "enabled"]),
+        ])
+
     def test_write_invalidates_parameter_cache_after_save(self):
         events = []
         values = {}

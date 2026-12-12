@@ -19,10 +19,14 @@ _REVIEW_DECISION_METHODS = {
 }
 
 
+def is_read_scoped_button(env_model, method_name: str) -> bool:
+    return method_name in (getattr(env_model, "_sc_read_scoped_button_methods", ()) or ())
+
+
 def button_access_mode(env_model, method_name: str) -> str:
     """One access-mode authority shared by execution and contract production."""
     readonly_methods = getattr(env_model, "_sc_readonly_navigation_button_methods", ())
-    if method_name in set(readonly_methods or ()):
+    if method_name in (readonly_methods or ()) or is_read_scoped_button(env_model, method_name):
         return "read"
     return "write"
 
@@ -200,7 +204,7 @@ def apply_native_action_permission_verdicts(
     model_access_cache: dict[str, bool] = {}
     record_rule_cache: dict[str, tuple[bool, str]] = {}
     for row in rows:
-        if not isinstance(row, dict) or _row_has_declared_verdict(row):
+        if not isinstance(row, dict) or _row_has_declared_verdict(row) or row.get("intent") == "api.onchange":
             continue
         button = _dict(row.get("button"))
         button_type = _text(button.get("type") or button.get("buttonType")).lower() or "object"

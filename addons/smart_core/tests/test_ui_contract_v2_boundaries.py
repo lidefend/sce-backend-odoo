@@ -140,7 +140,7 @@ def _load_handler():
         captured["runtime_business_actions_projected"] = True
         return contract
 
-    def _hydrate_final_action_modifier_status(contract):
+    def _hydrate_final_action_modifier_status(contract, *, record_id=None):
         captured["final_action_modifier_status_hydrated"] = True
         return contract
 
@@ -855,8 +855,10 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                         "z_interaction": {"type": "char", "sc_ui_usage": "interaction"},
                     },
                     "views": {"form": {"layout": [
-                        {"type": "field", "name": "name"},
-                        {"type": "field", "name": "z_form_value"},
+                        {"type": "field", "name": "name", "attributes": {"on_change": "1"}},
+                        {"type": "field", "name": "z_form_value", "children": [
+                            {"type": "field", "name": "unrelated", "attributes": {"on_change": "1"}},
+                        ]},
                     ]}},
                 }, {}
 
@@ -874,6 +876,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             data["field_requirements"],
             {"x.document": ["name", "z_form_value"]},
         )
+        self.assertEqual(data["onchange_fields"], ["name"])
         self.assertEqual(
             data["record_snapshot_dependency_fields"],
             ["z_interaction"],

@@ -82,6 +82,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
         from ..security.intent_permission import check_intent_target_permission
         from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
         from .ui_contract_v2 import UiContractV2Handler
+        from .ui_contract_v2_authority import native_relation_scene_key
 
         scope = self._request_context(params)
         request = {
@@ -89,7 +90,6 @@ class ApiOnchangeHandler(BaseIntentHandler):
             "model": record._name,
             "view_type": "form",
             "view_id": view_id,
-            "record_id": record.id or "new",
             "render_profile": "edit" if record else "create",
             "client_type": "web_pc",
             "delivery_profile": "full",
@@ -97,11 +97,16 @@ class ApiOnchangeHandler(BaseIntentHandler):
             "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
             "context": scope,
         }
+        if record:
+            request["record_id"] = record.id
         # The field onchange action_id is a contract rule ID. Its native
         # form entry authority comes from the established page context.
         for key, context_key in (("action_id", "active_action_id"), ("menu_id", "active_menu_id")):
             if scope.get(context_key):
                 request[key] = scope[context_key]
+        if action_id := parse_positive_int(request.get("action_id"), allow_empty=True)[0]:
+            menu_id, _ = parse_positive_int(request.get("menu_id"), allow_empty=True)
+            request["scene_key"] = native_relation_scene_key(self.env, action_id, menu_id or 0)
         principal = getattr(self, "_execution_principal", None)
         if principal:
             from ..security.credential_service import assert_principal_scope

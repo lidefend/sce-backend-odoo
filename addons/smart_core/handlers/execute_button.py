@@ -168,7 +168,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         collection_surface = source_view_type == "tree"
         if collection_surface and (
             not action_id
-            or not menu_id
+            or (not menu_id and (source_channel != "native_tree_row_action" or not scene_key))
             or meta.get("relation_origin")
             or meta.get("work_item_origin")
         ):
@@ -398,7 +398,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             source_view_type = (
                 "tree"
                 if collection_execution
-                or source_channel == "native_tree_toolbar_action"
+                or source_channel in {"native_tree_toolbar_action", "native_tree_row_action"}
                 else "form"
             )
             if button.get("execution_scope") not in (None, "record", "recordset", "context"):

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, type Ref } from 'vue';
 import { contractGapError } from '../contract/contractGap';
+import { evaluateNativeModifierValue, resolveDeclaredModifierFieldValue } from '../modifierEngine';
 import {
   resolveContractV2ActionRules,
   resolveContractV2SurfacePolicies,
@@ -61,7 +62,10 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
     const isOpen = intent === 'ui.contract';
     const sourceChannel = String(action.sourceChannel || '').trim();
     const declaredSelection = action.selection;
-    const nativeButton = !isOpen && (intent === 'execute_button' || sourceChannel === 'native_tree_toolbar_action');
+    const rowButton = sourceChannel === 'native_tree_row_action' && action.executionScope === 'record'
+      && button.type === 'object';
+    if (sourceChannel === 'native_tree_row_action' && !rowButton) continue;
+    const nativeButton = rowButton || !isOpen && (intent === 'execute_button' || sourceChannel === 'native_tree_toolbar_action');
     if (sourceChannel === 'native_tree_toolbar_action' && !declaredSelection) {
       throw contractGapError(
         {
@@ -85,7 +89,7 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
       action_safety: action.actionSafety,
       required_params: action.required_params,
       requires_reason: action.requires_reason,
-      level: 'toolbar',
+      level: rowButton ? 'row' : 'toolbar',
       target,
       payload: isOpen
         ? target
@@ -134,9 +138,39 @@ export function useActionViewActionPresentationRuntime(options: UseActionViewAct
       (action) => action.sourceChannel === 'native_tree_toolbar_action',
     )
   ));
+  const rowRules = computed(() => new Map(resolveContractV2ActionRules(options.actionContract.value)
+    .filter(rule => rule.sourceChannel === 'native_tree_row_action')
+    .map(rule => [rule.actionId, rule])));
+  const collectionRowActions = computed(() => contractActionButtons.value
+    .filter(action => action.level === 'row' && action.authorityEnabled && action.contractActionId
+      && action.backendIdentity && action.sourceWidgetId && action.methodName));
+  function resolveCollectionRowActions(row: Dict) {
+    const meta = options.actionContract.value?.snapshot.dataContract.dataMeta;
+    return collectionRowActions.value.filter(action => {
+      const rule = rowRules.value.get(action.contractActionId || '');
+      const visibility: unknown = rule?.visible;
+      if (!rule || visibility === false) return false;
+      const visible = rule.visible ?? {};
+      const attrs = visible.attrs && typeof visible.attrs === 'object' ? visible.attrs as Dict : {};
+      if (Array.isArray(visible.domain) && visible.domain.length) return false;
+      if (Array.isArray(visible.states) && visible.states.length && !visible.states.includes(row.state)) return false;
+      try {
+        return !evaluateNativeModifierValue(
+          rule.invisible ?? rule.modifiers?.invisible ?? attrs.invisible,
+          field => {
+            if (field === '$native.fieldTypes') return meta?.nativeModifierFieldTypes;
+            if (field === '$native.context') return meta?.sourceContext?.context;
+            return resolveDeclaredModifierFieldValue(row, null, field);
+          },
+        );
+      } catch {
+        return false;
+      }
+    });
+  }
   const genericContractActionButtons = computed<ContractActionButton[]>(() => (
     contractActionButtons.value.filter(
-      (action) => action.sourceChannel !== 'native_tree_toolbar_action',
+      (action) => action.level !== 'row' && action.sourceChannel !== 'native_tree_toolbar_action',
     )
   ));
 
@@ -167,6 +201,8 @@ export function useActionViewActionPresentationRuntime(options: UseActionViewAct
     contractActionButtons,
     contractActionCount,
     collectionToolbarActions,
+    collectionRowActions,
+    resolveCollectionRowActions,
     contractPrimaryTierActions,
     contractOverflowActionGroups,
   };

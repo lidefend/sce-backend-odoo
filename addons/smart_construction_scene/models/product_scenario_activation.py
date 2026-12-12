@@ -1,11 +1,17 @@
 # -*- coding: utf-8 -*-
 """Native company-scoped enablement for published product scenarios."""
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 
+from odoo.addons.smart_construction_core.services.product_menu_source import (
+    center_identity_contract,
+    stable_center_key,
+)
 from odoo.addons.smart_construction_scene.services.business_scene_enablement import business_key
 from odoo.addons.smart_construction_scene.services.tenant_scene_activation import (
+    published_business_scene_keys,
     read_tenant_enablement,
+    read_tenant_enablements,
     resolve_product_released,
     write_tenant_enablement,
 )
@@ -14,6 +20,21 @@ from odoo.addons.smart_construction_scene.services.tenant_scene_activation impor
 class ScProductScenario(models.Model):
     _inherit = "sc.product.scenario"
 
+    # These commands protect the company decision in the method itself.
+    # The product catalog record only supplies the read-authorized identity.
+    _sc_read_scoped_button_methods = (
+        "action_enable_for_company",
+        "action_disable_for_company",
+    )
+
+    sc_enablement_center = fields.Selection(
+        selection=lambda self: [
+            (center["stable_key"], center["name"]) for center in center_identity_contract()["centers"]
+        ],
+        string="业务中心",
+        compute="_compute_enablement_center",
+        store=True,
+    )
     sc_product_released = fields.Boolean(
         string="产品已发布",
         compute="_compute_company_enablement_facts",
@@ -31,24 +52,24 @@ class ScProductScenario(models.Model):
         compute="_compute_company_enablement_facts",
     )
 
-    def _compute_company_enablement_facts(self):
-        company = self.env.company
+    @api.depends("owner_center")
+    def _compute_enablement_center(self):
         for scenario in self:
-            released = bool(
-                scenario.active
-                and resolve_product_released(
-                    business_key(scenario.code),
-                    env=self.env,
-                )
-            )
-            enabled = bool(
-                released
-                and read_tenant_enablement(
-                    self.env,
-                    company.id,
-                    business_key(scenario.code),
-                )
-            )
+            scenario.sc_enablement_center = stable_center_key(scenario.owner_center) or False
+
+    @api.depends("active", "code")
+    @api.depends_context("company")
+    def _compute_company_enablement_facts(self):
+        published = published_business_scene_keys(self.env)
+        released_keys = {
+            business_key(scenario.code) for scenario in self
+            if scenario.active and business_key(scenario.code) in published
+        }
+        enabled_by_key = read_tenant_enablements(self.env, self.env.company.id, released_keys)
+        for scenario in self:
+            key = business_key(scenario.code)
+            released = scenario.active and key in released_keys
+            enabled = released and enabled_by_key.get(key, False)
             scenario.sc_product_released = released
             scenario.sc_product_release_label = _("已发布") if released else _("未发布")
             scenario.sc_company_enabled = enabled
@@ -63,6 +84,8 @@ class ScProductScenario(models.Model):
     def _set_company_enablement(self, enabled):
         self.ensure_one()
         self._ensure_company_enablement_administrator()
+        self.check_access_rights("read")
+        self.check_access_rule("read")
         company = self.env.company
         if company not in self.env.user.company_ids:
             raise AccessError(_("当前企业不在用户允许的公司范围内。"))

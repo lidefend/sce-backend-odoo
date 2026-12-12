@@ -12,6 +12,7 @@ SCENE_ROUTE_PREFIX = "/s/"
 ADMIN_SURFACE_ROUTES = {
     "business_config": "/admin/business-config",
     "menu_config": "/admin/menu-config",
+    "system_parameters": "/admin/system-parameters",
 }
 
 

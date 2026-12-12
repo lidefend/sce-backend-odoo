@@ -52,7 +52,7 @@ function findActionNodeByMenuXmlid(nodes: NavNode[], menuXmlid: string): NavNode
   return walk(nodes);
 }
 
-function findActionNodeBySceneKey(nodes: NavNode[], sceneKey: string): NavNode | null {
+export function findActionNodeBySceneKey(nodes: NavNode[], sceneKey: string): NavNode | null {
   const wanted = String(sceneKey || '').trim();
   if (!wanted) return null;
   const walk = (items: NavNode[]): NavNode | null => {

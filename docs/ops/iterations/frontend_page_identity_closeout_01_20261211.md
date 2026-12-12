@@ -1086,3 +1086,18 @@ Web 标准预览的 Scene 断言核对实际请求的 `scene_key`、`source_type
 - **审批规则另有已确认的 P0 投影缺口。** 原生模型为 `approval_required` 和 `mode` 声明了联动，实际新建表单的动作契约均未发布。P0 应回当前视图补齐有效联动声明，并复验声明范围内的联动调用授权。测试报告中的选择操作应继续保留草稿并按保存声明执行。回执 `.runtime/practice-frontend-probe/approval-contract-r2.json`，浏览器未保存规则。
 - **场景启停契约拒绝已确认。** 实际契约发布两个 `native_tree_row_action`，均为 `allowed=false`、`enabled=false`，对应按钮状态为不可见、禁用及 `ACTION_PERMISSION_DENIED`。原生启停写入企业启用事实，业务配置管理员对产品场景目录的模型 ACL 仅允许读取。生产端需核对动作专属权限如何映射到契约与执行，并验证该企业的有效权限。列表已返回动作可见条件所需两项状态字段，前端依据有效回执关闭入口。回执 `.runtime/practice-frontend-probe/scene-contract.json`。
 - **两条首屏路径已量化。** 场景列表两次首次可见记录分别为 7100 毫秒和 3905 毫秒。后一次从点击到 Scene 契约回执为 305 毫秒，列表请求在 619 毫秒发出、3694 毫秒返回，服务端报告约 3179 毫秒。项目立项一次首次可见字段为 2379 毫秒，Scene 契约在 1449 毫秒返回，表单渲染资源传输约 568 毫秒，默认值在 2209 毫秒返回。记录前端资源及接口时间，后续需要多轮冷暖样本确认波动来源。回执 `.runtime/practice-frontend-probe/scene-timed.json` 和 `.runtime/practice-frontend-probe/pm-timed-r2.json`。
+
+### 前后端联合整改与复验
+
+工作树 `sce-backend-odoo-web-frontend-closeout-20261211` 已同步主线 `787b1aa38`。下表记录实现状态和实际使用验收状态。
+
+| 报告编号 | 已实施 | 验收状态 |
+| --- | --- | --- |
+| `PRACTICE-APPROVAL-ONCHANGE-403` | P0 从生效表单的原生字段联动生成动作规则，经原生表单载体交付。后端重验使用同一 Action/Menu 的 Scene 身份，Web 仅为可写且有联动规则的字段登记变更。 | 表单 Chromium 13 项通过。隔离安装库确认 Action 800 的生效表单与联动重验均为视图 1903，联动执行成功并返回 `mode=none`。普通审批规则仍由原表单保存。付款申请审批模式按现有产品契约从系统参数受控发布，在练习租户的回读待同版本验收。 |
+| `PRACTICE-SCENE-ENABLE-CONTROL-MISSING` | 共用原生动作权限判定，以可读的目录记录标识企业级启停命令。命令内校验企业、配置管理员与发布状态。页面默认以产品中心身份分组展开；Web 的行级入口消费契约权限和行状态，执行时按目标行重读当前树契约。 | 隔离安装库通过默认分组声明、同一行的启用与停用回读。桌面与移动宽度下的平面及分组行操作均通过 Chromium 验证。练习租户的启用、回读与停用待同版本验收。 |
+| `PRACTICE-SYSTEM-PARAMETER-WRONG-ENTRY` | 同一个系统参数菜单发布受控参数目录路径，回用目录中的审批模式及变更流程。 | 隔离安装库确认原菜单投影指向受控目录且目录可读取审批模式。路由授权和系统参数 20 项通过。原菜单搜索命中及审批模式回读待同版本验收。 |
+| `PRACTICE-ENTRY-FIRST-LOAD-LATENCY` | 同一页的场景发布目录只构建一次，原生参数和历史启用事实按企业批量读取。项目立项等页面可按已发布的视图信息并行预取渲染器。 | Web 严格类型检查、生产构建和原生场景批量读定向检查通过。场景和项目立项的冷暖首屏耗时待同版本重测。 |
+
+本次改动仅在独立工作树验证。练习租户继续沿用此前采集的基线。原始回执位于 `.runtime/practice-full-*.log`。
+
+隔离发布载体升级及调用证据见 `.runtime/practice-full-installed-r3.log`，分组浏览器证据见 `.runtime/practice-full-row-browser-r2.log`。较早的场景模板全量对账在 `partner_id` 关系打开的既有断言处停止，该回执保留于 `.runtime/practice-full-scene-orm.log`。

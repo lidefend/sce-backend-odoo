@@ -756,6 +756,32 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
                 collection_execution=True,
             )
 
+    def test_exact_action_only_scene_authorizes_a_single_tree_row(self):
+        module = _load_handler()
+        channel = "native_tree_row_action"
+        scene_key = "entry.test.action_confirm"
+        handler = module.ExecuteButtonHandler(
+            env=_Env({}),
+            payload={"params": {}, "meta": {"action_id": 41, "scene_key": scene_key}},
+            context={},
+        )
+        contract = _authorized_contract(source_channel=channel, execution_scope="record")
+        calls = []
+        def project(**params):
+            calls.append(params)
+            return contract
+        handler._load_current_action_contract = project
+        rule = handler._authorize_contract_action(
+            _authority_button(source_channel=channel), model="x.model",
+            record_id=3, method_name="action_confirm", button_type="object",
+            source_view_type="tree",
+        )
+        self.assertEqual(rule["sourceChannel"], channel)
+        self.assertEqual(calls, [{
+            "model": "x.model", "record_id": 3, "action_id": 41, "menu_id": 0,
+            "view_type": "tree", "scene_key": scene_key,
+        }])
+
     def test_contract_action_authority_rejects_missing_identity(self):
         module = _load_handler()
         handler = _authority_handler(module, _authorized_contract())
@@ -1174,6 +1200,11 @@ class WorkItemActionOriginTest(unittest.TestCase):
         path = Path(__file__).resolve().parents[1] / 'security/intent_permission.py'
         nodes = [n for n in ast.parse(path.read_text()).body if isinstance(n, ast.FunctionDef) and n.name in {'check_intent_permission', 'check_intent_target_permission'}]
         model = Mock()
+        model._sc_read_scoped_button_methods = ("action_enable_for_company",)
+        acl_path = path.parents[1] / "core/native_action_permission.py"
+        acl_spec = importlib.util.spec_from_file_location("native_button_acl_test", acl_path)
+        acl = importlib.util.module_from_spec(acl_spec)
+        acl_spec.loader.exec_module(acl)
         env = types.SimpleNamespace(context={})
         user = types.SimpleNamespace(id=37)
         hook = Mock(return_value={'allowed': True, 'record_access_mode': 'read'})
@@ -1185,6 +1216,7 @@ class WorkItemActionOriginTest(unittest.TestCase):
             'call_extension_hook_first': hook, '_resolve_model': lambda *a: model,
             '_is_ui_only_config_intent': lambda *a: False, '_model_acl_policy': lambda *a, **kw: {},
             '_record_ids': lambda *a: [], '_capability_key': lambda *a: '', '_find_capability': lambda *a: None,
+            'is_read_scoped_button': acl.is_read_scoped_button,
             'authorize_intent': Mock()}
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), 'exec'), namespace)
         payload = {'intent': 'execute_button', 'params': {'model': 'x.record', 'res_id': 7,
@@ -1197,6 +1229,14 @@ class WorkItemActionOriginTest(unittest.TestCase):
         with self.assertRaises(PermissionError): namespace['check_intent_permission'](ctx)
         model.check_access_rights.assert_not_called()
         payload.pop('meta')
+        self.assertTrue(namespace['check_intent_permission'](ctx))
+        model.check_access_rights.assert_called_once_with('write')
+        model.reset_mock()
+        payload['params']['button']['name'] = 'action_enable_for_company'
+        self.assertTrue(namespace['check_intent_permission'](ctx))
+        model.check_access_rights.assert_called_once_with('read')
+        model.reset_mock()
+        payload['params']['button']['type'] = 'server'
         self.assertTrue(namespace['check_intent_permission'](ctx))
         model.check_access_rights.assert_called_once_with('write')
 
