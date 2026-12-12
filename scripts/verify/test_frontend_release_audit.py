@@ -350,6 +350,10 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
     def test_hosted_qualification_replays_original_attempt_and_control(self):
         candidate = self.performance_attempt("login_to_interactive")
         candidate["decision"] = {"status": "FAIL", "reason": "DEFINITIVE_BUDGET_REGRESSION"}
+        candidate["scenarios"]["login_to_interactive"] = {
+            "samples_ms": [6000] * 5, "sample_count": 5, "median_ms": 6000,
+            "p95_ms": 6000, "max_ms": 6000, "slowest_ms": 6000,
+        }
         candidate.update(result="FAIL", execution={
             "measurement_completed": True,
             "probe_exit_code": 1,
@@ -366,13 +370,16 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
             for path, report in ((attempt, candidate), (control_path, control)):
                 path.parent.mkdir(parents=True)
                 path.write_text(json.dumps(report), encoding="utf-8")
-            subprocess.run([
-                "node", "scripts/verify/frontend_performance_decision.mjs", "aggregate",
-                "--budget", "config/frontend/release_performance_budgets_v1.json",
-                "--output", str(output), "--control", str(control_path),
-                "--control-sha", control_sha, str(attempt),
-            ], cwd=ROOT, check=True)
-            report = read_json(output)
+            def produce(*attempts):
+                subprocess.run([
+                    "node", "scripts/verify/frontend_performance_decision.mjs", "aggregate",
+                    "--budget", "config/frontend/release_performance_budgets_v1.json",
+                    "--output", str(output), "--control", str(control_path),
+                    "--control-sha", control_sha, *(str(path) for path in attempts),
+                ], cwd=ROOT, check=True)
+                return read_json(output)
+
+            report = produce(attempt)
             args = {"evidence_dir": root, "control_sha": control_sha, "session_id": "cross-layer"}
             result = validate_performance(report, SHA, **args)
             self.assertFalse(result["absolute_budget_pass"])
@@ -386,6 +393,12 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
             with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_CONTROL_REPLAY_MISMATCH"):
                 validate_performance({**report, "same_environment_regression": {"status": "PASS"}}, SHA, **args)
 
+            incomplete = {key: value for key, value in candidate.items() if key != "decision"}
+            attempt.write_text(json.dumps(incomplete), encoding="utf-8")
+            with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_CONTROL_NON_BUDGET_FAILURE"):
+                validate_performance(produce(attempt), SHA, **args)
+            attempt.write_text(json.dumps(candidate), encoding="utf-8")
+
             control["scenarios"]["login_to_interactive"]["samples_ms"] = [1000] * 5
             control_path.write_text(json.dumps(control), encoding="utf-8")
             with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_CONTROL_REPLAY_MISMATCH"):
@@ -393,6 +406,28 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
             attempt.unlink()
             with self.assertRaisesRegex(EvidenceError, "EVIDENCE_INVALID"):
                 validate_performance(report, SHA, **args)
+
+            first = self.performance_attempt("login_to_interactive")
+            second = {**candidate, "measurement": {**candidate["measurement"], "attempt": 2}}
+            second_attempt = root / "attempts/cross-layer/attempt-2/performance.json"
+            second_attempt.parent.mkdir()
+            for path, payload in (
+                (attempt, first), (second_attempt, second), (control_path, {**first, "git_sha": control_sha}),
+            ):
+                path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_FINAL_ATTEMPT_NOT_PASS"):
+                validate_performance(produce(attempt, second_attempt), SHA, **args)
+
+            second = self.performance_attempt("company_switch")
+            second["measurement"]["attempt"] = 2
+            second_attempt.write_text(json.dumps(second), encoding="utf-8")
+            control = {**first, "git_sha": control_sha, "scenarios": {
+                name: {"samples_ms": metrics["samples_ms"] + second["scenarios"][name]["samples_ms"]}
+                for name, metrics in first["scenarios"].items()
+            }}
+            control_path.write_text(json.dumps(control), encoding="utf-8")
+            combined = validate_performance(produce(attempt, second_attempt), SHA, **args)
+            self.assertEqual(combined["decision"]["attempt_count"], 2)
 
     def test_responsive_and_error_recovery_fail_closed(self):
         responsive = {

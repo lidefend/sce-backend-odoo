@@ -301,7 +301,13 @@ def replay_same_environment_performance(
     second_attempt = session_root / "attempt-2/performance.json"
     if second_attempt.exists():
         attempt_paths.append(second_attempt)
-    for number, attempt_path in enumerate(attempt_paths, start=1):
+        # A definitive retry can leave only the first attempt's timings in the aggregate.
+        if report["decision"].get("combined_sample_sets") != len(attempt_paths):
+            raise EvidenceError("PERFORMANCE_CONTROL_RETRY_NOT_COMBINED")
+    attempts = report["decision"]["attempts"]
+    if len(attempts) != len(attempt_paths):
+        raise EvidenceError("PERFORMANCE_CONTROL_ATTEMPT_COUNT_MISMATCH")
+    for number, (attempt_path, attempt_evidence) in enumerate(zip(attempt_paths, attempts), start=1):
         attempt = read_json(attempt_path)
         require_sha(attempt, expected_sha, f"performance_attempt_{number}")
         measurement = attempt.get("measurement")
@@ -313,6 +319,23 @@ def replay_same_environment_performance(
             or measurement.get("protocol") != "frontend-performance-protocol/v1"
         ):
             raise EvidenceError(f"PERFORMANCE_ATTEMPT_MEASUREMENT_MISMATCH:{number}")
+        if len(attempt_paths) == 1 and report.get("absolute_result") == "FAIL":
+            raw_decision = attempt.get("decision") or {}
+            scenario_decisions = attempt_evidence["decision"].get("scenario_decisions") or {}
+            if (
+                attempt.get("result") != "FAIL"
+                or not isinstance(raw_decision, dict)
+                or raw_decision.get("status") != "FAIL"
+                or raw_decision.get("reason") != "DEFINITIVE_BUDGET_REGRESSION"
+                or not isinstance(scenario_decisions, dict)
+                or not any(
+                    isinstance(scenario, dict)
+                    and scenario.get("status") == "FAIL"
+                    and scenario.get("reason") in {"TAIL_OR_MAX_BUDGET_EXCEEDED", "MEDIAN_BUDGET_EXCEEDED"}
+                    for scenario in scenario_decisions.values()
+                )
+            ):
+                raise EvidenceError(f"PERFORMANCE_CONTROL_NON_BUDGET_FAILURE:{number}")
 
     with tempfile.TemporaryDirectory(prefix="frontend-performance-audit-") as directory:
         output = Path(directory) / "performance.json"
@@ -400,6 +423,7 @@ def validate_performance(
             )
             and not (
                 uses_control
+                and len(attempts) == 1
                 and attempt_status == "FAIL"
                 and attempt_reason in {"PERFORMANCE_REPORT_FAILED", "DEFINITIVE_BUDGET_REGRESSION"}
             )

@@ -37,3 +37,10 @@ recheck at dispatch. The focused guard passed 15 tests.
 The incremental planner rejected the guard because only its test file was
 mapped (PIT-088). The guard, its tests, and each of the three checked components
 now select the same offline verification target.
+
+Independent review reproduced a false pass when the aggregate kept the first
+batch after a definitive second-attempt failure. It also reproduced a pass
+for a failed raw probe with intact timings and a missing measurement decision.
+The audit now requires both batches to contribute to a qualified retry and
+requires explicit, reproducible absolute-budget evidence for a single failed
+probe. The archived scheduled run still passes the seven-scenario replay.
