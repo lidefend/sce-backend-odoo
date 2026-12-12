@@ -523,6 +523,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         })
         actor = approval_policy.with_user(admin).with_context(allowed_company_ids=company.ids)
         self.assertFalse(actor.env.su)
+        with self.assertRaisesRegex(UserError, "有效步骤"), self.env.cr.savepoint():
+            actor.create({"name": "Payment approval without a review step", "target_model": "payment.request"})
         created = ApiDataHandler(actor.env).run(payload={"params": {
             "op": "create", "model": actor._name,
             "vals": {"name": "Payment approval policy", "target_model": "payment.request",

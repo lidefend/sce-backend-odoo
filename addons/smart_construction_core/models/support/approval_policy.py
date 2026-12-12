@@ -971,6 +971,8 @@ class ScApprovalPolicy(models.Model):
                 group = self._group_for_approval_scope(scope_key)
                 vals["manager_group_id"] = group.id if group else False
         records = super().create(vals_list)
+        if not self.env.su:
+            records._check_payment_review_chain()
         if not self.env.context.get("skip_tier_sync"):
             records.sync_tier_definitions()
         return records
@@ -985,6 +987,16 @@ class ScApprovalPolicy(models.Model):
             return
         for policy in self:
             policy._check_rule_company(policy.company_id.id)
+
+    def _check_payment_review_chain(self):
+        for policy in self:
+            if policy.target_model == "payment.request" and policy.active and policy.approval_required:
+                policy._require_payment_review_chain(policy.step_ids)
+
+    @api.model
+    def _require_payment_review_chain(self, steps):
+        if not any(step.active and step.approve_group_id for step in steps):
+            raise UserError(_("启用付款申请审批前，请配置至少一个有审核岗位的有效步骤。"))
 
     def write(self, vals):
         if not self.env.su:
@@ -1007,11 +1019,15 @@ class ScApprovalPolicy(models.Model):
             if records_with_active_mode:
                 active_mode_vals = records_with_active_mode._normalize_approval_toggle_vals(vals, current_mode="single")
                 res = super(ScApprovalPolicy, records_with_active_mode).write(active_mode_vals) and res
+            if not self.env.su:
+                self._check_payment_review_chain()
             if not self.env.context.get("skip_tier_sync"):
                 self.sync_tier_definitions()
             return res
         vals = self._normalize_approval_toggle_vals(vals, current_mode=self[:1].mode if len(self) == 1 else None)
         res = super().write(vals)
+        if not self.env.su:
+            self._check_payment_review_chain()
         if not self.env.context.get("skip_tier_sync"):
             self.sync_tier_definitions()
         return res

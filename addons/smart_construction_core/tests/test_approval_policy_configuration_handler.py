@@ -172,6 +172,10 @@ class _PolicyModel:
         self.created.append(dict(vals))
         return record
 
+    def _require_payment_review_chain(self, steps):
+        if not any(step.active and step.approval_scope_key for step in steps):
+            raise ValueError("Payment review step required")
+
     def _amount_condition_authority(self, model):
         path = Path(__file__).resolve().parents[1] / "models/support/approval_policy.py"
         method = next(node for node in ast.walk(ast.parse(path.read_text()))
@@ -292,7 +296,9 @@ class ApprovalPolicyConfigurationHandlerTests(unittest.TestCase):
         self.assertEqual(authority["policy_source"], "sc.approval.policy")
 
     def test_set_updates_existing_policy_and_syncs_runtime(self):
-        policy = _PolicyRecord(target_model="payment.request", approval_required=False, mode="none")
+        policy = _PolicyRecord(
+            target_model="payment.request", approval_required=False, mode="none", step_ids=[_StepRecord()],
+        )
         model = _PolicyModel([policy])
         env = _Env({"sc.approval.policy": model})
         handler = self.module.ApprovalPolicyConfigSetHandler(
@@ -313,6 +319,16 @@ class ApprovalPolicyConfigurationHandlerTests(unittest.TestCase):
         self.assertEqual(policy.manager_scope_key, "executive")
         self.assertTrue(policy.synced)
         self.assertTrue(result["data"]["runtime_approval_required"])
+
+    def test_enabling_payment_approval_without_steps_leaves_policy_unchanged(self):
+        policy = _PolicyRecord(target_model="payment.request", approval_required=False, mode="none")
+        env = _Env({"sc.approval.policy": _PolicyModel([policy])})
+        handler = self.module.ApprovalPolicyConfigSetHandler(
+            env=env, params={"model": "payment.request", "approval_required": True},
+        )
+        with self.assertRaisesRegex(ValueError, "review step required"):
+            handler.handle()
+        self.assertEqual(policy.write_calls, [])
 
     def test_steps_set_reorders_updates_creates_and_inactivates_steps(self):
         first = _StepRecord(id=11, name="财务审核", approval_scope_key="finance_manager", sequence=10)

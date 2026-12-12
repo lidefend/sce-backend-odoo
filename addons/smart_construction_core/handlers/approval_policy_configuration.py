@@ -305,6 +305,8 @@ class ApprovalPolicyConfigSetHandler(ApprovalPolicyConfigGetHandler):
             mode = "single"
         if mode not in {"none", "single", "linear"}:
             raise ValidationError("审批方式无效。")
+        if model == "payment.request" and approval_required:
+            Policy._require_payment_review_chain(policy.step_ids if policy else ())
         vals = {
             "approval_required": approval_required,
             "mode": mode,
