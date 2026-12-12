@@ -6,6 +6,7 @@ import {
   BOQ_IMPORT_PREVIEW_STATE_READY,
   BOQ_IMPORT_PREVIEW_VIEW_READONLY,
   formatBoqPreviewAmount,
+  formatBoqPreviewImportedAt,
   projectBoqImportPreview,
   type BoqImportPreviewIntentData,
 } from '../src/app/presentation/boqImportPreview';
@@ -217,11 +218,18 @@ assert.equal(noError.errorCode, 'BOQ_PREVIEW_UNAVAILABLE');
 assert.ok(noError.errorMessage.length > 0);
 
 // ── 金额格式化 ──────────────────────────────────────────────
-assert.equal(formatBoqPreviewAmount(0), '0');
-assert.equal(formatBoqPreviewAmount(1234.5), '1,234.5');
+assert.equal(formatBoqPreviewAmount(0, 'en-US'), '0');
+assert.equal(formatBoqPreviewAmount(1234.5, 'en-US'), '1,234.5');
+assert.equal(formatBoqPreviewAmount(1234.5, 'de-DE'), '1.234,5',
+  'BOQ preview amount must follow the caller locale');
 assert.equal(formatBoqPreviewAmount(null), FIELD_VALUE_EMPTY_TEXT);
 assert.equal(formatBoqPreviewAmount(undefined), FIELD_VALUE_EMPTY_TEXT);
 assert.equal(formatBoqPreviewAmount(Number.NaN), FIELD_VALUE_EMPTY_TEXT);
+assert.match(formatBoqPreviewImportedAt('2026-12-12T15:04:05Z', 'de-DE') || '', /\d{2}\.\d{2}\.\d{4}/,
+  'BOQ imported timestamp must follow the German locale');
+assert.match(formatBoqPreviewImportedAt('2026-12-12T15:04:05Z', 'en-US') || '', /\d{1,2}\/\d{1,2}\/\d{4}/,
+  'BOQ imported timestamp must follow the US locale');
+assert.equal(formatBoqPreviewImportedAt('not-a-date', 'en-US'), 'not-a-date');
 
 // ── 非数字计数的字符串容错 ──────────────────────────────────
 const stringyCounts = projectBoqImportPreview({

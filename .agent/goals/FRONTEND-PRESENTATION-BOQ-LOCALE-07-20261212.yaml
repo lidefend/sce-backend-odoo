@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-BOQ-LOCALE-07-20261212",
+    "title": "Honor runtime locale in BOQ import preview presentation",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "BOQ import preview values",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Format BOQ preview amounts and imported timestamps with the runtime locale instead of forcing zh-CN.",
+    "why_here": "Locale is frontend presentation policy, while the amount, maximum precision and timestamp remain API facts.",
+    "why_not_elsewhere": [
+      "No Contract V2 or backend change is required.",
+      "No amount precision, timestamp source, visibility or permission changes.",
+      "No ORM or runtime environment is involved."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/app/presentation/boqImportPreview.ts",
+        "frontend/apps/web/scripts/boq_import_preview_model_test.ts"
+      ],
+      "product_behavior": "BOQ preview values follow the current document/navigator locale while preserving the same numeric source and maximum fraction digits."
+    },
+    "exclusions": [
+      "Contract V2 or backend changes",
+      "Amount, date, state or permission semantics",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-BOQ-LOCALE-07-20261212/run.json"
+  }
+}
