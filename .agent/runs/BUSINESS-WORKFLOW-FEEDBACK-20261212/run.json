@@ -1,0 +1,141 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "37c7f2d0172078b33789a273a806eae68951ac08",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/runs/BUSINESS-WORKFLOW-FEEDBACK-20261212/run.json",
+    ".agent/goals/BUSINESS-WORKFLOW-FEEDBACK-20261212.yaml",
+    "docs/ops/iterations/business_workflow_feedback_20261212.md",
+    "addons/smart_construction_core/services/payment_request_work_item_service.py",
+    "addons/smart_construction_core/views/core/payment_request_views.xml",
+    "addons/smart_construction_core/views/support/account_extend_views.xml",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "frontend/apps/web/src/app/presentation/businessValuePresentation.ts",
+    "frontend/apps/web/src/app/routeQuery.ts",
+    "frontend/apps/web/src/api/myWork.ts",
+    "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
+    "frontend/apps/web/src/pages/contractForm/contractRenderProfile.ts",
+    "addons/smart_construction_core/models/core/payment_request.py",
+    "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
+    "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "frontend/apps/web/scripts/native_action_execution_test.mjs",
+    "frontend/apps/web/scripts/record_entry_contract_test.ts",
+    "frontend/apps/web/scripts/record_form_hydration_test.ts",
+    "frontend/apps/web/src/components/role-home/WorkspaceHome.vue",
+    "addons/smart_construction_core/models/core/payment_request_line.py",
+    "addons/smart_core/core/api_data_execution_policy.py",
+    "addons/smart_core/tests/test_api_data_execution_policy.py",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/tests/test_relation_entry_contract.py",
+    "addons/smart_core/core/unified_page_contract_v2_delivery_requirements.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_delivery_requirements.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Affected static checks and the sole installed-fact-to-generated-contract ORM selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact feedback-fix candidate against its current upstream base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "native_action": {
+      "target": "verify.frontend.native_action_execution.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
+        "frontend/apps/web/src/api/myWork.ts",
+        "frontend/apps/web/scripts/native_action_execution_test.mjs"
+      ]
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "kind": "offline",
+      "inputs": [
+        "frontend/"
+      ]
+    },
+    "route_query": {
+      "target": "verify.frontend.route_query.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/app/routeQuery.ts",
+        "frontend/apps/web/scripts/record_entry_contract_test.ts"
+      ]
+    },
+    "record_form": {
+      "target": "verify.frontend.record_form_hydration.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/scripts/record_form_hydration_test.ts"
+      ]
+    },
+    "relation_entry": {
+      "target": "verify.frontend.relation_entry.contract_guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_relation_entry_contract.py"
+      ]
+    },
+    "delivery_requirements": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_delivery_requirements.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_delivery_requirements.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Local candidate verification is complete. Protected PR integration remains pending.",
+  "id": "BUSINESS-WORKFLOW-FEEDBACK-20261212",
+  "branch": "fix/business-workflow-feedback-20261212",
+  "status": "verification_pending",
+  "goal": ".agent/goals/BUSINESS-WORKFLOW-FEEDBACK-20261212.yaml",
+  "record": "docs/ops/iterations/business_workflow_feedback_20261212.md"
+}

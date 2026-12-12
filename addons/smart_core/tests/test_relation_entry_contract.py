@@ -95,6 +95,37 @@ class TestRelationEntryContract(unittest.TestCase):
         self.assertTrue(helper(types.SimpleNamespace(context="")))
 
 
+    def test_optional_company_relation_does_not_block_parent_form(self):
+        properties = {
+            "deferred_id": True,
+            "explicitly_required_id": True,
+            "business_relation_id": False,
+        }
+        self.assembler.env["x.record"] = types.SimpleNamespace(_fields={
+            name: types.SimpleNamespace(type="many2one", company_dependent=company_dependent)
+            for name, company_dependent in properties.items()
+        })
+        nodes = [{
+            "type": "field", "name": name,
+            "modifiers": {"required": name == "explicitly_required_id"},
+            "fieldInfo": {"required": True},
+        } for name in properties]
+        data = {
+            "fields": {name: {"required": True} for name in properties},
+            "views": {"form": {"layout": nodes}},
+            "field_groups": [{"name": "core", "fields": ["deferred_id"]}],
+        }
+
+        self.assembler._sync_visible_form_required_markers(data, model_name="x.record")
+
+        self.assertFalse(data["fields"]["deferred_id"]["required"])
+        self.assertFalse(nodes[0]["fieldInfo"]["required"])
+        self.assertEqual({rule["field"] for rule in data["validation_rules"]},
+                         {"explicitly_required_id", "business_relation_id"})
+        data["fields"]["deferred_id"]["relation_entry"] = {"can_read": False, "model": "x.account"}
+        self.assembler._apply_access_policy(data)
+        self.assertEqual(data["access_policy"]["mode"], "degrade")
+
     def test_preference_projection_keeps_relation_denial_and_core_block(self):
         self.assembler.include_relation_search_dialogs = False
         self.assembler._build_relation_entry_map = lambda models: {

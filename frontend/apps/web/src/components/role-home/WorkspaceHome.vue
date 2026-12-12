@@ -28,7 +28,7 @@
                 </div>
               </dl>
             </div>
-            <ScButton type="button" variant="ghost" appearance="dashboard-action" :aria-label="`打开：${task.label}`" @click="navigate(task.route)">打开</ScButton>
+            <ScButton type="button" variant="ghost" appearance="dashboard-action" :aria-label="task.route === '/my-work' ? `去我的工作处理：${task.label}` : `打开：${task.label}`" @click="navigate(task.route)">{{ task.route === '/my-work' ? '去处理' : '打开' }}</ScButton>
           </article>
         </div>
         <ScInlineState v-else state="empty" label="当前没有待处理事项。" />

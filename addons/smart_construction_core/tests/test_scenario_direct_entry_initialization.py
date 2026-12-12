@@ -332,6 +332,11 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_payment_funding_advisory_projection()
         self._assert_form_onchange_authorization()
         self._assert_account_chart_acceptance_identity()
+        business_company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
+            tenant_key="business-workflow-feedback", purpose="test", company_name="Business workflow test",
+        ).company_id
+        self._assert_project_manager_payment_form_authority(business_company)
+        self._assert_supplier_uses_native_payable_default(business_company)
         self._assert_practice_configuration_contracts()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
@@ -350,6 +355,8 @@ class TestScenarioDirectInitialization(TransactionCase):
             'form_onchange_authorization': 'matched',
             'practice_configuration_contracts': 'matched',
             'account_chart_acceptance_identity': 'matched',
+            'project_manager_payment_form_authority': 'matched',
+            'supplier_native_payable_default': 'matched',
             'relation_search_controls': 'matched',
             'relation_delivery_boundaries': 'matched',
             'mobile_row_entry_delivery': 'matched',
@@ -832,6 +839,145 @@ class TestScenarioDirectInitialization(TransactionCase):
         target = scene['nativeTarget']
         self.assertEqual(scene['identity']['key'], scene_key)
         self.assertEqual((target['model'], target['menuId'], target['actionId']), (action.res_model, menu.id, action.id))
+
+        supplier_view = self.env.ref('smart_construction_core.view_sc_supplier_partner_form')
+        field = next(node for node in supplier_view._get_combined_arch().iter('field')
+                     if node.get('name') == 'property_account_payable_id')
+        declared = ast.literal_eval(field.get('options'))['relation_entry']
+        supplier_menu = self.env.ref('smart_construction_core.menu_sc_supplier_partner')
+        role = self.env.ref('smart_construction_core.group_sc_role_business_admin')
+        company = self.env.company
+        user = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Supplier account configuration administrator', 'login': 'supplier-account-config-admin',
+            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id, role.id])],
+        })
+        env = supplier_view.with_user(user).env
+        form = UiContractV2Handler(env, su_env=env['ir.model'].sudo().env).handle({
+            'op': 'model', 'model': supplier_view.model,
+            'action_id': supplier_menu.action.id, 'menu_id': supplier_menu.id,
+            'scene_key': 'entry.smart_construction_core.menu_sc_supplier_partner',
+            'view_type': 'form', 'render_profile': 'create',
+            'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        self.assertTrue(form.ok, form.error)
+        nodes = list(form.data['layoutContract']['containerTree'])
+        while nodes:
+            node = nodes.pop()
+            if node.get('name') == field.get('name') and node.get('type') == 'field':
+                break
+            nodes.extend(node.get('children') or [])
+        else:
+            self.fail('Installed supplier form did not project its payable-account field')
+        info = node['fieldInfo']
+        entry = info.get('relation_entry') or info['relationEntry']
+        self.assertIs(ast.literal_eval(field.get('required')), False)
+        self.assertIs(info['required'], False, info)
+        self.assertEqual(entry['create_mode'], declared['create_mode'], entry.get('reason_code'))
+        self.assertTrue(entry['can_create'], entry.get('reason_code'))
+        self.assertEqual(entry['action_id'], self.env.ref(declared['action_xmlid']).id)
+        self.assertEqual(entry['menu_id'], self.env.ref(declared['menu_xmlid']).id)
+        self.assertEqual(entry['scene_key'], 'entry.' + declared['menu_xmlid'])
+        self.assertEqual({key: entry['default_vals'].get(key) for key in declared['default_vals']},
+                         declared['default_vals'])
+        cascade = UiContractV2Handler(env, su_env=env['ir.model'].sudo().env).handle({
+            'source_type': 'scene_contract', 'scene_key': entry['scene_key'],
+            'view_type': 'form', 'render_profile': 'create',
+            'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        self.assertTrue(cascade.ok, cascade.error)
+        self.assertEqual(cascade.data['pageInfo']['model'], action.res_model)
+        self.assertTrue(cascade.data['statusContract']['globalStatus']['effectiveRecordCapabilities']['create'])
+
+    def _assert_project_manager_payment_form_authority(self, company):
+        menu_key = 'smart_construction_core.menu_sc_user_payment_apply'
+        menu = self.env.ref(menu_key)
+        action = menu.action
+        role = self.env.ref('smart_construction_core.group_sc_role_project_manager')
+        data_group = self.env.ref('smart_core.group_smart_core_non_customer_data_user')
+        user = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Payment application project lead', 'login': 'payment-application-project-lead',
+            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
+            'groups_id': [(6, 0, (self.env.ref('base.group_user') | role | data_group).ids)],
+        })
+        project = self.env['project.project'].with_company(company).create({
+            'name': 'Payment application project', 'company_id': company.id, 'user_id': user.id,
+        })
+        partner = self.env['res.partner'].create({'name': 'Payment application counterparty'})
+        draft = self.env[action.res_model].with_company(company).create({
+            'type': 'pay', 'project_id': project.id, 'partner_id': partner.id, 'amount': 100,
+        })
+        env = draft.with_user(user).with_context(allowed_company_ids=company.ids).env
+        request = {
+            'op': 'model', 'model': action.res_model, 'action_id': action.id,
+            'menu_id': menu.id, 'scene_key': 'entry.' + menu_key, 'view_type': 'form',
+            'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        }
+        for profile, expected_capability, record in (('create', 'create', 0), ('edit', 'write', draft.id)):
+            with self.subTest(profile=profile):
+                form = UiContractV2Handler(env, su_env=env['ir.model'].sudo().env).handle({
+                    **request, 'record_id': record, 'render_profile': profile,
+                })
+                self.assertTrue(form.ok, form.error)
+                status = form.data['statusContract']['globalStatus']
+                self.assertEqual(status['effectiveRenderProfile'], profile, status)
+                self.assertTrue(status['effectiveRecordCapabilities'][expected_capability], status)
+
+    def _assert_supplier_uses_native_payable_default(self, company):
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
+
+        menu_key = 'smart_construction_core.menu_sc_supplier_partner'
+        menu = self.env.ref(menu_key)
+        role = self.env.ref('smart_construction_core.group_sc_role_partner_manager')
+        data_group = self.env.ref('smart_core.group_smart_core_non_customer_data_user')
+        user = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Supplier profile maintainer', 'login': 'supplier-profile-maintainer',
+            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
+            'groups_id': [(6, 0, (self.env.ref('base.group_user') | role | data_group).ids)],
+        })
+        supplier = self.env['res.partner'].with_user(user).with_context(allowed_company_ids=company.ids)
+        env = supplier.env
+        field_name = 'property_account_payable_id'
+        form = UiContractV2Handler(env, su_env=env['ir.model'].sudo().env).handle({
+            'op': 'model', 'model': supplier._name, 'action_id': menu.action.id, 'menu_id': menu.id,
+            'scene_key': 'entry.' + menu_key, 'view_type': 'form', 'render_profile': 'create',
+            'client_type': 'web_pc', 'delivery_profile': 'full',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        })
+        self.assertTrue(form.ok, form.error)
+        nodes = list(form.data['layoutContract']['containerTree'])
+        while nodes:
+            node = nodes.pop()
+            self.assertNotEqual(node.get('name'), field_name, 'supplier maintainer received accounting input')
+            nodes.extend(node.get('children') or [])
+        self.assertTrue(form.data['statusContract']['globalStatus']['effectiveRecordCapabilities']['create'])
+
+        def save_supplier(name):
+            result = ApiDataHandler(env).run(payload={'params': {
+                'op': 'create', 'model': supplier._name, 'vals': {'name': name},
+                'context': {'default_supplier_rank': 1, 'default_is_company': True},
+            }})
+            self.assertIsInstance(result, tuple, result)
+            record = self.env[supplier._name].with_company(company).browse(result[0]['id'])
+            self.assertGreater(record.supplier_rank, 0)
+            return record
+
+        saved_without_account = save_supplier('Supplier with no company payable configured')
+        self.assertFalse(saved_without_account[field_name])
+        payable = self.env['account.account'].with_company(company).create({
+            'name': 'Company default payable', 'code': '299001', 'company_id': company.id,
+            'account_type': 'liability_payable', 'reconcile': True,
+        })
+        self.env['ir.property']._set_default(field_name, supplier._name, payable, company=company)
+        saved_with_default = save_supplier('Supplier using company default payable')
+        self.assertEqual(saved_with_default[field_name], payable)
 
     def _assert_form_onchange_authorization(self):
         from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
@@ -1579,6 +1725,9 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(occurrence_context(root, 'contract_id', source['locator']), '{}')
         native = next(occurrence for locator, occurrence in relation_fields(root) if locator == source['locator'])
         self.assertEqual(native.get('domain'), "[('project_id', '=', project_id)]")
+        declared = ast.literal_eval(native.get('options'))['relation_entry']
+        entry = relation_info.get('relation_entry') or relation_info['relationEntry']
+        self.assertEqual(entry['display_field'], declared['display_field'])
         self.assertEqual(relation_info['relationDraftPolicy']['candidate_query']['dependency_status'],
                          'requires_draft_values')
         denied = ApiDataHandler(self.env).run(payload={'params': {

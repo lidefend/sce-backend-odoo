@@ -113,6 +113,25 @@ class TestApiDataExecutionPolicy(unittest.TestCase):
             {"sc_state": "ready"},
         )
 
+    def test_company_dependent_relation_preserves_native_default_and_explicit_value(self):
+        class _Model:
+            _fields = {
+                "name": object(),
+                "account_id": types.SimpleNamespace(company_dependent=True, type="many2one"),
+            }
+
+            def default_get(self, names):
+                self.requested = tuple(names)
+                return {"name": "Supplier", "account_id": 7}
+
+        model = _Model()
+        self.assertEqual(self.policy.merge_orm_create_defaults(model, {}), {"name": "Supplier"})
+        self.assertEqual(model.requested, ("name",))
+        self.assertEqual(
+            self.policy.merge_orm_create_defaults(model, {"account_id": 9}),
+            {"name": "Supplier", "account_id": 9},
+        )
+
     def test_explicit_values_win_and_unknown_values_are_removed(self):
         class _Model:
             _fields = {"project_id": object(), "amount": object()}

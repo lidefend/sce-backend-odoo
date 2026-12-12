@@ -355,7 +355,7 @@
       "literal": "/",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        91
+        92
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -636,7 +636,7 @@
       "literal": "denied",
       "path": "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
       "lines": [
-        105
+        108
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -650,7 +650,7 @@
       "literal": "failure",
       "path": "frontend/apps/web/src/app/contract/nativeRecordAction.ts",
       "lines": [
-        113
+        116
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1175,8 +1175,8 @@
       "literal": "error",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        84,
-        90
+        85,
+        91
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -1191,8 +1191,8 @@
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
         42,
-        92,
-        94
+        93,
+        95
       ],
       "occurrences": 3,
       "classification": "excluded-render-interaction",

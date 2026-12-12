@@ -158,6 +158,40 @@ class DeliveryRequirementsTest(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual(contract_v2_delivery_requirement_errors(contract), [])
 
+    def test_enabled_relation_create_requires_the_complete_navigation_target(self):
+        contract = _contract()
+        widget = contract["layoutContract"]["containerTree"][0]["widgetList"][0]
+        entry = {
+            "can_create": True, "create_mode": "dialog",
+            "action_id": 5, "menu_id": 6, "scene_key": "entry.product.related",
+        }
+        widget["fieldDescriptor"]["relationEntry"] = entry
+        validate_contract_v2_delivery_requirements(contract)
+        for key, reason in (
+            ("scene_key", "CONTRACT_V2_RELATION_CREATE_SCENE_MISSING"),
+            ("action_id", "CONTRACT_V2_RELATION_CREATE_ACTION_MISSING"),
+            ("menu_id", "CONTRACT_V2_RELATION_CREATE_MENU_MISSING"),
+        ):
+            with self.subTest(key=key):
+                value = entry.pop(key)
+                with self.assertRaises(FormConfigurationError) as raised:
+                    validate_contract_v2_delivery_requirements(contract)
+                self.assertEqual(raised.exception.code, reason)
+                entry[key] = value
+
+    def test_relation_create_validation_respects_execution_mode_and_denial(self):
+        contract = _contract()
+        node = contract["layoutContract"]["containerTree"][0]
+        entry = {"can_create": True, "create_mode": "page", "action_id": 5,
+                 "entry_target": {"scene_key": "entry.product.related"}}
+        node["fieldInfo"] = {"relation_entry": entry}
+        validate_contract_v2_delivery_requirements(contract)
+        for mode, allowed in (("dialog", False), ("quick", True), ("disabled", False)):
+            with self.subTest(mode=mode, allowed=allowed):
+                entry.clear()
+                entry.update(create_mode=mode, can_create=allowed)
+                validate_contract_v2_delivery_requirements(contract)
+
     def test_validator_raises_the_handler_facing_configuration_error(self):
         contract = _contract()
         contract["layoutContract"]["listProfile"].pop("primary_field")

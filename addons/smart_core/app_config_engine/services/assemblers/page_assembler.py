@@ -1127,7 +1127,7 @@ class PageAssembler:
             render_profile=requested_render_profile,
             record_id=requested_record_id,
         )
-        self._sync_visible_form_required_markers(data)
+        self._sync_visible_form_required_markers(data, model_name=model)
 
         # 8.x) 访问策略（后端唯一决策点）：allow/degrade/block
         self._apply_access_policy(data, model_name=model)
@@ -2773,7 +2773,7 @@ class PageAssembler:
                 names.add(field_name)
         return names
 
-    def _sync_visible_form_required_markers(self, data):
+    def _sync_visible_form_required_markers(self, data, *, model_name=""):
         if not isinstance(data, dict):
             return
         views = data.get("views") if isinstance(data.get("views"), dict) else {}
@@ -2790,12 +2790,38 @@ class PageAssembler:
         explicit_required = self._collect_layout_required_field_names(layout)
         validation_required = self._contract_validation_required_field_names(data)
         policy_required = self._contract_policy_required_field_names(data)
+        native_fields = self.env[model_name]._fields if model_name and model_name in self.env else {}
+        occurrences = {}
+        for node in owner_field_nodes(layout):
+            occurrences.setdefault(node.get("name"), []).append(node)
+
         required_names = []
         for name in sorted(visible_fields):
             descriptor = fields_map.get(name) if isinstance(fields_map.get(name), dict) else {}
             if not descriptor:
                 continue
             if descriptor.get("readonly") is True:
+                continue
+            field = native_fields.get(name)
+            field_nodes = occurrences.get(name) or []
+            # Optional placement of a native company property allows the
+            # parent form to use the company's default until it is maintained.
+            if (
+                getattr(field, "type", "") == "many2one"
+                and getattr(field, "company_dependent", False)
+                and field_nodes
+                and all((node.get("modifiers") or {}).get("required") is False for node in field_nodes)
+                and name not in validation_required
+                and name not in policy_required
+            ):
+                descriptor["required"] = False
+                descriptor["source_required"] = False
+                descriptor["deferred_company_default"] = True
+                for node in field_nodes:
+                    node["required"] = False
+                    field_info = node.get("fieldInfo")
+                    if isinstance(field_info, dict):
+                        field_info["required"] = False
                 continue
             if (
                 descriptor.get("required") is True
@@ -2955,6 +2981,7 @@ class PageAssembler:
                 relation_model = str(relation or "").strip().lower()
                 if (
                     str(field_name or "").strip() in core_fields
+                    and desc.get("deferred_company_default") is not True
                     and relation_model not in self._SYSTEM_RELATION_DEGRADE_MODELS
                 ):
                     blocked_fields.append(row)
@@ -3893,6 +3920,12 @@ class PageAssembler:
                 },
             }
         )
+        if can_read and not override_authority_error and entry.get("action_id"):
+            from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
+
+            entry["scene_key"] = native_relation_scene_key(
+                self.env, int(entry["action_id"]), int(entry.get("menu_id") or 0),
+            )
         if include_search_dialog and can_read:
             entry["search_dialog"] = search_dialog
         return entry
@@ -4442,7 +4475,7 @@ class PageAssembler:
             render_profile=profile,
             record_id=record_id,
         )
-        self._sync_visible_form_required_markers(data)
+        self._sync_visible_form_required_markers(data, model_name=model_name)
         self._apply_access_policy(data, model_name=model_name)
         if isinstance(data.get("head"), dict) and isinstance(data.get("access_policy"), dict):
             data["head"]["access_policy"] = dict(data.get("access_policy") or {})

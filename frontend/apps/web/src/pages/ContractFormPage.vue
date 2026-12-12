@@ -45,6 +45,7 @@
       :show-discard="showDiscardAction" :show-debug="showDebugActionsVisible" :contract-present="Boolean(contract)" :discard-label="formUiLabel('discard')" :reload-label="formUiLabel('reload')"
       @back="returnToPreviousPage" @set-status="setStatusbarValue" @return-workbench="returnToBusinessConfigDesigner" @save-draft="saveRecord()"
       :record-actions="recordHeaderActions" @record-action="runRecordDeleteAction"
+      :show-edit="showEditRecordAction" @edit-record="editRecord"
       @run-primary="runPrimaryFormAction" @run-action="runAction" @canonical-action="runCanonicalFormAction($event.actionRef)" @canonical-save="saveRecord()" @discard="discardChanges" @copy="copyContractJson" @export="exportContractJson" @reload="reload"
     >
       <template #notice>
@@ -844,6 +845,7 @@ function formRouteIdentity() {
     String(actionId.value || ''),
     String(menuId.value || ''),
     String(query.activity_page_id || ''),
+    String(query.render_profile || ''),
     String(recordId.value ? '' : (query.view_id || query.viewId || '')),
     String(recordId.value ? '' : createRouteDefaultsFingerprint(query)),
   ].join('|');
@@ -1469,7 +1471,11 @@ const configurationDesignerUrl = computed(() => {
   return router.resolve({ path: route.path, query }).href;
 });
 const requestedRenderProfile = computed<'create' | 'edit' | 'readonly'>(() => (
-  resolveRequestedContractRenderProfile({ routeName: route.name, recordId: recordId.value })
+  resolveRequestedContractRenderProfile({
+    routeName: route.name,
+    recordId: recordId.value,
+    requestedProfile: workItemActionOrigin(route.query) ? undefined : route.query.render_profile,
+  })
 ));
 const renderProfile = computed<'create' | 'edit' | 'readonly'>(() => {
   const globalStatus = resolveContractV2GlobalStatus(v2ContractStore.value);
@@ -1524,6 +1530,15 @@ const rights = computed(() => {
     duplicate: authoritative.duplicate,
   };
 });
+const showEditRecordAction = computed(() => Boolean(recordId.value)
+  && renderProfile.value === 'readonly' && rights.value.write
+  && !isConfigurationPreview.value && !workItemActionOrigin(route.query));
+
+async function editRecord() {
+  if (!showEditRecordAction.value || busy.value) return;
+  await router.replace({ path: route.path, query: { ...route.query, render_profile: 'edit' } });
+}
+
 const saveActionRequired = computed(() => (
   !isConfigurationPreview.value
   && (renderProfile.value === 'create' || renderProfile.value === 'edit')

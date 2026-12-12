@@ -259,7 +259,17 @@
                             <field name="sc_bank_account" string="银行账号" />
                             <field name="property_supplier_payment_term_id" string="供应商付款条件" />
                             <field name="property_account_position_id" string="财政状况" />
-                            <field name="property_account_payable_id" string="应付账款科目" />
+                            <field name="property_account_payable_id" string="应付账款科目" required="False"
+                                   groups="account.group_account_user,account.group_account_manager"
+                                   options="{'relation_entry': {
+                                       'create_mode': 'dialog',
+                                       'action_xmlid': 'smart_construction_core.action_sc_account_chart_foundation',
+                                       'menu_xmlid': 'smart_construction_core.menu_sc_account_chart_foundation',
+                                       'default_vals': {'account_type': 'liability_payable', 'reconcile': True}
+                                   }}" />
+                            <div class="text-muted" groups="!account.group_account_user,!account.group_account_manager">
+                                应付账款科目沿用公司默认配置，可由有权限的人员后续维护。
+                            </div>
                             <field name="sc_default_tax_rate" />
                             <field name="sc_default_tax_rate_text" string="主税率" />
                         </group>

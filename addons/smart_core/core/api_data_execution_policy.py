@@ -64,6 +64,8 @@ def merge_orm_create_defaults(
     Resolving such a default into the create payload would turn the model's own
     default into an explicit client write; models that confine a field to a
     state machine refuse that direct write, so the default is left to the ORM.
+    Company-dependent many2one defaults also belong to the native property
+    lookup in the company of the create transaction.
     A client-supplied value for a skipped field is still passed through and
     stays subject to the model's own write guard.
     """
@@ -72,10 +74,11 @@ def merge_orm_create_defaults(
     safe_vals = {key: value for key, value in (vals or {}).items() if key in model_fields}
     missing = [
         name
-        for name in model_fields
+        for name, field in model_fields.items()
         if name not in safe_vals
         and name not in skipped
         and not str(name or "").startswith("__")
+        and not (getattr(field, "company_dependent", False) and getattr(field, "type", "") == "many2one")
     ]
     if not missing:
         return safe_vals

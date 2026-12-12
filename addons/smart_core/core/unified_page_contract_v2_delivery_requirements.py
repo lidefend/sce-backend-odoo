@@ -217,6 +217,36 @@ def _row_record_entry_errors(contract: dict[str, Any]) -> list[tuple[str, str]]:
     return errors
 
 
+def _relation_create_errors(contract: dict[str, Any]) -> list[tuple[str, str]]:
+    errors = []
+    tree = _dict(contract.get("layoutContract")).get("containerTree")
+    for node in _walk_containers(tree):
+        node_path = f"layoutContract.containerTree.{_text(node.get('containerId'))}"
+        widgets = node.get("widgetList")
+        owners = [(node_path, node)]
+        if isinstance(widgets, list):
+            owners.extend((f"{node_path}.widgetList[{index}]", _dict(widget))
+                          for index, widget in enumerate(widgets))
+        for owner_path, owner in owners:
+            for carrier in ("fieldInfo", "fieldDescriptor", "componentConfig"):
+                carrier_data = _dict(owner.get(carrier))
+                for key in ("relation_entry", "relationEntry"):
+                    entry = _dict(carrier_data.get(key))
+                    mode = _text(entry.get("create_mode")).lower()
+                    if entry.get("can_create") is not True or mode not in {"page", "dialog"}:
+                        continue
+                    path = f"{owner_path}.{carrier}.{key}"
+                    target = _dict(entry.get("entry_target"))
+                    scene = entry.get("scene_key") or entry.get("sceneKey") or target.get("scene_key")
+                    if not isinstance(scene, str) or not scene.strip():
+                        errors.append(("CONTRACT_V2_RELATION_CREATE_SCENE_MISSING", f"{path}.scene_key"))
+                    if not _positive_int(entry.get("action_id")):
+                        errors.append(("CONTRACT_V2_RELATION_CREATE_ACTION_MISSING", f"{path}.action_id"))
+                    if mode == "dialog" and not _positive_int(entry.get("menu_id")):
+                        errors.append(("CONTRACT_V2_RELATION_CREATE_MENU_MISSING", f"{path}.menu_id"))
+    return errors
+
+
 def contract_v2_delivery_requirement_errors(
     contract: Any,
 ) -> list[tuple[str, str]]:
@@ -226,6 +256,7 @@ def contract_v2_delivery_requirement_errors(
     return [
         *_kanban_primary_field_errors(contract),
         *_row_record_entry_errors(contract),
+        *_relation_create_errors(contract),
     ]
 
 

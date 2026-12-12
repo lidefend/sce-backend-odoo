@@ -1535,9 +1535,9 @@ class PaymentRequest(models.Model):
         action = self.env.ref(
             "smart_construction_core.action_sc_payment_execution_actual_outflow"
         ).read()[0]
-        action["menu_id"] = self.env.ref(
-            "smart_construction_core.menu_sc_payment_execution"
-        ).id
+        menu_xmlid = "smart_construction_core.menu_sc_payment_execution"
+        action["menu_id"] = self.env.ref(menu_xmlid).id
+        action["menu_xmlid"] = menu_xmlid
         action["name"] = _("新建付款登记")
         action["view_mode"] = "form"
         action["views"] = [(False, "form")]
@@ -1586,11 +1586,11 @@ class PaymentRequest(models.Model):
         action = self.env.ref(
             "smart_construction_core.action_sc_payment_execution_actual_outflow"
         ).read()[0]
+        menu_xmlid = "smart_construction_core.menu_sc_payment_execution"
         action.update(
             {
-                "menu_id": self.env.ref(
-                    "smart_construction_core.menu_sc_payment_execution"
-                ).id,
+                "menu_id": self.env.ref(menu_xmlid).id,
+                "menu_xmlid": menu_xmlid,
                 "name": _("查看付款登记"),
                 "view_mode": "form",
                 "views": [(False, "form")],
@@ -2097,6 +2097,10 @@ class PaymentRequest(models.Model):
         if "state" in vals:
             self._check_approval_state_transition(vals["state"])
         res = super().write(vals)
+        if {"type", "project_id", "company_id"}.intersection(vals) and self.env.user.has_group(
+            "smart_construction_core.group_sc_cap_project_manager"
+        ):
+            self.check_access_rule("write")
         if (
             "amount" in vals
             and not detail_sync_authorized
@@ -2166,6 +2170,11 @@ class PaymentRequest(models.Model):
         return (
             self.env.user.has_group("smart_construction_core.group_sc_cap_business_initiator")
             or self.env.user.has_group("smart_construction_core.group_sc_cap_finance_user")
+            or (
+                self.env.user.has_group("smart_construction_core.group_sc_cap_project_manager")
+                and bool(self)
+                and all(request.type == "pay" and request.project_id.user_id == self.env.user for request in self)
+            )
         )
 
     def _has_finance_approve_access(self):

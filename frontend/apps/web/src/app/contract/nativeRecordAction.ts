@@ -15,6 +15,7 @@ export type NativeRecordActionReference = {
   recordId: number;
   method: string;
   sourceWidgetId?: string;
+  sourceActionKey?: string;
   actionId?: string;
   backendIdentity?: string;
 };
@@ -41,6 +42,8 @@ export function resolveNativeRecordAction(snapshot: ContractV2Snapshot, referenc
   const rules = snapshot.actionContract.actionRuleList.filter(rule =>
     rule.intent === 'execute_button' && rule.button?.type === 'object' && rule.button.name === reference.method
     && (!reference.sourceWidgetId || rule.sourceWidgetId === reference.sourceWidgetId)
+    && (!reference.sourceActionKey || rule.sourceActionKey === reference.sourceActionKey
+      || rule.sourceTrace?.some(source => source.sourceActionKey === reference.sourceActionKey))
     && (!reference.actionId || rule.actionId === reference.actionId)
     && (!reference.backendIdentity || rule.backendIdentity === reference.backendIdentity));
   if (rules.length !== 1) {

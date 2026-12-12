@@ -213,6 +213,7 @@ export async function prepareProductMyWorkAction(
     actionId: String(button.action_id || '') || undefined,
     backendIdentity: String(button.backend_identity || '') || undefined,
     sourceWidgetId: String(button.source_widget_id || '') || undefined,
+    sourceActionKey: String(button.source_action_key || '') || undefined,
     meta: { ...source, ...(sceneKey ? { scene_key: sceneKey } : {}) },
   }, ownsOperation);
   if (!prepared) return;

@@ -27,6 +27,12 @@ assert.equal(resolveRequestedContractRenderProfile({
   recordId: null,
 }), 'create');
 
+assert.equal(resolveRequestedContractRenderProfile({
+  routeName: 'record',
+  recordId: 7,
+  requestedProfile: 'edit',
+}), 'edit');
+
 assert.equal(resolveEffectiveContractRenderProfile({
   backendProfile: 'readonly',
   normalizedReady: true,

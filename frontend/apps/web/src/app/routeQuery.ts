@@ -291,9 +291,11 @@ export function buildEntryTargetRouteTarget(
   }
   const declaredSceneKey = entryTargetSceneKey(entryTarget);
   if (declaredSceneKey) {
+    const opensCreateForm = !recordEntry && /^\/f\/[a-z_][a-z0-9_.]*\/new$/.test(route);
     return buildPageRouteTarget(declaredSceneKey, stripPageRouteIdentityQuery({
       ...query,
       ...recordQuery,
+      ...(opensCreateForm ? { render_profile: 'create' } : {}),
     })) as never;
   }
   if (type === 'compatibility' && !recordEntry && String(entryTarget?.url || '').trim()) {

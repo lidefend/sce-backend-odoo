@@ -95,12 +95,15 @@ class PaymentRequestWorkItemService:
                 continue
             action = self._action_handler._action_entry(record, spec)
             if action.get("allowed") and action.get("actor_matches_required_role"):
+                params = dict(action.get("execute_params") or {})
+                button = dict(params.get("button") or {})
+                button["source_action_key"] = "payment_%s" % action["key"]
                 rows.append(
                     {
                         "key": str(action.get("key") or ""),
                         "label": str(action.get("label") or ""),
                         "intent": str(action.get("execute_intent") or ""),
-                        "params": {**dict(action.get("execute_params") or {}), "meta": self._record_target_context()},
+                        "params": {**params, "button": button, "meta": self._record_target_context()},
                         "requires_reason": bool(action.get("requires_reason")),
                         "reason_label": "拒绝原因" if action.get("requires_reason") else "",
                         "reason_help": "请说明拒绝原因，提交后会写入正式审批记录。" if action.get("requires_reason") else "",
