@@ -36,6 +36,8 @@
     "frontend/apps/web/src/pages/contractForm/useFormAuxiliaryWatchersRuntime.ts",
     "frontend/apps/web/scripts/intake_autosave_runtime_test.ts",
     "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
+    "scripts/verify/backend_contract_lifecycle_authority_guard.py",
+    "scripts/verify/test_backend_contract_lifecycle_authority_guard.py",
     "frontend/apps/web/scripts/contract_shape_projection_test.ts",
     "frontend/apps/web/src/app/contracts/v2/runtime.ts",
     "frontend/apps/web/src/app/contracts/v2/client.ts",

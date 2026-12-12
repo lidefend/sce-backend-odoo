@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import importlib.util
 import json
 import sys
 import types
 from pathlib import Path
+from textwrap import dedent
 from typing import Any, Callable
 
 
@@ -214,11 +216,41 @@ def check_runtime() -> dict[str, Any]:
     scene_block = text[scene_start: scene_end if scene_end >= 0 else len(text)]
     if "trim_unified_page_contract_v2(" in scene_block:
         raise AssertionError("scene contract must not maintain a second trim path")
-    require_tokens(
-        scene_block,
-        ("return self._handle_contract(native_params, scene_native_request=True)",),
-        "scene-to-native runtime delegation",
-    )
+    def delegates_to_native(node: ast.expr | None) -> bool:
+        return (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "self"
+            and node.func.attr == "_handle_contract"
+            and len(node.args) == 1
+            and isinstance(node.args[0], ast.Name)
+            and node.args[0].id == "native_params"
+            and any(
+                keyword.arg == "scene_native_request"
+                and isinstance(keyword.value, ast.Constant)
+                and keyword.value.value is True
+                for keyword in node.keywords
+            )
+        )
+
+    scene_handler = ast.parse(dedent(scene_block)).body[0]
+    assert isinstance(scene_handler, ast.FunctionDef)
+    delegated_results: set[str] = set()
+    for statement in scene_handler.body:
+        if isinstance(statement, ast.Assign):
+            for target in statement.targets:
+                if isinstance(target, ast.Name):
+                    delegated_results.discard(target.id)
+                    if delegates_to_native(statement.value):
+                        delegated_results.add(target.id)
+        if isinstance(statement, ast.Return) and (
+            delegates_to_native(statement.value)
+            or (isinstance(statement.value, ast.Name) and statement.value.id in delegated_results)
+        ):
+            break
+    else:
+        raise AssertionError("scene-to-native runtime delegation must return the native result")
     authority_text = HANDLER_AUTHORITY_PATH.read_text(encoding="utf-8")
     require_tokens(authority_text, ('stage="runtime_delivery"', "trace_id=trace_id"), "runtime delivery authority")
     return {
