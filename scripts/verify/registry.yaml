@@ -947,7 +947,6 @@ entries:
   status: active
   owner: platform-team
   date: '2026-10-21'
-  wire_or_retire: file-consumed
   reason: Parameter readback helper consumed by governed local_dev_system_parameter
     browser/mutation wrappers.
 - script: local_dev_tax_center_ids.py

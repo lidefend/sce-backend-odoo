@@ -513,7 +513,8 @@
     "config/ci/path_ownership_v1.json",
     "addons/smart_core/tests/test_backend_contract_boundary_guard.py",
     "docs/architecture/backend_contract_boundaries.md",
-    "addons/smart_core/tests/test_platform_admin_duty_contract.py"
+    "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+    "scripts/verify/registry.yaml"
   ],
   "environment": {
     "kind": "offline",
