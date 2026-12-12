@@ -400,6 +400,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
         from ..services import role_catalog_contract
 
+        self._ensure_published_scenario_fixture()
         menu = self.env.ref("smart_construction_core.menu_sc_project_initiation")
         action = menu.action
         actor = self.env["res.users"].with_context(no_reset_password=True).create({
