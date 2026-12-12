@@ -33,3 +33,7 @@ The full release unit target progressed past navigation and exposed a stale
 relation attachment guard (PIT-017). The guard now checks the selected options
 projection, the readonly and upload permission conditions, and the permission
 recheck at dispatch. The focused guard passed 15 tests.
+
+The incremental planner rejected the guard because only its test file was
+mapped (PIT-088). The guard, its tests, and each of the three checked components
+now select the same offline verification target.
