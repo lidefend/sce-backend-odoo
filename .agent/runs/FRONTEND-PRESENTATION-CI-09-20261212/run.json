@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6719ac7ab75b8d66182a8391c322a651d70f61c5",
+  "scope": [
+    "scripts/ci/owned_logic_validation_plan.py",
+    "scripts/ci/test_owned_logic_validation_plan.py",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/ops/iterations/frontend_presentation_ci_09_20261212.md",
+    ".agent/goals/FRONTEND-PRESENTATION-CI-09-20261212.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-CI-09-20261212/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing owned-logic planner, CI workflow contract and agent ledger tests only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.owned_logic_validation.unit verify.ci.workflow.contract verify.agent.ledger.unit",
+      "reason": "The batch changes exact-head CI target selection and must prove planner behavior, workflow wiring and ledger consistency."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head professional_quality_gate and required PR CI",
+      "reason": "Only the remote exact-head owned-logic plan can prove the selection repair in the real workflow."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this CI repair batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The plan selects contract-owning checks, but no product runtime target is executed for this frontend-only candidate."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "owned_logic": {
+      "target": "verify.owned_logic_validation.unit",
+      "inputs": [
+        "scripts/ci/owned_logic_validation_plan.py",
+        "scripts/ci/test_owned_logic_validation_plan.py",
+        "scripts/ops/owned_logic_validation.py",
+        "config/ci/owned_logic_validation_baseline_v1.json",
+        "config/ci/owned_logic_responsibility_v1.json",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "ci_workflow": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        ".github/workflows/professional_quality_gate.yml",
+        "scripts/ci/owned_logic_validation_plan.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-CI-09-20261212.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-CI-09-20261212/run.json",
+        "docs/ops/iterations/frontend_presentation_ci_09_20261212.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Finish the ledger receipt, commit the selector repair, push the new exact HEAD to PR #1243 and verify that owned-logic no longer selects runtime ORM.",
+  "id": "FRONTEND-PRESENTATION-CI-09-20261212",
+  "branch": "feature/frontend-presentation-convergence-20261212",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-CI-09-20261212.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_ci_09_20261212.md"
+}

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-CI-09-20261212",
+    "title": "Keep product ORM out of frontend-only owned-logic plans",
+    "status": "active",
+    "formal_product_layer": "P4",
+    "layer_target": "Owned-logic validation selection",
+    "module": [
+      "scripts/ci"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Ensure the backend owned-logic channel executes only non-runtime targets for frontend, documentation and control-plane candidates, so product ORM is selected only through the sole product fact closure gate.",
+    "why_here": "The planner currently preserves runtime baseline targets when no product fact closure scope exists, causing frontend-only PRs to execute descriptor and revalidation ORM.",
+    "why_not_elsewhere": [
+      "The product test implementation and environment are not the defect.",
+      "The fix belongs to deterministic CI target selection.",
+      "No product semantics, database facts or frontend behavior change."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/ci/owned_logic_validation_plan.py",
+        "scripts/ci/test_owned_logic_validation_plan.py"
+      ],
+      "product_behavior": "No runtime product behavior change; frontend-only candidates stop selecting Odoo runtime ORM targets."
+    },
+    "exclusions": [
+      "Repairing the failing ORM environment",
+      "Adding or widening ORM selectors",
+      "Product source, contract, database, deployment or user acceptance"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-CI-09-20261212/run.json"
+  }
+}
