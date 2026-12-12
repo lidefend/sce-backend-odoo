@@ -204,10 +204,10 @@
   "blockers": [
     {
       "kind": "verification_pending",
-      "detail": "Exact local candidate 45dc1d1fa measured 3699 ms cold and 174 ms retained median by driver. The home work summary remains concurrent with the cold Scene read. Formal paired Practice deployment and S2 acceptance remain open."
+      "detail": "Exact local candidate e7f5ae9f0 reduced cold readiness to 1901 ms browser frame median and 2129 ms driver median. Retained driver median is 133 ms. The first Scene source-cache miss and overlapping full capability catalogue remain. Formal paired Practice deployment and S2 acceptance remain open."
     }
   ],
-  "next_exact_step": "Resolve the concurrent home work-summary cost using a bounded authoritative home contract, then measure immediate cold entry and retained reopen with an exact paired Practice deployment.",
+  "next_exact_step": "Measure a home-only capability declaration read and trace the first Scene source-cache miss, then verify immediate cold entry and retained reopen on the exact paired Practice deployment.",
   "id": "PROJECT-INTAKE-FIRST-LOAD-20261212",
   "branch": "fix/project-intake-performance-on-main-1238",
   "status": "verification_pending",
