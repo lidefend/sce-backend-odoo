@@ -240,7 +240,7 @@ def _published_route_authority_cache_keys(source: str) -> list[str]:
         if not isinstance(node, ast.ClassDef) or node.name != "ScProductPolicy":
             continue
         for method in node.body:
-            if not isinstance(method, ast.FunctionDef) or method.name != "published_route_authority":
+            if not isinstance(method, ast.FunctionDef) or method.name != "_published_route_snapshot":
                 continue
             for decorator in method.decorator_list:
                 if not isinstance(decorator, ast.Call):

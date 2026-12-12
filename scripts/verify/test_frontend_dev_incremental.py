@@ -4023,6 +4023,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 self.assertIn("verify.tenant.product_payload_boundary", targets)
                 self.assertIn("verify.daily.runtime.duty.identity.unit", targets)
 
+    def test_production_frontend_delivery_config_routes_to_topology_guard(self) -> None:
+        self.assertEqual(
+            select_targets(["config/nginx/conf.d/production-candidate.conf"]),
+            ["verify.environment.topology.guard"],
+        )
+
     def test_planner_change_routes_to_the_planner_behaviour_lock(self) -> None:
         # The planner code, its lock and the makefile that defines the target
         # names are one contract. Without this route a renamed target turns

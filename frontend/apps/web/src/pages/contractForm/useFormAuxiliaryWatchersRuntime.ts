@@ -1,7 +1,7 @@
 import { watch, type Ref } from 'vue';
 
 export function useFormAuxiliaryWatchersRuntime(params: {
-  autosaveSource: () => unknown[];
+  autosaveSource: () => unknown[] | null;
   chatterLoading: () => boolean;
   collaborationReady: () => boolean;
   isActive: () => boolean;
@@ -15,9 +15,10 @@ export function useFormAuxiliaryWatchersRuntime(params: {
 }) {
   watch(
     () => params.autosaveSource(),
-    () => {
-      params.persistIntakeAutosave();
+    (source) => {
+      if (source) params.persistIntakeAutosave();
     },
+    { deep: true },
   );
 
   watch(

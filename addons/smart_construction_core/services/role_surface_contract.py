@@ -28,12 +28,12 @@ SOURCE_AUTHORITIES = ("sc.edition.release.snapshot.policy.role_surface",)
 NO_BUSINESS_FACT_AUTHORITY = True
 PROVIDER_KEY = "role_surface_contract"
 
-def load_role_surface_contract(env=None, *, published=True) -> dict:
+def load_role_surface_contract(env=None, *, published=True, load_contract=None) -> dict:
     """Read role landing declarations from the active database publication."""
     result: dict[str, Any] = {"status": "unavailable", "reason": "database_role_facts_unavailable"}
     try:
         from .role_catalog_contract import load_database_role_contract
-        contract = load_database_role_contract(env, published=published)
+        contract = load_contract() if load_contract is not None else load_database_role_contract(env, published=published)
         declared: dict[str, list[str]] = {}
         for product_key in contract['products']:
             for role_code, candidates in role_landing_candidates(contract, product_key).items():
@@ -51,7 +51,7 @@ def load_role_surface_contract(env=None, *, published=True) -> dict:
     return result
 
 
-def apply_contract_role_landing(role_surface_overrides: dict | None, env=None) -> tuple[dict, dict]:
+def apply_contract_role_landing(role_surface_overrides: dict | None, env=None, *, load_contract=None) -> tuple[dict, dict]:
     """Overlay the contract-declared landing candidates onto the provider slot.
 
     Returns the overlaid overrides plus a projection receipt for diagnostics.
@@ -63,7 +63,7 @@ def apply_contract_role_landing(role_surface_overrides: dict | None, env=None) -
             continue
         base[role_key] = dict(role_meta) if isinstance(role_meta, dict) else {}
 
-    contract = load_role_surface_contract(env)
+    contract = load_role_surface_contract(env, load_contract=load_contract)
     declared = contract.get("roles") if isinstance(contract.get("roles"), dict) else {}
     overlaid: list[str] = []
     for role_code, candidates in declared.items():

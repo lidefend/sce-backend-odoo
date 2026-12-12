@@ -415,9 +415,9 @@ def _published_db_scenes(env):
     return Scene.search([("active", "=", True), ("state", "=", "published")], order="sequence, id")
 
 
-def _load_from_db(env, drift=None):
+def _load_from_db(env, drift=None, *, records=None):
     out = []
-    for scene in _published_db_scenes(env):
+    for scene in (_published_db_scenes(env) if records is None else records):
         payload = scene.to_effective_definition_dict()
         normalized = _normalize_scene(payload, drift=drift, source="db")
         if normalized:
@@ -525,7 +525,11 @@ def load_effective_scene_declarations_for_request(
     drift=None,
     *,
     request_context=None,
+    scene_key="",
 ):
+    if scene_key:
+        scenes, _timings = _load_scene_declarations_with_timings(env, drift=drift, scene_key=scene_key)
+        return scenes
     scenes, _timings = load_effective_scene_declarations_with_timings_for_request(
         env,
         drift=drift,
@@ -578,7 +582,7 @@ def load_scene_configs_for_request(
     return scenes
 
 
-def _load_scene_declarations_with_timings(env, drift=None):
+def _load_scene_declarations_with_timings(env, drift=None, *, scene_key=""):
     timings_ms = {}
 
     def _mark(stage, started_at):
@@ -587,12 +591,26 @@ def _load_scene_declarations_with_timings(env, drift=None):
 
     # Prefer DB scenes if present; fallback to code-defined scenes.
     stage_ts = time.perf_counter()
-    db_scenes = _load_from_db(env, drift=drift)
+    if scene_key:
+        published = _published_db_scenes(env)
+        db_scenes = _load_from_db(env, drift=drift, records=[
+            row for row in published if str(row.code or "").strip() == scene_key
+        ])
+        has_db_scenes = bool(published)
+    else:
+        db_scenes = _load_from_db(env, drift=drift)
+        has_db_scenes = bool(db_scenes)
     stage_ts = _mark("load_from_db", stage_ts)
     imported_scenes = _load_imported_scenes(env, drift=drift)
     stage_ts = _mark("load_imported_scenes", stage_ts)
     include_tests = _include_test_scenes(env)
     stage_ts = _mark("include_test_scenes", stage_ts)
+    def effective_scenes(scenes):
+        filtered = _filter_test_scenes(scenes, include_tests)
+        if scene_key:
+            return [row for row in filtered if str(row.get("code") or row.get("key") or "").strip() == scene_key]
+        return filtered
+
     # Note: keep configs data-only; target IDs are resolved by system_init.
     # Complete migration: platform fallback keeps only minimal internal defaults.
     fallback = [
@@ -682,10 +700,10 @@ def _load_scene_declarations_with_timings(env, drift=None):
             fallback.append(asset)
             fallback_map_for_assets[code] = asset
     stage_ts = _mark("load_scene_asset_entries", stage_ts)
-    if not db_scenes:
+    if not has_db_scenes:
         if not imported_scenes:
             stage_ts = time.perf_counter()
-            filtered = _filter_test_scenes(fallback, include_tests)
+            filtered = effective_scenes(fallback)
             _mark("filter_test_scenes", stage_ts)
             return filtered, timings_ms
         imported_codes = {scene.get("code") for scene in imported_scenes if scene.get("code")}
@@ -694,7 +712,7 @@ def _load_scene_declarations_with_timings(env, drift=None):
             if scene.get("code") not in imported_codes:
                 merged.append(scene)
         stage_ts = time.perf_counter()
-        filtered = _filter_test_scenes(merged, include_tests)
+        filtered = effective_scenes(merged)
         _mark("filter_test_scenes", stage_ts)
         return filtered, timings_ms
 
@@ -753,6 +771,6 @@ def _load_scene_declarations_with_timings(env, drift=None):
             db_scenes.append(scene)
     _mark("append_missing_imported_and_fallback", append_ts)
     stage_ts = time.perf_counter()
-    filtered = _filter_test_scenes(db_scenes, include_tests)
+    filtered = effective_scenes(db_scenes)
     _mark("filter_test_scenes", stage_ts)
     return filtered, timings_ms

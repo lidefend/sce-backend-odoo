@@ -36,6 +36,8 @@ import {
   sanitizePageContractQuery,
 } from '../app/contracts/v2/pageEntry';
 import { warmPageRenderer } from '../app/contracts/v2/pageRenderers';
+import { startSceneNavigationRead } from '../app/contracts/v2/pageNavigationRead';
+import { routeContextNavigationPending } from '../app/routeContextNavigation';
 
 const ROUTE_STATE_TITLE_FALLBACKS: Record<string, string> = {
   'access-denied': '无权访问',
@@ -261,6 +263,8 @@ const router = createRouter({
   ],
 });
 
+let scenePageRouteLoaded = false;
+
 router.beforeEach(async (to) => {
   const session = useSessionStore();
   if (to.name === 'page' && pageContractQueryHasLegacyIdentity(to.query as Record<string, unknown>)) {
@@ -304,6 +308,7 @@ router.beforeEach(async (to) => {
   // Scene page admission belongs to its Contract V2 request. Navigation
   // projection supplies optional metadata for the committed route.
   if (to.name === 'page') {
+    if (!scenePageRouteLoaded && !routeContextNavigationPending.value) startSceneNavigationRead(to);
     // Warm the renderer while the route component downloads. The admitted
     // Page Contract still selects the renderer after the navigation commits.
     const viewType = normalizeScenePageViewType(to.query.view_mode)
@@ -396,6 +401,7 @@ router.beforeEach((to) => {
 
 router.afterEach((to, _from, failure) => {
   if (failure) return;
+  if (to.name === 'page') scenePageRouteLoaded = true;
   const session = useSessionStore();
   const actionMeta = resolvePageRouteActionMeta(to, session);
   if (actionMeta) session.setActionMeta(actionMeta);

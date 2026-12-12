@@ -109,6 +109,14 @@ server {
   }
 
   location /assets/ {
+    # Compress static scripts and styles, without changing the API delivery path.
+    gzip on;
+    gzip_http_version 1.0;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_min_length 1024;
+    gzip_comp_level 5;
+    gzip_types application/javascript text/javascript text/css;
     try_files $uri =404;
     expires -1;
     add_header Cache-Control "no-cache, no-store, must-revalidate";

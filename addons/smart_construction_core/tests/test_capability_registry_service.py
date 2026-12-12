@@ -83,7 +83,10 @@ class TestCapabilityRegistryService(TransactionCase):
             definition["entry_target"]["action_xmlid"],
             "smart_construction_core.action_project_initiation",
         )
-        payload, _timings = capability_registry.resolve_capability_entry_target_payload_with_timings(
+        from odoo.addons.smart_construction_scene.services.capability_scene_targets import (
+            resolve_capability_entry_target_payload_with_timings,
+        )
+        payload, _timings = resolve_capability_entry_target_payload_with_timings(
             self.env,
             "project.initiation.enter",
             explicit_target=definition["entry_target"],
@@ -550,6 +553,34 @@ class TestCapabilityVerdictProjection(TransactionCase):
         self.assertEqual(data['configuration_cards'], [])
         self.assertEqual(data['capabilities'], [])
 
+    def test_home_catalog_preserves_published_blocks_without_personal_capabilities(self):
+        from unittest.mock import patch
+        from ..handlers.industry_product_configuration_capability import ProductConfigurationCapabilityCatalogHandler
+
+        groups = (
+            "base.group_user",
+            "smart_construction_core.group_sc_business_full",
+            "smart_construction_core.group_sc_cap_business_config_admin",
+        )
+        for index, group in enumerate(groups):
+            with self.subTest(group=group):
+                user = self.env["res.users"].with_context(no_reset_password=True).create({
+                    "name": "Home catalog actor",
+                    "login": "home-catalog-actor-%s" % index,
+                    "groups_id": [(6, 0, [self.env.ref("base.group_user").id, self.env.ref(group).id])],
+                })
+                handler = ProductConfigurationCapabilityCatalogHandler(user.with_user(user).env)
+                provider = "odoo.addons.smart_core.core.capability_provider.load_capabilities_for_user"
+                with patch(provider, return_value=[]) as full_provider:
+                    full = handler.handle()["data"]
+                    full_provider.assert_called_once()
+                with patch(provider, side_effect=AssertionError("home requested personal capabilities")):
+                    home = handler.handle({"params": {"projection": "login_home"}})["data"]
+                self.assertEqual(home, {key: full[key] for key in (
+                    "schema_version", "login_home", "success", "reason_code",
+                )})
+                self.assertEqual(bool(home["login_home"]), bool(index))
+
 
 @tagged("post_install", "-at_install", "query_capability_native_acl")
 class TestQueryCapabilityNativeAcl(TransactionCase):
@@ -931,8 +962,8 @@ class TestQueryCapabilityNativeAcl(TransactionCase):
             wraps=capability_registry.build_capability_entry_target,
         ) as build_target, patch.object(
             capability_registry,
-            'resolve_capability_entry_target_payload_with_timings',
-            wraps=capability_registry.resolve_capability_entry_target_payload_with_timings,
+            'project_capability_entry_target_payload',
+            wraps=capability_registry.project_capability_entry_target_payload,
         ) as resolve_payload:
             rows = capability_registry.list_capabilities_for_user(
                 env,
@@ -943,7 +974,15 @@ class TestQueryCapabilityNativeAcl(TransactionCase):
 
         self.assertTrue(rows)
         self.assertTrue(build_target.call_args_list)
-        self.assertTrue(resolve_payload.call_args_list)
+        self.assertEqual(build_target.call_count, resolve_payload.call_count)
+        query_keys = {
+            definition["key"] for definition in capability_registry.capability_definitions()
+            if definition.get("access_action")
+        }
+        self.assertCountEqual(
+            [row["entry_target"] for row in rows if row["key"] not in query_keys],
+            [call.args[1] for call in resolve_payload.call_args_list],
+        )
         for call in build_target.call_args_list:
             self.assertNotIn('published_authority', call.kwargs)
             self.assertIs(call.kwargs.get('request_context'), request_context)

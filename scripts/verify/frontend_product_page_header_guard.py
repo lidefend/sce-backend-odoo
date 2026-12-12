@@ -664,8 +664,8 @@ def validate() -> list[str]:
             failures.append(f"ContractForm does not project direct edit actions into header: {marker}")
     for marker in (
         "const contractSaveAction = computed",
-        "semantics?.kind !== 'persistence'",
-        "semantics.executor !== 'record.save'",
+        "candidate.authorityActionId === 'form.save'",
+        "resolveFormPersistenceAuthorityError(declaredSaveAction.value, recordId.value ? 'write' : 'create')",
         "Boolean(contractSaveAction.value?.enabled)",
         "String(contractSaveAction.value?.label || '')",
     ):
@@ -673,6 +673,14 @@ def validate() -> list[str]:
             failures.append(
                 f"ContractForm save authority is not sourced from the declared form.save action: {marker}"
             )
+    save_authority = _strip_comments(source("frontend/apps/web/src/pages/contractForm/formPersistenceAuthority.ts"))
+    for marker in (
+        "const semantics = action.actionSemantics",
+        "semantics?.kind !== 'persistence'",
+        "semantics.executor !== 'record.save'",
+    ):
+        if marker not in save_authority:
+            failures.append(f"Shared form save authority omits the declared persistence check: {marker}")
     if "return '保存草稿';" in contract_page:
         failures.append("ContractForm invents a save-draft label outside Contract V2")
     if ":deep(.template-page-header" in contract_page_style:

@@ -559,7 +559,7 @@ export function resolveStatusFieldSuppression(input: {
   return claimed || !input.hasNode ? statusbarField : '';
 }
 
-export function collectFormDataFieldNames(input: FormDataFieldNameInput): string[] {
+export function collectDeclaredFormDataFieldNames(input: FormDataFieldNameInput): string[] {
   const names = new Set<string>();
   const fieldMap = input.fields || {};
   collectNativeLayoutFieldNames(input.rawNativeLayoutNodes, names, (name) => Boolean(fieldMap[name]));
@@ -576,10 +576,12 @@ export function collectFormDataFieldNames(input: FormDataFieldNameInput): string
     if (fieldMap[name] || Object.prototype.hasOwnProperty.call(input.mainData || {}, name)) names.add(name);
   });
   if (fieldMap.active) names.add('active');
-  if (!names.size) {
-    Object.keys(fieldMap).slice(0, 40).forEach((name) => names.add(name));
-  }
   return Array.from(names);
+}
+
+export function collectFormDataFieldNames(input: FormDataFieldNameInput): string[] {
+  const names = collectDeclaredFormDataFieldNames(input);
+  return names.length ? names : Object.keys(input.fields || {}).slice(0, 40);
 }
 
 export function isNativeActionVisible(input: NativeActionVisibilityInput): boolean {

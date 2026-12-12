@@ -134,7 +134,7 @@ class SystemInitContractClosureGuardTest(unittest.TestCase):
                 + ")\",\n"
                 "        \"self._sc_route_authority_cache_key()\",\n"
                 "    )\n"
-                "    def published_route_authority(self):\n"
+                "    def _published_route_snapshot(self):\n"
                 "        return {}\n"
             )
 
@@ -190,7 +190,7 @@ class SystemInitContractClosureGuardTest(unittest.TestCase):
                 "'delivery_edition_key'))\",\n"
                 "        \"self._sc_route_authority_cache_key()\",\n"
                 "    )\n"
-                "    def published_route_authority(self):\n"
+                "    def _published_route_snapshot(self):\n"
                 "        return {}\n",
                 encoding="utf-8",
             )

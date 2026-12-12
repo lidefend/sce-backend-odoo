@@ -45,6 +45,8 @@ def _load_page_assembler():
     _install_module(
         "odoo.addons.smart_core.utils.delete_policy",
         resolve_unlink_policy=lambda *_args, **_kwargs: {},
+        unlink_policy_for_model=lambda policies, model: dict(policies.get(model, {})),
+        unlink_policy_map=lambda _env: {},
     )
     _install_module(
         "odoo.addons.smart_core.utils.extension_hooks",

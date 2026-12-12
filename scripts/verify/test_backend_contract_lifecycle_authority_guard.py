@@ -73,6 +73,25 @@ class RuntimeContractAuthorityTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "one trim path"):
             self.check(DUPLICATE_SCENE_TRIM)
 
+    def test_scene_allows_recording_timings_before_returning_the_native_result(self):
+        handler = UNIFIED_HANDLER.replace(
+            "return self._handle_contract(native_params, scene_native_request=True)",
+            "result = self._handle_contract(native_params, scene_native_request=True)\n"
+            "        result.meta['scene_entry_timing_ms'] = {}\n"
+            "        return result",
+        )
+        self.assertTrue(self.check(handler)["sceneDelegatesToNative"])
+
+    def test_scene_must_return_the_native_result(self):
+        handler = UNIFIED_HANDLER.replace(
+            "return self._handle_contract(native_params, scene_native_request=True)",
+            "result = self._handle_contract(native_params, scene_native_request=True)\n"
+            "        result = params\n"
+            "        return result",
+        )
+        with self.assertRaisesRegex(AssertionError, "must return the native result"):
+            self.check(handler)
+
 
 if __name__ == "__main__":
     unittest.main()

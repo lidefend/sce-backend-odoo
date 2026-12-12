@@ -161,12 +161,21 @@ export function useIntakeAutosaveRuntime(options: {
     if (hadCandidate) options.onNotice({ kind: 'info', message: '已丢弃本机暂存的新建输入。' });
   };
 
-  const persist = () => {
+  const activePolicy = () => {
     const policy = options.policy.value;
-    if (!policy || !options.isActive.value || options.hasRecord.value || options.paused.value
-        || !key.value) {
-      return;
-    }
+    return policy && options.isActive.value && !options.hasRecord.value && !options.paused.value && key.value
+      ? policy : null;
+  };
+
+  const watchSource = () => {
+    const policy = activePolicy();
+    if (!policy || candidate.value?.key === key.value) return null;
+    return [key.value, options.isDirty.value, ...writableFields(policy).map(({ name }) => options.formData[name])];
+  };
+
+  const persist = () => {
+    const policy = activePolicy();
+    if (!policy) return;
     scopeToCurrentKey();
     if (candidate.value) return;
     const fields = writableFields(policy);
@@ -229,6 +238,7 @@ export function useIntakeAutosaveRuntime(options: {
     inspect,
     restore,
     discard,
+    watchSource,
     persist,
     clear,
   };

@@ -343,7 +343,7 @@ class PaymentActionProjection:
             return "approved" if record.review_ids and record.validation_status == "validated" else ""
         return self._NEXT_STATE_HINT.get(action_key, "")
 
-    def _action_entry(self, record, spec: dict) -> dict:
+    def _action_entry(self, record, spec: dict, *, include_handoff: bool = True) -> dict:
         state = str(record.state or "")
         action_key = str(spec.get("key") or "")
         method_name = str(spec.get("method") or "")
@@ -397,10 +397,17 @@ class PaymentActionProjection:
         execute_payload = {"model": "payment.request", "res_id": int(record.id or 0),
                            "button": {"name": method_name, "type": "object"}}
         required_params = list(spec.get("required_params") or [])
-        role_fact = self._role_fact_for_action(record, action_key)
-        required_group_xmlid = str(role_fact.get("required_group_xmlid") or "")
-        actor_matches_required_role = authorization_allowed
-        handoff_required = bool(business_available and not authorization_allowed)
+        handoff = {}
+        if include_handoff:
+            role_fact = self._role_fact_for_action(record, action_key)
+            required_group_xmlid = str(role_fact.get("required_group_xmlid") or "")
+            handoff = {
+                "required_role_key": role_code_for_group(required_group_xmlid, env=self.env),
+                "required_role_label": str(role_fact.get("required_role_label") or ""),
+                "required_group_xmlid": required_group_xmlid,
+                "handoff_hint": str(role_fact.get("handoff_hint") or ""),
+                "handoff_required": bool(business_available and not authorization_allowed),
+            }
         label = str(spec.get("label") or "")
         if action_key == "submit" and state == "rejected":
             label = "重新提交审批"
@@ -432,12 +439,8 @@ class PaymentActionProjection:
             "advisory_reason_codes": advisory_reason_codes,
             "force_block_available": bool(advisories),
             "suggested_action": suggested_action,
-            "required_role_key": role_code_for_group(required_group_xmlid, env=self.env),
-            "required_role_label": str(role_fact.get("required_role_label") or ""),
-            "required_group_xmlid": required_group_xmlid,
-            "handoff_hint": str(role_fact.get("handoff_hint") or ""),
-            "actor_matches_required_role": actor_matches_required_role,
-            "handoff_required": handoff_required,
+            **handoff,
+            "actor_matches_required_role": authorization_allowed,
             "delivery_priority": int(spec.get("delivery_priority") or 100),
             "presentation": {
                 **dict(spec.get("presentation") or {}),

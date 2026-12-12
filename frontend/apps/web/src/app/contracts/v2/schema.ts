@@ -4314,33 +4314,39 @@ function validateDeliveryRequirements(
   });
 }
 
+const opaqueContractValueKeys = new Set([
+  'dataContract', 'dataPatch', 'dataMeta', 'mainData', 'datasets',
+  'payload', 'actionPayload', 'context', 'domain', 'options', 'optionsRaw',
+  'values', 'value', 'value_json', 'valueJson', 'default_vals',
+]);
+
 function rejectFrontendImplementationIdentity(
   value: unknown,
   issues: DecodeIssue[],
   path = '$',
 ): void {
-  const opaqueValueKeys = new Set([
-    'dataContract', 'dataPatch', 'dataMeta', 'mainData', 'datasets',
-    'payload', 'actionPayload', 'context', 'domain', 'options', 'optionsRaw',
-    'values', 'value', 'value_json', 'valueJson', 'default_vals',
-  ]);
   if (Array.isArray(value)) {
-    value.forEach((item, index) => rejectFrontendImplementationIdentity(item, issues, `${path}[${index}]`));
+    value.forEach((item, index) => {
+      if (item !== null && typeof item === 'object') {
+        rejectFrontendImplementationIdentity(item, issues, `${path}[${index}]`);
+      }
+    });
     return;
   }
   if (!isRecord(value)) return;
-  Object.entries(value).forEach(([key, child]) => {
-    const here = `${path}.${key}`;
+  for (const key of Object.keys(value)) {
     if (key === 'componentKey' || key === 'component_key' || key === 'componentRegistry') {
       issues.push({
-        path: here,
+        path: `${path}.${key}`,
         message: 'V2.7 contracts must not publish frontend implementation identity',
       });
-      return;
+      continue;
     }
-    if (opaqueValueKeys.has(key)) return;
-    rejectFrontendImplementationIdentity(child, issues, here);
-  });
+    const child = value[key];
+    if (child !== null && typeof child === 'object' && !opaqueContractValueKeys.has(key)) {
+      rejectFrontendImplementationIdentity(child, issues, `${path}.${key}`);
+    }
+  }
 }
 
 function decodeSceneEnvelope(

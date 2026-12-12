@@ -57,7 +57,7 @@ def report(
         samples = (
             [2947, 2942, 3205, 3004, 3006]
             if near_median and name == "login_to_interactive"
-            else [1000, 1000, 1000, 1000, 1000]
+            else [min(1000, POLICY["scenarios"][name]["median_ms"] - 100)] * 5
         )
         scenarios[name] = summary(samples)
     return {

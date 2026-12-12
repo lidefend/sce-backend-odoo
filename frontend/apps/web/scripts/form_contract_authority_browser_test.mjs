@@ -27,14 +27,22 @@ function formContract(mode) {
   snapshot.actionContract.actionRuleList = [];
   snapshot.statusContract.buttonStatus = [];
   const global = snapshot.statusContract.globalStatus;
+  const createCase = mode.startsWith('create-defaults-');
   const referenceCase = mode === 'reference' || mode === 'reference-denied';
   const tagsCase = mode === 'relation-tags';
   const controlsCase = mode === 'relation-controls';
   const relationCase = mode === 'relation-search' || tagsCase || controlsCase;
   const onchangeCase = mode === 'onchange-authority';
   const readonly = mode === 'detail' || referenceCase;
-  global.effectiveRenderProfile = readonly ? 'readonly' : 'edit';
-  if (referenceCase || relationCase || onchangeCase) {
+  global.effectiveRenderProfile = createCase ? 'create' : readonly ? 'readonly' : 'edit';
+  if (createCase) {
+    snapshot.dataContract.mainData = {};
+    snapshot.dataContract.dataSource.primary = {
+      query: 'api.data', intent: 'api.data', cachePolicy: 'none', consistency: 'strong',
+      params: { op: 'default_get', model: snapshot.pageInfo.model, fields: ['id', 'name'], context: { active_test: false } },
+    };
+  }
+  if (createCase || referenceCase || relationCase || onchangeCase) {
     const group = snapshot.layoutContract.containerTree[0];
     group.columns = 2;
     const [name, stage] = group.widgetList;
@@ -144,12 +152,15 @@ function formContract(mode) {
     snapshot.dataContract.mainData.source_model = 'stale.model';
   }
   if (mode !== 'capabilities') {
-    global.effectiveRecordCapabilities = { read: true, write: !readonly, create: false, unlink: false, duplicate: false };
+    global.effectiveRecordCapabilities = { read: true, write: !readonly && !createCase,
+      create: createCase && mode !== 'create-defaults-no-grant', unlink: false, duplicate: false };
   }
-  if (['semantics', 'operation', 'valid', 'relation-search', 'relation-tags', 'relation-controls', 'onchange-authority'].includes(mode)) {
-    const operation = mode === 'operation' ? 'create' : 'write';
+  if (['semantics', 'operation', 'valid', 'relation-search', 'relation-tags', 'relation-controls', 'onchange-authority',
+    'create-defaults-early', 'create-defaults-no-grant'].includes(mode)) {
+    const operation = createCase || mode === 'operation' ? 'create' : 'write';
     snapshot.actionContract.actionRuleList.push({
       ...legacySave,
+      visibleProfiles: createCase ? ['create'] : legacySave.visibleProfiles,
       target: { model: snapshot.pageInfo.model, operation },
       actionSemantics: {
         kind: 'persistence', executor: mode === 'semantics' ? 'record.unlink' : 'record.save',
@@ -185,11 +196,12 @@ const server = await createServer({
         import { createPinia } from 'pinia';
         import { createRouter, createMemoryHistory, RouterView } from 'vue-router';
         import { useSessionStore } from '/src/stores/session.ts';
-        import ContractPageRoute from '/src/pages/ContractPageRoute.vue';
+        import { startSceneNavigationRead } from '/src/app/contracts/v2/pageNavigationRead.ts';
+        import { beginContextTransition } from '/src/app/contextEpoch.ts';
         import '/src/styles/design-system.css';
 
         const router = createRouter({
-          routes: [{ path: '/p/:sceneKey', name: 'page', component: ContractPageRoute }],
+          routes: [{ path: '/p/:sceneKey', name: 'page', component: () => import('/src/pages/ContractPageRoute.vue') }],
           history: createMemoryHistory(),
         });
         const pinia = createPinia();
@@ -197,10 +209,26 @@ const server = await createServer({
         session.isReady = true;
         session.initStatus = 'ready';
         session.token = 'form-contract-authority-fixture';
-        const query = { record_id: '${recordId}', render_profile: 'edit' };
-        if (new URL(location.href).searchParams.get('case') === 'preview') query.preview_token = 'fixture-preview';
-        await router.push({ name: 'page', params: { sceneKey: '${sceneKey}' }, query });
-        createApp({ render: () => h(RouterView) }).use(pinia).use(router).mount('#app');
+        const mode = new URL(location.href).searchParams.get('case');
+        const query = mode.startsWith('create-defaults-') ? { render_profile: 'create' }
+          : { record_id: '${recordId}', render_profile: 'edit' };
+        if (mode === 'section-navigation') {
+          const { default: SectionNavigation } = await import('/src/pages/contractForm/FormSectionNavigation.vue');
+          const items = [
+            { key: 'first', label: 'First section', selector: '#first-section' },
+            { key: 'second', label: 'Second section', selector: '#second-section' },
+          ];
+          createApp({ render: () => h('main', { id: 'section-root', style: 'height: 420px; overflow-y: auto;' }, [
+            h(SectionNavigation, { items, rootSelector: '#section-root' }),
+            ...items.map(item => h('section', { id: item.selector.slice(1), style: 'height: 450px;' }, item.label)),
+          ]) }).mount('#app');
+        } else {
+          if (mode === 'preview') query.preview_token = 'fixture-preview';
+          if (mode.startsWith('early-read')) router.beforeEach(to => { startSceneNavigationRead(to); });
+          await router.push({ name: 'page', params: { sceneKey: '${sceneKey}' }, query });
+          if (mode === 'early-read-context-changed') beginContextTransition();
+          createApp({ render: () => h(RouterView) }).use(pinia).use(router).mount('#app');
+        }
       `;
     },
   }],
@@ -219,9 +247,12 @@ try {
     ['missing', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
     ['semantics', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
     ['operation', 'actionContract.actionRuleList[actionId=form.save].actionSemantics', '保存动作语义声明非法'],
-    ['detail'], ['preview'], ['valid'], ['reference'], ['reference-denied'], ['relation-search'], ['relation-tags'], ['relation-controls'], ['onchange-authority'],
+    ['create-defaults-missing-save', 'actionContract.actionRuleList[actionId=form.save]', '可编辑表单未声明保存动作'],
+    ['create-defaults-early'], ['create-defaults-no-grant'],
+    ['detail'], ['preview'], ['valid'], ['delayed-read'], ['early-read'], ['early-read-context-changed'], ['reference'], ['reference-denied'], ['relation-search'], ['relation-tags'], ['relation-controls'], ['onchange-authority'],
   ];
   for (const [mode, gap, reason] of cases) {
+    const createCase = mode.startsWith('create-defaults-');
     const page = await browser.newPage();
     const errors = [];
     const calls = [];
@@ -231,6 +262,26 @@ try {
     });
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    let releasePageModule;
+    if (mode.startsWith('early-read')) {
+      const moduleGate = new Promise(resolve => { releasePageModule = resolve; });
+      await page.route('**/src/pages/ContractPageRoute.vue', async (route) => {
+        await moduleGate;
+        await route.continue();
+      });
+    }
+    let releaseRecordRead;
+    const recordGate = mode === 'delayed-read' || mode === 'create-defaults-early'
+      ? new Promise(resolve => { releaseRecordRead = resolve; })
+      : null;
+    let releaseFormModule;
+    if (mode === 'create-defaults-early' || mode === 'create-defaults-no-grant') {
+      const moduleGate = new Promise(resolve => { releaseFormModule = resolve; });
+      await page.route('**/src/pages/ContractFormPage.vue*', async (route) => {
+        await moduleGate;
+        await route.continue();
+      });
+    }
     await page.route('**/api/v1/intent*', async (route) => {
       const { intent, params } = route.request().postDataJSON();
       calls.push({ intent, op: params?.op || params?.operation, fields: params?.fields,
@@ -279,12 +330,41 @@ try {
         await route.fulfill({ json: { ok: true, data } });
         return;
       }
-      const data = intent === 'ui.contract.v2' ? formContract(mode) : { records };
+      if (params?.op === 'default_get') {
+        if (recordGate) await recordGate;
+        await route.fulfill({ json: { ok: true, data: { record: { name: '契约初始化默认值' } } } });
+        return;
+      }
+      if (params?.op === 'read' && recordGate) await recordGate;
+      const formMode = mode.startsWith('early-read') || mode === 'delayed-read' ? 'valid' : mode;
+      const data = intent === 'ui.contract.v2' ? formContract(formMode) : { records };
       await route.fulfill({ json: { ok: true, data } });
+      if (intent === 'ui.contract.v2') releasePageModule?.();
     });
     try {
-      await page.goto(`${base}/__form_contract_authority.html?case=${mode}`);
+      const pendingRecordRead = recordGate ? page.waitForRequest((request) => {
+        if (!request.url().includes('/api/v1/intent')) return false;
+        const { intent, params } = request.postDataJSON();
+        return intent === 'api.data' && params?.op === (createCase ? 'default_get' : 'read');
+      }, { timeout: 20000 }) : null;
+      await page.goto(`${base}/__form_contract_authority.html?case=${mode}`, { waitUntil: 'commit' });
       const form = page.locator('[data-semantic-component="ContractFormPage"]');
+      if (mode === 'create-defaults-no-grant') {
+        await page.waitForSelector('[data-state="loading"]');
+        if (!renderers.some(url => url.includes('/ContractFormPage.vue'))) {
+          await page.waitForRequest(request => request.url().includes('/src/pages/ContractFormPage.vue'), { timeout: 12000 });
+        }
+        assert.equal(calls.some(({ op }) => op === 'default_get'), false);
+        releaseFormModule();
+      }
+      if (pendingRecordRead) {
+        await pendingRecordRead;
+        if (mode === 'create-defaults-early') releaseFormModule();
+        await form.and(page.locator('[data-state="loading"]')).waitFor({ timeout: 20000 });
+        assert.equal(await form.locator('[data-workspace-primary-content]').count(), 0,
+          'a cold form must not mount the editable tree before its record read finishes');
+        releaseRecordRead();
+      }
       if (gap) {
         const status = form.locator(`[data-contract-gap=${JSON.stringify(gap)}][role="alert"]`);
         await status.waitFor({ timeout: 20000 });
@@ -294,14 +374,30 @@ try {
         assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
         assert.deepEqual(calls.map(({ intent }) => intent), ['ui.contract.v2']);
       } else {
-        await page.locator('[data-form-record="17"][data-state="ok"]').waitFor({ timeout: 20000 });
+        await page.locator(`[data-form-record="${createCase ? 'new' : '17'}"][data-state="ok"]`).waitFor({ timeout: 20000 });
         assert.equal(await form.locator('[data-contract-gap]').count(), 0);
         await form.locator('[data-workspace-primary-content]').waitFor();
-        if (!['valid', 'relation-search', 'relation-tags', 'relation-controls', 'onchange-authority'].includes(mode)) {
+        if (!createCase && !['valid', 'delayed-read', 'early-read', 'early-read-context-changed', 'relation-search', 'relation-tags', 'relation-controls', 'onchange-authority'].includes(mode)) {
           assert.equal(await form.getByRole('button', { name: /保存|提交/ }).count(), 0);
         }
-        assert.ok(calls.some(({ intent, op }) => intent === 'api.data' && op === 'read'), JSON.stringify(calls));
+        if (createCase) {
+          const defaults = calls.filter(({ intent, op }) => intent === 'api.data' && op === 'default_get');
+          assert.equal(defaults.length, 1, 'the create form consumes one defaults request');
+          assert.deepEqual(defaults[0].fields, ['name']);
+          assert.equal(defaults[0].context.active_test, false);
+          assert.equal(await form.locator('[data-field-name="name"] input').inputValue(), '契约初始化默认值');
+        } else {
+          assert.ok(calls.some(({ intent, op }) => intent === 'api.data' && op === 'read'), JSON.stringify(calls));
+        }
         assert.ok(calls.every(({ intent, op }) => intent !== 'execute_button' && !['create', 'write', 'unlink'].includes(op)));
+      }
+      if (mode === 'early-read') {
+        assert.equal(calls.filter(({ intent }) => intent === 'ui.contract.v2').length, 1,
+          'the committed route consumes the contract read completed while its code was loading');
+      }
+      if (mode === 'early-read-context-changed') {
+        assert.equal(calls.filter(({ intent }) => intent === 'ui.contract.v2').length, 2,
+          'the new context must read its own contract after discarding the early reply');
       }
       assert.ok(renderers.some(url => url.includes('/ContractFormPage.vue')));
       assert.ok(!renderers.some(url => url.includes('/ActionView.vue')));
@@ -426,8 +522,22 @@ try {
     } catch (error) {
       throw new Error(`${mode}: ${error.message}\npage errors=${JSON.stringify(errors)}\ncalls=${JSON.stringify(calls)}\nDOM=${(await page.locator('body').innerText()).slice(0, 1300)}`, { cause: error });
     } finally {
+      releasePageModule?.();
+      releaseRecordRead?.();
+      releaseFormModule?.();
       await page.close();
     }
+  }
+  const sectionPage = await browser.newPage();
+  try {
+    await sectionPage.goto(`${base}/__form_contract_authority.html?case=section-navigation`);
+    await sectionPage.locator('[data-section-link="first"][aria-current="location"]').waitFor();
+    await sectionPage.getByRole('button', { name: 'Second section', exact: true }).click();
+    await sectionPage.locator('[data-section-link="second"][aria-current="location"]').waitFor();
+    await sectionPage.waitForFunction(() => document.activeElement?.id === 'second-section');
+    console.log('[form_contract_authority_browser] section-navigation PASS');
+  } finally {
+    await sectionPage.close();
   }
   console.log(`[form_contract_authority_browser] PASS cases=${cases.length} actual_scene_route=true fixture_contract=true`);
 } finally {

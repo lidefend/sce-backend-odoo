@@ -351,8 +351,9 @@ export function useRecordFormState(context: {
   );
 
   function initializeOnchangeFromDefaults(fields: Iterable<string>): Promise<boolean> {
+    const rules = context.contractV2ActionRules.value;
     for (const name of fields) {
-      if (isFieldWritable(name) && fieldRequiresServerOnchange(context.contractV2ActionRules.value, name)) {
+      if (fieldRequiresServerOnchange(rules, name) && isFieldWritable(name)) {
         context.changedFieldSet.add(name);
       }
     }

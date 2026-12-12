@@ -1008,4 +1008,11 @@ assert.throws(
 );
 cases += 1;
 
+const emptyFormStore = { widgetsByFieldCode: new Map() } as ContractV2NormalizedStore;
+const separateFormStore = { widgetsByFieldCode: new Map() } as ContractV2NormalizedStore;
+check(resolveContractV2FormFieldMap(emptyFormStore), resolveContractV2FormFieldMap(emptyFormStore),
+  'form consumers share one projection for the admitted store');
+check(resolveContractV2FormFieldMap(emptyFormStore) === resolveContractV2FormFieldMap(separateFormStore), false,
+  'a replacement contract receives its own descriptor projection');
+
 console.log(`[frontend.contract.shape.projection] PASS cases=${cases}`);

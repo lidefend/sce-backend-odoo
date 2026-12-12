@@ -78,11 +78,17 @@ class ProductConfigurationCapabilityCatalogHandler(BaseIntentHandler):
                     "source_authority": self.source_authority_contract(),
                 },
             }
-        audiences = resolve_audiences(self.env.user)
-        data = build_catalog(manifest, audiences)
-        from odoo.addons.smart_core.core.capability_provider import load_capabilities_for_user
-        data["user_capabilities"] = build_user_capabilities(
-            load_capabilities_for_user(self.env, self.env.user))
+        params = self.params if payload is None else payload
+        if isinstance(params, dict) and isinstance(params.get("params"), dict):
+            params = params["params"]
+        data = build_catalog(manifest, resolve_audiences(self.env.user))
+        if isinstance(params, dict) and params.get("projection") == "login_home":
+            data = {"schema_version": data["schema_version"], "login_home": data["login_home"]}
+        else:
+            from odoo.addons.smart_core.core.capability_provider import load_capabilities_for_user
+            data["user_capabilities"] = build_user_capabilities(
+                load_capabilities_for_user(self.env, self.env.user)
+            )
         data["success"] = True
         data["reason_code"] = "OK"
         return {

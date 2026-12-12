@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 from odoo import api, fields, models, tools
@@ -59,9 +60,10 @@ class ScProductPolicy(models.Model):
         "tuple(self.env.context.get('allowed_company_ids') or ())",
         "self.env.su",
         "tuple((key, str(self.env.context.get(key) or '')) for key in ('product_key', 'base_product_key', 'edition_key', 'delivery_product_key', 'delivery_base_product_key', 'delivery_edition_key'))",
+        "str(self.env.context.get('sc.bundle') or '')",
         "self._sc_route_authority_cache_key()",
     )
-    def published_route_authority(self):
+    def _published_route_snapshot(self, *, qualified_authority=None):
         """Published route authority for the current principal, process-cached.
 
         The value is stored in Odoo's default registry cache bucket, so core
@@ -70,9 +72,31 @@ class ScProductPolicy(models.Model):
         """
         from odoo.addons.smart_core.delivery.runtime_route_authority import (
             _build_runtime_route_authority,
+            index_published_scene_targets,
         )
 
-        return _build_runtime_route_authority(self.env)
+        authority = (
+            _build_runtime_route_authority(self.env)
+            if qualified_authority is None else deepcopy(qualified_authority)
+        )
+        return authority, index_published_scene_targets(authority)
+
+    @api.model
+    def published_route_authority(self):
+        return self._published_route_snapshot()[0]
+
+    @api.model
+    def _remember_startup_route_authority(self, delivery):
+        from odoo.addons.smart_core.delivery.effective_delivery_inputs import _resolve_startup_delivery_identity
+
+        # Admission uses the effective product of this environment. Startup can
+        # explicitly request a different product. Such results belong to their
+        # own request and must not prime this environment's publication cache.
+        expected = _resolve_startup_delivery_identity(self.env, dict(self.env.context or {}))
+        keys = ("product_key", "base_product_key", "edition_key")
+        if any(expected[key] != delivery.identity[key] for key in keys):
+            return
+        self._published_route_snapshot(qualified_authority=delivery.route_authority)
 
     @api.model
     def _apply_company_route_scope(self, authority):

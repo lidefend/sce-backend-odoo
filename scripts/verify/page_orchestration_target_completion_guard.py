@@ -179,8 +179,8 @@ def main() -> int:
         "ContractPageRoute.vue",
         files["page_route"],
         [
-            "loadSceneContractV2(identity.sceneKey, {",
-            "resolveScenePageView(result.snapshot, identity.viewType)",
+            "loadSceneContractV2(identity.sceneKey, identity.options)",
+            "resolveScenePageView(result.snapshot, requestedViewType)",
             "providePageContractBootstrap(bootstrap, loadPageContract)",
         ],
         errors,

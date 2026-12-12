@@ -192,7 +192,7 @@ export function useWorkspaceHome() {
     catalogError.value = '';
     catalogGap.value = '';
     try {
-      const catalog = await session.loadProductCapabilityCatalog();
+      const catalog = await session.loadProductCapabilityHomeCatalog();
       if (!current()) return;
       loginBlocks.value = projectLoginHomeBlocks(catalog);
     } catch (err) {
@@ -210,7 +210,7 @@ export function useWorkspaceHome() {
 
   async function load() {
     const requestSequence = ++loadRequestSequence;
-    catalogRequestSequence += 1;
+    const catalogRequest = ++catalogRequestSequence;
     catalogLoading.value = false;
     catalogError.value = '';
     catalogGap.value = '';
@@ -231,22 +231,26 @@ export function useWorkspaceHome() {
       return;
     }
     const requestEpoch = currentContextEpoch();
+    const ownsLoad = () => !disposed && requestSequence === loadRequestSequence
+      && isCurrentContextEpoch(requestEpoch);
     loading.value = true;
+    catalogLoading.value = true;
     error.value = '';
     unsupported.value = false;
     workWorkspace.value = null;
-    void loadCatalog();
-    void session.loadWorkspaceScenarioProjection().catch(() => {
-      // Fail-closed: a failed projection must not expand home entries.
-    });
+    if (!session.scenarioSurface) {
+      void session.loadWorkspaceScenarioProjection().catch(() => {
+        // Fail-closed: a failed projection must not expand home entries.
+      });
+    }
     try {
       const [result] = await Promise.all([
         fetchMyWorkSummary(undefined, undefined, { page: 1, sortBy: 'priority', sortDir: 'desc' }),
         session.loadWorkspaceHomeOnDemand(),
       ]);
-      if (isCurrentContextEpoch(requestEpoch) && requestSequence === loadRequestSequence) workWorkspace.value = result.product_workspace || null;
+      if (ownsLoad()) workWorkspace.value = result.product_workspace || null;
     } catch (err) {
-      if (isCurrentContextEpoch(requestEpoch) && requestSequence === loadRequestSequence) {
+      if (ownsLoad()) {
         if (text((err as { reasonCode?: unknown } | null)?.reasonCode) === 'INTENT_NOT_FOUND') {
           unsupported.value = true;
         } else {
@@ -254,7 +258,12 @@ export function useWorkspaceHome() {
         }
       }
     } finally {
-      if (isCurrentContextEpoch(requestEpoch) && requestSequence === loadRequestSequence) loading.value = false;
+      if (ownsLoad()) {
+        loading.value = false;
+        // The access catalogue only feeds the secondary home section. Keep it
+        // behind the first home read and discard pending work on navigation.
+        if (catalogRequest === catalogRequestSequence) void loadCatalog();
+      }
     }
   }
 

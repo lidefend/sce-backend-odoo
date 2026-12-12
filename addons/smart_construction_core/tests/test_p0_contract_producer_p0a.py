@@ -698,7 +698,7 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
         # Scene declarations are installed by the Scene extension. This focused
         # smart_construction_core test supplies the declaration identity only;
         # the handler still resolves and validates the real native Action/Menu.
-        handler._scene_declaration = lambda key: {
+        handler._scene_declaration = lambda key, _timings: {
             "code": key,
             "target": {
                 "action_id": action.id,
@@ -758,7 +758,7 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
             self.env,
             su_env=self.env["ir.model"].sudo().env,
         )
-        handler._scene_declaration = lambda key: {
+        handler._scene_declaration = lambda key, _timings: {
             "code": key,
             "target": {
                 "action_id": action.id,
@@ -823,7 +823,7 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
             self.env,
             su_env=self.env["ir.model"].sudo().env,
         )
-        handler._scene_declaration = lambda key: {
+        handler._scene_declaration = lambda key, _timings: {
             "code": key,
             "target": {
                 "action_id": action.id,

@@ -91,6 +91,8 @@ const hintId = `form-section-navigation-${useId()}`;
 let scrollOwner: HTMLElement | Window | null = null;
 let resizeObserver: ResizeObserver | null = null;
 let activeFrame = 0;
+let bindingPending = false;
+let overflowPending = false;
 let activationReleaseTimer = 0;
 let activatedKey = '';
 // A horizontal track position is owned by the reader once they move it: the
@@ -112,22 +114,23 @@ function rootElement() {
   return navRef.value?.closest<HTMLElement>(props.rootSelector) || null;
 }
 
-function targetFor(item: SectionNavigationItem) {
-  const matches = [...(rootElement()?.querySelectorAll<HTMLElement>(item.selector) || [])];
+function targetFor(item: SectionNavigationItem, root = rootElement()) {
+  const matches = [...(root?.querySelectorAll<HTMLElement>(item.selector) || [])];
   return matches.find((candidate) => !matches.some((other) => other !== candidate && candidate.contains(other))) || matches[0] || null;
 }
 
-function visibleTarget(item: SectionNavigationItem) {
-  const target = targetFor(item);
+function visibleTarget(item: SectionNavigationItem, root = rootElement()) {
+  const target = targetFor(item, root);
   return target && target.getClientRects().length ? target : null;
 }
 
 function updateOverflow() {
   const track = trackRef.value;
   if (!track) return;
-  trackOverflows.value = track.scrollWidth > track.clientWidth + 2;
-  hasMoreBefore.value = track.scrollLeft > 2;
-  hasMoreAfter.value = track.scrollLeft + track.clientWidth < track.scrollWidth - 2;
+  const { scrollWidth, clientWidth, scrollLeft } = track;
+  trackOverflows.value = scrollWidth > clientWidth + 2;
+  hasMoreBefore.value = scrollLeft > 2;
+  hasMoreAfter.value = scrollLeft + clientWidth < scrollWidth - 2;
 }
 
 function holdUserTrackPosition() {
@@ -197,17 +200,19 @@ function sectionAnchor() {
   return Math.max(navBottom, headerBottom, ownerTop) + 12;
 }
 
-function applyActiveSection(preferredKey = '') {
-  const visible = props.items.map((item) => ({ item, target: visibleTarget(item) })).filter((entry) => entry.target);
+function applyActiveSection(preferredKey = '', initializing = false) {
+  const root = rootElement();
+  const visible = props.items.map((item) => ({ item, target: visibleTarget(item, root) })).filter((entry) => entry.target);
+  if (initializing) activeKey.value = visible[0]?.item.key || '';
   if (!visible.length) return;
   const anchor = sectionAnchor();
-  const visibleBottom = scrollOwner instanceof HTMLElement
-    ? scrollOwner.getBoundingClientRect().bottom
-    : window.innerHeight;
   const nextActiveKey = activeSectionKeyAtAnchor(
     visible.map((entry) => ({ key: entry.item.key, top: entry.target?.getBoundingClientRect().top || 0 })),
     anchor,
-    preferredKey ? { preferredKey, visibleBottom } : undefined,
+    preferredKey ? {
+      preferredKey,
+      visibleBottom: scrollOwner instanceof HTMLElement ? scrollOwner.getBoundingClientRect().bottom : window.innerHeight,
+    } : undefined,
   );
   if (activeKey.value !== nextActiveKey) {
     activeKey.value = nextActiveKey;
@@ -217,11 +222,25 @@ function applyActiveSection(preferredKey = '') {
 
 function updateActiveSection() {
   activeFrame = 0;
-  applyActiveSection();
+  const initializing = bindingPending;
+  if (initializing) {
+    bindingPending = false;
+    const owner = resolveScrollOwner();
+    if (owner !== scrollOwner) {
+      scrollOwner?.removeEventListener('scroll', queueActiveSection);
+      scrollOwner = owner;
+      scrollOwner.addEventListener('scroll', queueActiveSection, { passive: true });
+    }
+  }
+  if (overflowPending) {
+    overflowPending = false;
+    updateOverflow();
+  }
+  if (initializing || !activatedKey) applyActiveSection('', initializing);
 }
 
 function queueActiveSection() {
-  if (activatedKey) return;
+  if (activatedKey && !bindingPending && !overflowPending) return;
   if (activeFrame) return;
   activeFrame = window.requestAnimationFrame(updateActiveSection);
 }
@@ -294,21 +313,16 @@ async function activate(item: SectionNavigationItem) {
 
 function bindNavigation() {
   releaseUserTrackPosition();
-  if (scrollOwner) scrollOwner.removeEventListener('scroll', queueActiveSection);
-  scrollOwner = resolveScrollOwner();
-  scrollOwner.addEventListener('scroll', queueActiveSection, { passive: true });
-  activeKey.value = props.items.find(visibleTarget)?.key || '';
-  void nextTick(() => {
-    updateOverflow();
-    updateActiveSection();
-  });
+  bindingPending = true;
+  overflowPending = true;
+  queueActiveSection();
 }
 
 onMounted(() => {
   window.addEventListener('pointerup', onTrackPointerUp, true);
   window.addEventListener('pointercancel', onTrackPointerUp, true);
   resizeObserver = new ResizeObserver(() => {
-    updateOverflow();
+    overflowPending = true;
     queueActiveSection();
   });
   if (trackRef.value) resizeObserver.observe(trackRef.value);

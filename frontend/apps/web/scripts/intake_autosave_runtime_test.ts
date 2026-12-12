@@ -361,6 +361,7 @@ assert.equal(restoreIntakeAutosavePayload({ policy, key, identity, now }).status
 const writableIdentity = { ...identity, form_instance: 'writable-intersection' };
 const writableKey = buildIntakeAutosaveKey(policy, writableIdentity);
 const writable = new Set(['name', 'sequence', 'active']);
+const writableActive = ref(true);
 const writableFormData: Record<string, unknown> = {
   name: 'Server default',
   manager_id: false,
@@ -373,7 +374,7 @@ const writableRuntime = useIntakeAutosaveRuntime({
   identity: ref(writableIdentity),
   hasRecord: ref(null),
   formData: writableFormData,
-  isActive: ref(true),
+  isActive: writableActive,
   isDirty: ref(true),
   paused: ref(true),
   isFieldWritable: (name) => writable.has(name),
@@ -382,6 +383,7 @@ const writableRuntime = useIntakeAutosaveRuntime({
   },
   onNotice: () => undefined,
 });
+assert.equal(writableRuntime.watchSource(), null, 'autosave does not watch draft values before initialization');
 persistIntakeAutosavePayload({
   policy,
   key: writableKey,
@@ -405,6 +407,13 @@ assert.deepEqual(writableFormData, {
   sequence: 9,
   active: false,
 }, 'restore only writes fields writable in the current form contract');
+Object.defineProperty(writableFormData, 'unrelated_notes', {
+  enumerable: true,
+  get: () => { throw new Error('autosave must not read fields outside its policy'); },
+});
+assert.deepEqual(writableRuntime.watchSource(), [writableKey, true, 'Draft name', 9, false]);
+writableActive.value = false;
+assert.equal(writableRuntime.watchSource(), null, 'a deactivated form stops watching draft values');
 
 const cleanIdentity = { ...identity, form_instance: 'clean-reversion' };
 const cleanKey = buildIntakeAutosaveKey(policy, cleanIdentity);
@@ -445,4 +454,4 @@ assert.equal(
   'returning every field to the initial clean values must clear the old draft',
 );
 
-console.log('[intake-autosave-runtime] PASS cases=33');
+console.log('[intake-autosave-runtime] PASS cases=36');
