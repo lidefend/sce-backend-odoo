@@ -17,11 +17,11 @@ Generated from repository source files. This report is informational during the 
 | 7664 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7268 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 7061 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7074 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4856 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
-| 4833 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4832 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4565 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4104 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
@@ -303,11 +303,11 @@ Generated from repository source files. This report is informational during the 
 | 7664 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7268 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 7061 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 7074 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4856 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
-| 4833 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4832 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4565 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4104 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |

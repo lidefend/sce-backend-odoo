@@ -1140,3 +1140,11 @@
 - 必须：在可回滚的保存点内通过正式组合器准备立项声明，再回到原安装状态继续其他事实对账。涉及同一工作树的 ORM 门禁按顺序运行。
 - 验证：make verify.product.fact_closure.orm，应覆盖立项及供应商会计科目两种发布状态，不扩展 ORM selector。
 - 来源：addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py
+
+### PIT-141 — Scene 创建条件读取必须先校验运行态契约
+
+- 现象：Web 启用 Scene 创建表单的条件读取后，命中旧的创建 ETag 快捷分支会提前返回 304。
+- 根因：原生委派进入普通契约处理器时，旧 ETag 读取发生在最终节点、组件能力和当前运行态封装之前。
+- 必须：Scene 重新读取沿已准入的原生委派完成当次运行态校验和封装，再比较 ETag。将直接创建入口的既有快捷分支限制在其原调用范围。
+- 验证：运行契约 V2 节点与边界单测，覆盖 Scene 创建、直接创建、记录绑定及联动授权的快捷分支选择。
+- 来源：addons/smart_core/handlers/ui_contract_v2.py

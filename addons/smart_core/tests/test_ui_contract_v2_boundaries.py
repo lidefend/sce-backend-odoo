@@ -595,7 +595,7 @@ class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
                                            "source_token": "source", "relation_search_projected": relation_search})
                 self.assertEqual(bool(result), expected)
 
-    def test_only_create_keeps_the_early_hot_cache_etag_shortcut(self):
+    def test_only_direct_record_free_create_can_use_the_early_hot_cache_etag_shortcut(self):
         path = Path(__file__).resolve().parents[1] / "handlers/ui_contract_v2.py"
         tree = ast.parse(path.read_text())
         handle_contract = next(
@@ -610,10 +610,23 @@ class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
             and "get_assembled_runtime_etag" in ast.unparse(node)
         ]
         self.assertEqual(len(early_runtime_etag_reads), 1)
-        guard = ast.unparse(early_runtime_etag_reads[0].value)
-        self.assertIn("is_create_request", guard)
-        self.assertIn("not runtime_record_id", guard)
-        self.assertNotIn("not is_create_request", guard)
+        shortcut = early_runtime_etag_reads[0].value
+        self.assertIsInstance(shortcut, ast.IfExp)
+        guard = compile(ast.Expression(shortcut.test), str(path), "eval")
+        baseline = {
+            "is_create_request": True, "scene_native_request": False,
+            "runtime_record_id": 0, "onchange_authorization": False,
+            "cache_key": "key", "source_token": "source", "client_contract_etag": "etag",
+        }
+        self.assertTrue(eval(guard, dict(baseline)))
+        for override in (
+            {"scene_native_request": True},
+            {"is_create_request": False},
+            {"runtime_record_id": 7},
+            {"onchange_authorization": True},
+        ):
+            with self.subTest(override=override):
+                self.assertFalse(eval(guard, {**baseline, **override}))
 
         handle = next(
             node
