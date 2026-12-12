@@ -1,0 +1,137 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "1772ba2467ea79f2d7b43d50758ba536d3d08a09",
+  "scope": [
+    "frontend/apps/web/src/utils/fieldSemantics.ts",
+    "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+    "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+    "scripts/verify/frontend_localized_display_contract_test.ts",
+    "frontend/apps/web/scripts/bound_form_configuration_test.ts",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "docs/ops/iterations/frontend_presentation_locale_followup_10_20261213.md",
+    ".agent/goals/FRONTEND-PRESENTATION-LOCALE-FOLLOWUP-10-20261213.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-LOCALE-FOLLOWUP-10-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing localized display, hierarchical worksheet, form configuration, typecheck, lint and agent ledger tests only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.business_semantics.unit verify.frontend.hierarchical_worksheet.unit verify.frontend.bound_form_configuration.unit verify.frontend.rendering_detail_state.unit verify.frontend.typecheck.strict verify.frontend.lint.src verify.agent.ledger.unit",
+      "reason": "The batch changes shared numeric formatting, a worksheet consumer, form configuration time formatting and content-bound rendering inventories."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The final candidate must integrate against current main before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused presentation batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The formatters continue consuming existing Contract V2 field and timestamp facts."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "business_semantics": {
+      "target": "verify.frontend.business_semantics.unit",
+      "inputs": [
+        "frontend/apps/web/src/utils/fieldSemantics.ts",
+        "scripts/verify/frontend_localized_display_contract_test.ts",
+        "scripts/verify/frontend_business_semantics_guard.py",
+        "scripts/verify/test_frontend_business_semantics_guard.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "hierarchical_worksheet": {
+      "target": "verify.frontend.hierarchical_worksheet.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+        "frontend/apps/web/src/utils/fieldSemantics.ts",
+        "frontend/apps/web/scripts/hierarchical_worksheet_interaction_test.ts",
+        "frontend/apps/web/scripts/hierarchical_worksheet_domain_tab_test.ts",
+        "frontend/apps/web/scripts/hierarchical_worksheet_load_stage_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "bound_form_configuration": {
+      "target": "verify.frontend.bound_form_configuration.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+        "frontend/apps/web/scripts/bound_form_configuration_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "rendering_detail": {
+      "target": "verify.frontend.rendering_detail_state.unit",
+      "inputs": [
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/generate_frontend_visual_projection_inventory.py",
+        "scripts/audit/generate_frontend_official_design_alignment_inventory.py",
+        "scripts/verify/frontend_rendering_detail_state_guard.py",
+        "scripts/verify/test_frontend_rendering_detail_state_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/utils/fieldSemantics.ts",
+        "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+        "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/utils/fieldSemantics.ts",
+        "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+        "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-LOCALE-FOLLOWUP-10-20261213.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-LOCALE-FOLLOWUP-10-20261213/run.json",
+        "docs/ops/iterations/frontend_presentation_locale_followup_10_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Finish the ledger receipt and commit FE-PRESENTATION-10, then publish the exact HEAD and run required PR CI.",
+  "id": "FRONTEND-PRESENTATION-LOCALE-FOLLOWUP-10-20261213",
+  "branch": "feature/frontend-presentation-followup-20261213",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-LOCALE-FOLLOWUP-10-20261213.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_locale_followup_10_20261213.md"
+}

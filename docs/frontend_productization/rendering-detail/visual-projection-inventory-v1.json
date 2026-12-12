@@ -287,7 +287,7 @@
     },
     {
       "category": "other",
-      "digest": "789151d3d31a45a8d7f50608730b352845f218460babd92d9586014b149f474b",
+      "digest": "25531b4be96f336c90391a89fcf31975550bf7f5ee9c96e8e9c2439d2d741333",
       "nativeStyleSelectors": [],
       "path": "components/action/HierarchicalWorksheet.vue",
       "referenceNativeStyleSelectors": [
@@ -3402,7 +3402,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "2be4626946ddbdc8444dc1ea9fcc8687ec7b3434c9751d39b86cb12e8f64a3c1",
+  "currentInputDigest": "438eb30758acab83a9c3b79ba6d23d6c62cc41dfbca6f013a57166e51c05db1f",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",

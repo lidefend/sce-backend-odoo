@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-LOCALE-FOLLOWUP-10-20261213",
+    "title": "Finish runtime locale consumption in remaining generic formatters",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Shared numeric display and form configuration operation time",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Remove the remaining direct zh-CN formatting in generic numeric fields, hierarchical worksheets and form configuration operation time while preserving declared type, precision and temporal source values.",
+    "why_here": "Locale is frontend presentation policy; field type, digits and timestamp remain contract facts.",
+    "why_not_elsewhere": [
+      "No Contract V2 or backend change is required.",
+      "No field type, precision, sorting, permission or write behavior changes.",
+      "No ORM or runtime environment is involved."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/utils/fieldSemantics.ts",
+        "frontend/apps/web/src/components/action/HierarchicalWorksheet.vue",
+        "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+        "scripts/verify/frontend_localized_display_contract_test.ts",
+        "frontend/apps/web/scripts/bound_form_configuration_test.ts"
+      ],
+      "product_behavior": "Numeric groups/decimals and configuration operation times follow runtime locale; displayed values and ordering do not change semantically."
+    },
+    "exclusions": [
+      "Contract V2 or backend changes",
+      "Numeric precision, temporal source, status, permission or write changes",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-LOCALE-FOLLOWUP-10-20261213/run.json"
+  }
+}

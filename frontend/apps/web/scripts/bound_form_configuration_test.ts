@@ -8,6 +8,7 @@ import {
   isDeclaredLayoutContainerToken,
   nativeChildSegments,
 } from '../src/components/template/nativeChildSequence';
+import { formatFormConfigOperationTime } from '../src/pages/contractForm/formConfigHelpers';
 const field = (position: number) => ({ type: 'field', containerType: 'field', name: 'same_name', label: 'Name',
   nativeLocator: `/form/group/field[${position}]`, occurrenceIndex: position, children: [] }) as unknown as ContractV2Container;
 const parent = { type: 'group', containerType: 'group', name: '', nativeLocator: '/form/group', occurrenceIndex: 1,
@@ -72,3 +73,12 @@ assert(summary.some((line) => line.startsWith('显隐：') && line.endsWith('隐
 assert(summary.some((line) => line.startsWith('顺序：') && line.includes(' → ')));
 assert(summary.some((line) => line.startsWith('分组：Contacts')));
 console.log('[bound_form_configuration_test] PASS summary categories=4');
+
+const operationAt = '2026-12-13T08:05:09+08:00';
+assert.match(
+  formatFormConfigOperationTime(operationAt, 'ar-EG'),
+  /[\u0660-\u0669]{2}:[\u0660-\u0669]{2}:[\u0660-\u0669]{2}/,
+  'form configuration operation time must follow the runtime locale digits',
+);
+assert.equal(formatFormConfigOperationTime('not-a-date', 'en-US'), '');
+console.log('[bound_form_configuration_test] PASS operation locale cases=2');
