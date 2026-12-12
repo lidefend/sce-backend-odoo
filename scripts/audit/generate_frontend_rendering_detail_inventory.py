@@ -309,6 +309,18 @@ BATCH_BINDINGS = {
             "scinlinestate": {"states": {"loading", "error"}, "minimum": 5},
         },
     },
+    "p0-presentation-residual-state-completion-v1": {
+        "frontend/apps/web/src/components/action/BatchFailureResult.vue": {
+            "scdialog": {"minimum": 1},
+            "scinlinestate": {"minimum": 2},
+            "scbutton": {"minimum": 4},
+        },
+        "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue": {
+            "scbutton": {"minimum": 1},
+            "sccheckbox": {"minimum": 2},
+            "scselect": {"minimum": 1},
+        },
+    },
 }
 PENDING_BATCHES = {
 }

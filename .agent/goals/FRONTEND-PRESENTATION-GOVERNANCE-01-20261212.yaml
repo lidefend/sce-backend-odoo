@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-GOVERNANCE-01-20261212",
+    "title": "Reconcile frontend presentation governance gates and ownership",
+    "status": "active",
+    "formal_product_layer": "P0/P4",
+    "layer_target": "Frontend presentation guards, generated inventories and ownership registries",
+    "module": [
+      "frontend/apps/web",
+      "scripts/verify",
+      "scripts/audit",
+      "docs/frontend_productization/rendering-detail"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Make the current presentation governance checks match the implemented contract-consumption semantics, restore zero unassigned P0 presentation surfaces, and refresh generated inventories without changing product behavior.",
+    "why_here": "The failures come from stale guard patterns, generated baselines and missing ownership declarations rather than page business logic.",
+    "why_not_elsewhere": [
+      "No Contract V2 or Odoo business fact change is needed.",
+      "Native ACL, Record Rule and group mechanisms are outside this presentation topic.",
+      "No runtime database or browser evidence is required for these static ownership defects."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/verify/frontend_business_semantics_guard.py",
+        "scripts/verify/test_frontend_business_semantics_guard.py",
+        "scripts/verify/frontend_shared_surface_semantic_boundary_guard.py",
+        "scripts/verify/test_frontend_shared_surface_semantic_boundary_guard.py",
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "make/dev_test.mk",
+        "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+        "docs/audit/native-scene-01/inventories/"
+      ],
+      "product_behavior": "No product behavior change; governance checks and inventory ownership only."
+    },
+    "exclusions": [
+      "Vue/TS runtime product changes",
+      "Contract V2 schema or backend contract changes",
+      "Page redesign or title identity implementation",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-GOVERNANCE-01-20261212/run.json"
+  }
+}

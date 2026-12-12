@@ -1541,7 +1541,7 @@
     },
     {
       "category": "collection",
-      "digest": "9cadd82a1bd29102417e5205a05d6f44086015fcd86ff3fc496ebfed26d96fac",
+      "digest": "b82bea64664e7d9a611585c7706a1f5042c7df30766c8c4a9a727bf1ff8ed58c",
       "nativeStyleSelectors": [],
       "path": "components/product-list/CollectionMobileRecordRow.vue",
       "referenceNativeStyleSelectors": [],
@@ -1980,7 +1980,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "a52085c7341f0afa07d007af1c551ecdb52ecb0aaf053939bc32ad446356210b",
+      "digest": "eff2cbe388b947e2a5c5821b93a7609ae753afc68b27cc1e9386a24aa8f75a8e",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/ProfessionalMany2oneFieldControl.vue",
       "referenceNativeStyleSelectors": [],
@@ -1993,7 +1993,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "f9992c20ca9d9dab7488e2ae2d94631b599e144888f98d07a757f1da042a5a3b",
+      "digest": "1273d9c04bc9a00981e643a0d97d97b174689341654aed78cdfa8956da0d210f",
       "nativeStyleSelectors": [],
       "path": "components/professional-fields/ProfessionalManyToManySelect.vue",
       "referenceNativeStyleSelectors": [],
@@ -2013,7 +2013,7 @@
     },
     {
       "category": "dashboard",
-      "digest": "0b88078f1f625d2a4f1e7bb5295a36ca6f74f9935dd251ecafd5ac5b99a331e7",
+      "digest": "ab40381c8daa93bd33e01c522cba6ed75cede352f3ce0c84acd0d9153e7f4ed0",
       "nativeStyleSelectors": [],
       "path": "components/role-home/WorkspaceHome.vue",
       "referenceNativeStyleSelectors": [
@@ -2055,7 +2055,7 @@
     },
     {
       "category": "other",
-      "digest": "2c3f8dd89ba4cae8c49ac8fc34922e8cbbccb52ddcc507ab74f3dd5d316919ba",
+      "digest": "3a0335db43b93d188665d52305b8a2a59878e673c2ddfd7b2936172fa14dff40",
       "nativeStyleSelectors": [],
       "path": "components/scene/ScenarioActivationPanel.vue",
       "referenceNativeStyleSelectors": [],
@@ -2279,7 +2279,7 @@
     },
     {
       "category": "shell",
-      "digest": "1e273df3b6263cf050d1048af91534984ba91c351fe2e326c6dc8ad4c1708b8d",
+      "digest": "73f1d77df075731a8b95289fae3c4e4c234af9630dfabcf99310e6ebb4667458",
       "nativeStyleSelectors": [],
       "path": "layouts/AppShell.vue",
       "referenceNativeStyleSelectors": [],
@@ -2358,7 +2358,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "0ef706106bc1c405725d8b20e7dbcebe5af6c9fa10e190c407a94438971f124b",
+      "digest": "ca9715173d907e24303292f5abc5f996f3ee89bdc5b7853986676cc17ca8c2af",
       "nativeStyleSelectors": [],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2385,7 +2385,7 @@
     },
     {
       "category": "other",
-      "digest": "223d434ff364d99d155e43e407feff0bcebdf503edcfb5e7e54ff6d5f47573f2",
+      "digest": "e35f6134e3fc1666afdb0d4cf58fa10b6e32675ae8a550f792d511d6b934dc7a",
       "nativeStyleSelectors": [],
       "path": "pages/ContractPageRoute.vue",
       "referenceNativeStyleSelectors": [],
@@ -2408,7 +2408,7 @@
     },
     {
       "category": "collection",
-      "digest": "9ddeca7d8959f3e57713dad1d11847e2e87dfcf15db5285462174e4f1528df8e",
+      "digest": "3542f1df981cc843adab1eae2d14111fe77045a2b63e27724efbde4dc970e99c",
       "nativeStyleSelectors": [],
       "path": "pages/ListPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2548,7 +2548,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "b98cfff1449202213d351fcc0eaeef69e9e081878fb1e300f39ea1a771ce6c06",
+      "digest": "1349ee45c9dfdbb4c281f7a900334fd8b5dd7d388ab79d3b84a3515543d2cf26",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ContractFormProductHeader.vue",
       "referenceNativeStyleSelectors": [],
@@ -2612,7 +2612,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "1c202e44f454ce0bdc37901e7a43740d3b0a193268852121b5fca60f9366bf8d",
+      "digest": "f0a38217f75e1752b1af2475c16dec5b279160a039bd685cd422584fafcc2893",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/FormSectionNavigation.vue",
       "referenceNativeStyleSelectors": [],
@@ -2770,7 +2770,21 @@
     },
     {
       "category": "relations-x2many",
-      "digest": "7f13b212152a8ad7f22c511318937456b73cdd0487f88a7a3b2179c9e9a9c421",
+      "digest": "eba086ec0efcf6c03cdd90dc508cbb1b4a2dabf7efe675dd0ec7fc2c149d631b",
+      "nativeStyleSelectors": [],
+      "path": "pages/contractForm/RelationSearchControlsPanel.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": false,
+      "referenceScComponents": [],
+      "scComponents": [
+        "ScButton",
+        "ScCheckbox",
+        "ScSelect"
+      ]
+    },
+    {
+      "category": "relations-x2many",
+      "digest": "0aa7d0d3ff132c3908f362726cea99d90988579e59931a3146a2f572399f0755",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/RelationSearchDialog.vue",
       "referenceNativeStyleSelectors": [],
@@ -2788,6 +2802,7 @@
         "ScInput",
         "ScLoading",
         "ScRadio",
+        "ScSelect",
         "ScTable"
       ]
     },
@@ -2829,7 +2844,7 @@
     },
     {
       "category": "collection",
-      "digest": "abe9ffbee44208097a0dc237be6c1609ec54593e6bf402b9469a59eaa29d8b00",
+      "digest": "d29795b68d9bc8f27f30d1369c4b623ec63cf6d636ac82a4a18e87d1085e0e2e",
       "nativeStyleSelectors": [],
       "path": "views/ActionView.vue",
       "referenceNativeStyleSelectors": [],
@@ -2945,7 +2960,7 @@
     },
     {
       "category": "other",
-      "digest": "375b59512de82d172e0325060f3f0a616f2e46c2c0b039d3c3f30a3e77d74155",
+      "digest": "914d20b2b6585578477fab048da413e9b1c9b04105243259547ff500a2f4f188",
       "nativeStyleSelectors": [],
       "path": "views/MyCapabilitiesView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3371,7 +3386,7 @@
     },
     {
       "category": "other",
-      "digest": "38140d9486e17f6a8488cf02a4793373619cfc03a767112f046362e884cfaa3c",
+      "digest": "90bc57730357d59dd5f58546f3f3edcd90a0cb25c864670687a899b0e75bc557",
       "nativeStyleSelectors": [],
       "path": "views/systemParameter/SystemParameterCatalogView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3387,7 +3402,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "4c0e2d71edad57ec27537d06cd23c3515f15a6a56d5356310a8e8f8b25d2d8cc",
+  "currentInputDigest": "807cff1e7eaf739c78afadd3b9ff9cd58d1eef4c66887e690864967eac3cf458",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3635,9 +3650,9 @@
   "scope": "repository formal P0/P1 frontend source projection",
   "summary": {
     "adapterCount": 18,
-    "changedSourceCount": 234,
+    "changedSourceCount": 235,
     "consumerPrimitiveVisualChromeCount": 0,
-    "currentSourceCount": 247,
+    "currentSourceCount": 248,
     "invalidFormalVisualEvidenceBindingCount": 0,
     "projectedAdapterCount": 18,
     "referenceSourceCount": 132,

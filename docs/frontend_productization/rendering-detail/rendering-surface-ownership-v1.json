@@ -147,6 +147,13 @@
       "frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue",
       "frontend/apps/web/src/views/systemParameter/SystemParameterCatalogView.vue"
     ]
+    },
+    "p0-presentation-residual-state-completion-v1": {
+      "formalProductLayer": "P0",
+      "sources": [
+        "frontend/apps/web/src/components/action/BatchFailureResult.vue",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue"
+      ]
   },
     "p3-low-code-administration": {
       "formalProductLayer": "P3",
