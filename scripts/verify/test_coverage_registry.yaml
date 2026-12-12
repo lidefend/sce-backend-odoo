@@ -121,14 +121,6 @@ entries:
   gate: 'make:verify.approval.contract_closure.orm :: approval_contract_closure'
   reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
     Keep as an on-demand disposition until a scheduled or PR gate selects it.
-- group: approval_policy_feedback
-  kind: odoo_tag
-  status: on-demand
-  owner: construction-product
-  dispose: class-selected
-  gate: 'make:verify.local.dev.approval.feedback.orm :: approval_policy_feedback'
-  reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
-    Keep as an on-demand disposition until a scheduled or PR gate selects it.
 - group: approval_scope_authority
   kind: odoo_tag
   status: on-demand

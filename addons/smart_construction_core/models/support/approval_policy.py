@@ -198,35 +198,6 @@ class ScApprovalPolicy(models.Model):
         string="业务单据",
         default=False,
     )
-    processing_advisory = fields.Char(
-        "办理建议", compute="_compute_processing_advisory", sc_ui_usage="interaction",
-        sc_feedback_usage={
-            "purpose": "advisory",
-            "occurrences": [{
-                "view_xmlid": "smart_construction_core.view_sc_approval_policy_form",
-                "native_locator": "/form[1]/sheet[1]/div[1]/field[1]",
-                "occurrence_index": 1,
-            }],
-        },
-    )
-
-    @api.depends("target_model")
-    def _compute_processing_advisory(self):
-        for policy in self:
-            policy.processing_advisory = (
-                self._payment_parameter_change_instruction()
-                if policy.target_model == "payment.request" else ""
-            )
-
-    @api.model
-    def _payment_parameter_change_instruction(self):
-        return _("请从“产品配置 → 系统参数”设置付款申请审批模式并发布变更。")
-
-    _compute_processing_advisory._sc_feedback_evaluation_review = {
-        "purpose": "advisory",
-        "inputs": [{"field": "target_model", "type": "selection"}],
-    }
-
     model_name = fields.Char(compute="_compute_model_name", store=True, index=True, string="技术模型")
     approval_required = fields.Boolean(default=True, tracking=True, string="启用审批")
     trigger = fields.Selection(
@@ -983,13 +954,13 @@ class ScApprovalPolicy(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        default_target = self.default_get(["target_model"]).get("target_model")
+        defaults = self.default_get(["target_model", "company_id"])
         for vals in vals_list:
-            target = vals.get("target_model", default_target)
+            target = vals.get("target_model", defaults.get("target_model"))
             if not target:
                 raise ValidationError(_("请先选择审批规则适用的业务单据。"))
-            if target == "payment.request" and not self.env.su:
-                raise AccessError(self._payment_parameter_change_instruction())
+            if not self.env.su and target == "payment.request" and not vals.get("company_id", defaults.get("company_id")):
+                raise UserError(_("请为付款申请审批规则选择公司。"))
             vals.update(self._normalize_approval_toggle_vals(vals))
             scope_key = vals.get("manager_scope_key")
             if scope_key and not vals.get("manager_group_id"):
@@ -1001,12 +972,13 @@ class ScApprovalPolicy(models.Model):
         return records
 
     def write(self, vals):
-        parameter_fields = {"approval_required", "mode", "active", "company_id", "target_model"}
-        if not self.env.su and parameter_fields.intersection(vals) and (
-            vals.get("target_model") == "payment.request"
-            or any(policy.target_model == "payment.request" for policy in self)
+        if not self.env.su and any(
+            (policy.target_model == "payment.request" and not policy.company_id)
+            or (vals.get("target_model", policy.target_model) == "payment.request"
+                and not vals.get("company_id", policy.company_id))
+            for policy in self
         ):
-            raise AccessError(_("请通过系统参数变更集发布或回滚付款申请审批模式。"))
+            raise UserError(_("请在当前公司的审批规则中设置付款审批。"))
         if "manager_scope_key" in vals and "manager_group_id" not in vals:
             group = self._group_for_approval_scope(vals.get("manager_scope_key"))
             vals = dict(vals, manager_group_id=group.id if group else False)
@@ -1030,8 +1002,8 @@ class ScApprovalPolicy(models.Model):
         return res
 
     def unlink(self):
-        if not self.env.su and any(policy.target_model == "payment.request" for policy in self):
-            raise AccessError(_("付款申请审批模式由系统参数变更集维护，不能直接删除。"))
+        if not self.env.su and any(policy.target_model == "payment.request" and not policy.company_id for policy in self):
+            raise UserError(_("请在当前公司的审批规则中设置付款审批。"))
         active_policies = self.filtered("active")
         if active_policies:
             raise UserError("请先停用审批规则后再删除。")

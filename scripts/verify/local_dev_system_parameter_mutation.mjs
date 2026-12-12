@@ -1,25 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { launchChromium } from './playwright_runtime.mjs';
 
 const target = JSON.parse(process.env.FRONTEND_BASE_CONFIGURATION_DOMAIN_TARGET || '{}');
 const base = process.env.FRONTEND_URL;
 const scenario = process.env.SC_PARAMETER_SCENARIO || 'payment_terms';
-assert.ok(['payment_terms', 'approval', 'approval_chain', 'recovery'].includes(scenario));
+assert.ok(['payment_terms', 'recovery'].includes(scenario));
 const output = path.resolve(`.runtime/agent-runs/PRODUCT-ITERATION-V2-20261020/parameter-mutation-${scenario}`);
-const isApproval = ['approval', 'approval_chain'].includes(scenario);
-const key = isApproval ? 'approval_mode' : 'default_payment_terms';
+const key = 'default_payment_terms';
 const injectedFailure = 'INJECTED_AFTER_PUBLISH';
 assert.equal(target.database, 'sc_dev_demo');
 assert.equal(new URL(base).origin, 'http://127.0.0.1:18081');
 assert.ok(target.parameter_facts && target.user?.id && process.env.E2E_PASSWORD);
-if (scenario === 'approval_chain') {
-  assert.match(process.env.SOURCE_SHA || '', /^[a-f0-9]{40}$/);
-  assert.equal(process.env.SOURCE_SHA, process.env.CANDIDATE_HEAD);
-  assert.match(process.env.CANDIDATE_FINGERPRINT || '', /^[a-f0-9]{64}$/);
-}
 fs.mkdirSync(output, { recursive: true });
 const report = { status: 'failed', head: process.env.CANDIDATE_HEAD, database: target.database,
   principal: target.user.xmlid, scenario, cases: [], recovery: [], errors: [] };
@@ -62,15 +56,7 @@ try {
   const declaration = find(await (await loaded).json(), 'parameters').find(row => row.key === key);
   assert.equal(declaration.available, true);
   assert.equal(declaration.current_value, target.parameter_facts.values[key]);
-  if (isApproval) {
-    assert.equal(target.parameter_facts.approval_configuration.policy.length, 1, 'existing policy required for reversible probe');
-    assert.ok(target.parameter_facts.approval_configuration.definitions.length > 0, 'existing synchronized definitions required');
-    proposed = scenario === 'approval_chain' ? 'single' : (declaration.current_value === 'disabled' ? 'multi' : 'disabled');
-    assert.notEqual(proposed, declaration.current_value, 'consumer journey requires a changed mode');
-    assert.ok(declaration.allowed_values.includes(proposed));
-  } else {
-    proposed = declaration.allowed_values.find(value => value !== declaration.current_value && target.parameter_facts.payment_terms[value]);
-  }
+  proposed = declaration.allowed_values.find(value => value !== declaration.current_value && target.parameter_facts.payment_terms[value]);
   assert.ok(proposed, 'a different declared and backed value is required');
   const card = page.locator(`[data-parameter-key="${key}"]`);
   await card.locator('[data-semantic-component="ScSelect"]').click();
@@ -99,41 +85,9 @@ try {
   assert.equal(change.previous_value, declaration.current_value);
   const active = readback('published');
   assert.equal(active.values[key], proposed);
-  if (isApproval) {
-    assert.equal(active.approval_required, proposed !== 'disabled');
-    if (scenario !== 'approval_chain') assert.notEqual(active.approval_required, target.parameter_facts.approval_required);
-    if (scenario === 'approval_chain') {
-      assert.ok(active.approval_configuration.definitions.every(row => row.active && !row.approve_sequence));
-    }
-    if (proposed === 'disabled') assert.ok(active.approval_configuration.definitions.every(row => !row.active));
-  } else {
-    assert.equal(active.purchase_default, active.payment_terms[proposed]);
-  }
+  assert.equal(active.purchase_default, active.payment_terms[proposed]);
   assert.ok(active.changes.some(row => row.id === change.id && row.state === 'published'));
-  report.cases.push({ key, publish: 'passed', consumer: isApproval ? 'approval_routing_decision' : 'purchase_default', change_id: change.id });
-  if (scenario === 'approval_chain') {
-    const log = fs.openSync(path.join(output, 'payment-full-chain.log'), 'w');
-    try {
-      const status = await new Promise((resolve, reject) => {
-        const child = spawn('make', ['--no-print-directory', 'verify.local.dev.payment_request.full_chain'],
-          { env: process.env, stdio: ['ignore', log, log] });
-        child.on('error', reject);
-        child.on('exit', (code, signal) => resolve({ code, signal }));
-      });
-      assert.equal(status.code, 0, `payment full chain failed: ${JSON.stringify(status)}`);
-      const chain = JSON.parse(fs.readFileSync('artifacts/playwright/local-dev-payment-request-full-chain/summary.json', 'utf8'));
-      assert.equal(chain.pass, true);
-      assert.ok(chain.roles.approval_chain.length > 1, "multiple configured review instances required");
-      assert.ok(chain.roles.approval_chain.every(row => row.status === "pending"),
-        "single mode must release all configured reviews without sequential waiting");
-      assert.equal(chain.source.head_sha, process.env.SOURCE_SHA);
-      assert.equal(chain.source.candidate_fingerprint, process.env.CANDIDATE_FINGERPRINT);
-      fs.writeFileSync(path.join(output, 'payment-full-chain-report.json'), JSON.stringify(chain, null, 2));
-      report.cases[0].consumer = 'payment_request_execution_posted_ledger';
-      report.cases[0].payment_request_id = chain.runtime.request_id;
-      assert.equal(readback('after-payment-chain').values[key], proposed);
-    } finally { fs.closeSync(log); }
-  }
+  report.cases.push({ key, publish: 'passed', consumer: 'purchase_default', change_id: change.id });
   if (scenario === 'recovery') throw new Error(injectedFailure);
   const rolledBack = responseFor('rollback');
   await page.locator('[data-semantic-component="SystemParameterChangeHistory"] [data-change-state="published"]')

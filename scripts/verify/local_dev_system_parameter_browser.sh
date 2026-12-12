@@ -62,7 +62,7 @@ if os.environ["PROBE"] == "local_dev_system_parameter_mutation.mjs":
     old = {row["id"]: row for row in original["changes"]}
     now = {row["id"]: row for row in final["changes"]}
     assert all(now.get(key) == row for key, row in old.items()), "preexisting audit changed"
-    assert all(row["state"] == "rolled_back" and row["parameter_key"] in ("default_payment_terms", "approval_mode")
+    assert all(row["state"] == "rolled_back" and row["parameter_key"] == "default_payment_terms"
                for key, row in now.items() if key not in old), "new changes not restored"
 elif before["business_fingerprint"] != after["business_fingerprint"]:
     raise SystemExit("system-parameter browser changed governed business data")

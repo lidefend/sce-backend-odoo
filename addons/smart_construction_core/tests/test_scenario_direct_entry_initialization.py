@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree
 
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_core.core.contract_version_negotiation import (
@@ -389,7 +389,10 @@ class TestScenarioDirectInitialization(TransactionCase):
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
 
         from ..handlers.product_system_parameter_catalog import ProductSystemParameterCatalogHandler
-        from ..handlers.product_system_parameter_change import ProductSystemParameterPublishHandler
+        from ..handlers.product_system_parameter_change import (
+            ProductSystemParameterPublishHandler,
+            ProductSystemParameterRollbackHandler,
+        )
         from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
 
         def contract(action, view_type, **params):
@@ -508,35 +511,58 @@ class TestScenarioDirectInitialization(TransactionCase):
         approval_policy = self.env["sc.approval.policy"]
         with self.assertRaisesRegex(ValidationError, "业务单据"):
             approval_policy.create({"name": "Incomplete approval policy"})
-        ordinary_admin = approval_policy.with_user(self.env.ref("base.user_admin"))
-        self.assertFalse(ordinary_admin.env.su)
-        with self.assertRaisesRegex(AccessError, "系统参数"):
-            ordinary_admin.create({"name": "Payment approval policy", "target_model": "payment.request"})
-        rejected = ApiDataHandler(self.env).run(payload={"params": {
-            "op": "create", "model": approval_policy._name,
-            "vals": {"name": "Payment approval policy", "target_model": "payment.request"},
+        company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
+            tenant_key="approval-rule-entry-closure", purpose="test", company_name="Approval entry test",
+        ).company_id
+        admin_group = self.env.ref("smart_construction_core.group_sc_cap_business_config_admin")
+        data_group = self.env.ref("smart_core.group_smart_core_non_customer_data_user")
+        admin = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Approval entry tester", "login": "approval_entry_closure",
+            "groups_id": [(6, 0, (admin_group | data_group).ids)],
+            "company_id": company.id, "company_ids": [(6, 0, company.ids)],
+        })
+        actor = approval_policy.with_user(admin).with_context(allowed_company_ids=company.ids)
+        self.assertFalse(actor.env.su)
+        created = ApiDataHandler(actor.env).run(payload={"params": {
+            "op": "create", "model": actor._name,
+            "vals": {"name": "Payment approval policy", "target_model": "payment.request",
+                     "approval_required": True, "mode": "single",
+                     "step_ids": [[0, 0, {"name": "财务中心审核", "approval_scope_key": "finance_manager"}]]},
         }})
-        self.assertFalse(rejected["ok"], rejected)
-        self.assertEqual(rejected["error"]["reason_code"], "PAYMENT_APPROVAL_PARAMETER_CHANGE_REQUIRED")
-        self.assertIn("系统参数", rejected["error"]["message"])
-        generic_policy = approval_policy.with_context(skip_tier_sync=True).create({
-            "name": "Custom approval policy", "target_model": "sc.safety.plan", "company_id": False,
-        })
-        self.assertTrue(generic_policy.code)
-
-        catalog = ProductSystemParameterCatalogHandler(self.env).handle()
-        self.assertTrue(catalog["ok"], catalog)
-        [mode] = [row for row in catalog["data"]["parameters"] if row["key"] == "approval_mode"]
-        self.assertTrue(mode["available"], mode)
-        published = ProductSystemParameterPublishHandler(self.env).run({
-            "parameter_key": "approval_mode", "proposed_value": "single",
-            "change_reason": "Verify the governed payment approval entry",
-        })
-        self.assertTrue(published["ok"], published)
-        payment = approval_policy.get_active_policy("payment.request", company=self.env.company)
-        self.assertTrue(payment.approval_required)
+        self.assertIsInstance(created, tuple, created)
+        created_data, create_meta = created
+        self.assertEqual(create_meta["op"], "create")
+        payment = actor.get_active_policy("payment.request", company=company)
+        self.assertEqual(payment.id, created_data["id"])
+        self.assertTrue(payment.code)
+        self.assertEqual(payment.company_id, company)
         self.assertEqual(payment.mode, "single")
-        self.assertTrue(payment.step_ids.filtered(lambda step: step.active))
+        self.assertEqual(payment.step_ids.approval_scope_key, "finance_manager")
+        self.assertTrue(payment.step_ids.tier_definition_id.sudo().active)
+        payment.write({"mode": "linear"})
+        self.assertTrue(payment.step_ids.tier_definition_id.sudo().approve_sequence)
+        payment.write({"approval_required": False})
+        self.assertEqual(payment.mode, "none")
+        self.assertFalse(payment.step_ids.tier_definition_id.sudo().active)
+
+        catalog = ProductSystemParameterCatalogHandler(actor.env).handle()
+        self.assertTrue(catalog["ok"], catalog)
+        keys = {row["key"] for row in catalog["data"]["parameters"]}
+        self.assertIn("cost_ledger_source", keys)
+        self.assertNotIn("approval_mode", keys)
+        rejected = ProductSystemParameterPublishHandler(actor.env).run({
+            "parameter_key": "approval_mode", "proposed_value": "single",
+        })
+        self.assertFalse(rejected["ok"], rejected)
+        self.assertEqual(rejected["data"]["reason_code"], "UNKNOWN_PARAMETER")
+        stale_change = actor.env["sc.product.system.parameter.change"].sudo().create({
+            "parameter_key": "approval_mode", "state": "published",
+            "proposed_value": "single", "previous_value": "multi",
+        })
+        rollback = ProductSystemParameterRollbackHandler(actor.env).run({"change_id": stale_change.id})
+        self.assertFalse(rollback["ok"], rollback)
+        self.assertEqual(rollback["data"]["reason_code"], "CHANGE_NOT_ROLLBACKABLE")
+        self.assertEqual(payment.mode, "none")
 
     def _assert_installed_wbs_command_facts(self):
         from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key

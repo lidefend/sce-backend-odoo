@@ -100,14 +100,6 @@ def get_intent_permission_model_acl_policy_contribution(env, intent_name: str, m
 def get_api_data_create_execution_policy_contribution(env, model_name: str, vals: dict, ctx: dict, params: dict):
     model = str(model_name or "").strip()
     safe_vals = vals if isinstance(vals, dict) else {}
-    if model == "sc.approval.policy" and safe_vals.get("target_model", ctx.get("default_target_model")) == "payment.request":
-        return {
-            "allowed": False,
-            "code": 422,
-            "reason_code": "PAYMENT_APPROVAL_PARAMETER_CHANGE_REQUIRED",
-            "message": env[model]._payment_parameter_change_instruction(),
-            "source": "smart_construction_core",
-        }
     if model != "account.tax":
         return {"sudo": False, "source": "smart_construction_core"}
     if is_contract_tax_rate_quick_create(env, safe_vals):

@@ -216,7 +216,7 @@ try {
   await menuSearch.fill("系统参数");
   await page.locator('[data-navigation-state="enabled"][data-navigation-label="系统参数"]:visible').click();
   await page.locator('[data-semantic-component="SystemParameterCatalogView"]').waitFor({ timeout: 60000 });
-  await page.locator('[data-parameter-key="approval_mode"]').waitFor({ timeout: 60000 });
+  await page.locator('[data-parameter-key="cost_ledger_source"]').waitFor({ timeout: 60000 });
   const parameterCategories = await page.locator("[data-parameter-category]").count();
   const parameters = await page.locator("[data-parameter-key]").count();
   check(parameterCategories >= 6, "system parameter catalog renders six categories", { parameterCategories });

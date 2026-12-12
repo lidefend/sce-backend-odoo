@@ -125,7 +125,6 @@
       "label": "业务规则",
       "examples": [
         "cost_ledger_source",
-        "approval_mode",
         "default_payment_terms"
       ]
     },

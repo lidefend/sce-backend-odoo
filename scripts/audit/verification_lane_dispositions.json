@@ -2410,12 +2410,6 @@
       "reason": "verify.local.dev.analysis 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
       "review_by": "2026-12-31"
     },
-    "verify.local.dev.approval.feedback": {
-      "disposition": "ops_runbook",
-      "owner": "platform-team",
-      "reason": "verify.local.dev.approval.feedback 是现有 sc-local-dev/sc_dev_demo 候选的按需产品走查；须先通过身份与候选前端检查，保存入口另要求写租约、明确确认和恢复核验，不由 CI 自动启动。 本批仅登记实际执行边界；入口/环境/调用者改变时重新核验是否接线或退役，原始验收证据另行判定。",
-      "review_by": "2026-12-31"
-    },
     "verify.local.dev.capability.browser": {
       "disposition": "local_diagnostic",
       "owner": "platform-team",

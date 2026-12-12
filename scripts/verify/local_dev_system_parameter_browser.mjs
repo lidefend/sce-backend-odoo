@@ -44,7 +44,8 @@ try {
   const catalog = find(await (await catalogResponse).json(), 'parameters');
   assert.ok(Array.isArray(catalog) && catalog.length > 0, 'non-empty runtime catalog');
   await page.locator('[data-semantic-component="SystemParameterCatalogView"]').waitFor();
-  for (const key of ['approval_mode', 'default_payment_terms']) {
+  assert.ok(!catalog.some(row => row.key === 'approval_mode'));
+  for (const key of ['cost_ledger_source', 'default_payment_terms']) {
     const declaration = catalog.find(row => row.key === key);
     assert.equal(declaration?.available, true, `${key} backed availability`);
     const card = page.locator(`[data-parameter-key="${key}"]`);
