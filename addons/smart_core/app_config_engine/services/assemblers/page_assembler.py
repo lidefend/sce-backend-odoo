@@ -3405,6 +3405,7 @@ class PageAssembler:
                     contract_context=contract_context,
                     relation_projection_cache=relation_projection_cache,
                     relation_cache_key=relation_cache_key,
+                    request_context=request_context,
                     include_search_dialog=(
                         str(field_name) in hierarchy_dialog_fields
                         or (
@@ -3652,6 +3653,7 @@ class PageAssembler:
         contract_context=None,
         relation_projection_cache=None,
         relation_cache_key="",
+        request_context=None,
         include_search_dialog=True,
     ):
         entry = dict(base_entry or {})
@@ -3801,6 +3803,33 @@ class PageAssembler:
         ):
             can_create = False
         projection_cache = relation_projection_cache if isinstance(relation_projection_cache, dict) else {}
+        create_scene_error = ""
+        if has_page and can_read and can_create and not override_authority_error:
+            from odoo.addons.smart_core.handlers.ui_contract_v2_authority import (
+                published_relation_create_scene_key,
+            )
+
+            create_action_id = int(entry.get("action_id") or 0)
+            create_menu_id = int(entry.get("menu_id") or 0)
+            scene_cache_key = ("create_scene", relation, create_menu_id, create_action_id)
+            if scene_cache_key not in projection_cache:
+                scene_key = published_relation_create_scene_key(
+                    self.env, create_action_id, create_menu_id, relation, request_context=request_context,
+                )
+                if not scene_key:
+                    scene_result = ("", "RELATION_CREATE_SCENE_NOT_PUBLISHED")
+                elif not self._relation_target_allows_create(relation, create_action_id):
+                    scene_result = ("", "RELATION_CREATE_SCENE_READONLY")
+                else:
+                    scene_result = (scene_key, "")
+                projection_cache[scene_cache_key] = scene_result
+            entry["scene_key"], create_scene_error = projection_cache[scene_cache_key]
+            if create_scene_error:
+                entry["action_id"] = (base_entry or {}).get("action_id")
+                entry["menu_id"] = (base_entry or {}).get("menu_id")
+                can_open = can_open and bool(entry["action_id"])
+        if create_scene_error or override_authority_error:
+            can_create = False
         inline_cache_key = (
             "inline_create",
             relation,
@@ -3848,6 +3877,8 @@ class PageAssembler:
             can_open = False
             create_mode = "disabled"
             reason_code = override_authority_error
+        elif create_scene_error:
+            reason_code = create_scene_error
         elif not can_read:
             create_mode = "disabled"
             reason_code = reason_code or "RELATION_READ_FORBIDDEN"
@@ -3920,7 +3951,7 @@ class PageAssembler:
                 },
             }
         )
-        if can_read and not override_authority_error and entry.get("action_id"):
+        if can_read and not override_authority_error and entry.get("action_id") and not entry.get("scene_key"):
             from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
 
             entry["scene_key"] = native_relation_scene_key(
@@ -4030,6 +4061,35 @@ class PageAssembler:
                 "record_rule_policy": "runtime_orm",
             },
         }
+
+    def _relation_target_allows_create(self, relation, action_id):
+        from xml.etree import ElementTree
+        from ..resolvers.action_resolver import ActionResolver
+
+        try:
+            model = self.env[relation]
+            if not model.check_access_rights("create", raise_exception=False):
+                return False
+            resolver = ActionResolver(self.env)
+            action = resolver.drill_down_action(resolver.resolve_action(action_id=action_id))
+            action_context, _ = self._normalize_action_context(action, {
+                "uid": self.env.uid, "user": self.env.user,
+                "active_id": None, "active_ids": [], "active_model": relation,
+            })
+            if not self._entry_context_allows(action_context, *self._ENTRY_CAPABILITY_KEYS["create"]):
+                return False
+            view_context = {
+                "contract_action_id": action_id, "contract_projection_readonly": True,
+                "contract_view_id": False, "requested_view_id": False,
+            }
+            view = self.env["app.view.config"].with_context(**view_context)._safe_get_view_data(relation, "form")
+            arch = (view or {}).get("arch")
+            if not arch:
+                return False
+            root = ElementTree.fromstring(arch)
+            return root.tag == "form" and root.get("create", "1") not in ("0", "false", "False")
+        except (AccessError, AttributeError, KeyError, TypeError, ValueError, ElementTree.ParseError):
+            return False
 
     def _relation_entry_authority_pair_error(self, action_id, menu_id, relation):
         try:

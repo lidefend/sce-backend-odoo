@@ -20,8 +20,8 @@ Generated from repository source files. This report is informational during the 
 | 6933 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4801 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
-| 4774 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
+| 4834 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
+| 4787 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4559 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4096 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
@@ -305,8 +305,8 @@ Generated from repository source files. This report is informational during the 
 | 6933 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4801 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
-| 4774 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
+| 4834 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
+| 4787 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4559 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4096 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |

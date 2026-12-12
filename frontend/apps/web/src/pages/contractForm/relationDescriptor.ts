@@ -246,8 +246,8 @@ export function relationUiLabel(descriptor: FieldDescriptor | undefined, key: st
 export function relationCreateMode(descriptor?: FieldDescriptor): 'page' | 'dialog' | 'quick' | 'none' {
   const entry = relationEntry(descriptor);
   if (!entry) return 'none';
-  if (entry.createMode === 'page' && entry.canCreate && entry.actionId) return 'page';
-  if (entry.createMode === 'dialog' && entry.canCreate && entry.actionId && entry.menuId) return 'dialog';
+  if (entry.createMode === 'page' && entry.canCreate && entry.sceneKey) return 'page';
+  if (entry.createMode === 'dialog' && entry.canCreate && entry.sceneKey) return 'dialog';
   if (entry.createMode === 'quick' && entry.canCreate) return 'quick';
   return 'none';
 }

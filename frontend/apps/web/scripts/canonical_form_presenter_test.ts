@@ -186,7 +186,7 @@ assert.equal(relationCreateMode({
     can_read: true,
     can_create: true,
     create_mode: 'page',
-    action_id: 91,
+    scene_key: 'entry.project_create',
   },
 } as never), 'page', 'a backend-authorized page create entry must remain available');
 assert.equal(relationCreateMode({
@@ -195,8 +195,7 @@ assert.equal(relationCreateMode({
     can_read: true,
     can_create: true,
     create_mode: 'dialog',
-    action_id: 91,
-    menu_id: 12,
+    scene_key: 'entry.project_create',
   },
 } as never), 'dialog', 'a backend-authorized dialog create entry must remain in-page');
 assert.equal(relationCreateMode({
@@ -207,6 +206,11 @@ assert.equal(relationCreateMode({
     default_vals: { type: 'doc_type' },
   },
 } as never), 'none', 'a model name or default values cannot invent a quick-create mode');
+
+assert.equal(relationCreateMode({
+  relation: 'project.project',
+  relationEntry: { can_read: true, can_create: true, create_mode: 'dialog', action_id: 91, menu_id: 12 },
+} as never), 'none', 'native action and menu identifiers are not a create Scene');
 
 for (const scenario of [
   { managed: false, decisionMode: false, label: '返回', semanticIdentity: 'return-list' },
