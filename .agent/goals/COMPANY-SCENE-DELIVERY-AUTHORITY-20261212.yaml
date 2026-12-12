@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "COMPANY-SCENE-DELIVERY-AUTHORITY-20261212",
+    "title": "Unify company scene delivery and native personal capabilities",
+    "status": "verification_pending",
+    "formal_product_layer": "P0 platform delivery plus P1 construction product projection",
+    "layer_target": "Effective scene delivery and personal capability taxonomy",
+    "module": [
+      "smart_core",
+      "smart_construction_scene",
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "P0 standard delivery mechanism plus standard construction product semantics",
+    "objective": "Make the current company's enabled business scenes govern navigation, handling routes and legacy-link admission, fail closed when scene projection fails, and project personal capabilities directly from the same authorized native business entries instead of a static capability registry. Govern the center, scenario and menu hierarchy through company configuration and one navigation authority.",
+    "why_here": "P0 owns the one navigation compiler and fail-closed consumption of the scenario projection; P1 owns tenant scene selection and the native-entry presentation consumed by My Capabilities.",
+    "why_not_elsewhere": [
+      "The frontend must not infer enabled scenes or substitute the original menu tree.",
+      "Scene status and company enablement remain separate facts; neither may grant native authorization.",
+      "Personal capability presentation must reuse the final native route authority instead of maintaining or re-evaluating a second capability registry."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/delivery/navigation_contract_compiler.py",
+        "addons/smart_core/tests/test_navigation_contract_compiler.py",
+        "addons/smart_construction_scene/core_extension.py",
+        "addons/smart_construction_scene/handlers/scenario_activation.py",
+        "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/handlers/industry_product_configuration_capability.py",
+        "addons/smart_construction_core/services/industry_product_configuration_capability.py",
+        "addons/smart_construction_core/services/capability_registry.py",
+        "addons/smart_construction_core/tests/test_industry_product_configuration_capability_service.py",
+        "addons/smart_construction_core/tests/test_capability_registry_service.py",
+        "docs/product/industry_product_configuration_capability_v1.md",
+        "addons/smart_construction_scene/services/business_scene_enablement.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+        "frontend/apps/web/src/api/productCapabilityCatalog.ts",
+        "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts",
+        "frontend/apps/web/src/composables/myCapabilities/useMyCapabilities.ts",
+        "frontend/apps/web/src/views/MyCapabilitiesView.vue",
+        "frontend/apps/web/scripts/product_capability_catalog_test.ts",
+        "frontend/apps/web/scripts/product_configuration_capability_browser.mjs",
+        ".agent/active-runs.json",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_scene/models/product_scenario_activation.py",
+        "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
+        "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+        "addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+        "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+        "frontend/apps/web/src/composables/useScenarioActivation.ts",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "product_behavior": "Startup scene navigation, route authority and legacy link admission; native personal business entry projection. My Capabilities consumes final company-scoped scene navigation and opens the same handling targets."
+    },
+    "exclusions": [
+      "Native ACL or group inheritance regressions",
+      "New business scenes or changes to scene definitions",
+      "Static capability registration for personal authorization, capability-matrix restoration, frontend inference, and unrelated menu or workflow semantics"
+    ],
+    "run": ".agent/runs/COMPANY-SCENE-DELIVERY-AUTHORITY-20261212/run.json"
+  }
+}

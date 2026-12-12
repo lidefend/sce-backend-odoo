@@ -681,7 +681,7 @@ session.recordContext = { ...session.recordContext, company_id: 1 } as NonNullab
 const managementScope = effectScope();
 const management = managementScope.run(() => useScenarioActivation())!;
 const catalogResponse = (company = 1, actions = true) => ({
-  contract_version: 'scenario_activation_catalog.v4',
+  contract_version: 'scenario_activation_catalog.v5',
   published_page_count: 132,
   published_snapshot: {
     snapshot_id: 9,
@@ -729,6 +729,7 @@ const catalogResponse = (company = 1, actions = true) => ({
   business_scenarios: [{
     scene_key: 'project.management', name: '项目管理', enablement_scope: 'business.v1',
     status_label: '未启用', release_label: '已发布',
+    configured_enabled: true, tenant_enabled: false, menus: [],
     center_key: 'construction.center.project',
     center_label: '项目中心',
     center_sequence: 2,
@@ -753,15 +754,16 @@ const catalogResponse = (company = 1, actions = true) => ({
     scene_keys: ['project.management'],
     scene_count: 1,
     enabled_scene_count: 0,
+    configured_enabled: false,
     status: 'not_enabled',
     status_label: '未启用',
     recommended: true,
     enable_allowed: true,
   }],
   center_activation: {
-    contract_version: 'scenario_center_activation.v1',
+    contract_version: 'scenario_center_activation.v2',
     title: '最后一步：选择企业业务中心',
-    description: '请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议；保存时，勾选的中心启用，取消勾选的中心停用，其他中心保持原状态。',
+    description: '请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议；保存时，勾选的中心启用，原有场景和菜单设置继续生效。',
     selection_label: '已选择业务中心',
     selection_count_label: '个业务中心',
     scene_count_label: '个业务场景',
@@ -776,6 +778,7 @@ const centerStateCatalog = (enabled: boolean) => ({
   business_scenarios: catalogResponse().business_scenarios.map(row => ({
     ...row,
     status_label: enabled ? '企业已启用' : '未启用',
+    tenant_enabled: enabled,
     actions: enabled
       ? [{ key: 'disable', label: '停用', enabled: false }]
       : [{ key: 'enable', label: '启用', enabled: true }],
@@ -783,6 +786,7 @@ const centerStateCatalog = (enabled: boolean) => ({
   business_centers: catalogResponse().business_centers.map(center => ({
     ...center,
     enabled_scene_count: enabled ? center.scene_count : 0,
+    configured_enabled: enabled,
     status: enabled ? 'enabled' : 'not_enabled',
     status_label: enabled ? '已启用' : '未启用',
   })),
@@ -813,7 +817,7 @@ management.toggleCenter('construction.center.project');
 assert.deepEqual(management.selectedCenterKeys.value, ['construction.center.project']);
 
 const validCenterReadback = (centerKeys: string[], sceneKeys: string[]) => ({
-  contract_version: 'scenario_center_activation.v1',
+  contract_version: 'scenario_center_activation.v2',
   company_id: 1,
   center_keys: centerKeys,
   scene_keys: sceneKeys,
@@ -830,14 +834,14 @@ const validCenterReadback = (centerKeys: string[], sceneKeys: string[]) => ({
 assert.equal(
   requireScenarioCenterReadback(
     validCenterReadback(['construction.center.project'], ['project.management']),
-    { companyId: 1, centerKeys: ['construction.center.project'], sceneKeys: ['project.management'] },
+    { companyId: 1, centerKeys: ['construction.center.project'], allowedSceneKeys: ['project.management'] },
   ).enabled_scene_count,
   1,
 );
 assert.throws(
   () => requireScenarioCenterReadback(
     validCenterReadback(['construction.center.project'], ['wrong.scene']),
-    { companyId: 1, centerKeys: ['construction.center.project'], sceneKeys: ['project.management'] },
+    { companyId: 1, centerKeys: ['construction.center.project'], allowedSceneKeys: ['project.management'] },
   ),
   /回读.*不一致/,
 );
@@ -1109,6 +1113,7 @@ pending.at(-1)!.settle({
     scene_keys: [],
     scene_count: 0,
     enabled_scene_count: 0,
+    configured_enabled: false,
     status: 'blocked',
     status_label: '产品未就绪',
     recommended: true,
@@ -1145,7 +1150,7 @@ const unavailableScope = effectScope();
 const unavailable = unavailableScope.run(() => useScenarioActivation())!;
 await flush();
 const unavailableCatalog = (disabled: boolean) => ({
-  contract_version: 'scenario_activation_catalog.v4',
+  contract_version: 'scenario_activation_catalog.v5',
   published_page_count: 1,
   published_snapshot: {
     snapshot_id: 9,
@@ -1200,6 +1205,7 @@ const unavailableCatalog = (disabled: boolean) => ({
     scenario_sequence: 20,
     product_released: false,
     tenant_enabled: !disabled,
+    configured_enabled: !disabled, menus: [],
     status_label: disabled ? '未启用' : '企业已启用',
     release_label: '未发布',
     product_qualification: {
@@ -1219,15 +1225,16 @@ const unavailableCatalog = (disabled: boolean) => ({
     scene_keys: ['project.management'],
     scene_count: 1,
     enabled_scene_count: disabled ? 0 : 1,
+    configured_enabled: false,
     status: 'blocked',
     status_label: disabled ? '未启用' : '部分启用',
     recommended: true,
     enable_allowed: false,
   }],
   center_activation: {
-    contract_version: 'scenario_center_activation.v1',
+    contract_version: 'scenario_center_activation.v2',
     title: '最后一步：选择企业业务中心',
-    description: '请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议；保存时，勾选的中心启用，取消勾选的中心停用，其他中心保持原状态。',
+    description: '请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议；保存时，勾选的中心启用，原有场景和菜单设置继续生效。',
     selection_label: '已选择业务中心',
     selection_count_label: '个业务中心',
     scene_count_label: '个业务场景',

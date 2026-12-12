@@ -263,7 +263,7 @@
         "TDesignButton"
       ],
       "officialComponent": "button",
-      "productionConsumerCount": 502,
+      "productionConsumerCount": 503,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -372,7 +372,7 @@
         "TDesignCollapsePanel"
       ],
       "officialComponent": "collapse",
-      "productionConsumerCount": 12,
+      "productionConsumerCount": 11,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,8 +1498,17 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "a7720e07e9930a595bc6b140f4d9cab68303a1dd3fc814cac76986d82d92e46a",
-  "rawBehaviorSurfaces": [],
+  "inputDigest": "4f457f6b49ef96dadf40e67438f3a7397144669ca0b81df20a9059525de8d871",
+  "rawBehaviorSurfaces": [
+    {
+      "assessment": "unassessed",
+      "productLayer": "P0-P2/P4",
+      "rawBehaviorTags": [
+        "details"
+      ],
+      "source": "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue"
+    }
+  ],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",
   "scopeExclusions": [
@@ -1519,7 +1528,7 @@
     "not_required": 38,
     "officialComponents": 71,
     "requiredDrivers": 33,
-    "unassessedRawBehaviorSurfaces": 0,
+    "unassessedRawBehaviorSurfaces": 1,
     "unassessedRequiredTakeovers": 0
   }
 }

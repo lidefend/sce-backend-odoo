@@ -185,22 +185,56 @@ def build_catalog(manifest: dict[str, Any], audiences: Iterable[str]) -> dict[st
     }
 
 
-def build_user_capabilities(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Present the unified provider verdict, without re-evaluating permissions."""
-    labels = {"allow": "可用", "readonly": "只读", "deny": "无权限",
-              "pending": "待开放", "coming_soon": "未发布"}
+def build_user_capabilities(env) -> dict[str, Any]:
+    """Use the same final company-scoped navigation that startup publishes."""
+    from odoo.addons.smart_core.core.system_init_request_context import SystemInitRequestContext
+    from odoo.addons.smart_core.delivery.effective_delivery_service import EffectiveDeliveryService
+    from odoo.addons.smart_core.delivery.menu_service import MenuService
+
+    delivery = EffectiveDeliveryService(env).resolve(request_context=SystemInitRequestContext(env))
+    navigation = delivery.payload["navigation"]
+    visible_pairs = set(MenuService._walk_nav_action_refs(navigation["nav"]))
+    return project_user_capabilities(navigation.get("scenario_surface"), visible_pairs)
+
+
+def project_user_capabilities(surface, visible_pairs) -> dict[str, Any]:
+    tree = surface.get("tree") if isinstance(surface, dict) and surface.get("ok") is True else None
+    centers = tree.get("centers") if isinstance(tree, dict) else None
+    if not isinstance(centers, list):
+        raise ValueError("effective scenario navigation is unavailable")
+
     items = []
-    for row in rows:
-        state = row["capability_state"]
-        if state not in labels:
-            raise ValueError("Unknown capability verdict: %s" % state)
-        items.append({
-            "key": row["key"], "label": row["ui_label"],
-            "status": state, "status_label": labels[state],
-            "available": state in {"allow", "readonly"},
-            "reason": row["reason"], "reason_code": row["reason_code"],
-            "entry": row["group_label"], "audience": "",
-            "authority": "系统统一能力权限服务",
-            "description": row["ui_hint"],
-        })
-    return {"items": items, "empty_message": "当前账号没有可展示的业务能力条目，请联系管理员检查能力配置。"}
+    seen = set()
+    for center in centers:
+        placements = [
+            (scenario["name"], scenario["entries"]) for scenario in center["scenarios"]
+        ]
+        placements.append(("", center["entries"]))
+        for scenario_name, entries in placements:
+            for row in entries:
+                pair = (row["menu_id"], row["action_id"])
+                if pair not in visible_pairs or pair in seen:
+                    continue
+                target = row.get("entry_target")
+                if not isinstance(target, dict) or not target.get("type"):
+                    raise ValueError("visible scenario entry has no handling target")
+                seen.add(pair)
+                items.append({
+                    "key": row["menu_xmlid"],
+                    "label": row["label"],
+                    "status": "allow",
+                    "status_label": "可进入",
+                    "available": True,
+                    "reason": "",
+                    "reason_code": "",
+                    "entry": center["name"],
+                    "entry_key": center["key"],
+                    "audience": "",
+                    "authority": "当前公司场景交付",
+                    "description": scenario_name,
+                    "entry_target": target,
+                })
+    return {
+        "items": items,
+        "empty_message": "当前公司没有可进入的业务入口。",
+    }

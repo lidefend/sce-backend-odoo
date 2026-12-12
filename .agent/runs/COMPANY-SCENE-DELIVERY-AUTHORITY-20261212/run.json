@@ -1,0 +1,163 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "296f9ad508322a8cb978207661725ebbae4fa2fc",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/COMPANY-SCENE-DELIVERY-AUTHORITY-20261212.yaml",
+    ".agent/runs/COMPANY-SCENE-DELIVERY-AUTHORITY-20261212/run.json",
+    "addons/smart_core/delivery/navigation_contract_compiler.py",
+    "addons/smart_core/tests/test_navigation_contract_compiler.py",
+    "addons/smart_construction_scene/core_extension.py",
+    "addons/smart_construction_scene/handlers/scenario_activation.py",
+    "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/handlers/industry_product_configuration_capability.py",
+    "addons/smart_construction_core/services/industry_product_configuration_capability.py",
+    "addons/smart_construction_core/services/capability_registry.py",
+    "addons/smart_construction_core/tests/test_industry_product_configuration_capability_service.py",
+    "addons/smart_construction_core/tests/test_capability_registry_service.py",
+    "docs/product/industry_product_configuration_capability_v1.md",
+    "docs/ops/iterations/company_scene_delivery_authority_20261212.md",
+    "addons/smart_construction_scene/services/business_scene_enablement.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "frontend/apps/web/src/api/productCapabilityCatalog.ts",
+    "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts",
+    "frontend/apps/web/src/composables/myCapabilities/useMyCapabilities.ts",
+    "frontend/apps/web/src/views/MyCapabilitiesView.vue",
+    "frontend/apps/web/scripts/product_capability_catalog_test.ts",
+    "frontend/apps/web/scripts/product_configuration_capability_browser.mjs",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_scene/models/product_scenario_activation.py",
+    "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+    "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+    "frontend/apps/web/src/composables/useScenarioActivation.ts",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing local Make entrypoints and the governed disposable local test profile."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Affected P0 compiler, P1 scene selection and capability projection tests plus static checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact candidate must integrate against current main before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is a separate exact-main lane and does not replace current-head PR integration."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Personal capabilities consume the same finalized company scene navigation as startup, including the declared handling target."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "navigation_compiler": {
+      "target": "verify.navigation_contract_compiler.unit",
+      "inputs": [
+        "addons/smart_core/delivery/navigation_contract_compiler.py",
+        "addons/smart_core/tests/test_navigation_contract_compiler.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "company_scene_delivery": {
+      "target": "verify.scene.company_route_scope_cache.orm",
+      "inputs": [
+        "addons/smart_construction_scene/core_extension.py",
+        "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+        "addons/smart_construction_scene/services/business_scene_enablement.py",
+        "addons/smart_construction_scene/services/tenant_scene_activation.py",
+        "addons/smart_core/delivery/",
+        "make/dev.mk"
+      ],
+      "kind": "runtime"
+    },
+    "native_capability_projection": {
+      "target": "verify.industry_product_configuration.capability",
+      "inputs": [
+        "addons/smart_construction_core/services/industry_product_configuration_capability.py",
+        "addons/smart_construction_core/handlers/industry_product_configuration_capability.py",
+        "addons/smart_construction_core/tests/test_industry_product_configuration_capability_service.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    },
+    "scene_center_defaults": {
+      "target": "verify.frontend.workspace_scenario_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/src/composables/useScenarioActivation.ts",
+        "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+        "addons/smart_construction_scene/handlers/scenario_activation.py",
+        "make/frontend.mk",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+        "addons/smart_construction_scene/services/business_scene_enablement.py"
+      ],
+      "kind": "offline"
+    },
+    "capability_native_authority": {
+      "target": "verify.business_capability.authorization.orm",
+      "inputs": [
+        "addons/smart_construction_core/handlers/industry_product_configuration_capability.py",
+        "addons/smart_construction_core/services/industry_product_configuration_capability.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_construction_core/tests/test_capability_registry_service.py",
+        "make/role_authority.mk"
+      ],
+      "kind": "runtime"
+    },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_scene/",
+        "addons/smart_construction_core/"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ],
+      "kind": "runtime"
+    },
+    "personal_capability_consumer": {
+      "target": "verify.frontend.product_capability_catalog.unit",
+      "inputs": [
+        "frontend/apps/web/src/api/productCapabilityCatalog.ts",
+        "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts",
+        "frontend/apps/web/src/composables/myCapabilities/useMyCapabilities.ts",
+        "frontend/apps/web/src/views/MyCapabilitiesView.vue",
+        "frontend/apps/web/scripts/product_capability_catalog_test.ts",
+        "make/frontend.mk",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run exact-head PR integration and the existing product capability browser journey against a paired frontend/backend candidate.",
+  "id": "COMPANY-SCENE-DELIVERY-AUTHORITY-20261212",
+  "branch": "fix/company-scene-delivery-takeover-20261212",
+  "status": "verification_pending",
+  "goal": ".agent/goals/COMPANY-SCENE-DELIVERY-AUTHORITY-20261212.yaml",
+  "record": "docs/ops/iterations/company_scene_delivery_authority_20261212.md"
+}

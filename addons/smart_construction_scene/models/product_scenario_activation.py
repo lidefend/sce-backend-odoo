@@ -7,11 +7,11 @@ from odoo.addons.smart_construction_core.services.product_menu_source import (
     center_identity_contract,
     stable_center_key,
 )
-from odoo.addons.smart_construction_scene.services.business_scene_enablement import business_key
+from odoo.addons.smart_construction_core.services.scenario_surface_projection import build_menu_index, load_runtime_surface
+from odoo.addons.smart_construction_scene.services.business_scene_enablement import business_key, company_delivery_selection
 from odoo.addons.smart_construction_scene.services.tenant_scene_activation import (
     published_business_scene_keys,
     read_tenant_enablement,
-    read_tenant_enablements,
     resolve_product_released,
     write_tenant_enablement,
 )
@@ -65,11 +65,14 @@ class ScProductScenario(models.Model):
             business_key(scenario.code) for scenario in self
             if scenario.active and business_key(scenario.code) in published
         }
-        enabled_by_key = read_tenant_enablements(self.env, self.env.company.id, released_keys)
+        surface = load_runtime_surface(self.env)
+        enabled_by_key, _choices, _index = company_delivery_selection(
+            self.env, self.env.company.id, surface, build_menu_index(surface),
+        )
         for scenario in self:
             key = business_key(scenario.code)
             released = scenario.active and key in released_keys
-            enabled = released and enabled_by_key.get(key, False)
+            enabled = released and enabled_by_key.get(scenario.code, False)
             scenario.sc_product_released = released
             scenario.sc_product_release_label = _("已发布") if released else _("未发布")
             scenario.sc_company_enabled = enabled
@@ -87,7 +90,7 @@ class ScProductScenario(models.Model):
         self.check_access_rights("read")
         self.check_access_rule("read")
         company = self.env.company
-        if company not in self.env.user.company_ids:
+        if company.id not in self.env.user._sc_authorized_company_ids():
             raise AccessError(_("当前企业不在用户允许的公司范围内。"))
         stored_key = business_key(self.code)
         if enabled and not resolve_product_released(stored_key, env=self.env):

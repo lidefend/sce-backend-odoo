@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -176,27 +177,38 @@ class ProductConfigurationCapabilityServiceTest(unittest.TestCase):
 
 
 class UserCapabilityProjectionTest(unittest.TestCase):
-    def test_preserves_all_permission_verdicts_without_audience_inference(self):
-        for state in ('allow', 'readonly', 'deny', 'pending', 'coming_soon'):
-            row = {'key': 'finance', 'ui_label': '财务', 'capability_state': state,
-                   'reason': 'authority reason', 'reason_code': 'AUTHORITY',
-                   'group_label': '财务管理', 'ui_hint': '说明'}
-            item = service.build_user_capabilities([row])['items'][0]
-            self.assertEqual(item['status'], state)
-            self.assertEqual(item['reason'], row['reason'])
-            self.assertEqual(item['reason_code'], row['reason_code'])
-            self.assertEqual(item['available'], state in {'allow', 'readonly'})
-            self.assertTrue(item['status_label'])
+    def test_projects_only_final_navigation_in_center_and_scenario_order(self):
+        def entry(menu_id, label):
+            return {
+                "menu_id": menu_id,
+                "action_id": menu_id * 10,
+                "menu_xmlid": f"test.menu_{menu_id}",
+                "label": label,
+                "entry_target": {"type": "scene", "scene_key": f"entry.menu_{menu_id}"},
+            }
 
-    def test_empty_authority_stays_empty(self):
-        surface = service.build_user_capabilities([])
-        self.assertEqual(surface['items'], [])
-        self.assertTrue(surface['empty_message'])
+        payment = entry(20, "付款申请")
+        surface = {"ok": True, "tree": {"centers": [
+            {"key": "finance", "name": "财务中心", "entries": [payment], "scenarios": [
+                {"name": "付款办理", "entries": [payment, entry(99, "已撤销入口")]},
+            ]},
+            {"key": "project", "name": "项目中心", "entries": [entry(10, "立项")], "scenarios": []},
+        ]}}
+        items = service.project_user_capabilities(surface, {(20, 200), (10, 100)})["items"]
+        self.assertEqual([row["entry_key"] for row in items], ["finance", "project"])
+        self.assertEqual([row["entry"] for row in items], ["财务中心", "项目中心"])
+        self.assertEqual([row["label"] for row in items], ["付款申请", "立项"])
+        self.assertEqual(items[0]["description"], "付款办理")
+        self.assertEqual(items[0]["entry_target"], payment["entry_target"])
 
-    def test_missing_or_unknown_verdict_fails(self):
-        for row in ({'key': 'broken'}, {'key': 'broken', 'capability_state': 'invented'}):
-            with self.assertRaises((KeyError, ValueError)):
-                service.build_user_capabilities([row])
+    def test_empty_scenario_surface_stays_empty(self):
+        surface = service.project_user_capabilities({"ok": True, "tree": {"centers": []}}, set())
+        self.assertEqual(surface["items"], [])
+        self.assertTrue(surface["empty_message"])
+
+    def test_missing_surface_fails_closed(self):
+        with self.assertRaisesRegex(ValueError, "effective scenario navigation is unavailable"):
+            service.project_user_capabilities(None, set())
 
 
 if __name__ == "__main__":

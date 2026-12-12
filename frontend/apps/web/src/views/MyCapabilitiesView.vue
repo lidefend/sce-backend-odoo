@@ -8,7 +8,7 @@
     <div class="my-capabilities-head">
       <div>
         <h1>我的能力</h1>
-        <p>按当前账号展示可办理事项，以及不可用是无权限、无数据还是未发布。</p>
+        <p>查看当前公司已开放、当前账号可进入的业务入口。</p>
       </div>
       <ScButton type="button" variant="ghost" :disabled="loading" @click="load">重新读取</ScButton>
     </div>
@@ -20,12 +20,13 @@
     <ScInlineState v-else-if="gap" state="error" :label="gap" />
 
     <template v-else>
-      <section v-for="entry in Array.from(byEntry.keys())" :key="entry" class="capability-group" :data-capability-entry="entry">
-        <h2>{{ entry }}</h2>
+      <section v-for="group in groups" :key="group.key" class="capability-group" :data-capability-entry="group.label">
+        <h2>{{ group.label }}</h2>
         <div class="capability-grid">
-          <article
-            v-for="item in byEntry.get(entry) || []"
+          <RouterLink
+            v-for="item in group.items"
             :key="item.key"
+            :to="item.target"
             class="capability-card"
             :data-capability-key="item.key"
             :data-capability-status="item.status"
@@ -33,12 +34,9 @@
           >
             <div class="capability-card-head">
               <strong>{{ item.label }}</strong>
-              <span class="capability-status-badge" :data-capability-status="item.status">{{ item.status_label }}</span>
             </div>
-            <p class="capability-description">{{ item.description }}</p>
-            <p class="capability-authority">依据：{{ item.authority || '—' }}</p>
-            <p v-if="!item.available" class="capability-reason">{{ item.reason }}</p>
-          </article>
+            <p v-if="item.description" class="capability-description">{{ item.description }}</p>
+          </RouterLink>
         </div>
       </section>
       <ScInlineState v-if="!capabilities.length" state="empty" :label="emptyMessage" />
@@ -47,17 +45,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { RouterLink } from 'vue-router';
 import ScPage from '../components/design-system/ScPage.vue';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
 import { useMyCapabilities } from '../composables/myCapabilities/useMyCapabilities';
 
-const { loading, error, gap, capabilities, emptyMessage, byEntry, load } = useMyCapabilities();
-
-onMounted(() => {
-  void load();
-});
+const { loading, error, gap, capabilities, emptyMessage, groups, load } = useMyCapabilities();
 </script>
 
 <style scoped>
@@ -67,11 +61,8 @@ onMounted(() => {
 .capability-group { margin-top: 24px; }
 .capability-group h2 { margin: 0 0 8px; font-size: 16px; }
 .capability-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.capability-card { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--sc-app-border); border-radius: var(--sc-radius-md); background: var(--sc-app-panel); min-width: 0; }
+.capability-card { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--sc-app-border); border-radius: var(--sc-radius-md); background: var(--sc-app-panel); min-width: 0; color: inherit; text-decoration: none; }
 .capability-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .capability-card-head strong { overflow-wrap: anywhere; }
-.capability-status-badge { flex: none; font-size: 12px; padding: 2px 8px; border-radius: 999px; color: var(--sc-app-text-secondary); background: var(--sc-app-border); }
 .capability-description { margin: 0; color: var(--sc-app-text-primary); }
-.capability-authority { margin: 0; color: var(--sc-app-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
-.capability-reason { margin: 0; color: var(--sc-app-text-muted); font-size: 12px; }
 </style>

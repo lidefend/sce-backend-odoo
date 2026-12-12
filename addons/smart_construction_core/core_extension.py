@@ -1390,10 +1390,10 @@ def smart_core_scenario_surface_projection(
 ):
     """Project the scenario product surface over the final authorized navigation.
 
-    Returns ``None`` on any failure so the caller keeps the legacy navigation
-    contract untouched. This hook never resolves actions, never grants
-    authority and never fabricates a partial tree: it only regroups the
-    authorized leaves that the P0 delivery already produced.
+    Returns an explicit failed projection contract on error. The P0 compiler
+    must fail closed for business products instead of substituting the original
+    menu tree. This hook never resolves actions, grants authority or fabricates
+    a partial tree: it only regroups the authorized leaves that P0 delivered.
     """
     try:
         from odoo.addons.smart_construction_core.services.scenario_surface_projection import (
@@ -1406,7 +1406,8 @@ def smart_core_scenario_surface_projection(
             request_context=request_context,
         )
     except Exception:
-        return None
+        _logger.exception("Scenario surface projection failed")
+        return {"ok": False, "error_code": "SCENARIO_SURFACE_PROJECTION_FAILED"}
 
 
 def smart_core_product_scene_composition(env, policy):

@@ -104,6 +104,7 @@
     "fix/ci-schedule-baseline-20261118": ".agent/runs/CI-SCHEDULE-BASELINE-20261118/run.json",
     "fix/ci-schedule-deps-nav-20261106": ".agent/runs/CI-SCHEDULE-DEPS-NAV-20261106/run.json",
     "fix/clear-dangling-run-binding-20261118": ".agent/runs/FE-RUN-BINDING-INVARIANT-REPAIR-20261118/run.json",
+    "fix/company-scene-delivery-takeover-20261212": ".agent/runs/COMPANY-SCENE-DELIVERY-AUTHORITY-20261212/run.json",
     "fix/collaboration-audit-authorization-20261129": ".agent/runs/COLLABORATION-AUDIT-AUTHORIZATION-20261129/run.json",
     "fix/collaboration-contract-strictness-20261129": ".agent/runs/COLLABORATION-CONTRACT-STRICTNESS-20261129/run.json",
     "fix/collaboration-four-view-20261129": ".agent/runs/COLLABORATION-FOUR-VIEW-20261129/run.json",

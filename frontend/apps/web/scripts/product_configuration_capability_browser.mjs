@@ -229,6 +229,11 @@ try {
   const capabilities = await page.locator("[data-capability-key]").count();
   check(capabilities > 0, "my capabilities renders declared capabilities", { capabilities });
   await screenshot(page, "04-my-capabilities");
+  const capabilityLink = page.locator("a[data-capability-key][href*='/p/']").first();
+  const handlingPath = await capabilityLink.getAttribute("href");
+  check(Boolean(handlingPath), "my capabilities links to the published handling route");
+  await capabilityLink.click();
+  await page.waitForURL(url => url.pathname === new URL(handlingPath, BASE_URL).pathname, { timeout: 60000 });
 
   check(report.errors.length === 0, "browser console and page errors are zero", { errors: report.errors });
   check(report.failed_requests.length === 0, "browser failed requests are zero", { failed_requests: report.failed_requests });
