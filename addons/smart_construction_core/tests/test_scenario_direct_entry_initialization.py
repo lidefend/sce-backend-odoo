@@ -356,12 +356,31 @@ class TestScenarioDirectInitialization(TransactionCase):
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
-    def _assert_practice_configuration_contracts(self):
+    def _ensure_published_scenario_fixture(self):
         from hashlib import sha256
         from json import dumps
 
-        from odoo.addons.smart_core.delivery.native_config_menu_projection import _action_payload
         from odoo.addons.smart_core.delivery.product_scene_composition import compose_product_policy
+
+        snapshots = self.env["sc.edition.release.snapshot"].sudo()
+        if snapshots.search_count([
+            ("product_key", "=", "construction.standard"), ("state", "=", "released"), ("is_active", "=", True),
+        ]):
+            return
+        product = self.env["sc.product.policy"].sudo().search([("product_key", "=", "construction.standard")], limit=1)
+        policy = compose_product_policy(self.env, product.to_runtime_dict())
+        serialized = dumps(policy, ensure_ascii=False, sort_keys=True, default=str, separators=(",", ":"))
+        self.env["ir.config_parameter"].sudo().set_param("smart_core.platform_release_db", self.env.cr.dbname)
+        snapshots.create({
+            "product_key": product.product_key, "base_product_key": "construction",
+            "edition_key": "standard", "version": "scenario-fact-closure-test",
+            "state": "released", "is_active": True, "source_policy_id": product.id,
+            "snapshot_json": {"policy_snapshot_schema": "maintained_product_policy.v1",
+                              "policy": policy, "policy_sha256": sha256(serialized.encode()).hexdigest()},
+        })
+
+    def _assert_practice_configuration_contracts(self):
+        from odoo.addons.smart_core.delivery.native_config_menu_projection import _action_payload
         from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
 
@@ -430,20 +449,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                 self.assertTrue(statuses[rule["backendIdentity"]]["visible"], rule)
                 self.assertFalse(statuses[rule["backendIdentity"]]["disabled"], rule)
 
-            snapshots = self.env["sc.edition.release.snapshot"].sudo()
-            if not snapshots.search_count([("product_key", "=", "construction.standard"),
-                                           ("state", "=", "released"), ("is_active", "=", True)]):
-                product = self.env["sc.product.policy"].sudo().search([("product_key", "=", "construction.standard")], limit=1)
-                policy = compose_product_policy(self.env, product.to_runtime_dict())
-                digest = sha256(dumps(policy, ensure_ascii=False, sort_keys=True, default=str, separators=(",", ":")).encode()).hexdigest()
-                self.env["ir.config_parameter"].sudo().set_param("smart_core.platform_release_db", self.env.cr.dbname)
-                snapshots.create({
-                    "product_key": product.product_key, "base_product_key": "construction",
-                    "edition_key": "standard", "version": "practice-configuration-test",
-                    "state": "released", "is_active": True, "source_policy_id": product.id,
-                    "snapshot_json": {"policy_snapshot_schema": "maintained_product_policy.v1",
-                                      "policy": policy, "policy_sha256": digest},
-                })
+            self._ensure_published_scenario_fixture()
             candidates = self.env[scenario_action.res_model].search([("active", "=", True)])
             row = candidates.filtered(lambda record: record.sc_product_released and not record.sc_company_enabled)[:1]
             self.assertTrue(row, "the installed release has no scenario available to enable")
@@ -1173,6 +1179,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertAlmostEqual(tax.amount, 17.4321, places=4)
 
     def _assert_installed_relation_origin_contract(self):
+        if self.env.ref("smart_construction_scene.action_sc_enterprise_scenario_activation", raise_if_not_found=False):
+            self._ensure_published_scenario_fixture()
         menu = self.env.ref('smart_construction_core.menu_sc_project_project')
         action = menu.action
         role = self.env.ref('smart_construction_core.group_sc_role_operation_user')
