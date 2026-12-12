@@ -20,7 +20,7 @@ Generated from repository source files. This report is informational during the 
 | 6933 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4834 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
+| 4831 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4787 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4559 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
@@ -58,7 +58,7 @@ Generated from repository source files. This report is informational during the 
 | 2095 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2071 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
-| 2059 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
+| 2051 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2034 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2022 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
@@ -177,7 +177,7 @@ Generated from repository source files. This report is informational during the 
 | 1149 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1147 | Python source | `scripts/ci/test_backend_test_receipt.py` |
 | 1145 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
-| 1141 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
+| 1142 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
 | 1127 | Python source | `scripts/ops/daily_runtime_tenant_customer_bootstrap.py` |
@@ -305,7 +305,7 @@ Generated from repository source files. This report is informational during the 
 | 6933 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4834 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
+| 4831 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 4787 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4559 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
@@ -343,7 +343,7 @@ Generated from repository source files. This report is informational during the 
 | 2095 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2071 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
-| 2059 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
+| 2051 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2034 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2022 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |

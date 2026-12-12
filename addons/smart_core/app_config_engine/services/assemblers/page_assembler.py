@@ -28,6 +28,7 @@ from odoo.addons.smart_core.core.record_write_version import (
     supports_record_version,
 )
 from odoo import _
+from odoo.addons.smart_core.utils.native_modifier import native_view_bool_attr
 from odoo.exceptions import AccessError
 from odoo.http import request
 from odoo.addons.smart_core.utils.delete_policy import resolve_unlink_policy
@@ -4063,7 +4064,6 @@ class PageAssembler:
         }
 
     def _relation_target_allows_create(self, relation, action_id):
-        from xml.etree import ElementTree
         from ..resolvers.action_resolver import ActionResolver
 
         try:
@@ -4083,12 +4083,9 @@ class PageAssembler:
                 "contract_view_id": False, "requested_view_id": False,
             }
             view = self.env["app.view.config"].with_context(**view_context)._safe_get_view_data(relation, "form")
-            arch = (view or {}).get("arch")
-            if not arch:
-                return False
-            root = ElementTree.fromstring(arch)
-            return root.tag == "form" and root.get("create", "1") not in ("0", "false", "False")
-        except (AccessError, AttributeError, KeyError, TypeError, ValueError, ElementTree.ParseError):
+            root = (view or {}).get("_arch_root")
+            return root is not None and root.tag == "form" and native_view_bool_attr(root, "create")
+        except (AccessError, AttributeError, KeyError, TypeError, ValueError):
             return False
 
     def _relation_entry_authority_pair_error(self, action_id, menu_id, relation):

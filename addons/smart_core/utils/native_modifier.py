@@ -7,6 +7,13 @@ import math
 from typing import Any
 
 
+def native_view_bool_attr(node, name: str, default: bool = True) -> bool:
+    raw = node.get(name) if node is not None else None
+    if raw is None:
+        return bool(default)
+    return str(raw).strip().lower() not in ("0", "false", "no", "off")
+
+
 def _field_name(node: ast.AST) -> str:
     if isinstance(node, ast.Name):
         return node.id

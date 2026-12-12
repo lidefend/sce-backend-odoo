@@ -39,7 +39,9 @@
     "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
     "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",
-    "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts"
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+    "addons/smart_core/utils/native_modifier.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py"
   ],
   "environment": {
     "kind": "offline",
@@ -124,7 +126,9 @@
         "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
         "addons/smart_core/tests/test_relation_entry_contract.py",
         "addons/smart_core/delivery/runtime_route_authority.py",
-        "addons/smart_core/handlers/ui_contract_v2_authority.py"
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/utils/native_modifier.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py"
       ]
     },
     "delivery_requirements": {

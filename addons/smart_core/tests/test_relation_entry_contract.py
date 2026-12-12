@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import copy
 from unittest.mock import patch
+from xml.etree import ElementTree
 import importlib.util
 import sys
 import types
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[3]
 MODULE_PATH = ROOT / "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py"
@@ -477,10 +479,13 @@ class TestRelationEntryContract(unittest.TestCase):
             ({"create": False}, "<form/>", False),
             ({"no_create": True}, "<form/>", False),
             ({}, '<form create="false"/>', False),
+            ({}, '<form create="off"/>', False),
+            ({}, '<form create="FALSE"/>', False),
+            ({}, '<form create="no"/>', False),
             ({}, "<form/>", True),
         )
         for context, arch, allowed in scenarios:
-            view._safe_get_view_data = lambda _model, _type: {"arch": arch}
+            view._safe_get_view_data = lambda _model, _type: {"_arch_root": ElementTree.fromstring(arch)}
             resolver = types.SimpleNamespace(
                 resolve_action=lambda **_kwargs: object(),
                 drill_down_action=lambda _record: {"context": context},
