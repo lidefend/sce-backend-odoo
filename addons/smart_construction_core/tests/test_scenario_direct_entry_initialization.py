@@ -380,11 +380,19 @@ class TestScenarioDirectInitialization(TransactionCase):
         })
 
     def _assert_practice_configuration_contracts(self):
+        from odoo.addons.smart_core.delivery.delivery_engine import DeliveryEngine
+        from odoo.addons.smart_core.delivery.menu_service import MenuService
         from odoo.addons.smart_core.delivery.native_config_menu_projection import _action_payload
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import SceneShellCompiler
+        from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
         from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
 
         from ..handlers.product_system_parameter_catalog import ProductSystemParameterCatalogHandler
+        from ..handlers.product_system_parameter_change import (
+            ProductSystemParameterPublishHandler,
+            ProductSystemParameterRollbackHandler,
+        )
         from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
 
         def contract(action, view_type, **params):
@@ -475,10 +483,146 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual((target["type"], target["surface"], target["route"], target["delivery_scope"]), (
             "admin_surface", "system_parameters", "/admin/system-parameters", "configuration",
         ))
-        catalog = ProductSystemParameterCatalogHandler(self.env).handle()
+        parameter_action = parameter_menu.action
+        scene_key = "entry.smart_construction_core.menu_sc_product_system_parameter_v1"
+        scene_target = {"type": "scene", "scene_key": scene_key}
+        pair = {"menu_id": parameter_menu.id, "action_id": parameter_action.id}
+        nav = [{
+            **pair,
+            "key": "system_parameters",
+            "label": parameter_menu.name,
+            "entry_target": scene_target,
+            "scene_key": scene_key,
+            "children": [],
+            "meta": {**pair, "entry_target": scene_target,
+                     "menu_xmlid": "smart_construction_core.menu_sc_product_system_parameter_v1"},
+        }]
+        engine = DeliveryEngine(self.env)
+        normalized = engine._normalize_delivery_nav_refs(nav)
+        compiled = SceneShellCompiler().compile(normalized, designed_scene_keys=[]).nav
+        published = dict(normalized[0]["entry_target"])
+        final_nav, final_authority = MenuService.project_final_navigation_routes(compiled, {
+            "primary_actions": [{**pair, "entry_target": published, "route": published.get("route", "")}],
+        })
+        self.assertEqual(final_nav[0]["entry_target"]["type"], "admin_surface")
+        self.assertEqual(final_nav[0]["route"], "/admin/system-parameters")
+        self.assertEqual(final_authority["primary_actions"][0]["route"], "/admin/system-parameters")
+
+        approval_policy = self.env["sc.approval.policy"]
+        with self.assertRaisesRegex(ValidationError, "业务单据"):
+            approval_policy.create({"name": "Incomplete approval policy"})
+        company = self.env["sc.tenant.company.registration"]._create_non_customer_space(
+            tenant_key="approval-rule-entry-closure", purpose="test", company_name="Approval entry test",
+        ).company_id
+        admin_group = self.env.ref("smart_construction_core.group_sc_cap_business_config_admin")
+        data_group = self.env.ref("smart_core.group_smart_core_non_customer_data_user")
+        admin = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Approval entry tester", "login": "approval_entry_closure",
+            "groups_id": [(6, 0, (admin_group | data_group).ids)],
+            "company_id": company.id, "company_ids": [(6, 0, company.ids)],
+        })
+        actor = approval_policy.with_user(admin).with_context(allowed_company_ids=company.ids)
+        self.assertFalse(actor.env.su)
+        with self.assertRaisesRegex(UserError, "有效步骤"), self.env.cr.savepoint():
+            actor.create({"name": "Payment approval without a review step", "target_model": "payment.request"})
+        created = ApiDataHandler(actor.env).run(payload={"params": {
+            "op": "create", "model": actor._name,
+            "vals": {"name": "Payment approval policy", "target_model": "payment.request",
+                     "approval_required": True, "mode": "single",
+                     "step_ids": [[0, 0, {"name": "财务中心审核", "approval_scope_key": "finance_manager"}]]},
+        }})
+        self.assertIsInstance(created, tuple, created)
+        created_data, create_meta = created
+        self.assertEqual(create_meta["op"], "create")
+        payment = actor.get_active_policy("payment.request", company=company)
+        self.assertEqual(payment.id, created_data["id"])
+        self.assertTrue(payment.code)
+        self.assertEqual(payment.company_id, company)
+        self.assertEqual(payment.mode, "single")
+        self.assertEqual(payment.step_ids.approval_scope_key, "finance_manager")
+        self.assertTrue(payment.step_ids.tier_definition_id.sudo().active)
+        with self.assertRaisesRegex(UserError, "更改所属公司"):
+            payment.write({"company_id": self.env.company.id})
+        definition = payment.step_ids.tier_definition_id.sudo()
+        definition_fields = ["model", "server_action_id", "rejected_server_action_id"]
+        original_execution = definition.read(definition_fields)
+        with self.assertRaisesRegex(UserError, "更改适用的业务单据"):
+            payment.write({"target_model": "sc.expense.claim"})
+        self.assertEqual(definition.read(definition_fields), original_execution)
+        with self.assertRaisesRegex(UserError, "有权限的公司"):
+            actor.create({
+                "name": "Out-of-scope payment approval",
+                "target_model": "payment.request",
+                "company_id": self.env.company.id,
+            })
+        self.assertEqual(payment.company_id, company)
+        self.assertEqual(payment.step_ids.tier_definition_id.sudo().company_id, company)
+        shared = approval_policy.create({
+            "name": "Shared payment approval template",
+            "target_model": "payment.request",
+            "company_id": False,
+            "active": False,
+            "step_ids": [(0, 0, {"name": "Shared review", "approval_scope_key": "finance_manager"})],
+        })
+        step_model = actor.env["sc.approval.step"]
+        shared_step = step_model.browse(shared.step_ids.id)
+        with self.assertRaisesRegex(UserError, "有权限的公司"):
+            step_model.create({
+                "name": "Extra step on shared payment policy", "policy_id": shared.id,
+                "approval_scope_key": "finance_manager",
+            })
+        with self.assertRaisesRegex(UserError, "有权限的公司"):
+            shared_step.write({"name": "Replacement shared review"})
+        with self.assertRaisesRegex(UserError, "有权限的公司"):
+            shared_step.unlink()
+        with self.assertRaisesRegex(UserError, "有权限的公司"):
+            actor.browse(shared.id).sync_tier_definitions()
+        foreign_rule = approval_policy.search([
+            ("company_id", "=", self.env.company.id), ("target_model", "!=", "payment.request"),
+        ], limit=1)
+        self.assertTrue(foreign_rule)
+        for other_rule in (shared, foreign_rule):
+            with self.assertRaisesRegex(UserError, "更改所属规则"):
+                payment.step_ids.write({"policy_id": other_rule.id})
+        with self.assertRaisesRegex(UserError, "同步生成"):
+            payment.step_ids.write({"tier_definition_id": False})
+        self.assertEqual(shared.step_ids.name, "Shared review")
+        with self.assertRaisesRegex(UserError, "有效步骤"), self.env.cr.savepoint():
+            payment.step_ids.with_context(skip_tier_sync=True).write({"active": False})
+        with self.assertRaisesRegex(UserError, "有效步骤"), self.env.cr.savepoint():
+            payment.step_ids.with_context(skip_delete_guard=True).unlink()
+        self.assertTrue(definition.active)
+        payment.write({"step_ids": [
+            (1, payment.step_ids.id, {"active": False}),
+            (0, 0, {"name": "替换审核步骤", "approval_scope_key": "finance_manager"}),
+        ]})
+        replacement_definition = payment.step_ids.filtered("active").tier_definition_id.sudo()
+        self.assertTrue(replacement_definition.active)
+        self.assertFalse(definition.active)
+        payment.write({"mode": "linear"})
+        self.assertTrue(replacement_definition.approve_sequence)
+        payment.write({"approval_required": False})
+        self.assertEqual(payment.mode, "none")
+        self.assertFalse(replacement_definition.active)
+
+        catalog = ProductSystemParameterCatalogHandler(actor.env).handle()
         self.assertTrue(catalog["ok"], catalog)
-        [mode] = [row for row in catalog["data"]["parameters"] if row["key"] == "approval_mode"]
-        self.assertTrue(mode["available"], mode)
+        keys = {row["key"] for row in catalog["data"]["parameters"]}
+        self.assertIn("cost_ledger_source", keys)
+        self.assertNotIn("approval_mode", keys)
+        rejected = ProductSystemParameterPublishHandler(actor.env).run({
+            "parameter_key": "approval_mode", "proposed_value": "single",
+        })
+        self.assertFalse(rejected["ok"], rejected)
+        self.assertEqual(rejected["data"]["reason_code"], "UNKNOWN_PARAMETER")
+        stale_change = actor.env["sc.product.system.parameter.change"].sudo().create({
+            "parameter_key": "approval_mode", "state": "published",
+            "proposed_value": "single", "previous_value": "multi",
+        })
+        rollback = ProductSystemParameterRollbackHandler(actor.env).run({"change_id": stale_change.id})
+        self.assertFalse(rollback["ok"], rollback)
+        self.assertEqual(rollback["data"]["reason_code"], "CHANGE_NOT_ROLLBACKABLE")
+        self.assertEqual(payment.mode, "none")
 
     def _assert_installed_wbs_command_facts(self):
         from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key

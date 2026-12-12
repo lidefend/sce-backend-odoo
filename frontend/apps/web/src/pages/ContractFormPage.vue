@@ -353,8 +353,6 @@ import {
   type RelationCreatedDialogResult,
 } from './contractForm/relationCreateDialogRuntime';
 import ContractModeSupportPanel from './contractForm/ContractModeSupportPanel.vue';
-import CurrentFormFieldSettingsPanel from './contractForm/CurrentFormFieldSettingsPanel.vue';
-import BoundFormSettingsPanel from './contractForm/BoundFormSettingsPanel.vue';
 import ContractFormActionBlocks from './contractForm/ContractFormActionBlocks.vue';
 import ContractFormProductHeader from './contractForm/ContractFormProductHeader.vue';
 import { resolveCanonicalHeaderActionPresentation } from './contractForm/contractFormHeaderCanonicalActions';
@@ -888,6 +886,8 @@ const feedbackDependencyPresence = ref<Set<string>>(new Set());
 let feedbackEvaluationRuntime: ReturnType<typeof useDraftFeedbackEvaluation> | undefined;
 const RelationSearchDialog = defineAsyncComponent(() => import('./contractForm/RelationSearchDialog.vue'));
 const RelationCreateDialog = defineAsyncComponent(() => import('./contractForm/RelationCreateDialog.vue'));
+const CurrentFormFieldSettingsPanel = defineAsyncComponent(() => import('./contractForm/CurrentFormFieldSettingsPanel.vue'));
+const BoundFormSettingsPanel = defineAsyncComponent(() => import('./contractForm/BoundFormSettingsPanel.vue'));
 const referenceDisplays = shallowRef<ReturnType<typeof projectFormReferenceDisplays>>();
 const canonicalFormRenderState = computed(() => resolveCanonicalFormRenderState(
   v2ContractStore.value,

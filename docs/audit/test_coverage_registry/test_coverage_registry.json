@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 253,
+    "odoo_tags": 252,
     "gated": 5,
-    "on_demand": 127,
+    "on_demand": 126,
     "unwired": 121,
-    "odoo_tag_declarations": 503,
+    "odoo_tag_declarations": 502,
     "gated_declarations": 111,
-    "uncovered_declarations": 392,
+    "uncovered_declarations": 391,
     "ci_unit_scripts": 32,
     "ci_unit_scripts_wired": 32,
     "ci_unit_scripts_unwired": 0
@@ -818,20 +818,6 @@
       "disposition": "class-selected"
     },
     {
-      "group": "approval_policy_feedback",
-      "status": "on-demand",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_approval_policy_feedback.py"
-      ],
-      "owner": "construction-product",
-      "evidence": [
-        "make:verify.local.dev.approval.feedback.orm :: approval_policy_feedback,conditioned_processing_feedback,cost_processing_feedbac"
-      ],
-      "disposition": "class-selected"
-    },
-    {
       "group": "approval_scope_authority",
       "status": "on-demand",
       "kind": "odoo_tag",
@@ -1070,8 +1056,8 @@
       "owner": "construction-product",
       "evidence": [
         "make:verify.company_project_refund.feedback.orm :: company_project_refund_feedback_orm",
-        "make:verify.local.dev.approval.feedback.orm :: approval_policy_feedback,conditioned_processing_feedback,cost_processing_feedbac",
-        "make:verify.local.dev.conditioned.feedback.orm :: conditioned_processing_feedback,cost_processing_feedback,workspace_processing_fe"
+        "make:verify.local.dev.conditioned.feedback.orm :: conditioned_processing_feedback,cost_processing_feedback,workspace_processing_fe",
+        "make:verify.local.dev.cost.feedback.orm :: cost_processing_feedback,workspace_processing_feedback,company_project_refund_fe"
       ],
       "disposition": "class-selected"
     },
@@ -1127,7 +1113,6 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.local.dev.approval.feedback.orm :: approval_policy_feedback,conditioned_processing_feedback,cost_processing_feedbac",
         "make:verify.local.dev.conditioned.feedback.orm :: conditioned_processing_feedback,cost_processing_feedback,workspace_processing_fe"
       ],
       "disposition": "class-selected"
@@ -1246,7 +1231,6 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.local.dev.approval.feedback.orm :: approval_policy_feedback,conditioned_processing_feedback,cost_processing_feedbac",
         "make:verify.local.dev.conditioned.feedback.orm :: conditioned_processing_feedback,cost_processing_feedback,workspace_processing_fe",
         "make:verify.local.dev.cost.feedback.orm :: cost_processing_feedback,workspace_processing_feedback,company_project_refund_fe"
       ],
@@ -3537,9 +3521,9 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.local.dev.approval.feedback.orm :: approval_policy_feedback,conditioned_processing_feedback,cost_processing_feedbac",
         "make:verify.local.dev.conditioned.feedback.orm :: conditioned_processing_feedback,cost_processing_feedback,workspace_processing_fe",
-        "make:verify.local.dev.cost.feedback.orm :: cost_processing_feedback,workspace_processing_feedback,company_project_refund_fe"
+        "make:verify.local.dev.cost.feedback.orm :: cost_processing_feedback,workspace_processing_feedback,company_project_refund_fe",
+        "make:verify.local.dev.workspace.feedback.orm :: workspace_processing_feedback,company_project_refund_feedback_orm"
       ],
       "disposition": "class-selected"
     }

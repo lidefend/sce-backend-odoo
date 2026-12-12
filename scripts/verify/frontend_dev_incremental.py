@@ -3027,6 +3027,17 @@ RULES = (
         "verify.product.administration_center.wave1.guard",
     )),
     Rule((
+        "config/product_system_parameter_catalog_v1.json",
+        "addons/smart_construction_core/data/product_system_parameter_catalog_v1.json",
+        "scripts/verify/local_dev_system_parameter_browser.sh",
+        "scripts/verify/local_dev_system_parameter_browser.mjs",
+        "scripts/verify/local_dev_system_parameter_mutation.mjs",
+        "scripts/verify/local_dev_system_parameter_readback.py",
+        "scripts/verify/local_dev_workspace_feedback.mjs",
+    ), (
+        "verify.product_system_parameter_catalog",
+    )),
+    Rule((
         "addons/smart_construction_core/models/support/scene_orchestration.py",
         "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
         "addons/smart_construction_core/tests/test_scene_publish_usage_backend.py",

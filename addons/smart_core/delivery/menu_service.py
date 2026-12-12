@@ -1205,8 +1205,14 @@ class MenuService:
             except (TypeError, ValueError):
                 menu_id, action_id = 0, 0
             authority_target = action_authority_by_pair.get((menu_id, action_id)) or {}
-            if not entry_target and isinstance(authority_target.get("entry_target"), dict):
-                entry_target = authority_target["entry_target"]
+            published_target = authority_target.get("entry_target")
+            if isinstance(published_target, dict) and (
+                not entry_target or (
+                    published_target.get("type") == "admin_surface"
+                    and not isinstance(entry_target.get("record_entry"), dict)
+                )
+            ):
+                entry_target = published_target
                 candidate["entry_target"] = dict(entry_target)
             scene_key = str(
                 candidate.get("scene_key")
@@ -1232,6 +1238,10 @@ class MenuService:
             )
             if explicit_admin_surface:
                 route = str(entry_target.get("route") or "").strip()
+                scene_key = ""
+                candidate.pop("scene_key", None)
+                meta.pop("scene_key", None)
+                meta.pop("entry_target", None)
             elif scene_key:
                 route = derive_entry_route(scene_key=scene_key)
             elif action_id > 0:
@@ -1343,6 +1353,8 @@ class MenuService:
                     entry["route"] = target["route"]
                 if target.get("scene_key"):
                     entry["scene_key"] = target["scene_key"]
+                elif target.get("entry_target", {}).get("type") == "admin_surface":
+                    entry.pop("scene_key", None)
                 if target.get("entry_target"):
                     entry["entry_target"] = dict(target["entry_target"])
         return projected_nav, authority

@@ -78,7 +78,7 @@
         <div v-for="change in changes" :key="change.id" class="change-row" :data-change-state="change.state">
           <span class="change-value"><strong>{{ change.parameter_key }}</strong><ScIcon name="arrow-right" :size="16" />{{ String(change.proposed_value) }}</span>
           <span class="change-state">{{ change.state }}</span>
-          <ScButton v-if="change.state === 'published'" type="button" variant="ghost" :disabled="publishing" @click="rollback(change.id)">回滚</ScButton>
+          <ScButton v-if="change.state === 'published' && parameters.some(parameter => parameter.key === change.parameter_key && parameter.available)" type="button" variant="ghost" :disabled="publishing" @click="rollback(change.id)">回滚</ScButton>
         </div>
       </section>
       <ScInlineState v-if="mutationError" state="error" :label="mutationError" />
@@ -102,6 +102,7 @@ const {
   error,
   gap,
   categories,
+  parameters,
   byCategory,
   previewLoading,
   preview,

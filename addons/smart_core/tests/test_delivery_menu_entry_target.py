@@ -414,6 +414,14 @@ class TestDeliveryMenuEntryTarget(unittest.TestCase):
             projected_authority["admin_actions"][0]["route"],
             "/admin/business-config",
         )
+        self.assertNotIn("scene_key", node)
+
+        stale_node = dict(nav[0], entry_target={
+            "type": "scene", "scene_key": nav[0]["scene_key"],
+        })
+        reconciled, _ = menu_service.MenuService.project_final_navigation_routes([stale_node], authority)
+        self.assertEqual(reconciled[0]["entry_target"]["type"], "admin_surface")
+        self.assertEqual(reconciled[0]["route"], "/admin/business-config")
 
     def test_final_routes_do_not_publish_unbacked_directory_routes(self):
         nav = [{

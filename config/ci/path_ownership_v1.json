@@ -415,6 +415,20 @@
       "local_targeted": true
     },
     {
+      "id": "product_system_parameter_catalog",
+      "patterns": [
+        "config/product_system_parameter_catalog_v1.json"
+      ],
+      "risk": "standard",
+      "backend": true,
+      "backend_runtime": false,
+      "control_plane": false,
+      "tool_checks": [
+        "verify.product_system_parameter_catalog"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "platform_industry_capability_separation",
       "patterns": [
         "addons/smart_core/core/platform_capability_catalog.py",

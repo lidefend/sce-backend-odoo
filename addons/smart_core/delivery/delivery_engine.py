@@ -199,21 +199,21 @@ class DeliveryEngine:
             menu_id,
         ) if action and menu_id else None
         if not isinstance(declared_surface, dict):
-            declared_surface = (
-            {}
-            if _text(existing_target.get("type")) == "scene"
-            or isinstance(existing_target.get("record_entry"), dict)
-            else build_web_surface_entry_target(
+            declared_surface = build_web_surface_entry_target(
                 getattr(action, "context", None) if action else meta.get("context"),
                 menu_id=menu_id,
                 action_id=action_id,
                 model=model,
                 view_modes=view_modes,
             )
-            )
+            if isinstance(existing_target.get("record_entry"), dict) or (
+                _text(existing_target.get("type")) == "scene"
+                and declared_surface.get("type") != "admin_surface"
+            ):
+                declared_surface = {}
         route = (
-            target_route(existing_target)
-            or target_route(declared_surface)
+            target_route(declared_surface)
+            or target_route(existing_target)
             or derive_entry_route(
                 scene_key=existing_target.get("scene_key"),
                 action_id=action_id,
@@ -233,6 +233,7 @@ class DeliveryEngine:
                 view_modes=view_modes,
                 route=declared_surface.get("route") or route,
             )
+            meta.pop("entry_target", None)
         else:
             node["entry_target"] = self._normalize_entry_target_refs(
                 entry_target=existing_target,

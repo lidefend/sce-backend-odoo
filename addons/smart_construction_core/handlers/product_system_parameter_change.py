@@ -165,6 +165,12 @@ class ProductSystemParameterRollbackHandler(BaseIntentHandler):
             return _error(self, trace_id, 404, "CHANGE_NOT_FOUND", "未找到当前公司的参数变更记录。")
         if record.state != "published":
             return _error(self, trace_id, 409, "CHANGE_NOT_ROLLBACKABLE", "只有已发布的变更可以回滚。")
+        try:
+            manifest = load_manifest(MODULE_MANIFEST)
+        except (OSError, ValueError):
+            return _error(self, trace_id, 500, "PRODUCT_SYSTEM_PARAMETER_MANIFEST_MISSING", "系统参数目录暂时无法加载。")
+        if not impact_preview(manifest, record.parameter_key, record.proposed_value).get("ok"):
+            return _error(self, trace_id, 409, "CHANGE_NOT_ROLLBACKABLE", "该变更已不属于当前可维护的系统参数。")
         # A snapshot may only unwind the latest still-published change for
         # this company and parameter. Equal values do not prove equal history.
         newer = record.search([

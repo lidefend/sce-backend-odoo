@@ -39,7 +39,7 @@ class ProductSystemParameterCatalogServiceTest(unittest.TestCase):
     def test_catalog_projects_categories_parameters_and_guardrails(self):
         catalog = service.build_catalog(self.manifest)
         self.assertEqual(len(catalog["categories"]), 6)
-        self.assertEqual(len(catalog["parameters"]), 13)
+        self.assertEqual(len(catalog["parameters"]), 12)
         self.assertIn("no_raw_ir_config_parameter_in_user_entry", catalog["guardrails"])
 
     def test_planned_parameter_is_not_available(self):
@@ -54,12 +54,9 @@ class ProductSystemParameterCatalogServiceTest(unittest.TestCase):
         self.assertTrue(row["available"])
         self.assertEqual(row["status"], "available")
 
-    def test_approval_mode_parameter_is_available(self):
+    def test_approval_configuration_is_outside_parameter_catalog(self):
         catalog = service.build_catalog(self.manifest)
-        row = next(item for item in catalog["parameters"] if item["key"] == "approval_mode")
-        self.assertTrue(row["available"])
-        self.assertEqual(row["status"], "available")
-        self.assertEqual(row["authority"], "sc.approval.policy")
+        self.assertNotIn("approval_mode", {item["key"] for item in catalog["parameters"]})
 
     def test_default_payment_terms_parameter_is_available(self):
         catalog = service.build_catalog(self.manifest)
@@ -89,18 +86,10 @@ class ProductSystemParameterCatalogServiceTest(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["reason"], "not_implemented")
 
-    def test_preview_accepts_approval_mode_allowed_value(self):
-        result = service.impact_preview(self.manifest, "approval_mode", "multi")
-        self.assertTrue(result["ok"])
-        self.assertTrue(result["change_set_required"])
-        self.assertTrue(result["audit_required"])
-        self.assertTrue(result["rollback_required"])
-        self.assertEqual(result["impact"]["risk_level"], "high")
-
-    def test_preview_rejects_approval_mode_outside_domain(self):
-        result = service.impact_preview(self.manifest, "approval_mode", "parallel")
+    def test_preview_rejects_removed_approval_parameter(self):
+        result = service.impact_preview(self.manifest, "approval_mode", "single")
         self.assertFalse(result["ok"])
-        self.assertEqual(result["reason"], "value_not_allowed")
+        self.assertEqual(result["reason"], "unknown_parameter")
 
     def test_preview_accepts_default_payment_terms_allowed_value(self):
         result = service.impact_preview(self.manifest, "default_payment_terms", "net60")

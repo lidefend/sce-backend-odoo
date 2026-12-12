@@ -31,9 +31,11 @@ import { resolveActivityRouteKey } from '../app/activityPageCacheIdentity';
 import { routeFailureRedirect } from '../app/routeFailure';
 import {
   buildPageRouteTarget,
+  normalizeScenePageViewType,
   pageContractQueryHasLegacyIdentity,
   sanitizePageContractQuery,
 } from '../app/contracts/v2/pageEntry';
+import { warmPageRenderer } from '../app/contracts/v2/pageRenderers';
 
 const ROUTE_STATE_TITLE_FALLBACKS: Record<string, string> = {
   'access-denied': '无权访问',
@@ -301,7 +303,14 @@ router.beforeEach(async (to) => {
   if (createFormActivityRedirect) return createFormActivityRedirect as never;
   // Scene page admission belongs to its Contract V2 request. Navigation
   // projection supplies optional metadata for the committed route.
-  if (to.name === 'page') return true;
+  if (to.name === 'page') {
+    // Warm the renderer while the route component downloads. The admitted
+    // Page Contract still selects the renderer after the navigation commits.
+    const viewType = normalizeScenePageViewType(to.query.view_mode)
+      || resolvePageRouteActionMeta(to, session)?.view_modes?.[0];
+    warmPageRenderer(viewType);
+    return true;
+  }
   if (!isLoginRoute && to.name !== 'access-denied' && session.isReady) {
     if (to.name === 'menu') {
       const actionId = positiveInteger(to.query.action_id);

@@ -4,7 +4,7 @@ from odoo.addons.smart_construction_core.services.product_system_parameter_chang
 # Executed after the existing principal resolver in the same read-only shell.
 actor_env = env["res.company"].with_user(user).with_company(user.company_id).env
 facts = {
-    "values": {key: read_parameter_value(actor_env, key) for key in ("approval_mode", "default_payment_terms")},
+    "values": {key: read_parameter_value(actor_env, key) for key in ("cost_ledger_source", "default_payment_terms")},
     "changes": env["sc.product.system.parameter.change"].sudo().search_read(
         [("company_id", "=", user.company_id.id)], ["id", "state", "parameter_key", "proposed_value", "previous_value", "user_id"], order="id"),
 }

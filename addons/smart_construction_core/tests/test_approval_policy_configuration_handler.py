@@ -53,6 +53,9 @@ def _load_handler_module():
 class _User:
     id = 9
 
+    def _sc_data_company_ids(self):
+        return [7]
+
     def has_group(self, xmlid):
         return xmlid in {
             "smart_core.group_smart_core_business_config_admin",
@@ -154,7 +157,11 @@ class _PolicyModel:
         self.last_search_domain = domain
         self.last_search_order = order or ""
         target_model = next((value for field, op, value in domain if field == "target_model" and op == "="), "")
-        rows = [row for row in self.rows if row.target_model == target_model]
+        company_id = next(value for field, op, value in domain if field == "company_id" and op == "=")
+        rows = [
+            row for row in self.rows
+            if row.target_model == target_model and getattr(row.company_id, "id", row.company_id) == company_id
+        ]
         if not rows:
             return _EmptyRecord()
         return rows[0] if limit == 1 else rows
@@ -164,6 +171,10 @@ class _PolicyModel:
         self.rows.append(record)
         self.created.append(dict(vals))
         return record
+
+    def _require_payment_review_chain(self, steps):
+        if not any(step.active and step.approval_scope_key for step in steps):
+            raise ValueError("Payment review step required")
 
     def _amount_condition_authority(self, model):
         path = Path(__file__).resolve().parents[1] / "models/support/approval_policy.py"
@@ -242,6 +253,20 @@ class ApprovalPolicyConfigurationHandlerTests(unittest.TestCase):
         self.assertEqual(authority["policy_source"], "sc.approval.policy")
         self.assertEqual(authority["lowcode_source"], self.module.APPROVAL_POLICY_SOURCE_TENANT_LOWCODING)
 
+    def test_company_configuration_does_not_update_shared_rule(self):
+        shared = _PolicyRecord(company_id=False)
+        model = _PolicyModel([shared])
+        env = _Env({"sc.approval.policy": model})
+        handler = self.module.ApprovalPolicyConfigSetHandler(
+            env=env, params={"model": "payment.request", "approval_required": False},
+        )
+
+        response = handler.handle()
+
+        self.assertTrue(response["ok"])
+        self.assertEqual(model.created[0]["company_id"], env.company.id)
+        self.assertEqual(shared.write_calls, [])
+
     def test_set_creates_policy_and_normalizes_disabled_mode(self):
         model = _PolicyModel([])
         env = _Env({"sc.approval.policy": model})
@@ -271,7 +296,9 @@ class ApprovalPolicyConfigurationHandlerTests(unittest.TestCase):
         self.assertEqual(authority["policy_source"], "sc.approval.policy")
 
     def test_set_updates_existing_policy_and_syncs_runtime(self):
-        policy = _PolicyRecord(target_model="payment.request", approval_required=False, mode="none")
+        policy = _PolicyRecord(
+            target_model="payment.request", approval_required=False, mode="none", step_ids=[_StepRecord()],
+        )
         model = _PolicyModel([policy])
         env = _Env({"sc.approval.policy": model})
         handler = self.module.ApprovalPolicyConfigSetHandler(
@@ -292,6 +319,16 @@ class ApprovalPolicyConfigurationHandlerTests(unittest.TestCase):
         self.assertEqual(policy.manager_scope_key, "executive")
         self.assertTrue(policy.synced)
         self.assertTrue(result["data"]["runtime_approval_required"])
+
+    def test_enabling_payment_approval_without_steps_leaves_policy_unchanged(self):
+        policy = _PolicyRecord(target_model="payment.request", approval_required=False, mode="none")
+        env = _Env({"sc.approval.policy": _PolicyModel([policy])})
+        handler = self.module.ApprovalPolicyConfigSetHandler(
+            env=env, params={"model": "payment.request", "approval_required": True},
+        )
+        with self.assertRaisesRegex(ValueError, "review step required"):
+            handler.handle()
+        self.assertEqual(policy.write_calls, [])
 
     def test_steps_set_reorders_updates_creates_and_inactivates_steps(self):
         first = _StepRecord(id=11, name="财务审核", approval_scope_key="finance_manager", sequence=10)

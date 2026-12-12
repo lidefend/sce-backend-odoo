@@ -212,9 +212,11 @@ try {
   check(cardKeys.length === 8, "configuration workbench renders eight cards", { cardKeys });
   await screenshot(page, "02-configuration-workbench");
 
-  await page.goto(`${BASE_URL}/t/demo/admin/system-parameters`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  const menuSearch = page.locator('input[placeholder*="搜索菜单"]:visible').first();
+  await menuSearch.fill("系统参数");
+  await page.locator('[data-navigation-state="enabled"][data-navigation-label="系统参数"]:visible').click();
   await page.locator('[data-semantic-component="SystemParameterCatalogView"]').waitFor({ timeout: 60000 });
-  await page.locator("[data-parameter-key]").first().waitFor({ timeout: 60000 });
+  await page.locator('[data-parameter-key="cost_ledger_source"]').waitFor({ timeout: 60000 });
   const parameterCategories = await page.locator("[data-parameter-category]").count();
   const parameters = await page.locator("[data-parameter-key]").count();
   check(parameterCategories >= 6, "system parameter catalog renders six categories", { parameterCategories });

@@ -91,114 +91,21 @@ class TestProductSystemParameterChange(TransactionCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["data"]["reason_code"], "NOT_IMPLEMENTED")
 
-    def test_publish_and_rollback_approval_mode(self):
-        Policy = self.env["sc.approval.policy"].sudo()
-        policy = Policy.get_active_policy(
-            "payment.request", company=self.env.company
-        )
-        self.assertTrue(policy)
-        policy.write({"approval_required": True, "mode": "single"})
-        published = self._publish("approval_mode", "multi")
-        self.assertTrue(published["ok"])
-        self.assertEqual(policy.mode, "linear")
-        self.assertTrue(policy.approval_required)
-        change = self.env["sc.product.system.parameter.change"].browse(
-            published["data"]["change"]["id"]
-        )
-        self.assertEqual(change.state, "published")
-        self.assertEqual(change.previous_value, "single")
-        rolled_back = self._rollback(change.id)
-        self.assertTrue(rolled_back["ok"])
-        self.assertEqual(policy.mode, "single")
-
-    def _company_parameter_env(self, name):
-        company = self.env["res.company"].sudo().create({"name": name})
-        return self.env["res.company"].sudo().with_company(company).env
-
-    def _publish_in_company(self, env, value):
-        result = ProductSystemParameterPublishHandler(env).run({
-            "parameter_key": "approval_mode", "proposed_value": value,
-            "change_reason": "company isolation regression",
+    def test_removed_approval_parameter_cannot_publish_or_restore_an_old_snapshot(self):
+        previous = self.env["sc.approval.policy"].get_active_policy("payment.request")
+        self.assertTrue(previous)
+        mode = previous.mode
+        rejected = self._publish("approval_mode", "multi")
+        self.assertFalse(rejected["ok"])
+        self.assertEqual(rejected["data"]["reason_code"], "UNKNOWN_PARAMETER")
+        historical = self.env["sc.product.system.parameter.change"].sudo().create({
+            "parameter_key": "approval_mode", "state": "published",
+            "proposed_value": "single", "previous_value": "multi",
         })
-        self.assertTrue(result["ok"], result)
-        return result["data"]["change"]["id"]
-
-    def test_shared_approval_policy_publish_and_rollback_are_company_isolated(self):
-        first = self._company_parameter_env("Parameter isolation A")
-        second = self._company_parameter_env("Parameter isolation B")
-        Policy = self.env["sc.approval.policy"].sudo()
-        Policy.search([("target_model", "=", "payment.request"), ("company_id", "=", False)]).write({"active": False})
-        group = Policy._group_for_approval_scope("finance_manager")
-        self.assertTrue(group)
-        shared = Policy.create({
-            "name": "Shared payment policy", "code": "test_shared_parameter_policy",
-            "company_id": False, "target_model": "payment.request", "mode": "single",
-            "manager_group_id": group.id,
-            "step_ids": [(0, 0, {"name": "Shared approval", "sequence": 10, "approval_scope_key": "finance_manager", "approve_group_id": group.id})],
-        })
-        original_steps = shared.step_ids.ids
-        change_id = self._publish_in_company(first, "disabled")
-        local = Policy.get_active_policy("payment.request", company=first.company)
-        self.assertEqual(local.company_id, first.company)
-        self.assertNotEqual(local, shared)
-        self.assertEqual(local.manager_group_id, group)
-        self.assertEqual(local.step_ids.mapped("approve_group_id"), group)
-        self.assertFalse(set(local.step_ids.ids) & set(original_steps))
-        self.assertFalse(Policy.is_approval_required("payment.request", company=first.company))
-        self.assertTrue(Policy.is_approval_required("payment.request", company=second.company))
-        result = ProductSystemParameterRollbackHandler(first).run({"change_id": change_id})
-        self.assertTrue(result["ok"], result)
-        self.assertTrue(Policy.is_approval_required("payment.request", company=first.company))
-        self.assertEqual(Policy.get_active_policy("payment.request", company=second.company), shared)
-        self.assertEqual(shared.mode, "single")
-        self.assertTrue(shared.approval_required)
-        self.assertEqual(shared.step_ids.ids, original_steps)
-        self.assertEqual(local.company_id, first.company)
-
-    def test_two_companies_can_first_publish_and_rollback_approval(self):
-        first = self._company_parameter_env("New parameter company A")
-        second = self._company_parameter_env("New parameter company B")
-        Policy = self.env["sc.approval.policy"].sudo()
-        Policy.search([("target_model", "=", "payment.request"), ("company_id", "=", False)]).write({"active": False})
-        first_change = self._publish_in_company(first, "single")
-        second_change = self._publish_in_company(second, "multi")
-        first_policy = Policy.get_active_policy("payment.request", company=first.company)
-        second_policy = Policy.get_active_policy("payment.request", company=second.company)
-        self.assertNotEqual(first_policy.code, second_policy.code)
-        self.assertEqual(first_policy.step_ids.mapped("approval_scope_key"), ["finance_manager"])
-        self.assertEqual(
-            second_policy.step_ids.sorted("sequence").mapped("approval_scope_key"),
-            ["finance_user", "project_manager", "finance_manager", "executive"],
-        )
-        for env, change in ((first, first_change), (second, second_change)):
-            result = ProductSystemParameterRollbackHandler(env).run({"change_id": change})
-            self.assertTrue(result["ok"], result)
-            self.assertFalse(Policy.is_approval_required("payment.request", company=env.company))
-        first_policy.write({"active": False})
-        self._publish_in_company(first, "single")
-        self.assertEqual(Policy.get_active_policy("payment.request", company=first.company), first_policy)
-        self.assertFalse(Policy.is_approval_required("payment.request", company=second.company))
-
-    def test_publish_single_repairs_existing_zero_step_policy(self):
-        env = self._company_parameter_env("Zero step approval repair company")
-        Policy = self.env["sc.approval.policy"].sudo()
-        Policy.search([
-            ("target_model", "=", "payment.request"),
-            ("company_id", "=", False),
-        ]).write({"active": False})
-        self._publish_in_company(env, "single")
-        policy = Policy.get_active_policy("payment.request", company=env.company)
-        self.assertTrue(policy)
-        policy.step_ids.sudo().with_context(skip_delete_guard=True).unlink()
-        self.assertFalse(policy.step_ids)
-
-        self._publish_in_company(env, "disabled")
-        self._publish_in_company(env, "single")
-
-        policy = Policy.get_active_policy("payment.request", company=env.company)
-        self.assertEqual(policy.step_ids.mapped("approval_scope_key"), ["finance_manager"])
-        self.assertEqual(policy.manager_scope_key, "finance_manager")
-        self.assertTrue(policy.step_ids.approve_group_id)
+        rollback = self._rollback(historical.id)
+        self.assertFalse(rollback["ok"])
+        self.assertEqual(rollback["data"]["reason_code"], "CHANGE_NOT_ROLLBACKABLE")
+        self.assertEqual(previous.mode, mode)
 
     def test_publish_and_rollback_default_payment_terms(self):
         self.env.company.write({"sc_default_payment_terms": "net30"})
@@ -213,15 +120,6 @@ class TestProductSystemParameterChange(TransactionCase):
         rolled_back = self._rollback(change.id)
         self.assertTrue(rolled_back["ok"])
         self.assertEqual(self.env.company.sc_default_payment_terms, "net30")
-
-    def test_publish_rejects_approval_mode_outside_domain(self):
-        before_ids = self.env["sc.product.system.parameter.change"].search([]).ids
-        result = self._publish("approval_mode", "parallel")
-        self.assertFalse(result["ok"])
-        self.assertEqual(result["data"]["reason_code"], "VALUE_NOT_ALLOWED")
-        self.assertEqual(
-            self.env["sc.product.system.parameter.change"].search([]).ids, before_ids
-        )
 
     def test_publish_rejects_default_payment_terms_outside_domain(self):
         before_ids = self.env["sc.product.system.parameter.change"].search([]).ids
@@ -354,43 +252,16 @@ class TestProductSystemParameterChange(TransactionCase):
                 env.company.with_context(sudo=True, parameter_change_set=True).write(vals)
         self.assertEqual(env.company.sc_default_payment_terms, before)
 
-    def test_payment_policy_raw_identity_and_mode_mutations_are_rejected(self):
-        env = self._config_actor_env()
-        # Establish this actor's policy through the managed authority path;
-        # installed customer/demo policies need not be visible to a non-customer actor.
-        published = ProductSystemParameterPublishHandler(env).run({
-            "parameter_key": "approval_mode", "proposed_value": "multi",
-            "change_reason": "prepare configuration boundary policy",
-        })
-        self.assertTrue(published["ok"], published)
-        policy = env["sc.approval.policy"].get_active_policy("payment.request", company=env.company)
-        self.assertTrue(policy)
-        for vals in ({"approval_required": False}, {"mode": "none"}, {"active": False},
-                     {"company_id": False}, {"target_model": "purchase.order"}):
-            with self.assertRaises(AccessError):
-                policy.with_context(sudo=True, parameter_change_set=True).write(vals)
-        with self.assertRaises(AccessError):
-            policy.unlink()
-        with self.assertRaises(AccessError):
-            env["sc.approval.policy"].create({"name": "Bypass", "target_model": "payment.request"})
-        with self.assertRaises(AccessError):
-            env["sc.approval.policy"].with_context(default_target_model="payment.request").create({
-                "name": "Default bypass", "code": "default_parameter_bypass",
-            })
-        # Unrelated step/label maintenance remains governed by ordinary ACLs.
-        policy.write({"name": policy.name})
-
     def test_config_admin_managed_publish_and_rollback_still_work(self):
         env = self._config_actor_env()
-        for key, proposed in (("default_payment_terms", "advance"), ("approval_mode", "disabled")):
-            published = ProductSystemParameterPublishHandler(env).run({
-                "parameter_key": key, "proposed_value": proposed, "change_reason": "boundary test",
-            })
-            self.assertTrue(published["ok"], published)
-            change = published["data"]["change"]
-            restored = ProductSystemParameterRollbackHandler(env).run({"change_id": change["id"]})
-            self.assertTrue(restored["ok"], restored)
-            self.assertEqual(restored["data"]["change"]["state"], "rolled_back")
+        published = ProductSystemParameterPublishHandler(env).run({
+            "parameter_key": "default_payment_terms", "proposed_value": "advance", "change_reason": "boundary test",
+        })
+        self.assertTrue(published["ok"], published)
+        change = published["data"]["change"]
+        restored = ProductSystemParameterRollbackHandler(env).run({"change_id": change["id"]})
+        self.assertTrue(restored["ok"], restored)
+        self.assertEqual(restored["data"]["change"]["state"], "rolled_back")
 
     def test_intent_envelope_preview_publish_business_default_and_rollback(self):
         self.env.company.write({"sc_default_payment_terms": "net30"})

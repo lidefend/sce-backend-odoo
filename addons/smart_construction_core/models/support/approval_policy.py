@@ -1,6 +1,12 @@
 # -*- coding: utf-8 -*-
+from uuid import uuid4
+
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+
+
+# The parent validates its complete x2many update, after intermediate child writes.
+_APPROVAL_STEP_BATCH = object()
 
 
 class ScApprovalPolicy(models.Model):
@@ -180,7 +186,10 @@ class ScApprovalPolicy(models.Model):
     }
 
     name = fields.Char(required=True, tracking=True, string="业务名称")
-    code = fields.Char(required=True, index=True, tracking=True, string="规则编码")
+    code = fields.Char(
+        required=True, index=True, tracking=True, string="规则编码",
+        default=lambda self: f"custom_approval_policy_{uuid4().hex}",
+    )
     active = fields.Boolean(default=True, tracking=True, string="规则有效")
     sequence = fields.Integer(default=10, index=True, string="顺序")
     company_id = fields.Many2one("res.company", default=lambda self: self.env.company, index=True, string="公司")
@@ -193,31 +202,6 @@ class ScApprovalPolicy(models.Model):
         string="业务单据",
         default=False,
     )
-    processing_advisory = fields.Char(
-        "办理建议", compute="_compute_processing_advisory", sc_ui_usage="interaction",
-        sc_feedback_usage={
-            "purpose": "advisory",
-            "occurrences": [{
-                "view_xmlid": "smart_construction_core.view_sc_approval_policy_form",
-                "native_locator": "/form[1]/sheet[1]/div[1]/field[1]",
-                "occurrence_index": 1,
-            }],
-        },
-    )
-
-    @api.depends("target_model")
-    def _compute_processing_advisory(self):
-        for policy in self:
-            policy.processing_advisory = (
-                "付款申请的启用审批和审批方式请在“系统参数”中发布或回滚。"
-                if policy.target_model == "payment.request" else ""
-            )
-
-    _compute_processing_advisory._sc_feedback_evaluation_review = {
-        "purpose": "advisory",
-        "inputs": [{"field": "target_model", "type": "selection"}],
-    }
-
     model_name = fields.Char(compute="_compute_model_name", store=True, index=True, string="技术模型")
     approval_required = fields.Boolean(default=True, tracking=True, string="启用审批")
     trigger = fields.Selection(
@@ -886,6 +870,11 @@ class ScApprovalPolicy(models.Model):
         }
 
     def sync_tier_definitions(self):
+        if not self.env.su:
+            self.check_access_rights("write")
+            self.check_access_rule("write")
+            self._check_rule_companies()
+            self._check_payment_review_chain_after_step_change()
         TierDefinition = self.env["tier.definition"].sudo()
         synced = TierDefinition.browse()
         for policy in self.sudo().with_context(active_test=False):
@@ -974,29 +963,60 @@ class ScApprovalPolicy(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        default_target = self.default_get(["target_model"]).get("target_model") if not self.env.su else None
-        if not self.env.su and any(
-            vals.get("target_model", default_target) == "payment.request" for vals in vals_list
-        ):
-            raise AccessError(_("请通过系统参数变更集维护付款申请审批模式。"))
+        defaults = self.default_get(["target_model", "company_id"])
         for vals in vals_list:
+            target = vals.get("target_model", defaults.get("target_model"))
+            if not target:
+                raise ValidationError(_("请先选择审批规则适用的业务单据。"))
+            if not self.env.su:
+                self._check_rule_company(vals.get("company_id", defaults.get("company_id")))
             vals.update(self._normalize_approval_toggle_vals(vals))
             scope_key = vals.get("manager_scope_key")
             if scope_key and not vals.get("manager_group_id"):
                 group = self._group_for_approval_scope(scope_key)
                 vals["manager_group_id"] = group.id if group else False
-        records = super().create(vals_list)
-        if not self.env.context.get("skip_tier_sync"):
+        batch = self.with_context(_sc_approval_step_batch=_APPROVAL_STEP_BATCH)
+        records = super(ScApprovalPolicy, batch).create(vals_list).with_env(self.env)
+        if not self.env.su:
+            records._check_payment_review_chain()
+        if not (self.env.su and self.env.context.get("skip_tier_sync")):
             records.sync_tier_definitions()
         return records
 
+    @api.model
+    def _check_rule_company(self, company_id):
+        if not company_id or company_id not in self.env.user._sc_data_company_ids():
+            raise UserError(_("请在有权限的公司中设置审批规则。"))
+
+    def _check_rule_companies(self):
+        if self.env.su:
+            return
+        for policy in self:
+            policy._check_rule_company(policy.company_id.id)
+
+    def _check_payment_review_chain(self):
+        for policy in self:
+            if policy.target_model == "payment.request" and policy.active and policy.approval_required:
+                policy._require_payment_review_chain(policy.step_ids)
+
+    def _check_payment_review_chain_after_step_change(self):
+        if not self.env.su and self.env.context.get("_sc_approval_step_batch") is not _APPROVAL_STEP_BATCH:
+            self._check_payment_review_chain()
+
+    @api.model
+    def _require_payment_review_chain(self, steps):
+        if not any(step.active and step.approve_group_id for step in steps):
+            raise UserError(_("启用付款申请审批前，请配置至少一个有审核岗位的有效步骤。"))
+
     def write(self, vals):
-        parameter_fields = {"approval_required", "mode", "active", "company_id", "target_model"}
-        if not self.env.su and parameter_fields.intersection(vals) and (
-            vals.get("target_model") == "payment.request"
-            or any(policy.target_model == "payment.request" for policy in self)
-        ):
-            raise AccessError(_("请通过系统参数变更集发布或回滚付款申请审批模式。"))
+        if not self.env.su:
+            for policy in self:
+                if vals.get("company_id", policy.company_id.id) != policy.company_id.id:
+                    raise UserError(_("审批规则建立后不能更改所属公司。"))
+                if vals.get("target_model", policy.target_model) != policy.target_model:
+                    raise UserError(_("审批规则建立后不能更改适用的业务单据。"))
+            self._check_rule_companies()
+        batch = self.with_context(_sc_approval_step_batch=_APPROVAL_STEP_BATCH)
         if "manager_scope_key" in vals and "manager_group_id" not in vals:
             group = self._group_for_approval_scope(vals.get("manager_scope_key"))
             vals = dict(vals, manager_group_id=group.id if group else False)
@@ -1006,22 +1026,25 @@ class ScApprovalPolicy(models.Model):
             res = True
             if records_with_none_mode:
                 none_mode_vals = records_with_none_mode._normalize_approval_toggle_vals(vals, current_mode="none")
-                res = super(ScApprovalPolicy, records_with_none_mode).write(none_mode_vals) and res
+                res = super(ScApprovalPolicy, records_with_none_mode.with_env(batch.env)).write(none_mode_vals) and res
             if records_with_active_mode:
                 active_mode_vals = records_with_active_mode._normalize_approval_toggle_vals(vals, current_mode="single")
-                res = super(ScApprovalPolicy, records_with_active_mode).write(active_mode_vals) and res
-            if not self.env.context.get("skip_tier_sync"):
+                res = super(ScApprovalPolicy, records_with_active_mode.with_env(batch.env)).write(active_mode_vals) and res
+            if not self.env.su:
+                self._check_payment_review_chain()
+            if not (self.env.su and self.env.context.get("skip_tier_sync")):
                 self.sync_tier_definitions()
             return res
         vals = self._normalize_approval_toggle_vals(vals, current_mode=self[:1].mode if len(self) == 1 else None)
-        res = super().write(vals)
-        if not self.env.context.get("skip_tier_sync"):
+        res = super(ScApprovalPolicy, batch).write(vals)
+        if not self.env.su:
+            self._check_payment_review_chain()
+        if not (self.env.su and self.env.context.get("skip_tier_sync")):
             self.sync_tier_definitions()
         return res
 
     def unlink(self):
-        if not self.env.su and any(policy.target_model == "payment.request" for policy in self):
-            raise AccessError(_("付款申请审批模式由系统参数变更集维护，不能直接删除。"))
+        self._check_rule_companies()
         active_policies = self.filtered("active")
         if active_policies:
             raise UserError("请先停用审批规则后再删除。")
@@ -1092,37 +1115,48 @@ class ScApprovalStep(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if not self.env.su:
+            defaults = self.default_get(["policy_id", "tier_definition_id"])
+            if defaults.get("tier_definition_id") or any("tier_definition_id" in vals for vals in vals_list):
+                raise UserError(_("审批定义由审批规则同步生成。"))
+            default_policy = defaults.get("policy_id")
+            policy_ids = {vals.get("policy_id", default_policy) for vals in vals_list} - {None, False}
+            self.env["sc.approval.policy"].browse(list(policy_ids))._check_rule_companies()
         for vals in vals_list:
             scope_key = vals.get("approval_scope_key")
             if scope_key and not vals.get("approve_group_id"):
                 group = self._group_for_approval_scope(scope_key)
                 vals["approve_group_id"] = group.id if group else False
         records = super().create(vals_list)
-        if not self.env.context.get("skip_tier_sync"):
+        if (self.env.context.get("_sc_approval_step_batch") is not _APPROVAL_STEP_BATCH
+                and not (self.env.su and self.env.context.get("skip_tier_sync"))):
             records.mapped("policy_id").sync_tier_definitions()
         return records
 
     def write(self, vals):
+        if not self.env.su:
+            if "tier_definition_id" in vals:
+                raise UserError(_("审批定义由审批规则同步生成。"))
+            if "policy_id" in vals and any(step.policy_id.id != vals["policy_id"] for step in self):
+                raise UserError(_("审批步骤建立后不能更改所属规则。"))
+            self.mapped("policy_id")._check_rule_companies()
         if "approval_scope_key" in vals and "approve_group_id" not in vals:
             group = self._group_for_approval_scope(vals.get("approval_scope_key"))
             vals = dict(vals, approve_group_id=group.id if group else False)
         res = super().write(vals)
-        if not self.env.context.get("skip_tier_sync"):
+        if (self.env.context.get("_sc_approval_step_batch") is not _APPROVAL_STEP_BATCH
+                and not (self.env.su and self.env.context.get("skip_tier_sync"))):
             self.mapped("policy_id").sync_tier_definitions()
         return res
 
     def unlink(self):
-        if self.env.context.get("skip_delete_guard"):
-            tier_definitions = self.mapped("tier_definition_id").sudo()
-            res = super().unlink()
-            if tier_definitions:
-                tier_definitions.write({"active": False})
-            return res
-        active_steps = self.filtered("active")
-        if active_steps:
+        policies = self.mapped("policy_id")
+        policies._check_rule_companies()
+        if not self.env.context.get("skip_delete_guard") and self.filtered("active"):
             raise UserError("请先停用审批步骤后再删除。")
         tier_definitions = self.mapped("tier_definition_id").sudo()
         res = super().unlink()
+        policies._check_payment_review_chain_after_step_change()
         if tier_definitions:
             tier_definitions.write({"active": False})
         return res
