@@ -78,6 +78,7 @@ export interface ChatterTimelineResponse {
     offset?: number;
     limit?: number;
     next_offset?: number | null;
+    next_attachment_page_anchor?: string;
     has_more?: boolean;
   };
 }
@@ -196,6 +197,8 @@ export async function fetchChatterTimeline(params: {
   offset?: number;
   include_audit: boolean;
   scope?: 'activity' | 'todo' | 'attachments' | 'audit';
+  attachment_page_anchor?: string;
+  context?: Record<string, unknown>;
 }) {
   return intentRequest<ChatterTimelineResponse>({
     intent: params.intent,
@@ -206,6 +209,8 @@ export async function fetchChatterTimeline(params: {
       offset: params.offset ?? 0,
       include_audit: params.include_audit,
       scope: params.scope,
+      attachment_page_anchor: params.attachment_page_anchor,
+      context: params.context,
     },
   });
 }
@@ -264,10 +269,14 @@ export async function deleteChatterAttachment(params: {
   model: string;
   res_id: number;
   attachment_id: number;
+  context: Record<string, unknown>;
+  if_match?: string;
+  return_fields?: string[];
 }) {
-  return intentRequest<{ result: { attachment_id: number; deleted: boolean } }>({
+  return intentRequest<{ result: { attachment_id: number; deleted: boolean }; parent_record?: Record<string, unknown> }>({
     intent: params.intent,
     params,
+    context: params.context,
   });
 }
 

@@ -6,8 +6,9 @@ import {
 } from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import LoginView from '../views/LoginView.vue';
-import AccountActivationView from '../views/AccountActivationView.vue';
-import PasswordRecoveryView from '../views/PasswordRecoveryView.vue';
+import { PUBLIC_AUTH_PATHS } from '../app/publicAuthPaths';
+import { isEmbeddedRelationDialog, resolveStandardShellComposition } from '../app/presentation/standardShellComposition';
+import { loadAppShell } from '../layouts/loadAppShell';
 import { normalizeEmbeddedSceneQuery, normalizeLegacyWorkbenchPath } from '../app/routeQuery';
 import { getSceneByKey } from '../app/resolvers/sceneRegistry';
 import { resolveCreateFormActivityRedirect } from '../app/recordFormActivityRoute';
@@ -92,11 +93,13 @@ function resolveActivityRoute(to: RouteLocationNormalized): string {
     const query = buildActivityQuery(to, [
       'record_id',
       'render_profile',
+      'view_mode',
+      'activity_page_id',
       'entry_intent',
       'project_id',
       'scene_intent',
     ]);
-    return `${to.path}${query}`;
+    return `${to.path}${query}${to.hash || ''}`;
   }
   if (to.name === 'my-work') return '/my-work';
   return String(to.path || to.fullPath || '').trim();
@@ -116,6 +119,32 @@ function resolveRouteAuthorityEntry(
     companyId: Number(session.recordContext?.company_id || session.recordContext?.selected?.company_id || 0) || null,
     selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null,
   });
+}
+
+function resolvePageRouteActionMeta(
+  to: RouteLocationNormalized,
+  session: ReturnType<typeof useSessionStore>,
+): NavMeta | null {
+  if (to.name !== 'page') return null;
+  const sceneKey = routeQueryText(to.params.sceneKey);
+  const entry = routeAuthorityEntries(session.routeAuthority).find((row) => (
+    row.scene_key === sceneKey
+    || String(row.entry_target?.scene_key || '').trim() === sceneKey
+  ));
+  if (!entry) return null;
+  return {
+    action_id: entry.action_id,
+    menu_id: entry.menu_id || undefined,
+    menu_xmlid: entry.menu_xmlid,
+    name: entry.name,
+    model: entry.model,
+    view_modes: entry.view_modes,
+    view_id: entry.view_id,
+    domain: entry.domain,
+    context: entry.context,
+    scene_key: sceneKey,
+    entry_target: entry.entry_target,
+  } as NavMeta;
 }
 
 function resolveActivityTitle(to: RouteLocationNormalized, session: ReturnType<typeof useSessionStore>): string {
@@ -139,10 +168,13 @@ function resolveActivityTitle(to: RouteLocationNormalized, session: ReturnType<t
   return routeTitle(to.name, session.pageContracts);
 }
 
-function registerRouteActivity(to: RouteLocationNormalized, options: { settling?: boolean } = {}): string {
+function registerRouteActivity(
+  to: RouteLocationNormalized,
+  options: { actionMeta: NavMeta | null; settling: boolean },
+): string {
   const session = useSessionStore();
   if (!session.token || !session.isReady) return '';
-  if (to.name === 'login' || to.name === 'platform-admin-login') return '';
+  if (to.meta.publicAuth === true) return '';
   if (to.name === 'menu') return '';
   if (to.name === 'home' || to.name === 'scene-home') return '';
   if (String(to.path || '').startsWith('/admin/')) return '';
@@ -151,9 +183,6 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
   if (!fullPath) return '';
   let key = '';
   let kind: 'scene' | 'workspace' | 'custom' = 'custom';
-  let actionId = 0;
-  let menuId = 0;
-  let model = '';
   let recordId = '';
   let sceneKey = '';
   let activityRoute = '';
@@ -169,10 +198,10 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
     key = activityKey || `scene:${sceneKey || String(to.name || 'scene')}`;
     kind = sceneKey === 'workspace.home' || to.name === 'scene-home' ? 'workspace' : 'scene';
     recordId = routeQueryText(to.query.record_id);
-    actionId = positiveInteger(session.currentAction?.action_id);
-    menuId = positiveInteger(session.currentAction?.menu_id);
-    model = String(session.currentAction?.model || '');
-  } else if (to.name === 'home' || to.name === 'my-work') {
+    if (to.name === 'page' && !recordId && routeQueryText(to.query.render_profile) === 'create') {
+      recordId = 'new';
+    }
+  } else if (to.name === 'my-work') {
     key = `workspace:${String(to.name)}`;
     kind = 'workspace';
   } else {
@@ -184,9 +213,9 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
     title: resolveActivityTitle(to, session),
     route: activityRoute || fullPath,
     kind,
-    model: model || undefined,
-    action_id: actionId || undefined,
-    menu_id: menuId || undefined,
+    model: options.actionMeta?.model || undefined,
+    action_id: positiveInteger(options.actionMeta?.action_id) || undefined,
+    menu_id: positiveInteger(options.actionMeta?.menu_id) || undefined,
     record_id: recordId || undefined,
     scene_key: sceneKey || undefined,
     record_context: session.currentActivityRecordContextSnapshot(),
@@ -199,11 +228,11 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
 const router = createRouter({
   history: createWebHistory(resolveEntryBasePath()),
   routes: [
-    { path: '/login', name: 'login', component: LoginView },
-    { path: '/platform-admin/login', name: 'platform-admin-login', component: LoginView },
+    { path: PUBLIC_AUTH_PATHS.login, name: 'login', component: LoginView, meta: { publicAuth: true } },
+    { path: PUBLIC_AUTH_PATHS.platformAdminLogin, name: 'platform-admin-login', component: LoginView, meta: { publicAuth: true } },
     { path: '/platform-admin', redirect: { path: '/', query: { platform_admin: '1' } } },
-    { path: '/activate-account', name: 'account-activation', component: AccountActivationView },
-    { path: '/password-recovery', name: 'password-recovery', component: PasswordRecoveryView },
+    { path: PUBLIC_AUTH_PATHS.accountActivation, name: 'account-activation', component: () => import('../views/AccountActivationView.vue'), meta: { publicAuth: true } },
+    { path: PUBLIC_AUTH_PATHS.passwordRecovery, name: 'password-recovery', component: () => import('../views/PasswordRecoveryView.vue'), meta: { publicAuth: true } },
     { path: '/', name: 'home', component: () => import('../views/HomeView.vue'), meta: { layout: 'shell', sceneKey: 'workspace.home', shellDensity: 'minimal', pageHeadingOwner: 'content' } },
     { path: '/s/workspace.home', name: 'scene-home', component: () => import('../views/HomeView.vue'), meta: { layout: 'shell', sceneKey: 'workspace.home', shellDensity: 'minimal', pageHeadingOwner: 'content' } },
     { path: '/my-work', redirect: '/s/my_work.workspace' },
@@ -241,8 +270,7 @@ router.beforeEach(async (to) => {
       replace: true,
     };
   }
-  const publicAuthRoutes = new Set(['login', 'platform-admin-login', 'account-activation', 'password-recovery']);
-  const isLoginRoute = publicAuthRoutes.has(String(to.name || ''));
+  const isLoginRoute = to.meta.publicAuth === true;
   const wantsPlatformAdminEntry = to.path.startsWith('/platform-admin') || String(to.query.platform_admin || '') === '1';
   if (!isLoginRoute && !session.token) {
     return wantsPlatformAdminEntry
@@ -263,33 +291,18 @@ router.beforeEach(async (to) => {
       return { path: to.path, query: normalizedEmbeddedQuery.query };
     }
   }
+  const createFormActivityRedirect = resolveCreateFormActivityRedirect({
+    routeName: to.name,
+    routeParams: to.params,
+    query: to.query,
+    hash: to.hash,
+    createActivityInstanceId,
+  });
+  if (createFormActivityRedirect) return createFormActivityRedirect as never;
+  // Scene page admission belongs to its Contract V2 request. Navigation
+  // projection supplies optional metadata for the committed route.
+  if (to.name === 'page') return true;
   if (!isLoginRoute && to.name !== 'access-denied' && session.isReady) {
-    if (to.name === 'page') {
-      const sceneKey = routeQueryText(to.params.sceneKey);
-      // Product page admission belongs to the backend Contract V2 request.
-      // A nested native Action Scene intentionally has no menu identity, so
-      // system.init navigation must not become a second page whitelist.
-      const entry = routeAuthorityEntries(session.routeAuthority).find((row) => (
-        row.scene_key === sceneKey
-        || String(row.entry_target?.scene_key || '').trim() === sceneKey
-      ));
-      if (entry) {
-        session.setActionMeta({
-          action_id: entry.action_id,
-          menu_id: entry.menu_id || undefined,
-          menu_xmlid: entry.menu_xmlid,
-          name: entry.name,
-          model: entry.model,
-          view_modes: entry.view_modes,
-          view_id: entry.view_id,
-          domain: entry.domain,
-          context: entry.context,
-          scene_key: sceneKey,
-          entry_target: entry.entry_target,
-        } as NavMeta);
-      }
-      return true;
-    }
     if (to.name === 'menu') {
       const actionId = positiveInteger(to.query.action_id);
       const menuId = positiveInteger(to.params.menuId || to.query.menu_id);
@@ -356,23 +369,27 @@ router.beforeEach(async (to) => {
   if (normalizedWorkbenchPath !== to.fullPath && normalizedWorkbenchPath !== to.path) {
     return splitRoutePath(normalizedWorkbenchPath);
   }
-  const createFormActivityRedirect = resolveCreateFormActivityRedirect({
-    routeName: to.name,
-    routeParams: to.params,
-    query: to.query,
-    hash: to.hash,
-    createActivityInstanceId,
-  });
-  if (createFormActivityRedirect) return createFormActivityRedirect as never;
-  if (to.name === 'page') return true;
   if (isAdminRouteAccessDenied(to.meta, session.user)) {
     return { path: session.resolveLandingPath('/') };
   }
   return true;
 });
 
-router.afterEach((to) => {
+// Once the admission guard has accepted navigation, start shell and page assets
+// in parallel. The App handles any shell load failure when it renders.
+router.beforeEach((to) => {
+  const composition = resolveStandardShellComposition({
+    layout: to.meta.layout,
+    embeddedRelationDialog: isEmbeddedRelationDialog(to.query),
+  });
+  if (composition.adopted) void loadAppShell().catch(() => undefined);
+});
+
+router.afterEach((to, _from, failure) => {
+  if (failure) return;
   const session = useSessionStore();
+  const actionMeta = resolvePageRouteActionMeta(to, session);
+  if (actionMeta) session.setActionMeta(actionMeta);
   const routeIdentity = resolveRoutePageIdentity(to, session.menuTree, session.pageContracts);
   const isCreateForm = to.name === 'page' && routeQueryText(to.query.render_profile) === 'create';
   const authority = isCreateForm ? resolveRouteAuthorityEntry(to, session) : null;
@@ -380,7 +397,7 @@ router.afterEach((to) => {
     routeName: to.name,
     recordId: to.params.id,
   });
-  registerRouteActivity(to, { settling: deferUntilPageIdentity });
+  registerRouteActivity(to, { actionMeta, settling: deferUntilPageIdentity });
   // Register the route-owned activity instance before publishing identity.
   // Identity consumers update the active activity title immediately; reversing
   // this order can rename the page the user was previously working in.

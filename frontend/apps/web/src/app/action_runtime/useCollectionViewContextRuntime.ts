@@ -1,5 +1,4 @@
 import type { Ref } from 'vue';
-import { buildCollectionRouteQuery } from '../runtime/collectionViewRuntime';
 
 type Dict = Record<string, unknown>;
 
@@ -30,10 +29,6 @@ function collectionScrollOwner(anchorId: string): HTMLElement | null {
 export function useCollectionViewContextRuntime(options: {
   actionId: Ref<number | null>;
   menuId: Ref<number | null>;
-  listOffset: Ref<number>;
-  currentPath: () => string;
-  currentQuery: () => Dict;
-  replaceRoute: (target: { path: string; query: Dict }) => void;
   openRow: (row: Dict) => void;
 }) {
   const storageKey = (kind: 'scroll' | 'anchor') => collectionContextStorageKey(
@@ -41,22 +36,6 @@ export function useCollectionViewContextRuntime(options: {
     options.actionId.value,
     options.menuId.value,
   );
-
-  function persistRoute(patch: { viewMode?: string; listOffset?: number }): void {
-    options.replaceRoute({
-      path: options.currentPath(),
-      query: buildCollectionRouteQuery(options.currentQuery(), patch),
-    });
-  }
-
-  function persistMode(mode: string): void {
-    persistRoute({ viewMode: mode, listOffset: options.listOffset.value });
-  }
-
-  function persistOffset(offset: number): void {
-    options.listOffset.value = Math.max(0, Math.trunc(Number(offset || 0)));
-    persistRoute({ listOffset: options.listOffset.value });
-  }
 
   function handleRowClick(row: Dict): void {
     if (typeof window !== 'undefined') {
@@ -68,11 +47,12 @@ export function useCollectionViewContextRuntime(options: {
     options.openRow(row);
   }
 
-  function restoreScroll(): void {
+  function restoreScroll(ownsRoute: () => boolean): void {
     if (typeof window === 'undefined') return;
     const top = Number(window.sessionStorage.getItem(storageKey('scroll')) || 0);
     const anchorId = String(window.sessionStorage.getItem(storageKey('anchor')) || '').trim();
     window.requestAnimationFrame(() => {
+      if (!ownsRoute()) return;
       const scrollOwner = collectionScrollOwner(anchorId);
       if (Number.isFinite(top) && top > 0) {
         if (scrollOwner) scrollOwner.scrollTop = top;
@@ -94,5 +74,5 @@ export function useCollectionViewContextRuntime(options: {
     });
   }
 
-  return { handleRowClick, persistMode, persistOffset, restoreScroll };
+  return { handleRowClick, restoreScroll };
 }

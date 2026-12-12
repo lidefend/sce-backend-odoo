@@ -1116,3 +1116,19 @@
 - 必须：Collection pages consume actionRuleList[].presentation.tier and presentationPriority only as presentation grouping and report exact actionContract.surfacePolicies paths. They must not infer a singular primary business action or consume actionContract.primaryResolution, which remains form/record-state authority. Contract-basis bindings must cite the actual schema or producer.
 - 验证：Run make verify.frontend.contract_shape_projection.unit (110 cases), make verify.frontend.action_view_page_actions.unit (19 checks), make verify.frontend.contract_basis.unit (25 tests), make verify.frontend.typecheck.strict, make verify.frontend.lint.src, make verify.frontend.build, and make ci.local.iteration.
 - 来源：PR #1205 frontend contract-consumption closeout; owner review that the contract has no standalone primary-action semantic; branch refactor/frontend-contract-consumption-closeout-20261210 before new local HEAD.
+
+### PIT-138 — Keep occurrence options through relation adapters
+
+- 现象：Web 多对多标签按钮携带字段位置，但页面适配层丢弃位置，正式快建拒绝请求
+- 根因：组件和表单运行时已接入位置级授权，页面适配器仍声明旧的字符串参数，静态守卫也沿用了旧创建调用
+- 必须：关系搜索、快建和回填必须完整传递字段位置。修改表单适配时同时运行关系守卫的反例和实际组件测试
+- 验证：make verify.frontend.professional_relation_field.unit verify.frontend.contract_field_occurrence_identity.unit
+- 来源：FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211 relation occurrence recheck
+
+### PIT-139 — Classify synthetic browser checks as local targeted verification
+
+- 现象：ci.local.iteration stopped before tests when a native import change selected its synthetic browser target
+- 根因：The target name contains browser, while the local selection policy defaults every browser target to candidate-only
+- 必须：Declare loopback synthetic-browser targets explicitly as local checks and keep candidate environments in the candidate lane
+- 验证：test_native_import_synthetic_browser_is_available_in_development
+- 来源：FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211 incremental iteration log

@@ -2,6 +2,8 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import { createNavigationSelectionSnapshot } from '../../frontend/apps/web/src/app/navigationSelectionCore.js';
 
 const authority = {
@@ -260,34 +262,38 @@ for (const [state, expected] of [
 
 const clickBody = appShell.match(/function handleCanonicalSelect\(node: CanonicalNavigationNode\) \{([\s\S]*?)\n\}/);
 assert.ok(clickBody);
+const ts = createRequire(resolve('frontend/apps/web/package.json'))('typescript');
+const clickJs = ts.transpileModule(`function handleSelect(node: unknown) {${clickBody[1]}}`, {
+  compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None },
+}).outputText;
 const makeClick = new Function('navigationReady', 'session', 'router', 'createNavigationSelectionSnapshot',
-  'routeAuthorityContextAllowed', 'query', 'closeMobileSidebar', `return function(node) {${clickBody[1]}};`);
+  'routeAuthorityContextAllowed', 'query', 'closeMobileSidebar', `${clickJs}\nreturn handleSelect;`);
 const selectionAuthority = {
   ...authority,
-  admin_actions: [{ ...authority.admin_actions[0], route: '/a/723?menu_id=438' }],
+  admin_actions: [{ ...authority.admin_actions[0], route: '/admin/users' }],
 };
 const canonicalNode = {
   key: 'smart_construction_core.menu_sc_runtime_user_management',
   menuId: 438,
   actionId: 723,
   state: 'enabled',
-  route: '/a/723?menu_id=438',
+  route: '/admin/users',
   source: {
     menu_id: 438,
     label: '公司内部人员维护',
-    meta: { action_id: 723, entry_target: { type: 'compatibility', route: '/a/723?menu_id=438' } },
+    meta: { action_id: 723, entry_target: { type: 'compatibility', route: '/admin/users' } },
   },
 };
 for (const [isReady, routeAuthority, contextAllowed, expected] of [
   [false, selectionAuthority, true, []], [true, null, true, []],
-  [true, selectionAuthority, false, []], [true, selectionAuthority, true, ['/a/723?menu_id=438']],
+  [true, selectionAuthority, false, []], [true, selectionAuthority, true, ['/admin/users']],
 ]) {
   const pushed = [];
   let closed = 0;
   const query = { value: 'search' };
   const selected = { ...canonicalNode };
   const click = makeClick({ value: isReady }, { routeAuthority, recordContext: {} },
-    { resolve: () => ({ query: {} }), push: (route) => { pushed.push(route); return Promise.resolve(); } },
+    { resolve: (path) => ({ path, query: {} }), push: (route) => { pushed.push(route); return Promise.resolve(); } },
     createNavigationSelectionSnapshot,
     () => { selected.route = '/a/stale'; return contextAllowed; }, query, () => { closed += 1; });
   click(selected);

@@ -190,7 +190,7 @@ REQUIRED_ROUTE_TOKENS: tuple[str, ...] = (
 REQUIRED_CONTRACT_PAGE_ROUTE_TOKENS: tuple[str, ...] = (
     "loadSceneContractV2",
     "providePageContractBootstrap",
-    "resolvePageContractRenderKind",
+    "resolveScenePageView",
     "<ActionView ",
     "<ContractFormPage",
 )

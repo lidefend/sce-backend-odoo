@@ -10,9 +10,13 @@ const dialogFile = `${root}/frontend/apps/web/src/components/professional-fields
 const output = await build({
   stdin: {
     contents: `
-import { createApp, h, ref } from 'vue';
+import { createApp, h, provide, reactive, ref } from 'vue';
 import { createPinia } from 'pinia';
 import PaymentSettlementIntroduceDialog from ${JSON.stringify(dialogFile)};
+import { createRecordFieldActions, recordFieldActions } from './src/app/contract/recordFieldActions';
+import IntentConfirmationDialog from './src/components/business/IntentConfirmationDialog.vue';
+import ContractReasonDialog from './src/components/business/ContractReasonDialog.vue';
+
 
 const contract = {
   buttonLabel: '从结算单引入',
@@ -75,14 +79,53 @@ const contract = {
   },
 };
 
-const adapter = { currentRecordId: 701, actionMeta: { action_id: 11, menu_id: 12 } };
+const adapter = { currentRecordId: 701 };
 const open = ref(false);
+const confirmation = ref(null);
+const reason = ref(null);
+const counters = { refresh: 0, closed: 0 };
+const methods = Object.values(contract.actions);
+const snapshot = reactive({
+  pageInfo: { model: contract.actionModel },
+  dataContract: { mainData: { id: adapter.currentRecordId } },
+  actionContract: { actionRuleList: methods.map((name, index) => ({
+    button: { name, type: 'object' }, actionId: name, backendIdentity: 'object:' + name, label: '业务引入',
+    sourceWidgetId: 'field.outflow_line_ids', sourceChannel: 'runtime_business_action',
+    intent: 'execute_button', executionScope: 'record',
+    required_params: [['query'], ['settlement_id'], ['selection', 'reason']][index],
+    ...(index === 2 ? { presentation: { requires_confirmation: true, warning_message: '请核对引入范围',
+      reason_input: { title: '引入原因', label: '输入原因', help: '请输入业务原因', submit_label: '提交原因', cancel_label: '取消输入' },
+    }, refreshMode: 'partial', refreshPolicy: { on_success: [] } } : {}),
+    allowed: true, enabled: true, disabled: false, entitlementEvaluated: true,
+  })) },
+  statusContract: { buttonStatus: methods.map(name => ({
+    btnId: 'btn.' + name, backendIdentity: 'object:' + name, visible: true, disabled: false,
+  })) },
+});
 const app = createApp({
-  render: () => h(PaymentSettlementIntroduceDialog, {
-    contract,
-    adapter,
-    open: open.value,
-  }),
+  setup() {
+    provide(recordFieldActions, createRecordFieldActions({
+      getContext: () => ({ snapshot, recordId: adapter.currentRecordId, meta: {
+        action_id: 11, menu_id: 12, scene_key: 'entry.synthetic.settlement',
+      } }),
+      identity: () => 'record.701',
+      confirm: (prompt, token) => confirmation.value.confirm(prompt, token),
+      requestReason: (prompt, token) => reason.value.request(prompt, token),
+      dismissConfirmation: (token) => confirmation.value.cancel(token),
+      dismissReason: (token) => reason.value.dismiss(token),
+      refresh: async policy => { counters.refresh += policy?.on_success.length || 0; },
+    }));
+    window.dialogFixture = { open, snapshot, counters,
+      foreignCancel: () => confirmation.value.cancel({}), foreignDismiss: () => reason.value.dismiss({}),
+    };
+    return () => [
+      h(PaymentSettlementIntroduceDialog, { contract, fieldName: 'outflow_line_ids', adapter, open: open.value,
+        onClose: () => { counters.closed += 1; open.value = false; },
+      }),
+      h(IntentConfirmationDialog, { ref: confirmation }),
+      h(ContractReasonDialog, { ref: reason }),
+    ];
+  },
 });
 app.use(createPinia());
 app.mount('#app');
@@ -113,19 +156,6 @@ setTimeout(() => {
   plugins: [{
     name: 'actual-vue-sfc',
     setup(builder) {
-      // Component amount tests supply a contract fixture; the real native action
-      // client and HTTP executor remain under test.
-      builder.onResolve({ filter: /app\/contracts\/v2\/client$/ }, () => ({ path: 'contract-fixture', namespace: 'fixture' }));
-      builder.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: `
-        export async function loadModelContractV2(model, options) {
-          if (model !== 'payment.request' || options.recordId !== 701 || options.actionId !== 11 || options.menuId !== 12) throw Error('invalid fixture authority');
-          return { snapshot: { actionContract: { actionRuleList: ['action_search_settlement_sources', 'action_preview_settlement_source', 'action_introduce_settlement_lines'].map(name => ({
-            button: {name, type: 'object'}, actionId: name, backendIdentity: 'object:' + name,
-            sourceWidgetId: 'field.outflow_line_ids', sourceChannel: 'runtime_business_action',
-            allowed: true, enabled: true, disabled: false,
-          })) } } };
-        }
-      `, loader: 'js' }));
       builder.onLoad({ filter: /\.vue$/ }, (args) => {
         const { descriptor } = parse(fs.readFileSync(args.path, 'utf8'), { filename: args.path });
         return {
@@ -245,6 +275,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];
   const requestIntents = [];
+  const writes = [];
+  let positivePreview = false;
+  let denyWrite = true;
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
@@ -255,10 +288,14 @@ try {
     assert.equal(payload.intent, 'execute_button');
     assert.equal(payload.params.model, 'payment.request');
     assert.equal(payload.params.res_id, 701);
+    assert.equal(payload.meta.action_id, 11);
+    assert.equal(payload.meta.menu_id, 12);
+    assert.equal(payload.meta.scene_key, 'entry.synthetic.settlement');
     const method = payload.params.button.name;
     assert.equal(payload.params.button.backend_identity, 'object:' + method);
     assert.equal(payload.params.button.source_widget_id, 'field.outflow_line_ids');
     let data;
+    let runtimePatch;
     if (method === 'action_search_settlement_sources') {
       data = {
         settlements: [{
@@ -273,13 +310,21 @@ try {
         }],
       };
     } else if (method === 'action_preview_settlement_source') {
-      data = preview;
+      data = positivePreview ? { ...preview, lines: [{ ...preview.lines[0], amount: 10, remaining: 10 }] } : preview;
+    } else if (method === 'action_introduce_settlement_lines') {
+      writes.push(payload.params.action_params);
+      data = {};
+      runtimePatch = { actionFeedback: [{
+        schemaVersion: '1.0.0', actionId: method, status: denyWrite ? 'denied' : 'success',
+        reasonCode: denyWrite ? 'SETTLEMENT_LOCKED' : '', message: denyWrite ? '结算来源已锁定' : '',
+        traceId: 'trace-dialog-amount',
+      }] };
     } else {
       throw new Error(`unexpected intent ${payload.intent}`);
     }
     const responseBody = JSON.stringify({
       ok: true,
-      data: { result: { raw_action: data } },
+      data: { result: { raw_action: data }, runtimePatch },
       meta: { trace_id: 'trace-dialog-amount' },
     }).replace(JSON.stringify(NON_FINITE_AMOUNT_SENTINEL), '1e999');
     await route.fulfill({
@@ -345,6 +390,88 @@ try {
   assert.ok(String(await page.locator('.settle-history-amount').first().innerText()).includes('0.00'));
   assert.ok(String(await page.locator('.settle-line .settle-col-amount').first().innerText()).includes('0.00'));
 
+  positivePreview = true;
+  await page.evaluate(() => { window.dialogFixture.open.value = false; });
+  await results.waitFor({ state: 'hidden' });
+  await page.evaluate(() => { window.dialogFixture.open.value = true; });
+  await results.locator('.settle-option').click();
+  const confirm = page.getByRole('button', { name: '确认引入', exact: true });
+  const intentDialog = page.getByRole('dialog', { name: '确认业务引入' });
+  const reasonDialog = page.getByRole('dialog', { name: '引入原因' });
+  await page.evaluate(() => {
+    const status = window.dialogFixture.snapshot.statusContract.buttonStatus.at(-1);
+    status.disabled = true;
+    status.reasonMessage = '当前状态禁止引入';
+  });
+  await page.getByText('当前状态禁止引入', { exact: true }).waitFor();
+  assert.equal(await confirm.isDisabled(), true);
+  assert.equal(writes.length, 0);
+  await page.evaluate(() => {
+    window.dialogFixture.snapshot.statusContract.buttonStatus.at(-1).disabled = false;
+  });
+
+  await confirm.click();
+  await intentDialog.getByRole('button', { name: '取消', exact: true }).click();
+  await intentDialog.waitFor({ state: 'hidden' });
+  assert.equal(writes.length, 0);
+
+  await confirm.click();
+  await intentDialog.waitFor();
+  await page.evaluate(() => window.dialogFixture.foreignCancel());
+  assert.equal(await intentDialog.isVisible(), true, 'a different prompt owner cannot cancel the confirmation');
+  await page.evaluate(() => {
+    const status = window.dialogFixture.snapshot.statusContract.buttonStatus.at(-1);
+    status.disabled = true;
+    status.reasonMessage = '确认期间权限已变更';
+  });
+  await intentDialog.getByRole('button', { name: '确认业务引入', exact: true }).click();
+  await intentDialog.waitFor({ state: 'hidden' });
+  assert.equal(await reasonDialog.isVisible(), false);
+  assert.equal(writes.length, 0);
+  await page.evaluate(() => { window.dialogFixture.snapshot.statusContract.buttonStatus.at(-1).disabled = false; });
+
+  const enterReason = async () => {
+    await confirm.click();
+    await intentDialog.getByRole('button', { name: '确认业务引入', exact: true }).click();
+    await reasonDialog.getByRole('textbox').fill('  核对本次来源  ');
+    await page.evaluate(() => window.dialogFixture.foreignDismiss());
+    assert.equal(await reasonDialog.isVisible(), true, 'a different prompt owner cannot dismiss the reason');
+    await reasonDialog.getByRole('button', { name: '提交原因', exact: true }).click();
+    await reasonDialog.waitFor({ state: 'hidden' });
+  };
+  await enterReason();
+  await page.getByText('结算来源已锁定', { exact: true }).waitFor();
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].reason, '核对本次来源');
+  assert.deepEqual(writes[0].selection.source_line_ids, [1]);
+  assert.deepEqual(await page.evaluate(() => window.dialogFixture.counters), { refresh: 0, closed: 0 });
+
+  await confirm.click();
+  await intentDialog.getByRole('button', { name: '确认业务引入', exact: true }).click();
+  await reasonDialog.waitFor();
+  await page.evaluate(() => { window.dialogFixture.open.value = false; });
+  await reasonDialog.waitFor({ state: 'hidden' });
+  assert.equal(writes.length, 1);
+  await page.evaluate(() => { window.dialogFixture.open.value = true; });
+  await results.locator('.settle-option').click();
+
+  denyWrite = false;
+  await enterReason();
+  await confirm.waitFor({ state: 'hidden' });
+  assert.equal(writes.length, 2);
+  assert.deepEqual(await page.evaluate(() => window.dialogFixture.counters), { refresh: 0, closed: 1 });
+
+  await page.evaluate(() => {
+    window.dialogFixture.snapshot.actionContract.actionRuleList.at(-1).refreshPolicy = { on_success: ['scene_projection'] };
+    window.dialogFixture.open.value = true;
+  });
+  await results.locator('.settle-option').click();
+  await enterReason();
+  await confirm.waitFor({ state: 'hidden' });
+  assert.equal(writes.length, 3);
+  assert.deepEqual(await page.evaluate(() => window.dialogFixture.counters), { refresh: 1, closed: 2 });
+  assert.deepEqual(errors, []);
+
   console.log(JSON.stringify({
     browser: browser.version(),
     historyCases: historyAmounts.length,
@@ -354,7 +481,9 @@ try {
     emptyStringPreserved: 'PASS',
     nonFinitePreserved: 'PASS',
     positiveAndNegative: 'PASS',
-    writeRequests: 0,
+    writeRequests: writes.length,
+    declaredPromptsAndFeedback: 'PASS',
+    staleAuthorityAndForeignPromptCancellation: 'PASS',
     consoleErrors: 0,
   }));
 } finally {

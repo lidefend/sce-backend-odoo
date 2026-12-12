@@ -19,16 +19,18 @@ function positiveInteger(value: unknown): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : 0;
 }
 
-export function normalizeRetainedActivityPageIdentity<T extends RetainedActivityPageLike>(page: T): T {
+export function normalizeRetainedActivityPageIdentity<T extends RetainedActivityPageLike>(page: T): T | null {
   const route = String(page.route || '').trim();
   if (!route) return page;
   let parsed: URL;
+  let parts: string[];
   try {
     parsed = new URL(route, 'http://activity.local');
+    parts = parsed.pathname.split('/').filter(Boolean).map((part) => decodeURIComponent(part));
   } catch {
-    return page;
+    // A malformed saved route cannot become a restored activity.
+    return null;
   }
-  const parts = parsed.pathname.split('/').filter(Boolean).map((part) => decodeURIComponent(part));
   if (parts[0] === 'a' && positiveInteger(parts[1])) {
     return {
       ...page,

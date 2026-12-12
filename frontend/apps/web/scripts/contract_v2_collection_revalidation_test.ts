@@ -9,7 +9,7 @@ setActivePinia(createPinia());
 
 const { useSessionStore } = await import('../src/stores/session.ts');
 const { beginContextTransition } = await import('../src/app/contextEpoch.ts');
-const { loadActionContractV2, loadModelContractV2 } = await import(
+const { loadActionContractV2, loadModelContractV2, loadSceneContractV2 } = await import(
   '../src/app/contracts/v2/client.ts'
 );
 const { supportsContractV2CollectionEtagRevalidation } = await import(
@@ -142,6 +142,67 @@ function setFetch(
   }) as typeof fetch;
   return calls;
 }
+
+function sceneCollectionSnapshot(actionId: number, sceneKey: string, etag: string) {
+  const snapshot = collectionSnapshot(actionId, etag);
+  return {
+    ...snapshot,
+    pageInfo: { ...snapshot.pageInfo, sceneKey },
+    sceneEnvelope: {
+      schemaVersion: '1.0.0',
+      admission: { mode: 'scene', reasonCode: 'NATIVE_DELEGATE_VALID' },
+      identity: {
+        key: sceneKey,
+        organization: 'atomic',
+        definitionSha256: 'a'.repeat(64),
+        sourceAuthority: 'scene_shell_final_contract_projection',
+      },
+      nativeTarget: {
+        actionId, menuId: 41, model: snapshot.pageInfo.model, viewType: 'tree', route: `/s/${sceneKey}`,
+      },
+      context: { companyId: 10, allowedCompanyIds: [10] },
+      composition: { fingerprint: 'b'.repeat(64), providerRefs: [] },
+    },
+  };
+}
+
+test('Scene collection revalidation keeps the exact Scene request identity and fresh trace', async () => {
+  const actionId = 9021;
+  const firstScene = 'entry.test.first_menu';
+  const secondScene = 'entry.test.second_menu';
+  const etag = 'scene-collection-etag';
+  const calls = setFetch((request) => {
+    const key = String(request.body.params.scene_key || '');
+    if (request.ifNoneMatch) return response(undefined, 304, etag, 'scene-revalidated');
+    return response(key ? sceneCollectionSnapshot(actionId, key, etag) : collectionSnapshot(actionId, etag));
+  });
+  const first = await loadSceneContractV2(firstScene, { sceneKey: secondScene });
+  assert.equal(first.snapshot.sceneEnvelope?.identity.key, firstScene);
+  await loadSceneContractV2(secondScene);
+  await loadActionContractV2(actionId);
+  const restored = await loadSceneContractV2(firstScene);
+  assert.equal(restored.snapshot.sceneEnvelope?.identity.key, firstScene);
+  assert.equal(restored.traceId, 'scene-revalidated');
+  assert.deepEqual(calls.map((call) => call.ifNoneMatch), ['', '', '', etag]);
+  assert.equal(calls[3]!.body.params.source_type, 'scene_contract');
+  assert.equal(calls[3]!.body.params.scene_key, firstScene);
+  assert.equal(calls[3]!.body.params.action_id, undefined);
+});
+
+test('Scene collection revalidation rejects an unrelated Scene and evicts its candidate', async () => {
+  const actionId = 9022;
+  const key = 'entry.test.valid_menu';
+  const etag = 'scene-mismatch-etag';
+  const calls = setFetch((_request, index) => response(
+    sceneCollectionSnapshot(actionId, index === 1 ? 'entry.test.invalid_menu' : key, etag),
+  ));
+  await loadSceneContractV2(key);
+  await assert.rejects(loadSceneContractV2(key), /different Scene identity/);
+  await loadSceneContractV2(key);
+  await loadSceneContractV2(key, { previewToken: 'preview-only' });
+  await loadSceneContractV2(key, { previewToken: 'preview-only' });
+  assert.deepEqual(calls.map((call) => call.ifNoneMatch), ['', etag, '', '', '']);
+});
 
 test('200 -> 304 -> changed 200 performs real conditional requests and keeps the current trace', async () => {
   const actionId = 9101;
@@ -424,6 +485,7 @@ test('authorization, transport and decode failures never resolve through an old 
 });
 
 test('late 200 and late 304 completions are rejected after a context transition', async () => {
+  const cancelledReceipt = { reasonCode: 'REQUEST_CONTEXT_CHANGED', kind: 'cancelled', retryable: false };
   const successActionId = 9601;
   const successEtag = 'upc-v2-sha256-late-success';
   let resolveSuccess!: (value: Response) => void;
@@ -431,7 +493,7 @@ test('late 200 and late 304 completions are rejected after a context transition'
   const lateSuccess = loadActionContractV2(successActionId, { viewType: 'list' });
   beginContextTransition();
   resolveSuccess(response(collectionSnapshot(successActionId, successEtag), 200, successEtag));
-  await assert.rejects(lateSuccess, /load completed outside its context/);
+  await assert.rejects(lateSuccess, cancelledReceipt);
 
   const notModifiedActionId = 9602;
   const notModifiedEtag = 'upc-v2-sha256-late-304';
@@ -443,7 +505,7 @@ test('late 200 and late 304 completions are rejected after a context transition'
   const lateNotModified = loadActionContractV2(notModifiedActionId, { viewType: 'list' });
   beginContextTransition();
   resolveNotModified(response(undefined, 304, notModifiedEtag));
-  await assert.rejects(lateNotModified, /revalidation completed outside its context/);
+  await assert.rejects(lateNotModified, cancelledReceipt);
 
   const formSnapshot = JSON.parse(fs.readFileSync(
     'docs/architecture/unified_page_contract_v2/examples/form_project.json',
@@ -460,7 +522,7 @@ test('late 200 and late 304 completions are rejected after a context transition'
   });
   beginContextTransition();
   resolveCreate(response(formSnapshot, 200, createEtag));
-  await assert.rejects(lateCreate, /load completed outside its context/);
+  await assert.rejects(lateCreate, cancelledReceipt);
 
   let resolveCreateNotModified!: (value: Response) => void;
   setFetch((_request, index) => index === 0
@@ -478,7 +540,7 @@ test('late 200 and late 304 completions are rejected after a context transition'
   });
   beginContextTransition();
   resolveCreateNotModified(response(undefined, 304, createEtag));
-  await assert.rejects(lateCreateNotModified, /revalidation completed outside its context/);
+  await assert.rejects(lateCreateNotModified, cancelledReceipt);
 });
 
 console.log('[contract_v2_collection_revalidation_test] PASS');

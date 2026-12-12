@@ -61,7 +61,6 @@
     <ScButton class="batch-clear" size="small" variant="ghost" :disabled="loading" @click="clearSelection">
       {{ clearLabel }}
     </ScButton>
-    <span v-if="message" class="batch-message" role="status" aria-live="polite">{{ message }}</span>
   </section>
 </template>
 
@@ -79,7 +78,6 @@ const props = defineProps<{
   moreActionsLabel: string;
   clearLabel: string;
   loading: boolean;
-  message?: string;
 }>();
 
 const emit = defineEmits<{

@@ -16,6 +16,8 @@ import {
   resolvePageContractRenderKind,
   resolveScenePageKey,
   sanitizePageContractQuery,
+  sceneContractActionIdentity,
+  type PageContractBootstrap,
 } from '../src/app/contracts/v2/pageEntry';
 
 const sourceQuery = {
@@ -66,7 +68,23 @@ assert.equal(
   'string page query input uses the same identity sanitizer',
 );
 assert.equal(pageContractQueryHasLegacyIdentity({ action_id: '626', record_id: '7' }), true);
-assert.deepEqual(sanitizePageContractQuery({ action_id: '626', menu_id: '627', record_id: '7' }), { record_id: '7' });
+assert.deepEqual(sanitizePageContractQuery({
+  action_id: '626', menu_id: '627', model: 'stale.model', viewId: '9', record_id: '7', activity_page_id: 'ap_first',
+}), { record_id: '7', activity_page_id: 'ap_first' });
+
+const formSnapshot = {
+  pageInfo: { model: 'declared.model', viewType: 'form' },
+  sceneEnvelope: { nativeTarget: { actionId: 626, model: 'declared.model' } },
+} as PageContractBootstrap['snapshot'];
+assert.deepEqual(sceneContractActionIdentity(formSnapshot), { actionId: 626, menuId: 0, model: 'declared.model' });
+assert.throws(() => sceneContractActionIdentity({
+  ...formSnapshot,
+  pageInfo: { ...formSnapshot.pageInfo, model: '' },
+}), /表单契约模型缺失/);
+assert.throws(() => sceneContractActionIdentity({
+  ...formSnapshot,
+  pageInfo: { ...formSnapshot.pageInfo, model: 'conflicting.model' },
+}), /原生动作目标不一致/);
 
 assert.equal(
   resolveActionViewSceneKey({

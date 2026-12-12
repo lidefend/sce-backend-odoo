@@ -50,67 +50,6 @@ export function resolveActionViewRouteSnapshot(query: Dict): ActionViewRouteSnap
   };
 }
 
-export function normalizeActivityRuntimeRouteQuery(source: Dict): Dict {
-  const allowedKeys = new Set([
-    'search',
-    'q',
-    'active_filter',
-    'field_filter',
-    'saved_filter',
-    'group_by',
-    'group_value',
-    'group_sample_limit',
-    'group_sort',
-    'group_collapsed',
-    'group_page',
-    'group_offset',
-    'group_fp',
-    'group_wid',
-    'group_wdg',
-    'group_wik',
-  ]);
-  const next: Dict = {};
-  Object.entries(source).forEach(([key, value]) => {
-    if (!allowedKeys.has(key)) return;
-    if (Array.isArray(value)) {
-      const values = value.map((item) => String(item || '').trim()).filter(Boolean);
-      if (values.length) next[key] = values;
-      return;
-    }
-    const text = String(value || '').trim();
-    if (text) next[key] = text;
-  });
-  if (next.active_filter && !['all', 'active', 'archived'].includes(String(next.active_filter))) {
-    delete next.active_filter;
-  }
-  if (next.group_sort && !['asc', 'desc'].includes(String(next.group_sort).toLowerCase())) {
-    delete next.group_sort;
-  }
-  return next;
-}
-
-export function buildActivityRuntimeRouteState(options: {
-  currentQuery: Dict;
-  searchTerm: string;
-  filterValue: string;
-  savedFilter: string;
-  groupBy: string;
-  groupSampleLimit: number;
-  groupSort: string;
-  extra?: Dict;
-}): Dict {
-  return normalizeActivityRuntimeRouteQuery({
-    ...normalizeActivityRuntimeRouteQuery(options.currentQuery),
-    search: options.searchTerm,
-    active_filter: options.filterValue !== 'all' ? options.filterValue : undefined,
-    saved_filter: options.savedFilter,
-    group_by: options.groupBy,
-    group_sample_limit: options.groupSampleLimit,
-    group_sort: options.groupSort,
-    ...(options.extra || {}),
-  });
-}
-
 export function buildActionActivityRouteKey(options: {
   actionId: unknown;
   menuId: unknown;
@@ -211,7 +150,11 @@ export function buildActionViewSyncedRouteQuery(currentQuery: Dict, options: Syn
 }
 
 export function buildActionViewPatchedRouteQuery(currentQuery: Dict, patch: Dict): Dict {
-  return pickContractNavQuery(currentQuery, patch);
+  return pickContractNavQuery({ ...currentQuery, order: currentQuery.order || currentQuery.sort }, patch);
+}
+
+export function buildActionViewListControlPatch(patch: Dict): Dict {
+  return { list_offset: undefined, group_offset: undefined, ...patch };
 }
 
 export function buildActionViewClearedPresetQuery(currentQuery: Dict): Dict {
@@ -244,7 +187,7 @@ export function buildPresetFilterPatch(key?: string): Dict {
 }
 
 export function buildSavedFilterPatch(key?: string): Dict {
-  return { saved_filter: key || undefined };
+  return { saved_filter: key || undefined, saved_filter_cleared: key ? undefined : true };
 }
 
 export function buildGroupByPatch(field?: string): Dict {
@@ -253,10 +196,25 @@ export function buildGroupByPatch(field?: string): Dict {
     group_by_cleared: field ? undefined : true,
     group_value: undefined,
     group_page: undefined,
+    group_collapsed: undefined,
     group_offset: undefined,
     group_fp: undefined,
     group_wid: undefined,
     group_wdg: undefined,
     group_wik: undefined,
   };
+}
+
+export function buildActionViewClearListConditionsPatch(): Dict {
+  return buildActionViewListControlPatch({
+    search: undefined,
+    active_filter: undefined,
+    field_filter: undefined,
+    preset: undefined,
+    ...buildPresetFilterPatch(),
+    ...buildSavedFilterPatch(),
+    ...buildGroupByPatch(),
+    group_sample_limit: undefined,
+    group_sort: undefined,
+  });
 }

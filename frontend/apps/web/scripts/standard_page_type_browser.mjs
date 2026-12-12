@@ -164,8 +164,12 @@ function sceneRequestOwner(body, startedUrl) {
     if (p.limit === 80 && p.limit_each === 80 && p.page_size === 80 && p.sort_by === 'write_date') return 'my-work';
     return new URL(startedUrl).pathname === '/s/workspace.home' ? 'workspace.home-unclassified' : 'summary-unclassified';
   }
-  return ({ 'workspace.home.enter': 'workspace.home', 'dashboard.company.enter': 'dashboard.company',
-    'project.dashboard.enter': 'project.management' })[body?.intent] || null;
+  const sceneKey = body?.params?.scene_key;
+  if (body?.intent === 'ui.contract.v2' && body.params.source_type === 'scene_contract'
+      && typeof sceneKey === 'string' && new URL(startedUrl).pathname === `/p/${encodeURIComponent(sceneKey)}`) {
+    return sceneKey;
+  }
+  return null;
 }
 function retainedRelationValue(before, after) {
   return typeof before === 'string' && before.trim().length > 0 && before === after;
@@ -568,7 +572,7 @@ async function login(role) {
       }
       if (['system.init', 'ui.contract', 'ui.contract.get'].includes(body?.intent)) {
         const result = await response.json();
-        report.startup.push({ role, intent: body.intent, success: result.ok !== false && Boolean(result.data), ...(process.env.TPL07_SCOPE === 'scene-entry' ? { workspaceHome: Boolean(result.data?.workspace_home), scenes: (result.data?.scenes || []).filter(row => ['workspace.home', 'dashboard.company', 'project.management'].includes(row.key || row.code)).map(row => ({ scene: { key: row.key || row.code, title: row.name || row.label }, target: row.target })) } : {}) });
+        report.startup.push({ role, intent: body.intent, success: result.ok !== false && Boolean(result.data), ...(process.env.TPL07_SCOPE === 'scene-entry' ? { workspaceHome: Boolean(result.data?.workspace_home), scenes: (result.data?.scenes || []).filter(row => ['workspace.home', 'entry.smart_construction_core.menu_sc_project_management_scene'].includes(row.key || row.code)).map(row => ({ scene: { key: row.key || row.code, title: row.name || row.label }, target: row.target })) } : {}) });
         if (body.intent === 'system.init') {
           report.productVersion = result.data?.product_version;
           report.sourceRevision = result.data?.source_revision;
@@ -1199,30 +1203,30 @@ async function createEditScope() {
 
 try {
   if (process.env.TPL07_SCOPE === 'scene-entry') {
-    // Bounded home selection: the published workspace home is reviewed on its own
-    // so the explicitly unpublished company/project scenes never gate it.
     const sceneSelection = process.env.TPL07_SCENE_SELECTION || 'all';
     assert.ok(['all', 'home'].includes(sceneSelection), 'known scene selection');
     const sceneTargets = [
-      ['fixture_role_finance', [['workspace.home', 'workspace.home.enter']]],
-      ['fixture_role_executive', [['dashboard.company', 'dashboard.company.enter'], ['project.management', 'ui.contract.v2']]],
+      ['fixture_role_finance', [{ scene: 'workspace.home', intent: 'my.work.summary', path: '/s/workspace.home' }]],
+      ['fixture_role_executive', [{
+        scene: 'entry.smart_construction_core.menu_sc_project_management_scene',
+        intent: 'ui.contract.v2',
+        path: '/p/entry.smart_construction_core.menu_sc_project_management_scene?record_id=10&render_profile=readonly',
+      }]],
     ];
     for (const [role, entries] of (sceneSelection === 'home' ? sceneTargets.slice(0, 1) : sceneTargets)) {
       const { page, ctx } = await login(role);
-      for (const [scene, intent] of entries) {
-        const before = report.sceneEntryCalls?.length || 0;
-        const expectedIntent = scene === 'workspace.home' ? 'my.work.summary' : intent;
-        const entryResponse = page.waitForResponse(response => response.request().postDataJSON()?.intent === expectedIntent, { timeout: 60000 }).then(response => ({ response }), error => ({ error }));
-        await page.goto(`${base}/s/${scene}${scene === 'project.management' ? '?project_id=10' : ''}`);
+      for (const { scene, intent, path: entryPath } of entries) {
         const home = scene === 'workspace.home';
-        const surfaceComponent = home
-          ? 'HomeView'
-          : scene === 'project.management'
-            ? 'ContractFormPage'
-            : 'SceneContractBlockGridView';
-        const surface = page.locator(`[data-semantic-component="${surfaceComponent}"]`);
+        const entryResponse = page.waitForResponse(response => {
+          const body = response.request().postDataJSON();
+          return body?.intent === intent && (home || body.params?.scene_key === scene);
+        }, { timeout: 60000 }).then(response => ({ response }), error => ({ error }));
+        await page.goto(`${base}${entryPath}`);
         const entryResult = await entryResponse;
         if (entryResult.error) throw entryResult.error;
+        const snapshot = home ? null : (await entryResult.response.json()).data;
+        const surfaceComponent = home ? 'HomeView' : snapshot?.pageInfo?.viewType === 'form' ? 'ContractFormPage' : 'ActionView';
+        const surface = page.locator(`[data-semantic-component="${surfaceComponent}"]`);
         await surface.waitFor({ timeout: 60000 });
         if (home) {
           const response = entryResult.response;
@@ -1265,15 +1269,19 @@ try {
           }
           await page.setViewportSize({ width: 1440, height: 900 });
         } else {
-          await page.waitForFunction(() => document.querySelector('[data-semantic-component="SceneContractBlockGridView"]')?.getAttribute('data-state') === 'idle', undefined, { timeout: 60000 });
-          check(`${scene}: declared entry succeeded`, (report.sceneEntryCalls || []).slice(before).some(row => row.role === role && row.intent === intent && row.success));
-          if (scene === 'project.management') {
-            const requestParams = entryResult.response.request().postDataJSON()?.params || {};
-            check(`${scene}: Contract V2 request carries the canonical Scene identity`, requestParams.scene_key === scene,
-              { scene_key: requestParams.scene_key });
-          }
+          const requestParams = entryResult.response.request().postDataJSON()?.params || {};
+          check(`${scene}: canonical Scene request carries the declared identity`,
+            requestParams.scene_key === scene && requestParams.source_type === 'scene_contract',
+            { scene_key: requestParams.scene_key, source_type: requestParams.source_type });
+          check(`${scene}: runtime contract confirms Scene identity`, snapshot?.sceneEnvelope?.identity?.key === scene);
+          const stateAttribute = surfaceComponent === 'ContractFormPage' ? 'data-state' : 'data-collection-state';
+          await page.waitForFunction(({ component, attr }) => ['ready', 'empty', 'error'].includes(
+            document.querySelector(`[data-semantic-component="${component}"]`)?.getAttribute(attr)),
+          { component: surfaceComponent, attr: stateAttribute }, { timeout: 60000 });
+          check(`${scene}: declared view is usable`, await surface.getAttribute(stateAttribute) !== 'error');
+          check(`${scene}: final route retains the canonical identity`, new URL(page.url()).pathname === `/p/${scene}`);
         }
-        check(`${scene}: one shared contract block renderer`, await surface.count() === 1);
+        check(`${scene}: one shared contract renderer`, await surface.count() === 1);
         for (const width of [1440, 390]) {
           await page.setViewportSize({ width, height: 900 });
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);

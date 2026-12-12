@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, type ShallowRef } from 'vue';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
-import type { FormRecordHydrationTarget } from './recordHydration';
-import { readonlyMainDataCoversFields } from './readonlyMainDataCoverage';
+import { projectFormReferenceDisplays, type FormRecordHydrationTarget } from './recordHydration';
 import { contractLoadProfileOptions } from './contractRenderProfile';
 import {
   consumerDefectFromError,
+  contractGapError,
   type ContractConsumerDefectRef,
 } from '../../app/contract/contractGap';
+import { isRecordRowVersion, type RecordWriteBaseline } from './recordWriteProtocol';
 import { resolveContractFormReadContext } from './contractRuntimeVm';
 import { canPublishRecordReady, markStartupPhase } from '../../app/performance/startupTiming';
 import {
@@ -15,10 +16,13 @@ import {
   resolveCreateRouteRelationLabels,
   shouldHydrateCreateDefaults,
 } from './createDefaults';
+import { currentContextEpoch, isCurrentContextEpoch } from '../../app/contextEpoch';
 import { resolveSceneRouteKey } from '../../app/sceneEntryContract';
 import { findActionMeta } from '../../app/menu';
 
-type LifecycleDependencies = Record<string, any>;
+type LifecycleDependencies = Record<string, any> & {
+  referenceDisplays?: ShallowRef<ReturnType<typeof projectFormReferenceDisplays> | undefined>;
+};
 
 /** Owns authoritative contract loading, record hydration, and stale-response isolation. */
 export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
@@ -46,6 +50,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     coreFieldNames,
     defaultContractFormRecord,
     dirtyFieldSet,
+    formContractAuthorityError,
     formData,
     formDataFieldNames,
     formRouteIdentity,
@@ -63,19 +68,17 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     nativeChatterAutoLoadKey,
     nativeLayoutVisibilityRevision,
     onchangeLinePatches,
-    onchangeModifiersPatch,
-    getOnchangeTimer,
-    setOnchangeTimer,
     onchangeWarnings,
     originalValues,
-    pageContractBootstrap,
+    readScenePageContract,
     pickContractNavQuery,
     readContractFormRecord,
     recordId,
     recordIdDisplay,
     recordMissing,
+    recordReadRevision,
     recordVersionPolicy,
-    recordVersionToken,
+    recordWriteBaseline,
     relationKeywords,
     relationOptions,
     renderErrorMessage,
@@ -83,7 +86,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     runOnchangeRoundtrip,
     requestedSourceMode,
     requestedSurface,
-    resolveContractV2MainData,
     resolveCreateDefaultsFromState,
     resolveNavigationUrlFromOrigin,
     restoreIntakeAutosave,
@@ -119,7 +121,6 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     validationFieldErrors,
     writableFieldCount,
   } = dependencies;
-  let consumedPageContractBootstrapKey = '';
   const renderErrorDefect = dependencies.renderErrorDefect || ref<ContractConsumerDefectRef | null>(null);
   let activeReloadToken = 0;
   let activeReloadIdentity = '';
@@ -222,14 +223,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     { label: '联动提醒数', value: onchangeWarnings.value.length },
     { label: '明细联动补丁数', value: onchangeLinePatches.value.length },
   ]);
-  async function loadContract() {
-    contract.value = null;
-    v2ContractStore.value = null;
-    v2ContractDecodeError.value = '';
-    const profileOptions = contractLoadProfileOptions(renderProfile.value);
-    const currentModel = String(model.value || '').trim();
-    const contractContext = buildRouteContractContext(route.query as Record<string, unknown>);
-    const contextRaw = String(route.query.context_raw || '').trim();
+  async function readStandaloneFormContract(currentModel: string) {
     const routeSceneKey = resolveSceneRouteKey({
       params: route.params as Record<string, unknown>,
       meta: route.meta as Record<string, unknown>,
@@ -244,66 +238,52 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       || session?.currentAction?.sceneKey
       || '',
     ).trim();
-    const requestedViewId =
-      toPositiveInt(route.query.view_id) || toPositiveInt(route.query.viewId) || 0;
-    let response: Awaited<ReturnType<typeof loadActionContractV2>> | null = null;
-    const bootstrap = pageContractBootstrap?.value;
-    const bootstrapKey = bootstrap
-      ? `${bootstrap.sceneKey}|${bootstrap.traceId}|${bootstrap.actionId}|${bootstrap.recordId || ''}`
-      : '';
-    if (bootstrap?.store && bootstrapKey !== consumedPageContractBootstrapKey) {
-      consumedPageContractBootstrapKey = bootstrapKey;
-      response = {
-        snapshot: bootstrap.snapshot,
-        store: bootstrap.store,
-        traceId: bootstrap.traceId,
-      };
-    }
-    if (!response && actionId.value && recordId.value) {
-      response = await loadActionContractV2(actionId.value, {
-        sceneKey: sceneKey || undefined,
-        menuId: menuId.value || undefined,
-        viewType: 'form',
-        viewId: requestedViewId || undefined,
-        recordId: recordId.value,
-        ...profileOptions,
-        surface: requestedSurface.value,
-        sourceMode: requestedSourceMode.value,
-        context: contractContext,
-        contextRaw,
-        previewToken: String(route.query.preview_token || '').trim() || undefined,
-        previewRoleKey: String(route.query.preview_role_key || '').trim() || undefined,
-      });
-      const pageInfo = response.snapshot.pageInfo;
-      if (
-        pageInfo.viewType !== 'form' ||
-        (currentModel && pageInfo.model && pageInfo.model !== currentModel)
-      ) {
+    const options = {
+      sceneKey: sceneKey || undefined,
+      menuId: menuId.value || undefined,
+      viewType: 'form',
+      viewId: toPositiveInt(route.query.view_id) || toPositiveInt(route.query.viewId) || undefined,
+      recordId: recordId.value,
+      ...contractLoadProfileOptions(renderProfile.value),
+      surface: requestedSurface.value,
+      sourceMode: requestedSourceMode.value,
+      context: buildRouteContractContext(route.query as Record<string, unknown>),
+      contextRaw: String(route.query.context_raw || '').trim(),
+      previewToken: String(route.query.preview_token || '').trim() || undefined,
+      previewRoleKey: String(route.query.preview_role_key || '').trim() || undefined,
+    };
+    if (actionId.value && recordId.value) {
+      const response = await loadActionContractV2(actionId.value, options);
+      if (!response?.snapshot || !response.store) return response;
+      const { pageInfo } = response.snapshot;
+      if (pageInfo.viewType !== 'form' || (currentModel && pageInfo.model && pageInfo.model !== currentModel)) {
         throw new Error('动作表单配置与请求的模型或视图不一致');
       }
+      return response;
     }
-    if (!response && currentModel) {
-      response = await loadModelContractV2(currentModel, {
-        sceneKey: sceneKey || undefined,
-        actionId: actionId.value || undefined,
-        menuId: menuId.value || undefined,
-        viewType: 'form',
-        viewId: requestedViewId || undefined,
-        recordId: recordId.value,
-        ...profileOptions,
-        surface: requestedSurface.value,
-        sourceMode: requestedSourceMode.value,
-        context: contractContext,
-        contextRaw,
-        previewToken: String(route.query.preview_token || '').trim() || undefined,
-        previewRoleKey: String(route.query.preview_role_key || '').trim() || undefined,
-      });
-    }
+    return currentModel
+      ? loadModelContractV2(currentModel, { ...options, actionId: actionId.value || undefined })
+      : null;
+  }
+
+  async function loadContract(isCurrent = () => true) {
+    contract.value = null;
+    v2ContractStore.value = null;
+    v2ContractDecodeError.value = '';
+    const currentModel = String(model.value || '').trim();
+    const scenePage = route.name === 'page';
+    const response = scenePage
+      ? await readScenePageContract()
+      : await readStandaloneFormContract(currentModel);
+    if (!isCurrent() || (scenePage && response === null)) return false;
     if (!response?.snapshot || !response.store) {
       throw new Error('表单配置返回为空');
     }
     if (response.snapshot.pageInfo.viewType !== 'form') {
       throw new Error(`表单配置视图类型错误：${response.snapshot.pageInfo.viewType}`);
+    }
+    if (scenePage && (!currentModel || response.snapshot.pageInfo.model !== currentModel)) {
+      throw new Error('刷新后的表单模型与当前页面契约不一致');
     }
     contract.value = response.snapshot;
     contractMeta.value = response.snapshot.meta as unknown as Record<string, unknown>;
@@ -313,26 +293,15 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       const message = policy.message || 'contract access policy blocked this page';
       throw new ContractAccessPolicyError(message, policy.reasonCode || 'CONTRACT_ACCESS_BLOCKED');
     }
+    const authorityError = formContractAuthorityError?.value;
+    if (authorityError) throw authorityError;
     markStartupPhase('contract_loaded', 'record.loadContract');
     const hasCore = coreFieldNames.value.length > 0;
     advancedExpanded.value = renderProfile.value !== 'create' || !hasCore;
+    return true;
   }
 
-  async function loadRecord() {
-    const versionPolicy = recordVersionPolicy();
-    const fieldNames = formDataFieldNames();
-    if (!fieldNames.includes('display_name')) fieldNames.push('display_name');
-    if (versionPolicy?.tokenField && !fieldNames.includes(versionPolicy.tokenField)) {
-      fieldNames.push(versionPolicy.tokenField);
-    }
-    recordVersionToken.value = '';
-    closeNativeChatterComposer();
-    clearNativeChatterForRecordLoad();
-    nativeChatterAutoLoadKey.value = '';
-    clearNativeAttachmentError();
-    if (!recordId.value) {
-      clearPendingNativeAttachments();
-    }
+  function resetFormData() {
     Object.keys(formData).forEach((key) => {
       delete formData[key];
     });
@@ -342,25 +311,82 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     relationOptions.value = {};
     clearOne2manyRows();
     if (feedbackDependencyPresence) feedbackDependencyPresence.value = new Set();
-    onchangeModifiersPatch.value = {};
-    onchangeWarnings.value = [];
-    onchangeLinePatches.value = [];
-    changedFieldSet.clear();
+    if (dependencies.referenceDisplays) dependencies.referenceDisplays.value = undefined;
+    dependencies.resetOnchange();
     dirtyFieldSet.clear();
     dependencies.resetPendingInlineRelationCreates();
-    const pendingOnchangeTimer = getOnchangeTimer();
-    if (pendingOnchangeTimer) {
-      clearTimeout(pendingOnchangeTimer);
-      setOnchangeTimer(null);
-    }
-    const hydrationTarget: FormRecordHydrationTarget = {
+  }
+
+  function formHydrationTarget(): FormRecordHydrationTarget {
+    return {
       formData,
       relationOptions: relationOptions.value,
       relationKeywords,
       upsertRelationOption,
       initOne2manyRows,
     };
-    if (shouldHydrateCreateDefaults(recordId.value, renderProfile.value)) {
+  }
+
+  function hydratePersistedRecord(row: Record<string, unknown>, fieldNames: readonly string[]) {
+    const fields = formFields();
+    const hydrationTarget = formHydrationTarget();
+    const presentFields = new Set<string>();
+    fieldNames.forEach((name) => {
+      if (!Object.prototype.hasOwnProperty.call(row, name)) return;
+      presentFields.add(name);
+      applyIncomingFormFieldValue({
+        fieldName: name,
+        descriptor: fields[name],
+        incoming: row[name],
+        displayValues: row.__display_values,
+        target: hydrationTarget,
+      });
+    });
+    if (feedbackDependencyPresence) feedbackDependencyPresence.value = presentFields;
+    if (dependencies.referenceDisplays) dependencies.referenceDisplays.value = projectFormReferenceDisplays(row, fields, fieldNames);
+    // Publish child loading in the same Vue update as the returned IDs.
+    prepareVisibleOne2manyHydration();
+    originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
+    if (recordReadRevision) recordReadRevision.value += 1;
+    nativeLayoutVisibilityRevision.value += 1;
+  }
+
+  function applyRecordWriteProjection(row: Record<string, unknown>, baseline: RecordWriteBaseline, readyForWrite = true) {
+    dependencies.clearRelationRuntime?.();
+    resetFormData();
+    hydratePersistedRecord(row, baseline.returnFields.filter((name) => name !== 'id' || Boolean(formFields().id)));
+    recordWriteBaseline.value = readyForWrite ? baseline : null;
+    if (readyForWrite) void preloadFormAuxiliaryData(activeReloadToken);
+  }
+
+  function markRecordWriteUnavailable(preserveDraft = false) {
+    recordWriteBaseline.value = null;
+    dependencies.clearRelationRuntime?.();
+    if (preserveDraft) {
+      if (dependencies.referenceDisplays) dependencies.referenceDisplays.value = undefined;
+      dependencies.invalidateOne2manyRequests?.();
+    } else resetFormData();
+    recordMissing.value = true;
+  }
+
+  async function loadRecord(isCurrent = () => true) {
+    if (!isCurrent()) return;
+    const versionPolicy = recordVersionPolicy();
+    const fieldNames = [...new Set([...formDataFieldNames(), 'display_name'])]
+      .filter((name) => name !== versionPolicy?.tokenField);
+    const currentRecordId = recordId.value;
+    const fields = formFields();
+    recordWriteBaseline.value = null;
+    closeNativeChatterComposer();
+    clearNativeChatterForRecordLoad();
+    nativeChatterAutoLoadKey.value = '';
+    clearNativeAttachmentError();
+    if (!currentRecordId) {
+      clearPendingNativeAttachments();
+    }
+    resetFormData();
+    if (shouldHydrateCreateDefaults(currentRecordId, renderProfile.value)) {
+      const hydrationTarget = formHydrationTarget();
       const baseDefaults = resolveCreateDefaultsFromState({
         routeQuery: route.query as Record<string, unknown>,
         v2ContractStore: v2ContractStore.value,
@@ -371,14 +397,15 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
         fieldNames,
         baseDefaults,
         fieldTypes: Object.fromEntries(fieldNames.map((name) => {
-          const field = formFields()[name];
+          const field = fields[name];
           return [name, String(field?.type || field?.ttype || '')];
         })),
         fetchDefaults: defaultContractFormRecord,
       });
+      if (!isCurrent()) return;
       const presentFields = new Set<string>();
       fieldNames.forEach((name) => {
-        const descriptor = formFields()[name];
+        const descriptor = fields[name];
         if (Object.prototype.hasOwnProperty.call(defaults, name)) presentFields.add(name);
         applyIncomingFormFieldValue({
           fieldName: name,
@@ -406,73 +433,72 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       // the dependent fields before the draft is saved.
       presentFields.forEach((name) => changedFieldSet.add(name));
       await runOnchangeRoundtrip();
+      if (!isCurrent()) return;
       prepareVisibleOne2manyHydration();
       originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
       nativeLayoutVisibilityRevision.value += 1;
       await restoreIntakeAutosave();
       return;
     }
-    const storeMainData = resolveContractV2MainData(v2ContractStore.value);
-    const contractMainData = storeMainData;
-    const canUseReadonlyMainData = readonlyMainDataCoversFields({
-      renderProfile: renderProfile.value,
-      fieldNames,
-      mainData: contractMainData,
+    // Persisted values come from the record read, which enforces business scope.
+    const returnFields: RecordWriteBaseline['returnFields'] = ['id', ...fieldNames.filter((name) => name !== 'id')];
+    const readScope = {
+      model: model.value,
+      recordId: currentRecordId,
+      contextEpoch: currentContextEpoch(),
+      actorId: session?.user?.id ?? null,
+      context: JSON.parse(JSON.stringify(resolveContractFormReadContext(v2ContractStore.value))),
+    };
+    const read = await readContractFormRecord({
+      model: readScope.model,
+      ids: [currentRecordId],
+      fields: versionPolicy ? [...returnFields, versionPolicy.tokenField] : returnFields,
+      context: readScope.context,
     });
-    let row: Record<string, unknown> | undefined;
-    if (canUseReadonlyMainData) {
-      row = contractMainData;
-    } else {
-      const read = await readContractFormRecord({
-        model: model.value,
-        ids: [recordId.value],
-        fields: fieldNames.length ? fieldNames : '*',
-        context: resolveContractFormReadContext(v2ContractStore.value),
-      });
-      row = read.records?.[0];
+    if (!isCurrent() || !isCurrentContextEpoch(readScope.contextEpoch) || readScope.actorId !== (session?.user?.id ?? null)) return;
+    const records = read.records ?? [];
+    const row = records[0];
+    if (records.length && (records.length !== 1 || row?.id !== currentRecordId)) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        failureClass: 'contract_mismatch',
+        missing: 'api.data.read.records[].id',
+        requiredDeclarationLayer: 'P0:smart_core:api.data',
+      }, '记录读取结果与当前表单的记录标识不一致。');
     }
     if (!row) {
       recordMissing.value = true;
       return;
     }
     recordMissing.value = false;
-    if (versionPolicy?.tokenField) {
-      recordVersionToken.value = String(
-        (row as Record<string, unknown>)[versionPolicy.tokenField] || '',
-      ).trim();
+    let baseline: RecordWriteBaseline | null = null;
+    if (versionPolicy) {
+      const token = row[versionPolicy.tokenField];
+      if (!isRecordRowVersion(token)) {
+        throw contractGapError({
+          kind: 'contract_defect',
+          missing: `api.data.read.records[].${versionPolicy.tokenField}`,
+          requiredDeclarationLayer: 'P0:smart_core:api.data',
+        }, '读取结果缺少有效的记录版本，请重新加载表单。');
+      }
+      const readableFields = returnFields.filter((name) => name !== 'id' && Object.prototype.hasOwnProperty.call(row, name));
+      baseline = { ...readScope, token, returnFields: ['id', ...readableFields] };
     }
-    const presentFields = new Set<string>();
-    fieldNames.forEach((name) => {
-      if (name === versionPolicy?.tokenField && !formFields()[name]) return;
-      const rowHasField = Object.prototype.hasOwnProperty.call(row, name);
-      const contractHasField = Object.prototype.hasOwnProperty.call(contractMainData, name);
-      if (rowHasField || contractHasField) presentFields.add(name);
-      const incoming = rowHasField
-        ? (row as Record<string, unknown>)[name]
-        : (contractMainData[name] ?? '');
-      applyIncomingFormFieldValue({
-        fieldName: name,
-        descriptor: formFields()[name],
-        incoming,
-        target: hydrationTarget,
-      });
-    });
-    if (feedbackDependencyPresence) feedbackDependencyPresence.value = presentFields;
-    // Publish the loading state in the same synchronous batch as ID-only rows.
-    // An await in reload yields to Vue before its continuation can mark them.
-    prepareVisibleOne2manyHydration();
-    originalValues.value = snapshotOriginalFormValues(fieldNames, formData);
-    nativeLayoutVisibilityRevision.value += 1;
+    hydratePersistedRecord(row, fieldNames);
+    recordWriteBaseline.value = baseline;
   }
   async function reload() {
     const reloadIdentity = formRouteIdentity();
-    if (activeReloadPromise && reloadIdentity && reloadIdentity === activeReloadIdentity) {
+    const requestEpoch = currentContextEpoch();
+    const reloadKey = JSON.stringify([reloadIdentity, requestEpoch]);
+    if (activeReloadPromise && reloadIdentity && reloadKey === activeReloadIdentity) {
       return activeReloadPromise;
     }
     const run = (async () => {
       const reloadToken = activeReloadToken + 1;
       activeReloadToken = reloadToken;
       const reloadIsCurrent = () => activeReloadToken === reloadToken
+        && isCurrentContextEpoch(requestEpoch)
         && (!isComponentActive || isComponentActive.value)
         && formRouteIdentity() === reloadIdentity;
       dependencies.clearRelationRuntime();
@@ -488,9 +514,8 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
       validationFieldErrors.value = {};
       showOne2manyErrors.value = false;
       try {
-        await loadContract();
-        if (!reloadIsCurrent()) return;
-        await loadRecord();
+        if (!await loadContract(reloadIsCurrent) || !reloadIsCurrent()) return;
+        await loadRecord(reloadIsCurrent);
         if (!reloadIsCurrent()) return;
         applyPageStatusEvent({ kind: 'status', transaction: 'formReload', status: 'ok' });
         retainedRouteIdentity.value = formRouteIdentity();
@@ -549,13 +574,13 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
           errorMessage: err instanceof Error ? err.message : '表单加载失败',
         });
       } finally {
-        if (activeReloadIdentity === reloadIdentity) {
+        if (activeReloadToken === reloadToken) {
           activeReloadPromise = null;
           activeReloadIdentity = '';
         }
       }
     })();
-    activeReloadIdentity = reloadIdentity;
+    activeReloadIdentity = reloadKey;
     activeReloadPromise = run;
     return run;
   }
@@ -574,22 +599,12 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
   }
 
   async function preloadFormAuxiliaryData(reloadToken: number) {
-    try {
-      if (!isComponentActive.value || reloadToken !== activeReloadToken) return;
-      const ownsAuxiliaryLoad = dependencies.captureRelationRequest('auxiliary');
-      // Relation candidates are interaction-time data. Eagerly enumerating all
-      // writable relations here leaves requests in flight across route/actor
-      // changes and probes models the user never opened. Both create defaults
-      // and existing records need their already-selected identities hydrated
-      // so labels render correctly (e.g. many2many tag fields).
-      if (renderProfile.value !== 'readonly') {
-        await hydrateSelectedRelationOptions();
-        if (!ownsAuxiliaryLoad() || !isComponentActive.value || reloadToken !== activeReloadToken) return;
-      }
-      await hydrateVisibleOne2manyRows();
-    } catch {
-      // Auxiliary data can be completed by explicit field interactions after the form renders.
-    }
+    if (!isComponentActive.value || reloadToken !== activeReloadToken) return;
+    // Each read owns its publication. Selected labels and child rows can load
+    // independently while the form renders.
+    const pending = [hydrateVisibleOne2manyRows()];
+    if (renderProfile.value !== 'readonly') pending.push(hydrateSelectedRelationOptions());
+    await Promise.allSettled(pending);
   }
 
   return {
@@ -598,6 +613,8 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     hudEntries,
     loadContract,
     loadRecord,
+    applyRecordWriteProjection,
+    markRecordWriteUnavailable,
     reload,
     ensureFormInitialReload,
     preloadFormAuxiliaryData,

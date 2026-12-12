@@ -1,11 +1,13 @@
 <template>
   <ScPage
+    v-if="pageSectionEnabled('root', true) && pageSectionTagIs('root', 'section')"
+    :style="pageSectionStyle('root')"
     class="capability-explorer"
     content-layout="data-grid"
     data-semantic-component="PlatformCapabilityExplorerView"
     :data-state="loading && !catalog ? 'loading' : error ? 'error' : rows.length ? 'ready' : 'empty'"
   >
-    <header v-if="pageSectionEnabled('header', true)" class="capability-explorer__header">
+    <header v-if="pageSectionEnabled('header', true) && pageSectionTagIs('header', 'header')" :style="pageSectionStyle('header')" class="capability-explorer__header">
       <div>
         <p class="capability-explorer__eyebrow">{{ pageText('eyebrow', '') }}</p>
         <h1>{{ pageText('title', '') }}</h1>
@@ -15,21 +17,32 @@
         <span v-if="catalog" class="capability-explorer__token" :title="catalog.meta.catalog_token">
           目录 {{ shortToken(catalog.meta.catalog_token) }}
         </span>
-        <ScButton type="button" variant="secondary" :loading="loading" @click="reloadFromCurrentPage">刷新目录</ScButton>
+        <ScButton
+          v-for="action in headerActions"
+          :key="action.key"
+          type="button"
+          variant="secondary"
+          :disabled="headerActionBusy"
+          @click="executeHeaderAction(action.key)"
+        >
+          {{ action.label }}
+        </ScButton>
       </div>
     </header>
 
+    <StatusPanel v-if="headerActionDefect" title="能力目录动作契约错误" :contract-defect="headerActionDefect" variant="error" :style="pageSectionStyle('header')" />
     <ScInlineState
       v-if="staleNotice"
+      :style="pageSectionStyle('header')"
       state="info"
       label="运行时目录已变化，旧 token 已失效；页面正在重新读取同一逻辑快照。"
     />
-    <ScInlineState v-if="error" state="error" :label="error">
+    <ScInlineState v-if="error" :style="pageSectionStyle('header')" state="error" :label="error">
       <template #actions><ScButton type="button" variant="secondary" @click="reloadFromFirstPage">重新加载</ScButton></template>
     </ScInlineState>
 
     <section
-      v-if="pageSectionEnabled('metrics', true)"
+      v-if="pageSectionEnabled('metrics', true) && pageSectionTagIs('metrics', 'section')" :style="pageSectionStyle('metrics')"
       class="capability-explorer__metrics"
       aria-label="当前能力目录概览"
     >
@@ -53,6 +66,7 @@
 
     <section
       v-if="capabilitySource"
+      :style="pageSectionStyle('metrics')"
       class="capability-explorer__source-analysis"
       aria-labelledby="capability-source-title"
     >
@@ -121,7 +135,7 @@
       </section>
     </section>
 
-    <section class="capability-explorer__scope-toolbar" aria-label="能力目录范围">
+    <section :style="pageSectionStyle('filters')" class="capability-explorer__scope-toolbar" aria-label="能力目录范围">
       <div>
         <span class="capability-explorer__eyebrow">当前目录范围</span>
         <strong>{{ catalogScope?.label || '正在读取范围' }}</strong>
@@ -154,7 +168,7 @@
     </section>
 
     <section
-      v-if="pageSectionEnabled('filters', true)"
+      v-if="pageSectionEnabled('filters', true) && pageSectionTagIs('filters', 'section')" :style="pageSectionStyle('filters')"
       class="capability-explorer__toolbar"
       aria-label="能力入口筛选"
     >
@@ -174,8 +188,8 @@
       <ScButton type="button" variant="ghost" :disabled="!hasFilters" @click="clearFilters">清除筛选</ScButton>
     </section>
 
-    <div
-      v-if="pageSectionEnabled('catalog', true)"
+    <section
+      v-if="pageSectionEnabled('catalog', true) && pageSectionTagIs('catalog', 'section')" :style="pageSectionStyle('catalog')"
       class="capability-explorer__workspace"
     >
       <aside class="capability-explorer__centers" aria-labelledby="capability-centers-title">
@@ -268,10 +282,10 @@
           />
         </template>
       </main>
-    </div>
+    </section>
 
     <ScDrawer
-      v-if="pageSectionEnabled('detail', true)"
+      v-if="pageSectionEnabled('detail', true) && pageSectionTagIs('detail', 'section')" :style="pageSectionStyle('detail')"
       :open="drawerOpen"
       :title="pageText('detail_title', '')"
       :description="pageText('detail_description', '')"
@@ -546,14 +560,25 @@ import {
 } from '../app/platformCapabilityExplorerPresentation';
 import { createCapabilityExplorerRequestGate } from '../app/platformCapabilityExplorerRequestGate';
 import { usePageContract } from '../app/pageContract';
+import { usePublishedPageHeaderActions } from '../app/action_runtime/usePublishedPageHeaderActions';
+import StatusPanel from '../components/StatusPanel.vue';
 import { decodeReleaseOperatorSurface } from '../app/releaseOperatorActionContract';
 
 const pageContract = usePageContract('platform_capability_explorer');
 const router = useRouter();
 const pageText = pageContract.text;
 const pageSectionEnabled = pageContract.sectionEnabled;
+const pageSectionStyle = pageContract.sectionStyle;
+const pageSectionTagIs = pageContract.sectionTagIs;
 const catalog = ref<CapabilityExplorerListResponse | null>(null);
 const loading = ref(false);
+const { headerActions, headerActionDefect, headerActionBusy, executeHeaderAction } = usePublishedPageHeaderActions({
+  pageKey: 'platform_capability_explorer',
+  pageContract,
+  router,
+  onRefresh: reloadFromCurrentPage,
+  isBusy: () => loading.value,
+});
 const error = ref('');
 const staleNotice = ref(false);
 const queryDraft = ref('');
@@ -939,7 +964,7 @@ async function recoverFromStale() {
 }
 
 function reloadFromCurrentPage() {
-  void loadList({ offset: currentOffset.value, clearToken: true });
+  return loadList({ offset: currentOffset.value, clearToken: true });
 }
 
 function reloadFromFirstPage() {

@@ -177,10 +177,6 @@
       "count": 1,
       "mechanism": "nested_route_query"
     },
-    "frontend/apps/web/src/layouts/AppShell.vue": {
-      "count": 2,
-      "mechanism": "route_protocol"
-    },
     "frontend/apps/web/src/pages/ListPage.vue": {
       "count": 3,
       "mechanism": "contract_sort_and_view_tokens"

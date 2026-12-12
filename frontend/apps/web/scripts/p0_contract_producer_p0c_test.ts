@@ -307,6 +307,7 @@ assert.throws(
 
 const batchMessage = ref('');
 const runtime = useActionViewActionRuntime({
+  captureOperation: () => () => true,
   selectedIds: ref([1]),
   batchBusy: ref(false),
   batchMessage,
@@ -359,6 +360,7 @@ const runtime = useActionViewActionRuntime({
 });
 await runtime.runContractAction({
   key: 'action.submit',
+  contractActionId: 'action.submit',
   model: 'x.model',
   methodName: 'submit',
   selection: 'single',

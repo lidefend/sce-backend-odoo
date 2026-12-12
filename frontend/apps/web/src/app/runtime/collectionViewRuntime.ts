@@ -1,19 +1,5 @@
 type Dict = Record<string, unknown>;
 
-export function buildCollectionRouteQuery(current: Dict, patch: {
-  viewMode?: string;
-  listOffset?: number;
-}): Dict {
-  const next = { ...current };
-  if (patch.viewMode) next.view_mode = patch.viewMode;
-  if (typeof patch.listOffset === 'number' && patch.listOffset > 0) {
-    next.list_offset = String(Math.trunc(patch.listOffset));
-  } else if (typeof patch.listOffset === 'number') {
-    delete next.list_offset;
-  }
-  return next;
-}
-
 export function groupCollectionRecords(records: Dict[], groupField: string, labelFor?: (value: unknown) => string): Array<{
   key: string;
   label: string;

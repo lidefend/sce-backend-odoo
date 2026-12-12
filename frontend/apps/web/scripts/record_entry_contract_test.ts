@@ -196,6 +196,23 @@ assertGap('entry target without scene identity', () => buildEntryTargetRouteTarg
   route: '/f/x.model/7',
 }, { actionId: 4, menuId: 3 }));
 
+// Scene resolution does not excuse an incomplete formal record entry.
+assertGap('scene target with missing write declaration', () => buildEntryTargetRouteTarget({
+  type: 'scene', scene_key: 'projects.ledger',
+  record_entry: { model: 'x.model', record_id: 7, entry_intent: 'handling' },
+}, {}));
+assertGap('scene target with unknown opening intent', () => buildEntryTargetRouteTarget({
+  type: 'scene', scene_key: 'projects.ledger',
+  record_entry: { model: 'x.model', record_id: 7, entry_intent: 'process', model_write_authority: true },
+}, {}));
+
+const formalReadonlyScene = buildEntryTargetRouteTarget({
+  type: 'scene', scene_key: 'projects.ledger',
+  record_entry: { model: 'x.model', record_id: 7, entry_intent: 'explicit_readonly', model_write_authority: true },
+}, { query: { record_id: 90, render_profile: 'edit' } });
+assert.equal(formalReadonlyScene.query.record_id, 7);
+assert.equal(formalReadonlyScene.query.render_profile, 'readonly');
+
 // T5: the auth-level enum is declared once; none is an explicit deny and an
 // undeclared/invalid level is a declaration gap, never merged into read/edit.
 assert.equal(normalizeContractAuthLevel('ADMIN'), 'admin');

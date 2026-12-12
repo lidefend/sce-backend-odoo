@@ -1,6 +1,8 @@
 import type { NavMeta, NavNode } from '@sc/schema';
 import { findActionMeta, findActionMetaByMenu } from '../menu';
 import { loadActionContractStore } from '../../api/contract';
+import { loadSceneContractV2 } from '../contracts/v2/client';
+import { resolveScenePageView, sceneContractActionIdentity } from '../contracts/v2/pageEntry';
 import {
   resolveContractV2PrimaryDataSource,
   resolveContractV2SourceContext,
@@ -109,6 +111,17 @@ export async function resolveAction(
     previewToken: String(options?.previewToken || '').trim() || undefined,
     previewRoleKey: String(options?.previewRoleKey || '').trim() || undefined,
   };
+  if (contractOptions.sceneKey) {
+    const { snapshot, store } = await loadSceneContractV2(contractOptions.sceneKey, {
+      viewType: contractOptions.viewType,
+      contextRaw: contractOptions.contextRaw,
+      previewToken: contractOptions.previewToken,
+      previewRoleKey: contractOptions.previewRoleKey,
+    });
+    resolveScenePageView(snapshot, contractOptions.viewType);
+    const identity = sceneContractActionIdentity(snapshot);
+    return resolveActionFromContract(menuTree, identity.actionId, currentAction, store, identity.menuId);
+  }
   const canonicalStore = await loadActionContractStore(actionId, contractOptions);
   return resolveActionFromContract(
     menuTree,

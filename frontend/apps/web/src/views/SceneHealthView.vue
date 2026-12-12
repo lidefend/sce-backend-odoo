@@ -14,6 +14,7 @@
           v-for="action in headerActions"
           :key="action.key"
           class="secondary"
+          :disabled="headerActionBusy"
           @click="executeHeaderAction(action.key)"
         >
           {{ action.label }}
@@ -21,6 +22,7 @@
       </div>
     </header>
 
+    <StatusPanel v-if="headerActionDefect" title="页头动作契约错误" :contract-defect="headerActionDefect" variant="error" />
     <StatusPanel
       v-if="pageSectionEnabled('status_loading', true) && pageSectionTagIs('status_loading', 'section') && loading"
       :title="pageText('loading_title', 'Loading scene health...')"
@@ -158,7 +160,7 @@ import IntentConfirmationDialog from '../components/business/IntentConfirmationD
 import { intentRequest } from '../api/intents';
 import { buildStatusError, resolveErrorCopy, type StatusError } from '../composables/useStatus';
 import { usePageContract } from '../app/pageContract';
-import { executePageContractAction } from '../app/pageContractActionRuntime';
+import { usePublishedPageHeaderActions } from '../app/action_runtime/usePublishedPageHeaderActions';
 import {
   fetchSceneHealth,
   governanceExportContract,
@@ -195,19 +197,18 @@ const router = useRouter();
 const session = useSessionStore();
 const pageContract = usePageContract('scene_health');
 const pageText = pageContract.text;
-const pageActionText = pageContract.actionText;
-const pageActionIntent = pageContract.actionIntent;
-const pageActionTarget = pageContract.actionTarget;
-const pageGlobalActions = pageContract.globalActions;
+const { headerActions, headerActionDefect, headerActionBusy, executeHeaderAction } = usePublishedPageHeaderActions({
+  pageKey: 'scene_health',
+  pageContract,
+  router,
+  onRefresh: loadHealth,
+  isBusy: () => loading.value,
+});
 const pageSectionEnabled = pageContract.sectionEnabled;
 const pageSectionStyle = pageContract.sectionStyle;
 const pageSectionOpenDefault = pageContract.sectionOpenDefault;
 const pageSectionTagIs = pageContract.sectionTagIs;
 const errorCopy = computed(() => resolveErrorCopy(statusError.value, errorText.value || pageText('error_fallback', 'health request failed')));
-const headerActions = computed(() => {
-  if (pageGlobalActions.value.length) return pageGlobalActions.value;
-  return [{ key: 'refresh_page', label: pageActionText('refresh_page', 'Refresh'), intent: 'api.data' }];
-});
 
 const autoDegradeLabel = computed(() => {
   const value = health.value?.auto_degrade;
@@ -334,26 +335,6 @@ async function loadHealth() {
     errorTraceId.value = statusError.value.traceId || '';
   } finally {
     loading.value = false;
-  }
-}
-
-async function executeHeaderAction(actionKey: string) {
-  const handled = await executePageContractAction({
-    actionKey,
-    router,
-    actionIntent: pageActionIntent,
-    actionTarget: pageActionTarget,
-    onRefresh: loadHealth,
-    onFallback: async (key) => {
-      if (key === 'refresh_page') {
-        await loadHealth();
-        return true;
-      }
-      return false;
-    },
-  });
-  if (!handled && actionKey === 'refresh_page') {
-    await loadHealth();
   }
 }
 

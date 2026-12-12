@@ -1,35 +1,6 @@
 import { requireDeclaredNumber } from '../contract/contractGap';
+import type { GroupedRow, GroupSummaryItem } from './actionViewGroupRuntimeState';
 type Dict = Record<string, unknown>;
-
-export type ActionViewGroupSummaryItem = {
-  key: string;
-  label: string;
-  count: number;
-  domain: unknown[];
-  value?: unknown;
-};
-
-export type ActionViewGroupedRow = {
-  key: string;
-  label: string;
-  count: number;
-  sampleRows: Array<Record<string, unknown>>;
-  aggregates?: Record<string, Record<string, unknown>>;
-  sampleCount?: number;
-  isSampled?: boolean;
-  domain?: unknown[];
-  pageOffset: number;
-  pageLimit: number;
-  pageCurrent?: number;
-  pageTotal?: number;
-  pageRangeStart?: number;
-  pageRangeEnd?: number;
-  pageWindow?: { start?: number; end?: number };
-  pageHasPrev?: boolean;
-  pageHasNext?: boolean;
-  pageSyncedFromServer?: boolean;
-  loading?: boolean;
-};
 
 export function resolveActionViewRecords(resultDataRaw: unknown): Array<Record<string, unknown>> {
   const resultData = resultDataRaw && typeof resultDataRaw === 'object' ? (resultDataRaw as Dict) : {};
@@ -44,13 +15,11 @@ export function resolveActionViewGroupedRowsRaw(resultDataRaw: unknown): Array<R
 export function mapActionViewGroupedRows(options: {
   groupedRowsRaw: Array<Record<string, unknown>>;
   groupPagingRaw: unknown;
-  groupSampleLimit: number;
-  groupPageOffsets: Record<string, number>;
   emptyLabel: string;
   maxItems?: number;
   buildGroupKey: (field: unknown, value: unknown, fallback: unknown) => string;
   normalizeGroupPageOffset: (offset: number, limit: number, total: number) => number;
-}): ActionViewGroupedRow[] {
+}): GroupedRow[] {
   const groupPaging = options.groupPagingRaw && typeof options.groupPagingRaw === 'object'
     ? (options.groupPagingRaw as Dict)
     : {};
@@ -66,7 +35,7 @@ export function mapActionViewGroupedRows(options: {
       const key = String(item.group_key || fallbackKey);
       const totalCount = Number(item.total_count ?? item.count ?? 0);
       const pageLimit = Math.max(1, Number((item.page_size ?? item.page_limit) || fallbackPageSize));
-      const pageOffsetRaw = Number((item.page_applied_offset ?? item.page_offset ?? options.groupPageOffsets[key]) || 0);
+      const pageOffsetRaw = Number(item.page_applied_offset ?? item.page_offset ?? 0);
       const sampleRows = Array.isArray(item.sample_rows) ? (item.sample_rows as Array<Record<string, unknown>>) : [];
       const aggregates = item.aggregates && typeof item.aggregates === 'object' && !Array.isArray(item.aggregates)
         ? (item.aggregates as Record<string, Record<string, unknown>>)
@@ -94,11 +63,6 @@ export function mapActionViewGroupedRows(options: {
           : undefined,
         pageHasPrev: typeof item.page_has_prev === 'boolean' ? Boolean(item.page_has_prev) : undefined,
         pageHasNext: typeof item.page_has_next === 'boolean' ? Boolean(item.page_has_next) : undefined,
-        pageSyncedFromServer: Object.prototype.hasOwnProperty.call(item, 'page_offset')
-          || Object.prototype.hasOwnProperty.call(item, 'page_applied_offset')
-          || Object.prototype.hasOwnProperty.call(item, 'page_clamped')
-          || Object.prototype.hasOwnProperty.call(item, 'page_limit')
-          || Object.prototype.hasOwnProperty.call(item, 'page_size'),
         loading: false,
       };
     })
@@ -109,7 +73,7 @@ export function mapActionViewGroupedRows(options: {
 export function resolveActionViewActiveGroupSummaryKey(options: {
   currentActiveKey: string;
   routeGroupValueRaw: unknown;
-  summaryItems: ActionViewGroupSummaryItem[];
+  summaryItems: GroupSummaryItem[];
 }): string {
   const current = String(options.currentActiveKey || '').trim();
   if (current) return current;

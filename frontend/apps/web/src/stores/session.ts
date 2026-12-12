@@ -34,6 +34,7 @@ import {
   retainIndependentActivityPages,
   trimRetainedActivityPages,
 } from '../app/activityPageRetention';
+import { normalizeActivityRuntimeRouteQuery } from '../app/activityRuntimeQuery';
 import type {
   WorkspaceAdviceRow,
   WorkspaceCapabilityGroupRow,
@@ -53,7 +54,6 @@ import {
   buildDurableSessionSnapshot,
   decodeDurableSessionSnapshot,
   durableSessionStorageKey,
-  normalizeDurableActivityRuntimeQuery,
 } from './sessionPersistence';
 
 export type {
@@ -261,6 +261,7 @@ export interface PageContract {
   sections?: Array<{ key?: string; enabled?: boolean; order?: number; tag?: string; open?: boolean }>;
   page_orchestration?: {
     contract_version?: string;
+    schema_version?: string;
     scene_key?: string;
     page?: Record<string, unknown>;
     zones?: Array<Record<string, unknown>>;
@@ -426,6 +427,7 @@ function restoreActivityPages(raw: unknown, recordContext: RecordContextContract
       created_at: Number(page.created_at || 0),
       last_active_at: Number(page.last_active_at || 0),
     }))
+    .filter((page) => page !== null)
     .sort((left, right) => left.created_at - right.created_at);
   return reconcileRestoredActivityPages(restored).slice(0, MAX_DURABLE_ACTIVITY_PAGES);
 }
@@ -935,6 +937,8 @@ export const useSessionStore = defineStore('session', {
         company_name: asText(current.company_name || current.selected?.company_name),
         operation_strategy: asText(current.operation_strategy || current.selected?.operation_strategy),
         operation_strategy_label: asText(current.operation_strategy_label || current.selected?.operation_strategy_label),
+        request_context: current.request_context,
+        clear_request_context: current.clear_request_context,
       };
     },
     registerActivityPage(rawPage: Omit<ActivityPage, 'created_at' | 'last_active_at'> & Partial<Pick<ActivityPage, 'created_at' | 'last_active_at'>> & { supersedes_entry_action?: boolean }) {
@@ -990,25 +994,13 @@ export const useSessionStore = defineStore('session', {
           .sort((a, b) => a.created_at - b.created_at);
       }
     },
-    settleActionActivityPage(actionId: number, menuId: number) {
-      const normalizedActionId = Number(actionId || 0);
-      const normalizedMenuId = Number(menuId || 0);
-      const matchingPage = [...this.activityPages]
-        .sort((a, b) => b.last_active_at - a.last_active_at)
-        .find((page) => (
-          page.kind === 'menu_action'
-          && Number(page.action_id || 0) === normalizedActionId
-          && Number(page.menu_id || 0) === normalizedMenuId
-        ));
-      if (matchingPage) this.settleActivityPage(matchingPage.key);
-    },
-    updateActiveActivityDirty(dirty: boolean) {
-      const activeKey = asText(this.activeActivityPageKey);
-      if (!activeKey) return;
-      this.activityPages = this.activityPages.map((page) => {
-        if (page.key !== activeKey || Boolean(page.dirty) === Boolean(dirty)) return page;
-        return { ...page, dirty: Boolean(dirty) };
-      });
+    updateActivityPageDirty(key: string, dirty: boolean) {
+      const activityKey = asText(key);
+      if (!activityKey) return;
+      const index = this.activityPages.findIndex((page) => page.key === activityKey);
+      const page = this.activityPages[index];
+      if (!page || Boolean(page.dirty) === dirty) return;
+      this.activityPages[index] = { ...page, dirty };
       // Dirty is an in-memory activity indicator; refresh recovery is false.
     },
     completeCreatedActivityPage(key: string) {
@@ -1031,20 +1023,24 @@ export const useSessionStore = defineStore('session', {
     clearActivityPageNavigationAuthorization() {
       activityPageNavigationAuthorized = false;
     },
+    nextActivityPageAfterClose(key: string): ActivityPage | null {
+      let latest: ActivityPage | null = null;
+      for (const page of this.activityPages) {
+        if (page.key !== key && (!latest || page.last_active_at > latest.last_active_at)) latest = page;
+      }
+      return latest;
+    },
     closeActivityPage(key: string): ActivityPage | null {
       const normalizedKey = asText(key);
-      if (!normalizedKey) return null;
+      if (!this.activityPages.some((page) => page.key === normalizedKey)) return null;
       const closingActive = this.activeActivityPageKey === normalizedKey;
+      const nextPage = closingActive ? this.nextActivityPageAfterClose(normalizedKey) : null;
       this.activityPages = this.activityPages.filter((page) => page.key !== normalizedKey);
       this.activityPageCacheEpochs = advanceActivityPageCacheEpoch(
         this.activityPageCacheEpochs,
         normalizedKey,
       );
-      let nextPage: ActivityPage | null = null;
-      if (closingActive) {
-        nextPage = [...this.activityPages].sort((a, b) => b.last_active_at - a.last_active_at)[0] || null;
-        this.activeActivityPageKey = nextPage?.key || '';
-      }
+      if (closingActive) this.activeActivityPageKey = nextPage?.key || '';
       this.persistDurableNow();
       return nextPage;
     },
@@ -1058,72 +1054,56 @@ export const useSessionStore = defineStore('session', {
       this.activeActivityPageKey = normalizedKey;
       this.scheduleDurablePersist();
     },
-    updateActiveActivityRuntimeQuery(rawQuery: unknown) {
-      const activeKey = asText(this.activeActivityPageKey);
-      if (!activeKey) return;
-      const runtimeQuery = normalizeDurableActivityRuntimeQuery(rawQuery);
-      let changed = false;
-      this.activityPages = this.activityPages.map((page) => {
-        if (page.key !== activeKey) return page;
-        const current = JSON.stringify(page.runtime_query || {});
-        const next = JSON.stringify(runtimeQuery || {});
-        if (current === next) return page;
-        changed = true;
-        return {
-          ...page,
-          runtime_query: runtimeQuery,
-        };
-      });
-      if (changed) this.scheduleDurablePersist();
+    updateActivityPageRuntimeQuery(key: string, rawQuery: unknown) {
+      const activityKey = asText(key);
+      if (!activityKey) return;
+      const index = this.activityPages.findIndex((page) => page.key === activityKey);
+      const page = this.activityPages[index];
+      if (!page) return;
+      const runtimeQuery = normalizeActivityRuntimeRouteQuery(rawQuery);
+      if (JSON.stringify(page.runtime_query || {}) === JSON.stringify(runtimeQuery || {})) return;
+      this.activityPages[index] = { ...page, runtime_query: runtimeQuery };
+      this.scheduleDurablePersist();
     },
-    updateActiveActivityTitle(rawTitle: unknown, rawRoute?: unknown) {
-      const route = asText(rawRoute);
-      const routePage = route
-        ? [...this.activityPages]
-          .sort((left, right) => right.last_active_at - left.last_active_at)
-          .find((page) => page.route === route)
-        : null;
-      const activeKey = asText(routePage?.key || this.activeActivityPageKey);
+    updateActivityPageTitle(key: string, rawTitle: unknown) {
+      const activityKey = asText(key);
       const title = asText(rawTitle);
-      if (!activeKey || !title) return;
-      const activePage = this.activityPages.find((page) => page.key === activeKey);
+      if (!activityKey || !title) return;
+      const owner = this.activityPages.find((page) => page.key === activityKey);
+      if (!owner) return;
       if (
-        activePage?.title
-        && !isTransientLoadingActivityTitle(activePage.title)
+        owner.title
+        && !isTransientLoadingActivityTitle(owner.title)
         && isTransientLoadingActivityTitle(title)
       ) {
         return;
       }
-      const titleTargetKeys = activityPageTitleTargetKeys(this.activityPages, activeKey);
-      const titleBelongsToAnotherPage = this.activityPages.some((page) => (
-        !titleTargetKeys.has(page.key) && page.title === title
-      ));
-      if (
-        activePage?.title
-        && activePage.title !== title
-        && !isGenericActivityTitle(activePage.title)
-        && !isGenericActivityTitle(title)
-        && titleBelongsToAnotherPage
-      ) {
-        return;
-      }
+      const titleTargetKeys = activityPageTitleTargetKeys(this.activityPages, activityKey);
       let changed = false;
-      this.activityPages = this.activityPages.map((page) => {
+      const nextPages = this.activityPages.map((page) => {
         if (!titleTargetKeys.has(page.key) || page.title === title) return page;
         changed = true;
         return { ...page, title };
       });
-      if (changed) this.scheduleDurablePersist();
+      if (changed) {
+        this.activityPages = nextPages;
+        this.scheduleDurablePersist();
+      }
     },
     async applyActivityRecordContext(snapshot: ActivityRecordContextSnapshot | null | undefined) {
-      if (!snapshot || !this.recordContext) return;
+      if (!snapshot) return true;
+      if (!this.recordContext) return false;
       const nextContext = nextRouteAuthorityRecordContext(this.recordContext, snapshot);
-      if (!nextContext) return;
+      if (nextContext === null) return true;
+      if (!nextContext) return false;
       const requestEpoch = beginContextTransition();
       this.routeAuthority = null;
       this.recordContext = nextContext;
       this.persistDurableNow();
       await this.loadAppInit({ force: true, contextEpoch: requestEpoch });
+      return isCurrentContextEpoch(requestEpoch) && Boolean(
+        this.recordContext && nextRouteAuthorityRecordContext(this.recordContext, snapshot) === null,
+      );
     },
     recordIntentTrace(params: { traceId?: string; intent: string; latencyMs?: number | null; writeMode?: string }) {
       if (params.traceId) {
@@ -1619,10 +1599,19 @@ export const useSessionStore = defineStore('session', {
         if (!result.ok || result.data?.schema_version !== '1.0.0' || !pages
           || Object.keys(pages).length !== 3
           || !['login', 'account_activation', 'password_recovery'].every(key => {
-            const actions = pages[key]?.page_orchestration?.action_schema?.actions as Record<string, { target?: { kind?: string; path?: string } }> | undefined;
+            const orchestration = pages[key]?.page_orchestration;
+            const published = orchestration?.page?.global_actions;
+            const actions = orchestration?.action_schema?.actions as Record<string, { target?: { kind?: string; path?: string } }> | undefined;
             const required = key === 'login' ? ['open_account_activation', 'open_password_recovery'] : ['open_login'];
-            return required.every(name => actions?.[name]?.target?.kind === 'route.path'
-              && actions[name].target?.path?.startsWith('/') && !actions[name].target?.path?.startsWith('//'));
+            return orchestration?.contract_version === '2.0.0' && orchestration.schema_version === '2.0.0'
+              && Array.isArray(published) && published.length === required.length
+              && required.every(name => {
+                const target = actions?.[name]?.target;
+                return published.filter(action => action?.key === name).length === 1
+                  && target?.kind === 'route.path' && Object.keys(target).length === 2
+                  && typeof target.path === 'string' && target.path.startsWith('/') && !target.path.startsWith('//')
+                  && !target.path.includes('\\');
+              });
           })) {
           throw new Error('Invalid public page contract');
         }

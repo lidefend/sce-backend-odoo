@@ -114,7 +114,7 @@ const server = await createServer({
           })]),
           h(ProductListHeader, { loading: true, showSearch: true, searchValue: '', searchLabel: '搜索', searchPlaceholder: '输入关键字' }),
           h(CollectionBatchActionBar, { actions: [{ key: 'archive', label: '归档', enabled: true }], selectedCount: 1, selectedCountLabel: '已选 1 项', moreActionsLabel: '更多', clearLabel: '清除', loading: false }),
-          h(CollectionPaginationFooter, { mode: 'paged', recordCountText: '共 2 项', loading: false, canPrevious: false, canNext: true, pageText: '1 / 2', pageJumpValue: '1', pageLimitValue: '20', listLimit: 20, totalPages: 2, pageLimitOptions: [20, 50], labels: { region: '分页', previous: '上一页', next: '下一页', groupPrevious: '上一组', groupNext: '下一组', pageInput: '页码', jump: '跳转', pageSize: '每页', pageSizeInput: '每页数量', pageSizeSelect: '选择每页数量' } }),
+          h(CollectionPaginationFooter, { mode: 'paged', recordCountText: '共 2 项', loading: false, canPrevious: false, canNext: true, listLimit: 20, currentPage: 1, totalRecords: 22, pageLimitOptions: [20, 50], labels: { region: '分页' } }),
           h(CollectionKanbanRecordCard, { recordKey: 'project-2', title: '示例项目', disabled: true, disabledReason: '记录不可打开' }),
           h(CollectionMobileRecordRow, { recordKey: 'project-2', identity: '示例项目', openLabel: '打开', selectionEnabled: true, selectionDisabled: true, selectionDisabledReason: '无选择权限' }),
           h(ProductFormLoadingSkeleton, { loadingLabel: '正在载入表单' }),

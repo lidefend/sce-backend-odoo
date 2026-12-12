@@ -4,6 +4,14 @@
         <field name="model">construction.work.breakdown</field>
         <field name="arch" type="xml">
             <tree string="WBS 计划" js_class="smart_hierarchy_planner" default_order="project_id, parent_path, sequence">
+                <header>
+                    <button name="action_wbs_add_sibling" type="object" string="新增同级 WBS" context="{'selection': 'single'}"/>
+                    <button name="action_wbs_add_child" type="object" string="新增下级 WBS" context="{'selection': 'single'}"/>
+                    <button name="action_wbs_indent" type="object" string="缩进为下级" context="{'selection': 'single'}"/>
+                    <button name="action_wbs_outdent" type="object" string="提升一级" context="{'selection': 'single'}"/>
+                    <button name="action_wbs_move_up" type="object" string="上移" context="{'selection': 'single'}"/>
+                    <button name="action_wbs_move_down" type="object" string="下移" context="{'selection': 'single'}"/>
+                </header>
                 <field name="project_id" column_invisible="1"/>
                 <field name="plan_id" column_invisible="1"/>
                 <field name="code"/>

@@ -175,9 +175,9 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
-                marker = 'void context.openRelationRecordForm(name,descriptor);return;'
+                marker = 'void context.openRelationRecordForm(name, descriptor);\n      return;'
                 self.assertIn(marker, value)
-                return value.replace(marker, 'void context.openRelationRecordForm(name,descriptor);', 1)
+                return value.replace(marker, 'void context.openRelationRecordForm(name, descriptor);', 1)
             return value
         self.assertTrue(any("selection write authority" in item for item in validate(read_text)))
 
@@ -185,7 +185,7 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
-                marker = 'void context.openRelationRecordForm(name,descriptor);return;'
+                marker = 'void context.openRelationRecordForm(name, descriptor);\n      return;'
                 self.assertIn(marker, value)
                 return value.replace(marker, 'context.formData[name]=false;' + marker, 1)
             return value
@@ -195,9 +195,9 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
-                marker = 'void context.openRelationRecordForm(name,descriptor);return;}if(!isFieldWritable(name,occurrenceKey))return;'
+                marker = 'if (!isFieldWritable(name, occurrenceKey)) return;\n    if (normalized === MANY2ONE_CREATE_OPTION) {'
                 self.assertIn(marker, value)
-                return value.replace(marker, 'void context.openRelationRecordForm(name,descriptor);return;}', 1)
+                return value.replace(marker, 'if (normalized === MANY2ONE_CREATE_OPTION) {', 1)
             return value
         self.assertTrue(any("selection write authority" in item for item in validate(read_text)))
 
@@ -225,7 +225,7 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
-                return value.replace("entry?.canCreate!==true||!relation", "!relation")
+                return value.replace("!label || !key || !isFieldWritable(name, key) || !Array.isArray(context.formData[name])", "!label")
             return value
 
         self.assertTrue(any("handler does not independently" in item for item in validate(read_text)))
@@ -239,25 +239,13 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
 
         self.assertTrue(any("field/model inference" in item for item in validate(read_text)))
 
-    def test_unguarded_professional_many2many_create_fails(self):
-        def read_text(path):
-            value = (ROOT / path).read_text(encoding="utf-8")
-            if path.endswith("useRecordActionPresentation.ts"):
-                return value.replace(
-                    "entry?.canCreate !== true || !inline.enabled || !inline.createOnNoMatch || !relation",
-                    "!relation",
-                )
-            return value
-
-        self.assertTrue(any("professional many2many" in item for item in validate(read_text)))
-
     def test_unguarded_many2one_quick_create_fails(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordRelationshipNavigation.ts"):
                 return value.replace(
-                    "entry?.canCreate !== true || !inline.enabled || !inline.createOnNoMatch",
-                    "false",
+                    "if (!option || !owns()) return false;",
+                    "if (!option) return false;",
                 )
             return value
 
@@ -268,7 +256,7 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordRelationships.ts"):
                 return value.replace(
-                    "if (relationEntry(resolvedDescriptor)?.canRead !== true) return;",
+                    "if (relationEntry(descriptor)?.canRead !== true) return;",
                     "",
                 )
             return value
@@ -280,8 +268,8 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordRelationships.ts"):
                 return value.replace(
-                    "if (entry?.canRead !== true) return [];",
-                    "if (entry && entry.canRead === false) return [];",
+                    "if (!model || entry?.canRead !== true) return null;",
+                    "if (!model || (entry && entry.canRead === false)) return null;",
                 )
             return value
 
@@ -292,8 +280,9 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useRecordFormState.ts"):
                 return value.replace(
-                    "const setRelationIds=(name:string,ids:number[])=>{if(!isFieldWritable(name))return;",
-                    "const setRelationIds=(name:string,ids:number[])=>{",
+                    "function setRelationIds(name: string, ids: number[], occurrenceKey?: string) {\n"
+                    "    if (!isFieldWritable(name, occurrenceKey)) return;",
+                    "function setRelationIds(name: string, ids: number[], occurrenceKey?: string) {",
                 )
             return value
 
@@ -302,10 +291,10 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
     def test_relation_search_selection_without_canonical_write_authority_fails(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
-            if path.endswith("useRecordRelationships.ts"):
+            if path.endswith("useRecordFormState.ts"):
                 return value.replace(
-                    "canonicalWritable === false || (canonicalWritable !== true && (!layoutField || layoutField.readonly))",
-                    "false",
+                    "function setMany2oneOption(name: string, option: RelationOption, occurrenceKey?: string) {\n    if (!isFieldWritable(name, occurrenceKey)) return;",
+                    "function setMany2oneOption(name: string, option: RelationOption, occurrenceKey?: string) {",
                 )
             return value
 
@@ -314,14 +303,29 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
     def test_many2many_create_without_field_write_authority_fails(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
-            if path.endswith("useRecordActionPresentation.ts"):
-                return value.replace(
-                    "quickCreateRelationMany: async (fieldName: string) => {\n      if (!isFieldWritable(fieldName)) return;",
-                    "quickCreateRelationMany: async (fieldName: string) => {",
-                )
+            if path.endswith("useRecordFormState.ts"):
+                return value.replace("return isFieldWritable(name, key) &&", "return")
             return value
 
         self.assertTrue(any("create handler" in item for item in validate(read_text)))
+
+    def test_many2many_create_cannot_bypass_shared_handler(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useRecordActionPresentation.ts"):
+                return value.replace("dependencies.quickCreateMany2manyTag(fieldName, { keyword, occurrenceKey })", "createContractFormRecord(fieldName)")
+            return value
+
+        self.assertTrue(any("shared record form handler" in item for item in validate(read_text)))
+
+    def test_many2many_create_page_adapter_preserves_occurrence_options(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("ContractFormPage.vue"):
+                return value.replace("=> quickCreateMany2manyTag(...args)", "=> quickCreateMany2manyTag(args[0], { keyword: args[1].keyword })")
+            return value
+
+        self.assertTrue(any("shared record form handler" in item for item in validate(read_text)))
 
     def test_many2many_cannot_reintroduce_a_blur_timer(self):
         def read_text(path):
@@ -332,7 +336,7 @@ class ProfessionalRelationFieldGuardTests(unittest.TestCase):
                     '      @popup-visible-change="onPopupVisibleChange"\n      @blur="onBlur"\n',
                 ).replace(
                     "function onPopupVisibleChange(visible: boolean) {",
-                    "function onBlur() {\n  setTimeout(() => resetKeyword(), 200);\n}\n\nfunction onPopupVisibleChange(visible: boolean) {",
+                    "function onBlur() {\n  setTimeout(() => onSearch(''), 200);\n}\n\nfunction onPopupVisibleChange(visible: boolean) {",
                 )
             return value
 

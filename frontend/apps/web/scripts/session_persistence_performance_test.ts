@@ -143,9 +143,9 @@ session.registerActivityPage({
   settling: true,
 });
 session.settleActivityPage('record:project.project:2');
-session.updateActiveActivityDirty(true);
-session.updateActiveActivityTitle('Project 2 · 项目概览');
-session.updateActiveActivityRuntimeQuery({ search: 'active', group_by: ['state'] });
+session.updateActivityPageDirty(session.activeActivityPageKey, true);
+session.updateActivityPageTitle(session.activeActivityPageKey, 'Project 2 · 项目概览');
+session.updateActivityPageRuntimeQuery(session.activeActivityPageKey, { search: 'active', group_by: ['state'] });
 session.markActivityPageActive('record:project.project:2');
 session.toggleMenuExpanded('menu.projects');
 session.toggleScenarioCenter('project');

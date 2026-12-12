@@ -9,7 +9,7 @@
     :busy="introduceBusy || previewLoading"
     @close="$emit('close')"
   >
-    <div class="settle-introduce" data-settle-introduce>
+    <fieldset class="settle-introduce" data-settle-introduce :disabled="introduceBusy">
       <div class="settle-search">
         <ScInput
           class="settle-search-input"
@@ -27,6 +27,7 @@
         >{{ contract.searchActionLabel }}</ScButton>
       </div>
       <ScInlineState v-if="introduceError" class="settle-error" state="error" :label="introduceError" />
+      <ScInlineState v-else-if="introduceDisabledReason" state="info" :label="introduceDisabledReason" />
 
       <div v-if="!previewData" class="settle-results" data-settle-results>
         <ScInlineState v-if="settleSearching" class="settle-hint" state="loading" :label="contract.searchLoadingLabel" />
@@ -60,9 +61,9 @@
         </div>
         <div class="settle-preview-toolbar">
           <ScCheckbox
-            :model-value="allLinesSelected"
+            :checked="allLinesSelected"
             :disabled="!selectableLines.length"
-            @update:model-value="toggleAllLines"
+            @change="toggleAllLines"
           />
           <span class="settle-select-hint">{{ contract.selectAllLabel }}</span>
           <span class="settle-spacer" />
@@ -86,9 +87,9 @@
           >
             <span class="settle-col-check">
               <ScCheckbox
-                :model-value="selectedLineIds.has(line.id)"
+                :checked="selectedLineIds.has(line.id)"
                 :disabled="line.is_fully_applied"
-                @update:model-value="toggleLine(line.id)"
+                @change="toggleLine(line.id)"
               />
             </span>
             <span class="settle-col-name" :title="line.name">{{ line.name }}</span>
@@ -173,7 +174,7 @@
           </div>
         </div>
       </div>
-    </div>
+    </fieldset>
     <template #actions>
       <ScButton type="button" variant="ghost" :disabled="introduceBusy" @click="$emit('close')">{{ contract.cancelLabel }}</ScButton>
       <ScButton
@@ -187,7 +188,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
 import type { SettlementIntroduceContract } from './paymentSettlementIntroduceDialogModel';
 import type { RelationFieldAdapter } from '../template/relationField.types';
 import ScButton from '../design-system/ScButton.vue';
@@ -195,7 +196,8 @@ import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScInput from '../design-system/ScInput.vue';
 import ScDialog from '../design-system/ScDialog.vue';
 import ScInlineState from '../design-system/ScInlineState.vue';
-import { executeModelAction } from '../../api/executeModelAction';
+import { recordFieldActions } from '../../app/contract/recordFieldActions';
+import { createContextRequestOwner, onContextEpochChange } from '../../app/contextEpoch';
 import { formatMonetaryDisplayValue } from '../../app/presentation/businessValuePresentation';
 import { FIELD_VALUE_EMPTY_TEXT, formatTemporalFieldValue } from '../../utils/fieldSemantics';
 import { useRuntimeTimeZone } from '../../app/runtimeTimeZone';
@@ -205,9 +207,9 @@ import {
   roundSettlementCurrencyAmount,
 } from './paymentSettlementIntroduceModel';
 
-const props = defineProps<{ contract: SettlementIntroduceContract; adapter: RelationFieldAdapter; open: boolean }>();
+const props = defineProps<{ contract: SettlementIntroduceContract; fieldName: string; adapter: RelationFieldAdapter; open: boolean }>();
 const timeZone = useRuntimeTimeZone();
-const emit = defineEmits<{ close: []; introduced: []; 'busy-change': [busy: boolean] }>();
+const emit = defineEmits<{ close: []; 'busy-change': [busy: boolean] }>();
 
 // The dialog renders resolved contract semantics only: every term, action
 // identity and payload key was validated before the dialog was mounted.
@@ -270,6 +272,38 @@ const applyRatio = ref(100);
 const applyTotal = ref(0);
 const introduceBusy = ref(false);
 const introduceError = ref('');
+const introduceCompleted = ref(false);
+const actions = inject(recordFieldActions, null);
+const promptOwner = {};
+const actionReference = (method: string) => ({ model: props.contract.actionModel, field: props.fieldName, method });
+const introduceDisabledReason = computed(() => props.open && !introduceCompleted.value
+  ? actions?.disabledReason(actionReference(props.contract.actions.introduce)) || (!actions ? '当前字段缺少动作契约' : '')
+  : '');
+const owner = createContextRequestOwner(() => ({
+  open: props.open,
+  record: props.adapter.currentRecordId,
+  model: props.contract.actionModel,
+  field: props.fieldName,
+  page: actions?.identity(),
+}));
+function setIntroduceBusy(value: boolean) {
+  introduceBusy.value = value;
+  emit('busy-change', value);
+}
+const closeAfterContextChange = () => {
+  if (!props.open) return;
+  owner.invalidate();
+  actions?.cancelPrompt(promptOwner);
+  emit('close');
+};
+const stopContextListener = onContextEpochChange(closeAfterContextChange);
+watch(() => actions?.identity(), closeAfterContextChange, { flush: 'sync' });
+onBeforeUnmount(() => {
+  owner.dispose();
+  stopContextListener();
+  if (props.open) actions?.cancelPrompt(promptOwner);
+  if (introduceBusy.value) setIntroduceBusy(false);
+});
 
 function fmtMoney(
   value: unknown,
@@ -291,8 +325,17 @@ function fmtMoney(
   );
 }
 
-watch(() => props.open, (opened) => {
-  if (!opened) return;
+watch([() => props.open, () => props.adapter.currentRecordId], ([opened]) => {
+  owner.invalidate();
+  if (introduceBusy.value) setIntroduceBusy(false);
+  settleSearching.value = false;
+  previewLoading.value = false;
+  if (!opened) {
+    actions?.cancelPrompt(promptOwner);
+    return;
+  }
+  introduceCompleted.value = false;
+  historyExpanded.value = false;
   introduceError.value = '';
   settleKeyword.value = '';
   settleResults.value = [];
@@ -303,46 +346,53 @@ watch(() => props.open, (opened) => {
   applyRatio.value = 100;
   applyTotal.value = 0;
   void searchSettlements();
-});
+}, { immediate: true });
 
 async function searchSettlements() {
+  if (!props.open || introduceBusy.value) return;
+  const ticket = owner.begin('read');
+  const owns = () => owner.isCurrent(ticket);
   introduceError.value = '';
   settleSearching.value = true;
+  previewLoading.value = false;
   try {
-    const res = await executeModelAction<{ settlements: Array<{ id: number; name: string; display_name: string; amount_total: number; currency: SettleCurrencyIdentity; contract_name: string; partner_name: string; line_count: number }> }>({
-      model: props.contract.actionModel, recordId: props.adapter.currentRecordId || 0,
-      method: props.contract.actions.search, context: props.adapter.readContext, meta: props.adapter.actionMeta,
-      params: { query: { [props.contract.payloadFields.searchKeyword]: settleKeyword.value || '' } },
-    });
-    settleResults.value = res?.settlements || [];
+    if (!props.adapter.currentRecordId) throw new Error(props.contract.recordRequiredMessage);
+    if (!actions) throw new Error('当前字段缺少动作契约');
+    const res = await actions.run<{ settlements: typeof settleResults.value }>(
+      actionReference(props.contract.actions.search),
+      { query: { [props.contract.payloadFields.searchKeyword]: settleKeyword.value } }, { owns, promptOwner },
+    );
+    if (res && owns()) settleResults.value = res.value?.settlements || [];
   } catch (error) {
-    introduceError.value = String(error instanceof Error ? error.message : error);
+    if (owns()) introduceError.value = String(error instanceof Error ? error.message : error);
   } finally {
-    settleSearching.value = false;
+    if (owns()) settleSearching.value = false;
   }
 }
 
 async function loadSettlementPreview(id: number) {
+  if (!props.open || introduceBusy.value || !actions) return;
+  const ticket = owner.begin('read');
+  const owns = () => owner.isCurrent(ticket);
   introduceError.value = '';
   selectedSettlementId.value = id;
   previewData.value = null;
   selectedLineIds.value = new Set();
   previewLoading.value = true;
+  settleSearching.value = false;
   try {
-    const res = await executeModelAction<SettlePreviewData>({
-      model: props.contract.actionModel, recordId: props.adapter.currentRecordId || 0,
-      method: props.contract.actions.preview, context: props.adapter.readContext, meta: props.adapter.actionMeta,
-      params: { [props.contract.payloadFields.source]: id },
-    });
-    previewData.value = res;
-    // 默认全选未完全申请的行
+    const res = await actions.run<SettlePreviewData>(
+      actionReference(props.contract.actions.preview), { [props.contract.payloadFields.source]: id }, { owns, promptOwner },
+    );
+    if (!res || !owns()) return;
+    previewData.value = res.value;
     selectedLineIds.value = new Set(
-      (res?.lines || []).filter((line) => !line.is_fully_applied).map((line) => line.id),
+      (res.value?.lines || []).filter((line) => !line.is_fully_applied).map((line) => line.id),
     );
   } catch (error) {
-    introduceError.value = String(error instanceof Error ? error.message : error);
+    if (owns()) introduceError.value = String(error instanceof Error ? error.message : error);
   } finally {
-    previewLoading.value = false;
+    if (owns()) previewLoading.value = false;
   }
 }
 
@@ -407,7 +457,8 @@ const selectedLinesApply = computed(() => {
 });
 
 const canConfirmIntroduce = computed(() => {
-  if (!selectedSettlementId.value || selectedLineIds.value.size === 0) return false;
+  if (!previewData.value || !selectedSettlementId.value || selectedLineIds.value.size === 0
+    || introduceDisabledReason.value || introduceCompleted.value) return false;
   if (applyMode.value === 'amount' && (!(Number(applyTotal.value) > 0))) return false;
   if (applyMode.value === 'ratio' && (!(Number(applyRatio.value) > 0))) return false;
   if (applyMode.value === 'ratio' && ratioSettlementApplyAmounts(
@@ -419,35 +470,39 @@ const canConfirmIntroduce = computed(() => {
 });
 
 async function confirmIntroduce() {
-  if (!canConfirmIntroduce.value) return;
+  if (!props.open || !canConfirmIntroduce.value || introduceBusy.value || !actions) return;
   const recordId = props.adapter.currentRecordId;
   if (!recordId) {
     introduceError.value = props.contract.recordRequiredMessage;
     return;
   }
-  introduceBusy.value = true;
-  emit('busy-change', true);
+  const ticket = owner.begin('introduce');
+  const owns = () => owner.isCurrent(ticket);
+  setIntroduceBusy(true);
   introduceError.value = '';
   try {
-    await executeModelAction({
-      model: props.contract.actionModel, recordId,
-      method: props.contract.actions.introduce, context: props.adapter.readContext, meta: props.adapter.actionMeta,
-      params: { selection: {
+    const result = await actions.run(
+      actionReference(props.contract.actions.introduce),
+      { selection: {
         [props.contract.payloadFields.record]: recordId,
         [props.contract.payloadFields.source]: selectedSettlementId.value,
         [props.contract.payloadFields.sourceLines]: Array.from(selectedLineIds.value),
         [props.contract.payloadFields.applyMode]: applyMode.value,
         [props.contract.payloadFields.ratio]: applyRatio.value,
         [props.contract.payloadFields.totalAmount]: applyTotal.value,
-      } },
-    });
-    emit('introduced');
-    emit('close');
+      } }, { owns, promptOwner, refreshAfterSuccess: true },
+    );
+    if (!result || !owns()) return;
+    introduceCompleted.value = true;
+    if (result.refreshFailed) {
+      introduceError.value = '操作已完成，页面刷新失败。请关闭弹窗后刷新当前记录。';
+    } else {
+      emit('close');
+    }
   } catch (error) {
-    introduceError.value = String(error instanceof Error ? error.message : error);
+    if (owns()) introduceError.value = String(error instanceof Error ? error.message : error);
   } finally {
-    introduceBusy.value = false;
-    emit('busy-change', false);
+    if (owner.isLatest(ticket)) setIntroduceBusy(false);
   }
 }
 </script>
@@ -459,6 +514,10 @@ async function confirmIntroduce() {
 }
 
 .settle-introduce {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;

@@ -224,7 +224,7 @@ def _normalize_page_type(page_key: str) -> str:
         return "approval"
     if key in {"scene_health", "usage_analytics"}:
         return "monitor"
-    if key in {"action", "record", "scene"}:
+    if key in {"action", "record"}:
         return "detail"
     return "list"
 
@@ -605,7 +605,7 @@ def _default_page_actions(page_key: str, profile_overrides: Dict[str, Any] | Non
             {"key": "open_workbench", "label": "返回角色首页", "intent": "ui.contract"},
             {"key": "refresh_page", "label": "刷新", "intent": "api.data"},
         ]
-    if key in {"action", "record", "scene"}:
+    if key in {"action", "record"}:
         return [
             {"key": "open_my_work", "label": "进入工作区", "intent": "ui.contract"},
             {"key": "open_workspace_overview", "label": "查看我的工作概览", "intent": "ui.contract"},
@@ -1076,17 +1076,6 @@ def build_page_contracts(_data: Dict[str, Any]) -> Dict[str, Any]:
                     "detail_description": "只读展示 Odoo 原生事实、场景引用和诊断结果。",
                 },
             },
-            "scene_contract_block_grid": {
-                "schema_version": "2.0.0",
-                "sections": [
-                    {"key": "root", "enabled": True, "order": 1, "tag": "section"},
-                    {"key": "main", "enabled": True, "order": 2, "tag": "section"},
-                ],
-                "texts": {
-                    "title": "场景契约块网格",
-                    "description": "按场景契约渲染正式页面块和动作。",
-                },
-            },
             "release_operator": {
                 "schema_version": "2.0.0",
                 "sections": [
@@ -1366,46 +1355,6 @@ def build_page_contracts(_data: Dict[str, Any]) -> Dict[str, Any]:
                     "batch_feedback_replay_prefix": "，命中重放#",
                     "batch_feedback_success_suffix": "成功：",
                     "batch_feedback_done_suffix": " 条",
-                },
-            },
-            "scene": {
-                "schema_version": "2.0.0",
-                "sections": [
-                    {"key": "status_loading", "enabled": True, "order": 1, "tag": "section"},
-                    {"key": "status_error", "enabled": True, "order": 2, "tag": "section"},
-                    {"key": "status_forbidden", "enabled": True, "order": 3, "tag": "section"},
-                ],
-                "texts": {
-                    "scene_view_switch_label": "视图切换",
-                    "loading_title": "正在加载场景...",
-                    "status_idle_diag_title": "场景已加载，但没有可渲染目标",
-                    "status_idle_diag_scene_prefix": "场景",
-                    "status_idle_diag_hint": "当前场景尚未解析出可渲染目标，请检查 scene target、action/menu 映射以及 scene-ready 渲染供给。",
-                    "validation_surface_title": "场景校验",
-                    "error_fallback": "场景加载失败",
-                    "forbidden_title": "能力未开通",
-                    "forbidden_message": "当前角色无法进入该场景。",
-                    "forbidden_title_permission": "权限不足",
-                    "forbidden_message_scope_missing": "当前角色能力范围不包含该场景所需能力。",
-                    "forbidden_message_missing_prefix": "缺少能力：",
-                    "forbidden_message_missing_sep": "、",
-                    "forbidden_detail_reason_left": "（",
-                    "forbidden_detail_reason_right": "）",
-                    "forbidden_hint_license_prefix": "当前 License：",
-                    "forbidden_hint_license_suffix": "，可联系管理员评估升级或开通。",
-                    "forbidden_hint_default": "可联系管理员开通对应能力。",
-                    "error_scene_render_target_missing": "场景缺少可渲染目标，请检查 scene target 与页面承接关系。",
-                    "error_scene_target_unsupported": "当前场景目标暂不支持前端承接，请改走已注册页面或原生入口。",
-                    "error_scene_resolve_failed": "场景解析失败，请稍后重试。",
-                    "runtime_diag_title_readonly": "当前场景处于只读运行态",
-                    "runtime_diag_title_empty": "当前场景处于空态",
-                    "runtime_diag_title_restricted": "当前场景访问受限",
-                    "runtime_diag_title_default": "场景运行态提示",
-                    "runtime_diag_status_prefix": "运行态状态",
-                    "runtime_diag_state_prefix": "当前记录状态",
-                    "runtime_diag_missing_required_prefix": "缺失必填项数量",
-                    "runtime_diag_transition_prefix": "可用流转数量",
-                    "runtime_diag_alignment_mismatch": "场景 contract diagnostics 与前端消费状态未完全对齐，请优先检查后端 diagnostics 供给。",
                 },
             },
             "action": {

@@ -16,12 +16,10 @@
  */
 import { intentRequest } from './intents';
 
-export const OVERVIEW_RICH_TEXT_PATCH_INTENT = 'project.overview.rich_text.patch';
-export const OVERVIEW_RICH_TEXT_PATCH_SCHEMA = 'project.overview.rich_text.patch/v1';
+import { OVERVIEW_RICH_TEXT_BLOCK_KEY, OVERVIEW_RICH_TEXT_PATCH_INTENT } from '../app/presentation/overviewRichTextPatch';
 
 /** 块刷新 intent（短名 block_key，运行时块读投影权威） */
 export const DASHBOARD_BLOCK_FETCH_INTENT = 'project.dashboard.block.fetch';
-export const OVERVIEW_RICH_TEXT_BLOCK_KEY = 'block.project.overview';
 
 /** project.overview.rich_text.patch/v1 执行成功/重放投影（后端 handler 权威重读） */
 export type OverviewRichTextPatchResult = {
@@ -62,12 +60,13 @@ export function buildOverviewRichTextPatchIdempotencyKey(projectId: number): str
  */
 export async function patchOverviewRichText(params: {
   projectId: number;
+  patchIntent: typeof OVERVIEW_RICH_TEXT_PATCH_INTENT;
   expectedOverviewDigest: string;
   newOverviewHtml: string;
   idempotencyKey: string;
 }): Promise<OverviewRichTextPatchResult> {
   return intentRequest<OverviewRichTextPatchResult>({
-    intent: OVERVIEW_RICH_TEXT_PATCH_INTENT,
+    intent: params.patchIntent,
     params: {
       project_id: params.projectId,
       expected_overview_digest: params.expectedOverviewDigest,

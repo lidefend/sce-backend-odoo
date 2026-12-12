@@ -199,26 +199,26 @@ function cacheCreateContractResult(
   contractCache.delete(key);
 }
 
-export function loadActionContractV2(actionId: number, options: ContractV2LoadOptions = {}): Promise<ContractV2LoadResult> {
-  const normalizedActionId = normalizedRecordId(actionId);
-  const params = applyCommonOptions({
-    op: 'action_open',
-    action_id: normalizedActionId,
-  }, options);
-  const requestEpoch = currentContextEpoch();
-  const key = createContractCacheKey(params);
-  const admission = {
-    actionId: normalizedActionId,
+function collectionAdmission(options: ContractV2LoadOptions) {
+  return {
     viewId: normalizedRecordId(options.viewId),
     viewType: options.viewType,
     recordId: normalizedRecordId(options.recordId),
     renderProfile: options.renderProfile,
     hasConfigurationPreview: hasConfigurationPreviewContext(options.previewToken),
   };
+}
+
+function loadCollectionContractV2(
+  params: ContractV2Dictionary,
+  admits: (snapshot: ContractV2Snapshot) => boolean,
+): Promise<ContractV2LoadResult> {
+  const requestEpoch = currentContextEpoch();
+  const key = createContractCacheKey(params);
   let candidate = contractCache.get(key);
   if (
     candidate?.policy === 'etag'
-    && !supportsContractV2CollectionEtagRevalidation(candidate.result.snapshot, admission)
+    && !admits(candidate.result.snapshot)
   ) {
     contractCache.delete(key);
     candidate = undefined;
@@ -239,7 +239,7 @@ export function loadActionContractV2(actionId: number, options: ContractV2LoadOp
       throw new Error('ui.contract.v2 load completed outside its context');
     }
     const result = response.result;
-    if (supportsContractV2CollectionEtagRevalidation(result.snapshot, admission)) {
+    if (admits(result.snapshot)) {
       pruneContractCache(Date.now());
       contractCache.set(key, {
         policy: 'etag',
@@ -256,6 +256,17 @@ export function loadActionContractV2(actionId: number, options: ContractV2LoadOp
   });
 }
 
+export function loadActionContractV2(actionId: number, options: ContractV2LoadOptions = {}): Promise<ContractV2LoadResult> {
+  const normalizedActionId = normalizedRecordId(actionId);
+  const params = applyCommonOptions({
+    op: 'action_open',
+    action_id: normalizedActionId,
+  }, options);
+  const admission = { ...collectionAdmission(options), actionId: normalizedActionId };
+  return loadCollectionContractV2(params, (snapshot) =>
+    supportsContractV2CollectionEtagRevalidation(snapshot, admission));
+}
+
 export function loadSceneContractV2(
   sceneKey: string,
   options: ContractV2LoadOptions = {},
@@ -264,11 +275,18 @@ export function loadSceneContractV2(
   if (!key) {
     return Promise.reject(new Error('loadSceneContractV2 requires sceneKey'));
   }
-  const params = applyCommonOptions({
-    source_type: 'scene_contract',
-    scene_key: key,
-  }, options);
-  return requireContractV2Load(params);
+  const params = applyCommonOptions({ source_type: 'scene_contract' }, { ...options, sceneKey: key });
+  const admission = collectionAdmission(options);
+  return loadCollectionContractV2(params, (snapshot) => {
+    const envelope = snapshot.sceneEnvelope;
+    if (envelope?.admission.mode !== 'scene' || envelope.identity.key !== key) {
+      throw new Error('ui.contract.v2 returned a different Scene identity');
+    }
+    return supportsContractV2CollectionEtagRevalidation(snapshot, {
+      ...admission,
+      actionId: envelope.nativeTarget.actionId,
+    });
+  });
 }
 
 export function loadModelContractV2(model: string, options: ContractV2LoadOptions = {}): Promise<ContractV2LoadResult> {

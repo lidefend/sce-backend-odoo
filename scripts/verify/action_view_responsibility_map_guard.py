@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT / "docs/engineering_convergence/action_view_responsibility_map.md"
 VIEW = ROOT / "frontend/apps/web/src/views/ActionView.vue"
 ROUTE_RUNTIME = ROOT / "frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts"
+ACTIVITY_QUERY_RUNTIME = ROOT / "frontend/apps/web/src/app/activityRuntimeQuery.ts"
 CONTRACT_ACTION_RUNTIME = ROOT / "frontend/apps/web/src/app/runtime/actionViewContractActionRuntime.ts"
 NAVIGATION_CONTEXT = ROOT / "frontend/apps/web/src/app/navigationContext.ts"
 SELECTION_ACTION_RUNTIME = (
@@ -36,6 +37,7 @@ def main() -> int:
     doc = _read(DOC)
     view = _read(VIEW)
     route_runtime = _read(ROUTE_RUNTIME)
+    activity_query_runtime = _read(ACTIVITY_QUERY_RUNTIME)
     contract_action_runtime = _read(CONTRACT_ACTION_RUNTIME)
     navigation_context = _read(NAVIGATION_CONTEXT)
     selection_action_runtime = _read(SELECTION_ACTION_RUNTIME)
@@ -80,15 +82,14 @@ def main() -> int:
         "`usePageContract('action')`",
         "`useActionPageModel`",
         "`useActionViewActionRuntime`",
-        "`actionViewRouteRuntime.ts` owns the pure",
+        "`activityRuntimeQuery.ts` owns the pure",
         "`normalizeActivityRuntimeRouteQuery` helper",
-        "`buildActivityRuntimeRouteState` helper",
+        "`mergeActivityRuntimeRouteQuery` helper",
         "`buildActionActivityRouteKey` helper",
         "`applyActionViewV2ButtonStatus` helpers",
         "`buildBusinessCategoryCreateNavQuery` helper",
         "runBatchPolicyAction",
         "loadListColumnPreference",
-        "handleToggleRecordFavorite",
         "redirectMenuOnlyRouteIfNeeded",
         "RECORD_CONTEXT_CHANGED_EVENT",
         "router.push",
@@ -101,6 +102,8 @@ def main() -> int:
             errors.append(f"responsibility map missing token: {token}")
 
     if view:
+        if "writeActionViewRecord" in view or "on-toggle-record-favorite" in view:
+            errors.append("ActionView.vue must not dispatch a favorite write without list version authority")
         line_budgets.advise_size(
             "frontend/apps/web/src/views/ActionView.vue",
             _line_count(view),
@@ -111,8 +114,7 @@ def main() -> int:
             "const route = useRoute();",
             "const router = useRouter();",
             "const pageContract = usePageContract('action');",
-            "normalizeActivityRuntimeRouteQuery,",
-            "buildActivityRuntimeRouteState,",
+            "session.updateActivityPageRuntimeQuery(activityKey, route.query)",
             "buildActionActivityRouteKey,",
             "applyActionViewV2ButtonStatus,",
             "useActionPageModel({",
@@ -122,7 +124,6 @@ def main() -> int:
             "const listColumnPreferenceRuntime = createScopedPreferenceRuntime({",
             "readStoredListPreference(",
             "enqueuePreferenceWrite(",
-            "async function handleToggleRecordFavorite",
             "const { redirectMenuOnlyRouteIfNeeded } = useActionViewMenuRedirectRuntime({",
             "window.addEventListener(RECORD_CONTEXT_CHANGED_EVENT",
             "window.removeEventListener(RECORD_CONTEXT_CHANGED_EVENT",
@@ -157,36 +158,30 @@ def main() -> int:
             if token in view:
                 errors.append(f"ActionView.vue must not locally implement {token}")
 
-    if route_runtime:
-        for token in [
-            "export function normalizeActivityRuntimeRouteQuery(source: Dict): Dict",
-            "export function buildActivityRuntimeRouteState(",
-            "export function buildActionActivityRouteKey(",
-            "'active_filter'",
-            "'group_sort'",
-            "delete next.active_filter",
-            "delete next.group_sort",
-        ]:
-            if token not in route_runtime:
-                errors.append(f"actionViewRouteRuntime.ts missing token: {token}")
-        for token in [
-            "router.push",
-            "router.replace",
-            "window.open",
-            "window.location.assign",
-            "updateActiveActivityRuntimeQuery",
-            "intentRequest",
-        ]:
-            if token in route_runtime:
-                errors.append(f"actionViewRouteRuntime.ts must remain pure; found: {token}")
+    if "export function buildActionActivityRouteKey(" not in route_runtime:
+        errors.append("actionViewRouteRuntime.ts must expose the action activity route key")
+    for token in [
+        "export function normalizeActivityRuntimeRouteQuery(",
+        "export function mergeActivityRuntimeRouteQuery(",
+        "'active_filter'",
+        "'group_sort'",
+        "delete next.active_filter",
+        "delete next.group_sort",
+    ]:
+        if token not in activity_query_runtime:
+            errors.append(f"activityRuntimeQuery.ts missing token: {token}")
+    for token in ["router.push", "router.replace", "window.open", "window.location.assign", "updateActivityPageRuntimeQuery", "intentRequest"]:
+        if token in route_runtime or token in activity_query_runtime:
+            errors.append(f"route query helpers must remain pure; found: {token}")
 
     if contract_action_runtime:
         for token in [
             "export function stableActionContractId(",
             "export function resolveActionViewV2ButtonStatus(",
             "export function applyActionViewV2ButtonStatus",
-            "UnifiedPageContractV2ButtonStatus",
-            "disabled_by_status_contract",
+            "ContractV2ButtonStatus",
+            "resolveNativeButtonStatus",
+            "matches.length === 1",
         ]:
             if token not in contract_action_runtime:
                 errors.append(f"actionViewContractActionRuntime.ts missing token: {token}")

@@ -10,7 +10,7 @@ import { resolveNativeOperand } from '../src/app/nativeModifierContext';
 import { nativeModifierRelationValue } from '../src/app/nativeModifierRelationValue';
 import { isContractGapError } from '../src/app/contract/contractGap';
 
-const cases = JSON.parse(execFileSync('python3', ['addons/smart_core/tests/test_native_modifier.py', '--emit-differential'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }));
+const cases = JSON.parse(execFileSync('python3', ['addons/smart_core/tests/test_native_modifier.py', '--emit-differential'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] }));
 for (const row of cases) {
   if (row.contract) assert.deepEqual(bindNativeFieldTypes(bindNativeContext(row.contract.dataContract.mainData,
     row.contract.dataContract.dataMeta.sourceContext), row.contract.dataContract.dataMeta.nativeModifierFieldTypes, row.contract.dataContract.dataMeta.nativeModifierRelationSnapshots), row.record);

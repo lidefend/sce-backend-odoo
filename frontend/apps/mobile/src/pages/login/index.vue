@@ -16,22 +16,12 @@
 
       <view class="form">
         <label class="field">
-          <text class="field__label">服务地址</text>
+          <text class="field__label">服务入口</text>
           <input
             v-model="baseUrl"
             class="field__input"
             :disabled="loading"
-            placeholder="http://服务器地址:8071"
-          />
-        </label>
-
-        <label class="field">
-          <text class="field__label">数据库</text>
-          <input
-            v-model="dbName"
-            class="field__input"
-            :disabled="loading"
-            placeholder="sc_prod_sim"
+            placeholder="https://服务域名/t/租户别名"
           />
         </label>
 
@@ -68,12 +58,15 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
+import {
+  MOBILE_CLIENT_TYPE, mobileIntentEndpoint, mobileServiceUrlFromLocation, normalizeMobileServiceUrl, readMobileIntentSession, rememberMobileSessionTimeZone,
+} from '../../runtime/intentSession';
+import { mobileIntentTransportFailure, normalizeMobileIntentError, readMobileIntentResponse } from '../contract/intentFailure';
+import { asDict } from '../contract/primaryRecordSource';
+import { readUserTimeZone } from '../contract/temporalField';
 
-const DEFAULT_BACKEND_PROXY_PORT = '8071';
-const DEFAULT_DB = 'sc_prod_sim';
-
-const baseUrl = ref(readStorage('sc_mobile_base_url') || defaultBaseUrl());
-const dbName = ref(readStorage('sc_mobile_db') || DEFAULT_DB);
+const locationLike = (globalThis as typeof globalThis & { location?: { origin?: string; pathname?: string } }).location;
+const baseUrl = ref(mobileServiceUrlFromLocation(locationLike) || readStorage('sc_mobile_base_url'));
 const login = ref('');
 const password = ref('');
 const loading = ref(false);
@@ -87,33 +80,6 @@ function readStorage(key: string): string {
   }
 }
 
-function defaultBaseUrl(): string {
-  const locationLike = (globalThis as typeof globalThis & { location?: { protocol?: string; hostname?: string } }).location;
-  const protocol = String(locationLike?.protocol || 'http:').replace(/:$/, '') || 'http';
-  const hostname = String(locationLike?.hostname || '').trim();
-  if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1') {
-    return `${protocol}://${hostname}:${DEFAULT_BACKEND_PROXY_PORT}`;
-  }
-  return `http://127.0.0.1:${DEFAULT_BACKEND_PROXY_PORT}`;
-}
-
-function normalizeBaseUrl(value: string): string {
-  return value.trim().replace(/\/+$/, '');
-}
-
-function normalizeError(err: unknown): string {
-  if (err instanceof Error && err.message) {
-    const lower = err.message.toLowerCase();
-    if (lower.includes('401') || lower.includes('password') || lower.includes('wrong') || lower.includes('invalid')) {
-      return '账号或密码错误，请重新输入';
-    }
-    if (lower.includes('timeout') || lower.includes('request') || lower.includes('network')) {
-      return '网络异常，请检查服务地址';
-    }
-  }
-  return '登录失败，请稍后重试';
-}
-
 function requestLogin(endpoint: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     uni.request({
@@ -124,60 +90,62 @@ function requestLogin(endpoint: string, payload: Record<string, unknown>): Promi
       header: {
         'Content-Type': 'application/json',
         'X-Anonymous-Intent': '1',
+        'X-SC-Client-Type': MOBILE_CLIENT_TYPE,
       },
       success: (response) => {
-        const statusCode = Number(response.statusCode || 0);
-        const body = response.data as Record<string, unknown>;
-        if (statusCode < 200 || statusCode >= 300) {
-          reject(new Error(`request failed: ${statusCode}`));
-          return;
+        try {
+          resolve(readMobileIntentResponse(Number(response.statusCode || 0), response.data, response.header));
+        } catch (err) {
+          reject(err);
         }
-        if (!body || body.ok === false) {
-          const message = typeof body?.error === 'string' ? body.error : 'login failed';
-          reject(new Error(message));
-          return;
-        }
-        resolve(body);
       },
-      fail: (requestError) => reject(new Error(requestError.errMsg || 'request failed')),
+      fail: () => reject(mobileIntentTransportFailure()),
     });
   });
 }
 
 async function submitLogin() {
   error.value = '';
-  const normalizedBaseUrl = normalizeBaseUrl(baseUrl.value);
-  const normalizedDb = dbName.value.trim();
+  if (loading.value) return;
+  const normalizedBaseUrl = normalizeMobileServiceUrl(baseUrl.value);
   const normalizedLogin = login.value.trim();
-  if (!normalizedBaseUrl || !normalizedDb || !normalizedLogin || !password.value) {
-    error.value = '请填写服务地址、数据库、账号和密码';
+  if (!normalizedBaseUrl || !normalizedLogin || !password.value) {
+    error.value = '请填写有效的服务入口、账号和密码';
     return;
   }
 
   loading.value = true;
   try {
-    const endpoint = `${normalizedBaseUrl}/api/v1/intent?db=${encodeURIComponent(normalizedDb)}`;
+    const endpoint = mobileIntentEndpoint(normalizedBaseUrl);
     const response = await requestLogin(endpoint, {
       intent: 'login',
       params: {
-        db: normalizedDb,
         login: normalizedLogin,
         password: password.value,
       },
     });
-    const data = (response.data || {}) as Record<string, unknown>;
-    const session = (data.session || {}) as Record<string, unknown>;
-    const user = (data.user || {}) as Record<string, unknown>;
-    const token = String(data.token || session.token || '').trim();
+    const data = asDict(response.data);
+    const session = asDict(data.session);
+    const user = asDict(data.user);
+    const token = typeof session.token === 'string' ? session.token.trim() : '';
+    const dbName = typeof session.db === 'string' ? session.db.trim() : '';
+    if (!token || !dbName) {
+      error.value = '登录回执缺少会话凭证或数据库身份，请联系管理员。';
+      return;
+    }
     uni.setStorageSync('sc_mobile_base_url', normalizedBaseUrl);
-    uni.setStorageSync('sc_mobile_db', normalizedDb);
+    uni.setStorageSync('sc_mobile_db', dbName);
     uni.setStorageSync('sc_mobile_token', token);
+    uni.removeStorageSync('sc_mobile_user_timezone');
+    rememberMobileSessionTimeZone(readMobileIntentSession(readStorage), readUserTimeZone(user.tz));
     uni.setStorageSync('sc_mobile_login', normalizedLogin);
     uni.setStorageSync('sc_mobile_user_name', String(user.name || normalizedLogin));
     uni.setStorageSync('sc_mobile_company_name', String(user.company_name || ''));
     uni.reLaunch({ url: '/pages/home/index' });
   } catch (err) {
-    error.value = normalizeError(err);
+    error.value = asDict(err).status === 401
+      ? '账号或密码错误，请重新输入。'
+      : normalizeMobileIntentError(err, '登录失败，请稍后重试');
   } finally {
     loading.value = false;
   }

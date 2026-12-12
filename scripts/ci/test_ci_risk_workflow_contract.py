@@ -143,12 +143,19 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         package = json.loads((ROOT / "frontend/apps/web/package.json").read_text(encoding="utf-8"))
         self.assertIn("verify.frontend.pr.unit", package["scripts"]["test"])
         self.assertIn("verify.frontend.release.audit", package["scripts"]["test:release"])
-        makefile = (ROOT / "make/frontend.mk").read_text(encoding="utf-8")
-        merge_units = makefile.split("verify.frontend.pr.unit:", 1)[1].split("\n", 1)[0]
+        target = "verify.frontend.pr.unit:"
+        merge_units = {
+            prerequisite
+            for line in frontend_make.splitlines()
+            if line.startswith(target)
+            for prerequisite in line.removeprefix(target).split()
+        }
         self.assertIn("verify.frontend.component_driver_takeover.unit", merge_units)
         self.assertIn("verify.frontend.primitive_adapter.unit", merge_units)
         self.assertIn("verify.frontend.navigation_shell.unit", merge_units)
         self.assertIn("verify.frontend.state_dashboard.unit", merge_units)
+        self.assertIn("verify.frontend.collection_field_action.unit", merge_units)
+        self.assertIn("verify.frontend.action_view_batch_result.unit", merge_units)
         self.assertNotIn("verify.frontend.professional_audit.unit", merge_units)
 
     def test_frontend_lane_keeps_sync_standard_and_candidate_full(self) -> None:

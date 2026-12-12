@@ -189,7 +189,14 @@ async function runPageRendererScope() {
         if (id !== entryId) return undefined;
         return `
           import { createApp, h, reactive, nextTick } from 'vue';
+          import { createPinia } from 'pinia';
+          import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
           import PageRenderer from '/src/components/page/PageRenderer.vue';
+          import WorkbenchView from '/src/views/WorkbenchView.vue';
+          import LoginView from '/src/views/LoginView.vue';
+          import AccountActivationView from '/src/views/AccountActivationView.vue';
+          import PasswordRecoveryView from '/src/views/PasswordRecoveryView.vue';
+          import { useSessionStore } from '/src/stores/session';
           import '/src/styles/design-system.css';
           const types = ['metric_row','todo_list','alert_panel','entry_grid','record_summary','record_table','progress_summary','activity_feed','accordion_group','boq_import_preview','chart_dataset','rich_text_overview'];
           const blocks = types.map((type, index) => ({key:type, block_type:type, title:'Title '+type, data_source:type, priority:12-index,
@@ -216,7 +223,58 @@ async function runPageRendererScope() {
           });
           window.sceneProbe=probe;
           window.updateSceneProbe=async () => {probe.datasets.record_table={columns:['name'],column_labels:{name:'Updated column'},rows:[],empty_message:'Declared empty table'};probe.datasets.metric_row=[];probe.contract.page.title='Updated renderer';await nextTick();};
-          createApp({render:()=>h(PageRenderer,{contract:probe.contract,datasets:probe.datasets,primaryHeading:true,onAction:event=>probe.events.push(event)})}).mount('#app');
+          const pinia = createPinia();
+          const router = createRouter({history:createMemoryHistory(),routes:[
+            {path:'/workbench',name:'workbench',component:WorkbenchView},
+            {path:'/p/:sceneKey',name:'page',component:{render:()=>null}},
+            {path:'/my-work',component:{render:()=>null}},
+            {path:'/published-login',component:LoginView},
+            {path:'/published-activation',component:AccountActivationView},
+            {path:'/published-recovery',component:PasswordRecoveryView},
+          ]});
+          const session = useSessionStore(pinia);
+          window.showWorkbench = async (unified) => {
+            session.scenes = [{
+              key:'diagnostic.fixture',tiles:[
+                {key:'allowed',title:'Published tile',payload:{scene_key:'projects.workspace'},allowed:true},
+                {key:'denied',title:'Denied tile',payload:{scene_key:'projects.edit'},allowed:false,reason:'入口权限未开放'},
+              ],
+            }];
+            session.pageContracts = unified ? {workbench:{page_orchestration:{
+              contract_version:'2.0.0',schema_version:'2.0.0',
+              page:{title:'Workbench fixture',global_actions:[{key:'open_list',label:'Published header',target:{path:'/ignored'}}]},
+              zones:[{key:'navigation',blocks:[
+                {key:'workbench.tiles',block_type:'entry_grid',data_source:'ds_section_tiles'},
+              ]}],
+              action_schema:{actions:{open_list:{intent:'ui.contract',target:{kind:'route.path',path:'/my-work'}}}},
+            }}} : {};
+            await router.push({name:'workbench',query:{reason:'CAPABILITY_MISSING',scene:'diagnostic.fixture',preset:'fixture'}});
+            probe.workbench = true;
+            await nextTick();
+          };
+          window.showAuth = async (path, recoveryTarget = {kind:'route.path',path:'/published-login'}) => {
+            const authContract = (entries) => ({page_orchestration:{
+              contract_version:'2.0.0',schema_version:'2.0.0',
+              page:{global_actions:entries.map(([key,label]) => ({key,label,intent:'ui.contract'}))},
+              action_schema:{actions:Object.fromEntries(entries.map(([key,,target]) => [key,{target}]))},
+            }});
+            session.pageContracts = {
+              login: authContract([
+                ['open_account_activation','Published activation',{kind:'route.path',path:'/published-activation'}],
+                ['open_password_recovery','Published recovery',{kind:'route.path',path:'/published-recovery'}],
+              ]),
+              account_activation: authContract([['open_login','Published sign in',{kind:'route.path',path:'/published-login'}]]),
+              password_recovery: authContract([['open_login','Published sign in',recoveryTarget]]),
+            };
+            probe.auth = true;
+            await router.push(path);
+            await nextTick();
+          };
+          window.workbenchDestination = () => router.currentRoute.value.fullPath;
+          createApp({render:()=>probe.auth ? h(RouterView) : probe.workbench
+            ? h(WorkbenchView)
+            : h(PageRenderer,{contract:probe.contract,datasets:probe.datasets,primaryHeading:true,onAction:event=>probe.events.push(event)})
+          }).use(pinia).use(router).mount('#app');
         `;
       },
     }],
@@ -236,6 +294,9 @@ async function runPageRendererScope() {
     page.on('pageerror', error => errors.push(`page:${error.message}`));
     await page.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url());
+      if (request.method() === 'GET' && url.pathname === '/api/v1/auth/password-recovery/status') {
+        return route.fulfill({ json: { ok: true, self_service_enabled: false, message: 'Published recovery status' } });
+      }
       if (url.origin !== origin || request.method() !== 'GET' || url.pathname.startsWith('/api/')) {
         forbiddenRequests.push(`${request.method()} ${url.origin}${url.pathname}`); await route.abort();
       } else await route.continue();
@@ -291,6 +352,38 @@ async function runPageRendererScope() {
     check((await table.innerText()).includes('Declared empty table') && await table.locator('tbody tr').count()===0,'table update reaches empty state');
     check((await page.locator('[data-block-type="metric_row"]').innerText()).includes('暂无指标'),'metric update reaches empty state');
     check(await page.locator('[data-semantic-component="ScCard"]').count()===12,'updates retain exactly twelve Card owners');
+    await page.evaluate(() => window.showWorkbench(true));
+    const unifiedDenied = page.locator('.entry-item--readonly').filter({hasText:'Denied tile'});
+    check((await unifiedDenied.innerText()).includes('入口权限未开放'), 'unified workbench displays the published denial');
+    await unifiedDenied.click();
+    check((await page.evaluate(() => window.workbenchDestination())).startsWith('/workbench?'), 'unified denied tile keeps the current route');
+    await page.getByRole('button', {name:'Published tile'}).click();
+    await page.waitForFunction(() => window.workbenchDestination() === '/p/projects.workspace?preset=fixture');
+    checks += 1;
+    await page.evaluate(() => window.showWorkbench(true));
+    await page.getByRole('button', {name:'Published header'}).click();
+    await page.waitForFunction(() => window.workbenchDestination() === '/my-work?preset=fixture');
+    checks += 1;
+    await page.evaluate(() => window.showWorkbench(false));
+    const fallbackDenied = page.getByRole('button', {name:/Denied tile/});
+    check(await fallbackDenied.isDisabled() && (await fallbackDenied.innerText()).includes('入口权限未开放'), 'fallback workbench disables the denied tile with the same reason');
+    await page.getByRole('button', {name:'Published tile'}).click();
+    await page.waitForFunction(() => window.workbenchDestination() === '/p/projects.workspace?preset=fixture');
+    checks += 1;
+    await page.evaluate(() => window.showAuth('/published-login'));
+    await page.getByRole('button', {name:'Published activation'}).click();
+    await page.locator('#activation-code').waitFor();
+    check(await page.evaluate(() => window.workbenchDestination()) === '/published-activation', 'login opens the published activation route');
+    await page.getByRole('button', {name:'Published sign in'}).click();
+    await page.getByRole('button', {name:'Published recovery'}).click();
+    await page.getByText('Published recovery status').waitFor();
+    check(await page.evaluate(() => window.workbenchDestination()) === '/published-recovery', 'login opens the published recovery route');
+    await page.getByRole('button', {name:'Published sign in'}).click();
+    await page.getByRole('button', {name:'Published activation'}).waitFor();
+    check(await page.evaluate(() => window.workbenchDestination()) === '/published-login', 'recovery returns through the published action');
+    await page.evaluate(() => window.showAuth('/published-recovery', {}));
+    await page.locator('[data-contract-gap]').waitFor();
+    check(await page.getByRole('button', {name:'Published sign in'}).count() === 0, 'unusable public return action displays a contract defect');
     check(errors.length===0, `zero browser errors: ${JSON.stringify(errors)}`);
     check(forbiddenRequests.length===0, `no business or external requests: ${JSON.stringify(forbiddenRequests)}`);
     console.log(JSON.stringify({pass:true,scope:'page-renderer',checks,real_chain:'PageRenderer/ZoneRenderer/registry/Sc/TDesign',entry_driver:'browser-structured',transport:'not_exercised',backend_acceptance:false,errors,forbiddenRequests}));

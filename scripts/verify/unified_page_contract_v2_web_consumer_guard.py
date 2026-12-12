@@ -96,7 +96,7 @@ def main() -> int:
     require_tokens(errors, action_presentation_source, "web v2 action presentation", (
         "normalizeV2ActionRows",
         "resolveContractV2ActionRules(store)",
-        "resolveV2RefreshPolicy(action.refreshMode)",
+        "projectionRefreshPolicyForMode(action.refreshMode)",
         "unified_page_contract_v2_action_id",
         "unified_page_contract_v2_source_widget_id",
         "unified_page_contract_v2_refresh_mode",
@@ -110,7 +110,8 @@ def main() -> int:
         "export function resolveActionViewV2ButtonStatus",
         "export function applyActionViewV2ButtonStatus",
         "status?.visible === false",
-        "disabled_by_status_contract",
+        "resolveNativeButtonStatus(action, statusById)",
+        "status?.reasonMessage",
     ))
     require_tokens(errors, load_request_source, "web v2 load request", (
         "resolveContractV2PrimaryDataSource(options.contract",

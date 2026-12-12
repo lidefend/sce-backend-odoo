@@ -1,15 +1,9 @@
+import { isPublicAuthPath } from './publicAuthPaths';
 import { normalizeLegacyWorkbenchPath } from './routeQuery';
 import { entryScopedPath, resolveEntryBasePath, stripEntryBasePath } from '../services/entryNamespace';
 
 const SESSION_EXPIRED_RETURN_PATH_KEY = 'sc.session_expired.return_path.v1';
 const MAX_RETURN_PATH_LENGTH = 4096;
-const AUTH_ENTRY_PATHS = new Set([
-  '/login',
-  '/platform-admin/login',
-  '/activate-account',
-  '/password-recovery',
-]);
-
 type SessionStorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type SessionExpiredNavigationRuntime = {
   location: Pick<Location, 'pathname' | 'search' | 'hash'> & { assign: (url: string) => void };
@@ -50,10 +44,6 @@ function containsUnsafeEncoding(path: string): boolean {
   }
 }
 
-function isAuthEntryPath(pathname: string): boolean {
-  return AUTH_ENTRY_PATHS.has(String(pathname || '').replace(/\/+$/, '') || '/');
-}
-
 export function normalizeSafeLoginReturnPath(
   rawPath: unknown,
   basePath = resolveEntryBasePath(),
@@ -69,7 +59,7 @@ export function normalizeSafeLoginReturnPath(
     return '';
   }
   const pathname = stripEntryBasePath(parsed.pathname, basePath) || '/';
-  if (parsed.origin !== 'https://sce.invalid' || isAuthEntryPath(pathname)) return '';
+  if (parsed.origin !== 'https://sce.invalid' || isPublicAuthPath(pathname)) return '';
 
   const normalized = normalizeLegacyWorkbenchPath(`${pathname}${parsed.search}${parsed.hash}`);
   const isUnboundActionRoute = /^\/(f|a|r)\//.test(normalized)
@@ -121,7 +111,7 @@ export function redirectForExpiredSession(
   if (!runtime) return false;
   const basePath = resolveEntryBasePath(runtime.location.pathname);
   const currentPath = stripEntryBasePath(runtime.location.pathname, basePath) || '/';
-  if (sessionExpiredRedirectScheduled || isAuthEntryPath(currentPath)) return false;
+  if (sessionExpiredRedirectScheduled || isPublicAuthPath(currentPath)) return false;
   sessionExpiredRedirectScheduled = true;
   rememberSessionExpiredReturnPath(
     `${currentPath}${runtime.location.search}${runtime.location.hash}`,

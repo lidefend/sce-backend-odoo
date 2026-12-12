@@ -1,6 +1,8 @@
 import type { LocationQueryRaw } from 'vue-router';
 import { contractGapError } from './contract/contractGap';
 import { buildPageRouteTarget } from './contracts/v2/pageEntry';
+import { decodeFormalRecordEntry } from './runtime/recordEntryContract';
+import { recordEntryRenderProfile } from '../../../../packages/schema/src/recordEntryWire';
 
 type QueryLike = LocationQueryRaw;
 type SceneRouteSource = {
@@ -240,9 +242,24 @@ export function buildEntryTargetRouteTarget(
   const viewId = positiveInteger(refs.view_id) ?? positiveInteger(normalizedQuery.view_id);
   const domainRaw = firstQueryValue(normalizedQuery.domain_raw) || firstQueryValue(refs.domain_raw);
   const contextRaw = firstQueryValue(normalizedQuery.context_raw) || firstQueryValue(refs.context_raw);
+  const recordEntry = decodeFormalRecordEntry(entryTarget?.record_entry);
+  const recordId = positiveInteger(recordEntry?.recordId);
+  if (recordEntry && (!recordId || !Number.isSafeInteger(Number(recordEntry.recordId)))) {
+    throw contractGapError({
+      kind: 'contract_defect', missing: 'entry_target.record_entry.record_id',
+      requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+    }, '正式记录入口缺少有效记录编号');
+  }
+  const recordQuery = {
+    record_id: recordId,
+    render_profile: recordEntry ? recordEntryRenderProfile(recordEntry.entryIntent, recordEntry.modelWriteAuthority) : undefined,
+  };
   if (type === 'scene') {
     const sceneKey = entryTargetSceneKey(entryTarget);
-    return buildPageRouteTarget(sceneKey, stripPageRouteIdentityQuery(normalizedQuery)) as never;
+    return buildPageRouteTarget(sceneKey, stripPageRouteIdentityQuery({
+      ...normalizedQuery,
+      ...(recordEntry ? recordQuery : {}),
+    })) as never;
   }
   const query = compactQuery({
     ...normalizedQuery,
@@ -272,17 +289,14 @@ export function buildEntryTargetRouteTarget(
       query: compactQuery({ ...query, root_menu_xmlid: rootMenuXmlid || undefined }),
     };
   }
-  const recordEntry = entryTargetRecordEntry(entryTarget);
-  const recordId = positiveInteger(recordEntry.record_id);
   const declaredSceneKey = entryTargetSceneKey(entryTarget);
   if (declaredSceneKey) {
     return buildPageRouteTarget(declaredSceneKey, stripPageRouteIdentityQuery({
       ...query,
-      record_id: recordId,
-      render_profile: recordRenderProfile(recordEntry),
+      ...recordQuery,
     })) as never;
   }
-  if (type === 'compatibility' && String(entryTarget?.url || '').trim()) {
+  if (type === 'compatibility' && !recordEntry && String(entryTarget?.url || '').trim()) {
     return { path: String(entryTarget?.url || '').trim(), query };
   }
   throw contractGapError(
@@ -293,12 +307,4 @@ export function buildEntryTargetRouteTarget(
     },
     '产品动作目标缺少已生效场景身份：前端不得回退到原生 Action/Form 路由',
   );
-}
-
-function recordRenderProfile(recordEntry: Record<string, unknown>): string | undefined {
-  const intent = String(recordEntry.entry_intent || '').trim().toLowerCase();
-  if (intent === 'explicit_readonly') return 'readonly';
-  if (recordEntry.model_write_authority === true) return 'edit';
-  if (recordEntry.model_write_authority === false) return 'readonly';
-  return undefined;
 }

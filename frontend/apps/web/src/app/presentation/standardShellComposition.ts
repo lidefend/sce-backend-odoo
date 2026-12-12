@@ -60,3 +60,9 @@ export function resolveStandardShellComposition(input: {
   }
   return { composition: 'official-standard-shell', adopted: true, reason: 'shell-layout-adopted' };
 }
+
+export function isEmbeddedRelationDialog(query: Readonly<Record<string, unknown>>): boolean {
+  const queryText = (value: unknown): string => String((Array.isArray(value) ? value[0] : value) || '').trim();
+  return queryText(query.relation_create_mode) === 'dialog'
+    && Boolean(queryText(query.relation_dialog_nonce));
+}

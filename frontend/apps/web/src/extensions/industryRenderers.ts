@@ -1,5 +1,5 @@
-import type { Component } from 'vue';
-import PaymentSettlementDetailCollectionControl from '../components/professional-fields/PaymentSettlementDetailCollectionControl.vue';
+import { defineAsyncComponent, h, type Component } from 'vue';
+import ScInlineState from '../components/design-system/ScInlineState.vue';
 import { INDUSTRY_RENDERER_ROWS } from '../app/presentation/industry_renderer_manifest.generated';
 import {
   registerIndustryRendererExtensions,
@@ -12,7 +12,12 @@ import {
  * component below; it only consumes the unified registry resolver.
  */
 const INDUSTRY_RENDERER_COMPONENTS: Readonly<Record<string, Component>> = Object.freeze({
-  PaymentSettlementDetailCollectionControl,
+  PaymentSettlementDetailCollectionControl: defineAsyncComponent({
+    loader: () => import('../components/professional-fields/PaymentSettlementDetailCollectionControl.vue')
+      .then(({ default: component }) => component),
+    loadingComponent: () => h(ScInlineState, { state: 'loading', label: '正在加载明细组件…' }),
+    errorComponent: () => h(ScInlineState, { state: 'error', label: '明细组件加载失败，请刷新页面后重试。' }),
+  }),
 });
 
 export function registerIndustryRenderers(): void {

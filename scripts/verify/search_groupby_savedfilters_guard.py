@@ -38,11 +38,11 @@ def main() -> int:
         "savedFilterOverflowChips",
         "routeGroupByChips",
         "applySavedFilter,",
-        "applyGroupBy: applyGroupByRuntime",
+        "applyListControl(buildGroupByPatch(key))",
         "function applyGroupBy(field: string)",
         "resolveEffectiveRequestContext,",
         "resolveEffectiveRequestContextRaw,",
-        "function applyGroupBy(field: string)",
+        "captureRefresh: captureFavoriteRefresh,",
     ]
     for marker in action_markers:
         if marker not in action_view:
@@ -50,11 +50,16 @@ def main() -> int:
 
     favorite_runtime_markers = [
         "domain: options.resolveEffectiveFilterDomain(),",
+        "const refresh = options.captureRefresh();",
         "context: options.resolveEffectiveRequestContext(),",
     ]
     for marker in favorite_runtime_markers:
         if marker not in favorite_runtime:
             errors.append(f"favorite_runtime missing marker: {marker}")
+
+    for marker in ["loadActionContractStore", "options.actionContract", "options.clearSavedFilter"]:
+        if marker in favorite_runtime:
+            errors.append(f"favorite_runtime bypasses collection refresh owner: {marker}")
 
     request_markers = [
         "export function resolveEffectiveRequestContext(filterContext: Dict, groupContext: Dict): Dict",

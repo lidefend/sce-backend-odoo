@@ -101,25 +101,6 @@ export function shouldUseCanonicalCollectionDetail(options: {
   return viewMode === 'kanban' && semantic === 'card';
 }
 
-export function resolveListControlTransition(options: {
-  control: 'search' | 'sort' | 'filter';
-  value: string;
-}): {
-  nextSearchTerm: string | null;
-  nextSortValue: string | null;
-  nextFilterValue: 'all' | 'active' | 'archived' | null;
-  nextGroupWindowOffset: number;
-  shouldClearSelection: boolean;
-} {
-  return {
-    nextSearchTerm: options.control === 'search' ? options.value : null,
-    nextSortValue: options.control === 'sort' ? options.value : null,
-    nextFilterValue: options.control === 'filter' ? (options.value as 'all' | 'active' | 'archived') : null,
-    nextGroupWindowOffset: 0,
-    shouldClearSelection: options.control === 'filter',
-  };
-}
-
 export function resolveSelectionAfterToggle(options: {
   selectedIds: number[];
   id: number;

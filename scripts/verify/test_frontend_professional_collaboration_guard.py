@@ -121,20 +121,41 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
                 return value.replace(" || !canDeleteCollaborationAttachment(entry)", "")
             return value
         self.assertTrue(any("delete handler" in item for item in validate(read_text)))
-    def test_attachment_delete_cannot_bypass_professional_confirmation(self):
+    def test_attachment_delete_requires_live_authority_at_dispatch(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
-            if path.endswith("ContractFormPage.vue"):
-                return value.replace("intentConfirmationRef.value?.confirm", "Promise.resolve")
+            if path.endswith("nativeAttachmentDelete.ts"):
+                return value.replace("if (!ownsWrite() || !operation.current() || !canDispatch() || (version && !previous)) return null;",
+                                     "if (!ownsWrite() || !operation.current() || (version && !previous)) return null;")
             return value
-        self.assertTrue(any("professional confirmation" in item for item in validate(read_text)))
+        self.assertTrue(any("delete handler" in item for item in validate(read_text)))
+    def test_deletion_cannot_bypass_owned_professional_confirmation(self):
+        for filename, marker in (
+            ("ContractFormPage.vue", "deleteNativeAttachment(entry, (owner) => intentConfirmationRef.value?.confirm"),
+            ("ContractFormPage.vue", "deleteNativeMessage(entry, (owner) => intentConfirmationRef.value?.confirm"),
+            ("useNativeAttachmentRuntime.ts", "!await requestConfirmation(request) || !ownsDelete()"),
+            ("useNativeChatterRuntime.ts", "!confirmed || !requests.isCurrent(request)"),
+        ):
+            with self.subTest(filename=filename, marker=marker):
+                def read_text(path):
+                    value = (ROOT / path).read_text(encoding="utf-8")
+                    if not path.endswith(filename):
+                        return value
+                    self.assertIn(marker, value)
+                    return value.replace(marker, "false")
+                self.assertTrue(any("professional confirmation" in item for item in validate(read_text)))
+
     def test_attachment_upload_handler_cannot_bypass_authority(self):
-        def read_text(path):
-            value = (ROOT / path).read_text(encoding="utf-8")
-            if path.endswith("useNativeAttachmentRuntime.ts"):
-                return value.replace(" || !params.canUpload()", "")
-            return value
-        self.assertTrue(any("upload handlers" in item for item in validate(read_text)))
+        for marker in ("|| !params.canUpload()", "!validateUpload(file)", "!validateUpload(item.file)"):
+            with self.subTest(marker=marker):
+                def read_text(path):
+                    value = (ROOT / path).read_text(encoding="utf-8")
+                    if path.endswith("useNativeAttachmentRuntime.ts"):
+                        self.assertIn(marker, value)
+                        return value.replace(marker, "" if marker.startswith("||") else "false")
+                    return value
+                self.assertTrue(any("upload handlers" in item for item in validate(read_text)))
+
     def test_attachment_upload_cannot_accept_an_unrelated_intent(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")

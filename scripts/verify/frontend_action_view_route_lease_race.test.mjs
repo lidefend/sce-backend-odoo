@@ -22,11 +22,15 @@ test('frontend_action_view_route_lease_race.test', async () => {
   const base = {
     loadGeneration: 7,
     latestLoadGeneration: 7,
+    loadContextEpoch: 4,
+    currentContextEpoch: 4,
     isComponentActive: true,
     instanceActivityRouteKey: versionActivity,
     currentActivityRouteKey: versionActivity,
   };
   assert.equal(isActionViewLoadLeaseCurrent(base), true);
+  assert.equal(isActionViewLoadLeaseCurrent({ ...base, currentContextEpoch: 5 }), false,
+    'a response loses ownership when the record context changes, before another load starts');
   assert.equal(
     isActionViewLoadLeaseCurrent({ ...base, latestLoadGeneration: 8 }),
     false,

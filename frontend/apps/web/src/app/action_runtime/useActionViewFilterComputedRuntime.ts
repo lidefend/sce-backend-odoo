@@ -168,8 +168,6 @@ export function useActionViewFilterComputedRuntime(options: UseActionViewFilterC
         const key = resolveDeclaredSavedFilterIdentity(raw);
         const label = String(raw.label || raw.name || '').trim();
         if (!key || !label) return null;
-        if (options.isActionViewNumericToken(key) || options.isActionViewNumericToken(label)) return null;
-        if (options.hasActionViewNoiseMarker(key, label, raw.domain_raw, raw.context_raw)) return null;
         if (!isSelectorEnabled(selectorTokens(`saved_filter.${key}`, key))) return null;
         const domain = Array.isArray(raw.domain) ? raw.domain : [];
         const domainRaw = String(raw.domain_raw || '').trim();

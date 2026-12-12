@@ -46,32 +46,32 @@ export type RelationRemovalLabels = {
 
 export type RelationFieldAdapter = {
   readContext?: Record<string, unknown>;
-  actionMeta?: Record<string, unknown>;
   busy: boolean;
   showOne2manyErrors: boolean;
-  relationKeyword: (name: string) => string;
-  setRelationKeyword: (name: string, value: string) => void;
+  relationKeyword: (name: string, occurrenceKey?: string) => string;
+  setRelationKeyword: (name: string, value: string, occurrenceKey?: string) => void;
+  closeRelationCandidatePanel: (name: string, occurrenceKey: string) => void;
   relationIds: (name: string) => number[];
   selectedRelationOptions: (name: string) => RelationFieldOption[];
-  filteredRelationOptions: (name: string) => RelationFieldOption[];
+  relationOptionsForField: (name: string, occurrenceKey?: string) => RelationFieldOption[];
   setRelationMultiField: (name: string, target: HTMLSelectElement) => void;
-  setRelationIds: (name: string, ids: number[]) => void;
+  setRelationIds: (name: string, ids: number[], occurrenceKey?: string) => void;
   /** Current record context (model + res_id) for attachment-field uploads. */
   currentModel?: string;
   currentRecordId?: number;
   /** Resolve the target model of a relation field (e.g. 'ir.attachment'). */
   relationModelOf?: (name: string) => string;
-  relationCreateMode: (name: string) => 'none' | 'quick' | 'page' | 'dialog';
-  relationInlineCreate: (name: string) => FormSectionFieldSchema['relationInlineCreate'];
+  relationCreateMode: (name: string, occurrenceKey?: string) => 'none' | 'quick' | 'page' | 'dialog';
+  relationInlineCreate: (name: string, occurrenceKey?: string) => FormSectionFieldSchema['relationInlineCreate'];
   relationCreateLabel: (name: string) => string;
-  relationInlineCreateLabel: (name: string) => string;
+  relationInlineCreateLabel: (name: string, occurrenceKey?: string) => string;
   canOpenRelationRecord: (name: string) => boolean;
   relationOpenLabel: (name: string) => string;
   relationSearchLabel: (name: string) => string;
-  canInlineCreateRelation: (name: string) => boolean;
-  openRelationCreate: (name: string) => void;
+  canInlineCreateRelation: (name: string, occurrenceKey?: string) => boolean;
+  openRelationCreate: (name: string, occurrenceKey?: string) => void;
   /** 级联维护：按当前关键词创建目标字典记录并勾选关联（many2many）。 */
-  quickCreateRelationMany: (name: string) => Promise<void>;
+  quickCreateRelationMany: (name: string, keyword: string, occurrenceKey?: string) => Promise<void>;
   one2manyCanCreate: (name: string) => boolean;
   one2manyCanInlineEdit: (name: string) => boolean;
   one2manyCanUnlink: (name: string) => boolean;

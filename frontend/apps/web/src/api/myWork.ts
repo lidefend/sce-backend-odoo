@@ -1,4 +1,7 @@
-import { executeModelAction } from './executeModelAction';
+import { routeAuthorityEntries, type RouteAuthorityContract } from '../app/routeAuthority';
+import { prepareModelAction } from './executeModelAction';
+import { contractGapError } from '../app/contract/contractGap';
+import type { NativeRecordActionEntry } from '../app/contract/nativeRecordAction';
 import { intentRequest } from './intents';
 import type {
   ContractFailureMeta,
@@ -172,22 +175,60 @@ export type ProductMyWorkWorkspace = {
   source_authority: string;
 };
 
-export async function executeProductMyWorkAction(action: ProductMyWorkAction, reason = '') {
-  if (action.intent === 'execute_button') {
-    const button = action.params.button as Record<string, unknown>;
-    return executeModelAction<{ success?: boolean; message?: string }>({
-      model: String(action.params.model), recordId: Number(action.params.res_id),
-      method: String(button.name), params: action.requires_reason ? { reason } : {},
-      meta: action.params.meta as Record<string, unknown>,
-    });
+export async function prepareProductMyWorkAction(
+  item: ProductMyWorkItem, action: ProductMyWorkAction, ownsOperation: () => boolean,
+  routeAuthority: RouteAuthorityContract | null = null,
+) {
+  type Result = { success?: boolean; message?: string };
+  if (action.intent !== 'execute_button') {
+    return {
+      requiresReason: action.requires_reason === true,
+      confirmationMessage: '',
+      reasonPresentation: undefined,
+      refreshPolicy: { on_success: ['scene_projection'] },
+      execute: async (reason: string) => ({ value: await intentRequest<Result>({
+        intent: action.intent,
+        params: { ...action.params, ...(action.requires_reason ? { reason } : {}) },
+      }) }),
+    };
   }
-  return intentRequest<{ success?: boolean; message?: string }>({
-    intent: action.intent,
-    params: {
-      ...action.params,
-      ...(action.requires_reason ? { reason } : {}),
-    },
-  });
+  const button = action.params.button as Record<string, unknown> | undefined;
+  const model = String(action.params.model || '');
+  const recordId = Number(action.params.res_id || 0);
+  if (button?.type !== 'object' || !button.name || model !== item.target.model || recordId !== item.target.record_id) {
+    throw contractGapError({ kind: 'contract_defect', missing: 'workItem.action.target',
+      requiredDeclarationLayer: 'P0/P1: work item action projection' }, '工作项缺少对应记录的动作身份');
+  }
+  const source = action.params.meta as NativeRecordActionEntry | undefined;
+  let sceneKey = String(source?.scene_key || item.target.scene_key || item.scene_key || '').trim();
+  if (!sceneKey && source?.action_id && source.menu_id && !source.work_item_origin) {
+    const keys = new Set(routeAuthorityEntries(routeAuthority).filter(entry =>
+      entry.model === model && entry.action_id === Number(source.action_id)
+      && entry.menu_id === Number(source.menu_id) && entry.allowed_operation === 'read' && entry.scene_key,
+    ).map(entry => entry.scene_key));
+    if (keys.size === 1) sceneKey = [...keys][0] || '';
+  }
+  const prepared = await prepareModelAction({
+    model, recordId, method: String(button.name),
+    actionId: String(button.action_id || '') || undefined,
+    backendIdentity: String(button.backend_identity || '') || undefined,
+    sourceWidgetId: String(button.source_widget_id || '') || undefined,
+    meta: { ...source, ...(sceneKey ? { scene_key: sceneKey } : {}) },
+  }, ownsOperation);
+  if (!prepared) return;
+  if (prepared.prompt.requiredParams?.some(key => key !== 'reason')) {
+    throw contractGapError({ kind: 'contract_defect', missing: 'action.required_params',
+      requiredDeclarationLayer: 'P0/P1: work item input contract' }, '工作项缺少动作声明的必填参数');
+  }
+  const requiresReason = action.requires_reason === true || prepared.prompt.requiresReason === true
+    || prepared.prompt.requiredParams?.includes('reason') === true;
+  return {
+    requiresReason,
+    confirmationMessage: prepared.confirmation?.message || '',
+    reasonPresentation: prepared.prompt.reasonPresentation,
+    refreshPolicy: prepared.refreshPolicy,
+    execute: (reason: string) => prepared.execute<Result>(requiresReason ? { reason } : {}),
+  };
 }
 
 /**

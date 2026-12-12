@@ -283,6 +283,9 @@ verify.frontend.page_contract.section_style_coverage.guard: guard.prod.forbid
 .PHONY: verify.frontend.page_contract.orchestration_consumption.guard
 verify.frontend.page_contract.orchestration_consumption.guard: guard.prod.forbid
 	@python3 scripts/verify/frontend_page_contract_orchestration_consumption_guard.py
+	@mkdir -p .runtime
+	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/published_page_header_actions_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=.runtime/published-page-header-actions-test.mjs >/dev/null
+	@node --test --test-reporter=tap .runtime/published-page-header-actions-test.mjs
 
 .PHONY: verify.frontend.page_contract.runtime_universal.guard
 verify.frontend.page_contract.runtime_universal.guard: guard.prod.forbid
@@ -303,6 +306,9 @@ verify.frontend.portal_dashboard_block_migration: guard.prod.forbid
 .PHONY: verify.frontend.workbench_block_migration
 verify.frontend.workbench_block_migration: guard.prod.forbid
 	@python3 scripts/verify/frontend_workbench_block_migration_guard.py
+	@mkdir -p .runtime
+	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/workbench_navigation_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=.runtime/workbench-navigation-test.mjs >/dev/null
+	@node --test --test-reporter=tap .runtime/workbench-navigation-test.mjs
 
 .PHONY: verify.frontend.my_work_block_migration
 verify.frontend.my_work_block_migration: guard.prod.forbid

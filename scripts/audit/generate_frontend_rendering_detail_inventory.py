@@ -228,7 +228,6 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/components/product-page-header/ProductPageHeader.vue": {"header": {"attrs": {"data-semantic-component": "ProductPageHeader"}}},
         "frontend/apps/web/src/components/product-shell/ProductIdentity.vue": {"div": {"attrs": {"data-semantic-component": "ProductIdentity"}}},
         "frontend/apps/web/src/components/role-home/WorkspaceHome.vue": {"productworkspacesurface": {"import": "ProductWorkspaceSurface", "import_path": "../product-page-patterns/ProductWorkspaceSurface.vue", "attrs": {"data-semantic-component": "WorkspaceHome", ":aria-busy": "loading || undefined", ":data-state": "loading ? 'loading' : error ? 'error' : 'ready'"}}, "scinlinestate": {"states": {"loading", "empty", "error"}, "minimum": 3}},
-        "frontend/apps/web/src/components/scene/SceneBlocksRenderer.vue": {"section": {"attrs": {"data-semantic-component": "SceneBlocksRenderer"}}},
         "frontend/apps/web/src/views/AccessDeniedView.vue": {"scpage": {"attrs": {"data-semantic-component": "AccessDeniedView", "data-state": "error"}}},
         "frontend/apps/web/src/views/AccountActivationView.vue": {"main": {"attrs": {"data-semantic-component": "AccountActivationView"}}},
         "frontend/apps/web/src/views/ApiKeyManagementView.vue": {"scpage": {"attrs": {"data-semantic-component": "ApiKeyManagementView", ":aria-busy": "loading || undefined"}}},
@@ -246,7 +245,7 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/components/editor/RestrictedHtmlEditor.vue": {"div": {"attrs": {"data-semantic-component": "RestrictedHtmlEditor", ":data-state": "disabled ? 'disabled' : 'active'"}}},
         "frontend/apps/web/src/components/page/blocks/BlockBoqImportPreview.vue": {"article": {"attrs": {"data-semantic-component": "BlockBoqImportPreview", ":data-state": "phase", "data-readonly": "true"}}},
         "frontend/apps/web/src/components/page/blocks/BlockChartDataset.vue": {"article": {"attrs": {"data-semantic-component": "BlockChartDataset", ":data-state": "phase", "data-readonly": "true"}}},
-        "frontend/apps/web/src/components/page/blocks/BlockRichTextOverview.vue": {"article": {"attrs": {"data-semantic-component": "BlockRichTextOverview", ":data-state": "phase", ":data-editable": "view.canEdit ? 'true' : 'false'"}}},
+        "frontend/apps/web/src/components/page/blocks/BlockRichTextOverview.vue": {"article": {"attrs": {"data-semantic-component": "BlockRichTextOverview", ":data-state": "phase", ":data-editable": "canEdit ? 'true' : 'false'"}}},
         "frontend/apps/web/src/pages/AnalysisPage.vue": {"section": {"attrs": {":data-analysis-view": "model.viewType", ":data-analysis-state": "model.ok ? 'ready' : 'unavailable'", ":data-analysis-reason": "model.reasonCode"}}},
     },
     "p0-residual-shared-scene-form-state-completion-v1": {
@@ -290,7 +289,7 @@ BATCH_BINDINGS = {
         "frontend/apps/web/src/pages/contractForm/ActionReasonTrigger.vue": {
             "span": {"attrs": {"data-semantic-component": "ActionReasonTrigger", ":data-state": "reason ? 'disabled' : 'ready'"}},
         },
-        "frontend/apps/web/src/pages/contractForm/ContractReasonDialog.vue": {
+        "frontend/apps/web/src/components/business/ContractReasonDialog.vue": {
             "scdialog": {"attrs": {"data-contract-reason-dialog": "true", "data-dialog-purpose": "action-reason"}},
             "scformfield": {"minimum": 1},
             "sctextarea": {"minimum": 1},

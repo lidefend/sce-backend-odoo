@@ -25,6 +25,7 @@
       </template>
     </ProductListHeader>
     <div v-if="errorMessage" class="hierarchy-error" role="alert">{{ errorMessage }}</div>
+    <ScInlineState v-if="commandFeedback" state="info" :label="commandFeedback" />
     <div ref="layoutElement" class="hierarchy-layout" :class="{ resizing: resizingSide }" :style="layoutGridStyle">
       <aside class="hierarchy-tree">
         <h3>{{ config.tree_title }}</h3>
@@ -95,7 +96,7 @@
         <div class="detail-head">
           <h3>{{ detailConfig.title }}</h3>
           <div class="detail-actions">
-            <ScButton v-for="command in commands" :key="command.key" :disabled="!selectedRow || commandBusy" variant="secondary" @click="runCommand(command)">{{ command.label }}</ScButton>
+            <ScButton v-for="command in commands" :key="command.key" :disabled="Boolean(commandDisabledReason(command)) || commandBusy" :title="commandDisabledReason(command) || undefined" variant="secondary" @click="runCommand(command)">{{ command.label }}</ScButton>
             <ScButton v-if="selectedRow" @click="openRow(selectedRow.id)">{{ labels.open }}</ScButton>
           </div>
         </div>
@@ -122,18 +123,16 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
   loadHierarchyRows,
   loadHierarchyTree,
-  executeHierarchyCommand,
-  hierarchyCommandHasExecutableAuthority,
-  normalizeHierarchyCommand,
-  type HierarchyCommand,
   type HierarchyLevelConfig,
   type HierarchyTreeNode as HierarchyNode,
 } from '../../app/action_runtime/hierarchyCollectionDataSource';
+import { useHierarchyCommandRuntime } from '../../app/action_runtime/useHierarchyCommandRuntime';
 import { formatDisplayValue } from '../../utils/display';
 import { requireDeclaredNumber } from '../../app/contract/contractGap';
 import ScButton from '../design-system/ScButton.vue';
 import ScTable from '../design-system/ScTable.vue';
 import ScEmptyState from '../design-system/ScEmptyState.vue';
+import ScInlineState from '../design-system/ScInlineState.vue';
 import ProductListHeader from '../product-list/ProductListHeader.vue';
 import HierarchyTreeNode from './HierarchyTreeNode.vue';
 
@@ -160,7 +159,6 @@ const emit = defineEmits<{ 'open-record': [row: Dict]; 'open-action': [action: S
 const rows = ref<Dict[]>([]); const total = ref(0); const offset = ref(0); const keyword = ref('');
 const selectedNode = ref<TreeNode | null>(null); const selectedRow = ref<Dict | null>(null); const expandedKeys = ref(new Set<string>());
 const rootNodes = ref<TreeNode[]>([]); const loading = ref(false); const errorMessage = ref('');
-const commandBusy = ref(false);
 const leftWidth = ref(280); const leftMinWidth = ref(180); const leftMaxWidth = ref(520);
 const rightWidth = ref(320); const rightMinWidth = ref(220); const rightMaxWidth = ref(560);
 const layoutElement = ref<HTMLElement | null>(null); const workspaceHeight = ref(560); const workspaceMinHeight = ref(560);
@@ -192,9 +190,6 @@ const actions = computed<SurfaceAction[]>(() => (Array.isArray(props.config.acti
   const row = value as Dict;
   return { key: String(row.key || row.action_id || ''), label: String(row.label || ''), action_id: Number(row.action_id || 0), menu_id: Number(row.menu_id || 0), variant: String(row.variant || ''), route: String(row.route || '') };
 }).filter((row) => row.key && row.label && row.action_id > 0));
-const commands = computed<HierarchyCommand[]>(() => (Array.isArray(props.config.commands) ? props.config.commands : [])
-  .map(normalizeHierarchyCommand)
-  .filter(hierarchyCommandHasExecutableAuthority));
 const columnGridStyle = computed(() => ({
   '--sc-hierarchy-left-width': `${leftWidth.value}px`,
   '--sc-hierarchy-right-width': `${rightWidth.value}px`,
@@ -211,6 +206,13 @@ const hierarchyTableColumns = computed(() => listConfig.value.columns.map((colum
   cell: (_h: unknown, { row }: { row: Dict }) => displayValue(row[column.field], column),
 })));
 function displayValue(value: unknown, field?: Column): string { return formatDisplayValue(value, field); }
+const { commands, commandBusy, commandFeedback, commandDisabledReason, runCommand } = useHierarchyCommandRuntime({
+  config: () => props.config,
+  model: () => listConfig.value.model,
+  record: () => selectedRow.value,
+  loading,
+  refresh: refreshAfterCommand,
+});
 function tableEventRow(context: unknown): Dict | null {
   if (!context || typeof context !== 'object') return null;
   const row = (context as { row?: unknown }).row;
@@ -226,18 +228,20 @@ function hierarchyRowAttributes(context: unknown): Record<string, unknown> {
 }
 function selectTableRow(context: unknown): void { const row = tableEventRow(context); if (row) selectedRow.value = row; }
 function openTableRow(context: unknown): void { const row = tableEventRow(context); if (row) openRow(row.id); }
-async function loadTree(): Promise<void> {
-  rootNodes.value = await loadHierarchyTree(levels.value);
+async function loadTree(ownsOperation = () => true): Promise<void> {
+  const roots = await loadHierarchyTree(levels.value, ownsOperation);
+  if (!ownsOperation()) return;
+  rootNodes.value = roots;
   expandedKeys.value = new Set(rootNodes.value.slice(0, 1).map((node) => node.key));
 }
-async function loadRows(nextOffset = 0): Promise<void> {
+async function loadRows(nextOffset = 0, ownsOperation = () => true): Promise<void> {
   const requestEpoch = ++rowsRequestEpoch;
   loading.value = true; errorMessage.value = '';
   try {
     const result = await loadHierarchyRows({ config: listConfig.value, selectedNode: selectedNode.value, keyword: keyword.value, offset: nextOffset });
-    if (requestEpoch !== rowsRequestEpoch) return;
+    if (requestEpoch !== rowsRequestEpoch || !ownsOperation()) return;
     rows.value = result.rows; total.value = result.total; offset.value = nextOffset; selectedRow.value = rows.value[0] || null;
-  } catch (error) { if (requestEpoch === rowsRequestEpoch) errorMessage.value = error instanceof Error ? error.message : labels.value.load_error; }
+  } catch (error) { if (requestEpoch === rowsRequestEpoch && ownsOperation()) errorMessage.value = error instanceof Error ? error.message : labels.value.load_error; }
   finally { if (requestEpoch === rowsRequestEpoch) loading.value = false; }
 }
 function selectAll(): void { selectedNode.value = null; void loadRows(0); }
@@ -297,20 +301,9 @@ function resizeWithKeyboard(side: 'left' | 'right', event: KeyboardEvent): void 
 }
 function openRow(id: unknown): void { const recordId = Number(id || 0); if (recordId) emit('open-record', { id: recordId }); }
 function createRecord(): void { emit('open-record', { id: 'new' }); }
-async function runCommand(command: HierarchyCommand): Promise<void> {
-  if (!selectedRow.value || commandBusy.value) return;
-  if (!command.method) return;
-  commandBusy.value = true;
-  errorMessage.value = '';
-  try {
-    await executeHierarchyCommand({ model: listConfig.value.model, recordId: Number(selectedRow.value.id), command });
-    await loadTree();
-    await loadRows(offset.value);
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : labels.value.load_error;
-  } finally {
-    commandBusy.value = false;
-  }
+async function refreshAfterCommand(ownsOperation: () => boolean): Promise<void> {
+  await loadTree(ownsOperation);
+  if (ownsOperation()) await loadRows(offset.value, ownsOperation);
 }
 function openAction(action: SurfaceAction): void {
   if (action.key) emit('open-action', action);

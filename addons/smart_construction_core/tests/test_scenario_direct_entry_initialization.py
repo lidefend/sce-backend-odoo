@@ -203,6 +203,8 @@ class TestScenarioDirectInitialization(TransactionCase):
                 rule,
             )
 
+        wbs_commands = self._assert_installed_wbs_command_facts()
+
         record = self.env['sc.product.policy'].sudo().search([('product_key', '=', 'construction.standard')])
         self.assertEqual(len(record), 1)
         policy = record.to_runtime_dict()
@@ -336,6 +338,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'direct_menus': len(menus), 'roles': len(roles),
             'centers': len(record.menu_groups), 'published_snapshot_checked': bool(snapshot),
             'initialization_target_contracts': initialization_target_contract_count,
+            'wbs_commands': wbs_commands,
             'contract_tax_quick_create': 'matched',
             'attachment_upload_parent_receipt': 'matched',
             'attachment_delete_parent_receipt': 'matched',
@@ -350,6 +353,95 @@ class TestScenarioDirectInitialization(TransactionCase):
             'mobile_row_entry_delivery': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
+
+    def _assert_installed_wbs_command_facts(self):
+        from odoo.addons.smart_core.delivery.scene_identity import native_delegate_scene_key
+        from odoo.tools.safe_eval import safe_eval
+
+        action = self.env.ref('smart_construction_core.action_work_breakdown')
+        menu = self.env.ref('smart_construction_core.menu_sc_project_work_breakdown')
+        view = self.env.ref('smart_construction_core.view_work_breakdown_tree')
+        self.assertEqual(menu.action, action)
+        self.assertEqual(action.view_id, view)
+        expected_methods = {
+            'action_wbs_add_sibling', 'action_wbs_add_child', 'action_wbs_indent',
+            'action_wbs_outdent', 'action_wbs_move_up', 'action_wbs_move_down',
+        }
+        installed_commands = safe_eval(action.context)['hierarchy_commands']
+        self.assertEqual(len(installed_commands), len(expected_methods))
+        self.assertEqual({command['method'] for command in installed_commands}, expected_methods)
+        native_buttons = view.sudo()._get_combined_arch().xpath('./header/button')
+        self.assertEqual(len(native_buttons), len(expected_methods))
+        native_by_method = {button.get('name'): button for button in native_buttons}
+        self.assertEqual(set(native_by_method), expected_methods)
+
+        scene_key = native_delegate_scene_key(
+            menu_id=menu.id, action_id=action.id,
+            menu_xmlid=menu.get_external_id()[menu.id], action_xmlid=action.get_external_id()[action.id],
+        )
+        response = UiContractV2Handler(self.env, su_env=self.env['ir.model'].sudo().env).handle({
+            'op': 'action_open',
+            'model': action.res_model,
+            'action_id': action.id,
+            'menu_id': menu.id,
+            'scene_key': scene_key,
+            'view_type': 'tree',
+            'render_profile': 'readonly',
+            'client_type': 'web_pc',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            'delivery_profile': 'full',
+            'context': {'company_id': self.env.company.id},
+        })
+        envelope = response.to_legacy_dict() if hasattr(response, 'to_legacy_dict') else response
+        self.assertTrue(envelope.get('ok', True), envelope.get('error'))
+        contract = envelope['data']
+        self.assertEqual(contract['pageInfo']['model'], action.res_model)
+        scene = contract['sceneEnvelope']
+        self.assertEqual(scene['identity']['key'], scene_key)
+        self.assertEqual(scene['nativeTarget']['actionId'], action.id)
+        self.assertEqual(scene['nativeTarget']['menuId'], menu.id)
+        profile = contract['layoutContract']['listProfile']['collection_presentation']
+        self.assertEqual(profile['semantic'], 'hierarchy_planner')
+        config = profile['config']
+        keys = ('key', 'label', 'kind', 'method', 'placement', 'availability_field')
+        self.assertEqual(
+            [tuple(command[key] for key in keys) for command in config['commands']],
+            [tuple(command[key] for key in keys) for command in installed_commands],
+        )
+        rules = contract['actionContract']['actionRuleList']
+        statuses = contract['statusContract']['buttonStatus']
+        for command in installed_commands:
+            method = command['method']
+            with self.subTest(wbs_command=method):
+                native = native_by_method[method]
+                self.assertEqual(native.get('type'), command['kind'])
+                self.assertEqual(native.get('string'), command['label'])
+                self.assertIn(command['availability_field'], config['list']['fields'])
+                matches = [rule for rule in rules if (rule.get('button') or {}).get('name') == method]
+                self.assertEqual(len(matches), 1, matches)
+                rule = matches[0]
+                self.assertEqual(rule['sourceChannel'], 'native_tree_toolbar_action', rule)
+                self.assertEqual(rule['sourceWidgetId'], 'page.header', rule)
+                self.assertEqual(rule['button']['type'], native.get('type'), rule)
+                self.assertEqual(rule['selection'], safe_eval(native.get('context'))['selection'], rule)
+                self.assertEqual(rule['executionScope'], 'record', rule)
+                self.assertEqual(rule['refreshMode'], 'partial', rule)
+                self.assertTrue(rule['actionId'] and rule['backendIdentity'], rule)
+                self.assertEqual(
+                    (rule.get('allowed'), rule.get('enabled'), rule.get('disabled'), rule.get('entitlementEvaluated')),
+                    (True, True, False, True),
+                    rule,
+                )
+                matches = [
+                    status for status in statuses
+                    if status.get('backendIdentity') == rule['backendIdentity']
+                    or status.get('btnId') in {f"btn.{rule['actionId']}", f"btn.{rule['actionKey']}"}
+                ]
+                self.assertEqual(len(matches), 1, matches)
+                status = matches[0]
+                self.assertEqual((status['visible'], status['disabled']), (True, False), status)
+        return len(installed_commands)
 
     def _assert_installed_collection_favorite_contract(self):
         menu = self.env.ref('smart_construction_core.menu_sc_project_project')

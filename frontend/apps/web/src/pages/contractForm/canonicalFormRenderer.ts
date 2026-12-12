@@ -1,3 +1,4 @@
+import { isReferenceType, referenceDisplay } from '../../../../../packages/schema/src/referenceWire';
 import type { FieldDescriptor } from '@sc/schema';
 import type { CanonicalFormField, CanonicalFormNode, CanonicalRelationValue } from '../../app/presentation/canonicalFormRenderModel';
 import type { FormSectionFieldSchema, TemplateSelectOption } from '../../components/template/formSection.types';
@@ -93,7 +94,7 @@ function fieldDescriptor(field: CanonicalFormField): FieldDescriptor {
 export type CanonicalRelationProjection = Pick<
   RelationFieldAdapter,
   | 'relationKeyword'
-  | 'filteredRelationOptions'
+  | 'relationOptionsForField'
   | 'selectedRelationOptions'
   | 'relationCreateMode'
   | 'relationInlineCreate'
@@ -122,7 +123,7 @@ export function canonicalFieldToFormSection(
   const relationshipCollection = fieldIsBusinessRelationCollection(field);
   let relation = type === 'many2one' ? relationValue(field.value) : null;
   const runtimeRelationOptions = type === 'many2one' && relationProjection
-    ? relationProjection.filteredRelationOptions(field.fieldCode)
+    ? relationProjection.relationOptionsForField(field.fieldCode, field.widgetId)
       .filter((option): option is NonNullable<typeof option> => Boolean(option))
       .map((option) => ({
         value: option.id,
@@ -141,19 +142,19 @@ export function canonicalFieldToFormSection(
     relation = { ...relation, displayName: selectedRelation.label };
   }
   const relationKeyword = type === 'many2one' && relationProjection
-    ? relationProjection.relationKeyword(field.fieldCode)
+    ? relationProjection.relationKeyword(field.fieldCode, field.widgetId)
     : '';
   const many2oneCapabilities = type === 'many2one' && relationProjection
     ? projectMany2oneCapabilities({
       fieldName: field.fieldCode,
       descriptor,
-      resolveRelationCreateMode: (name) => relationProjection.relationCreateMode(name),
-      resolveRelationInlineCreate: (name) => relationProjection.relationInlineCreate(name),
+      resolveRelationCreateMode: (name) => relationProjection.relationCreateMode(name, field.widgetId),
+      resolveRelationInlineCreate: (name) => relationProjection.relationInlineCreate(name, field.widgetId),
       resolveCanOpenRelationRecord: (name) => relationProjection.canOpenRelationRecord(name),
       resolveRelationRecordOpenLabel: (name) => relationProjection.relationOpenLabel(name),
       resolveRelationSearchLabel: (name) => relationProjection.relationSearchLabel(name),
       resolveRelationCreateLabel: (name) => relationProjection.relationCreateLabel(name),
-      resolveRelationInlineCreateLabel: (name) => relationProjection.relationInlineCreateLabel(name),
+      resolveRelationInlineCreateLabel: (name) => relationProjection.relationInlineCreateLabel(name, field.widgetId),
       relationTextValue: relationKeyword || relation?.displayName || selectedRelation?.label || '',
       many2oneCreateToken: MANY2ONE_CREATE_OPTION,
       many2oneSearchToken: MANY2ONE_SEARCH_MORE_OPTION,
@@ -218,6 +219,9 @@ export function canonicalFieldToFormSection(
     inputPlaceholder: field.placeholder || undefined,
     span: field.span,
     value: relation ? relation.displayName : field.value,
+    readonlyDisplayText: isReferenceType(type) ? field.referenceText ?? referenceDisplay(
+      type, field.fieldCode, '', { [field.fieldCode]: field.value },
+    ) : undefined,
     relationValue: relation || field.value,
     inputValue: relation ? relation.id : inputValue(field.value, type),
     dateRangeEndField: dateRangeEndField || undefined,

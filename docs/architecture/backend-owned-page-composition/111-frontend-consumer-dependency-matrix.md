@@ -11,7 +11,7 @@
 | `formStructureContract.fieldRoles` | `legacyLayoutNormalizer` / `canonicalNativeFormBridge` |
 | `formStructureContract.fieldOwnership` | 治理/诊断（`schema.ts` 解码） |
 | `formStructureContract.structureAuthority` | `legacyLayoutNormalizer` |
-| `dataContract.mainData` | `useRecordFormLayout` / `readonlyMainDataCoverage` |
+| `dataContract.mainData` | `useRecordFormLayout` / `resolveContractV2ModifierValues` |
 | `dataContract.dataMeta.fieldGroups` | `BoundFormSettingsPanel` / 配置面 |
 | `statusContract.widgetStatus` | `contractFormPresenter` |
 | `modifiers`（raw） | `nativeModifierComparison` / 运行时求值 |

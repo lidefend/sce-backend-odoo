@@ -107,14 +107,30 @@ function resolveApiPath(path: string) {
   return String(path || '').trim() || '/';
 }
 
-async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = {}) {
+async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit, headers: Headers) {
   const session = useSessionStore();
-  const headers = new Headers(options.headers ?? {});
+  const sessionDb = session.sessionDb;
+  const sessionToken = session.token;
+  const contextEpoch = currentContextEpoch();
+  const contextSignal = currentContextSignal();
+  const signal = options.signal && options.signal !== contextSignal
+    ? AbortSignal.any([contextSignal, options.signal]) : contextSignal;
   const existingTrace = headers.get('x-trace-id');
   const traceId = existingTrace || generateTraceId();
 
-  const previewToken = readConfigurationPreviewToken();
-  if (previewToken) headers.set('X-Configuration-Preview', previewToken);
+  function assertCurrent(response?: Response) {
+    const contextChanged = contextEpoch !== currentContextEpoch()
+      || sessionDb !== session.sessionDb || sessionToken !== session.token;
+    if (contextChanged || signal.aborted) {
+      const resolvedTrace = response ? resolveTraceId(response, undefined, traceId) : traceId;
+      throw new ApiError(contextChanged ? 'Request context changed' : 'Request cancelled', 0, resolvedTrace, {
+        reasonCode: contextChanged ? 'REQUEST_CONTEXT_CHANGED' : 'REQUEST_CANCELLED',
+        kind: 'cancelled',
+        retryable: false,
+      });
+    }
+  }
+
   headers.set('Content-Type', 'application/json');
   headers.set('x-trace-id', traceId);
   headers.set('x-tenant', config.tenant);
@@ -132,11 +148,12 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
   const isAnonymousIntent = intentName === 'login' || intentName === 'auth.login' || intentName === 'session.bootstrap' || intentName === 'sys.intents';
   // Batch C: never send a client database header. The entry namespace selects
   // the database; a client hint is a conflict (409 NS_DATABASE_HINT_CONFLICT).
+  const bearerToken = isAnonymousIntent ? null : sessionToken;
   if (isAnonymousIntent) {
     headers.set('X-Anonymous-Intent', '1');
-  }
-  if (session.token && !isAnonymousIntent) {
-    headers.set('Authorization', `Bearer ${session.token}`);
+    headers.delete('Authorization');
+  } else if (bearerToken) {
+    headers.set('Authorization', `Bearer ${bearerToken}`);
   }
 
   const debugIntent =
@@ -173,17 +190,19 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
     logger.warn(`[SPA API] Forcing credentials=omit (requested: ${requestedCreds})`);
   }
 
+  assertCurrent();
   let response: Response;
   try {
     response = await fetch(`${config.apiBaseUrl}${resolvedPath}`, {
       ...options,
       headers,
-      signal: options.signal || currentContextSignal(),
+      signal,
       // Portal shell authentication is token-based; do not send Odoo session cookies
       // to avoid cross-origin session/auth side effects.
       credentials: 'omit',
     });
   } catch (err) {
+    assertCurrent();
     const message = err instanceof Error ? err.message : 'Network request failed';
     throw new ApiError(message, 0, traceId, {
       reasonCode: 'NETWORK_ERROR',
@@ -192,6 +211,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
     });
   }
 
+  assertCurrent(response);
   // A2: 响应诊断 - 针对 system.init 请求
   if (isAppInitRequest && debugIntent) {
     const responseClone = response.clone();
@@ -230,9 +250,10 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
     } catch (error) {
       logger.warn('[A2] 无法解析响应:', error);
     }
+    assertCurrent(response);
   }
 
-  if (response.status === 401) {
+  if (response.status === 401 && bearerToken) {
     session.clearSession();
     redirectForExpiredSession();
     throw new ApiError('unauthorized', 401, traceId, {
@@ -309,11 +330,13 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
       details = payload?.error?.details || payload?.details;
       traceIdFromBody = extractTraceIdFromBody(body);
     } catch {
-      const text = await response.text();
+      assertCurrent(response);
+      const text = await response.text().finally(() => assertCurrent(response));
       if (text) {
         message = text;
       }
     }
+    assertCurrent(response);
     const resolvedTrace = resolveTraceId(response, body, traceId);
     throw new ApiError(message, response.status, traceIdFromBody || resolvedTrace, {
       reasonCode,
@@ -335,7 +358,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
     };
   }
 
-  const body = (await response.json()) as T;
+  const body = (await response.json().finally(() => assertCurrent(response))) as T;
   const resolvedTrace = resolveTraceId(response, body, traceId);
   return {
     body,
@@ -347,7 +370,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
 
 const idempotentRequests = new Map<string, Promise<ApiRawResponse<unknown>>>();
 
-function idempotentIntentKey(path: string, options: RequestInit): string {
+function idempotentIntentKey(path: string, options: RequestInit, headers: Headers): string {
   if (!String(path || '').startsWith('/api/v1/intent') || options.method !== 'POST' || typeof options.body !== 'string') return '';
   try {
     const payload = JSON.parse(options.body) as {
@@ -363,11 +386,12 @@ function idempotentIntentKey(path: string, options: RequestInit): string {
       || (intent === 'api.data' && ['read', 'list', 'search'].includes(op));
     if (!idempotent) return '';
     const session = useSessionStore();
-    // Result identity is the whole normalized payload: keyword, paging,
-    // ordering, grouping and any future op-specific key all change the
-    // response, so an allowlist is not a safe basis for coalescing.
-    const identity = buildIdempotentIntentIdentity(payload);
-    return `${session.sessionDb}|${session.token || ''}|${currentContextEpoch()}|${identity}`;
+    // Trace IDs describe a call, while the remaining headers can select its representation.
+    const resultHeaders = [...headers.entries()].filter(([name]) => name !== 'x-trace-id');
+    return JSON.stringify([
+      path, session.sessionDb, session.token, currentContextEpoch(), buildIdempotentIntentIdentity(payload),
+      resultHeaders, options.cache, options.mode, options.redirect, options.integrity,
+    ]);
   } catch {
     return '';
   }
@@ -375,20 +399,19 @@ function idempotentIntentKey(path: string, options: RequestInit): string {
 
 export async function apiRequestRaw<T>(path: string, options: RequestInit = {}) {
   const requestHeaders = new Headers(options.headers ?? {});
-  if (requestHeaders.has('if-none-match')) {
-    return apiRequestRawUncoalesced<T>(path, options);
+  const previewToken = readConfigurationPreviewToken();
+  if (previewToken) requestHeaders.set('X-Configuration-Preview', previewToken);
+  if (options.signal || requestHeaders.has('if-none-match')) {
+    return apiRequestRawUncoalesced<T>(path, options, requestHeaders);
   }
-  const key = idempotentIntentKey(path, options);
-  if (!key) return apiRequestRawUncoalesced<T>(path, options);
+  const key = idempotentIntentKey(path, options, requestHeaders);
+  if (!key) return apiRequestRawUncoalesced<T>(path, options, requestHeaders);
   const existing = idempotentRequests.get(key);
   if (existing) return existing as Promise<ApiRawResponse<T>>;
-  const request = apiRequestRawUncoalesced<T>(path, options);
+  const request = apiRequestRawUncoalesced<T>(path, options, requestHeaders);
   idempotentRequests.set(key, request as Promise<ApiRawResponse<unknown>>);
   try {
     return await request;
-  } catch (error) {
-    if (idempotentRequests.get(key) === request) idempotentRequests.delete(key);
-    throw error;
   } finally {
     // Coalesce only truly concurrent reads. A resolved response must never act
     // as a business-data TTL cache because mutations require an immediate

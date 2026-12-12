@@ -25,7 +25,8 @@ or industry-owned business rules.
 | `ActionView.vue` | Route component for action/list/kanban/scene surfaces. | May orchestrate route state, session state, page contracts, and view runtimes. |
 | `usePageContract('action')` | Consumes action-page contract text, actions, sections, and targets. | Contract consumption only; no local permission invention. |
 | `useActionPageModel` | Builds the current action-page view model from records, contracts, and runtime state. | View-model assembly; no API writes. |
-| `useActionViewActionRuntime` | Executes action commands and navigation effects. | Keep transaction boundary in runtime until behavior coverage exists. |
+| `useActionViewActionRuntime` | Executes declared action commands and applies navigation, feedback and refresh while the initiating collection query owns the operation. | Keep dispatch and asynchronous settlement together. |
+| `useHierarchyCommandRuntime` | Matches hierarchy command placements to the current page action rule and validates the selected row. | Hierarchy renderers supply selection and their read callback. ActionView owns dispatch, dialogs, feedback and the refresh policy. |
 
 ## Responsibility Bands
 
@@ -39,10 +40,10 @@ or industry-owned business rules.
 | Contract actions and navigation | Header actions, focus actions, create record flow, business category picker, internal route navigation, external URL navigation. | Keep navigation side effects at current boundary. |
 | List preferences | Visibility/order/width load, save, optimistic status, timer cleanup, and preference policy application. | Extract pure normalization and scope builders before moving API calls. |
 | Lifecycle and error state | Mounted load, menu-only redirect, generic record-context event listener, route watches, retained route full path, render error state. | Keep watch/reload chain in page until regression coverage exists. |
-| Activity runtime query normalization | `normalizeActivityRuntimeRouteQuery` whitelists route query keys and normalizes activity runtime query state. | Pure helper in `actionViewRouteRuntime.ts`; no router, API, session, or notification access. |
-| Activity runtime route state builder | `buildActivityRuntimeRouteState` merges current route query, local list state, and route-sync extras before normalization. | Pure helper in `actionViewRouteRuntime.ts`; page remains responsible for session writes. |
+| Activity runtime query normalization | The `normalizeActivityRuntimeRouteQuery` helper projects the committed route into restorable list state. | Pure helper in `activityRuntimeQuery.ts`, shared by tab state and durable session storage. |
+| Activity route restoration | The `mergeActivityRuntimeRouteQuery` helper overlays stored list-state keys when reopening an activity. | Shares normalization with persistence and preserves the activity's base route identity. |
 | Activity route key builder | `buildActionActivityRouteKey` builds the action/menu activity runtime key from route params and query values. | Pure helper in `actionViewRouteRuntime.ts`; page remains responsible for reading route state. |
-| Button status projection | `applyActionViewV2ButtonStatus` maps v2 button status contracts onto action presentation buttons. | Pure helper in `actionViewContractActionRuntime.ts`; page remains responsible for collecting the current contract status map. |
+| Button status projection | `applyActionViewV2ButtonStatus` maps V2 button status onto action presentation buttons and requires a unique executable status for a native command. | Pure helper in `actionViewContractActionRuntime.ts`; page remains responsible for collecting the current contract status map. |
 | Business category create query | `buildBusinessCategoryCreateNavQuery` maps create-picker category metadata into navigation query defaults. | Pure helper in `navigationContext.ts`; page remains responsible for `resolveCarryQuery` and router navigation. |
 
 ## Current Side-Effect Boundaries
@@ -54,16 +55,17 @@ These functions own side effects today and should not be moved as a batch:
 | `openCreateRecordWithBusinessCategory` | Builds create-route query and opens the business category flow. |
 | `openCreateRecord` | Performs create navigation through `router.push`. |
 | `handleSceneBlockAction` | Runs scene block action routing and external navigation. |
-| `runBatchPolicyAction` | Runs archive/activate/delete API mutations, confirmation, busy state, feedback, and reload. |
-| `handleSaveFavorite` | Persists action favorite state and refreshes local UI state. |
+| `runBatchPolicyAction` | Validates the current selection capability and intent, binds delete preflight to the selected records and scope, and settles only the confirmed response within the owning query. |
+| `handleSaveFavorite` and `handleDeleteFavorite` | Execute the declared favorite mutation and distinguish its result from refresh. `captureFavoriteRefresh` owns the committed collection route and list load. |
+| `useActionViewCollectionActionRuntime` and `NativeImportWizard` | The collection supplies the current query and capability authority. The wizard gates the native request chain and confirms matching execution receipts. The collection reports committed results and refresh failures separately. |
 | `applyRoutePatchAndReload` | Applies route patches and triggers reload. |
 | `syncRouteStateAndReload` | Synchronizes route state and triggers reload. |
 | `restartLoadWithRouteSync` | Restarts load after route-sync decisions. |
-| `loadListColumnPreference` | Owned by the scoped preference runtime: `createScopedPreferenceRuntime` in `app/runtime/scopedPreferenceRuntime.ts` performs the load/queue, `app/runtime/listPreferenceProjection.ts` reads and projects the stored preference, and ActionView only wires the runtime and applies the projected state. |
+| `loadListColumnPreference` | Owned by the scoped preference runtime: `createScopedPreferenceRuntime` in `app/runtime/scopedPreferenceRuntime.ts` performs the load/queue, `app/runtime/listPreferenceProjection.ts` reads and projects the stored preference, and ActionView wires the committed request context and applies the projected state. An in-flight projection keeps the current preference lookup, and settled policy changes invalidate it. |
 | `handleListColumnVisibilityChange` | Saves visibility preference changes. |
 | `handleListColumnOrderChange` | Saves column order preference changes. |
 | `handleListColumnWidthsChange` | Saves column width preference changes and updates timer-backed status. |
-| `handleToggleRecordFavorite` | Writes record-level favorite field state and rolls back on error. |
+| Record favorite | The collection renders the published favorite value. A list-level versioned write declaration is required before exposing an edit action. |
 | `redirectMenuOnlyRouteIfNeeded` | Resolves menu-only routes and performs canonical `router.replace` navigation. |
 | `onMounted` and route watches | Own initial load, record-context listener, route reloads, and cleanup. |
 
@@ -96,7 +98,7 @@ Stage 1 is complete:
 
 Stage 2 is complete:
 
-- `actionViewRouteRuntime.ts` owns the pure
+- `activityRuntimeQuery.ts` owns the pure
   `normalizeActivityRuntimeRouteQuery` helper;
 - `ActionView.vue` imports the helper and keeps only session write
   orchestration in `updateActivityRuntimeQueryFromRoute` and
@@ -108,11 +110,10 @@ Stage 2 is complete:
 
 Stage 3 is complete:
 
-- `actionViewRouteRuntime.ts` also owns the pure
-  `buildActivityRuntimeRouteState` helper;
-- `ActionView.vue` keeps `syncRouteListState` as orchestration only:
-  route-preset sync first, activity runtime route state build second, session
-  write last;
+- `ActionView.vue` persists activity list state from the committed route once.
+  Route preset changes request navigation using the existing synchronization runtime;
+- `activityRuntimeQuery.ts` owns normalization and restoration for durable
+  activity query state;
 - `ActionView.vue` is locked at `<=3736` lines;
 - no router, API, session, lifecycle, window, or notification side effects were
   moved.

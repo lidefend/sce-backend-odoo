@@ -13,10 +13,11 @@ export function createScopedPreferenceRuntime<Scope, Value>(options: {
   let sequence = 0;
   let contractKey: string | null = null;
   let hasSeenContract = false;
+  let contractPending = false;
   let snapshot: { value: Value } | null = null;
 
   function apply() {
-    if (contractKey !== null && snapshot) {
+    if (!contractPending && contractKey !== null && snapshot) {
       try { options.apply(snapshot.value); }
       catch (error) {
         snapshot = null;
@@ -43,23 +44,31 @@ export function createScopedPreferenceRuntime<Scope, Value>(options: {
     }
   }
   return {
-    sync(nextIdentity: string, nextScope: Scope, nextContractKey: string | null) {
+    sync(nextIdentity: string, nextScope: Scope, nextContractKey: string | null | undefined) {
+      const wasPending = contractPending;
+      contractPending = nextContractKey === undefined;
       if (nextIdentity !== identity) {
         identity = nextIdentity;
         scope = nextScope;
         generation += 1;
         sequence += 1;
-        contractKey = nextContractKey;
-        hasSeenContract = nextContractKey !== null;
+        contractKey = nextContractKey ?? null;
+        hasSeenContract = contractKey !== null;
         snapshot = null;
         options.clear();
         if (identity) void load();
         return;
       }
-      if (nextContractKey === contractKey) return;
+      // Undefined is an in-flight projection, while null is a settled absence.
+      if (nextContractKey === undefined) return;
+      if (nextContractKey === contractKey) {
+        if (wasPending) apply();
+        return;
+      }
       const firstReady = !hasSeenContract && nextContractKey !== null;
       hasSeenContract ||= nextContractKey !== null;
       contractKey = nextContractKey;
+      generation += 1;
       if (firstReady) {
         // Initial contract arrival must not repeat the already parallel GET.
         apply();

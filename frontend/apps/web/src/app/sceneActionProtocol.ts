@@ -65,10 +65,9 @@ export function normalizeSceneActionProtocol(row: unknown): SceneActionProtocol 
       }
     : undefined;
 
-  const onSuccess = asTextArray(refreshRaw.on_success);
-  const refreshPolicy = onSuccess.length
+  const refreshPolicy = Array.isArray(refreshRaw.on_success)
     ? {
-        on_success: onSuccess,
+        on_success: asTextArray(refreshRaw.on_success),
         on_failure: asTextArray(refreshRaw.on_failure),
         mode: asText(refreshRaw.mode) || undefined,
         scope: asText(refreshRaw.scope) || undefined,

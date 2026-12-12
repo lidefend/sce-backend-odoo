@@ -446,7 +446,7 @@ class ApiDataImportHandler(BaseIntentHandler):
         supplied_key = params.get("idempotency_key")
         key = supplied_key.strip() if isinstance(supplied_key, str) else ""
         if phase == "execute" and (not key.startswith(IMPORT_KEY_PREFIX) or not key[len(IMPORT_KEY_PREFIX):]):
-            return self._err(400, "执行导入需要当前契约声明的 idempotency_key", REASON_MISSING_PARAMS)
+            return self._err(400, "缺少有效的导入提交标识，请重新发起导入", REASON_MISSING_PARAMS)
         columns, columns_error = self._read_columns(params)
         fields, fields_error = self._read_fields(params)
         if columns_error or fields_error:

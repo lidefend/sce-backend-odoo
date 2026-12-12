@@ -11,6 +11,8 @@ export interface RouteAuthorityRecordContextSnapshot {
   company_name: string;
   operation_strategy: string;
   operation_strategy_label: string;
+  request_context?: Record<string, unknown>;
+  clear_request_context?: Record<string, unknown>;
 }
 
 export interface RouteAuthorityEntry {
@@ -217,18 +219,23 @@ export function routeAuthorityForPrincipal(
 export function nextRouteAuthorityRecordContext(
   current: RecordContextContract,
   snapshot: RouteAuthorityRecordContextSnapshot,
-): RecordContextContract | null {
+): RecordContextContract | null | undefined {
   const currentSelectedRecordId = positiveInteger(current.selected?.id);
   const nextSelectedRecordId = positiveInteger(snapshot.selected?.id);
   const currentCompanyId = positiveInteger(current.company_id || current.selected?.company_id);
   const nextCompanyId = positiveInteger(snapshot.company_id || snapshot.selected?.company_id);
   const currentOperation = String(current.operation_strategy || current.selected?.operation_strategy || '').trim();
   const nextOperation = String(snapshot.operation_strategy || snapshot.selected?.operation_strategy || '').trim();
-  if (
-    currentSelectedRecordId === nextSelectedRecordId
-    && currentCompanyId === nextCompanyId
-    && currentOperation === nextOperation
-  ) return null;
+  const sameScope = currentCompanyId === nextCompanyId && currentOperation === nextOperation;
+  if (sameScope && currentSelectedRecordId === nextSelectedRecordId) return null;
+  const clearContext = snapshot.clear_request_context ?? (sameScope ? current.clear_request_context : undefined);
+  const declaredOption = current.options?.find((option) => positiveInteger(option.id) === nextSelectedRecordId
+    && (!option.company_id || positiveInteger(option.company_id) === nextCompanyId)
+    && (!option.operation_strategy || option.operation_strategy === nextOperation));
+  const requestContext = snapshot.request_context ?? (nextSelectedRecordId
+    ? snapshot.selected?.request_context ?? declaredOption?.request_context
+    : clearContext);
+  if (!requestContext) return undefined;
   return {
     ...current,
     selected: snapshot.selected ?? null,
@@ -238,6 +245,8 @@ export function nextRouteAuthorityRecordContext(
     operation_strategy_label: String(
       snapshot.operation_strategy_label || snapshot.selected?.operation_strategy_label || '',
     ).trim(),
+    request_context: requestContext,
+    clear_request_context: clearContext ?? {},
   };
 }
 

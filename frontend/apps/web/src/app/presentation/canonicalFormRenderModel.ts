@@ -42,6 +42,7 @@ export type CanonicalFormField = {
   label: string;
   hideLabel: boolean;
   value: unknown | CanonicalRelationValue;
+  referenceText?: string;
   fieldType: string;
   componentKey: string;
   componentResolution: import('./professionalComponentRegistry').ProfessionalComponentResolution;

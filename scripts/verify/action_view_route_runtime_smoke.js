@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 'use strict';
 
+const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const ts = require('../../frontend/apps/web/node_modules/typescript');
+const { watch, nextTick } = require('../../frontend/apps/web/node_modules/vue');
+const vueRouter = require('../../frontend/apps/web/node_modules/vue-router');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SOURCE = path.join(
@@ -12,8 +15,8 @@ const SOURCE = path.join(
   'frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts',
 );
 
-function loadRuntime() {
-  const source = fs.readFileSync(SOURCE, 'utf8');
+function loadRuntime(sourcePath = SOURCE) {
+  const source = fs.readFileSync(sourcePath, 'utf8');
   const transpiled = ts.transpileModule(source, {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
@@ -24,10 +27,16 @@ function loadRuntime() {
   const module = { exports: {} };
   const sandbox = {
     module,
+    URLSearchParams,
     exports: module.exports,
     require: (name) => {
+      if (name === 'vue-router') return vueRouter;
+      if (name.endsWith('actionViewSurfaceContract')) return {};
+      if (name.endsWith('actionViewGroupDrilldownRuntime')) {
+        return loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/runtime/actionViewGroupDrilldownRuntime.ts'));
+      }
       if (name.endsWith('navigationContext')) {
-        return { pickContractNavQuery: (_current, patch) => ({ ...patch }) };
+        return loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/navigationContext.ts'));
       }
       if (name.endsWith('workspaceContext')) {
         return { stripWorkspaceContext: (query) => ({ ...(query || {}) }) };
@@ -47,7 +56,7 @@ function loadRuntime() {
       throw new Error(`unexpected require: ${name}`);
     },
   };
-  vm.runInNewContext(transpiled, sandbox, { filename: SOURCE });
+  vm.runInNewContext(transpiled, sandbox, { filename: sourcePath });
   return module.exports;
 }
 
@@ -59,9 +68,151 @@ function assertDeepEqual(actual, expected, label) {
   }
 }
 
-function main() {
+function verifyListControlQuery(runtime) {
+  const { resolveRoutePresetActiveFilterValue } = loadRuntime(
+    path.join(ROOT, 'frontend/apps/web/src/app/runtime/actionViewRoutePresetRuntime.ts'),
+  );
+  const current = {
+    order: 'name asc',
+    search: 'old',
+    list_offset: '40',
+    group_offset: '2',
+    list_limit: '50',
+    group_by: 'project_id',
+    saved_filter: 'mine',
+  };
+  const searchQuery = runtime.buildActionViewPatchedRouteQuery(current, runtime.buildActionViewListControlPatch({ search: 'new' }));
+  assert.deepEqual({ ...searchQuery }, {
+    search: 'new',
+    order: 'name asc',
+    list_limit: '50',
+    group_by: 'project_id',
+    saved_filter: 'mine',
+  }, 'a search resets pagination without dropping the current sort, group and saved filter');
+  const legacyQuery = runtime.buildActionViewPatchedRouteQuery({ sort: 'name desc', search: 'old' }, runtime.buildActionViewListControlPatch({
+    search: undefined,
+    field_filter: 'encoded-filter',
+  }));
+  assert.deepEqual({ ...legacyQuery }, {
+    order: 'name desc',
+    field_filter: 'encoded-filter',
+  }, 'legacy sort is carried into the canonical order key and clearing search removes it');
+  assertDeepEqual(['active', 'archived', '', 'invalid'].map(resolveRoutePresetActiveFilterValue),
+    ['active', 'archived', 'all', 'all'], 'active-state selection follows the committed query, including its absence');
+}
+
+function verifyGroupedListControls(runtime) {
+  const modulePath = (file) => path.join(ROOT, 'frontend/apps/web/src/app/runtime', file);
+  const { parseGroupPageOffsets, serializeGroupPageOffsets } = loadRuntime(modulePath('actionViewGroupWindowRuntime.ts'));
+  const pageOffsets = { 'name:a': 3, 'name:50%': 9, 'name:a:b': 6 };
+  assert.deepEqual({ ...parseGroupPageOffsets(serializeGroupPageOffsets(pageOffsets)) }, pageOffsets,
+    'stored offsets restore the original group keys without encoded aliases');
+  assert.deepEqual({ ...parseGroupPageOffsets('name:50%:9') }, { 'name:50%': 9 },
+    'unescaped percent in a legacy group key does not break the rest of the route');
+  const { resolveRouteSelectionState } = loadRuntime(modulePath('actionViewContractLoadRuntime.ts'));
+  const { useActionViewGroupRuntime } = loadRuntime(modulePath('useActionViewGroupRuntime.ts'));
+  const { mergeActivityRuntimeRouteQuery } = loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/activityRuntimeQuery.ts'));
+  const cleared = runtime.buildActionViewPatchedRouteQuery({
+    search: 'old', order: 'name asc', active_filter: 'active', field_filter: 'encoded', preset: 'recommended',
+    preset_filter: 'open', saved_filter: 'mine', list_offset: '40', group_by: 'project_id', group_value: 'Project',
+    group_sort: 'asc', group_collapsed: 'old', group_page: 'old:1', group_sample_limit: '6', group_offset: '8',
+    group_fp: 'fingerprint', group_wid: 'window', group_wdg: 'digest', group_wik: 'identity', ctx_source: 'workspace',
+  }, runtime.buildActionViewClearListConditionsPatch());
+  assert.deepEqual({ ...cleared }, {
+    order: 'name asc', saved_filter_cleared: '1', group_by_cleared: '1', ctx_source: 'workspace',
+  }, 'clear-all preserves order and navigation context, and clears every filter and group query');
+  const reopened = new URL(mergeActivityRuntimeRouteQuery('/p/list#board', cleared), 'https://test.invalid');
+  assert.equal(reopened.searchParams.get('saved_filter_cleared'), '1');
+  assert.equal(reopened.hash, '#board');
+  const savedFilterInput = { activeSavedFilterKey: 'mine', savedFilterChips: [{ key: 'mine', isDefault: true }] };
+  assert.equal(resolveRouteSelectionState(savedFilterInput).activeSavedFilterKey, 'mine');
+  assert.equal(resolveRouteSelectionState({ ...savedFilterInput, routeSavedFilterClearedRaw: '1', routeSavedFilterRaw: 'mine' }).activeSavedFilterKey, '');
+
+  const key = { value: 'old-group' };
+  const domain = { value: [['name', '=', 'Old']] };
+  let commit;
+  const patches = [];
+  const displayPatches = [];
+  const controls = useActionViewGroupRuntime({
+    activeGroupSummaryKey: key,
+    activeGroupSummaryDomain: domain,
+    groupWindowPrevOffset: { value: null },
+    groupWindowNextOffset: { value: 8 },
+    listProfile: { value: { grouping: { sample_limits: [3, 6], default_sample_limit: 3 } } },
+    applyRoutePatchAndReload: (patch, applyCommittedState) => {
+      patches.push(patch);
+      commit = applyCommittedState;
+    },
+    syncRoutePatch: (patch) => displayPatches.push(patch),
+  });
+  controls.handleOpenGroupedRows({ key: 'new-group', label: 'New', count: 50, domain: [['name', '=', 'New']] });
+  assert.equal(key.value, 'old-group', 'group drilldown only replaces the domain after commitment');
+  commit();
+  assert.equal(key.value, 'new-group');
+  assert.deepEqual(domain.value, [['name', '=', 'New']]);
+  controls.handleGroupWindowNext();
+  controls.handleGroupSampleLimitChange(6);
+  controls.handleGroupSortChange('asc');
+  controls.handleGroupCollapsedChange(['a', 'b']);
+  assert.equal(patches[1].group_offset, 8);
+  assert.equal(patches[2].group_sample_limit, 6);
+  assert.ok(Object.hasOwn(patches[2], 'group_page') && patches[2].group_page === undefined);
+  assert.equal(displayPatches[0].group_sort, 'asc');
+  assert.equal(displayPatches[1].group_collapsed, 'a,b');
+}
+
+async function verifyListQueryNavigation() {
+  const { createActionViewQueryNavigation } = loadRuntime(
+    path.join(ROOT, 'frontend/apps/web/src/app/runtime/actionViewNavigationApplyRuntime.ts'),
+  );
+  const router = vueRouter.createRouter({
+    history: vueRouter.createMemoryHistory(),
+    routes: [{ path: '/p/:sceneKey', component: {} }],
+  });
+  await router.push('/p/list?search=initial#list');
+  const { replaceQuery, consumeCallerOwnedReload } = createActionViewQueryNavigation(router);
+  const watcherLoads = [];
+  const stopWatch = watch(
+    () => router.currentRoute.value.fullPath,
+    (fullPath) => {
+      if (!consumeCallerOwnedReload(fullPath)) watcherLoads.push(fullPath);
+    },
+  );
+  router.beforeEach((to) => {
+    if (to.query.search === 'denied') return false;
+    if (to.query.search === 'error') throw new Error('guard rejected the query');
+    if (to.query.search === 'redirect') return '/p/list?search=redirected#list';
+  });
+  router.onError(() => {});
+
+  assertDeepEqual(await replaceQuery({ search: 'owned' }, true), 'committed', 'caller-owned query is committed');
+  assertDeepEqual(router.currentRoute.value.fullPath, '/p/list?search=owned#list', 'query replacement preserves the fragment');
+  assertDeepEqual(watcherLoads, [], 'successful caller-owned query does not load twice');
+  assertDeepEqual(await replaceQuery({ search: 'owned' }, true), 'unchanged', 'duplicate replacement reports an unchanged query');
+  await router.push('/p/list?search=external#list');
+  assertDeepEqual(watcherLoads.splice(0), ['/p/list?search=external#list'], 'duplicate replacement does not swallow the next route load');
+
+  assertDeepEqual(await replaceQuery({ search: 'denied' }, true), 'failed', 'aborted query is reported as failed');
+  assertDeepEqual(await replaceQuery({ search: 'error' }, true), 'failed', 'guard error is reported as failed');
+  const superseded = replaceQuery({ search: 'latest' }, true);
+  const latest = replaceQuery({ search: 'latest' }, true);
+  assertDeepEqual(await superseded, 'failed', 'superseded same-target sync is reported as failed');
+  assertDeepEqual(await latest, 'committed', 'latest same-target sync retains ownership');
+  assertDeepEqual(watcherLoads, [], 'superseded cleanup does not allow a duplicate load');
+
+  assertDeepEqual(await replaceQuery({ search: 'redirect' }, true), 'failed', 'redirect did not commit the requested query');
+  assertDeepEqual(await replaceQuery({ search: 'patched' }), 'committed', 'route-owned patch commits');
+  await nextTick();
+  assertDeepEqual(watcherLoads, ['/p/list?search=redirected#list', '/p/list?search=patched#list'], 'redirect and route-owned patch are loaded by the watcher');
+  stopWatch();
+}
+
+async function main() {
   const runtime = loadRuntime();
-  const normalize = runtime.normalizeActivityRuntimeRouteQuery;
+  verifyListControlQuery(runtime);
+  verifyGroupedListControls(runtime);
+  const activityQuery = loadRuntime(path.join(ROOT, 'frontend/apps/web/src/app/activityRuntimeQuery.ts'));
+  const normalize = activityQuery.normalizeActivityRuntimeRouteQuery;
   if (typeof normalize !== 'function') {
     throw new Error('normalizeActivityRuntimeRouteQuery must be exported');
   }
@@ -118,46 +269,35 @@ function main() {
     'drop empty scalar and array values',
   );
 
-  assertDeepEqual(
-    runtime.buildActivityRuntimeRouteState({
-      currentQuery: {
-        search: 'old',
-        active_filter: 'archived',
-        ignored: 'drop',
-        group_wik: 'stable',
-      },
-      searchTerm: 'new search',
-      filterValue: 'all',
-      savedFilter: 'saved-a',
-      groupBy: 'company_id',
-      groupSampleLimit: 9,
-      groupSort: 'asc',
-      extra: {
-        group_page: 'company_id:2',
-        group_sort: 'desc',
-      },
-    }),
-    {
-      search: 'new search',
-      group_wik: 'stable',
-      saved_filter: 'saved-a',
-      group_by: 'company_id',
-      group_sample_limit: '9',
-      group_sort: 'desc',
-      group_page: 'company_id:2',
-    },
-    'build activity runtime route state from current route and local state',
+  const query = normalize({
+    field_filter: '{"field":"name","value":"北区"}',
+    order: 'name asc',
+    list_offset: 40,
+    group_by_cleared: true,
+    preset_filter: 'ready',
+    context_raw: '{"company_id":9}',
+    menu_id: 12,
+    record_id: 99,
+    preview_token: 'not-retained',
+    q: { not: 'a scalar' },
+  });
+  assertDeepEqual(query, {
+    order: 'name asc',
+    field_filter: '{"field":"name","value":"北区"}',
+    preset_filter: 'ready',
+    list_offset: '40',
+    group_by_cleared: 'true',
+  }, 'keep route presentation state and exclude route identity and authority');
+  assertDeepEqual(activityQuery.readActivityListOffset(['40', '20']), 40, 'restore the active page offset');
+  assertDeepEqual(activityQuery.readActivityListOffset('invalid'), 0, 'malformed pagination never sends a non-finite offset');
+  const restored = activityQuery.mergeActivityRuntimeRouteQuery(
+    '/p/project.list?record_id=17&order=id+desc#notes#part',
+    { ...query, record_id: '99', preview_token: 'not-retained' },
   );
-
-  if (runtime.buildActionActivityRouteKey({ actionId: 42, menuId: 9 }) !== 'action:42:menu:9') {
-    throw new Error('activity route key must use the contract bootstrap action id');
-  }
-  if (runtime.buildActionActivityRouteKey({ actionId: '', menuId: '' }) !== '') {
-    throw new Error('activity route key must not invent an action id from route query');
-  }
-  if (runtime.buildActionActivityRouteKey({ actionId: '', menuId: 9 }) !== '') {
-    throw new Error('activity route key must be empty without an action id');
-  }
+  assertDeepEqual(restored,
+    '/p/project.list?record_id=17&order=name+asc&field_filter=%7B%22field%22%3A%22name%22%2C%22value%22%3A%22%E5%8C%97%E5%8C%BA%22%7D&preset_filter=ready&list_offset=40&group_by_cleared=true#notes#part',
+    'restore only runtime fields while preserving record identity and the complete fragment');
+  assertDeepEqual(normalize({ view_mode: 'form', group_sort: 'invalid' }), undefined, 'a query without runtime state produces no snapshot');
 
   assertDeepEqual(
     runtime.buildScenePageRouteTarget({
@@ -172,7 +312,11 @@ function main() {
     'continue processing keeps the effective Scene identity and record context',
   );
 
+  await verifyListQueryNavigation();
   console.log('[action_view_route_runtime_smoke] PASS');
 }
 
-main();
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

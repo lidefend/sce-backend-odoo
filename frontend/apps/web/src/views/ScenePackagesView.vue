@@ -9,13 +9,14 @@
         v-for="action in headerActions"
         :key="action.key"
         class="secondary"
-        :disabled="busy"
+        :disabled="headerActionBusy"
         @click="executeHeaderAction(action.key)"
       >
         {{ action.label }}
       </ScButton>
     </header>
 
+    <StatusPanel v-if="headerActionDefect" title="页头动作契约错误" :contract-defect="headerActionDefect" variant="error" />
     <StatusPanel
       v-if="pageSectionEnabled('status_loading', true) && pageSectionTagIs('status_loading', 'section') && busy && !packages.length"
       :title="pageText('loading_title', 'Loading packages...')"
@@ -105,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
 import ScButton from '../components/design-system/ScButton.vue';
@@ -114,7 +115,7 @@ import ScSelect from '../components/design-system/ScSelect.vue';
 import ScTextarea from '../components/design-system/ScTextarea.vue';
 import IntentConfirmationDialog from '../components/business/IntentConfirmationDialog.vue';
 import { usePageContract } from '../app/pageContract';
-import { executePageContractAction } from '../app/pageContractActionRuntime';
+import { usePublishedPageHeaderActions } from '../app/action_runtime/usePublishedPageHeaderActions';
 import {
   scenePackageDryRunImport,
   scenePackageExport,
@@ -153,13 +154,16 @@ const exportResult = ref<Record<string, unknown> | null>(null);
 const router = useRouter();
 const pageContract = usePageContract('scene_packages');
 const pageText = pageContract.text;
-const pageActionIntent = pageContract.actionIntent;
-const pageActionTarget = pageContract.actionTarget;
-const pageGlobalActions = pageContract.globalActions;
+const { headerActions, headerActionDefect, headerActionBusy, executeHeaderAction } = usePublishedPageHeaderActions({
+  pageKey: 'scene_packages',
+  pageContract,
+  router,
+  onRefresh: loadPackages,
+  isBusy: () => busy.value,
+});
 const pageSectionEnabled = pageContract.sectionEnabled;
 const pageSectionStyle = pageContract.sectionStyle;
 const pageSectionTagIs = pageContract.sectionTagIs;
-const headerActions = computed(() => pageGlobalActions.value);
 
 function parsePackageJson(): Record<string, unknown> {
   const raw = importText.value.trim();
@@ -262,25 +266,6 @@ async function runExport() {
 
 onMounted(loadPackages);
 
-async function executeHeaderAction(actionKey: string) {
-  const handled = await executePageContractAction({
-    actionKey,
-    router,
-    actionIntent: pageActionIntent,
-    actionTarget: pageActionTarget,
-    onRefresh: loadPackages,
-    onFallback: async (key) => {
-      if (key === 'refresh_page') {
-        await loadPackages();
-        return true;
-      }
-      return false;
-    },
-  });
-  if (!handled && actionKey === 'refresh_page') {
-    await loadPackages();
-  }
-}
 </script>
 
 <style scoped>

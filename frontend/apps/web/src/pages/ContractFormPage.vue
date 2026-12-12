@@ -52,8 +52,8 @@
           <span v-for="message in recordActionDenialMessages" :key="message">{{ message }}</span>
         </ScInlineState>
         <ScInlineState
-          v-if="!isConfigurationPreview && submissionReadinessNotice?.visible === true"
-          :state="submissionReadinessState"
+          v-if="!isConfigurationPreview && submissionReadinessNotice"
+          :state="submissionReadinessNotice.state"
           data-submission-readiness
           :data-submission-status="submissionReadinessNotice.status"
         >
@@ -88,7 +88,7 @@
     <ProductFormLoadingSkeleton v-if="initialFormLoading" :loading-label="`正在载入${pageDisplayTitle || '表单'}`" />
     <StatusPanel v-else-if="renderErrorMessage" :title="pageDisplayTitle" :message="renderErrorMessage" :contract-defect="renderErrorDefect" variant="error" :on-retry="reload" />
     <StatusPanel v-else-if="status === 'error'" :title="pageDisplayTitle" :message="errorMessage" :error-code="loadError.status" :reason-code="loadError.reason" :trace-id="loadError.trace" :contract-defect="renderErrorDefect" variant="error" :on-retry="reload" />
-    <StatusPanel v-else-if="recordMissing" :title="pageDisplayTitle" message="该记录不存在，可能已被删除或当前链接已经失效。" :error-code="404" variant="error" retry-label="返回安全页面" :on-retry="() => router.push('/')" />
+    <StatusPanel v-else-if="recordMissing" :title="pageDisplayTitle" :message="submissionFeedback?.message || '该记录不存在，可能已被删除或当前链接已经失效。'" :error-code="submissionFeedback ? undefined : 404" variant="error" retry-label="返回安全页面" :on-retry="() => router.push('/')" />
     <ScCard v-else :class="['card', 'sc-product-main-surface', { 'card--flow': isIntakeCreateMode, 'card--detail': standardDetailComposition.adopted.value, 'is-refreshing': status === 'loading' }]"
       :appearance="isIntakeCreateMode || standardDetailComposition.adopted.value ? 'flow' : 'main-surface'" :bordered="!isIntakeCreateMode && !standardDetailComposition.adopted.value"
       :aria-busy="status === 'loading' || undefined" data-workspace-primary-content>
@@ -286,6 +286,7 @@
       :entries="hudEntries"
     />
     <RelationSearchDialog
+      v-if="relationSearchDialog.open"
       :busy="busy"
       :dialog="relationSearchDialog"
       :record-count-label="relationRecordCountLabel"
@@ -293,10 +294,14 @@
       @confirm="confirmRelationSearchSelection"
       @create="createRelationFromSearchDialog"
       @keyword-change="setRelationSearchKeyword"
+      @selection-change="setRelationSearchSelection"
+      @active-group="selectRelationSearchGroup"
+      @group-page="setRelationSearchSelection($event); runRelationSearch()"
       @search="runRelationSearch"
       @select-row="selectRelationSearchRow"
     />
     <RelationCreateDialog
+      v-if="relationCreateDialog.open"
       :dialog="relationCreateDialog"
       @close="cancelRelationCreateDialog"
       @created="completeRelationCreateDialog"
@@ -307,17 +312,18 @@
   </LayoutShell>
 </template>
 <script setup lang="ts">
-import { resolveContractV2SourceContext } from '../app/contracts/v2/store';
+import { readSubmissionReadinessNotice } from '../../../../packages/schema/src/submissionReadinessWire';
+import { resolveContractV2SourceContext, resolveContractV2SurfacePolicies } from '../app/contracts/v2/store';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
 import { showNativeActionNotification } from '../components/design-system/scActionNotification';
 import { useNativeActionFeedback, type ActionFeedbackOwner } from './contractForm/useNativeActionFeedback';
-import { computed, nextTick, onErrorCaptured, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onErrorCaptured, onScopeDispose, provide, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
 import DevContextPanel from '../components/DevContextPanel.vue';
 import ProductFormErrorSummary from '../components/product-record/ProductFormErrorSummary.vue';
 import IntentConfirmationDialog from '../components/business/IntentConfirmationDialog.vue';
-import ContractReasonDialog from './contractForm/ContractReasonDialog.vue';
+import ContractReasonDialog from '../components/business/ContractReasonDialog.vue';
 import AttachmentViewer from '../components/attachment/AttachmentViewer.vue';
 import LayoutShell from '../components/template/LayoutShell.vue';
 import ProductFormLoadingSkeleton from '../components/product-record/ProductFormLoadingSkeleton.vue';
@@ -339,8 +345,6 @@ import {
   validateCanonicalFormActionExecutors,
 } from './contractForm/canonicalFormActionExecutor';
 import { shouldShowNativeCollaborationPanel } from './contractForm/collaborationPresentation';
-import RelationSearchDialog from './contractForm/RelationSearchDialog.vue';
-import RelationCreateDialog from './contractForm/RelationCreateDialog.vue';
 import { resolveContractFormExitPresentation } from './contractForm/contractFormExitPresentation';
 import {
   closedRelationCreateDialogState,
@@ -366,9 +370,10 @@ import { config } from '../config';
 import { intentRequest } from '../api/intents';
 import { ApiError } from '../api/client';
 import { contractGapError } from '../app/contract/contractGap';
+import { currentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
+import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import type { ChatterTimelineEntry } from '../api/chatter';
 import { executeButton } from '../api/executeButton';
-import { triggerOnchange } from '../api/onchange';
 import type { OnchangeLinePatch } from '../api/onchange';
 import type { FieldDescriptor } from '@sc/schema';
 import { resolveContractV2ModifierValues } from '../app/contracts/v2/store';
@@ -516,7 +521,6 @@ import { dictOrEmpty } from './contractForm/recordUtils';
 import {
   collectFormDataFieldNames,
   collectNativeFormDesignFields,
-  collectNativeFavoriteFieldNames,
   collectNativeVisibleFieldNames,
   collectNativeVisibleFieldOrder,
   collectNativeVisibleSectionTitles,
@@ -540,7 +544,6 @@ import {
   resolveNativeFormRootColumns,
   semanticFieldNamesBySurfaceRole,
   buildLegacyLayoutNodes,
-  buildNativeFieldSchemas,
   applyReadonlyFieldValues,
   applyNativeFieldOrderPreview as applyNativeFieldOrderPreviewFromTree,
   normalizeContractV2ContainersForNativeForm as normalizeContractV2ContainersForNativeFormFromTree,
@@ -577,11 +580,9 @@ import {
   dynamicRelationDomainFromDescriptor,
   relationEntry,
   dynamicDomainDependencyFields,
-  fallbackRelationSearchColumns,
   hasAmbiguousRelationMatches,
   isBlockAllDomain,
   mergeRelationDomains,
-  normalizeRouteQueryValues,
   relationDomainFromDescriptor,
   relationCreateMode,
   relationInlineCreate,
@@ -597,7 +598,6 @@ import {
   relationSearchLimit,
   relationSearchOrder,
   relationSearchReadFields,
-  relationSearchRowsFromRecords,
   relationUiLabel,
   relationUiLabels,
   runtimeRelationDomainFromModifiers,
@@ -630,14 +630,12 @@ import {
   activeChatterPostingLabel as activeChatterPostingLabelFromMode,
   activeChatterSubmitLabel as activeChatterSubmitLabelFromMode,
   nativeActivityFieldLabel,
-  nativeAttachmentContractOrNull,
   nativeAttachmentAcceptedTypes as nativeAttachmentAcceptedTypesFromContract,
   nativeAttachmentLabel,
   nativeAttachmentLabelsFromContract,
   nativeAttachmentMaxBytes as nativeAttachmentMaxBytesFromContract,
   nativeChatterActionsFromContract,
   nativeCollaborationUnavailableMessage as nativeCollaborationUnavailableMessageFromState,
-  resolveNativeAttachmentContract,
   resolveNativeChatterContract,
   resolveNativeCollaborationEventsContract,
   resolveNativeCollaborationUserSearchIntent,
@@ -673,13 +671,19 @@ import {
   applyIncomingFormFieldValue,
   snapshotOriginalFormValues,
   type FormRecordHydrationTarget,
+  type projectFormReferenceDisplays,
 } from './contractForm/recordHydration';
+import { matchesRecordWriteScope, resolveRecordWritePolicy, type RecordWriteBaseline } from './contractForm/recordWriteProtocol';
 import {
   useNativeAttachmentRuntime,
-  nativeAttachmentRefreshDecision,
+  refreshNativeAttachmentRecord,
   type NativeAttachmentViewerLike,
 } from './contractForm/useNativeAttachmentRuntime';
 import { useNativeChatterRuntime } from './contractForm/useNativeChatterRuntime';
+import { createNativeAttachmentUpload, nativeFormAttachmentUpload } from './contractForm/nativeAttachmentUpload';
+import { createNativeAttachmentDelete } from './contractForm/nativeAttachmentDelete';
+import { attachmentParentScope, createNativeAttachmentVersions } from './contractForm/nativeAttachmentVersion';
+import { canDeleteCollaborationAttachment } from './contractForm/professionalCollaborationModel';
 import { useFieldOrderDragRuntime } from './contractForm/useFieldOrderDragRuntime';
 import { useLowCodeFieldCreateRuntime } from './contractForm/useLowCodeFieldCreateRuntime';
 import { useFormSettingsLayoutRuntime } from './contractForm/useFormSettingsLayoutRuntime';
@@ -689,6 +693,8 @@ import { useFieldVisibilityDraftRuntime } from './contractForm/useFieldVisibilit
 import { useInlineFieldPolicyRuntime } from './contractForm/useInlineFieldPolicyRuntime';
 import { useContractModeActionRuntime } from './contractForm/useContractModeActionRuntime';
 import { provideActionExecutionIdentity } from './contractForm/actionInteractionState';
+import { createRecordFieldActions, recordFieldActions } from '../app/contract/recordFieldActions';
+import { relationActionOrigin, workItemActionOrigin } from './contractForm/relationActionOrigin';
 import { useActionResponseNavigation } from './contractForm/useActionResponseNavigation';
 import { usePrimaryFormActionRuntime } from './contractForm/usePrimaryFormActionRuntime';
 import { submissionRequirementErrors } from './contractForm/submissionRequirements';
@@ -716,6 +722,7 @@ import { useRecordCollaborationPresentation } from './contractForm/useRecordColl
 import { useRecordContractSemantics } from './contractForm/useRecordContractSemantics';
 import { useRecordFormLayout } from './contractForm/useRecordFormLayout';
 import { useRecordFormFieldSchemas } from './contractForm/useRecordFormFieldSchemas';
+import { createRelationQuickCreateRuntime, resolveRelationQuickCreate } from './contractForm/relationQuickCreate';
 import { useRecordFormState } from './contractForm/useRecordFormState';
 import { useDraftFeedbackEvaluation } from './contractForm/useDraftFeedbackEvaluation';
 import {
@@ -736,7 +743,7 @@ import { useFormNavigationActionsRuntime } from './contractForm/useFormNavigatio
 import { useContractV2ShadowDiagnostics } from './contractForm/useContractV2ShadowDiagnostics';
 import { useContractFormPageState } from './contractForm/useContractFormPageState';
 import { buildFormRequestContext } from './contractForm/formRequestContext';
-import { normalizeFormRouteOwnerIdentity } from './contractForm/formRouteInstanceIdentity';
+import { formRouteInstanceOwnsRoute, normalizeFormRouteOwnerIdentity } from './contractForm/formRouteInstanceIdentity';
 import {
   resolveContractFormRouteModel,
   resolveContractFormRouteRecordId,
@@ -756,11 +763,13 @@ import {
   resolveRuntimeRoleCode,
   type FormContractReadiness,
 } from './contractForm/contractRuntimeVm';
-import { usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
+import { useOwnedPageContractActivityKey, usePageContractBootstrap, useScenePageContractReader } from '../app/contracts/v2/pageEntry';
 const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
 const pageContractBootstrap = usePageContractBootstrap();
+const readScenePageContract = useScenePageContractReader();
+const ownedActivityKey = useOwnedPageContractActivityKey(pageContractBootstrap, () => session.recordContext?.selected?.id);
 const one2manyColumnDisplayValueForUser = (
   column: Parameters<typeof one2manyColumnDisplayValue>[0],
   value: unknown,
@@ -810,7 +819,14 @@ const {
   isActive: () => isComponentActive.value,
   reload: () => reload(),
 });
-const v2ContractStore = shallowRef<ContractV2NormalizedStore | null>(null);
+const formContractStore = shallowRef<{
+  loaded: ContractV2NormalizedStore | null;
+  current: ContractV2NormalizedStore | null;
+}>({ loaded: null, current: null });
+const v2ContractStore = computed({
+  get: () => formContractStore.value.current,
+  set: (store: ContractV2NormalizedStore | null) => { formContractStore.value = { loaded: store, current: store }; },
+});
 const canonicalFormFields = computed(() => resolveContractV2FormFieldMap(v2ContractStore.value));
 const v2ContractDecodeError = ref('');
 const formSceneKey = computed(() => String(
@@ -827,8 +843,9 @@ function formRouteIdentity() {
     String(route.name || ''),
     model.value,
     String(recordId.value || ''),
-    String(query.action_id || ''),
-    String(query.menu_id || ''),
+    String(actionId.value || ''),
+    String(menuId.value || ''),
+    String(query.activity_page_id || ''),
     String(recordId.value ? '' : (query.view_id || query.viewId || '')),
     String(recordId.value ? '' : createRouteDefaultsFingerprint(query)),
   ].join('|');
@@ -838,7 +855,7 @@ function formRouteOwnerIdentity() {
   return normalizeFormRouteOwnerIdentity({
     routeName: route.name,
     model: model.value,
-    recordId: recordId.value,
+    recordId: recordId.value ?? (route.name === 'page' ? 'new' : null),
     activityPageId: query.activity_page_id,
     actionId: query.action_id,
     menuId: query.menu_id,
@@ -860,7 +877,7 @@ const {
   layoutNodes: () => layoutNodes.value,
 });
 const originalValues = ref<Record<string, unknown>>({});
-const recordVersionToken = ref('');
+const recordWriteBaseline = shallowRef<RecordWriteBaseline | null>(null);
 const formData = reactive<Record<string, unknown>>({});
 const nativeRelationProjection = shallowRef<(values: Record<string, unknown>) => Record<string, unknown>>();
 const resolvedModifierValues = computed(() => {
@@ -869,6 +886,9 @@ const resolvedModifierValues = computed(() => {
 });
 const feedbackDependencyPresence = ref<Set<string>>(new Set());
 let feedbackEvaluationRuntime: ReturnType<typeof useDraftFeedbackEvaluation> | undefined;
+const RelationSearchDialog = defineAsyncComponent(() => import('./contractForm/RelationSearchDialog.vue'));
+const RelationCreateDialog = defineAsyncComponent(() => import('./contractForm/RelationCreateDialog.vue'));
+const referenceDisplays = shallowRef<ReturnType<typeof projectFormReferenceDisplays>>();
 const canonicalFormRenderState = computed(() => resolveCanonicalFormRenderState(
   v2ContractStore.value,
   v2ContractDecodeError.value,
@@ -878,6 +898,7 @@ const canonicalFormRenderState = computed(() => resolveCanonicalFormRenderState(
   { model: model.value, recordId: recordId.value },
   feedbackEvaluationRuntime?.states.value,
   resolvedModifierValues.value,
+  referenceDisplays.value,
 ));
 const canonicalProductFloorplan = computed(() => canonicalFormRenderState.value.model
   ? composeCanonicalFormFloorplan(canonicalFormRenderState.value.model)
@@ -895,7 +916,7 @@ function settleActiveRelationCreateDialog(
   return settleRelationCreateDialog({
     dialog: relationCreateDialog,
     kind,
-    restoreSearch: () => { relationSearchDialog.open = true; },
+    restoreSearch: restoreRelationSearchDialog,
     closeSearch: closeRelationSearchDialog,
     onCreated,
   });
@@ -908,6 +929,7 @@ function cancelRelationCreateDialog() {
 // the canonical host and must never reactivate the legacy product pipeline.
 const canonicalProductRendererActive = computed(() => !showCurrentFormFieldConfigScope.value);
 const nativeLayoutVisibilityRevision = ref(0);
+const recordReadRevision = ref(0);
 const advancedExpanded = ref(false);
 const {
   clearRelationRuntime, invalidateRelationRequests, captureRelationRequest, relationRuntimeGeneration,
@@ -917,17 +939,20 @@ const {
   invalidatedRelationKeywords,
   clearedDynamicRelationFields,
   relationSearchDialog,
-  deniedRelationModels,
-  relationQueryTimers,
   relationKeyword,
   relationOptionsForField: relationOptionsForFieldFromRuntime,
   selectedRelationOptions: selectedRelationOptionsFromRuntime,
-  setRelationKeywordValue,
-  filteredRelationOptions: filteredRelationOptionsFromRuntime,
+  scheduleRelationOptions,
+  invalidateRelationCandidates,
+  clearRelationFieldCandidates,
+  closeRelationCandidatePanel,
   upsertRelationOption,
   mergeRelationOptions,
   closeRelationSearchDialog,
+  restoreRelationSearchDialog,
   setRelationSearchKeyword,
+  setRelationSearchSelection,
+  selectRelationSearchGroup,
   selectRelationSearchRow,
   openRelationSearch: openRelationSearchFromRuntime,
   runRelationSearch: runRelationSearchFromRuntime,
@@ -950,6 +975,8 @@ function one2manyParentDraftRequest() {
 }
 const {
   defaultsPending: one2manyDefaultsPending,
+  childSettlementIssues: one2manySettlementIssues,
+  settleChildChanges: settleOne2manyChanges,
   projectModifierValues: projectOne2manyModifierValues,
   rowsByField: one2manyRows,
   fieldRows: one2manyFieldRows,
@@ -981,7 +1008,11 @@ const {
   loadRowChange: (fieldName, row, requestIsCurrent) => loadOne2manyRowChange(fieldName, row, one2manyParentDraftRequest(), requestIsCurrent),
   markDirty: (fieldName) => dirtyFieldSet.add(fieldName),
   captureRequest: captureRelationRequest,
-  isActive: () => isComponentActive.value,
+  isActive: () => onchangeSurfaceIdentity() !== null,
+  surfaceIdentity: formActionSurfaceIdentity,
+  canCreate: (name) => one2manyCanCreate(name),
+  canEdit: (name) => one2manyCanInlineEdit(name),
+  canRemove: (name) => one2manyCanUnlink(name),
   createDraftIdentity: (fieldName) => ({ request: one2manyParentDraftRequest(),
     context: resolveContractFormReadContext(v2ContractStore.value), fieldContext: (effectiveFieldDescriptor(fieldName) as Record<string, unknown> | undefined)?.context }),
   createScope: () => v2ContractStore.value,
@@ -999,6 +1030,34 @@ const dirtyFieldSet = new Set<string>();
 const pendingInlineCreateFields = ref<string[]>([]);
 let onchangeTimer: ReturnType<typeof setTimeout> | null = null;
 const applyingOnchangePatch = ref(false);
+const attachmentScopeOptions = {
+  readContext: () => resolveContractFormReadContext(v2ContractStore.value),
+  surface: formActionSurfaceIdentity,
+};
+const attachmentVersions = createNativeAttachmentVersions();
+watch(recordWriteBaseline, (baseline) => {
+  const id = recordId.value;
+  const scope = attachmentParentScope(attachmentScopeOptions);
+  if (!id || !matchesRecordWriteScope(baseline, {
+    model: model.value, recordId: id, contextEpoch: currentContextEpoch(), actorId: session.user?.id ?? null,
+    context: scope.context,
+  })) {
+    attachmentVersions.invalidate();
+    return;
+  }
+  const field = recordVersionPolicy()?.tokenField;
+  if (field) attachmentVersions.observeRecord(scope, { model: baseline.model, res_id: id }, { token: baseline.token, field });
+});
+const uploadParentAttachment = createNativeAttachmentUpload({
+  ...attachmentScopeOptions,
+  versions: attachmentVersions,
+  declaration: () => resolveContractV2SurfacePolicies(v2ContractStore.value).attachment_upload_parent_write,
+  recordPolicy: recordVersionPolicy,
+});
+provide(nativeFormAttachmentUpload, {
+  canUpload: () => nativeAttachmentUploadEnabled.value,
+  upload: uploadParentAttachment,
+});
 const {
   activeMode: activeChatterMode,
   activeLabel: activeChatterLabel,
@@ -1048,19 +1107,23 @@ const {
   followerError,
   updateFollower: updateNativeFollower,
 } = useNativeChatterRuntime({
+  uploadAttachment: uploadParentAttachment,
   model: () => model.value,
   recordId: () => recordId.value,
   activeChatterAction: () => activeChatterAction.value,
   followerContract: () => nativeFollowerContract.value,
   timelineContract: () => resolveNativeTimelineContract(resolveContractV2Collaboration(v2ContractStore.value)),
+  attachmentPagingDeclaration: () => resolveContractV2SurfacePolicies(v2ContractStore.value).attachment_timeline_paging,
+  attachmentReadContext: () => resolveContractFormReadContext(v2ContractStore.value),
   eventsContract: () => resolveNativeCollaborationEventsContract(resolveContractV2Collaboration(v2ContractStore.value)),
-  attachmentContract: () => nativeAttachmentContractOrNull(
-    resolveNativeAttachmentContract(resolveContractV2Collaboration(v2ContractStore.value)),
-  ),
+  canUploadMessageAttachment: () => nativeAttachmentUploadEnabled.value,
+  attachmentContract: () => nativeAttachments.value,
   userSearchIntent: () => resolveNativeCollaborationUserSearchIntent(
     resolveContractV2Collaboration(v2ContractStore.value),
   ),
   active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
+  surfaceIdentity: formActionSurfaceIdentity,
+  dismissConfirmation: (owner) => intentConfirmationRef.value?.cancel(owner),
 });
 const attachmentViewerRef = ref<NativeAttachmentViewerLike | null>(null);
 const chatterTimelineLoading = chatterLoading;
@@ -1077,18 +1140,33 @@ const {
   openAttachment: openNativeAttachment,
   deleteAttachment: deleteNativeAttachment,
 } = useNativeAttachmentRuntime({
+  uploadAttachment: uploadParentAttachment,
+  prepareDelete: createNativeAttachmentDelete({
+    ...attachmentScopeOptions,
+    versions: attachmentVersions,
+    declaration: () => resolveContractV2SurfacePolicies(v2ContractStore.value).attachment_delete_parent_write,
+  }),
+  canDelete: (id) => chatterTimeline.value.some(entry => entry.attachment?.id === id && canDeleteCollaborationAttachment(entry)),
+  refreshTimeline: (id, targetModel) => loadNativeChatterTimeline(id, targetModel),
   model: () => model.value,
   recordId: () => recordId.value,
+  active: () => isComponentActive.value && isFormPageRouteOwner(route.name)
+    && formRouteInstanceOwnsRoute(instanceRouteIdentity.value, formRouteOwnerIdentity()),
+  surfaceIdentity: formActionSurfaceIdentity,
+  dismissConfirmation: (owner) => intentConfirmationRef.value?.cancel(owner),
   maxBytes: () => nativeAttachmentMaxBytes.value,
   acceptedTypes: () => nativeAttachmentAcceptedTypes.value,
   canUpload: () => nativeAttachmentUploadEnabled.value,
   resolveLabel: (key, fallback) => resolveNativeAttachmentLabel(key, fallback),
-  reloadTimeline: async (resId = recordId.value, targetModel = model.value) => {
-    await loadNativeChatterTimeline(resId, targetModel);
-    const decision = nativeAttachmentRefreshDecision(targetModel, resId, model.value, recordId.value, hasChanges.value);
-    if (decision === 'refresh') await reload();
-    if (decision === 'deferred') submissionFeedback.value = { kind: 'warn', message: '附件已更新，请先保存当前修改以更新办理条件。' };
-  },
+  refreshRecord: (resId, targetModel, ownsOperation) => refreshNativeAttachmentRecord({
+    ownsOperation,
+    isDirty: () => hasChanges.value,
+    refreshTimeline: () => loadNativeChatterTimeline(resId, targetModel),
+    refreshForm: () => reload(),
+    deferFormRefresh: () => {
+      submissionFeedback.value = { kind: 'warn', message: '附件已更新，当前修改已保留。办理条件将在重新加载表单后更新。' };
+    },
+  }),
   viewerRef: attachmentViewerRef,
   onPendingUploadFailed: (message) => {
     validationErrors.value = [message];
@@ -1099,23 +1177,19 @@ const {
 const nativeChatterAutoLoadKey = ref('');
 async function confirmAndDeleteNativeAttachment(entry: ChatterTimelineEntry) {
   const attachmentName = String(entry.attachment?.name || entry.title || '当前附件').trim() || '当前附件';
-  const confirmed = await intentConfirmationRef.value?.confirm({
+  await deleteNativeAttachment(entry, (owner) => intentConfirmationRef.value?.confirm({
     actionLabel: '删除附件',
     message: `附件“${attachmentName}”删除后无法恢复，是否继续？`,
-  });
-  if (confirmed !== true) return;
-  await deleteNativeAttachment(entry);
+  }, owner) ?? Promise.resolve(false));
 }
 async function confirmAndDeleteNativeMessage(entry: ChatterTimelineEntry) {
   const author = String(entry.message?.author_name || entry.typeLabel || '当前用户').trim() || '当前用户';
   const body = String(entry.body || entry.title || '').trim();
   const summary = body.length > 36 ? `${body.slice(0, 36)}…` : body;
-  const confirmed = await intentConfirmationRef.value?.confirm({
+  await deleteNativeMessage(entry, (owner) => intentConfirmationRef.value?.confirm({
     actionLabel: '删除消息',
     message: `${author}发布的消息“${summary || '无正文'}”删除后无法恢复，是否继续？`,
-  });
-  if (confirmed !== true) return;
-  await deleteNativeMessage(entry);
+  }, owner) ?? Promise.resolve(false));
 }
 async function confirmAndUpdateNativeActivity(entry: ChatterTimelineEntry, action: 'done' | 'cancel') {
   if (action === 'done') {
@@ -1125,12 +1199,10 @@ async function confirmAndUpdateNativeActivity(entry: ChatterTimelineEntry, actio
   const activityTitle = String(entry.title || entry.body || '当前计划').trim() || '当前计划';
   const assignee = String(entry.activity?.assignee_name || '').trim();
   const target = assignee ? `计划“${activityTitle}”（负责人：${assignee}）` : `计划“${activityTitle}”`;
-  const confirmed = await intentConfirmationRef.value?.confirm({
+  await updateNativeActivity(entry, action, (owner) => intentConfirmationRef.value?.confirm({
     actionLabel: '取消计划',
     message: `${target}取消后将从待办中移除，是否继续？`,
-  });
-  if (confirmed !== true) return;
-  await updateNativeActivity(entry, action);
+  }, owner) ?? Promise.resolve(false));
 }
 const recordDeleteBusy = ref(false);
 const recordDeleteDecision = computed(() => resolveRecordDeleteDecision({
@@ -1177,6 +1249,7 @@ async function runRecordDeleteAction() {
   }
 }
 const model = computed(() => resolveContractFormRouteModel({
+  routeName: route.name,
   routeModel: route.params.model,
   queryModel: route.query.model,
   bootstrapModel: pageContractBootstrap?.value?.model,
@@ -1191,8 +1264,11 @@ const isManagedRelationCreateDialog = computed(() => Boolean(
 const formExitPresentation = computed(() => resolveContractFormExitPresentation(
   isManagedRelationCreateDialog.value,
 ));
-const menuId = computed(() => Number(route.query.menu_id || pageContractBootstrap?.value?.menuId || 0) || 0);
+const menuId = computed(() => route.name === 'page'
+  ? pageContractBootstrap?.value?.menuId || 0
+  : Number(route.query.menu_id || 0) || 0);
 const actionId = computed(() => {
+  if (route.name === 'page') return pageContractBootstrap?.value?.actionId || null;
   const isCreateRoute = !recordId.value;
   const menuAction = findActionMetaByMenu(session.menuTree, menuId.value);
   return resolveActionIdFromContext({
@@ -1252,15 +1328,57 @@ function validateSubmissionRequirements(action: ContractAction): boolean {
   submissionFeedback.value = { kind: 'error', message: errors.join('；') };
   return false;
 }
+function formActionSurfaceIdentity() {
+  return JSON.stringify([
+    model.value, recordId.value, route.fullPath, formRouteOwnerIdentity(),
+    session.token, session.user?.id, session.roleSurface?.role_code, session.recordContext?.company_id,
+    session.recordContext?.selected?.id, session.recordContext?.operation_strategy, session.recordContext?.request_context,
+  ]);
+}
 const actionFeedback = useNativeActionFeedback({
-  identity: () => JSON.stringify({ model: model.value, record: recordId.value, route: route.fullPath,
-    token: session.token, actor: session.user, context: session.recordContext }),
+  identity: formActionSurfaceIdentity,
   active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
   show: showNativeActionNotification,
 });
+provide(recordFieldActions, createRecordFieldActions({
+  identity: () => isComponentActive.value && isFormPageRouteOwner(route.name) ? formActionSurfaceIdentity() : '',
+  getContext: () => {
+    const snapshot = v2ContractStore.value?.snapshot;
+    if (!snapshot || !recordId.value || route.query.preview_token
+      || !isComponentActive.value || !isFormPageRouteOwner(route.name)) return null;
+    return {
+      snapshot, recordId: recordId.value,
+      context: resolveContractFormReadContext(v2ContractStore.value),
+      meta: {
+        action_id: snapshot.sceneEnvelope?.nativeTarget?.actionId || actionId.value || undefined,
+        menu_id: snapshot.sceneEnvelope?.nativeTarget?.menuId || menuId.value || undefined,
+        scene_key: snapshot.sceneEnvelope?.identity?.key || formSceneKey.value || undefined,
+        relation_origin: relationActionOrigin(route.query),
+        work_item_origin: workItemActionOrigin(route.query),
+      },
+    };
+  },
+  confirm: (prompt, token) => intentConfirmationRef.value?.confirm(prompt, token) ?? Promise.resolve(false),
+  requestReason: (prompt, token) => actionReasonDialogRef.value?.request(prompt, token) ?? Promise.resolve(null),
+  dismissConfirmation: (token) => intentConfirmationRef.value?.cancel(token),
+  dismissReason: (token) => actionReasonDialogRef.value?.dismiss(token),
+  refresh: (policy, ownsOperation) => applyProjectionRefreshPolicy(policy, ownsOperation),
+}));
+const collectContractActionParams = (action: ContractAction) => collectActionParamsFromPlan(
+    action,
+    (failure) => applyPageStatusEvent({
+      kind: 'status',
+      transaction: 'runAction',
+      status: 'error',
+      errorMessage: failure === 'unsupported_params' ? '当前动作包含未支持的必填参数'
+        : failure === 'missing_contract' ? 'OPERATION_REASON_CONTRACT_MISSING' : '请填写操作原因',
+    }),
+    (presentation) => actionReasonDialogRef.value?.request(presentation) ?? Promise.resolve(null),
+  );
 const {
   runPrimaryFormAction,
 } = usePrimaryFormActionRuntime({
+  collectActionParams: collectContractActionParams,
   beginActionFeedback: actionFeedback.begin,
   validateSubmissionRequirements,
   currentQuery: () => route.query,
@@ -1269,19 +1387,19 @@ const {
     createdLabel: String(formData.display_name || formData.name || '').trim(),
   }),
   actionId: () => actionId.value || 0,
-  applyProjectionRefreshPolicy: (policy) => applyProjectionRefreshPolicy(policy),
+  applyProjectionRefreshPolicy: (policy, ownsOperation) => applyProjectionRefreshPolicy(policy, ownsOperation),
   busyKind,
   busyActionIdentity,
   confirmActionSafety: (action) => confirmActionSafety(action),
   completeCreatedActivity: () => completeCreatedActivity(),
-  errorMessage, hasChanges: () => hasChanges.value,
+  errorMessage, ensureSavedBeforeRecordAction: () => ensureSavedBeforeRecordAction(),
   modelName: () => model.value,
   navigateActionResponseResult: (result, owner) => navigateActionResponseResult(result, owner),
   primaryCreateFooterAction: () => primaryCreateFooterAction.value,
   primarySubmitAction: () => primarySubmitAction.value,
   recordId,
   reload: () => reload(),
-  routeMenuId: () => route.query.menu_id,
+  routeMenuId: () => menuId.value,
   sceneKey: () => formSceneKey.value,
   saveRecord: (refreshPolicy, options) => saveRecord(refreshPolicy, options),
   status,
@@ -1295,19 +1413,10 @@ const {
   validateSubmissionRequirements,
   actionId: () => actionId.value || 0,
   applyClientMode: (mode, toggle) => applyClientMode(mode, toggle),
-  applyProjectionRefreshPolicy: (policy) => applyProjectionRefreshPolicy(policy),
+  applyProjectionRefreshPolicy: (policy, ownsOperation) => applyProjectionRefreshPolicy(policy, ownsOperation),
   busyKind,
   busyActionIdentity,
-  collectActionParams: (action) => collectActionParamsFromPlan(
-    action,
-    (failure) => applyPageStatusEvent({
-      kind: 'status',
-      transaction: 'runAction',
-      status: 'error',
-      errorMessage: failure === 'missing_contract' ? 'OPERATION_REASON_CONTRACT_MISSING' : '请填写操作原因',
-    }),
-    (presentation) => actionReasonDialogRef.value?.request(presentation) ?? Promise.resolve(null),
-  ),
+  collectActionParams: collectContractActionParams,
   confirmActionSafety: (action) => confirmActionSafety(action),
   currentQuery: () => route.query,
   ensureSavedBeforeRecordAction: () => ensureSavedBeforeRecordAction(),
@@ -1318,7 +1427,7 @@ const {
   recordId: () => recordId.value,
   reload: () => reload(),
   resolveNavigationUrl: (url) => resolveNavigationUrl(url),
-  routeMenuId: () => route.query.menu_id,
+  routeMenuId: () => menuId.value,
   sceneKey: () => formSceneKey.value,
   router,
   saveRecord: (refreshPolicy) => saveRecord(refreshPolicy),
@@ -1328,7 +1437,7 @@ const {
 const {
   navigateCreatedRecord,
 } = useCreatedRecordNavigationRuntime({
-  applyProjectionRefreshPolicy: (policy) => applyProjectionRefreshPolicy(policy),
+  applyProjectionRefreshPolicy: (policy, ownsOperation) => applyProjectionRefreshPolicy(policy, ownsOperation),
   currentQuery: () => route.query as Record<string, unknown>,
   sceneKey: () => String(formSceneKey.value || '').trim(),
   isQuickIntakeMode: () => isQuickIntakeMode.value,
@@ -1351,14 +1460,7 @@ const {
   router,
 });
 function recordVersionPolicy() {
-  const raw = v2ContractStore.value?.snapshot.runtimeContract.recordVersionPolicy;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const policy = raw as Record<string, unknown>;
-  if (policy.enabled !== true) return null;
-  const tokenField = String(policy.token_field || '').trim();
-  const requestParam = String(policy.request_param || '').trim();
-  if (!tokenField || requestParam !== 'if_match') return null;
-  return { tokenField };
+  return resolveRecordWritePolicy(v2ContractStore.value?.snapshot.runtimeContract.recordVersionPolicy);
 }
 const isConfigurationPreview = computed(() => Boolean(route.query.preview_token));
 const configurationDesignerUrl = computed(() => {
@@ -1406,38 +1508,13 @@ const standardDetailComposition = createStandardDetailCompositionRuntime(() => c
 const recordActionStates = computed(() => resolveContractV2RecordActionStates(v2ContractStore.value));
 const recordActionDenialMessages = computed(() => describeRecordActionDenials(recordActionStates.value));
 
-const submissionReadinessNotice = computed(() => {
-  const notice = (contract.value as { noticeContract?: Record<string, unknown> } | undefined)?.noticeContract;
-  const readiness = notice?.submissionReadiness;
-  if (!readiness || typeof readiness !== 'object') return null;
-  return readiness as Record<string, unknown>;
-});
-
-const submissionReadinessState = computed(() => {
-  // The visual state is declared by the contract; the terminal must not derive
-  // product semantics from the business ``status`` value on its own.
-  const state = submissionReadinessNotice.value?.state;
-  return state === 'success' || state === 'empty' || state === 'error' || state === 'loading'
-    ? state
-    : 'info';
-});
+const submissionReadinessNotice = computed(() => readSubmissionReadinessNotice(contract.value));
+const formAccessBlocked = computed(() => resolveContractV2PageAccessVerdict(v2ContractStore.value).blocked);
+const declaredFormCapabilities = computed(() => resolveContractV2EffectiveFormCapabilities(v2ContractStore.value));
 const rights = computed(() => {
   const denied = { read: false, write: false, create: false, unlink: false, duplicate: false };
-  if (!v2ContractStore.value) return denied;
-  // The page does not judge its own access: the store owns the single verdict
-  // derived from the contract's declared status, so the action surfaces and this
-  // form can never disagree about a declared refusal.
-  if (resolveContractV2PageAccessVerdict(v2ContractStore.value).blocked) {
-    return denied;
-  }
-  const authoritative = resolveContractV2EffectiveFormCapabilities(v2ContractStore.value);
-  if (!authoritative) {
-    throw contractGapError({
-      kind: 'contract_defect',
-      missing: 'statusContract.globalStatus.effectiveRecordCapabilities',
-      requiredDeclarationLayer: 'P0:smart_core:unified_page_contract_v2_status',
-    }, '页面有效操作能力未声明');
-  }
+  const authoritative = declaredFormCapabilities.value;
+  if (formAccessBlocked.value || !authoritative) return denied;
   const unlinkState = recordActionStates.value.find((state) => state.operation === 'unlink');
   return {
     read: authoritative.read,
@@ -1451,35 +1528,48 @@ const saveActionRequired = computed(() => (
   !isConfigurationPreview.value
   && (renderProfile.value === 'create' || renderProfile.value === 'edit')
 ));
-const contractSaveAction = computed(() => {
-  if (!v2ContractStore.value) return null;
-  const action = contractActions.value.find((candidate) => (
-    candidate.authorityActionId === 'form.save'
-  )) || null;
-  if (!saveActionRequired.value) return action;
+const declaredSaveAction = computed(() => v2ContractStore.value
+  ? contractActions.value.find((candidate) => candidate.authorityActionId === 'form.save') ?? null
+  : null);
+const formContractAuthorityError = computed(() => {
+  if (!v2ContractStore.value || formAccessBlocked.value) return null;
+  if (!declaredFormCapabilities.value) {
+    return contractGapError({
+      kind: 'contract_defect',
+      missing: 'statusContract.globalStatus.effectiveRecordCapabilities',
+      requiredDeclarationLayer: 'P0:smart_core:unified_page_contract_v2_status',
+    }, '页面有效操作能力未声明');
+  }
+  if (!saveActionRequired.value) return null;
+  const action = declaredSaveAction.value;
   if (!action) {
-    throw contractGapError({
+    return contractGapError({
       kind: 'contract_defect',
       missing: 'actionContract.actionRuleList[actionId=form.save]',
       requiredDeclarationLayer: 'P0:smart_core:form_persistence_action',
     }, '可编辑表单未声明保存动作');
   }
   const semantics = action.actionSemantics;
+  const operation = recordId.value ? 'write' : 'create';
   if (
     semantics?.kind !== 'persistence'
     || semantics.executor !== 'record.save'
+    || (semantics.operation !== undefined && semantics.operation !== operation)
     || (semantics.purpose !== 'save' && semantics.purpose !== 'save_draft')
   ) {
-    throw contractGapError({
+    return contractGapError({
       kind: 'contract_defect',
+      failureClass: 'contract_mismatch',
       missing: 'actionContract.actionRuleList[actionId=form.save].actionSemantics',
       requiredDeclarationLayer: 'P0:smart_core:action_semantics_vocabulary',
     }, '保存动作语义声明非法');
   }
-  return action;
+  return null;
 });
+const contractSaveAction = computed(() => formAccessBlocked.value || formContractAuthorityError.value
+  ? null : declaredSaveAction.value);
 const canSave = computed(() => (
-  !isConfigurationPreview.value && Boolean(contractSaveAction.value?.enabled)
+  saveActionRequired.value && Boolean(contractSaveAction.value?.enabled)
 ));
 const { driverConfig: contractFormDriverConfig, changeDriver: changeContractFormDriver } = useContractFormComponentDriverRuntime({
   actionId: () => actionId.value || 0, model: () => model.value, renderMode: () => renderProfile.value,
@@ -1548,9 +1638,7 @@ const {
 } = useRecordFormProgress({
   pendingInlineCreateFields,
   layoutNodes: () => layoutNodes.value,
-  canonicalFormFields, formData, originalValues, relationKeywords, fieldType,
-  relationInlineCreate, relationKeyword,
-  relationModel: (name) => relationModel(name),
+  canonicalFormFields, formData, originalValues, fieldType,
   one2manyFieldRows,
   isFieldWritable: (name) => isFieldWritable(name),
   isFieldVisible: (name) => isFieldVisible(name),
@@ -1579,15 +1667,15 @@ function publishActivityPageTitle(title: string) {
     menuTitle: currentMenuTitle.value,
     fallback: title,
   });
-  session.updateActiveActivityTitle(activityTitle, route.fullPath);
-  session.settleActivityPage(session.activeActivityPageKey);
+  session.updateActivityPageTitle(ownedActivityKey.value, activityTitle);
+  session.settleActivityPage(ownedActivityKey.value);
 }
 const pageIdentity = usePublishedPageIdentity(pageIdentityInput, { routeKey: () => route.fullPath,
-  active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
+  active: () => isComponentActive.value && isFormPageRouteOwner(route.name)
+    && (route.name !== 'page' || Boolean(ownedActivityKey.value)),
   onTitle: publishActivityPageTitle,
   immediate: true,
 });
-onMounted(() => publishActivityPageTitle(pageIdentity.value.title));
 const canonicalShellTitle = computed(() => canonicalFormRenderState.value.model?.shell.title || '');
 const pageDisplayTitle = computed(() => canonicalShellTitle.value || pageIdentity.value.title);
 const pageDisplaySubtitle = computed(() => {
@@ -1784,6 +1872,8 @@ const isIntakeCreateDisabled = computed(() => {
   return isStandardCreateDisabled.value;
 });
 async function applyRestoredIntakeAutosave(candidate: IntakeAutosaveCandidate) {
+  const ownsRestore = recordFormStateRuntime.captureOnchangeSurface();
+  if (!ownsRestore()) return;
   const target = {
     formData,
     relationOptions: relationOptions.value,
@@ -1802,12 +1892,11 @@ async function applyRestoredIntakeAutosave(candidate: IntakeAutosaveCandidate) {
       target,
     });
     markFieldChanged(policyField.name);
-    changedFieldSet.add(policyField.name);
-    dirtyFieldSet.add(policyField.name);
   }
   await hydrateSelectedRelationOptions();
+  if (!ownsRestore()) return;
   await runOnchangeRoundtrip();
-  nativeLayoutVisibilityRevision.value += 1;
+  if (ownsRestore()) nativeLayoutVisibilityRevision.value += 1;
 }
 
 const intakeAutosaveRuntime = useIntakeAutosaveRuntime({
@@ -1879,35 +1968,52 @@ const actionPlaceholderGate = computed(() => resolveFormActionPlaceholderGate({
   workflowTransitionActionKeys: workflowTransitions.value.map((item) => item.action?.key),
   bodyActionKeys: bodyActions.value.map((action) => action.key),
 }));
+function bindRelationQuickCreate(field: string, widgetId: string) {
+  if (onchangeSurfaceIdentity() === null) return null;
+  const descriptor = relationOccurrenceDescriptor(field, widgetId);
+  if (!descriptor) return null;
+  const entry = relationEntry(descriptor);
+  const dependencies = [...dynamicDomainDependencyFields(descriptor), ...Object.values(entry?.defaultFromFields ?? {})];
+  if (dependencies.some(name => typeof name === 'string'
+    && comparableFieldValue(name, formData[name]) !== comparableFieldValue(name, originalValues.value[name]))) return null;
+  return resolveRelationQuickCreate(v2ContractStore.value, {
+    model: model.value, recordId: recordId.value, field, widgetId, target: relationModelFromDescriptor(descriptor),
+  });
+}
+const executeRelationQuickCreate = createRelationQuickCreateRuntime({
+  bind: bindRelationQuickCreate,
+  readScope: () => resolveContractFormReadContext(v2ContractStore.value),
+  capture: captureRelationRequest,
+});
 const {
   relationIds, selectedRelationOptions, many2oneValue, relationOptionsForField, hydrateSelectedRelationOptions,
   loadOne2manyCreateDefaults, loadOne2manyRowChange, one2manyRelationModel, one2manyRelationFieldDescriptor, nativeNodeFieldDescriptor, findNativeFieldNode, effectiveFieldDescriptor,
   nativeFieldSubview, one2manyColumns, one2manyDataColumns, one2manyPolicies, one2manyCanCreate, one2manyCanInlineEdit, one2manyCanUnlink, one2manyRowRecordId,
   one2manyCreateLabel, one2manyRemovalLabels, one2manyPrimaryColumn, one2manyRowLabel, one2manySummary, hydrateOne2manyRows,
-  prepareVisibleOne2manyHydration, hydrateVisibleOne2manyRows, isOne2manyHydrating, one2manyRowErrors, one2manyCellError, one2manyColumnQueryScope, queryOne2manyColumnOptions, setRelationKeyword, filteredRelationOptions, relationModel,
+  prepareVisibleOne2manyHydration, hydrateVisibleOne2manyRows, isOne2manyHydrating, one2manyRowErrors, one2manyCellError, one2manyColumnQueryScope, queryOne2manyColumnOptions, setRelationKeyword, relationModel,
   formUiLabels, formUiLabel, dynamicDomainFromDescriptor, resolveDynamicDomainDependencyValue, clearDynamicRelationDependents,
-  relationDomain, runtimeRelationDomain, mergedRelationDomain, queryRelationOptions, fetchRelationOptions,
-  loadRelationSearchColumns, fetchRelationSearchRows, onRelationDialogDocumentKeydown, openRelationSearchDialog, runRelationSearch,
-  confirmRelationSearchSelection, selectRelationSearchOption, setMany2oneOption, switchFormByRelationOption, createRelationFromSearchDialog,
+  relationDomain, runtimeRelationDomain, mergedRelationDomain, queryRelationOptions,
+  onRelationDialogDocumentKeydown, openRelationSearchDialog, relationOccurrenceDescriptor, runRelationSearch,
+  confirmRelationSearchSelection, selectRelationSearchOption, createRelationFromSearchDialog,
   ensureRelationFieldDescriptors, openRelationCreateForm, currentRelationRecordId, canOpenRelationRecord, canOpenRelationRecordForm, openRelationRecord, openRelationRecordForm,
   quickCreateRelation,
 } = useRecordRelationships({
-  captureRelationRequest, relationRuntimeGeneration,
+  captureRelationRequest, relationRuntimeGeneration, bindRelationQuickCreate, executeRelationQuickCreate,
   ApiError, actionId, clearedDynamicRelationFields,
   closeRelationSearchDialog, confirmRelationSearchSelectionFromRuntime, contract,
-  contractFieldLabel: (...args: [string]) => contractFieldLabel(...args), createContractFormRecord, deniedRelationModels,
+  contractFieldLabel: (...args: [string]) => contractFieldLabel(...args),
   dynamicDomainDependencyFields, dynamicRelationDomainFromDescriptor, ensureOne2manyRows,
-  fallbackRelationSearchColumns, fetchRelationOptionsFromRuntime, fieldModifierMap: computed(() => fieldModifierMap.value),
-  fieldType, filteredRelationOptionsFromRuntime, findNativeFieldNodeInTree,
+  fetchRelationOptionsFromRuntime, fieldOccurrenceDecision: (field, widgetId) => fieldOccurrenceDecision(field, widgetId),
+  fieldModifierMap: computed(() => fieldModifierMap.value),
+  fieldType, findNativeFieldNodeInTree,
   formData, formUiLabelFromLabels, formUiLabelsFromFormView,
   invalidatedRelationKeywords,
-  canonicalFieldWritable: (...args: [string]) => canonicalFieldWritable(...args),
-  isWritableFieldVisible: (...args: [string]) => isWritableFieldVisible(...args), layoutNodes: computed(() => layoutNodes.value),
-  listContractFormRecords, loadModelContractV2, markFieldChanged,
+  isWritableFieldVisible: (...args: [string]) => isWritableFieldVisible(...args),
+  listContractFormRecords,
   menuId, mergeHydratedOne2manyRecords, mergeRelationDomains,
   mergeRelationOptions, model, nativeFieldSubviewFromTree,
   nativeFormLayoutNodes: computed(() => nativeFormLayoutNodes.value), nativeNodeFieldDescriptorFromNode, normalizeFieldValue: (...args: [string, unknown]) => normalizeFieldValue(...args),
-  normalizeRelationIds, normalizeRouteQueryValues,
+  normalizeRelationIds,
   onchangeModifiersPatch, one2manyCanCreateFromPolicies, one2manyCanInlineEditFromPolicies, one2manyCanUnlinkFromPolicies, one2manyColumnsFromSubview,
   one2manyCreateLabelFromPolicies, one2manyDraftSummary, one2manyFieldRows,
   one2manyPrimaryColumnFromColumns, one2manyRemovalLabelsFromPolicies, one2manyRowLabelFromPrimary, one2manySubviewPolicies,
@@ -1919,21 +2025,25 @@ const {
   relationEntry, relationFieldDescriptors, relationInlineCreate,
   relationKeyword, relationKeywords, relationModelFromDescriptor,
   relationOptions, relationOptionsForFieldFromRuntime, relationOptionsFromRecords,
-  relationOrder, relationQueryTimers, relationReadFields, resolveRelationDomainDependencyValue, renderProfile,
+  relationOrder, relationReadFields, resolveRelationDomainDependencyValue, renderProfile,
   relationSearchColumnsFromContract, relationSearchDialog, relationSearchDialogContract,
   relationOptionsLimit, relationOptionsSearchLimit,
   relationSearchLimit, relationSearchOrder, relationSearchReadFields,
-  relationSearchRowsFromRecords, relationUiLabel, relationUiLabels,
-  reload: (...args: []) => reload(...args), route, router,
+  relationUiLabel, relationUiLabels,
+  route, router,
   runRelationSearchFromRuntime, runtimeRelationDomainFromModifiers, sanitizeUiErrorMessage,
   selectOne2manySubview, selectRelationSearchOptionFromRuntime, selectedRelationOptionsFromRuntime,
-  setRelationKeywordValue, v2ContractStore, validationErrors,
+  setMany2oneOption, scheduleRelationOptions, invalidateRelationCandidates, clearRelationFieldCandidates, v2ContractStore, validationErrors,
 });
 async function completeRelationCreateDialog(result: RelationCreatedDialogResult) {
   const owner = relationCreateFeedbackOwner;
   relationCreateFeedbackOwner = undefined;
+  const { occurrenceKey, ownsSelection } = relationCreateDialog;
+  const canBackfill = (ownsSelection?.() ?? true)
+    && (!occurrenceKey || fieldOccurrenceDecision(result.fieldName, occurrenceKey) === 'writable');
   const completed = settleActiveRelationCreateDialog('created', () => {
-    setMany2oneOption(result.fieldName, { id: result.id, label: result.label });
+    if (canBackfill) setMany2oneOption(result.fieldName, { id: result.id, label: result.label }, occurrenceKey);
+    else if (owner?.owns()) validationErrors.value = ['关联条件已变化，已创建的记录未自动填入。'];
   });
   if (completed && result.notification) await owner?.publishNotification(result.notification);
 }
@@ -1947,7 +2057,7 @@ const {
   nonSceneValidationErrors, policyRequiredFields, reloadLatestRecord, sceneValidationPanel,
   sceneValidationRequiredFields, validationRequiredFields, baseNativeFormLayoutNodes, currentNativeFieldOrder, ensureFieldOrderDraftStartsFromCurrentLayout,
   evaluateNativeActionVisibility, evaluateNativeModifierValue, fieldModifierMap, formDataFieldNames, isFieldVisible,
-  isNativeFavoriteField, isNativeFieldVisible, isNativeLayoutNodeVisible, isWritableFieldVisible, nativeFormLayoutNodes,
+  isNativeFieldVisible, isNativeLayoutNodeVisible, isWritableFieldVisible, nativeFormLayoutNodes,
   nativeFormRootColumns, nativeGroupCount, nativeNotebookPageCount, nativeStatusbar, nativeStatusbarNodeIdentity, nativeVisibleFieldNames,
   nativeVisibleSectionTitles, rawNativeFormLayoutNodes, resolveNativeButtonLabel, runtimeFieldStates, runtimeNativeFormLayoutNodes,
   runtimeState, setStatusbarValue, showNativeDefaultSectionTitle, useNativeFormTree, layoutNodes,
@@ -1968,15 +2078,16 @@ const {
   followers, followerCount, isFollowing, canFollow, canUnfollow, followersLoading, followerError, updateNativeFollower,
   closeNativeChatterComposer, collaborationUserChoices, collaborationUserOptions,
   collaborationUserQuery, collaborationUsersLoading, collectContractV2ButtonStatusById,
+  canQuickCreateRelation: (field: string, key: string | undefined) => Boolean(key && bindRelationQuickCreate(field, key)),
   collectSceneValidationPrecheckErrorsFromRules, commitMany2oneInline: (...args: Parameters<typeof commitMany2oneInline>) => commitMany2oneInline(...args),
   confirmActionSafety: (action: ContractAction) => confirmActionSafety(action), contract, detectObjectMethodFromActionKey,
   dispatchTemplateFieldChange, effectiveFieldSize, effectiveGroupVisible,
   ensureSavedBeforeRecordAction: () => ensureSavedBeforeRecordAction(), executeButton, fieldGroupBase,
   fieldGroupDraft, fieldInputType, fieldMoveTargetDraft,
   fieldOrderDraft, fieldOrderPreviewActive, fieldVisibilityDraft,
-  filteredRelationOptions, focusProductFormValidationError, formConflict,
+  closeRelationCandidatePanel, focusProductFormValidationError, formConflict,
   formData, formLayoutColumnsDraft, inputFieldValue,
-  intentConfirmationRef, isContractFieldOrderEditable, isFieldWritable: (...args: Parameters<typeof isFieldWritable>) => isFieldWritable(...args), isMissingRequiredValue,
+  intentConfirmationRef, isContractFieldOrderEditable, isMissingRequiredValue,
   isIntakeCreateMode, isQuickIntakeMode,
   layoutContainsType, loadCollaborationUsers, loadMoreNativeChatterTimeline, lowCodeFormLayoutBase,
   many2oneValue, markFieldChanged, messageAttachmentFiles, model,
@@ -2006,7 +2117,7 @@ const {
   runAction, runtimeRoleCode, removeMessageAttachment, selectMentionUser, selectMessageAttachment,
   selectedMentionUsers, selectedRelationOptions, sendNativeChatter,
   session, setBooleanField: (...args: Parameters<typeof setBooleanField>) => setBooleanField(...args), setMany2oneField: (...args: Parameters<typeof setMany2oneField>) => setMany2oneField(...args),
-  setOne2manyRowField, createContractFormRecord, setRelationIds: (...args: Parameters<typeof setRelationIds>) => setRelationIds(...args), setRelationKeyword,
+  setOne2manyRowField, quickCreateMany2manyTag: (...args: Parameters<typeof quickCreateMany2manyTag>) => quickCreateMany2manyTag(...args), setRelationIds: (...args: Parameters<typeof setRelationIds>) => setRelationIds(...args), setRelationKeyword,
   setRelationMultiField: (...args: Parameters<typeof setRelationMultiField>) => setRelationMultiField(...args), setSelectionField: (...args: Parameters<typeof setSelectionField>) => setSelectionField(...args), setTechnicalCompanionTextField: (...args: Parameters<typeof setTechnicalCompanionTextField>) => setTechnicalCompanionTextField(...args), setTextField: (...args: Parameters<typeof setTextField>) => setTextField(...args),
   showHud, showOne2manyErrors,
   toDateInputValue, toDatetimeInputValue, toPositiveInt,
@@ -2062,6 +2173,9 @@ const contractReadiness = computed<FormContractReadiness>(() => {
 });
 let recordFormStateRuntime: ReturnType<typeof useRecordFormState>;
 function markFieldChanged(name: string) { recordFormStateRuntime.markFieldChanged(name); }
+function setMany2oneOption(...args: Parameters<typeof recordFormStateRuntime.setMany2oneOption>) {
+  recordFormStateRuntime.setMany2oneOption(...args);
+}
 function runOnchangeRoundtrip() { return recordFormStateRuntime.runOnchangeRoundtrip(); }
 function inputFieldValue(name: string) { return recordFormStateRuntime.inputFieldValue(name); }
 const canonicalFieldOccurrences = computed(() => collectCanonicalFieldOccurrences(canonicalFormRenderState.value.model));
@@ -2095,18 +2209,51 @@ function canonicalFieldWritable(name: string): boolean | undefined {
   // collection remains explicit and backend ACL/model rules stay authoritative.
   return matches.some((field) => !field.readonly && !field.disabled);
 }
+const onchangeSurfaceIdentity = () => isComponentActive.value && !routeContextNavigationPending.value
+  && Boolean(v2ContractStore.value) && isFormPageRouteOwner(route.name)
+  && formRouteInstanceOwnsRoute(instanceRouteIdentity.value, formRouteOwnerIdentity())
+  ? formActionSurfaceIdentity() : null;
 recordFormStateRuntime = useRecordFormState({
   resolveOnchangeViewId,
+  resolveOnchangeContext: () => {
+    const store = v2ContractStore.value;
+    const target = store?.snapshot.sceneEnvelope?.nativeTarget;
+    return {
+      ...resolveContractFormReadContext(store),
+      ...(target?.actionId ? { active_action_id: target.actionId } : {}),
+      ...(target?.menuId ? { active_menu_id: target.menuId } : {}),
+    };
+  },
+  applyOnchangeWidgetStatus: (rows) => {
+    const { loaded, current } = formContractStore.value;
+    if (!current) return;
+    const updates = rows.filter(({ widgetId }) => current.widgetsById.has(widgetId) && current.widgetStatusById.has(widgetId));
+    if (!updates.length) return;
+    const widgetStatusById = new Map(current.widgetStatusById);
+    for (const row of updates) widgetStatusById.set(row.widgetId, { ...widgetStatusById.get(row.widgetId), ...row });
+    const statusContract = {
+      ...current.snapshot.statusContract,
+      widgetStatus: Array.from(widgetStatusById.values()),
+    };
+    formContractStore.value = { loaded, current: { ...current, widgetStatusById, snapshot: { ...current.snapshot, statusContract } } };
+  },
+  resetOnchangeWidgetStatus: () => {
+    const { loaded, current } = formContractStore.value;
+    if (loaded !== current) formContractStore.value = { loaded, current: loaded };
+  },
+  onchangeSurfaceIdentity,
+  childInteractionsPending: () => one2manyDefaultsPending.value,
   pendingInlineCreateFields,
-  formFields: canonicalFormFields, model, recordId, rights, formData, originalValues, submissionFeedback, relationKeywords,
-  invalidatedRelationKeywords, clearedDynamicRelationFields, relationQueryTimers, relationOptions,
+  formFields: canonicalFormFields, model, recordId, formData, originalValues, relationKeywords,
+  invalidatedRelationKeywords, clearedDynamicRelationFields, relationOptions,
   validationErrors, validationFieldErrors, onchangeModifiersPatch, onchangeWarnings, onchangeLinePatches, applyingOnchangePatch,
   captureRelationRequest,
   changedFieldSet, dirtyFieldSet, getOnchangeTimer: () => onchangeTimer,
   setOnchangeTimer: (timer) => { onchangeTimer = timer; }, contractV2ActionRules, layoutNodes,
-  nativeStatusbar, route, isNativeFavoriteField, clearDynamicRelationDependents,
+  nativeStatusbar, route, clearDynamicRelationDependents,
   openRelationCreateForm, openRelationSearchDialog, openRelationRecordForm, relationOptionsForField,
-  switchFormByRelationOption, queryRelationOptions, setRelationKeyword, setMany2oneOption,
+  queryRelationOptions, setRelationKeyword, mergeRelationOptions,
+  executeRelationQuickCreate, canQuickCreateRelation: (field, key) => Boolean(bindRelationQuickCreate(field, key)),
   relationKeyword, quickCreateRelation, relationUiLabel, relationModel, relationIds, upsertRelationOption,
   buildOne2manyCommandValue, one2manyFieldRows, initOne2manyRows, prepareOne2manyOnchange, applyOnchangeLinePatches,
   isWritableFieldVisible,
@@ -2116,17 +2263,33 @@ recordFormStateRuntime = useRecordFormState({
   onFeedbackDraftChanged: (name) => feedbackEvaluationRuntime?.onDraftChanged(name),
 });
 const {
-  addRelationId, collectWritableValues, commitMany2oneInline, comparableFieldValue, isFieldWritable,
+  collectWritableValues, commitMany2oneInline, comparableFieldValue, isFieldWritable,
   normalizeFieldValue, queryMany2oneInline, quickCreateMany2manyTag, resetPendingInlineRelationCreates, resolvePendingInlineRelationCreates,
-  resolvePendingMany2manyTagCreates, setBooleanField, setMany2oneField, setRelationIds,
+  setBooleanField, setMany2oneField, setRelationIds,
   setRelationMultiField, setSelectionField, setTechnicalCompanionTextField, setTextField,
 } = recordFormStateRuntime;
+watch([onchangeSurfaceIdentity, () => formContractStore.value.loaded], ([surface]) => {
+  invalidateOne2manyRequests();
+  recordFormStateRuntime.adoptOnchangeSurface(surface);
+}, { immediate: true, flush: 'sync' });
+watch(one2manyDefaultsPending, (pending) => {
+  if (!pending) recordFormStateRuntime.queueOnchange();
+});
+const releaseOnchangeContext = onContextEpochChange(() => {
+  invalidateOne2manyRequests();
+  recordFormStateRuntime.resetOnchange();
+});
+onScopeDispose(() => {
+  releaseOnchangeContext();
+  invalidateOne2manyRequests();
+  recordFormStateRuntime.adoptOnchangeSurface(null);
+});
 const {
   resolveNavigationUrl, viewOrchestrationHudSummary, hudEntries, loadContract,
-  loadRecord, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
+  loadRecord, applyRecordWriteProjection, markRecordWriteUnavailable, reload, ensureFormInitialReload, preloadFormAuxiliaryData,
 } = useRecordPageLifecycle({
-  submissionFeedback,
-  clearRelationRuntime, captureRelationRequest,
+  submissionFeedback, referenceDisplays,
+  clearRelationRuntime, invalidateOne2manyRequests,
   resetPendingInlineRelationCreates,
   ApiError, ContractAccessPolicyError, ContractV2DecodeError,
   ErrorCodes, actionId, advancedExpanded,
@@ -2138,23 +2301,22 @@ const {
   contractActions, contractMeta,
   contractReadiness, coreFieldNames, createContractV2Store,
   decodeContractV2Snapshot, dirtyFieldSet, fieldType,
-  formData, formDataFieldNames,
+  formContractAuthorityError, formData, formDataFieldNames,
   formRouteIdentity, feedbackDependencyPresence, hydrateSelectedRelationOptions, prepareVisibleOne2manyHydration, hydrateVisibleOne2manyRows,
   initOne2manyRows, isComponentActive, layoutNodes,
   loadActionContractV2, loadError, loadModelContractV2,
-  pageContractBootstrap,
+  readScenePageContract,
   markFieldChanged,
   runOnchangeRoundtrip,
   loadNativeChatterTimeline, menuId,
   model, nativeAttachments,
   nativeChatterActions, nativeChatterAutoLoadKey, nativeLayoutVisibilityRevision,
-  onchangeLinePatches, onchangeModifiersPatch, getOnchangeTimer: () => onchangeTimer,
-  setOnchangeTimer: (timer: ReturnType<typeof setTimeout> | null) => { onchangeTimer = timer; }, onchangeWarnings, originalValues,
+  resetOnchange: recordFormStateRuntime.resetOnchange, onchangeWarnings, onchangeLinePatches, originalValues,
   pickContractNavQuery, defaultContractFormRecord, readContractFormRecord, recordId,
-  recordIdDisplay, recordMissing, recordVersionPolicy,
-  recordVersionToken, relationKeywords, relationOptions,
+  recordIdDisplay, recordMissing, recordReadRevision, recordVersionPolicy,
+  recordWriteBaseline, relationKeywords, relationOptions,
   renderErrorDefect, renderErrorMessage, renderProfile: requestedRenderProfile, requestedSourceMode,
-  requestedSurface, resolveContractV2MainData, resolveCreateDefaultsFromState,
+  requestedSurface, resolveCreateDefaultsFromState,
   resolveNavigationUrlFromOrigin,
   restoreIntakeAutosave, retainedRouteIdentity, rights,
   route, router, session,
@@ -2205,9 +2367,10 @@ const {
   onFieldOrderDrop, onFieldOrderGroupDrop, onFieldOrderWindowDragOver,
   onFieldOrderWindowDragStop, onRelationDialogDocumentKeydown, one2manyValidation,
   originalValues, parseMaybeJsonRecord, policyContext,
-  recordId, recordVersionPolicy, recordVersionToken,
+  recordId, recordReadRevision, recordVersionPolicy, recordWriteBaseline,
+  applyRecordWriteProjection, markRecordWriteUnavailable,
   reload, rememberFormConfigFieldLabel, renderErrorDefect, renderErrorMessage,
-  resolvePendingInlineRelationCreates, resolvePendingMany2manyTagCreates, retainedRouteIdentity,
+  resolvePendingInlineRelationCreates, retainedRouteIdentity,
   route, routeQueryText: designerRouteQueryText, router, runContractRuleAction,
   sanitizeUiErrorMessage, saveContractFieldOrder,
   snapshotOriginalFormValues,
@@ -2220,6 +2383,8 @@ const {
   nativeRequiredEditableFieldNames,
   validateAdoptedFormSections: () => standardFormComposition.validateAdoptedFields(),
   validateBeforeSaveRecord, validationErrors, validationFieldErrors,
+  hasPendingOnchange: recordFormStateRuntime.hasPendingOnchange, runOnchangeRoundtrip,
+  one2manySettlementIssues, settleOne2manyChanges,
   writeContractFormRecord,
 });
 async function saveRecord(...args: Parameters<typeof saveRecordRuntime>) {
@@ -2239,9 +2404,14 @@ const unsavedFormGuard = useUnsavedFormGuard({ dirty: () => hasChanges.value, bu
 watch(() => [formRouteIdentity(), session.user?.id, session.roleSurface?.role_code,
   JSON.stringify(session.recordContext), isComponentActive.value], () => {
     invalidateRelationRequests();
-    invalidateOne2manyRequests();
   }, { flush: 'sync' });
-watch(() => [hasChanges.value, isComponentActive.value] as const, ([dirty, active]) => { if (active && isFormPageRouteOwner(route.name)) session.updateActiveActivityDirty(dirty); }, { immediate: true, flush: 'sync' });
+watch(
+  () => [ownedActivityKey.value, hasChanges.value, isComponentActive.value] as const,
+  ([key, dirty, active]) => {
+    if (key && active) session.updateActivityPageDirty(key, dirty);
+  },
+  { immediate: true, flush: 'sync' },
+);
 const returnToPreviousPage = createRecordFormReturnHandler({
   route, router, model: () => model.value,
   authorityRoute: () => currentRouteAuthority.value?.route,

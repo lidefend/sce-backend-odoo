@@ -4,6 +4,8 @@ import { build } from 'esbuild';
 import { parse, compileScript, registerTS } from 'vue/compiler-sfc';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
+const requireVueServer = createRequire(require.resolve('vue/server-renderer'));
+const vueServerRenderer = requireVueServer.resolve('@vue/server-renderer/dist/server-renderer.esm-bundler.js');
 registerTS(() => require('typescript'));
 const root = process.cwd();
 const source = `${root}/frontend/apps/web/src`;
@@ -48,7 +50,7 @@ export async function render({label, hidden=false, state='empty', readonly=true,
 const result = await build({ stdin: { contents: harness, resolveDir: `${root}/frontend/apps/web`, loader: 'js' }, bundle: true, write: false, platform: 'node', format: 'esm', define: {'import.meta.env':'{}'},
  resolveExtensions: ['.tsx','.ts','.jsx','.js','.css','.json','.mjs'], loader: {'.css':'empty'},
  banner: {js:"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);"},
- alias:{'vue/server-renderer':require.resolve('vue/server-renderer'),vue:`${root}/frontend/apps/web/node_modules/vue/dist/vue.runtime.esm-bundler.js`,'tdesign-vue-next':`${root}/frontend/packages/ui/node_modules/tdesign-vue-next`},
+ alias:{'vue/server-renderer':vueServerRenderer,vue:`${root}/frontend/apps/web/node_modules/vue/dist/vue.runtime.esm-bundler.js`,'tdesign-vue-next':`${root}/frontend/packages/ui/node_modules/tdesign-vue-next`},
  plugins:[{name:'actual-vue-sfc',setup(builder){builder.onLoad({filter:/\.vue$/},args=>{if(args.path.endsWith('/ScDialog.vue'))return {contents:'export default { render: () => null };',loader:'js'};const {descriptor}=parse(fs.readFileSync(args.path,'utf8'),{filename:args.path});return {contents:compileScript(descriptor,{id:args.path,inlineTemplate:true}).content,loader:'ts',resolveDir:args.path.slice(0,args.path.lastIndexOf('/'))};});}}],logLevel:'error'});
 const output=`${root}/.runtime/relation-heading-component-test.mjs`;fs.mkdirSync(`${root}/.runtime`,{recursive:true});fs.writeFileSync(output,result.outputFiles[0].text);
 const {render}=await import(output);
@@ -79,4 +81,5 @@ assert.ok(missingCapability.html.includes('data-field-fail-closed="PaymentSettle
 const providedCapability=await render({label:'结算明细',industry:true,noAdapter:false,readonly:false});
 assert.ok(providedCapability.html.includes('data-semantic-component="PaymentSettlementDetailCollectionControl"'),
   'the industry Renderer must render when all host capabilities are provided');checks++;
+assert.deepEqual(providedCapability.warnings, []);checks++;
 console.log(`[relation-heading-component] PASS scenarios=${observations.length} checks=${checks} actual FormSection/NativeFormTreeRenderer/X2ManyRelationRenderer`);

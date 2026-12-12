@@ -402,25 +402,10 @@
       "reason": "on-demand governed database recreation entry; not selected by a recurring CI lane",
       "review_by": "2026-12-31"
     },
-    "daily.runtime.tenant.customer_reset": {
-      "disposition": "tenant_runbook",
-      "owner": "platform-team",
-      "reason": "Generic customer development tenant reset. It is invoked only by the signed-bootstrap reset orchestrator after manifest/signature/tenant/SHA preflight; direct use remains an explicit operator recovery path with its own confirmation and default recovery-point requirement."
-    },
     "daily.runtime.database.duty.seed": {
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "日常 duty 运维入口：seed 只把已声明的 demo profile（demo_full）装进已服务的 demo duty，必须先在 duty 主机上以真实凭据和显式确认执行，确认值也会校验目标环境是否真的是 demo；它没有任何自动化 lane 可以消费，按 make 的公开入口由运行手册驱动。"
-    },
-    "daily.runtime.duty.database_registration.remote_readback": {
-      "disposition": "ops_runbook",
-      "owner": "platform-team",
-      "reason": "日常 duty 运维入口：需要在 duty 主机上以真实凭据串行执行（远程安装/计划/执行/回读），没有任何自动化通道可以消费它，按 make 的公开入口由运行手册驱动。"
-    },
-    "daily.runtime.duty.database_registration.remote_register": {
-      "disposition": "ops_runbook",
-      "owner": "platform-team",
-      "reason": "日常 duty 运维入口：需要在 duty 主机上以真实凭据串行执行（远程安装/计划/执行/回读），没有任何自动化通道可以消费它，按 make 的公开入口由运行手册驱动。"
     },
     "daily.runtime.duty.database_lifecycle.remote_apply": {
       "disposition": "ops_runbook",
@@ -431,6 +416,16 @@
       "disposition": "ops_runbook",
       "owner": "platform-team",
       "reason": "日常 duty 数据库生命周期只读回读入口：必须在 duty 主机上读取真实注册与 PostgreSQL 事实，供运行手册和变更前后对账使用。"
+    },
+    "daily.runtime.duty.database_registration.remote_readback": {
+      "disposition": "ops_runbook",
+      "owner": "platform-team",
+      "reason": "日常 duty 运维入口：需要在 duty 主机上以真实凭据串行执行（远程安装/计划/执行/回读），没有任何自动化通道可以消费它，按 make 的公开入口由运行手册驱动。"
+    },
+    "daily.runtime.duty.database_registration.remote_register": {
+      "disposition": "ops_runbook",
+      "owner": "platform-team",
+      "reason": "日常 duty 运维入口：需要在 duty 主机上以真实凭据串行执行（远程安装/计划/执行/回读），没有任何自动化通道可以消费它，按 make 的公开入口由运行手册驱动。"
     },
     "daily.runtime.duty.operator_grant.remote_grant": {
       "disposition": "ops_runbook",
@@ -501,6 +496,11 @@
       "disposition": "tenant_runbook",
       "owner": "platform-team",
       "reason": "客户租户用户模块的安装/交付入口，按租户逐个执行，属租户运行手册而非自动化 lane。"
+    },
+    "daily.runtime.tenant.customer_reset": {
+      "disposition": "tenant_runbook",
+      "owner": "platform-team",
+      "reason": "Generic customer development tenant reset. It is invoked only by the signed-bootstrap reset orchestrator after manifest/signature/tenant/SHA preflight; direct use remains an explicit operator recovery path with its own confirmation and default recovery-point requirement."
     },
     "db.branch": {
       "disposition": "ops_runbook",
@@ -1966,11 +1966,6 @@
       "owner": "construction-product-team",
       "reason": "CLOSE-03 governed browser journey for save, restore prompt, relation hydration, validation retry, real create/readback/cleanup, and payment/detail isolation. It requires the existing acceptance carrier and is intentionally not part of offline lanes."
     },
-    "verify.frontend.contract_consumer_intrusion.guard": {
-      "disposition": "candidate",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
-    },
     "verify.frontend.contract_consumer_intrusion.report": {
       "disposition": "candidate",
       "owner": "platform-team",
@@ -2338,11 +2333,6 @@
       "disposition": "history_probe_runbook",
       "owner": "platform-team",
       "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；批次叙述/台账提及：docs/ops/iterations/frontend_shared_foundation_gap_audit_20260909.md。登记待接线或退役，B3 按族处理。"
-    },
-    "verify.frontend.system_state_recovery.unit": {
-      "disposition": "history_probe_runbook",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；批次叙述/台账提及：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
     },
     "verify.frontend.workspace_composition.unit": {
       "disposition": "candidate",
@@ -3210,11 +3200,6 @@
       "disposition": "diagnostic_cli",
       "owner": "platform-team",
       "reason": "诊断/一次性验收 CLI，未被任何门禁消费；后续批次逐条定性为接线或退役。"
-    },
-    "verify.user_delete_data.closure_guard.self_test": {
-      "disposition": "history_probe_runbook",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；批次叙述/台账提及：.agent/runs/FE-TPL-OFFICIAL-TEMPLATE-ADOPTION/run.json。登记待接线或退役，B3 按族处理。"
     },
     "verify.user_menu.config_panel": {
       "disposition": "candidate",

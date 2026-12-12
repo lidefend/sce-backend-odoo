@@ -190,6 +190,7 @@
     "fix/formal-ci-parity-20261118": ".agent/runs/FORMAL-RELEASE-CI-PARITY-20261118/run.json",
     "fix/frontend-contract-consumption-20261128-r2": ".agent/runs/FE-CONTRACT-CONSUMPTION-20261128/run.json",
     "fix/frontend-evidence-truth-recovery-20261118": ".agent/runs/FE-EVIDENCE-TRUTH-RECOVERY-20261118/run.json",
+    "fix/frontend-page-identity-closeout-20261211": ".agent/runs/FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211/run.json",
     "fix/frontend-release-login-probe-entry-20261118": ".agent/runs/FE-RELEASE-LOGIN-PROBE-ENTRY-20261118/run.json",
     "fix/frontend-release-contract-route-20261209": ".agent/runs/FRONTEND-RELEASE-CONTRACT-ROUTE-01/run.json",
     "fix/github-hosted-performance-control-helper-20261209": ".agent/runs/GITHUB-HOSTED-PERFORMANCE-PARITY-01/run.json",

@@ -122,7 +122,7 @@ def main() -> int:
     required_scene_tokens = [
         "loadSceneContractV2(",
         "providePageContractBootstrap(",
-        "resolvePageContractRenderKind(",
+        "resolveScenePageView(",
         "<ActionView",
         "<ContractFormPage",
     ]

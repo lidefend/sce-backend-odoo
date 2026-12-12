@@ -1,8 +1,9 @@
+import type { RelationQuickCreateSource } from '../../../../packages/schema/src/nativeRelationQuickCreate';
+export type { RelationQuickCreateSource } from '../../../../packages/schema/src/nativeRelationQuickCreate';
 import { intentRequest, intentRequestRaw } from './intents';
 import type {
   ContractFailureMeta,
   ContractIdempotencyMeta,
-  ContractReasonedFailure,
 } from './contractTypes';
 import type {
   ApiDataListResult,
@@ -32,6 +33,9 @@ export async function listRecords(params: {
   fieldSemantics?: Array<Record<string, unknown>>;
   columnLabels?: Record<string, string>;
   context_raw?: string;
+  relation_context?: ApiDataListRequest['relation_context'];
+  relation_search?: ApiDataListRequest['relation_search'];
+  group_page_offsets?: ApiDataListRequest['group_page_offsets'];
   silentErrors?: boolean;
 }) {
   const payload: ApiDataListRequest = {
@@ -49,12 +53,15 @@ export async function listRecords(params: {
     group_sample_limit: params.group_sample_limit,
     group_limit: params.group_limit,
     group_page_size: params.group_page_size,
+    group_page_offsets: params.group_page_offsets,
     limit: params.limit,
     offset: params.offset ?? 0,
     order: params.order ?? '',
     search_term: params.search_term,
     context: params.context ?? {},
     context_raw: params.context_raw ?? '',
+    ...(params.relation_context ? { relation_context: params.relation_context } : {}),
+    ...(params.relation_search ? { relation_search: params.relation_search } : {}),
   };
   return intentRequest<ApiDataListResult>({
     intent: 'api.data',
@@ -117,6 +124,7 @@ export async function readRecord(params: {
   ids: number[];
   fields?: string[] | '*';
   context?: Record<string, unknown>;
+  fieldAction?: string;
 }) {
   const payload: ApiDataReadRequest = {
     op: 'read',
@@ -124,6 +132,7 @@ export async function readRecord(params: {
     ids: params.ids,
     fields: params.fields ?? ['id', 'name'],
     context: params.context ?? {},
+    ...(params.fieldAction !== undefined ? { field_action: params.fieldAction } : {}),
   };
   return intentRequest<ApiDataReadResult>({
     intent: 'api.data',
@@ -184,14 +193,23 @@ export async function createRecord(params: {
   });
 }
 
+type RecordWriteVersionRequest =
+  | { ifMatch: string; returnFields: readonly [string, ...string[]]; fieldAction?: string }
+  | { ifMatch?: never; returnFields?: never; fieldAction?: never };
+
 export async function writeRecord(params: {
   model: string;
   ids: number[];
   vals: Record<string, unknown>;
   context?: Record<string, unknown>;
-  ifMatch?: string;
-}) {
-  return intentRequest<{ ids: number[] }>({
+} & RecordWriteVersionRequest) {
+  return intentRequest<{
+    ids: number[];
+    record_version?: string;
+    record_status?: 'available' | 'unavailable';
+    record?: Record<string, unknown>;
+    field_results?: unknown;
+  }>({
     intent: 'api.data',
     params: {
       op: 'write',
@@ -199,7 +217,8 @@ export async function writeRecord(params: {
       ids: params.ids,
       vals: params.vals,
       context: params.context ?? {},
-      if_match: params.ifMatch,
+      ...(params.ifMatch !== undefined ? { if_match: params.ifMatch, return_fields: params.returnFields } : {}),
+      ...(params.fieldAction !== undefined ? { field_action: params.fieldAction } : {}),
     },
   });
 }
@@ -239,6 +258,8 @@ export type NativeImportField = {
 export type ApiDataImportContract = {
   phase?: 'describe' | 'inspect' | 'validate' | 'execute';
   native_fields?: NativeImportField[];
+  idempotency_policy?: unknown;
+  receipt_status?: 'available' | 'restricted';
   native_templates?: Array<{ label: string; template: string }>;
   native_options?: Record<string, unknown>;
   update_export?: { enabled: boolean; fields: string[]; import_compatible: boolean; label: string; empty_label: string };
@@ -258,7 +279,7 @@ export type ApiDataImportContract = {
   messages: ApiDataImportMessage[];
   error_count: number;
   valid: boolean;
-};
+} & ApiIdempotencyContract;
 
 export async function importRecords(params: {
   model: string;
@@ -291,7 +312,7 @@ export async function importRecords(params: {
       options: params.options ?? {},
       context: params.context ?? {},
       request_id: params.requestId,
-      idempotency_key: params.idempotencyKey,
+      ...(params.phase === 'execute' ? { idempotency_key: params.idempotencyKey } : {}),
     },
   }, { signal: params.signal });
 }
@@ -335,6 +356,7 @@ export type ApiDataWriteContract = {
 
 export type ApiDataUnlinkContract = {
   ids: number[];
+  deleted_count?: number;
   model?: string;
   dry_run?: boolean;
 } & ApiIdempotencyContract;
@@ -348,28 +370,13 @@ export type ApiDataExportCsvResult = {
   column_labels?: Record<string, string>;
 };
 
-export type ApiDataBatchItemResult = {
-  id: number;
-  ok: boolean;
-} & ContractReasonedFailure;
-
 export type ApiDataBatchResult = {
   model: string;
   action: string;
-  values: Record<string, unknown>;
-  requested_ids: number[];
   succeeded: number;
   failed: number;
-  results: ApiDataBatchItemResult[];
-  failed_preview?: ApiDataBatchItemResult[];
-  failed_total?: number;
-  failed_page_offset?: number;
-  failed_page_limit?: number;
-  failed_truncated?: number;
-  failed_has_more?: boolean;
-  failed_csv_file_name?: string;
-  failed_csv_content_b64?: string;
-  failed_csv_count?: number;
+  batch_id: string;
+  expires_at: string;
 } & ApiIdempotencyContract;
 
 export async function writeRecordV6(params: {
@@ -455,10 +462,6 @@ export async function batchUpdateRecords(params: {
   vals?: Record<string, unknown>;
   ifMatchMap?: Record<number, string> | Record<string, string>;
   idempotencyKey?: string;
-  failedPreviewLimit?: number;
-  failedOffset?: number;
-  failedLimit?: number;
-  exportFailedCsv?: boolean;
   context?: Record<string, unknown>;
 }) {
   return intentRequest<ApiDataBatchResult>({
@@ -471,11 +474,30 @@ export async function batchUpdateRecords(params: {
       vals: params.vals ?? {},
       if_match_map: params.ifMatchMap ?? {},
       idempotency_key: params.idempotencyKey ?? '',
-      failed_preview_limit: params.failedPreviewLimit ?? 10,
-      failed_offset: params.failedOffset ?? 0,
-      failed_limit: params.failedLimit ?? params.failedPreviewLimit ?? 10,
-      export_failed_csv: params.exportFailedCsv ?? false,
       context: params.context ?? {},
     },
+  });
+}
+
+export function queryBatchResult(input: {
+  model: string;
+  batchId: string;
+  context: Record<string, unknown>;
+} & ({ op: 'read'; cursor?: string; limit: number } | { op: 'export_csv' })) {
+  return intentRequest<Record<string, unknown>>({
+    intent: 'batch.result.query',
+    params: {
+      op: input.op, model: input.model, batch_id: input.batchId, context: input.context,
+      ...(input.op === 'read' ? { limit: input.limit, ...(input.cursor !== undefined ? { cursor: input.cursor } : {}) } : {}),
+    },
+  });
+}
+
+export function quickCreateRecordRelation(input: {
+  model: string; source: RelationQuickCreateSource; keyword: string; context: Record<string, unknown>;
+}) {
+  return intentRequest<{ id: number; label: string; outcome: 'matched' | 'created' }>({
+    intent: 'api.data',
+    params: { op: 'relation_quick_create', ...input },
   });
 }

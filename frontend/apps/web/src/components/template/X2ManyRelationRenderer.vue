@@ -10,9 +10,9 @@
         <strong>单据附件</strong>
         <span>随当前单据保存的资料</span>
       </header>
-      <div v-if="adapter.selectedRelationOptions(field.name).length" class="attachment-list">
+      <div v-if="attachmentOptions.length" class="attachment-list">
         <div
-          v-for="att in adapter.selectedRelationOptions(field.name)"
+          v-for="att in attachmentOptions"
           :key="`${field.name}-att-${att.id}`"
           class="attachment-item"
         >
@@ -25,7 +25,7 @@
             size="small"
             :disabled="adapter.busy"
             :aria-label="`解除关联${att.label}`"
-            @click="toggleRelationId(field.name, att.id, false)"
+            @click="unlinkDisplayedAttachment(field.name, att.id)"
           >解除关联</ScButton>
         </div>
       </div>
@@ -36,7 +36,7 @@
         label="暂无附件"
       />
       <ScFileField
-        v-if="!field.readonly"
+        v-if="!field.readonly && attachmentUpload?.canUpload()"
         :key="uploadTick"
         class="attachment-upload"
         :disabled="adapter.busy || attachmentUploading"
@@ -431,7 +431,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
 import { businessRowErrorKey } from '../../app/businessValidationError';
 import { currentContextEpoch } from '../../app/contextEpoch';
 import { FIELD_VALUE_EMPTY_TEXT } from '../../utils/fieldSemantics';
@@ -456,7 +456,8 @@ import {
   preserveSelectedOne2manyRelationOption,
   selectedOne2manyRelationOption,
 } from './one2manyRelationQuery';
-import { downloadFile, fileToBase64, uploadFile } from '../../api/files';
+import { downloadFile, fileToBase64 } from '../../api/files';
+import { nativeFormAttachmentUpload } from '../../pages/contractForm/nativeAttachmentUpload';
 import { mergeUploadedAttachmentIds } from './attachmentRelationMerge';
 import { readRecord } from '../../api/data';
 import type { RelationFieldColumn, RelationFieldRow, X2ManyRelationRendererProps } from './relationField.types';
@@ -958,7 +959,19 @@ function o2mRowMessages(row: RelationFieldRow) {
   ];
 }
 
+const attachmentUpload = inject(nativeFormAttachmentUpload, null);
 const attachmentError = ref('');
+const confirmedAttachmentLinks = ref<Array<{ id: number; label: string }>>([]);
+const attachmentOptions = computed(() => {
+  const selected = props.adapter.selectedRelationOptions(props.field.name);
+  return [...selected, ...confirmedAttachmentLinks.value.filter(link => !selected.some(option => option.id === link.id))];
+});
+
+function unlinkDisplayedAttachment(field: string, id: number) {
+  const ids = mergeUploadedAttachmentIds(props.adapter.relationIds(field), confirmedAttachmentLinks.value.map(link => link.id));
+  props.adapter.setRelationIds(field, ids.filter(link => link !== id));
+  confirmedAttachmentLinks.value = [];
+}
 const attachmentUploading = ref(false);
 const uploadTick = ref(0);
 const attachmentNameMap = ref<Record<number, string>>({});
@@ -973,6 +986,7 @@ watch(
   () => {
     attachmentNameAttempted.clear();
     attachmentNameMap.value = {};
+    confirmedAttachmentLinks.value = [];
     attachmentError.value = '';
     attachmentUploading.value = false;
   },
@@ -1021,7 +1035,7 @@ function isAttachmentField(field: FormSectionFieldSchema) {
 
 async function handleAttachmentUpload(field: FormSectionFieldSchema, files: File[]) {
   attachmentError.value = '';
-  if (field.readonly) return;
+  if (field.readonly || !attachmentUpload?.canUpload()) return;
   if (!files || files.length === 0) return;
   if (attachmentUploading.value) return;
   const model = props.adapter.currentModel;
@@ -1043,27 +1057,32 @@ async function handleAttachmentUpload(field: FormSectionFieldSchema, files: File
   if (!isCurrent()) return;
   attachmentUploading.value = true;
   try {
-    const newIds: number[] = [];
-    const newNames: Record<number, string> = {};
     for (const file of files) {
       const { data, mimetype } = await fileToBase64(file);
       if (!isCurrent()) return;
-      const created = await uploadFile({ model, res_id: resId, name: file.name, mimetype, data });
-      if (!isCurrent()) return;
-      newIds.push(created.id);
-      newNames[created.id] = created.name || file.name;
+      const created = await attachmentUpload.upload({ model, res_id: resId, name: file.name, mimetype, data },
+        () => isCurrent() && !props.field.readonly && attachmentUpload.canUpload());
+      if (!created || !isCurrent()) return;
+      const label = created.name || file.name;
+      if (field.name === 'attachment_ids' && (created.effect === 'parent_link' || created.effect === 'versioned_parent_link')) {
+        confirmedAttachmentLinks.value = [...confirmedAttachmentLinks.value, { id: created.id, label }];
+      } else {
+        props.adapter.setRelationIds(field.name,
+          mergeUploadedAttachmentIds(props.adapter.relationIds(field.name), [created.id]));
+      }
+      attachmentNameMap.value = { ...attachmentNameMap.value, [created.id]: label };
+      if (created.warning) {
+        attachmentError.value = created.warning;
+        return;
+      }
     }
-    if (!isCurrent()) return;
-    props.adapter.setRelationIds(
-      field.name,
-      mergeUploadedAttachmentIds(props.adapter.relationIds(field.name), newIds),
-    );
-    attachmentNameMap.value = { ...attachmentNameMap.value, ...newNames };
-    uploadTick.value += 1;
   } catch (err) {
     if (isCurrent()) attachmentError.value = err instanceof Error ? err.message : '附件上传失败';
   } finally {
-    if (isCurrent()) attachmentUploading.value = false;
+    if (isCurrent()) {
+      attachmentUploading.value = false;
+      uploadTick.value += 1;
+    }
   }
 }
 
@@ -1093,21 +1112,6 @@ async function downloadAttachment(att: { id?: number; name?: string }) {
   } catch (err) {
     attachmentError.value = err instanceof Error ? err.message : '附件下载失败';
   }
-}
-
-function relationIdSet(name: string) {
-  return new Set(props.adapter.relationIds(name));
-}
-
-function toggleRelationId(name: string, id: number, checked: boolean) {
-  const current = relationIdSet(name);
-  if (checked) {
-    current.add(id);
-  } else {
-    current.delete(id);
-  }
-  props.adapter.setRelationIds(name, Array.from(current));
-  props.adapter.setRelationKeyword(name, '');
 }
 
 </script>

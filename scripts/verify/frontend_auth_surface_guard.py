@@ -93,10 +93,11 @@ def main() -> int:
         ("PasswordRecoveryView.vue", recovery_text, "password_recovery"),
     ):
         _require(text, f"const pageContract = usePageContract('{page_key}');", scope, errors)
-        _require(text, "import { executePageContractAction } from '../app/pageContractActionRuntime';", scope, errors)
-        _require(text, "const pageActionIntent = pageContract.actionIntent;", scope, errors)
-        _require(text, "const pageActionTarget = pageContract.actionTarget;", scope, errors)
-        _require(text, "await executePageContractAction({", scope, errors)
+        _require(text, "usePublishedPageHeaderActions({", scope, errors)
+        _require(text, ':contract-defect="headerActionDefect"', scope, errors)
+        _require(text, 'executeHeaderAction(action.key)', scope, errors)
+        _forbid(text, "onFallback:", scope, errors)
+        _forbid(text, "executeHeaderAction('open_login')", scope, errors)
 
     _require(boundary_text, '"ApiKeyManagementView.vue"', "frontend_page_contract_boundary_guard.py", errors)
     _require_absent_from_exemption_set(

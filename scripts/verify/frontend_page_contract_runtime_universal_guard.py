@@ -8,6 +8,13 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 VIEWS_DIR = ROOT / "frontend/apps/web/src/views"
 ACTION_HEADER_RUNTIME = ROOT / "frontend/apps/web/src/app/action_runtime/useActionViewHeaderRuntime.ts"
+PUBLISHED_HEADER_RUNTIME = ROOT / "frontend/apps/web/src/app/action_runtime/usePublishedPageHeaderActions.ts"
+PUBLISHED_HEADER_TOKENS = (
+    "pageContract.globalActions.value",
+    "pageContract.actionTarget(action.key)",
+    "decodePageActionTarget(target, targetPath)",
+    "await executePageContractAction({",
+)
 
 REQUIRED_TOKENS = (
     "executePageContractAction",
@@ -35,6 +42,7 @@ def main() -> int:
     errors: list[str] = []
     checked = 0
     action_header_runtime_text = _read(ACTION_HEADER_RUNTIME)
+    published_header_runtime_text = _read(PUBLISHED_HEADER_RUNTIME)
 
     for view in sorted(VIEWS_DIR.glob("*.vue")):
         text = _read(view)
@@ -50,6 +58,17 @@ def main() -> int:
         # My Work consumes the dedicated product_workspace action contract;
         # layering generic page actions back onto it duplicates product actions.
         if page_key == "my_work" and 'data-my-work-renderer="product-workspace"' in text:
+            continue
+
+        if "usePublishedPageHeaderActions({" in text:
+            for token in PUBLISHED_HEADER_TOKENS:
+                if token not in published_header_runtime_text:
+                    errors.append(f"{rel} (page={page_key}) shared header runtime missing token: {token}")
+            for token in ("executeHeaderAction(action.key)", ':contract-defect="headerActionDefect"'):
+                if token not in text:
+                    errors.append(f"{rel} (page={page_key}) missing shared header binding: {token}")
+            if "onFallback:" in published_header_runtime_text or "onFallback:" in text:
+                errors.append(f"{rel} (page={page_key}) shared header actions must not define a fallback")
             continue
 
         for token in REQUIRED_TOKENS:

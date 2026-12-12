@@ -97,7 +97,7 @@ export type WorksheetLoadResult = {
  * 首个批次已到齐、工作表可以实际使用时回调一次。之后仍会在后台续载到整表，
  * 因此“可用”不再等价于“已全量加载”。
  */
-export type WorksheetLoadHooks = { onUsable?: (result: WorksheetLoadResult) => void };
+export type WorksheetLoadHooks = { onUsable?: (result: WorksheetLoadResult) => void; ownsOperation?: () => boolean };
 
 export type WorksheetListSource = typeof listRecords;
 
@@ -128,6 +128,7 @@ type LoadAllOptions = {
   drainPageLimit: number;
   drainBatchYieldMs: number;
   onBatch?: (rows: WorksheetDict[]) => void;
+  ownsOperation?: () => boolean;
 };
 
 async function loadAll(
@@ -141,8 +142,9 @@ async function loadAll(
   const output: WorksheetDict[] = [];
   let offset = 0;
   let limit = Math.max(1, options.firstPageLimit);
-  for (;;) {
+  while (options.ownsOperation?.() !== false) {
     const response = await options.list({ model, fields, domain, context, order, offset, limit });
+    if (options.ownsOperation?.() === false) return output;
     const batch = records(response);
     output.push(...batch);
     // Snapshot the arrived rows: the usable declaration must describe the first
@@ -153,6 +155,7 @@ async function loadAll(
     limit = Math.max(1, options.drainPageLimit);
     if (options.drainBatchYieldMs > 0) await sleep(options.drainBatchYieldMs);
   }
+  return output;
 }
 
 /** 由已到齐的行构建工作表结果；首屏可用与整表完成共用同一份构建语义。 */
@@ -245,6 +248,7 @@ export async function loadHierarchicalWorksheet(
 ): Promise<WorksheetLoadResult> {
   const tuning = {
     list: options.list || listRecords,
+    ownsOperation: hooks.ownsOperation,
     firstPageLimit: options.firstPageLimit ?? requireDeclaredPageSize(sheet),
     drainPageLimit: options.drainPageLimit ?? WORKSHEET_DRAIN_PAGE_LIMIT,
     drainBatchYieldMs: options.drainBatchYieldMs ?? WORKSHEET_DRAIN_BATCH_YIELD_MS,

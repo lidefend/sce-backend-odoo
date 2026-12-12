@@ -1,8 +1,7 @@
 import { replayOne2manyOnchange } from './one2manyOnchange';
-import { computed, reactive } from 'vue';
-import { createOne2manyRelationRequestAuthority } from '../../components/template/one2manyRelationQuery';
+import { computed, reactive, shallowReactive } from 'vue';
 import { resolveCurrencyDisplayLabel } from '../../app/presentation/businessValuePresentation';
-import { currentContextEpoch } from '../../app/contextEpoch';
+import { createContextRequestOwner } from '../../app/contextEpoch';
 import type {
   One2ManyColumn,
   One2ManyInlineRow,
@@ -17,6 +16,8 @@ import {
   ensureOne2manyRows,
   initOne2manyRowsFromRelationSource,
   mergeOne2manyHydratedRecords,
+  matchesOne2manyLinePatch,
+  one2manyDataFieldNames,
   one2manyRowHintsFromPatches,
   one2manyNativeEvaluationIds,
   removeOne2manyDraftRow,
@@ -68,7 +69,7 @@ function normalizeChildInteraction(value: unknown): One2manyChildInteraction {
 
 export function useOne2manyRuntime(params: {
   model: () => string;
-  recordId: () => number;
+  recordId: () => number | null;
   originalValues: () => Record<string, unknown>;
   onchangeLinePatches: () => Array<Record<string, unknown>>;
   resolveColumns: (fieldName: string) => One2ManyColumn[];
@@ -82,6 +83,10 @@ export function useOne2manyRuntime(params: {
   markDirty?: (fieldName: string) => void;
   captureRequest?: (key: string) => () => boolean;
   isActive?: () => boolean;
+  surfaceIdentity?: () => string;
+  canCreate?: (fieldName: string) => boolean;
+  canEdit?: (fieldName: string) => boolean;
+  canRemove?: (fieldName: string) => boolean;
   createScope?: () => unknown;
   createDraftIdentity?: (fieldName: string) => unknown;
   onCreateError?: (error: unknown) => void;
@@ -89,12 +94,41 @@ export function useOne2manyRuntime(params: {
   const dataColumns = (name: string) => params.resolveDataColumns?.(name) ?? params.resolveColumns(name);
   const rowsByField = reactive<Record<string, One2ManyInlineRow[]>>({});
   const initialized = reactive<Record<string, boolean>>({});
-  const requests = createOne2manyRelationRequestAuthority();
+  const requests = createContextRequestOwner(() => ({
+    model: params.model(), recordId: params.recordId(), surface: params.surfaceIdentity?.(),
+  }));
+  const canInteract = () => params.isActive?.() !== false;
   const loadingDefaults = reactive<Record<string, boolean>>({});
   const changing = reactive<Record<string, boolean>>({});
   const changeErrors = reactive<Record<string, string>>({});
-  const pendingFields = new Map<string, Set<string>>();
+  // Shallow storage keeps the contract lease comparable by reference.
+  const pendingRows = shallowReactive(new Map<string, { fields: string[]; identity: string; contract: unknown }>());
   const defaultsPending = computed(() => Object.values(loadingDefaults).some(Boolean) || Object.values(changing).some(Boolean));
+
+  const rowRequestKey = (fieldName: string, rowKey: string) => `row:${fieldName}:${rowKey}`;
+  const defaultRequestKey = (fieldName: string) => `default:${fieldName}`;
+  const draftIdentity = (fieldName: string) => JSON.stringify(params.createDraftIdentity
+    ? params.createDraftIdentity(fieldName) : { parent: params.parentValues(fieldName), rows: rowsByField });
+
+  function beginRequest(family: string, isAllowed: () => boolean) {
+    const ticket = requests.begin(family);
+    const scope = params.createScope?.();
+    const pageOwns = params.captureRequest?.(family) ?? (() => true);
+    return {
+      owns: () => requests.isCurrent(ticket) && pageOwns() && canInteract() && isAllowed() && params.createScope?.() === scope,
+      isLatest: () => requests.isLatest(ticket),
+    };
+  }
+
+  function clearRowWork(key: string) {
+    pendingRows.delete(key);
+    delete changeErrors[key];
+  }
+
+  function invalidateRowRequest(key: string) {
+    requests.invalidate(key);
+    delete changing[key];
+  }
 
   function applyChildInteraction(row: One2ManyInlineRow, interaction: One2manyChildInteraction) {
     row.modifierPatches = interaction.modifiersPatch;
@@ -133,51 +167,34 @@ export function useOne2manyRuntime(params: {
   }
 
   function invalidatePendingRequests() {
-    pendingFields.clear();
-    Object.keys(loadingDefaults).forEach((name) => {
-      requests.invalidate(name);
-      delete loadingDefaults[name];
-    });
-    Object.keys(changing).forEach((key) => {
-      requests.invalidate(key);
-      delete changing[key];
-    });
+    requests.invalidate();
+    Object.keys(loadingDefaults).forEach(name => { delete loadingDefaults[name]; });
+    Object.keys(changing).forEach(key => { delete changing[key]; });
   }
 
   function clearRows() {
     invalidatePendingRequests();
+    pendingRows.clear();
     for (const key of Object.keys(changeErrors)) delete changeErrors[key];
-    Object.keys(rowsByField).forEach((key) => {
-      requests.invalidate(key);
-      loadingDefaults[key] = false;
-      delete rowsByField[key];
-      delete initialized[key];
-    });
+    for (const name of Object.keys(rowsByField)) {
+      delete rowsByField[name];
+      delete initialized[name];
+    }
   }
 
   async function addRow(name: string) {
-    if (loadingDefaults[name]) return;
-    const revision = requests.begin(name);
-    const scope = params.createScope?.();
-    const model = params.model();
-    const recordId = params.recordId();
-    const contextEpoch = currentContextEpoch();
-    const pageOwnsRequest = params.captureRequest?.(`one2many-create:${name}`) ?? (() => true);
-    const draftIdentity = () => JSON.stringify(params.createDraftIdentity
-      ? params.createDraftIdentity(name) : { parent: params.parentValues(name), rows: rowsByField });
-    let parentSnapshot: string | undefined;
-    const ownsRequest = () => requests.isCurrent(name, revision) && pageOwnsRequest()
-      && currentContextEpoch() === contextEpoch && params.isActive?.() !== false && params.model() === model
-      && params.recordId() === recordId && params.createScope?.() === scope
-      && (parentSnapshot === undefined || draftIdentity() === parentSnapshot);
+    const isAllowed = () => params.canCreate?.(name) !== false;
+    if (!canInteract() || !isAllowed() || loadingDefaults[name]) return;
+    const request = beginRequest(defaultRequestKey(name), isAllowed);
+    let before: string | undefined;
+    const ownsRequest = () => request.owns() && (before === undefined || draftIdentity(name) === before);
     loadingDefaults[name] = true;
     try {
-      if (!initialized[name]) initRows(name, params.originalValues()[name]);
-      parentSnapshot = draftIdentity();
-      const interaction = normalizeChildInteraction(
-        params.loadDefaults ? await params.loadDefaults(name, ownsRequest) : {},
-      );
+      if (!initialized[name]) initializeRows(name, params.originalValues()[name]);
+      before = draftIdentity(name);
+      const receipt = params.loadDefaults ? await params.loadDefaults(name, ownsRequest) : {};
       if (!ownsRequest()) return;
+      const interaction = normalizeChildInteraction(receipt);
       const rowKey = makeOne2manyKey();
       appendOne2manyDraftRow({
         rowsByField, fieldName: name, key: rowKey,
@@ -189,61 +206,115 @@ export function useOne2manyRuntime(params: {
     } catch (error) {
       if (ownsRequest()) params.onCreateError?.(error);
     } finally {
-      if (requests.isCurrent(name, revision)) loadingDefaults[name] = false;
+      if (request.isLatest()) delete loadingDefaults[name];
     }
   }
 
+  function ownsPendingRow(key: string) {
+    const pending = pendingRows.get(key);
+    return pending?.identity === requests.currentIdentityKey() && pending.contract === params.createScope?.();
+  }
+
   async function setRowField(fieldName: string, rowKey: string, column: One2ManyColumn, value: unknown) {
+    if (!canInteract() || params.canEdit?.(fieldName) === false) return;
     if (!params.resolveColumns(fieldName).some(item => item.name === column.name && item.key === column.key)) return;
+    const key = rowRequestKey(fieldName, rowKey);
+    if (pendingRows.has(key) && !ownsPendingRow(key)) return;
     const changed = setOne2manyDraftRowField({
       rowsByField, fieldName, rowKey, column, columns: dataColumns(fieldName), value, parentValues: modifierParentValues(fieldName),
     });
     if (!changed) return;
     params.markDirty?.(fieldName);
-    if (!params.loadRowChange) { params.markFieldChanged(fieldName); return; }
-    const row = fieldRows(fieldName).find(item => item.key === rowKey)!;
-    const key = `${fieldName}:${rowKey}`;
-    const fields = pendingFields.get(key) || new Set<string>();
-    fields.add(column.name); pendingFields.set(key, fields);
-    const revision = requests.begin(key);
-    const model = params.model(), recordId = params.recordId(), scope = params.createScope?.();
-    const contextEpoch = currentContextEpoch();
-    const pageOwnsRequest = params.captureRequest?.(`one2many-change:${key}`) ?? (() => true);
-    const ownsRow = () => requests.isCurrent(key, revision)
-      && fieldRows(fieldName).some(item => item.key === rowKey && !item.removed);
-    const ownsRequest = () => ownsRow() && pageOwnsRequest()
-      && currentContextEpoch() === contextEpoch && params.isActive?.() !== false;
-    const sameSurface = () => ownsRequest() && params.model() === model
-      && params.recordId() === recordId && params.createScope?.() === scope;
-    const draft = () => JSON.stringify(params.createDraftIdentity ? params.createDraftIdentity(fieldName)
-      : { parent: params.parentValues(fieldName), rows: rowsByField });
-    const before = draft();
-    changing[key] = true; delete changeErrors[key];
-    try {
-      const values = Object.fromEntries((row.dirtyFields || []).map(name => [name, row.values[name]]));
-      // Existing rows need their full loaded view frame; new rows retain only
-      // actual default/edit/server presence, never UI placeholders.
-      const source = row.isNew ? values : Object.fromEntries(dataColumns(fieldName)
-        .filter(item => item.name !== 'id' && Object.prototype.hasOwnProperty.call(row.values, item.name))
-        .map(item => [item.name, row.values[item.name]]));
-      const interaction = normalizeChildInteraction(
-        await params.loadRowChange(fieldName, {
-          id: row.isNew ? 0 : Number(row.id),
-          values: JSON.parse(JSON.stringify(source)),
-          changed: [...fields],
-        }, ownsRequest),
-      );
-      if (!ownsRequest()) return;
-      if (!sameSurface() || draft() !== before) throw new Error('明细联动上下文已变化，请重新修改该行');
-      prepareOnchangeRows(fieldName, [[1, row.isNew ? row.key : row.id, interaction.values]])();
-      applyChildInteraction(ensureRows(fieldName).find(item => item.key === rowKey) || row, interaction);
-      pendingFields.delete(key);
+    if (!params.loadRowChange) {
       params.markFieldChanged(fieldName);
-    } catch (error) {
-      if (ownsRequest()) changeErrors[key] = error instanceof Error ? error.message : '明细联动未完成';
-    } finally {
-      if (requests.isCurrent(key, revision)) changing[key] = false;
+      return;
     }
+    const fields = pendingRows.get(key)?.fields ?? [];
+    pendingRows.set(key, {
+      fields: fields.includes(column.name) ? fields : [...fields, column.name],
+      identity: requests.currentIdentityKey(),
+      contract: params.createScope?.(),
+    });
+    await runRowChange(fieldName, rowKey);
+  }
+
+  async function runRowChange(fieldName: string, rowKey: string): Promise<boolean> {
+    const key = rowRequestKey(fieldName, rowKey);
+    const pending = pendingRows.get(key);
+    const loadRowChange = params.loadRowChange;
+    const row = fieldRows(fieldName).find(item => item.key === rowKey && !item.removed);
+    const isAllowed = () => params.canEdit?.(fieldName) !== false;
+    if (!canInteract() || !isAllowed() || !row || !pending || !loadRowChange || !ownsPendingRow(key)) return false;
+
+    const request = beginRequest(key, isAllowed);
+    const liveRow = () => fieldRows(fieldName).find(item => item.key === rowKey && !item.removed);
+    const rowDraftIdentity = (current: One2ManyInlineRow) => JSON.stringify([current.values, draftIdentity(fieldName)]);
+    let before: string | undefined;
+    const ownsDraft = () => {
+      if (!request.owns()) return false;
+      const current = liveRow();
+      return Boolean(current && (before === undefined || rowDraftIdentity(current) === before));
+    };
+    changing[key] = true;
+    delete changeErrors[key];
+    try {
+      before = rowDraftIdentity(row);
+      const columns = dataColumns(fieldName);
+      const fields = one2manyDataFieldNames(columns);
+      const names = row.isNew ? row.dirtyFields.filter(name => fields.includes(name)) : fields;
+      // Existing rows send loaded view values. Virtual rows send only values
+      // made present by defaults, edits or a prior completed onchange.
+      const values = Object.fromEntries(names.filter(name => name !== 'id'
+        && Object.prototype.hasOwnProperty.call(row.values, name)).map(name => [name, row.values[name]]));
+      const receipt = await loadRowChange(fieldName, {
+        id: row.isNew ? 0 : Number(row.id),
+        values: JSON.parse(JSON.stringify(values)),
+        changed: pending.fields,
+      }, ownsDraft);
+      if (!ownsDraft()) return false;
+      const interaction = normalizeChildInteraction(receipt);
+      const rows = fieldRows(fieldName);
+      const index = rows.findIndex(item => item.key === rowKey);
+      const [updated] = replayOne2manyOnchange({
+        rows: [rows[index]!], commands: [[1, row.isNew ? row.key : row.id, interaction.values]],
+        columns, primary: params.resolvePrimaryColumn(fieldName), makeKey: makeOne2manyKey,
+      });
+      applyChildInteraction(updated!, interaction);
+      rows[index] = updated!;
+      clearRowWork(key);
+      params.markFieldChanged(fieldName);
+      return true;
+    } catch (error) {
+      if (ownsDraft()) changeErrors[key] = error instanceof Error ? error.message : '明细联动未完成';
+      return false;
+    } finally {
+      if (request.isLatest()) delete changing[key];
+    }
+  }
+
+  function childSettlementIssues() {
+    const issues = new Set<string>();
+    if (Object.values(loadingDefaults).some(Boolean)) issues.add('明细初始化尚未完成，请稍后保存');
+    for (const [name, rows] of Object.entries(rowsByField)) for (const row of rows) {
+      if (row.removed) continue;
+      const key = rowRequestKey(name, row.key);
+      if (changing[key]) issues.add('明细联动尚未完成，请稍后保存');
+      else if (pendingRows.has(key)) issues.add(ownsPendingRow(key)
+        ? (changeErrors[key] || '明细联动尚未结算，请重新保存')
+        : '明细联动所属表单已变化，请重新加载后核对该行');
+    }
+    return [...issues];
+  }
+
+  async function settleChildChanges(ownsSave: () => boolean) {
+    if (!canInteract() || !ownsSave() || defaultsPending.value) return false;
+    for (const [name, rows] of Object.entries(rowsByField)) {
+      for (const row of rows) {
+        if (row.removed || !pendingRows.has(rowRequestKey(name, row.key))) continue;
+        if (!ownsSave() || !await runRowChange(name, row.key)) return false;
+      }
+    }
+    return ownsSave() && childSettlementIssues().length === 0;
   }
 
   function visibleColumns(fieldName: string) {
@@ -271,21 +342,40 @@ export function useOne2manyRuntime(params: {
   }
 
   function removeRow(fieldName: string, rowKey: string) {
-    if (removeOne2manyDraftRow(rowsByField, fieldName, rowKey)) params.markFieldChanged(fieldName);
+    if (!canInteract() || params.canRemove?.(fieldName) === false) return;
+    const row = fieldRows(fieldName).find(item => item.key === rowKey);
+    if (!row || row.removed || !removeOne2manyDraftRow(rowsByField, fieldName, rowKey)) return;
+    const key = rowRequestKey(fieldName, rowKey);
+    invalidateRowRequest(key);
+    if (row.isNew) clearRowWork(key);
+    params.markFieldChanged(fieldName);
   }
 
   function restoreRow(fieldName: string, rowKey: string) {
-    if (restoreOne2manyDraftRow(rowsByField, fieldName, rowKey)) params.markFieldChanged(fieldName);
+    if (!canInteract()) return;
+    const row = fieldRows(fieldName).find(item => item.key === rowKey && item.removed);
+    if (!row || !restoreOne2manyDraftRow(rowsByField, fieldName, rowKey)) return;
+    if (pendingRows.has(rowRequestKey(fieldName, rowKey))) void runRowChange(fieldName, rowKey);
+    else params.markFieldChanged(fieldName);
   }
 
-  function initRows(name: string, source: unknown) {
+  function initializeRows(name: string, source: unknown) {
     rowsByField[name] = initOne2manyRowsFromRelationSource({
-      source,
-      columns: dataColumns(name),
-      relationOptions: params.resolveRelationOptions(name),
+      source, columns: dataColumns(name), relationOptions: params.resolveRelationOptions(name),
       primary: params.resolvePrimaryColumn(name),
     });
     initialized[name] = true;
+  }
+
+  function initRows(name: string, source: unknown) {
+    requests.invalidate(defaultRequestKey(name));
+    delete loadingDefaults[name];
+    for (const row of fieldRows(name)) {
+      const key = rowRequestKey(name, row.key);
+      invalidateRowRequest(key);
+      clearRowWork(key);
+    }
+    initializeRows(name, source);
   }
 
   function prepareOnchangeRows(name: string, commands: unknown) {
@@ -295,7 +385,17 @@ export function useOne2manyRuntime(params: {
     });
     const next = replayOne2manyOnchange({ rows: baseline, commands, columns: dataColumns(name),
       primary: params.resolvePrimaryColumn(name), makeKey: makeOne2manyKey });
-    return () => { rowsByField[name] = next; initialized[name] = true; };
+    return () => {
+      const visibleKeys = new Set(next.filter(row => !row.removed).map(row => row.key));
+      for (const row of baseline) {
+        if (visibleKeys.has(row.key)) continue;
+        const key = rowRequestKey(name, row.key);
+        invalidateRowRequest(key);
+        if (row.isNew) clearRowWork(key);
+      }
+      rowsByField[name] = next;
+      initialized[name] = true;
+    };
   }
 
   function mergeHydratedRecords(fieldName: string, records: Array<Record<string, unknown>>) {
@@ -314,17 +414,12 @@ export function useOne2manyRuntime(params: {
     const result = collectOne2manyDraftValidationFromRows({
       rowsByField,
       model: params.model(),
-      recordId: params.recordId(),
+      recordId: params.recordId() ?? 0,
       resolvePrimaryColumn: params.resolvePrimaryColumn,
       resolveColumns: dataColumns,
       resolveParentValues: modifierParentValues,
     });
-    for (const [name, rows] of Object.entries(rowsByField)) for (const row of rows) {
-      if (row.removed) continue;
-      const key = `${name}:${row.key}`;
-      if (changing[key]) result.issues.push('明细联动尚未完成，请稍后保存');
-      else if (changeErrors[key]) result.issues.push(changeErrors[key]);
-    }
+    result.issues.push(...childSettlementIssues());
     return result;
   }
 
@@ -345,33 +440,32 @@ export function useOne2manyRuntime(params: {
   }>) {
     if (!Array.isArray(linePatches) || !linePatches.length) return;
     linePatches.forEach((line) => {
-      const fieldName = String(line.field || '').trim();
-      if (!fieldName) return;
-      const rowKey = String(line.row_key || '').trim();
-      const rowId = Number(line.row_id || 0);
-      const rows = ensureRows(fieldName);
-      const row = rows.find((item) => (rowKey && item.key === rowKey) || (rowId > 0 && Number(item.id || 0) === rowId));
-      if (!row) return;
-      const patch = line.patch;
-      if (patch && typeof patch === 'object') {
-        row.values = {
-          ...(row.values || {}),
-          ...(patch as Record<string, unknown>),
-        };
-        if (row.isNew) row.dirtyFields = [...new Set([...row.dirtyFields, ...Object.keys(patch)])];
+      const fieldName = line?.field;
+      if (typeof fieldName !== 'string' || !fieldName) return;
+      const rows = fieldRows(fieldName).filter(row => matchesOne2manyLinePatch(row, line));
+      if (rows.length !== 1) return;
+      const row = rows[0]!;
+      const fields = new Set(one2manyDataFieldNames(dataColumns(fieldName)));
+      const declaredEntries = (payload: unknown) => payload && typeof payload === 'object' && !Array.isArray(payload)
+        ? Object.entries(payload).filter(([name]) => fields.has(name)) : [];
+      const patch = declaredEntries(line.patch);
+      if (patch.length) {
+        row.values = { ...row.values, ...Object.fromEntries(patch) };
+        if (row.isNew) row.dirtyFields = [...new Set([...row.dirtyFields, ...patch.map(([name]) => name)])];
       }
-      const modifierPatch = line.modifiers_patch;
-      if (modifierPatch && typeof modifierPatch === 'object' && !Array.isArray(modifierPatch)) {
-        row.modifierPatches = {
-          ...(row.modifierPatches || {}),
-          ...(modifierPatch as Record<string, Record<string, unknown>>),
-        };
+      const modifierPatch = declaredEntries(line.modifiers_patch).filter(([, value]) => (
+        value && typeof value === 'object' && !Array.isArray(value)
+      ));
+      if (modifierPatch.length) {
+        row.modifierPatches = { ...row.modifierPatches, ...Object.fromEntries(modifierPatch) };
       }
     });
   }
 
   return {
     defaultsPending,
+    childSettlementIssues,
+    settleChildChanges,
     projectModifierValues,
     rowsByField,
     fieldRows,

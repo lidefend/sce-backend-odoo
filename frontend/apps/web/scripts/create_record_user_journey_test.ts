@@ -7,11 +7,15 @@ import { evaluateNativeModifierValue } from '../src/app/modifierEngine.ts';
 import { buildSaveRecordPayload, createSingleFlightSave, validateBeforeSaveRecord } from '../src/pages/contractForm/saveRecordHelpers.ts';
 import { usePrimaryFormActionRuntime } from '../src/pages/contractForm/usePrimaryFormActionRuntime.ts';
 import { submissionRequirementErrors } from '../src/pages/contractForm/submissionRequirements';
-import { nativeAttachmentRefreshDecision } from '../src/pages/contractForm/useNativeAttachmentRuntime';
+import { refreshNativeAttachmentRecord } from '../src/pages/contractForm/useNativeAttachmentRuntime';
 import { sanitizeUiErrorMessage } from '../src/pages/contractForm/fieldUtils.ts';
 import { useRecordFormState } from '../src/pages/contractForm/useRecordFormState.ts';
 import { useRecordFormProgress } from '../src/pages/contractForm/useRecordFormProgress.ts';
 import { useRecordRelationshipNavigation } from '../src/pages/contractForm/useRecordRelationshipNavigation.ts';
+import { pickContractNavQuery } from '../src/app/navigationContext';
+import { relationActionOrigin } from '../src/pages/contractForm/relationActionOrigin';
+import { useRecordRelationships } from '../src/pages/contractForm/useRecordRelationships';
+import { relationCandidateKey } from '../src/pages/contractForm/relationDescriptor';
 import { useRelationRuntime } from '../src/pages/contractForm/useRelationRuntime.ts';
 import {
   resolveContractFormRouteModel,
@@ -30,6 +34,18 @@ assert.equal(resolveContractFormRouteModel({
 assert.equal(resolveContractFormRouteModel({
   contractModel: 'contract.model',
 }), 'contract.model');
+assert.equal(resolveContractFormRouteModel({
+  routeName: 'page',
+  routeModel: 'stale.route.model',
+  queryModel: ['stale.query.model'],
+  bootstrapModel: 'scene.contract.model',
+  contractModel: 'previous.record.model',
+}), 'scene.contract.model', 'the current Scene contract supplies the form operation model');
+assert.equal(resolveContractFormRouteModel({
+  routeName: 'page',
+  queryModel: 'stale.query.model',
+  contractModel: 'previous.record.model',
+}), '', 'a missing Scene bootstrap cannot bind to a previous form or URL model');
 assert.equal(resolveContractFormRouteRecordId({
   routeRecordId: '12',
   queryRecordId: '13',
@@ -89,7 +105,7 @@ const relationState = useRecordFormState({
   clearDynamicRelationDependents: () => {},
   queryRelationOptions: async () => [],
   quickCreateRelation: async (_name: string, _descriptor: unknown, label: string) => {
-    createCalls.push(label); relationDraft.owner_id = 28;
+    createCalls.push(label); relationDraft.owner_id = 28; return true;
   },
   relationUiLabel: (_descriptor: unknown, _key: string, fallback: string) => fallback,
 } as never);
@@ -157,10 +173,10 @@ const stagedState = useRecordFormState({
   setRelationKeyword: (name: string, keyword: string) => { stagedKeywords[name] = keyword; },
   clearDynamicRelationDependents: () => {},
   relationOptionsForField: () => [{ id: 17, label: 'Selected' }, { id: 31, label: 'Replacement' }],
-  switchFormByRelationOption: async () => undefined,
+  mergeRelationOptions: () => {},
   queryRelationOptions: async () => [],
   quickCreateRelation: async (_name: string, _descriptor: unknown, label: string) => {
-    stagedCreateCalls.push(label); stagedDraft.owner_id = 28;
+    stagedCreateCalls.push(label); stagedDraft.owner_id = 28; return true;
   },
   relationUiLabel: (_descriptor: unknown, _key: string, fallback: string) => fallback,
 } as never);
@@ -185,148 +201,63 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     can_read: true, can_create: true,
     inline_create: { enabled: true, create_on_no_match: true, name_field: 'name', match: 'single_contains_or_exact' },
   } };
-  const relationRuntime = useRelationRuntime();
   const formData = reactive<Record<string, unknown>>({ owner_id: false });
   const validationErrors = ref<string[]>([]);
   const selected: Array<{ id: number; label: string }> = [];
-  let createCalls = 0;
-  let resolveListing!: (rows: Array<{ id: number; label: string }>) => void;
-  const listing = new Promise<Array<{ id: number; label: string }>>((resolve) => { resolveListing = resolve; });
+  const related = Promise.withResolvers<{ id: number; label: string }>();
+  const writes: string[] = [];
   const navigation = useRecordRelationshipNavigation({
-    actionId: ref(1),
-    captureRelationRequest: relationRuntime.captureRelationRequest,
-    createContractFormRecord: async () => { createCalls += 1; return { id: 41 }; },
-    effectiveFieldDescriptor: () => descriptor,
-    fetchRelationOptions: () => listing,
     formData,
-    loadModelContractV2: async () => ({ store: {} }),
-    model: ref('x.main'),
-    normalizeFieldValue: (value: unknown) => value,
-    one2manyRelationModel: () => '',
-    openRelationCreateDialog: () => undefined,
-    pickContractNavQuery: (_query: unknown, next: unknown) => next,
-    queryRelationOptions: async () => [],
-    relationCreateMode: () => 'quick',
-    relationEntry: (row: typeof descriptor | undefined) => row ? {
-      canRead: true,
-      canCreate: true,
-      canOpen: true,
-    } : undefined,
-    relationFieldDescriptors: ref({}),
-    relationIds: (name: string) => [Number(formData[name] || 0)],
-    relationInlineCreate: () => ({
-      enabled: true,
-      createOnNoMatch: true,
-      nameField: 'name',
-    }),
-    relationKeyword: () => '',
-    relationModel: () => 'x.related',
-    relationUiLabel: (_descriptor: unknown, _key: string, fallback: string) => fallback,
-    route: { query: {} },
-    router: {
-      push: async () => undefined,
-      replace: async () => undefined,
-      resolve: () => ({ href: '/x' }),
+    executeRelationQuickCreate: async (_field: string, widget: string, keyword: string) => {
+      assert.equal(widget, 'owner.edit');
+      writes.push(keyword);
+      return related.promise;
     },
-    sanitizeUiErrorMessage: (error: unknown, fallback: string) => String(error || fallback),
-    setMany2oneOption: (name: string, option: { id: number; label: string }) => {
-      selected.push(option);
-      formData[name] = option.id;
+    setMany2oneOption: (field: string, option: { id: number; label: string }) => {
+      selected.push(option); formData[field] = option.id;
     },
     validationErrors,
   });
-
-  const staleListing = navigation.quickCreateRelation('owner_id', descriptor as never, 'Stale listing');
-  relationRuntime.invalidateRelationRequests();
-  resolveListing([]);
-  await staleListing;
-  assert.equal(createCalls, 0, 'a relation create superseded by page or context invalidation must not start');
+  let owns = true;
+  const pending = navigation.quickCreateRelation('owner_id', descriptor as never, 'New owner',
+    { occurrenceKey: 'owner.edit', ownsOperation: () => owns });
+  owns = false;
+  related.resolve({ id: 41, label: 'Canonical name' });
+  assert.equal(await pending, false);
+  assert.deepEqual(writes, ['New owner']);
   assert.deepEqual(selected, []);
   assert.deepEqual(validationErrors.value, []);
-
-  let resolveCreate!: (value: { id: number }) => void;
-  const creating = new Promise<{ id: number }>((resolve) => { resolveCreate = resolve; });
-  let markCreateStarted!: () => void;
-  const createStarted = new Promise<void>((resolve) => { markCreateStarted = resolve; });
-  const createRelationRuntime = useRelationRuntime();
-  const navigationWithCreate = useRecordRelationshipNavigation({
-    actionId: ref(1),
-    captureRelationRequest: createRelationRuntime.captureRelationRequest,
-    createContractFormRecord: () => {
-      createCalls += 1;
-      markCreateStarted();
-      return creating;
-    },
-    effectiveFieldDescriptor: () => descriptor,
-    fetchRelationOptions: async () => [],
-    formData,
-    loadModelContractV2: async () => ({ store: {} }),
-    model: ref('x.main'),
-    normalizeFieldValue: (value: unknown) => value,
-    one2manyRelationModel: () => '',
-    openRelationCreateDialog: () => undefined,
-    pickContractNavQuery: (_query: unknown, next: unknown) => next,
-    queryRelationOptions: async () => [],
-    relationCreateMode: () => 'quick',
-    relationEntry: (row: typeof descriptor | undefined) => row ? {
-      canRead: true,
-      canCreate: true,
-      canOpen: true,
-    } : undefined,
-    relationFieldDescriptors: ref({}),
-    relationIds: (name: string) => [Number(formData[name] || 0)],
-    relationInlineCreate: () => ({
-      enabled: true,
-      createOnNoMatch: true,
-      nameField: 'name',
-    }),
-    relationKeyword: () => '',
-    relationModel: () => 'x.related',
-    relationUiLabel: (_descriptor: unknown, _key: string, fallback: string) => fallback,
-    route: { query: {} },
-    router: {
-      push: async () => undefined,
-      replace: async () => undefined,
-      resolve: () => ({ href: '/x' }),
-    },
-    sanitizeUiErrorMessage: (error: unknown, fallback: string) => String(error || fallback),
-    setMany2oneOption: (name: string, option: { id: number; label: string }) => {
-      selected.push(option);
-      formData[name] = option.id;
-    },
-    validationErrors,
-  });
-  const staleCreate = navigationWithCreate.quickCreateRelation('owner_id', descriptor as never, 'Stale create');
-  await createStarted;
-  createRelationRuntime.invalidateRelationRequests();
-  resolveCreate({ id: 42 });
-  await staleCreate;
-  assert.equal(createCalls, 1);
-  assert.deepEqual(selected, [], 'a late create response must not bind to the stale page');
+  assert.equal(await navigation.quickCreateRelation('owner_id', descriptor as never, 'Same',
+    { occurrenceKey: 'owner.edit' }), true);
+  assert.deepEqual(selected, [{ id: 41, label: 'Canonical name' }]);
 }
 
 {
-  const draft = reactive<Record<string, unknown>>({ owner_id: false });
-  const keywords = reactive({ owner_id: '' });
+  const draft = reactive<Record<string, unknown>>({ owner_id: false, tags: [1] });
+  const relations = useRelationRuntime();
   const pending = ref<string[]>([]);
   const progress = useRecordFormProgress({
-    formData: draft, originalValues: ref({ owner_id: false }), relationKeywords: keywords,
-    pendingInlineCreateFields: pending, canonicalFormFields: ref({ owner_id: { type: 'many2one' } }),
-    layoutNodes: () => [], relationInlineCreate: () => ({ enabled: true, createOnNoMatch: true }),
-    relationModel: () => 'x.related', isFieldWritable: () => true,
-    fieldType: () => 'many2one', nativeStatusbar: () => ({}),
-    comparableFieldValue: (_name: string, value: unknown) => value,
-  } as never);
+    formData: draft, originalValues: ref({ owner_id: false, tags: [1] }),
+    pendingInlineCreateFields: pending, canonicalFormFields: ref({ owner_id: { type: 'many2one' }, tags: { type: 'many2many' } }),
+    layoutNodes: () => [], one2manyFieldRows: () => [], isFieldWritable: () => true, isFieldVisible: () => true,
+    isIntakeCreateMode: ref(false), fieldType: descriptor => descriptor?.type || '', nativeStatusbar: () => ({}),
+    comparableFieldValue: (_name, value) => JSON.stringify(value),
+  });
   assert.equal(progress.hasChanges.value, false);
-  keywords.owner_id = 'Query only';
+  relations.relationKeywords.owner_id = 'Query only';
+  relations.relationKeywords.tags = 'Search tags';
   assert.equal(progress.hasChanges.value, false, 'search text is not an unsaved relation change');
   pending.value = ['owner_id'];
   assert.equal(progress.hasChanges.value, true, 'an explicit pending creation participates in leave protection');
   pending.value = [];
   assert.equal(progress.hasChanges.value, false);
+  draft.tags = [1, 2];
+  assert.equal(progress.hasChanges.value, true, 'only a changed tag membership changes the draft');
+  draft.tags = [1];
+  assert.equal(progress.hasChanges.value, false);
   draft.owner_id = 20;
   assert.equal(progress.hasChanges.value, true);
-  console.log('[create-record-user-journey] PASS relation-dirty-state=5');
+  console.log('[create-record-user-journey] PASS relation-dirty-state=7');
 }
 
 {
@@ -336,7 +267,8 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
   } };
   const relationRuntime = useRelationRuntime();
   const formData = reactive<Record<string, unknown>>({ tags: [1] });
-  const relationKeywords = reactive<Record<string, string>>({ tags: 'New tag' });
+  const tagSearchKey = relationCandidateKey('tags', 'tags.edit');
+  relationRuntime.relationKeywords[tagSearchKey] = 'New tag';
   const validationErrors = ref<string[]>([]);
   let markQueryStarted!: () => void;
   const queryStarted = new Promise<void>((resolve) => { markQueryStarted = resolve; });
@@ -350,7 +282,7 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     formData,
     originalValues: ref({ tags: [1] }),
     submissionFeedback: ref(null),
-    relationKeywords,
+    relationKeywords: relationRuntime.relationKeywords,
     invalidatedRelationKeywords: {},
     clearedDynamicRelationFields: {},
     relationQueryTimers: {},
@@ -369,20 +301,18 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     layoutNodes: ref([{ kind: 'field', name: 'tags', label: '标签', descriptor, readonly: false }]),
     nativeStatusbar: ref({}),
     route: { query: {} },
-    isNativeFavoriteField: () => false,
     clearDynamicRelationDependents: () => {},
     openRelationCreateForm: async () => undefined,
     openRelationSearchDialog: async () => undefined,
     openRelationRecordForm: async () => undefined,
     relationOptionsForField: () => [],
-    switchFormByRelationOption: async () => undefined,
-    queryRelationOptions: async () => {
+    executeRelationQuickCreate: async () => {
       markQueryStarted();
-      return rows;
+      return (await rows)[0];
     },
     setRelationKeyword: () => {},
-    setMany2oneOption: () => {},
-    relationKeyword: (name: string) => relationKeywords[name] || '',
+    mergeRelationOptions: () => {},
+    relationKeyword: relationRuntime.relationKeyword,
     quickCreateRelation: async () => undefined,
     relationUiLabel: (_descriptor: unknown, _key: string, fallback: string) => fallback,
     relationModel: () => 'x.tags',
@@ -395,14 +325,16 @@ console.log('[create-record-user-journey] PASS relation-create-intent-counterexa
     applyOnchangeLinePatches: () => {},
     isWritableFieldVisible: () => true,
     canonicalFieldWritable: () => true,
+    fieldOccurrenceDecision: () => 'writable',
     captureRelationRequest: relationRuntime.captureRelationRequest,
   } as never);
-  const pendingResolution = state.resolvePendingMany2manyTagCreates();
+  const pendingResolution = state.quickCreateMany2manyTag('tags', { keyword: 'New tag', occurrenceKey: 'tags.edit' });
   await queryStarted;
   relationRuntime.invalidateRelationRequests();
+  relationRuntime.relationKeywords[tagSearchKey] = 'Different draft';
   resolveRows([{ id: 2, label: 'New tag' }]);
-  assert.deepEqual(await pendingResolution, []);
-  assert.deepEqual(formData.tags, [1], 'a superseded many2many lookup must not add its late match');
+  await pendingResolution;
+  assert.deepEqual(formData.tags, [1], 'a superseded many2many execution must not add its late match');
   assert.deepEqual(validationErrors.value, []);
 }
 
@@ -433,7 +365,6 @@ async function validateEdit(values: Record<string, unknown>, visible = true) {
     normalizeFieldValue: (_name, value) => value,
     one2manyFieldErrors: {}, one2manyIssues: [],
     resolvePendingInlineRelationCreates: async () => [],
-    resolvePendingMany2manyTagCreates: async () => [],
   });
 }
 for (const empty of ['', '  ', false, null, undefined]) {
@@ -616,12 +547,55 @@ const editPayload = buildSaveRecordPayload({
 });
 assert.deepEqual(editPayload, { title: 'Draft A revised' });
 
+{
+  const oldWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true, value: { location: { pathname: '/p/entry.parent', search: '?record_id=42' } },
+  });
+  try {
+    const scope = useRelationRuntime();
+    const recordId = ref(42);
+    const errors = ref<string[]>([]);
+    const sceneTarget = { canRead: true, canOpen: true, sceneKey: 'entry.child', actionId: 31, menuId: 41 };
+    const childField = { name: 'lines', relation: 'x.document' };
+    let target: { params: { sceneKey: string }; query: Record<string, unknown> } | undefined;
+    let rejectPush!: (error: Error) => void;
+    const navigation = useRecordRelationships({
+      ...scope, actionId: ref(21), menuId: ref(11), model: ref('x.parent'), recordId,
+      route: { query: {} }, relationEntry: () => sceneTarget, nativeFormLayoutNodes: ref([]),
+      findNativeFieldNodeInTree: () => childField, nativeNodeFieldDescriptorFromNode: () => childField,
+      layoutNodes: ref([{ kind: 'field', name: 'lines', descriptor: childField }]),
+      v2ContractStore: ref(null), pickContractNavQuery, relationModelFromDescriptor: (field) => field?.relation,
+      sanitizeUiErrorMessage: (error: string) => error, validationErrors: errors,
+      router: { push: (next: typeof target) => {
+        target = next;
+        return new Promise<never>((_resolve, reject) => { rejectPush = reject; });
+      } },
+    } as never);
+    const opening = navigation.openRelationRecord('lines', 501, childField as never);
+    assert.equal(target?.params.sceneKey, 'entry.child');
+    assert.equal(target?.query.record_id, '501');
+    assert.deepEqual(relationActionOrigin(target?.query ?? {}),
+      { model: 'x.parent', record_id: 42, field: 'lines', action_id: 21, menu_id: 11 });
+    recordId.value = 43;
+    scope.invalidateRelationRequests();
+    rejectPush(new Error('previous navigation failed'));
+    await opening;
+    assert.deepEqual(errors.value, [], 'late navigation failure must not show on another parent');
+  } finally {
+    if (oldWindow) Object.defineProperty(globalThis, 'window', oldWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
+  console.log('[create-record-user-journey] PASS related-row-parent-provenance=4');
+}
+
 const runtime = usePrimaryFormActionRuntime({
   actionId: () => 31,
   currentQuery: () => ({ work_item_source: 'tier.review', work_item_id: '9', return_model: 'x.parent', return_record_id: '42', return_field: 'lines', return_action_id: '21', return_menu_id: '11' }),
   applyProjectionRefreshPolicy: async () => { events.push('refresh'); },
   busyKind: ref(null),
   confirmActionSafety: async () => { events.push('confirm'); return true; },
+  collectActionParams: async () => { events.push('reason'); return { reason: 'declared explanation' }; },
   errorMessage: ref(''),
   executeButtonRequest: async (request) => {
     events.push('submit');
@@ -630,6 +604,7 @@ const runtime = usePrimaryFormActionRuntime({
     assert.deepEqual(request.meta?.work_item_origin, { source: 'tier.review', id: 9 });
     assert.equal(request.model, 'x.document');
     assert.equal(request.res_id, 501);
+    assert.deepEqual(request.action_params, { reason: 'declared explanation' });
     assert.deepEqual(request.button, {
       name: 'action_submit',
       type: 'object',
@@ -643,7 +618,11 @@ const runtime = usePrimaryFormActionRuntime({
     stored.state = 'submit';
     return { result: null } as never;
   },
-  hasChanges: () => true,
+  ensureSavedBeforeRecordAction: async () => {
+    events.push('save-edit');
+    Object.assign(stored, editPayload);
+    return true;
+  },
   modelName: () => 'x.document',
   navigateActionResponseResult: async () => false,
   primaryCreateFooterAction: () => null,
@@ -652,18 +631,12 @@ const runtime = usePrimaryFormActionRuntime({
   reload: async () => { events.push('reopen'); },
   routeMenuId: () => 41,
   sceneKey: () => 'entry.test.document',
-  saveRecord: async (_refreshPolicy, options) => {
-    events.push('save-edit');
-    assert.equal(options, undefined);
-    Object.assign(stored, editPayload);
-    return true;
-  },
   status: ref('idle'),
   submissionFeedback: ref({ kind: 'idle', message: '' }),
   validationErrors: ref([]),
 } as never);
 await runtime.runPrimaryFormAction();
-assert.deepEqual(events, ['save-draft', 'reopen-draft', 'save-edit', 'confirm', 'submit', 'refresh', 'reopen']);
+assert.deepEqual(events, ['save-draft', 'reopen-draft', 'confirm', 'reason', 'save-edit', 'submit', 'reopen']);
 assert.deepEqual(stored, { amount: 80, owner_id: 17, title: 'Draft A revised', id: 501, state: 'submit' });
 
 console.log('[create-record-user-journey] PASS checkpoints=defaults,single-flight-save,reopen,edit,submit,refresh');
@@ -722,7 +695,7 @@ console.log('[create-record-user-journey] submission prerequisites PASS count=14
 
 const createdSubmitEvents: string[] = [];
 const createdSubmitRuntime = usePrimaryFormActionRuntime({
-  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, context: {}, methodName: 'action_submit' }),
+  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { createdSubmitEvents.push('create'); return 902; },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
@@ -731,7 +704,7 @@ const createdSubmitRuntime = usePrimaryFormActionRuntime({
   },
   completeCreatedActivity: () => { createdSubmitEvents.push('complete-created'); return true; },
   navigateActionResponseResult: async () => false,
-  navigateCreatedRecord: async (id: number) => { assert.equal(id, 902); createdSubmitEvents.push('open-created'); },
+  navigateCreatedRecord: async (id: number) => { assert.equal(id, 902); createdSubmitEvents.push('open-created'); return true; },
   applyProjectionRefreshPolicy: async () => { createdSubmitEvents.push('refresh-new'); },
   reload: async () => { createdSubmitEvents.push('reload-new'); },
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
@@ -742,7 +715,7 @@ console.log('[create-record-user-journey] created submit navigates generated ide
 
 const navigatedCreateEvents: string[] = [];
 const navigatedCreateRuntime = usePrimaryFormActionRuntime({
-  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, context: {}, methodName: 'action_submit' }),
+  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { navigatedCreateEvents.push('create'); return 904; },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
@@ -755,17 +728,17 @@ const navigatedCreateRuntime = usePrimaryFormActionRuntime({
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
 } as never);
 await navigatedCreateRuntime.runPrimaryFormAction();
-assert.deepEqual(navigatedCreateEvents, ['create', 'submit', 'action-navigation', 'refresh', 'complete-created']);
+assert.deepEqual(navigatedCreateEvents, ['create', 'submit', 'action-navigation', 'complete-created']);
 console.log('[create-record-user-journey] created submit retires source after action navigation PASS count=1');
 
 const failedSubmitEvents: string[] = [];
 const failedCreatedSubmitRuntime = usePrimaryFormActionRuntime({
-  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, context: {}, methodName: 'action_submit' }),
+  primaryCreateFooterAction: () => ({ ...requirementAction, enabled: true, kind: 'object', context: {}, methodName: 'action_submit' }),
   saveRecord: async () => { failedSubmitEvents.push('create'); return 903; },
   confirmActionSafety: async () => true,
   busyKind: ref(null), modelName: () => 'x.document', routeMenuId: () => 31, actionId: () => 21,
   executeButtonRequest: async () => { failedSubmitEvents.push('submit-failed'); throw new Error('Temporary refusal'); },
-  navigateCreatedRecord: async (id: number, _policy: unknown, recovery: string) => { failedSubmitEvents.push(`recover:${id}:${recovery}`); },
+  navigateCreatedRecord: async (id: number, _policy: unknown, recovery: string) => { failedSubmitEvents.push(`recover:${id}:${recovery}`); return true; },
   completeCreatedActivity: () => { failedSubmitEvents.push('complete-created'); return true; },
   reload: async () => { failedSubmitEvents.push('reload-new'); },
   recordId: ref(0), submissionFeedback: ref(null), validationErrors: ref([]), status: ref('ok'), errorMessage: ref(''),
@@ -774,10 +747,28 @@ await failedCreatedSubmitRuntime.runPrimaryFormAction();
 assert.deepEqual(failedSubmitEvents, ['create', 'submit-failed', 'recover:903:submit', 'complete-created']);
 console.log('[create-record-user-journey] failed created submit preserves generated identity PASS count=1');
 
-assert.equal(nativeAttachmentRefreshDecision('x.document', 903, 'x.document', 903, false), 'refresh');
-assert.equal(nativeAttachmentRefreshDecision('x.document', 903, 'x.document', 903, true), 'deferred');
-assert.equal(nativeAttachmentRefreshDecision('x.document', 903, 'x.document', 904, false), 'different_record');
-assert.equal(nativeAttachmentRefreshDecision('x.document', 903, 'y.document', 903, false), 'different_record');
-assert.equal(nativeAttachmentRefreshDecision('x.document', 903, 'x.document', 0, false), 'different_record');
-assert.equal(nativeAttachmentRefreshDecision('x.document', 0, 'x.document', 0, false), 'different_record');
+for (const [dirty, owns, settlesAs, expected] of [
+  [false, true, 'same', ['form']],
+  [true, true, 'same', ['timeline', 'deferred']],
+  [false, false, 'same', []],
+  [true, false, 'same', []],
+  [true, true, 'lost', ['timeline']],
+  [true, true, 'clean', ['timeline', 'form']],
+] as const) {
+  let isDirty: boolean = dirty;
+  let ownsOperation: boolean = owns;
+  const steps: string[] = [];
+  await refreshNativeAttachmentRecord({
+    ownsOperation: () => ownsOperation,
+    isDirty: () => isDirty,
+    refreshTimeline: async () => {
+      steps.push('timeline');
+      if (settlesAs === 'lost') ownsOperation = false;
+      if (settlesAs === 'clean') isDirty = false;
+    },
+    refreshForm: async () => { steps.push('form'); },
+    deferFormRefresh: () => steps.push('deferred'),
+  });
+  assert.deepEqual(steps, expected);
+}
 console.log('[create-record-user-journey] attachment refresh ownership and dirty preservation PASS count=6');

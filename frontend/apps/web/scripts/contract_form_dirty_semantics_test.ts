@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { computed, ref } from 'vue';
 
 import { useRecordFormState } from '../src/pages/contractForm/useRecordFormState';
+import { useRelationRuntime } from '../src/pages/contractForm/useRelationRuntime';
 import { useRecordRelationships } from '../src/pages/contractForm/useRecordRelationships';
+import { relationCandidateKey } from '../src/pages/contractForm/relationDescriptor';
+import { decorateFormFavoriteField } from '../src/components/template/formSection.adapter';
+import { dispatchTemplateFieldChange, favoriteFieldChange } from '../src/components/template/fieldChange.dispatcher';
+import { buildSaveRecordPayload } from '../src/pages/contractForm/saveRecordHelpers';
+import type { FormSectionFieldSchema } from '../src/components/template/formSection.types';
 import { fieldType } from '../src/pages/contractForm/fieldUtils';
 
 // Dirty semantics are a consumer responsibility, not a permission decision.
@@ -21,6 +27,7 @@ function harness(options: {
   formData: Record<string, unknown>;
   originalValues: Record<string, unknown>;
   rules?: Array<Record<string, unknown>>;
+  fieldOccurrenceDecision?: (name: string, key: string) => 'writable' | 'blocked' | 'unresolved';
 }) {
   const fields = options.fields;
   const formData = { ...options.formData };
@@ -36,10 +43,8 @@ function harness(options: {
     formFields: computed(() => fields),
     model: computed(() => 'project.project'),
     recordId: ref(581),
-    rights: computed(() => ({ write: true })),
     formData,
     originalValues,
-    submissionFeedback: ref(null),
     relationKeywords: {},
     invalidatedRelationKeywords: {},
     clearedDynamicRelationFields: {},
@@ -59,16 +64,15 @@ function harness(options: {
     layoutNodes: computed(() => Object.keys(fields).map((name) => ({ kind: 'field', name, readonly: false, descriptor: fields[name] }))),
     nativeStatusbar: computed(() => ({ field: '', readonly: false })),
     route: { query: {} },
-    isNativeFavoriteField: () => false,
     clearDynamicRelationDependents: () => {},
     openRelationCreateForm: async () => undefined,
     openRelationSearchDialog: async () => undefined,
     openRelationRecordForm: async () => undefined,
     relationOptionsForField: () => [],
-    switchFormByRelationOption: async () => undefined,
+    fetchRelationOptions: async () => ({ options: [], isCurrent: () => true }),
     queryRelationOptions: async () => [],
     setRelationKeyword: () => {},
-    setMany2oneOption: () => {},
+    mergeRelationOptions: () => {},
     relationKeyword: () => '',
     quickCreateRelation: async () => undefined,
     relationUiLabel: (_d: unknown, _k: string, fallback?: string) => fallback || '',
@@ -81,7 +85,7 @@ function harness(options: {
     applyOnchangeLinePatches: () => {},
     isWritableFieldVisible: () => true,
     canonicalFieldWritable: () => true,
-    fieldOccurrenceDecision: () => 'writable',
+    fieldOccurrenceDecision: options.fieldOccurrenceDecision ?? (() => 'writable'),
     pendingInlineCreateFields: ref([]),
   } as unknown as Parameters<typeof useRecordFormState>[0];
 
@@ -229,7 +233,10 @@ function harness(options: {
     findNativeFieldNodeInTree: () => null,
     nativeFormLayoutNodes: ref([]),
     markFieldChanged: (name: string) => { dirtyCalls.push(name); },
-    setRelationKeywordValue: (name: string, keyword: string) => { keywordWrites.push([name, keyword]); },
+    scheduleRelationOptions: (name: string, keyword: string) => {
+      keywordWrites.push([name, keyword]);
+      timers[name] = setTimeout(() => {}, 100);
+    },
     relationKeywords: {},
     relationQueryTimers: timers,
     queryRelationOptions: async () => [],
@@ -325,6 +332,7 @@ for (const change of ['record', 'draft', 'sequence']) {
   if (change === 'record') h.context.recordId.value = Number(previousId || 0) + 1;
   if (change === 'draft') h.context.formData.name = 'Newer unsent draft';
   if (change === 'sequence') {
+    h.context.formData.name = 'A newer dispatched draft';
     h.context.requestOnchange = async () => ({ patch: {} });
     h.changedFieldSet.add('name');
     await h.api.runOnchangeRoundtrip();
@@ -375,3 +383,159 @@ assert.equal(JSON.stringify(child.fieldRows('lines')), linkFailureBefore);
 assert.equal(h.context.formData.name, linkParentBefore);
 assert.equal(h.context.validationErrors.value.length, 1);
 console.log('formstate native LINK data and cross-field staged rejection: passed');
+
+{
+  const favorite: FormSectionFieldSchema = {
+    key: 'field.is_favorite.editable',
+    name: 'is_favorite', label: '收藏', type: 'boolean', widget: 'boolean_favorite',
+    required: false, readonly: false, inputValue: true,
+  };
+  const title: FormSectionFieldSchema = {
+    key: 'field.name', name: 'name', label: '名称', type: 'char', required: true, readonly: false,
+  };
+  const [displayTitle] = decorateFormFavoriteField([favorite, title]);
+  const change = favoriteFieldChange(displayTitle.favoriteToggle);
+  assert.deepEqual(change, {
+    occurrenceKey: favorite.key, name: favorite.name, type: 'boolean', value: false, descriptor: undefined,
+  });
+
+  const h = harness({
+    fields: { is_favorite: { type: 'boolean', name: 'is_favorite', widget: 'boolean_favorite' } },
+    formData: { is_favorite: true },
+    originalValues: { is_favorite: true },
+    fieldOccurrenceDecision: (_name, key) => key === favorite.key ? 'writable' : 'blocked',
+  });
+  const dispatch = (event: NonNullable<typeof change>) => dispatchTemplateFieldChange(event, {
+    onBoolean: h.api.setBooleanField,
+    onMany2one: () => assert.fail('favorite changes are boolean'),
+    onSelection: () => assert.fail('favorite changes are boolean'),
+    onText: () => assert.fail('favorite changes are boolean'),
+  });
+  assert.ok(change);
+  dispatch({ ...change, occurrenceKey: 'field.is_favorite.readonly' });
+  assert.equal(h.context.formData.is_favorite, true);
+  assert.equal(h.dirtyFieldSet.size, 0);
+  dispatch(change);
+  assert.equal(h.context.formData.is_favorite, false);
+  assert.equal(h.context.originalValues.value.is_favorite, true);
+  assert.deepEqual([...h.dirtyFieldSet], ['is_favorite']);
+  assert.deepEqual(buildSaveRecordPayload({
+    comparableFieldValue: h.api.comparableFieldValue,
+    formFields: h.context.formFields.value,
+    editableMap: h.api.collectWritableValues(),
+    dirtyFieldSet: h.dirtyFieldSet,
+    formData: h.context.formData,
+    originalValues: h.context.originalValues.value,
+    recordId: h.context.recordId.value,
+  }), { is_favorite: false });
+  dispatch({ ...change, value: true });
+  assert.equal(h.dirtyFieldSet.size, 0);
+  assert.deepEqual(h.api.collectWritableValues(), {});
+  assert.deepEqual(decorateFormFavoriteField([favorite]), [favorite]);
+  const [readonlyTitle] = decorateFormFavoriteField([{ ...favorite, readonly: true }, title]);
+  assert.equal(favoriteFieldChange(readonlyTitle.favoriteToggle), null);
+}
+console.log('[contract-form-dirty-semantics] favorite draft and occurrence PASS cases=4');
+
+{
+  const field = {
+    ttype: 'many2many', name: 'tag_ids', relation: 'res.partner',
+    relationEntry: { can_create: true, inline_create: {
+      enabled: true, create_on_no_match: true, match: 'single_contains_or_exact', name_field: 'name',
+    } },
+  };
+  const { api, context } = harness({
+    fields: { tag_ids: field }, formData: { tag_ids: [1] }, originalValues: { tag_ids: [1] },
+  });
+  const name = 'tag_ids';
+  const occurrenceKey = 'tag_ids.edit';
+  const keywordKey = relationCandidateKey(name, occurrenceKey);
+  const siblingKey = relationCandidateKey(name, 'tag_ids.sibling');
+  context.fieldOccurrenceDecision = () => 'writable';
+  context.relationKeyword = (fieldName = name, key = occurrenceKey) => context.relationKeywords[relationCandidateKey(fieldName, key)] || '';
+  const keywords: string[] = [];
+  context.executeRelationQuickCreate = async (_field, key, label) => {
+    assert.equal(key, occurrenceKey);
+    keywords.push(label);
+    if (label === 'Failed') throw new Error('candidate transport unavailable');
+    return { id: 27, label: 'Canonical tag' };
+  };
+  context.relationKeywords[keywordKey] = 'Typed only';
+  context.relationKeywords[siblingKey] = 'Sibling input';
+  assert.deepEqual(await api.resolvePendingInlineRelationCreates(), []);
+  assert.deepEqual(keywords, [], 'typing a tag does not initiate a write during save');
+  await api.quickCreateMany2manyTag(name, { keyword: 'Typed only' });
+  assert.deepEqual(keywords, [], 'a tag action must identify its field occurrence');
+  await api.quickCreateMany2manyTag(name, { keyword: 'Typed only', occurrenceKey });
+  assert.deepEqual([context.formData[name], context.relationKeywords[keywordKey]], [[1, 27], undefined]);
+  assert.equal(context.relationKeywords[siblingKey], 'Sibling input');
+  context.relationKeywords[keywordKey] = 'Failed';
+  await api.quickCreateMany2manyTag(name, { keyword: 'Failed', occurrenceKey });
+  assert.deepEqual(context.formData[name], [1, 27]);
+  assert.match(context.validationErrors.value[0], /candidate transport unavailable/);
+  assert.deepEqual(keywords, ['Typed only', 'Failed']);
+  console.log('[contract-form-dirty-semantics] PASS explicit tag creation');
+
+}
+
+
+{
+  const name = 'owner_id';
+  const field = { type: 'many2one', name };
+  const { api, context, dirtyFieldSet, changedFieldSet, hasTimer, stopTimer } = harness({
+    fields: { [name]: field },
+    formData: { [name]: 1, note: 'unsaved' }, originalValues: { [name]: 1, note: '' },
+    rules: [{ sourceWidgetId: `field.${name}`, triggerType: 'change', dispatchMode: 'server' }],
+    fieldOccurrenceDecision: (_name, key) => key === 'visible' ? 'writable' : 'blocked',
+  });
+  const relation = useRelationRuntime();
+  let writable = true;
+  let clears = 0;
+  context.canonicalFieldWritable = () => writable;
+  context.clearDynamicRelationDependents = () => { clears += 1; };
+  context.mergeRelationOptions = relation.mergeRelationOptions;
+  context.relationOptionsForField = (fieldName) => relation.relationOptionsForField(fieldName, context.formData[fieldName]);
+  const { confirmRelationSearchSelection } = useRecordRelationships({
+    relationRuntimeGeneration: relation.relationRuntimeGeneration,
+    relationSearchDialog: relation.relationSearchDialog,
+    confirmRelationSearchSelectionFromRuntime: relation.confirmRelationSearchSelection,
+    selectRelationSearchOptionFromRuntime: relation.selectRelationSearchOption,
+    setMany2oneOption: api.setMany2oneOption,
+    router: { replace: () => assert.fail('relation selection must not replace the route') },
+    reload: () => assert.fail('relation selection must not reload the record'),
+  } as never);
+  const selectFromDialog = async (id: number, label: string) => {
+    await relation.openRelationSearch({
+      fieldName: name, descriptor: undefined, labels: {}, keyword: '', columns: [], createMode: 'none',
+      loadColumns: async () => [],
+      runSearch: () => relation.runRelationSearch({
+        fetchRows: async () => [{ id, label, values: {} }],
+        sanitizeError: () => 'query failed',
+      }),
+    });
+    confirmRelationSearchSelection({ id, label, values: {} });
+  };
+
+  await selectFromDialog(1, 'Existing owner');
+  assert.deepEqual([context.formData[name], context.relationKeywords[name], clears, dirtyFieldSet.has(name), hasTimer()],
+    [1, 'Existing owner', 0, false, false]);
+
+  writable = false;
+  await selectFromDialog(2, 'Forbidden owner');
+  assert.deepEqual([context.formData[name], context.relationKeywords[name], clears], [1, 'Existing owner', 0]);
+
+  writable = true;
+  await selectFromDialog(2, 'Updated owner');
+  assert.deepEqual([context.formData[name], context.formData.note, clears, changedFieldSet.has(name), hasTimer()],
+    [2, 'unsaved', 1, true, true]);
+  stopTimer();
+  api.setMany2oneField(name, undefined, '1', 'readonly-copy');
+  assert.deepEqual([context.formData[name], clears], [2, 1]);
+  await selectFromDialog(2, 'Updated owner');
+  assert.deepEqual([context.formData[name], clears, hasTimer()], [2, 1, false]);
+
+  api.setMany2oneField(name, undefined, '1', 'visible');
+  assert.deepEqual([context.formData[name], context.formData.note, clears, dirtyFieldSet.has(name), changedFieldSet.has(name)],
+    [1, 'unsaved', 2, false, false]);
+  console.log('[contract-form-dirty-semantics] PASS single-relation-selection=6');
+}

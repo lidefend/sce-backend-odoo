@@ -1,3 +1,4 @@
+import { isReferenceType } from '../../../../../packages/schema/src/referenceWire';
 import { projectNodeComponents, type FeedbackEvaluationOverride } from './nodeComponentPresentation';
 import { computed, type ComputedRef } from 'vue';
 import { requireDeclaredLayoutColumns } from '../../components/template/layoutSpan';
@@ -428,9 +429,9 @@ function fieldFromWidget(
     sourcePosition: widget.sourcePosition ?? null,
     visible: ancestorVisible && container.visible !== false && container.invisible !== true
       && statusResolved && bool(status?.visible, true) && bool(selectorStatus?.visible, true),
-    readonly: mode === 'readonly' || !pageCanEdit || ancestorDisabled || ancestorReadonly
+    readonly: isReferenceType(fieldType) || mode === 'readonly' || !pageCanEdit || ancestorDisabled || ancestorReadonly
       || container.readonly === true || slotReadonly
-      || (Boolean(fieldAuth) && fieldAuth !== 'edit')
+      || (Boolean(fieldAuth) && fieldAuth !== 'edit' && fieldAuth !== 'admin')
       || selectorStatus?.readonly === true
       || !statusResolved || bool(status?.readonly, false),
     required: containerRequired || bool(status?.required, false) || selectorStatus?.required === true,

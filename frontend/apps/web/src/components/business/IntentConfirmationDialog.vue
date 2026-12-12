@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import { nextTick, onBeforeUnmount, ref } from 'vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScDialog from '../design-system/ScDialog.vue';
 
@@ -27,9 +27,11 @@ const actionLabel = ref('操作');
 const message = ref('');
 let pendingResolve: ((confirmed: boolean) => void) | null = null;
 let trigger: HTMLElement | null = null;
+let promptOwner: object | undefined;
 
-function confirm(input: { actionLabel: string; message: string }) {
+function confirm(input: { actionLabel: string; message: string }, owner?: object) {
   if (pendingResolve) return Promise.resolve(false);
+  promptOwner = owner;
   trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   actionLabel.value = input.actionLabel || '操作';
   message.value = input.message || '该操作执行后将立即生效，请确认是否继续。';
@@ -37,17 +39,30 @@ function confirm(input: { actionLabel: string; message: string }) {
   return new Promise<boolean>((resolve) => { pendingResolve = resolve; });
 }
 
-async function settle(confirmed: boolean) {
+function complete(confirmed: boolean) {
   const resolve = pendingResolve;
+  const focusTarget = trigger;
   pendingResolve = null;
+  promptOwner = undefined;
+  trigger = null;
   open.value = false;
   resolve?.(confirmed);
-  await nextTick();
-  trigger?.focus();
-  trigger = null;
+  return focusTarget;
 }
 
-defineExpose({ confirm });
+async function settle(confirmed: boolean) {
+  const focusTarget = complete(confirmed);
+  await nextTick();
+  focusTarget?.focus();
+}
+
+function cancel(owner?: object) {
+  if (owner && owner !== promptOwner) return;
+  complete(false);
+}
+
+onBeforeUnmount(() => cancel());
+defineExpose({ confirm, cancel });
 </script>
 
 <style scoped>

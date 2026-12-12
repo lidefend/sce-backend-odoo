@@ -76,11 +76,12 @@ def validate(sources: dict[str, str] | None = None) -> list[str]:
         failures.append("activity tablist contains a non-tab close button")
     contract_form = values["contract_form"]
     dirty_publication = (
-        "session.updateActiveActivityDirty(dirty); }, "
-        "{ immediate: true, flush: 'sync' });"
+        "watch( () => [ownedActivityKey.value, hasChanges.value, isComponentActive.value] as const, "
+        "([key, dirty, active]) => { if (key && active) session.updateActivityPageDirty(key, dirty); }, "
+        "{ immediate: true, flush: 'sync' }, );"
     )
-    if dirty_publication not in contract_form:
-        failures.append("activity draft dirty state is not published synchronously before tab navigation")
+    if dirty_publication not in re.sub(r"\s+", " ", contract_form):
+        failures.append("activity draft dirty state is not published synchronously to its owner before tab navigation")
     return failures
 
 

@@ -42,3 +42,12 @@ export function resolveActionViewPageSizeRange(store: ContractV2NormalizedStore 
     max: requireDeclaredNumber(range?.max, { ...spec, missing: 'search.defaults.page_size_range.max' }),
   };
 }
+
+export function resolveActionViewSelectedPageSize(store: ContractV2NormalizedStore | null, raw: unknown): number | undefined {
+  if (!store || (typeof raw !== 'number' && typeof raw !== 'string')) return undefined;
+  const size = Number(raw);
+  if (!Number.isInteger(size) || size <= 0) return undefined;
+  const { min, max } = resolveActionViewPageSizeRange(store);
+  if (size < min || size > max || !resolveActionViewPageSizeOptions(store).includes(size)) return undefined;
+  return size;
+}

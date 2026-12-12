@@ -44,52 +44,22 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="ignore") if path.is_file() else ""
 
 
+def _block_body(source: str, start: int) -> str:
+    depth = 1
+    for braces in re.finditer(r"[{}]", source[start:]):
+        depth += 1 if braces.group() == "{" else -1
+        if depth == 0:
+            return source[start:start + braces.start()]
+    return ""
+
+
 def _function_body(source: str, name: str) -> str:
-    match = re.search(rf"(?:async\s+)?function\s+{re.escape(name)}\([^)]*\)[^{{]*\{{", source)
-    if not match:
-        return ""
-    start = match.end()
-    depth = 1
-    index = start
-    while index < len(source):
-        char = source[index]
-        if char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
-                return source[start:index]
-        index += 1
-    return ""
+    match = re.search(rf"\bfunction\s+{re.escape(name)}\([^)]*\)[^{{]*\{{", source)
+    return _block_body(source, match.end()) if match else ""
 
 
-def _method_body(source: str, name: str) -> str:
-    marker = f"async function {name}("
-    start = source.find(marker)
-    if start < 0:
-        return ""
-    open_brace = source.find("{", start)
-    if open_brace < 0:
-        return ""
-    depth = 1
-    index = open_brace + 1
-    while index < len(source):
-        char = source[index]
-        if char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
-                return source[open_brace + 1:index]
-        index += 1
-    return ""
-
-
-def _line_for_token(source: str, token: str) -> int:
-    index = source.find(token)
-    if index < 0:
-        return -1
-    return source[:index].count("\n") + 1
+def _compact(source: str) -> str:
+    return re.sub(r"\s+", "", source)
 
 
 def main() -> int:
@@ -138,87 +108,113 @@ def main() -> int:
     if not save_body:
         errors.append("useRecordFormActions.ts must keep saveRecord transaction owner")
     else:
-        validation_line = _line_for_token(save_body, "const validation = await validateBeforeSaveRecord({")
-        save_busy_line = _line_for_token(
-            save_body,
-            "beginFormRuntimeBusy({ busyKind, busyActionIdentity }, 'saveRecord', 'save', 'form.save');",
-        )
-        flat_save_body = re.sub(r"\s+", "", save_body)
+        flat_save_body = _compact(save_body)
+        validate_draft = _compact(_function_body(save_body, "validateDraft"))
+        validation_start = flat_save_body.find("letvalidation=awaitvalidateDraft(true);")
+        busy_start = flat_save_body.find("beginFormRuntimeBusy({busyKind,busyActionIdentity},'saveRecord','save','form.save');")
         finally_match = re.search(r"}finally\{", flat_save_body)
-        finally_body = _function_body('function ownedFinally() {' + flat_save_body[finally_match.end():], 'ownedFinally') if finally_match else ''
-        if validation_line < 0:
-            errors.append("saveRecord must keep validateBeforeSaveRecord precheck")
-        if save_busy_line < 0:
-            errors.append("saveRecord must still own save busy lifecycle")
-        if validation_line >= 0 and save_busy_line >= 0 and not validation_line < save_busy_line:
-            errors.append("saveRecord validation must happen before save busy begins")
+        finally_body = _block_body(flat_save_body, finally_match.end()) if finally_match else ""
+        owner_match = re.search(r"if\(busyOwnerOperationId===operation.id\)\{", finally_body)
+        release_body = _block_body(finally_body, owner_match.end()) if owner_match else ""
+        if not all(token in validate_draft for token in (
+            "awaitrunAdoptedFormValidation()",
+            "adoptedValidation.superseded||!adoptedValidation.ok||!ownsSave()",
+            "returnvalidateBeforeSaveRecord({",
+        )):
+            errors.append("saveRecord precheck must validate the adopted draft through validateBeforeSaveRecord")
+        if validation_start < 0 or busy_start < 0 or validation_start >= busy_start:
+            errors.append("saveRecord must validate the current draft before acquiring save busy")
+        if not re.search(
+            r"awaituploadPendingNativeAttachments\(Number\(created.id\),\(\)=>saveOperationOwnsSurface\(operation\),?\)",
+            flat_save_body,
+        ):
+            errors.append("saveRecord must upload against the created record and its owning save")
         for token in [
             "if (!validation.ok || !validation.editableMap) {",
             "return false;",
             "await writeContractFormRecord({",
             "await createContractFormRecord({",
-            "await uploadPendingNativeAttachments(Number(created.id))",
             "await navigateCreatedRecord({",
             "validationErrors.value = [message];",
             "submissionFeedback.value = { kind: 'error'",
         ]:
             if token not in save_body:
                 errors.append(f"saveRecord missing side-effect boundary token: {token}")
-        for token in [
-            "if(busyOwnerOperationId===operation.id){",
+        if not all(token in release_body for token in (
             "endFormRuntimeBusy({busyKind,busyActionIdentity},'saveRecord','form.save');",
             "busyOwnerOperationId=0;",
-        ]:
-            if token not in finally_body:
-                errors.append("saveRecord must clear save busy inside the finally block")
-                break
-        if "busyKind.value=" in save_body:
+        )):
+            errors.append("saveRecord must clear save busy inside the owning operation's finally block")
+        if "busyKind.value=" in flat_save_body:
             errors.append("saveRecord must route save busy changes through runtimeStateApplier")
 
-    onchange_body = _function_body(form_state_runtime, "runOnchangeRoundtrip")
-    if not onchange_body:
-        errors.append("useRecordFormState.ts must keep runOnchangeRoundtrip transaction owner")
-    else:
-        compact_onchange = re.sub(r"\s+", "", onchange_body)
-        for token in [
-            "constresponse=await(context.requestOnchange||triggerOnchange)({",
-            "normalizeOnchangeResponse(response)",
-            "context.onchangeWarnings.value=warnings;",
-            "context.onchangeLinePatches.value=linePatches;",
-            "context.applyOnchangeLinePatches(linePatches);",
-            "catch(error){",
-            "ticket.sequence!==onchangeSequence",
-            "ticket.recordKey!==onchangeRecordKey(context.model.value,context.recordId.value)",
-            "Object.entries(ticket.snapshot).some(",
-            "context.validationErrors.value=[isContractGapError(error)?error.message",
-            "sanitizeUiErrorMessage(",
-        ]:
-            if token not in compact_onchange:
-                errors.append(f"runOnchangeRoundtrip missing behavior token: {token}")
-        if "busyKind.value" in onchange_body:
-            errors.append("runOnchangeRoundtrip must not own global busyKind")
+    onchange_dispatch = _compact(_function_body(form_state_runtime, "runOnchangeRoundtrip"))
+    for token in (
+        "constticket=onchangeRequests.begin('onchange');",
+        "constdraft=buildOnchangeDraftSnapshot(onchangeDraftFields(),comparableDraftValue);",
+        "applyOnchangeRoundtrip(ticket,draft,values,changed)",
+        "if(activeOnchange?.ticket===ticket)activeOnchange=undefined;",
+    ):
+        if token not in onchange_dispatch:
+            errors.append(f"runOnchangeRoundtrip missing dispatch boundary: {token}")
+
+    ownership = re.search(
+        r"^\s*const ownsOnchangeDraft\b.*?=>\s*\((.*?)^\s*\);",
+        form_state_runtime, re.MULTILINE | re.DOTALL,
+    )
+    owner_predicate = _compact(ownership.group(1)) if ownership else ""
+    if (
+        "canDispatchOnchange()&&onchangeRequests.isCurrent(ticket)"
+        "&&matchesOnchangeDraft(draft,onchangeDraftFields(),comparableDraftValue)"
+    ) not in owner_predicate:
+        errors.append("ownsOnchangeDraft must require dispatch, current request and matching draft ownership")
+
+    onchange_apply = _compact(_function_body(form_state_runtime, "applyOnchangeRoundtrip"))
+    for token in (
+        "constresponse=await(context.requestOnchange||triggerOnchange)({",
+        "if(!ownsOnchangeDraft(ticket,draft))returnfalse;",
+        "normalizeOnchangeResponse(response)",
+        "context.onchangeWarnings.value=warnings;",
+        "context.onchangeLinePatches.value=linePatches;",
+        "context.applyOnchangeLinePatches(linePatches);",
+    ):
+        if token not in onchange_apply:
+            errors.append(f"applyOnchangeRoundtrip missing behavior boundary: {token}")
+    failure_owner = re.search(r"catch\(error\)\{if\(ownsOnchangeDraft\(ticket,draft\)\)\{", onchange_apply)
+    failure_body = _block_body(onchange_apply, failure_owner.end()) if failure_owner else ""
+    if not all(token in failure_body for token in (
+        "context.validationErrors.value=[isContractGapError(error)?error.message",
+        "sanitizeUiErrorMessage(",
+    )):
+        errors.append("applyOnchangeRoundtrip must report the error within the current draft's failure handler")
+    success_gate = onchange_apply.find("if(!ownsOnchangeDraft(ticket,draft))returnfalse;")
+    for commit in ("context.formData[", "context.onchangeWarnings.value=", "context.applyOnchangeLinePatches("):
+        if 0 <= onchange_apply.find(commit) < success_gate:
+            errors.append(f"applyOnchangeRoundtrip must check ownership before {commit}")
+    if "busyKind.value" in onchange_dispatch or "busyKind.value" in onchange_apply:
+        errors.append("the onchange roundtrip must not own global busyKind")
 
     # The action-feedback ownership predicate (owner.owns()) is part of the locked
     # duplicate-click boundary: a superseded run must not confirm, save or clobber state.
-    action_body = _method_body(action_runtime, "runAction")
+    action_body = _function_body(action_runtime, "runAction")
     if not action_body:
         errors.append("useFormActionRuntime.ts must keep runAction transaction owner")
     else:
         for token in [
-            "if (!action.enabled) return;",
-            "if (!await params.confirmActionSafety(action) || (owner && !owner.owns())) return;",
+            "if (!action.enabled || params.busyKind.value) return;",
+            "if (!ownsOperation() || !await params.confirmActionSafety(action) || !ownsOperation()) return;",
             "const plan = buildFormActionExecutionPlan({",
             "if (plan.kind === 'scene_mutation')",
-            "if (actionParams === null) return;",
+            "if (actionParams === null || !ownsOperation() || params.busyKind.value) return;",
             "beginFormRuntimeBusy(params, 'runAction', 'action', actionIdentity);",
             "await params.executeSceneMutation({",
             "if (plan.recordId !== null",
-            "&& (!await params.ensureSavedBeforeRecordAction() || (owner && !owner.owns()))) return;",
+            "&& (!await params.ensureSavedBeforeRecordAction() || !ownsOperation())) return;",
             "const actionParams = await params.collectActionParams(action);",
-            "const response = await executeRecordButton({",
-            "action_params: Object.keys(actionParams).length ? actionParams : undefined,",
+            "const response = await executeRecordButton(buildFormButtonRequest(plan, {",
+            "}, action.executionScope, actionParams));",
             "applyFormRuntimeStatusEvent(params, {",
-            "if (!owner || owner.owns()) endFormRuntimeBusy(params, 'runAction', actionIdentity);",
+            "releaseBusy();",
         ]:
             if token not in action_body:
                 errors.append(f"runAction missing behavior token: {token}")

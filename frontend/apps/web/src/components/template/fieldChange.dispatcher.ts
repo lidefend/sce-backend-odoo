@@ -1,4 +1,4 @@
-import type { FormSectionFieldChange } from './formSection.types';
+import type { FormSectionFieldChange, FormSectionFieldSchema } from './formSection.types';
 
 // Handlers receive the occurrence identity of the emitting control alongside
 // the field name, so the record-form runtime can decide the edit for that
@@ -55,4 +55,15 @@ export function dispatchTemplateFieldChange(
       handlers.onText(fieldName, normalizeText(payload.value), occurrenceKey);
     }
   }
+}
+
+export function favoriteFieldChange(favorite: FormSectionFieldSchema['favoriteToggle']): FormSectionFieldChange | null {
+  if (!favorite?.occurrenceKey || favorite.readonly) return null;
+  return {
+    occurrenceKey: favorite.occurrenceKey,
+    name: favorite.name,
+    type: 'boolean',
+    value: !favorite.active,
+    descriptor: favorite.descriptor,
+  };
 }

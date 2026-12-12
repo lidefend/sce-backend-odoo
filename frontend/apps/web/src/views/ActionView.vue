@@ -40,7 +40,7 @@
     <ActionSurfaceRendererHost
       v-else
       :descriptor="surfaceRendererDescriptor"
-      :action-meta="{ action_id: actionId, menu_id: menuId }"
+      :action-meta="{ action_id: actionId, menu_id: menuId, scene_key: actionContract?.snapshot.sceneEnvelope?.identity?.key || sceneKey }"
       :preference-scope="String(actionId || 'default')"
       @open-record="handleRowClick"
       @open-action="openHierarchyAction"
@@ -65,9 +65,15 @@
         </ScButton>
       </div>
     </section>
-    <section v-if="batchMessage && !standardListOperationsInCard" class="contract-block batch-feedback" role="status" aria-live="polite">
+    <section v-if="batchMessage && (!standardListOperationsInCard || status === 'error')" class="contract-block batch-feedback" role="status" aria-live="polite">
       <p>{{ batchMessage }}</p>
     </section>
+    <BatchFailureResult
+      :available="batchResultRuntime.available.value"
+      :state="batchResultRuntime.state.value"
+      @open="batchResultRuntime.open" @close="batchResultRuntime.close" @retry="batchResultRuntime.retry"
+      @previous="batchResultRuntime.previousPage" @next="batchResultRuntime.nextPage" @export="batchResultRuntime.exportCsv"
+    />
     <section v-if="showStandaloneQuickFilters" class="contract-block" :style="getSectionStyle('quick_filters')">
       <p class="contract-label">{{ t('label.quick_filters', '快速筛选') }}</p>
       <div class="contract-chips">
@@ -242,7 +248,7 @@
           variant="secondary" size="small" type="button"
           :disabled="isContractActionDisabled({ enabled: btn.enabled })"
           :title="btn.hint"
-          @click="runContractAction(btn)"
+          @click="runPresentedContractAction(btn.key)"
         >
           {{ btn.label }}
         </ScButton>
@@ -272,7 +278,7 @@
               variant="secondary" size="small" type="button"
               :disabled="isContractActionDisabled({ enabled: btn.enabled })"
               :title="btn.hint"
-              @click="runContractAction(btn)"
+              @click="runPresentedContractAction(btn.key)"
             >
               {{ btn.label }}
             </ScButton>
@@ -304,7 +310,7 @@
       :page-mode="vm.page.pageMode"
       :list-total-count="listTotalCount"
       :list-offset="listOffset"
-      :list-limit="contractLimit"
+      :list-limit="effectiveListLimit"
       :on-reload="reload"
       :on-card-click="handleCollectionRowClick"
       :on-page-change="handleListPageChange"
@@ -312,69 +318,12 @@
     >
       <template v-if="showTopActionToolbar" #toolbar>
         <ActionSurfaceToolbar
-          :loading="isUiBusy"
-          :total-count="listTotalCount"
-          :show-view-switch="showViewSwitch"
-          :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="vm.page.availableViewModes"
-          :current-view-mode="vm.page.viewMode"
-          :view-mode-labels="toolbarViewModeLabels"
-          :search-value="toolbarSearchDraft"
-          :search-placeholder="toolbarUiLabel('search_placeholder', '搜索关键字')"
-          :clear-label="t('chip_action_clear', '清除')"
-          :show-filter="showToolbarFilter"
-          :filter-label="toolbarUiLabel('filters', '筛选')"
-          :filter-primary="vm.filters.quickFilters.primary"
-          :filter-overflow="vm.filters.quickFilters.overflow"
-          :active-filter-key="activeContractFilterKey"
-          :show-saved-filter="showToolbarSavedFilter"
-          :saved-filter-label="toolbarUiLabel('saved_filters', '收藏夹')"
-          :saved-filter-primary="vm.filters.savedFilters.primary"
-          :saved-filter-overflow="vm.filters.savedFilters.overflow"
-          :active-saved-filter-key="activeSavedFilterKey"
-          :sort-label="toolbarUiLabel('sort', '排序')"
-          :sort-options="displaySortOptions"
-          :sort-value="sortValue"
-          :show-group="showToolbarGroup"
-          :group-label="toolbarUiLabel('group_by', '分组方式')"
-          :group-primary="vm.filters.groupBy.primary"
-          :group-overflow="vm.filters.groupBy.overflow"
-          :custom-filter-enabled="customSearchCapabilities.filterEnabled"
-          :custom-filter-label="customSearchCapabilities.filterLabel"
-          :custom-filter-fields="customFilterFields"
-          :custom-group-enabled="customSearchCapabilities.groupEnabled"
-          :custom-group-label="customSearchCapabilities.groupLabel"
-          :custom-group-fields="customGroupByChips"
+          v-bind="collectionQueryToolbarProps"
+          v-on="collectionQueryToolbarEvents"
           :favorite-save-enabled="customSearchCapabilities.favoriteSaveEnabled"
           :favorite-save-visible="customSearchCapabilities.favoriteSaveVisible"
           :favorite-shared-enabled="customSearchCapabilities.favoriteSharedEnabled"
           :favorite-disabled-reason="customSearchCapabilities.favoriteDisabledReason"
-          :favorite-save-label="customSearchCapabilities.favoriteLabel"
-          :active-custom-filter-label="activeCustomFilterLabel"
-          :active-group-label="activeGroupByDisplayLabel || activeGroupByLabel"
-          :active-group-key="toolbarActiveGroupKey"
-          :can-create-record="false"
-          :create-label="toolbarUiLabel('create', '新建')"
-          :ui-labels="toolbarUiLabels"
-          @switch-view="switchViewMode"
-          @search-composition-start="onToolbarSearchCompositionStart"
-          @search-composition-end="onToolbarSearchCompositionEnd"
-          @search-input="onToolbarSearchInput"
-          @search-submit="submitToolbarSearch"
-          @clear-search="clearToolbarSearch"
-          @filter="applyContractFilter"
-          @clear-filter="clearContractFilter"
-          @saved-filter="applySavedFilter"
-          @clear-saved-filter="clearSavedFilter"
-          @sort="handleSort"
-          @group="applyGroupBy"
-          @custom-group="applyCustomGroupBy"
-          @clear-group="clearGroupBy"
-          @custom-filter="applyCustomFilter"
-          @clear-custom-filter="clearCustomFilter"
-          :submit-favorite="handleSaveFavorite"
-          :delete-favorite="handleDeleteFavorite"
-          :favorite-context-key="String(actionId)"
           @create="openCreateRecord"
         />
       </template>
@@ -393,7 +342,7 @@
       :records="records"
       :list-total-count="listTotalCount"
       :list-offset="listOffset"
-      :list-limit="contractLimit"
+      :list-limit="effectiveListLimit"
       :list-aggregates="listAggregates"
       :column-labels="contractColumnLabels"
       :column-options="listColumnOptions"
@@ -415,6 +364,9 @@
       :selection-enabled="selectionEnabled"
       :selection-actions="selectionActions"
       :batch-message="batchMessage"
+      :favorite-message="collectionFieldRuntime.message.value"
+      :favorite-disabled-reason="collectionFavoriteDisabledReason"
+      :on-toggle-favorite="collectionFieldRuntime.toggle"
       :list-profile="listProfile"
       :contract-page-type="contractPageType"
       :ui-labels="toolbarUiLabels"
@@ -449,12 +401,10 @@
       :on-toggle-selection-all="handleToggleSelectionAll"
       :on-run-selection-action="handleSelectionAction"
       :on-clear-selection="clearSelection"
-      :on-toggle-record-favorite="handleToggleRecordFavorite"
       :on-row-click="handleCollectionRowClick"
       :on-page-change="handleListPageChange"
       :on-page-limit-change="handleListPageLimitChange"
       :page-size-options="listPageSizeOptions"
-      :page-size-range="listPageSizeRange"
       :on-create="openCreateRecord"
       @column-visibility-change="handleListColumnVisibilityChange"
       @column-order-change="handleListColumnOrderChange"
@@ -473,7 +423,7 @@
           type="button"
           :disabled="isUiBusy || !action.enabled"
           :title="action.hint || undefined"
-          @click="runContractAction(action)"
+          @click="runPresentedContractAction(action.key)"
         >{{ action.label }}</ScButton>
         <ScButton
           v-for="action in collectionActions"
@@ -491,71 +441,14 @@
       </template>
       <template v-if="showTopActionToolbar" #toolbar>
         <ActionSurfaceToolbar
-          :loading="isUiBusy"
-          :total-count="listTotalCount"
-          :show-view-switch="showViewSwitch"
-          :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="vm.page.availableViewModes"
-          :current-view-mode="vm.page.viewMode"
-          :view-mode-labels="toolbarViewModeLabels"
-          :search-value="toolbarSearchDraft"
-          :search-placeholder="toolbarUiLabel('search_placeholder', '搜索关键字')"
-          :clear-label="t('chip_action_clear', '清除')"
-          :show-filter="showToolbarFilter"
-          :filter-label="toolbarUiLabel('filters', '筛选')"
-          :filter-primary="vm.filters.quickFilters.primary"
-          :filter-overflow="vm.filters.quickFilters.overflow"
-          :active-filter-key="activeContractFilterKey"
-          :show-saved-filter="showToolbarSavedFilter"
-          :saved-filter-label="toolbarUiLabel('saved_filters', '收藏夹')"
-          :saved-filter-primary="vm.filters.savedFilters.primary"
-          :saved-filter-overflow="vm.filters.savedFilters.overflow"
-          :active-saved-filter-key="activeSavedFilterKey"
-          :sort-label="toolbarUiLabel('sort', '排序')"
-          :sort-options="displaySortOptions"
-          :sort-value="sortValue"
-          :show-group="showToolbarGroup"
-          :group-label="toolbarUiLabel('group_by', '分组方式')"
-          :group-primary="vm.filters.groupBy.primary"
-          :group-overflow="vm.filters.groupBy.overflow"
-          :custom-filter-enabled="customSearchCapabilities.filterEnabled"
-          :custom-filter-label="customSearchCapabilities.filterLabel"
-          :custom-filter-fields="customFilterFields"
-          :custom-group-enabled="customSearchCapabilities.groupEnabled"
-          :custom-group-label="customSearchCapabilities.groupLabel"
-          :custom-group-fields="customGroupByChips"
+          v-bind="collectionQueryToolbarProps"
+          v-on="collectionQueryToolbarEvents"
           :favorite-save-enabled="customSearchCapabilities.favoriteSaveEnabled"
           :favorite-save-visible="customSearchCapabilities.favoriteSaveVisible"
           :favorite-shared-enabled="customSearchCapabilities.favoriteSharedEnabled"
           :favorite-disabled-reason="customSearchCapabilities.favoriteDisabledReason"
-          :favorite-save-label="customSearchCapabilities.favoriteLabel"
-          :active-custom-filter-label="activeCustomFilterLabel"
-          :active-group-label="activeGroupByDisplayLabel || activeGroupByLabel"
-          :active-group-key="toolbarActiveGroupKey"
-          :can-create-record="false"
-          :create-label="toolbarUiLabel('create', '新建')"
           :active-condition-count="toolbarActiveConditionCount"
-          :ui-labels="toolbarUiLabels"
-          @switch-view="switchViewMode"
-          @search-composition-start="onToolbarSearchCompositionStart"
-          @search-composition-end="onToolbarSearchCompositionEnd"
-          @search-input="onToolbarSearchInput"
-          @search-submit="submitToolbarSearch"
-          @clear-search="clearToolbarSearch"
-          @filter="applyContractFilter"
-          @clear-filter="clearContractFilter"
-          @saved-filter="applySavedFilter"
-          @clear-saved-filter="clearSavedFilter"
-          @sort="handleSort"
-          @group="applyGroupBy"
-          @custom-group="applyCustomGroupBy"
-          @clear-group="clearGroupBy"
-          @custom-filter="applyCustomFilter"
-          @clear-custom-filter="clearCustomFilter"
           @clear-all="clearAllListConditions"
-          :submit-favorite="handleSaveFavorite"
-          :delete-favorite="handleDeleteFavorite"
-          :favorite-context-key="String(actionId)"
           @create="openCreateRecord"
         />
       </template>
@@ -580,67 +473,10 @@
     >
       <template v-if="showTopActionToolbar" #toolbar>
         <ActionSurfaceToolbar
-          :loading="isUiBusy"
-          :total-count="listTotalCount"
-          :show-view-switch="showViewSwitch"
-          :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="vm.page.availableViewModes"
-          :current-view-mode="vm.page.viewMode"
-          :view-mode-labels="toolbarViewModeLabels"
-          :search-value="toolbarSearchDraft"
-          :search-placeholder="toolbarUiLabel('search_placeholder', '搜索关键字')"
-          :clear-label="t('chip_action_clear', '清除')"
-          :show-filter="showToolbarFilter"
-          :filter-label="toolbarUiLabel('filters', '筛选')"
-          :filter-primary="vm.filters.quickFilters.primary"
-          :filter-overflow="vm.filters.quickFilters.overflow"
-          :active-filter-key="activeContractFilterKey"
-          :show-saved-filter="showToolbarSavedFilter"
-          :saved-filter-label="toolbarUiLabel('saved_filters', '收藏夹')"
-          :saved-filter-primary="vm.filters.savedFilters.primary"
-          :saved-filter-overflow="vm.filters.savedFilters.overflow"
-          :active-saved-filter-key="activeSavedFilterKey"
-          :sort-label="toolbarUiLabel('sort', '排序')"
-          :sort-options="displaySortOptions"
-          :sort-value="sortValue"
-          :show-group="showToolbarGroup"
-          :group-label="toolbarUiLabel('group_by', '分组方式')"
-          :group-primary="vm.filters.groupBy.primary"
-          :group-overflow="vm.filters.groupBy.overflow"
-          :custom-filter-enabled="customSearchCapabilities.filterEnabled"
-          :custom-filter-label="customSearchCapabilities.filterLabel"
-          :custom-filter-fields="customFilterFields"
-          :custom-group-enabled="customSearchCapabilities.groupEnabled"
-          :custom-group-label="customSearchCapabilities.groupLabel"
-          :custom-group-fields="customGroupByChips"
+          v-bind="collectionQueryToolbarProps"
+          v-on="collectionQueryToolbarEvents"
           :favorite-save-enabled="false"
-          :submit-favorite="handleSaveFavorite"
-          :delete-favorite="handleDeleteFavorite"
-          :favorite-context-key="String(actionId)"
-          :favorite-save-label="customSearchCapabilities.favoriteLabel"
-          :active-custom-filter-label="activeCustomFilterLabel"
-          :active-group-label="activeGroupByDisplayLabel || activeGroupByLabel"
-          :active-group-key="toolbarActiveGroupKey"
-          :can-create-record="false"
-          :create-label="toolbarUiLabel('create', '新建')"
           :active-condition-count="toolbarActiveConditionCount"
-          :ui-labels="toolbarUiLabels"
-          @switch-view="switchViewMode"
-          @search-composition-start="onToolbarSearchCompositionStart"
-          @search-composition-end="onToolbarSearchCompositionEnd"
-          @search-input="onToolbarSearchInput"
-          @search-submit="submitToolbarSearch"
-          @clear-search="clearToolbarSearch"
-          @filter="applyContractFilter"
-          @clear-filter="clearContractFilter"
-          @saved-filter="applySavedFilter"
-          @clear-saved-filter="clearSavedFilter"
-          @sort="handleSort"
-          @group="applyGroupBy"
-          @custom-group="applyCustomGroupBy"
-          @clear-group="clearGroupBy"
-          @custom-filter="applyCustomFilter"
-          @clear-custom-filter="clearCustomFilter"
           @clear-all="clearAllListConditions"
         />
       </template>
@@ -663,67 +499,10 @@
     >
       <template v-if="showTopActionToolbar" #toolbar>
         <ActionSurfaceToolbar
-          :loading="isUiBusy"
-          :total-count="listTotalCount"
-          :show-view-switch="showViewSwitch"
-          :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="vm.page.availableViewModes"
-          :current-view-mode="vm.page.viewMode"
-          :view-mode-labels="toolbarViewModeLabels"
-          :search-value="toolbarSearchDraft"
-          :search-placeholder="toolbarUiLabel('search_placeholder', '搜索关键字')"
-          :clear-label="t('chip_action_clear', '清除')"
-          :show-filter="showToolbarFilter"
-          :filter-label="toolbarUiLabel('filters', '筛选')"
-          :filter-primary="vm.filters.quickFilters.primary"
-          :filter-overflow="vm.filters.quickFilters.overflow"
-          :active-filter-key="activeContractFilterKey"
-          :show-saved-filter="showToolbarSavedFilter"
-          :saved-filter-label="toolbarUiLabel('saved_filters', '收藏夹')"
-          :saved-filter-primary="vm.filters.savedFilters.primary"
-          :saved-filter-overflow="vm.filters.savedFilters.overflow"
-          :active-saved-filter-key="activeSavedFilterKey"
-          :sort-label="toolbarUiLabel('sort', '排序')"
-          :sort-options="displaySortOptions"
-          :sort-value="sortValue"
-          :show-group="showToolbarGroup"
-          :group-label="toolbarUiLabel('group_by', '分组方式')"
-          :group-primary="vm.filters.groupBy.primary"
-          :group-overflow="vm.filters.groupBy.overflow"
-          :custom-filter-enabled="customSearchCapabilities.filterEnabled"
-          :custom-filter-label="customSearchCapabilities.filterLabel"
-          :custom-filter-fields="customFilterFields"
-          :custom-group-enabled="customSearchCapabilities.groupEnabled"
-          :custom-group-label="customSearchCapabilities.groupLabel"
-          :custom-group-fields="customGroupByChips"
+          v-bind="collectionQueryToolbarProps"
+          v-on="collectionQueryToolbarEvents"
           :favorite-save-enabled="false"
-          :submit-favorite="handleSaveFavorite"
-          :delete-favorite="handleDeleteFavorite"
-          :favorite-context-key="String(actionId)"
-          :favorite-save-label="customSearchCapabilities.favoriteLabel"
-          :active-custom-filter-label="activeCustomFilterLabel"
-          :active-group-label="activeGroupByDisplayLabel || activeGroupByLabel"
-          :active-group-key="toolbarActiveGroupKey"
-          :can-create-record="false"
-          :create-label="toolbarUiLabel('create', '新建')"
           :active-condition-count="toolbarActiveConditionCount"
-          :ui-labels="toolbarUiLabels"
-          @switch-view="switchViewMode"
-          @search-composition-start="onToolbarSearchCompositionStart"
-          @search-composition-end="onToolbarSearchCompositionEnd"
-          @search-input="onToolbarSearchInput"
-          @search-submit="submitToolbarSearch"
-          @clear-search="clearToolbarSearch"
-          @filter="applyContractFilter"
-          @clear-filter="clearContractFilter"
-          @saved-filter="applySavedFilter"
-          @clear-saved-filter="clearSavedFilter"
-          @sort="handleSort"
-          @group="applyGroupBy"
-          @custom-group="applyCustomGroupBy"
-          @clear-group="clearGroupBy"
-          @custom-filter="applyCustomFilter"
-          @clear-custom-filter="clearCustomFilter"
           @clear-all="clearAllListConditions"
         />
       </template>
@@ -743,28 +522,16 @@
     >
       <template v-if="showTopActionToolbar" #toolbar>
         <ActionSurfaceToolbar
-          :loading="isUiBusy"
-          :total-count="listTotalCount"
-          :show-view-switch="showViewSwitch"
-          :view-label="toolbarUiLabel('view_switch', '视图')"
-          :view-modes="vm.page.availableViewModes"
-          :current-view-mode="vm.page.viewMode"
-          :view-mode-labels="toolbarViewModeLabels"
-          :search-value="toolbarSearchDraft"
-          :search-placeholder="toolbarUiLabel('search_placeholder', '搜索关键字')"
-          :clear-label="t('chip_action_clear', '清除')"
+          v-bind="collectionToolbarProps"
+          v-on="collectionToolbarEvents"
           :show-filter="false"
-          :filter-label="toolbarUiLabel('filters', '筛选')"
           :filter-primary="[]"
           :filter-overflow="[]"
           :show-saved-filter="false"
-          :saved-filter-label="toolbarUiLabel('saved_filters', '收藏夹')"
           :saved-filter-primary="[]"
           :saved-filter-overflow="[]"
-          :sort-label="toolbarUiLabel('sort', '排序')"
           :sort-options="[]"
           :show-group="false"
-          :group-label="toolbarUiLabel('group_by', '分组方式')"
           :group-primary="[]"
           :group-overflow="[]"
           :custom-filter-enabled="false"
@@ -778,22 +545,10 @@
           :active-custom-filter-label="''"
           :active-group-label="''"
           :active-group-key="''"
-          :can-create-record="false"
-          :create-label="toolbarUiLabel('create', '新建')"
           :custom-group-enabled="false"
           :custom-group-fields="[]"
           :favorite-save-enabled="false"
-          :submit-favorite="handleSaveFavorite"
-          :delete-favorite="handleDeleteFavorite"
-          :favorite-context-key="String(actionId)"
           :active-condition-count="0"
-          :ui-labels="toolbarUiLabels"
-          @switch-view="switchViewMode"
-          @search-composition-start="onToolbarSearchCompositionStart"
-          @search-composition-end="onToolbarSearchCompositionEnd"
-          @search-input="onToolbarSearchInput"
-          @search-submit="submitToolbarSearch"
-          @clear-search="clearToolbarSearch"
         />
       </template>
     </AnalysisPage>
@@ -844,6 +599,7 @@
     </ActionSurfaceRendererHost>
     </component>
     <IntentConfirmationDialog ref="batchConfirmationRef" />
+    <ContractReasonDialog ref="contractReasonDialogRef" />
     <NativeImportWizard ref="importWizardRef" />
   </ScPage>
 </template>
@@ -851,9 +607,8 @@
 import { collectColumnSelections } from '../app/presentation/collectionStatusPresentation';
 import { listColumnVisibilityBlockReason } from '../pages/listPage/listColumnVisibility';
 import { FIELD_VALUE_FALSE_TEXT, FIELD_VALUE_TRUE_TEXT } from '../utils/fieldSemantics.ts';
-import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, onErrorCaptured, onMounted, ref, watch, type Ref } from 'vue';
+import { computed, inject, onActivated, onBeforeUnmount, onDeactivated, onErrorCaptured, onMounted, provide, ref, shallowRef, watch, type Ref } from 'vue';
 import { logger } from '../utils/logger';
-import { applyBusinessListGroup, clearBusinessListGroup, clearBusinessListQueryState, countBusinessListConditions } from '../app/runtime/businessListQueryRuntime';
 import {
   buildActionViewFieldFilter,
   parseActionViewFieldFilter,
@@ -870,7 +625,9 @@ import ScCard from '../components/design-system/ScCard.vue';
 import ScIcon from '../components/design-system/ScIcon.vue';
 import ScPage from '../components/design-system/ScPage.vue';
 import IntentConfirmationDialog from '../components/business/IntentConfirmationDialog.vue';
+import ContractReasonDialog from '../components/business/ContractReasonDialog.vue';
 import NativeImportWizard from '../components/business/NativeImportWizard.vue';
+import { resolveNativeImportPolicy } from '../app/action_runtime/nativeImportLifecycle';
 import ProductPageHeader from '../components/product-page-header/ProductPageHeader.vue';
 import CollectionPattern from '../components/product-page-patterns/CollectionPattern.vue';
 import CollectionFilterChip from '../components/product-list/CollectionFilterChip.vue';
@@ -887,8 +644,10 @@ import { getUserViewPreference, setUserViewPreference, type ListColumnPreference
 import { readStoredListPreference, projectStoredListPreference } from '../app/runtime/listPreferenceProjection';
 import { resolveListColumnPreferenceScope } from '../app/runtime/listPreferenceScope';
 import { createScopedPreferenceRuntime, enqueuePreferenceWrite } from '../app/runtime/scopedPreferenceRuntime';
-import { currentContextEpoch } from '../app/contextEpoch';
+import { currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
+import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import { executeButton } from '../api/executeButton';
+import { collectionFieldReadScope, resolveCollectionFieldAction, useActionViewCollectionFieldRuntime } from '../app/action_runtime/useActionViewCollectionFieldRuntime';
 import { trackUsageEvent } from '../api/usage';
 import { resolveAction, resolveActionFromContract } from '../app/resolvers/actionResolver';
 import { resolveMenuAction } from '../app/resolvers/menuResolver';
@@ -909,6 +668,7 @@ import GroupSummaryBar from '../components/GroupSummaryBar.vue';
 import ActionSurfaceToolbar from '../components/action/ActionSurfaceToolbar.vue';
 import ActionSurfaceRendererHost from '../components/action/ActionSurfaceRendererHost.vue';
 import { useActionViewSceneComponentDriverRuntime } from '../app/action_runtime/useActionViewSceneComponentDriverRuntime';
+import { ACTION_SURFACE_RENDERER_REGISTRY } from '../app/renderers/actionSurfaceRendererRegistry';
 import { deriveListStatus } from '../app/view_state';
 import { isHudEnabled } from '../config/debug';
 import { ErrorCodes } from '../app/error_codes';
@@ -920,22 +680,25 @@ import { detectObjectMethodFromActionKey, normalizeActionKind, toPositiveInt } f
 import { grantButtonNavigationAuthority } from '../app/buttonNavigationAuthority';
 import { findActionMeta, findMenuNode } from '../app/menu';
 import { getSceneByKey, type Scene, type SceneListProfile } from '../app/resolvers/sceneRegistry';
-import { normalizeSceneActionProtocol, type MutationContract, type ProjectionRefreshPolicy } from '../app/sceneActionProtocol';
+import { normalizeSceneActionProtocol } from '../app/sceneActionProtocol';
 import { executeProjectionRefresh } from '../app/projectionRefreshRuntime';
 import { executeSceneMutation } from '../app/sceneMutationRuntime';
 import { useActionViewActionRuntime } from '../app/action_runtime/useActionViewActionRuntime';
+import { hierarchyCommandSurface } from '../app/action_runtime/useHierarchyCommandRuntime';
+import { canonicalIntentRequestValue } from '../api/intentRequestIdentity';
 import { useActionViewSelectionRuntime } from '../app/action_runtime/useActionViewSelectionRuntime';
 import { useActionViewSelectionActionRuntime, type ActionBatchPolicy } from '../app/action_runtime/useActionViewSelectionActionRuntime';
 import { useActionViewCollectionActionRuntime } from '../app/action_runtime/useActionViewCollectionActionRuntime';
+import { useActionViewBatchResultRuntime } from '../app/action_runtime/useActionViewBatchResultRuntime';
+import { resolveBatchResultPolicy } from '../app/runtime/actionViewBatchResultProtocol';
+import BatchFailureResult from '../components/action/BatchFailureResult.vue';
 import {
   resolveDeclaredCapabilities,
   resolveDeclaredSelectionCapability,
   type CollectionCapabilities,
 } from '../app/runtime/actionViewCollectionCapabilityRuntime';
-import { useActionViewTriggerRuntime } from '../app/action_runtime/useActionViewTriggerRuntime';
 import { useActionViewGroupedRowsRuntime } from '../app/action_runtime/useActionViewGroupedRowsRuntime';
 import { useActionViewRoutePresetRuntime } from '../app/action_runtime/useActionViewRoutePresetRuntime';
-import { useActionViewFilterGroupRuntime } from '../app/action_runtime/useActionViewFilterGroupRuntime';
 import { useActionViewHeaderRuntime } from '../app/action_runtime/useActionViewHeaderRuntime';
 import { useActionViewNavigationRuntime } from '../app/action_runtime/useActionViewNavigationRuntime';
 import { useActionViewRequestContextRuntime } from '../app/action_runtime/useActionViewRequestContextRuntime';
@@ -995,7 +758,6 @@ import { settleSavedSearchSubmission, settleSavedSearchDeletion } from '../app/r
 import {
   listActionViewRecordsRaw,
   saveActionViewSearchFavorite,
-  writeActionViewRecord,
 } from '../app/runtime/actionViewDataRuntime';
 import {
   normalizeGroupPageOffset,
@@ -1008,7 +770,7 @@ import {
   uniqueFields,
 } from '../app/runtime/actionViewRequestRuntime';
 import { resolvePreferredActionViewMode, resolveRouteSelectionState } from '../app/runtime/actionViewContractLoadRuntime';
-import { resolveActionViewPageSizeOptions, resolveActionViewPageSizeRange } from '../app/runtime/actionViewListPageSizeRuntime';
+import { resolveActionViewPageSizeOptions, resolveActionViewSelectedPageSize } from '../app/runtime/actionViewListPageSizeRuntime';
 import { resolveActionViewSurfaceDisplayState } from '../app/runtime/actionViewSurfaceGateRuntime';
 import {
   resolveActionViewResolvedModel,
@@ -1055,7 +817,6 @@ import {
   resolveLoadFinalizeSummaryKeyState,
   resolveLoadFinalizeTraceTimingState,
 } from '../app/runtime/actionViewLoadFinalizeRuntime';
-import { resolveReloadTriggerPlan } from '../app/runtime/actionViewLoadTriggerRuntime';
 import {
   buildContractActionRouteTarget,
   buildContractActionButtonRequest,
@@ -1108,21 +869,24 @@ import {
   resolveLoadRouteSyncApplyState,
 } from '../app/runtime/actionViewLoadRouteApplyRuntime';
 import {
+  createActionViewQueryNavigation,
   resolveFocusActionPushState,
   resolvePortalSelfRedirectState,
-  resolveReplaceCurrentRouteState,
   resolveUrlUnsupportedRedirectState,
 } from '../app/runtime/actionViewNavigationApplyRuntime';
 import {
   buildActionViewClearedPresetQuery,
+  buildActionViewClearListConditionsPatch,
+  buildActionViewListControlPatch,
   buildActionViewPatchedRouteQuery,
   buildActionActivityRouteKey,
   isActionPageIdentityOwner,
-  buildActivityRuntimeRouteState,
-  normalizeActivityRuntimeRouteQuery,
   normalizeActionViewRouteQuery,
   resolveActionViewRouteSnapshot,
   buildActionViewSyncedRouteQuery,
+  buildGroupByPatch,
+  buildPresetFilterPatch,
+  buildSavedFilterPatch,
   buildScenePageRouteTarget,
   buildPathRouteTarget,
   buildWorkbenchRouteTarget,
@@ -1141,13 +905,9 @@ import {
   resolveRoutePresetSearchTerm,
   resolveRoutePresetTrackingState,
 } from '../app/runtime/actionViewRoutePresetRuntime';
+import { buildActionViewRouteSyncStatePayload } from '../app/runtime/actionViewRouteSyncStateRuntime';
 import {
-  buildActionViewRouteSyncStatePayload,
-  resolveRouteSyncExtra,
-  resolveRouteSyncShouldAwaitLoad,
-} from '../app/runtime/actionViewRouteSyncStateRuntime';
-import {
-  createActionViewGroupRuntimeCapsule,
+  createActionViewGroupRuntimeState,
 } from '../app/runtime/actionViewGroupRuntimeState';
 import { useActionViewGroupRuntime } from '../app/runtime/useActionViewGroupRuntime';
 import { useActionViewFavoriteRuntime } from '../app/runtime/useActionViewFavoriteRuntime';
@@ -1157,7 +917,8 @@ import {
   resolveActionViewType,
 } from '../app/runtime/actionViewMetaRuntime';
 import { usePageContract } from '../app/pageContract';
-import { usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
+import { readActivityListOffset } from '../app/activityRuntimeQuery';
+import { normalizeScenePageViewType, resolveScenePageKey, useOwnedPageContractActivityKey, usePageContractBootstrap, useScenePageContractReader } from '../app/contracts/v2/pageEntry';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { executePageContractAction } from '../app/pageContractActionRuntime';
 import { resolvePageMode } from '../app/pageMode';
@@ -1166,6 +927,7 @@ import {
   resolveActionCollectionPresentation,
   resolveGroupedCollectionPresentation,
   resolveActionViewAvailableModes,
+  resolveNativeCollectionViewOptions,
   resolveActionViewDefaultMode,
   resolveRenderableActionViewMode,
   resolveActionViewModeLabel,
@@ -1201,8 +963,9 @@ import {
 const route = useRoute();
 const router = useRouter();
 const pageContractBootstrap = usePageContractBootstrap();
-let consumedPageContractBootstrapKey = '';
+const readScenePageContract = useScenePageContractReader();
 const session = useSessionStore();
+const ownedActivityKey = useOwnedPageContractActivityKey(pageContractBootstrap, () => session.recordContext?.selected?.id);
 const RECORD_CONTEXT_CHANGED_EVENT = 'sc:record-context-changed';
 const {
   resolveSceneCode,
@@ -1213,18 +976,34 @@ const pageSectionEnabled = pageContract.sectionEnabled;
 const pageSectionStyle = pageContract.sectionStyle;
 const pageSectionTagIs = pageContract.sectionTagIs;
 let latestLoadGeneration = 0;
+let latestLoadContextEpoch = currentContextEpoch();
+let latestLoadRevalidatesContract = true;
 let loadPageInvoker: (loadGeneration: number) => Promise<void> = async () => {};
-function requestLoadPage(): Promise<void> { latestLoadGeneration += 1; return loadPageInvoker(latestLoadGeneration); }
+function requestLoadPage(revalidateContract = true): Promise<void> {
+  if (routeContextNavigationPending.value) return Promise.resolve();
+  latestLoadContextEpoch = currentContextEpoch();
+  latestLoadRevalidatesContract = revalidateContract;
+  latestLoadGeneration += 1;
+  return loadPageInvoker(latestLoadGeneration);
+}
+function isListLoadCurrent(loadGeneration: number): boolean {
+  if (pageContractBootstrap && (!ownedActivityKey.value
+    || normalizeScenePageViewType(route.query.view_mode) !== pageContractBootstrap.value?.requestedViewType)) return false;
+  return isActionViewLoadLeaseCurrent({
+    loadGeneration,
+    latestLoadGeneration,
+    loadContextEpoch: latestLoadContextEpoch,
+    currentContextEpoch: currentContextEpoch(),
+    isComponentActive: isComponentActive.value && !routeContextNavigationPending.value,
+    instanceActivityRouteKey: instanceActivityRouteKey.value,
+    currentActivityRouteKey: currentActionActivityRouteKey(),
+  });
+}
 function currentActionActivityRouteKey(): string {
   return buildActionActivityRouteKey({
     actionId: pageContractBootstrap?.value?.actionId,
     menuId: pageContractBootstrap?.value?.menuId,
   });
-}
-function settleCurrentActionActivityPage(requestedRouteFullPath: string): void {
-  if (!isComponentActive.value || route.name !== 'page' || route.fullPath !== requestedRouteFullPath
-    || status.value === 'idle' || status.value === 'loading') return;
-  session.settleActionActivityPage(resolveCurrentRouteActionId(), Number(pageContractBootstrap?.value?.menuId || 0));
 }
 function resolveCurrentRouteActionId(): number {
   return Number(pageContractBootstrap?.value?.actionId || 0);
@@ -1244,7 +1023,8 @@ const {
   pageSectionStyle,
 });
 const status = ref<'idle' | 'loading' | 'ok' | 'empty' | 'error'>('idle');
-const isComponentActive = ref(true);
+const isComponentActive = ref(false);
+const scrollRestorePending = ref(false);
 const instanceActivityRouteKey = ref(currentActionActivityRouteKey());
 const instanceRouteActionId = ref(resolveCurrentRouteActionId());
 const instanceRouteMenuId = ref(Number(pageContractBootstrap?.value?.menuId || 0));
@@ -1264,8 +1044,7 @@ const analysisSurfaceModel = computed(() => resolveAnalysisSurfaceModel(
   records.value,
 ));
 const listTotalCount = ref<number | null>(null);
-const listOffset = ref(Math.max(0, Math.trunc(Number(route.query.list_offset || 0))));
-const listLimitOverride = ref(0);
+const listOffset = ref(readActivityListOffset(route.query.list_offset));
 const listAggregates = ref<Record<string, Record<string, unknown>>>({});
 const searchTerm = ref('');
 const toolbarSearchDraft = ref('');
@@ -1275,7 +1054,6 @@ const activeCustomFilter = ref<ActionViewFieldFilter | null>(
 );
 const activeCustomFilterDomain = computed(() => activeCustomFilter.value?.domain || []);
 const activeCustomFilterLabel = computed(() => activeCustomFilter.value?.label || '');
-const activeGroupByDisplayLabel = ref('');
 const sortValue = ref('');
 const filterValue = ref<'all' | 'active' | 'archived'>('all');
 const columns = ref<string[]>([]);
@@ -1288,10 +1066,8 @@ const kanbanQuickActionCount = ref(0);
 const kanbanTitleFieldHint = ref('');
 const hasActiveField = ref(false);
 const hasAssigneeField = ref(false);
-const selectedAssigneeId = ref<number | null>(null);
 const selectedIds = ref<number[]>([]);
 const batchMessage = ref('');
-const groupRuntimeCapsule = createActionViewGroupRuntimeCapsule();
 
 function captureInstanceRouteSnapshot(): boolean {
   if (!shouldCaptureActionViewRouteLease(instanceActivityRouteKey.value, currentActionActivityRouteKey())) return false;
@@ -1300,7 +1076,7 @@ function captureInstanceRouteSnapshot(): boolean {
   instanceRouteQueryMap.value = normalizeActionViewRouteQuery(route.query);
   return true;
 }
-const { state: groupRuntimeState } = groupRuntimeCapsule;
+const groupRuntimeState = createActionViewGroupRuntimeState();
 const {
   groupSummaryItems,
   groupedRows,
@@ -1327,6 +1103,7 @@ const headerActions = computed(() => pageGlobalActions.value);
 const advancedFields = ref<string[]>([]);
 const batchBusy = ref(false);
 const batchConfirmationRef = ref<InstanceType<typeof IntentConfirmationDialog> | null>(null);
+const contractReasonDialogRef = ref<InstanceType<typeof ContractReasonDialog> | null>(null);
 const importWizardRef = ref<InstanceType<typeof NativeImportWizard> | null>(null);
 const {
   isUiBusy,
@@ -1367,30 +1144,6 @@ type ContractViewBlock = {
   order?: string;
 };
 type ActionViewRuntimeContract = ContractV2NormalizedStore;
-type ContractActionSelection = 'none' | 'single' | 'multi';
-type ContractActionButton = {
-  key: string;
-  label: string;
-  kind: string;
-  level: string;
-  actionId: number | null;
-  contractActionId?: string;
-  backendIdentity?: string;
-  sourceWidgetId?: string;
-  sourceChannel?: string;
-  methodName: string;
-  model: string;
-  target: string;
-  url: string;
-  selection: ContractActionSelection;
-  visibleProfiles: string[];
-  context: Record<string, unknown>;
-  domainRaw: string;
-  enabled: boolean;
-  hint: string;
-  mutation?: MutationContract;
-  refreshPolicy?: ProjectionRefreshPolicy;
-};
 type ContractActionGroupRaw = {
   key?: string;
   label?: string;
@@ -1411,6 +1164,7 @@ function resolveActionCollectionScopeContext(): Record<string, unknown> {
 const menuId = computed(() => instanceRouteMenuId.value || Number(pageContractBootstrap?.value?.menuId || 0));
 const keepSceneRoute = computed(() => ['page', 'scene'].includes(String(route.name || '').toLowerCase()));
 const sceneKey = computed(() => {
+  if (route.name === 'page') return resolveScenePageKey(route.params.sceneKey);
   const actionSceneKey =
     findActionMeta(session.menuTree, actionId.value)?.scene_key
     || findActionMeta(session.menuTree, actionId.value)?.sceneKey
@@ -1458,11 +1212,6 @@ const collectionCapabilities = computed<CollectionCapabilities>(() => resolveDec
   resolveContractV2SurfacePolicies(actionContract.value),
 ));
 const activeField = computed(() => String(batchPolicy.value.active_field || '').trim());
-const allowedBatchActions = computed(() =>
-  Array.isArray(batchPolicy.value.available_actions)
-    ? batchPolicy.value.available_actions.map((item) => String(item || '').trim()).filter(Boolean)
-    : [],
-);
 /**
  * This page's own responsibility, read from the effective contract that the
  * load preflight already resolved. It is the single classification the list
@@ -1546,15 +1295,28 @@ const canCreateRecord = computed(() => {
 const standardListOperationsInCard = computed(() => vm.value.content.kind === 'list' && surfaceRendererDescriptor.value.outlet === 'standard' && !renderErrorMessage.value);
 const isKanbanContent = computed(() => vm.value.content.kind === 'kanban');
 const canRenderActionSurfaceToolbar = computed(() => isKanbanContent.value || vm.value.content.kind === 'list');
+const nativeCollectionViewOptions = computed(() => resolveNativeCollectionViewOptions(actionContract.value));
+const toolbarViewModes = computed(() => nativeCollectionViewOptions.value?.map((option) => option.mode)
+  ?? vm.value.page.availableViewModes);
+const toolbarViewStatus = computed(() => Object.fromEntries(
+  (nativeCollectionViewOptions.value || []).map((option) => {
+    const renderer = ACTION_SURFACE_RENDERER_REGISTRY[option.mode];
+    return [option.mode, {
+      available: option.available,
+      fallback: option.available && (option.fallback || renderer?.status === 'fallback'),
+      reasonCode: option.reasonCode || renderer?.reasonCode || '',
+    }];
+  }),
+));
 const showViewSwitch = computed(() =>
   isSectionVisible('view_switch', {
     defaultEnabled: true,
     tag: 'section',
-    vmVisible: canRenderActionSurfaceToolbar.value && vm.value.page.availableViewModes.length > 0,
+    vmVisible: toolbarViewModes.value.length > 1,
   }),
 );
 const toolbarViewModeLabels = computed(() =>
-  vm.value.page.availableViewModes.reduce<Record<string, string>>((acc, mode) => {
+  toolbarViewModes.value.reduce<Record<string, string>>((acc, mode) => {
     acc[mode] = mode === 'kanban' ? resolveGroupedCollectionPresentation(resolveActionCollectionPresentation(actionContract.value, mode), route.query.group_by).label : viewModeLabel(mode);
     return acc;
   }, {}),
@@ -1584,7 +1346,10 @@ const groupViewVisible = computed(() =>
 const showToolbarFilter = computed(() => canRenderActionSurfaceToolbar.value && quickFiltersVisible.value);
 const showToolbarSavedFilter = computed(() => canRenderActionSurfaceToolbar.value && savedFiltersVisible.value);
 const showToolbarGroup = computed(() => canRenderActionSurfaceToolbar.value && groupViewVisible.value);
-const toolbarActiveConditionCount = computed(() => countBusinessListConditions([searchTerm.value, filterValue.value !== 'all' ? filterValue.value : '', activeContractFilterKey.value, activeSavedFilterKey.value, activeCustomFilter.value?.label, activeGroupByField.value]));
+const toolbarActiveConditionCount = computed(() => [
+  searchTerm.value, filterValue.value !== 'all', activeContractFilterKey.value,
+  activeSavedFilterKey.value, activeCustomFilter.value?.label, activeGroupByField.value,
+].filter(Boolean).length);
 const listGroupedRowsEnabled = computed(() =>
   Boolean(activeGroupByField.value && groupViewVisible.value),
 );
@@ -1666,9 +1431,6 @@ const currentPageGroupedRows = computed(() => {
 const showStandaloneQuickFilters = computed(() => quickFiltersVisible.value && !showToolbarFilter.value);
 const showStandaloneSavedFilters = computed(() => savedFiltersVisible.value && !showToolbarSavedFilter.value);
 const showStandaloneGroupView = computed(() => groupViewVisible.value && !showToolbarGroup.value);
-const toolbarActiveGroupKey = computed(() =>
-  activeGroupByField.value || (activeGroupByDisplayLabel.value ? '__active_custom_group__' : String(route.query.group_by || '').trim()),
-);
 const showTopActionToolbar = computed(() =>
   showViewSwitch.value
   || showToolbarSearch.value
@@ -1717,7 +1479,7 @@ async function openCreateRecord() {
   await openCreateRecordForTarget();
 }
 const availableViewModes = computed(() => resolveActionViewAvailableModes({ contractViewTypeRaw: contractViewType.value,
-  metaViewModesRaw: (actionMeta.value as { view_modes?: unknown } | null)?.view_modes,
+  metaViewModesRaw: route.name === 'page' ? undefined : (actionMeta.value as { view_modes?: unknown } | null)?.view_modes,
   contract: actionContract.value }));
 const viewMode = computed(() => {
   // A contract that is already loaded owns the currently renderable surface.
@@ -1726,6 +1488,7 @@ const viewMode = computed(() => {
   // contract and trigger a new surface request.
   const loadedContractMode = normalizeActionViewMode(actionContract.value?.snapshot.pageInfo.viewType)
     || resolveActionViewDefaultMode(actionContract.value);
+  if (route.name === 'page') return loadedContractMode || pageContractBootstrap?.value?.viewType || '';
   const fallbackMode = loadedContractMode
     || (resolvedModelRef.value || Number(route.query.action_id || 0) > 0 ? 'tree' : '');
   return resolveRenderableActionViewMode(
@@ -1742,14 +1505,12 @@ const {
   switchViewMode,
 } = useActionViewModeRuntime({
   pageText,
-  preferredViewMode,
   viewMode,
   availableViewModes,
   normalizeActionViewMode,
   resolveActionViewModeLabel,
   contract: actionContract,
-  persistMode: (mode) => persistCollectionMode(mode),
-  load: requestLoadPage,
+  navigateToView: (mode) => { void replaceQuery({ ...route.query, view_mode: mode }); },
 });
 const {
   contractColumnLabels,
@@ -1872,9 +1633,9 @@ const actionIdentityInput = computed(() => buildActionPageIdentity({
     modelName: resolvedModelRef.value || model.value, status: status.value, subtitle: subtitle.value,
 }));
 const pageIdentity = usePublishedPageIdentity(actionIdentityInput, { routeKey: () => route.fullPath,
-  active: () => isActionPageIdentityOwner({ routeName: route.name, active: isComponentActive.value,
+  active: () => Boolean(ownedActivityKey.value) && isActionPageIdentityOwner({ routeName: route.name, active: isComponentActive.value,
     instanceRouteKey: instanceActivityRouteKey.value, currentRouteKey: currentActionActivityRouteKey() }),
-  onTitle: (title) => session.updateActiveActivityTitle(title, route.fullPath), immediate: true });
+  onTitle: (title) => session.updateActivityPageTitle(ownedActivityKey.value, title), immediate: true });
 const pageTitle = computed(() => pageIdentity.value.title);
 function resolveContractActionCountForHud() {
   const contract = actionContract.value;
@@ -1988,6 +1749,7 @@ const {
 const {
   resolveContractActionPresentation,
 } = useActionViewActionGroupingRuntime();
+const contractButtonStatusById = computed(() => collectContractV2ButtonStatusById(actionContract.value));
 const {
   contractActionButtons,
   collectionToolbarActions,
@@ -1996,8 +1758,8 @@ const {
 } = useActionViewActionPresentationRuntime({
   actionContract,
   toContractActionButton: (row, dedup) => applyActionViewV2ButtonStatus(
-    toContractActionButton(row, dedup) as ContractActionButton | null,
-    collectContractV2ButtonStatusById(actionContract.value),
+    toContractActionButton(row, dedup),
+    contractButtonStatusById.value,
   ),
   resolveContractActionPresentation,
   pageText,
@@ -2089,11 +1851,8 @@ const {
   modelRef: model,
   routerPush: (target) => router.push(target as never),
 });
-const { handleRowClick: handleCollectionRowClick, persistMode: persistCollectionMode,
-  persistOffset: persistCollectionOffset, restoreScroll: restoreCollectionScroll } = useCollectionViewContextRuntime({
-  actionId, menuId, listOffset, currentPath: () => route.path,
-  currentQuery: () => route.query as Record<string, unknown>,
-  replaceRoute: (target) => { void router.replace(target as never); }, openRow: handleRowClick,
+const { handleRowClick: handleCollectionRowClick, restoreScroll: restoreCollectionScroll } = useCollectionViewContextRuntime({
+  actionId, menuId, openRow: handleRowClick,
 });
 
 function resolveMenuCarryQuery(meta?: Record<string, unknown> | null, extra?: Record<string, unknown>) {
@@ -2103,8 +1862,15 @@ function resolveMenuCarryQuery(meta?: Record<string, unknown> | null, extra?: Re
   });
 }
 
-const suppressNextRouteReload = ref(false);
-const routePresetRuntime = useActionViewRoutePresetRuntime({
+const { replaceQuery, consumeCallerOwnedReload } = createActionViewQueryNavigation(router);
+const {
+  applyRoutePreset,
+  clearRoutePreset,
+  applyRoutePatchAndReload,
+  syncRoutePatch,
+  syncRouteListState,
+  syncRouteStateAndReload,
+} = useActionViewRoutePresetRuntime({
   routeQueryMap,
   pageText,
   showHud,
@@ -2113,6 +1879,7 @@ const routePresetRuntime = useActionViewRoutePresetRuntime({
   searchTerm,
   sortValue,
   filterValue,
+  activeContractFilterKey,
   activeSavedFilterKey,
   activeGroupByField,
   groupWindowOffset,
@@ -2132,12 +1899,9 @@ const routePresetRuntime = useActionViewRoutePresetRuntime({
   routeContextSource,
   lastTrackedPreset,
   resolveWorkspaceContextQuery,
-  replaceCurrentRouteQuery: (query) => {
-    const routeState = resolveReplaceCurrentRouteState({ routePath: route.path, query });
-    return router.replace(routeState.target as never).catch(() => {});
-  },
+  replaceCurrentRouteQuery: replaceQuery,
   trackUsageEvent,
-  load: requestLoadPage,
+  load: () => requestLoadPage(false),
   resolveActionViewRouteSnapshot,
   resolveRoutePresetSearchTerm,
   resolveRoutePresetAppliedLabel: (input) => {
@@ -2170,59 +1934,21 @@ const routePresetRuntime = useActionViewRoutePresetRuntime({
   buildActionViewPatchedRouteQuery,
   buildActionViewRouteSyncStatePayload,
   buildActionViewSyncedRouteQuery,
-  resolveRouteSyncExtra: (extra) => resolveRouteSyncExtra({
+  resolveRouteSyncExtra: (extra) => ({
     field_filter: serializeActionViewFieldFilter(activeCustomFilter.value),
     ...(extra || {}),
   }),
-  resolveRouteSyncShouldAwaitLoad,
 });
 
-const {
-  applyRoutePreset,
-  clearRoutePreset,
-} = routePresetRuntime;
-
-function applyRoutePatchAndReload(patch: Record<string, unknown>): void {
-  suppressNextRouteReload.value = true;
-  routePresetRuntime.applyRoutePatchAndReload(patch);
-}
-
 function updateActivityRuntimeQueryFromRoute(): void {
-  if (route.name !== 'page') return;
+  const activityKey = ownedActivityKey.value;
+  if (!activityKey) return;
+  listOffset.value = readActivityListOffset(route.query.list_offset);
   const nextFieldFilter = parseActionViewFieldFilter(route.query.field_filter);
   if (!sameActionViewFieldFilter(activeCustomFilter.value, nextFieldFilter)) {
     activeCustomFilter.value = nextFieldFilter;
   }
-  session.updateActiveActivityRuntimeQuery(normalizeActivityRuntimeRouteQuery(route.query));
-}
-
-function syncRouteListState(extra?: Record<string, unknown>): void {
-  suppressNextRouteReload.value = true;
-  const routeExtra = {
-    ...(extra || {}),
-    field_filter: serializeActionViewFieldFilter(activeCustomFilter.value),
-  };
-  routePresetRuntime.syncRouteListState(routeExtra);
-  session.updateActiveActivityRuntimeQuery(buildActivityRuntimeRouteState({
-    currentQuery: route.query,
-    searchTerm: searchTerm.value,
-    filterValue: filterValue.value,
-    savedFilter: activeSavedFilterKey.value,
-    groupBy: activeGroupByField.value,
-    groupSampleLimit: groupSampleLimit.value,
-    groupSort: groupSort.value,
-    extra: routeExtra,
-  }));
-}
-
-function syncRouteStateAndReload(extra?: Record<string, unknown>): void {
-  suppressNextRouteReload.value = true;
-  routePresetRuntime.syncRouteStateAndReload(extra);
-}
-
-function restartLoadWithRouteSync(extra?: Record<string, unknown>): Promise<void> | void {
-  suppressNextRouteReload.value = true;
-  return routePresetRuntime.restartLoadWithRouteSync(extra) as Promise<void> | void;
+  session.updateActivityPageRuntimeQuery(activityKey, route.query);
 }
 
 const {
@@ -2237,83 +1963,64 @@ const {
 } = useActionViewGroupRuntime({
   activeGroupSummaryKey,
   activeGroupSummaryDomain,
-  activeGroupByField,
-  searchTerm,
-  listOffset,
-  listLimitOverride,
-  contractLimit,
-  groupWindowOffset,
   groupWindowPrevOffset,
   groupWindowNextOffset,
-  groupSampleLimit,
-  groupSort,
   listProfile,
-  collapsedGroupKeys,
-  groupPageOffsets,
-  syncRouteStateAndReload,
-  syncRouteListState,
+  syncRoutePatch,
   applyRoutePatchAndReload,
-  applyGroupSharedState: (state) => {
-    groupRuntimeCapsule.applySharedState(state);
-  },
 });
 
-const {
-  applyContractFilter,
-  applySavedFilter,
-  clearContractFilter,
-  clearSavedFilter,
-  applyGroupBy: applyGroupByRuntime,
-  clearGroupBy: clearGroupByRuntime,
-} = useActionViewFilterGroupRuntime({
-  activeContractFilterKey,
-  showMoreContractFilters,
-  activeSavedFilterKey,
-  showMoreSavedFilters,
-  activeGroupByField,
-  clearSelection,
-  applyRoutePatchAndReload,
-  applyGroupSharedState: (state) => {
-    groupRuntimeCapsule.applySharedState(state);
-  },
-});
-
-function applyGroupBy(field: string) {
-  const normalized = String(field || '').trim();
-  const found = routeGroupByChips.value.find((chip) => String((chip as Record<string, unknown>).field || '') === normalized) as Record<string, unknown> | undefined;
-  const label = String(found?.label || '').trim();
-  if (!label) return;
-  activeGroupByDisplayLabel.value = label;
-  applyGroupByRuntime(field);
+function applyContractFilter(key: string) {
+  if (!key.trim()) return;
+  showMoreContractFilters.value = false;
+  applyListControl(buildPresetFilterPatch(key.trim()));
 }
 
-function applyCustomGroupBy(payload: { key: string; label: string }) {
-  applyBusinessListGroup(payload, activeGroupByDisplayLabel, applyGroupByRuntime);
+function clearContractFilter() {
+  showMoreContractFilters.value = false;
+  applyListControl(buildPresetFilterPatch());
+}
+
+function applySavedFilter(key: string) {
+  if (!key.trim()) return;
+  showMoreSavedFilters.value = false;
+  applyListControl(buildSavedFilterPatch(key.trim()));
+}
+
+function clearSavedFilter() {
+  showMoreSavedFilters.value = false;
+  applyListControl(buildSavedFilterPatch());
+}
+
+function applyGroupBy(field: string) {
+  const key = field.trim();
+  if (routeGroupByChips.value.some((chip) => chip?.field === key)) applyListControl(buildGroupByPatch(key));
+}
+
+function applyCustomGroupBy(payload: { key: string }) {
+  applyGroupBy(payload.key);
 }
 
 function clearGroupBy() {
-  clearBusinessListGroup(activeGroupByDisplayLabel, clearGroupByRuntime);
+  applyListControl(buildGroupByPatch());
 }
 
 function applyCustomFilter(payload: ActionViewFieldFilterPayload) {
-  activeCustomFilter.value = buildActionViewFieldFilter(payload);
-  listOffset.value = 0;
-  groupWindowOffset.value = 0;
-  clearSelection();
-  syncRouteStateAndReload();
+  applyListControl({ field_filter: serializeActionViewFieldFilter(buildActionViewFieldFilter(payload)) });
 }
 
 function clearCustomFilter() {
   if (!activeCustomFilter.value) return;
-  activeCustomFilter.value = null;
-  listOffset.value = 0;
-  groupWindowOffset.value = 0;
-  clearSelection();
-  syncRouteStateAndReload();
+  applyListControl({ field_filter: undefined });
 }
 
 function clearAllListConditions() {
-  clearBusinessListQueryState({ composing: toolbarSearchComposing, searchDraft: toolbarSearchDraft, searchTerm, filterValue, contractFilterKey: activeContractFilterKey, showMoreContractFilters, savedFilterKey: activeSavedFilterKey, showMoreSavedFilters, customFilter: activeCustomFilter, groupByField: activeGroupByField, groupByLabel: activeGroupByDisplayLabel, listOffset, groupWindowOffset, clearSelection, syncRoute: () => syncRouteListState({ preset_filter: undefined }), reload: () => void requestLoadPage() });
+  void applyRoutePatchAndReload(buildActionViewClearListConditionsPatch(), () => {
+    toolbarSearchComposing.value = false;
+    toolbarSearchDraft.value = searchTerm.value;
+    showMoreContractFilters.value = false;
+    clearSelection();
+  });
 }
 
 const {
@@ -2342,19 +2049,156 @@ const {
   contractGroupByChips: routeGroupByChips,
   activeGroupByField,
 });
+const collectionOperationOwner = computed(() => {
+  if (!isComponentActive.value || routeContextNavigationPending.value || !ownedActivityKey.value) return '';
+  return JSON.stringify([
+    ownedActivityKey.value,
+    route.path,
+    route.query.view_mode,
+    route.query.render_profile,
+    route.query.context_raw,
+    route.query.preview_token,
+    route.query.preview_role_key,
+  ]);
+});
+const favoriteContextKey = ref(0);
+watch(collectionOperationOwner, () => { favoriteContextKey.value += 1; }, { flush: 'sync' });
+
+function captureCollectionOperation() {
+  const owner = favoriteContextKey.value;
+  const epoch = currentContextEpoch();
+  return () => Boolean(collectionOperationOwner.value)
+    && owner === favoriteContextKey.value && isCurrentContextEpoch(epoch);
+}
+
+let collectionQueryGeneration = 0;
+watch([() => route.fullPath, collectionOperationOwner], () => {
+  collectionQueryGeneration += 1;
+  batchMessage.value = '';
+  batchConfirmationRef.value?.cancel();
+  contractReasonDialogRef.value?.dismiss();
+  importWizardRef.value?.dismiss();
+}, { flush: 'sync' });
+
+function captureCollectionQueryOperation() {
+  const ownsCollection = captureCollectionOperation();
+  const routeGeneration = collectionQueryGeneration;
+  const contextKey = JSON.stringify(canonicalIntentRequestValue(resolveEffectiveRequestContext()));
+  return () => ownsCollection() && routeGeneration === collectionQueryGeneration
+    && contextKey === JSON.stringify(canonicalIntentRequestValue(resolveEffectiveRequestContext()));
+}
+
+const batchResultPolicy = computed(() => resolveBatchResultPolicy(resolveContractV2SurfacePolicies(actionContract.value)));
+const batchResultRuntime = useActionViewBatchResultRuntime();
+watch([() => route.fullPath, collectionOperationOwner], batchResultRuntime.reset, { flush: 'sync' });
+const unregisterBatchResultEpoch = onContextEpochChange(batchResultRuntime.reset);
+onBeforeUnmount(unregisterBatchResultEpoch);
+
+const listReadScope = shallowRef<{
+  generation: number;
+  actor: number | null;
+  scopeKey: string;
+  scope: NonNullable<ReturnType<typeof collectionFieldReadScope>>;
+} | null>(null);
+
+function collectionSessionScopeKey() {
+  return JSON.stringify(canonicalIntentRequestValue(session.recordContext?.request_context ?? {}));
+}
+
+function captureListReadScope(payload: Record<string, unknown>, generation: number) {
+  const scope = collectionFieldReadScope(payload);
+  listReadScope.value = scope ? {
+    generation, actor: session.user?.id ?? null, scopeKey: collectionSessionScopeKey(), scope,
+  } : null;
+}
+
+function currentListRead(modelName: string) {
+  const read = listReadScope.value;
+  return read && isListLoadCurrent(read.generation) && read.scope.model === modelName
+    && read.actor === (session.user?.id ?? null) && read.scopeKey === collectionSessionScopeKey() ? read : null;
+}
+
+function collectionFavoriteRowIsVisible(row: Record<string, unknown>) {
+  return currentPageGroupedRows.value.length
+    ? currentPageGroupedRows.value.some(group => !group.loading && group.sampleRows.includes(row))
+    : records.value.includes(row);
+}
+
+const collectionFavoriteActions = computed(() => {
+  const policies = resolveContractV2SurfacePolicies(actionContract.value);
+  return new Map(listColumnOptions.value.flatMap(column => {
+    if (column.widget !== 'boolean_favorite') return [];
+    const action = resolveCollectionFieldAction(policies, column.name);
+    return action ? [[column.name, action] as const] : [];
+  }));
+});
+
+function collectionFavoriteDisabledReason(row: Record<string, unknown>, field: string) {
+  if (!collectionFavoriteActions.value.has(field)) {
+    return '当前列表未发布收藏写入所需的协议';
+  }
+  if (routeQueryMap.value.preview_token || routeQueryMap.value.preview_role_key) return '预览模式下不可修改收藏';
+  if (typeof row[field] !== 'boolean') return '当前记录缺少收藏状态';
+  if (collectionFieldRuntime.busy.value) return '正在更新收藏';
+  if (isUiBusy.value || status.value !== 'ok' || !collectionOperationOwner.value || !collectionFavoriteRowIsVisible(row)) {
+    return '等待列表读取完成';
+  }
+  return currentListRead(resolvedModelRef.value || model.value) ? '' : '当前列表缺少可用于收藏的读取范围';
+}
+
+const collectionFieldRuntime = useActionViewCollectionFieldRuntime({
+  bind: (row, field) => {
+    if (collectionFavoriteDisabledReason(row, field)) return null;
+    const id = row.id;
+    const value = row[field];
+    const read = currentListRead(resolvedModelRef.value || model.value);
+    const action = collectionFavoriteActions.value.get(field);
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0 || typeof value !== 'boolean' || !read || !action) return null;
+    const queryOwner = captureCollectionQueryOperation();
+    const actor = session.user?.id;
+    const ownsSurface = () => queryOwner() && session.user?.id === actor && read.scopeKey === collectionSessionScopeKey();
+    const ownsDispatch = () => ownsSurface() && !isUiBusy.value && status.value === 'ok'
+      && currentListRead(resolvedModelRef.value || model.value) === read
+      && row[field] === value && collectionFavoriteRowIsVisible(row)
+      && collectionFavoriteActions.value.get(field) === action;
+    return { scope: read.scope, action, id, value, ownsSurface, ownsDispatch };
+  },
+  refresh: async () => {
+    const pending = requestLoadPage(false);
+    const generation = latestLoadGeneration;
+    await pending;
+    return isListLoadCurrent(generation) && (status.value === 'ok' || status.value === 'empty');
+  },
+});
+watch([() => route.fullPath, collectionOperationOwner], collectionFieldRuntime.clearMessage, { flush: 'sync' });
+
+function captureFavoriteRefresh() {
+  const ownsRefresh = captureCollectionOperation();
+
+  return async (deletedKey?: string) => {
+    if (!ownsRefresh()) return;
+    if (deletedKey && activeSavedFilterKey.value === deletedKey) {
+      const result = await syncRoutePatch(buildActionViewListControlPatch(buildSavedFilterPatch()));
+      if (!ownsRefresh()) return;
+      if (result === 'failed') throw new Error('Failed to clear the deleted saved filter');
+      showMoreSavedFilters.value = false;
+    }
+    const load = requestLoadPage();
+    const generation = latestLoadGeneration;
+    await load;
+    if (ownsRefresh() && isListLoadCurrent(generation) && status.value === 'error') {
+      throw new Error('Failed to refresh the collection after updating a saved filter');
+    }
+  };
+}
 const { handleDeleteFavorite, handleSaveFavorite } = useActionViewFavoriteRuntime({
   actionId,
-  actionContract,
-  sceneKey,
-  menuId,
-  activeSavedFilterKey,
   resolvedModelRef,
   model,
   sortValue,
   customSearchCapabilities,
   contractSavedFilterChips,
-  clearSavedFilter,
-  requestLoadPage,
+  captureRefresh: captureFavoriteRefresh,
   resolveEffectiveFilterDomain,
   resolveEffectiveRequestContext,
 });
@@ -2375,7 +2219,6 @@ const {
   groupSampleLimit,
   columns,
   listProfile,
-  sortLabel,
   sortValue,
   routeQueryMap,
   resolvedModelRef,
@@ -2388,6 +2231,11 @@ const {
   resolveEffectiveRequestContextRaw,
   mergeContext,
   syncRouteListState,
+  syncRoutePatch,
+  isPageActive: () => isComponentActive.value && !routeContextNavigationPending.value && isCurrentContextEpoch(latestLoadContextEpoch),
+  loadGeneration: () => latestLoadGeneration,
+  collectionReadScope: (modelName) => collectionFavoriteActions.value.size
+    ? currentListRead(modelName)?.scope ?? null : null,
   listRecordsRaw: listActionViewRecordsRaw,
 });
 
@@ -2398,9 +2246,7 @@ const {
 } = useActionViewHeaderRuntime({
   batchMessage,
   pageText,
-  syncRouteListState,
   load: requestLoadPage,
-  resolveReloadTriggerPlan,
   resolveFocusActionPushState,
   resolveWorkspaceContextQuery,
   routerPush: (target) => router.push(target as never),
@@ -2462,11 +2308,20 @@ const {
   },
 });
 
+function runPresentedContractAction(key: string) {
+  const currentAction = contractActionButtons.value.find(action => action.key === key);
+  if (currentAction) void runContractAction(currentAction);
+}
+
 const { runContractAction } = useActionViewActionRuntime({
+  isActionCurrent: (action) => contractActionButtons.value.some(current => current === action),
+  requestConfirmation: (prompt) => batchConfirmationRef.value?.confirm(prompt) ?? Promise.resolve(false),
+  requestReason: (prompt) => contractReasonDialogRef.value?.request(prompt) ?? Promise.resolve(null),
   selectedIds,
   batchBusy,
   batchMessage,
   pageText,
+  captureOperation: captureCollectionQueryOperation,
   load: requestLoadPage,
   sessionLoadAppInit: () => session.loadAppInit(),
   recordIntentTrace: (payload) => session.recordIntentTrace(payload),
@@ -2512,20 +2367,26 @@ const { runContractAction } = useActionViewActionRuntime({
   resolveRequiresRecordContextMessage: resolveContractActionRequiresRecordContextMessage,
   resolveSelectionBlockMessage: resolveContractActionSelectionBlockMessage,
   resolveMissingModelMessage: resolveContractActionMissingModelMessage,
-  executeProjectionRefresh: async (payload) => {
-    await executeProjectionRefresh(payload as unknown as {
-      policy: ProjectionRefreshPolicy;
-      refreshScene: () => Promise<void>;
-      refreshWorkbench: () => Promise<void>;
-      refreshRoleSurface: () => Promise<void>;
-      recordTrace: (input: { intent: string; writeMode: string; latencyMs?: number }) => void;
-    });
-  },
+  executeProjectionRefresh,
   executeSceneMutation,
-  executeButton,
+  executeButton: (payload) => executeButton({
+    ...payload,
+    meta: {
+      action_id: actionId.value || undefined,
+      menu_id: menuId.value || undefined,
+      scene_key: sceneKey.value || undefined,
+    },
+  }),
   buildButtonRequest: buildContractActionButtonRequest,
   resolveResponseNavigation: resolveContractActionResponseNavigation,
   shouldNavigate: shouldNavigateContractAction,
+});
+
+provide(hierarchyCommandSurface, {
+  actions: computed(() => actionId.value && menuId.value ? contractActionButtons.value : []),
+  busy: batchBusy,
+  feedback: batchMessage,
+  run: runContractAction,
 });
 
 const loadAssigneeOptions = async () => {};
@@ -2607,7 +2468,7 @@ const {
   staticInput: {
     resolveEffectiveFilterDomainRaw,
     pageText,
-    restartLoadWithRouteSync,
+    restartLoadWithRouteSync: syncRouteStateAndReload,
     syncRouteListState,
     normalizeGroupedRouteState,
     hydrateGroupedRowsByOffset,
@@ -2704,6 +2565,7 @@ const {
     routeViewModeRaw: routeQueryMap.value.view_mode,
     routeFilterRaw: routeQueryMap.value.preset_filter,
     routeSavedFilterRaw: routeQueryMap.value.saved_filter,
+    routeSavedFilterClearedRaw: routeQueryMap.value.saved_filter_cleared,
     routeGroupByRaw: routeQueryMap.value.group_by,
     routeGroupClearedRaw: routeQueryMap.value.group_by_cleared,
     routeGroupValueRaw: routeQueryMap.value.group_value,
@@ -2720,23 +2582,17 @@ const {
   buildScenePageRouteTarget,
     resolveCarryQuery,
     extractActionResId,
-    resolveAction: (menuTree, nextActionId, currentAction) => {
-      const bootstrap = pageContractBootstrap?.value;
-      const bootstrapKey = bootstrap
-        ? `${bootstrap.sceneKey}|${bootstrap.traceId}|${bootstrap.actionId}`
-        : '';
-      if (
-        bootstrap?.store
-        && bootstrapKey !== consumedPageContractBootstrapKey
-      ) {
-        consumedPageContractBootstrapKey = bootstrapKey;
-        return Promise.resolve(resolveActionFromContract(
+    resolveAction: async (menuTree, nextActionId, currentAction) => {
+      if (route.name === 'page') {
+        const bootstrap = await readScenePageContract(latestLoadRevalidatesContract);
+        if (!bootstrap) return null;
+        return resolveActionFromContract(
           menuTree,
-          bootstrap.actionId || Number(nextActionId || 0),
-          { ...(currentAction || {}), menu_id: menuId.value || currentAction?.menu_id },
+          bootstrap.actionId,
+          { ...(currentAction || {}), menu_id: bootstrap.menuId },
           bootstrap.store,
-          menuId.value || currentAction?.menu_id,
-        ));
+          bootstrap.menuId,
+        );
       }
       return resolveAction(
         menuTree,
@@ -2852,13 +2708,7 @@ const {
   buildLoadMainPhaseInput,
 } = useActionViewLoadMainPhaseInputRuntime({
   staticInput: () => ({
-    isLoadCurrent: (loadGeneration: number) => isActionViewLoadLeaseCurrent({
-      loadGeneration,
-      latestLoadGeneration,
-      isComponentActive: isComponentActive.value,
-      instanceActivityRouteKey: instanceActivityRouteKey.value,
-      currentActivityRouteKey: currentActionActivityRouteKey(),
-    }),
+    isLoadCurrent: isListLoadCurrent,
     actionId: actionId.value,
     actionMeta: actionMeta.value as Record<string, unknown> | null,
     routeQueryMap: routeQueryMap.value,
@@ -2885,7 +2735,7 @@ const {
       listOffset: listOffset.value,
       groupWindowOffset: groupWindowOffset.value,
       groupSampleLimit: groupSampleLimit.value,
-      contractLimit: listLimitOverride.value > 0 ? listLimitOverride.value : contractLimit.value,
+      contractLimit: effectiveListLimit.value,
       groupPageOffsets: groupPageOffsets.value,
     }),
     applyLoadRequestBlocked,
@@ -2893,6 +2743,7 @@ const {
     executeLoadCatchPhase,
     buildLoadSuccessDynamicInput,
     buildLoadSuccessPhaseInput,
+    captureListReadScope,
   }),
 });
 
@@ -2947,17 +2798,10 @@ const {
   buildLoadSuccessDynamicInput,
 } = useActionViewLoadSuccessDynamicInputRuntime({
   staticInput: () => ({
-    isLoadCurrent: (loadGeneration: number) => isActionViewLoadLeaseCurrent({
-      loadGeneration,
-      latestLoadGeneration,
-      isComponentActive: isComponentActive.value,
-      instanceActivityRouteKey: instanceActivityRouteKey.value,
-      currentActivityRouteKey: currentActionActivityRouteKey(),
-    }),
+    isLoadCurrent: isListLoadCurrent,
     routeQueryMap: routeQueryMap.value,
     routeGroupValueRaw: routeQueryMap.value.group_value,
     activeGroupByField: activeGroupByField.value,
-    groupSampleLimit: groupSampleLimit.value,
   }),
 });
 const {
@@ -2983,20 +2827,21 @@ const {
 });
 loadPageInvoker = loadPage;
 
-const {
-  handleSearch,
-  handleSort,
-  handleFilter,
-} = useActionViewTriggerRuntime({
-  searchTerm,
-  sortValue,
-  filterValue,
-  listOffset,
-  groupWindowOffset,
-  syncRouteListState,
-  load: requestLoadPage,
-  clearSelection,
-});
+function applyListControl(patch: Record<string, unknown>): void {
+  void applyRoutePatchAndReload(buildActionViewListControlPatch(patch));
+}
+
+function handleSearch(value: string): void {
+  applyListControl({ search: value.trim() || undefined });
+}
+
+function handleSort(value: string): void {
+  applyListControl({ order: value.trim() || undefined });
+}
+
+function handleFilter(value: 'all' | 'active' | 'archived'): void {
+  applyListControl({ active_filter: value === 'all' ? undefined : value });
+}
 
 function onToolbarSearchInput(value: string): void {
   toolbarSearchDraft.value = String(value || '');
@@ -3039,6 +2884,77 @@ function clearToolbarSearch(): void {
   handleSearch('');
 }
 
+const collectionToolbarProps = computed(() => ({
+  loading: isUiBusy.value,
+  totalCount: listTotalCount.value,
+  showViewSwitch: showViewSwitch.value,
+  viewLabel: toolbarUiLabel('view_switch', '视图'),
+  viewModes: toolbarViewModes.value,
+  viewModeStatus: toolbarViewStatus.value,
+  currentViewMode: vm.value.page.viewMode,
+  viewModeLabels: toolbarViewModeLabels.value,
+  searchValue: toolbarSearchDraft.value,
+  searchPlaceholder: toolbarUiLabel('search_placeholder', '搜索关键字'),
+  clearLabel: t('chip_action_clear', '清除'),
+  filterLabel: toolbarUiLabel('filters', '筛选'),
+  savedFilterLabel: toolbarUiLabel('saved_filters', '收藏夹'),
+  sortLabel: toolbarUiLabel('sort', '排序'),
+  groupLabel: toolbarUiLabel('group_by', '分组方式'),
+  canCreateRecord: false,
+  createLabel: toolbarUiLabel('create', '新建'),
+  uiLabels: toolbarUiLabels.value,
+  submitFavorite: handleSaveFavorite,
+  deleteFavorite: handleDeleteFavorite,
+  favoriteContextKey: String(favoriteContextKey.value),
+}));
+const collectionToolbarEvents = {
+  switchView: switchViewMode,
+  searchCompositionStart: onToolbarSearchCompositionStart,
+  searchCompositionEnd: onToolbarSearchCompositionEnd,
+  searchInput: onToolbarSearchInput,
+  searchSubmit: submitToolbarSearch,
+  clearSearch: clearToolbarSearch,
+};
+const collectionQueryToolbarProps = computed(() => ({
+  ...collectionToolbarProps.value,
+  showFilter: showToolbarFilter.value,
+  filterPrimary: vm.value.filters.quickFilters.primary,
+  filterOverflow: vm.value.filters.quickFilters.overflow,
+  activeFilterKey: activeContractFilterKey.value,
+  showSavedFilter: showToolbarSavedFilter.value,
+  savedFilterPrimary: vm.value.filters.savedFilters.primary,
+  savedFilterOverflow: vm.value.filters.savedFilters.overflow,
+  activeSavedFilterKey: activeSavedFilterKey.value,
+  sortOptions: displaySortOptions.value,
+  sortValue: sortValue.value,
+  showGroup: showToolbarGroup.value,
+  groupPrimary: vm.value.filters.groupBy.primary,
+  groupOverflow: vm.value.filters.groupBy.overflow,
+  customFilterEnabled: customSearchCapabilities.value.filterEnabled,
+  customFilterLabel: customSearchCapabilities.value.filterLabel,
+  customFilterFields: customFilterFields.value,
+  customGroupEnabled: customSearchCapabilities.value.groupEnabled,
+  customGroupLabel: customSearchCapabilities.value.groupLabel,
+  customGroupFields: customGroupByChips.value,
+  favoriteSaveLabel: customSearchCapabilities.value.favoriteLabel,
+  activeCustomFilterLabel: activeCustomFilterLabel.value,
+  activeGroupLabel: activeGroupByLabel.value,
+  activeGroupKey: activeGroupByField.value,
+}));
+const collectionQueryToolbarEvents = {
+  ...collectionToolbarEvents,
+  filter: applyContractFilter,
+  clearFilter: clearContractFilter,
+  savedFilter: applySavedFilter,
+  clearSavedFilter: clearSavedFilter,
+  sort: handleSort,
+  group: applyGroupBy,
+  customGroup: applyCustomGroupBy,
+  clearGroup: clearGroupBy,
+  customFilter: applyCustomFilter,
+  clearCustomFilter: clearCustomFilter,
+};
+
 watch(
   searchTerm,
   (value) => {
@@ -3049,22 +2965,20 @@ watch(
 );
 
 function handleListPageChange(offset: number): void {
-  persistCollectionOffset(offset);
-  clearSelection();
+  const nextOffset = readActivityListOffset(offset);
+  if (nextOffset === listOffset.value) return;
+  void applyRoutePatchAndReload({ list_offset: nextOffset || undefined });
 }
 
 const listPageSizeOptions = computed(() => resolveActionViewPageSizeOptions(actionContract.value));
-const listPageSizeRange = computed(() => resolveActionViewPageSizeRange(actionContract.value));
+const effectiveListLimit = computed(() =>
+  resolveActionViewSelectedPageSize(actionContract.value, routeQueryMap.value.list_limit) ?? contractLimit.value,
+);
 
 function handleListPageLimitChange(limit: number): void {
-  const normalized = Math.trunc(Number(limit));
-  // 可选集合由契约声明；前端只接受声明内的值，不自造范围或夹取。
-  if (!Number.isFinite(normalized) || !listPageSizeOptions.value.includes(normalized)) return;
-  listLimitOverride.value = normalized;
-  contractLimit.value = normalized;
-  listOffset.value = 0;
-  clearSelection();
-  void requestLoadPage();
+  const size = resolveActionViewSelectedPageSize(actionContract.value, limit);
+  if (size === undefined || size === effectiveListLimit.value) return;
+  applyListControl({ list_limit: size });
 }
 
 let listColumnSaveSeq = 0;
@@ -3088,7 +3002,16 @@ function setListColumnSaveStatus(status: 'idle' | 'saving' | 'saved' | 'error') 
 }
 
 function listColumnPreferenceAuthorityIdentity() {
-  return JSON.stringify([currentContextEpoch(), session.user?.id, session.recordContext, session.roleSurface]);
+  const context = session.recordContext;
+  return JSON.stringify([
+    currentContextEpoch(),
+    session.user?.id,
+    session.roleSurface?.role_code,
+    context?.company_id,
+    context?.operation_strategy,
+    context?.selected?.id,
+    context?.request_context,
+  ]);
 }
 
 function clearListColumnPreference() {
@@ -3100,37 +3023,17 @@ function clearListColumnPreference() {
 
 function applyListColumnPreference(stored: ListColumnPreference) {
   const preference = projectStoredListPreference(stored, listProfile.value?.preference_policy, listColumnOptions.value.map(column => column.name));
-  const visible = Array.isArray(preference.visible_columns) ? preference.visible_columns.map((item) => String(item || '').trim()).filter(Boolean) : [];
-  const hidden = Array.isArray(preference.hidden_columns) ? preference.hidden_columns.map((item) => String(item || '').trim()).filter(Boolean) : [];
-  const columnOrder = Array.isArray(preference.column_order) ? preference.column_order.map((item) => String(item || '').trim()).filter(Boolean) : [];
-  const columnWidthsRaw = preference.column_widths && typeof preference.column_widths === 'object' ? preference.column_widths as Record<string, unknown> : {};
-  const columnWidths = Object.entries(columnWidthsRaw).reduce<Record<string, number>>((acc, [name, width]) => {
-    const normalizedName = String(name || '').trim();
+  const visibility: Record<string, boolean> = {};
+  for (const name of preference.visible_columns || []) visibility[name] = true;
+  for (const name of preference.hidden_columns || []) visibility[name] = false;
+  const widths: Record<string, number> = {};
+  for (const [name, width] of Object.entries(preference.column_widths || {})) {
     const normalizedWidth = normalizeListColumnWidth(width);
-    if (normalizedName && normalizedWidth) acc[normalizedName] = normalizedWidth;
-    return acc;
-  }, {});
-  const preferencePolicy = listProfile.value?.preference_policy || {};
-  const allowVisibility = preferencePolicy.allow_visibility !== false;
-  const allowOrder = preferencePolicy.allow_order !== false;
-  const allowWidth = preferencePolicy.allow_width !== false;
-  const lockedColumns = new Set(
-    (Array.isArray(preferencePolicy.locked_columns) ? preferencePolicy.locked_columns : [])
-      .map((item) => String(item || '').trim())
-      .filter(Boolean),
-  );
-  const next: Record<string, boolean> = {};
-  if (allowVisibility) {
-    visible.forEach((name) => { next[name] = true; });
-    hidden.forEach((name) => {
-      if (!lockedColumns.has(name)) {
-        next[name] = false;
-      }
-    });
+    if (normalizedWidth) widths[name] = normalizedWidth;
   }
-  listColumnVisibility.value = next;
-  listColumnOrder.value = allowOrder ? columnOrder : [];
-  listColumnWidths.value = allowWidth ? columnWidths : {};
+  listColumnVisibility.value = visibility;
+  listColumnOrder.value = preference.column_order || [];
+  listColumnWidths.value = widths;
 }
 
 const listColumnPreferenceRuntime = createScopedPreferenceRuntime({
@@ -3152,9 +3055,9 @@ function normalizeListColumnWidth(value: unknown) {
 
 function buildListColumnPreference(visibility: Record<string, boolean>, columnOrder: string[], columnWidths: Record<string, number>) {
   const preferencePolicy = listProfile.value?.preference_policy || {};
-  const allowVisibility = preferencePolicy.allow_visibility !== false;
-  const allowOrder = preferencePolicy.allow_order !== false;
-  const allowWidth = preferencePolicy.allow_width !== false;
+  const allowVisibility = preferencePolicy.allow_visibility === true;
+  const allowOrder = preferencePolicy.allow_order === true;
+  const allowWidth = preferencePolicy.allow_width === true;
   const columnNames = listColumnOptions.value.map((column) => column.name);
   const columnNameSet = new Set(columnNames);
   const visibleColumns = allowVisibility ? columnNames.filter((name) => visibility[name] === true) : [];
@@ -3179,20 +3082,21 @@ function buildListColumnPreference(visibility: Record<string, boolean>, columnOr
 async function handleListColumnVisibilityChange(payload: { visibility: Record<string, boolean> }): Promise<void> {
   const next = payload.visibility || {};
   const policy = listProfile.value?.preference_policy;
-  if (policy?.allow_visibility === false || Object.keys(next).some((field) =>
+  if (policy?.allow_visibility !== true || Object.keys(next).some((field) =>
     next[field] !== listColumnVisibility.value[field] && listColumnVisibilityBlockReason(policy, field))) return;
   listColumnVisibility.value = { ...next };
   await persistListColumnPreference('[list-columns] failed to save preference');
 }
 
 async function handleListColumnOrderChange(payload: { columnOrder: string[] }): Promise<void> {
-  if (listProfile.value?.preference_policy?.allow_order === false) return;
+  if (listProfile.value?.preference_policy?.allow_order !== true) return;
   const next = Array.isArray(payload.columnOrder) ? payload.columnOrder.map((item) => String(item || '').trim()).filter(Boolean) : [];
   listColumnOrder.value = next;
   await persistListColumnPreference('[list-columns] failed to save column order preference');
 }
 
 async function handleListColumnWidthsChange(payload: { columnWidths: Record<string, number> }): Promise<void> {
+  if (listProfile.value?.preference_policy?.allow_width !== true) return;
   const next = Object.entries(payload.columnWidths || {}).reduce<Record<string, number>>((acc, [name, width]) => {
     const normalizedName = String(name || '').trim();
     const normalizedWidth = normalizeListColumnWidth(width);
@@ -3230,33 +3134,12 @@ async function persistListColumnPreference(errorMessage: string): Promise<void> 
 }
 
 async function handleListColumnPreferencesReset(): Promise<void> {
+  const policy = listProfile.value?.preference_policy;
+  if (![policy?.allow_visibility, policy?.allow_order, policy?.allow_width].includes(true)) return;
   listColumnVisibility.value = {};
   listColumnOrder.value = [];
   listColumnWidths.value = {};
   await persistListColumnPreference('[list-columns] failed to reset column preferences');
-}
-
-async function handleToggleRecordFavorite(row: Record<string, unknown>, field: string, nextValue: boolean): Promise<void> {
-  const targetModel = String(resolvedModelRef.value || model.value || '').trim();
-  const recordId = Number(row.id || 0);
-  const option = listColumnOptions.value.find((column) => column.name === field);
-  const mutation = option?.mutation || {};
-  const mutationOperation = String(mutation.operation || '').trim();
-  const mutationField = String(mutation.field || field || '').trim();
-  if (!targetModel || !recordId || mutationOperation !== 'record_write' || mutationField !== field) return;
-  const previousValue = row[field];
-  row[field] = nextValue;
-  try {
-    await writeActionViewRecord({
-      model: targetModel,
-      ids: [recordId],
-      vals: { [mutationField]: nextValue },
-      context: {},
-    });
-  } catch (err) {
-    row[field] = previousValue;
-    logger.warn('[list-field-mutation] failed to save field state', err);
-  }
 }
 
 watch(
@@ -3269,7 +3152,7 @@ watch(
     contractKey: listProfile.value ? JSON.stringify([
       listColumnOptions.value.map((column) => column.name),
       listProfile.value.preference_policy,
-    ]) : null,
+    ]) : status.value === 'loading' && !actionContract.value ? undefined : null,
   }),
   ({ identity, scope, contractKey }) => {
     listColumnPreferenceRuntime.sync(scope.action_id || scope.model ? identity : '', scope, contractKey);
@@ -3285,7 +3168,6 @@ const {
   buildIdempotencyKey,
 } = useActionViewSelectionRuntime({
   selectedIds,
-  selectedAssigneeId,
   records,
   resolveTargetModel: () => resolvedModelRef.value || model.value || '',
 });
@@ -3296,9 +3178,8 @@ const {
   handleSelectionAction,
 } = useActionViewSelectionActionRuntime({
   capabilities: collectionCapabilities,
-  allowedBatchActions,
+  selectionEnabled,
   batchPolicy,
-  activeField,
   selectedIds,
   batchBusy,
   batchMessage,
@@ -3311,11 +3192,18 @@ const {
   text: toolbarUiLabel,
   resolveTargetModel: () => resolvedModelRef.value || model.value || '',
   resolveEffectiveRequestContext,
+  resolveBatchWriteContext: () => currentListRead(resolvedModelRef.value || model.value)?.scope.context ?? null,
+  resultPolicy: batchResultPolicy,
+  retainBatchResult: batchResultRuntime.retain,
   buildIfMatchMap,
   buildIdempotencyKey,
   clearSelection,
-  reload: () => requestLoadPage(),
-  runDeclaredAction: (action) => { void runContractAction(action); },
+  captureOperation: captureCollectionQueryOperation,
+  reload: async () => {
+    await requestLoadPage();
+    return status.value === 'ok' || status.value === 'empty';
+  },
+  runDeclaredAction: (action) => runPresentedContractAction(action.key),
 });
 
 const {
@@ -3328,9 +3216,13 @@ const {
   importWizardRef,
   text: toolbarUiLabel,
   resolveTargetModel: () => resolvedModelRef.value || model.value || '',
-  resolveEffectiveRequestContext,
-  buildIdempotencyKey,
-  reload: () => requestLoadPage(),
+  resolveImportContext: () => currentListRead(resolvedModelRef.value || model.value)?.scope.context ?? null,
+  importPolicy: computed(() => resolveNativeImportPolicy(resolveContractV2SurfacePolicies(actionContract.value).import_idempotency)),
+  captureOperation: captureCollectionQueryOperation,
+  reload: async () => {
+    await requestLoadPage();
+    return status.value === 'ok' || status.value === 'empty';
+  },
 });
 
 const { redirectMenuOnlyRouteIfNeeded } = useActionViewMenuRedirectRuntime({
@@ -3343,50 +3235,28 @@ const { redirectMenuOnlyRouteIfNeeded } = useActionViewMenuRedirectRuntime({
   resolveMenuCarryQuery,
 });
 
-onMounted(async () => {
-  const requestedRouteFullPath = route.fullPath;
-  captureInstanceRouteSnapshot();
-  renderErrorMessage.value = '';
-  applyRoutePreset();
-  if (await redirectMenuOnlyRouteIfNeeded()) {
-    return;
-  }
-  await requestLoadPage();
-  settleCurrentActionActivityPage(requestedRouteFullPath);
-  retainedRouteFullPath.value = requestedRouteFullPath;
-  restoreCollectionScroll();
-  if (typeof window !== 'undefined') {
+function activateCollection(): void {
+  if (isComponentActive.value) return;
+  scrollRestorePending.value = true;
+  isComponentActive.value = true;
+}
+
+onMounted(() => {
+  activateCollection();
+  if (!pageContractBootstrap && typeof window !== 'undefined') {
     window.addEventListener(RECORD_CONTEXT_CHANGED_EVENT, handleRecordContextChanged);
   }
 });
 
-onActivated(() => {
-  isComponentActive.value = true;
-  if (!captureInstanceRouteSnapshot()) return;
-  restoreCollectionScroll();
-  // A kept-alive action tab can be reopened with a different domain/context
-  // (for example from a record-level object action).  Its route watcher runs
-  // while deactivated and intentionally does no work, so refresh the contract
-  // on activation when the authoritative route changed.
-  if (instanceActivityRouteKey.value && retainedRouteFullPath.value !== route.fullPath) {
-    const requestedRouteFullPath = route.fullPath;
-    renderErrorMessage.value = '';
-    clearSelection();
-    applyRoutePreset();
-    updateActivityRuntimeQueryFromRoute();
-    void Promise.resolve(requestLoadPage()).then(() => {
-      settleCurrentActionActivityPage(requestedRouteFullPath);
-      retainedRouteFullPath.value = requestedRouteFullPath;
-    });
-  } else if (retainedRouteFullPath.value && status.value !== 'loading') void requestLoadPage();
-});
+onActivated(activateCollection);
 
 onDeactivated(() => {
   isComponentActive.value = false;
 });
 
 onBeforeUnmount(() => {
-  if (typeof window !== 'undefined') {
+  isComponentActive.value = false;
+  if (!pageContractBootstrap && typeof window !== 'undefined') {
     window.removeEventListener(RECORD_CONTEXT_CHANGED_EVENT, handleRecordContextChanged);
   }
   if (listColumnSaveStatusTimer) {
@@ -3408,73 +3278,55 @@ onErrorCaptured((err, instance, info) => {
 });
 
 watch(
-  () => [route.fullPath, status.value] as const,
-  ([requestedRouteFullPath]) => {
-    settleCurrentActionActivityPage(requestedRouteFullPath);
-  },
-  { immediate: true },
-);
-
-watch(
-  () => route.fullPath,
-  async () => {
-    const requestedRouteFullPath = route.fullPath;
-    const currentKey = currentActionActivityRouteKey();
-    if (instanceActivityRouteKey.value && currentKey !== instanceActivityRouteKey.value) return;
-    if (!isComponentActive.value) return;
-    captureInstanceRouteSnapshot();
-    if (suppressNextRouteReload.value) {
-      suppressNextRouteReload.value = false;
-      applyRoutePreset();
-      updateActivityRuntimeQueryFromRoute();
-      retainedRouteFullPath.value = requestedRouteFullPath;
+  () => [isComponentActive.value && !routeContextNavigationPending.value, route.fullPath] as const,
+  async ([active, requestedPath], [wasActive], onCleanup) => {
+    if (!active) return;
+    if (route.name === 'page' && (!ownedActivityKey.value
+      || normalizeScenePageViewType(route.query.view_mode) !== pageContractBootstrap?.value?.requestedViewType)) return;
+    if (instanceActivityRouteKey.value && !captureInstanceRouteSnapshot()) return;
+    updateActivityRuntimeQueryFromRoute();
+    if (route.name !== 'page') listOffset.value = readActivityListOffset(route.query.list_offset);
+    if (consumeCallerOwnedReload(requestedPath)) {
+      applyRoutePreset(true);
+      retainedRouteFullPath.value = requestedPath;
       return;
     }
-    if (retainedRouteFullPath.value === requestedRouteFullPath && status.value !== 'idle' && status.value !== 'loading') {
+    const activating = !wasActive;
+    if (!activating && retainedRouteFullPath.value === requestedPath && status.value !== 'idle' && status.value !== 'loading') {
       applyRoutePreset();
-      updateActivityRuntimeQueryFromRoute();
       return;
     }
+    latestLoadGeneration += 1;
+    let current = true;
+    onCleanup(() => { current = false; });
+    const epoch = currentContextEpoch();
+    const ownsRoute = () => current && isComponentActive.value && !routeContextNavigationPending.value
+      && route.fullPath === requestedPath && isCurrentContextEpoch(epoch);
     renderErrorMessage.value = '';
-    listOffset.value = Math.max(0, Math.trunc(Number(route.query.list_offset || 0)));
-    clearSelection();
+    if (retainedRouteFullPath.value !== requestedPath) clearSelection();
     applyRoutePreset();
-    updateActivityRuntimeQueryFromRoute();
-    if (await redirectMenuOnlyRouteIfNeeded()) {
-      return;
-    }
-    void Promise.resolve(requestLoadPage()).then(() => {
-      settleCurrentActionActivityPage(requestedRouteFullPath);
-      retainedRouteFullPath.value = requestedRouteFullPath;
-    });
+    if (await redirectMenuOnlyRouteIfNeeded() || !ownsRoute()) return;
+    await requestLoadPage();
+    if (!ownsRoute()) return;
+    retainedRouteFullPath.value = requestedPath;
   },
 );
 
 watch(
-  () => route.query,
-  () => {
-    const currentKey = currentActionActivityRouteKey();
-    if (instanceActivityRouteKey.value && currentKey !== instanceActivityRouteKey.value) return;
-    if (!isComponentActive.value) return;
-    captureInstanceRouteSnapshot();
-    updateActivityRuntimeQueryFromRoute();
+  () => [isComponentActive.value, scrollRestorePending.value, status.value] as const,
+  ([active, pending, loadStatus]) => {
+    if (!active || !pending || loadStatus === 'idle' || loadStatus === 'loading'
+      || (route.name === 'page' && !ownedActivityKey.value)) return;
+    const path = route.fullPath;
+    const epoch = currentContextEpoch();
+    scrollRestorePending.value = false;
+    restoreCollectionScroll(() => isComponentActive.value && route.fullPath === path && isCurrentContextEpoch(epoch));
   },
-  { deep: true, immediate: true },
-);
-
-watch(
-  () => Number(session.recordContext?.selected?.id || 0),
-  () => {
-    if (!isComponentActive.value) return;
-    refreshForRecordContextChange();
-  },
+  { flush: 'post' },
 );
 
 function handleRecordContextChanged(): void {
   if (!isComponentActive.value) return;
-  refreshForRecordContextChange();
-}
-function refreshForRecordContextChange(): void {
   renderErrorMessage.value = '';
   listOffset.value = 0;
   clearSelection();

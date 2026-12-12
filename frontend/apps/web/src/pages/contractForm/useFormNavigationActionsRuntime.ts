@@ -1,4 +1,4 @@
-import type { LocationQueryRaw, Router } from 'vue-router';
+import { isNavigationFailure, type LocationQueryRaw, type Router } from 'vue-router';
 import { pickContractNavQuery } from '../../app/navigationContext';
 import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
 
@@ -16,15 +16,15 @@ export function useFormNavigationActionsRuntime(params: {
     await params.router.replace({ path: target, query: params.resolveWorkspaceContextQuery() });
   }
 
-  async function returnToIntakeList(createdId: number | string, navigate?: (target: Parameters<Router['replace']>[0]) => Promise<unknown>) {
+  async function returnToIntakeList(createdId: number | string, navigate?: (target: Parameters<Router['replace']>[0]) => Promise<boolean>) {
     if (String(params.sceneKey() || '').trim()) {
-      await (navigate || params.router.replace.bind(params.router))(buildPageRouteTarget(params.sceneKey(), {
+      const target = buildPageRouteTarget(params.sceneKey(), {
         ...pickContractNavQuery(params.currentQuery(), {
           record_id: String(createdId),
           view_mode: 'tree',
         }),
-      }) as never);
-      return true;
+      }) as never;
+      return navigate ? await navigate(target) : !isNavigationFailure(await params.router.replace(target));
     }
     return false;
   }

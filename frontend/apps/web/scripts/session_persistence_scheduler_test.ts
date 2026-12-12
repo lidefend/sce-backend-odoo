@@ -80,7 +80,7 @@ check(session.lastTraceId === 'trace-1', 'diagnostic values remain available in 
 session.settleActivityPage('record:project.project:2');
 check(writes.length === 0, 'settling changes must not write durable Session');
 check(session.activityPages[0].settling === false, 'settling remains a live in-memory transition');
-session.updateActiveActivityDirty(true);
+session.updateActivityPageDirty(session.activeActivityPageKey, true);
 check(writes.length === 0, 'activity dirty changes must not write durable Session');
 check(session.activityPages[0].dirty === true, 'activity dirty remains available for SPA navigation');
 

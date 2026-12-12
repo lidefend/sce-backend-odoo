@@ -78,6 +78,7 @@ type ExecuteLoadPreflightOptions = {
   routeViewModeRaw: unknown;
   routeFilterRaw: unknown;
   routeSavedFilterRaw: unknown;
+  routeSavedFilterClearedRaw?: unknown;
   routeGroupByRaw: unknown;
   routeGroupClearedRaw?: unknown;
   routeGroupValueRaw?: unknown;
@@ -94,7 +95,7 @@ type ExecuteLoadPreflightOptions = {
   buildScenePageRouteTarget: (input: { sceneKey: string; query: Dict }) => unknown;
   resolveCarryQuery: (extra?: Dict) => Dict;
   extractActionResId: (input: unknown) => number | null;
-  resolveAction: (menuTree: unknown, actionId: number, actionMeta: Dict | null) => Promise<{ contract: ContractV2NormalizedStore; meta?: Dict | null }>;
+  resolveAction: (menuTree: unknown, actionId: number, actionMeta: Dict | null) => Promise<{ contract: ContractV2NormalizedStore; meta?: Dict | null } | null>;
   setActionMeta: (meta: Dict) => void;
   resolveContractViewMode: (contract: ContractV2NormalizedStore) => string;
   resolveActionViewType: (meta: unknown, contract: unknown) => string;
@@ -218,10 +219,11 @@ export function deriveGroupByChipsFromContract(contract: ContractV2NormalizedSto
 
 export function useActionViewLoadPreflightRuntime() {
   async function executeLoadPreflight(options: ExecuteLoadPreflightOptions): Promise<ExecuteLoadPreflightResult> {
-    const { contract, meta } = await options.resolveAction(options.sessionMenuTree, options.actionId, options.actionMeta);
-    if (options.isLoadCurrent && !options.isLoadCurrent()) {
+    const resolution = await options.resolveAction(options.sessionMenuTree, options.actionId, options.actionMeta);
+    if (!resolution || (options.isLoadCurrent && !options.isLoadCurrent())) {
       return { kind: 'handled' };
     }
+    const { contract, meta } = resolution;
     const nextMeta = (meta || null) as Dict | null;
     if (nextMeta) {
       options.setActionMeta(nextMeta);
@@ -254,6 +256,7 @@ export function useActionViewLoadPreflightRuntime() {
     const routeSelection = options.resolveRouteSelectionState({
       routeFilterRaw: options.routeFilterRaw,
       routeSavedFilterRaw: options.routeSavedFilterRaw,
+      routeSavedFilterClearedRaw: options.routeSavedFilterClearedRaw,
       routeGroupByRaw: options.routeGroupByRaw,
       routeGroupClearedRaw: options.routeGroupClearedRaw,
       routeGroupValueRaw: options.routeGroupValueRaw,

@@ -1,28 +1,12 @@
 import type { Ref } from 'vue';
 import type { SceneListProfile } from '../resolvers/sceneRegistry';
 import { normalizeGroupPageOffset, serializeGroupPageOffsets } from '../runtime/actionViewGroupWindowRuntime';
-import { buildGroupedRowsListRequest, resolveGroupedPageFields } from '../runtime/actionViewGroupedRowsRuntime';
+import { buildGroupedRowsListRequest, buildGroupedRowsPatchedState, resolveGroupedPageFields } from '../runtime/actionViewGroupedRowsRuntime';
 import type { GroupSummaryItem, GroupedRow } from '../runtime/actionViewGroupRuntimeState';
-import {
-  applyGroupedRowsPageChangeFailure,
-  applyGroupedRowsHydrateResults,
-  applyGroupedRowsPageChangeSuccess,
-  resolveGroupedRowsHydrateGuard,
-  resolveGroupedRowsPageChangeGuard,
-  resolveGroupedRowsHydrateKeys,
-  resolveGroupedRowsHydratePageState,
-  resolveGroupedRowsHydrateUpdateFailure,
-  resolveGroupedRowsHydrateUpdateSuccess,
-  resolveGroupedRowsPageDomain,
-  resolveGroupedRowsPageOffsetState,
-  resolveGroupedRowsPagePayloadRows,
-  resolveGroupedRowsHydrateCandidates,
-  resolveGroupedRowsPageChangeTarget,
-  setGroupedRowsLoadingByKeys,
-} from '../runtime/actionViewGroupedRowsInteractionRuntime';
+import { resolveGroupedRowsPageChangeTarget, resolveGroupedRowsPagePayloadRows } from '../runtime/actionViewGroupedRowsInteractionRuntime';
+import type { ActionViewQueryNavigationResult } from '../runtime/actionViewNavigationApplyRuntime';
 import { hasGroupedRouteOffsetChanged, normalizeGroupedRouteCollections } from '../runtime/actionViewGroupedRouteNormalizeRuntime';
 import {
-  resolveGroupedRouteInactiveResetPlan,
   resolveGroupedRouteLocalState,
   resolveGroupedRouteSyncPlan,
 } from '../runtime/actionViewGroupedRouteStateRuntime';
@@ -42,7 +26,6 @@ type UseActionViewGroupedRowsRuntimeOptions = {
   groupSampleLimit: Ref<number>;
   columns: Ref<string[]>;
   listProfile: Ref<SceneListProfile | null>;
-  sortLabel: Ref<string>;
   sortValue: Ref<string>;
   routeQueryMap: Ref<Record<string, unknown>>;
   resolvedModelRef: Ref<string>;
@@ -52,20 +35,72 @@ type UseActionViewGroupedRowsRuntimeOptions = {
   resolveEffectiveRequestContextRaw: () => string;
   mergeContext: (base: Dict | string | undefined, extra?: Dict) => Dict;
   syncRouteListState: (extra?: Record<string, unknown>) => void;
+  syncRoutePatch: (patch: Dict) => Promise<ActionViewQueryNavigationResult>;
+  isPageActive: () => boolean;
+  loadGeneration: () => number;
+  collectionReadScope?: (model: string) => { context: Dict } | null;
   listRecordsRaw: (payload: Dict) => Promise<{ data?: unknown }>;
 };
 
 export function useActionViewGroupedRowsRuntime(options: UseActionViewGroupedRowsRuntimeOptions) {
-  async function handleGroupedRowsPageChange(group: {
-    key: string;
-    label: string;
-    count: number;
-    domain?: unknown[];
-    offset: number;
-    limit: number;
-  }) {
-    if (!group?.key) return;
-    const pageTarget = resolveGroupedRowsPageChangeTarget({
+  function findGroup(key: string) {
+    return options.groupedRows.value.find((row) => row.key === key);
+  }
+
+  function updateGroupPageOffset(key: string, offset: number) {
+    const offsets = { ...options.groupPageOffsets.value };
+    if (offset > 0) offsets[key] = offset;
+    else delete offsets[key];
+    return options.syncRoutePatch({ group_page: serializeGroupPageOffsets(offsets) || undefined });
+  }
+
+  async function loadGroupPage(row: GroupedRow, offset: number, limit: number) {
+    const model = options.resolvedModelRef.value || options.modelRef.value;
+    if (!options.isPageActive() || !model || !row.domain?.length || row.loading || findGroup(row.key) !== row
+      || (options.groupPageOffsets.value[row.key] || 0) !== offset) return;
+    const generation = options.loadGeneration();
+    row.loading = true;
+    const ownsVisiblePage = () => options.isPageActive()
+      && options.loadGeneration() === generation
+      && findGroup(row.key) === row
+      && (options.groupPageOffsets.value[row.key] || 0) === offset;
+    try {
+      const sharedScope = options.collectionReadScope?.(model);
+      const result = await options.listRecordsRaw(buildGroupedRowsListRequest({
+        model,
+        fields: resolveGroupedPageFields({
+          contractFields: options.columns.value,
+          profile: options.listProfile.value,
+          fallbackColumns: options.columns.value,
+        }),
+        domain: row.domain,
+        context: sharedScope?.context ?? options.mergeContext(options.actionMetaContext(), options.resolveEffectiveRequestContext()),
+        contextRaw: sharedScope ? '' : options.resolveEffectiveRequestContextRaw(),
+        limit,
+        offset,
+        order: options.sortValue.value,
+      }));
+      if (!ownsVisiblePage()) return;
+      options.groupedRows.value = options.groupedRows.value.map((item) => item === row
+        ? buildGroupedRowsPatchedState({
+          base: row,
+          rows: resolveGroupedRowsPagePayloadRows(result.data),
+          offset,
+          limit,
+          count: row.count,
+        })
+        : item);
+      return true;
+    } catch {
+      if (ownsVisiblePage()) return false;
+    } finally {
+      if (findGroup(row.key) === row) row.loading = false;
+    }
+  }
+
+  async function handleGroupedRowsPageChange(group: { key: string; offset: number; limit: number }) {
+    if (!options.isPageActive()) return;
+    const { found, pageLimit, nextOffset, shouldSkip } = resolveGroupedRowsPageChangeTarget({
       rows: options.groupedRows.value,
       groupKey: group.key,
       requestedOffset: group.offset,
@@ -73,143 +108,34 @@ export function useActionViewGroupedRowsRuntime(options: UseActionViewGroupedRow
       sampleLimitFallback: options.groupSampleLimit.value,
       normalizeOffset: normalizeGroupPageOffset,
     });
-    const targetModel = options.resolvedModelRef.value || options.modelRef.value;
-    const pageChangeGuard = resolveGroupedRowsPageChangeGuard({
-      groupKey: group?.key || '',
-      found: pageTarget.found,
-      shouldSkip: pageTarget.shouldSkip,
-      targetModel,
-    });
-    if (!pageChangeGuard.ok) return;
-    options.groupedRows.value = setGroupedRowsLoadingByKeys(options.groupedRows.value, new Set([group.key]));
-    try {
-      const result = await options.listRecordsRaw(buildGroupedRowsListRequest({
-        model: targetModel,
-        fields: resolveGroupedPageFields({
-          contractFields: options.columns.value,
-          profile: options.listProfile.value,
-          fallbackColumns: options.columns.value,
-        }),
-        domain: resolveGroupedRowsPageDomain(group.domain),
-        context: options.mergeContext(options.actionMetaContext(), options.resolveEffectiveRequestContext()),
-        contextRaw: options.resolveEffectiveRequestContextRaw(),
-        limit: pageTarget.pageLimit,
-        offset: pageTarget.nextOffset,
-        order: options.sortValue.value,
-      }));
-      const rows = resolveGroupedRowsPagePayloadRows(result.data);
-      const nextGroupedRows = applyGroupedRowsPageChangeSuccess({
-        rows: options.groupedRows.value,
-        groupKey: group.key,
-        groupLabel: group.label,
-        payloadRows: rows,
-        nextOffset: pageTarget.nextOffset,
-        pageLimit: pageTarget.pageLimit,
-        totalCount: Number(pageTarget.found.count || 0),
-      });
-      options.groupedRows.value = nextGroupedRows;
-      const pageOffsetState = resolveGroupedRowsPageOffsetState({
-        groupPageOffsets: options.groupPageOffsets.value,
-        groupKey: group.key,
-        nextOffset: pageTarget.nextOffset,
-        serializeGroupPageOffsets,
-      });
-      options.groupPageOffsets.value = pageOffsetState.nextGroupPageOffsets;
-      options.syncRouteListState({ group_page: pageOffsetState.groupPageQueryValue });
-      const reapplyPageState = () => {
-        if (!options.activeGroupByField.value) return;
-        if (!String(window.location.search || '').includes('group_page=')) return;
-        options.groupedRows.value = applyGroupedRowsPageChangeSuccess({
-          rows: options.groupedRows.value,
-          groupKey: group.key,
-          groupLabel: group.label,
-          payloadRows: rows,
-          nextOffset: pageTarget.nextOffset,
-          pageLimit: pageTarget.pageLimit,
-          totalCount: Number(pageTarget.found.count || 0),
-        });
-      };
-      window.setTimeout(reapplyPageState, 750);
-      window.setTimeout(reapplyPageState, 2000);
-      window.setTimeout(reapplyPageState, 3500);
-    } catch {
-      options.groupedRows.value = applyGroupedRowsPageChangeFailure({
-        rows: options.groupedRows.value,
-        groupKey: group.key,
-      });
+    if (!found?.domain?.length || found.loading || shouldSkip) return;
+    const previousOffset = options.groupPageOffsets.value[group.key] || 0;
+    const generation = options.loadGeneration();
+    const result = await updateGroupPageOffset(group.key, nextOffset);
+    if (result === 'failed' || generation !== options.loadGeneration()) return;
+    const loaded = await loadGroupPage(found, nextOffset, pageLimit);
+    if (loaded === false && nextOffset !== previousOffset && generation === options.loadGeneration()
+      && options.isPageActive() && (options.groupPageOffsets.value[group.key] || 0) === nextOffset) {
+      await updateGroupPageOffset(group.key, previousOffset);
     }
   }
 
   async function hydrateGroupedRowsByOffset() {
-    const targetModel = options.resolvedModelRef.value || options.modelRef.value;
-    const candidates = resolveGroupedRowsHydrateCandidates(options.groupedRows.value);
-    const guard = resolveGroupedRowsHydrateGuard({
-      targetModel,
-      candidatesLength: candidates.length,
-    });
-    if (!guard.ok) return;
-    const keys = resolveGroupedRowsHydrateKeys(candidates);
-    options.groupedRows.value = setGroupedRowsLoadingByKeys(options.groupedRows.value, keys);
-    const fields = resolveGroupedPageFields({
-      contractFields: options.columns.value,
-      profile: options.listProfile.value,
-      fallbackColumns: options.columns.value,
-    });
-    const updates = await Promise.all(
-      candidates.map(async (item) => {
-        try {
-          const pageState = resolveGroupedRowsHydratePageState({
-            pageLimitRaw: item.pageLimit,
-            pageOffsetRaw: item.pageOffset,
-            countRaw: item.count,
-            sampleLimitFallback: options.groupSampleLimit.value,
-            normalizeOffset: normalizeGroupPageOffset,
-          });
-          const result = await options.listRecordsRaw(buildGroupedRowsListRequest({
-            model: targetModel,
-            fields,
-            domain: Array.isArray(item.domain) ? item.domain : [],
-            context: options.mergeContext(options.actionMetaContext(), options.resolveEffectiveRequestContext()),
-            contextRaw: options.resolveEffectiveRequestContextRaw(),
-            limit: pageState.limit,
-            offset: pageState.offset,
-            order: options.sortValue.value,
-          }));
-          return resolveGroupedRowsHydrateUpdateSuccess({
-            key: item.key,
-            resultDataRaw: result.data,
-          });
-        } catch {
-          return resolveGroupedRowsHydrateUpdateFailure({ key: item.key });
-        }
-      }),
-    );
-    options.groupedRows.value = applyGroupedRowsHydrateResults({ rows: options.groupedRows.value, updates });
+    await Promise.all(options.groupedRows.value.map((row) => {
+      const desiredOffset = options.groupPageOffsets.value[row.key] || 0;
+      if (desiredOffset !== row.pageOffset) return loadGroupPage(row, desiredOffset, row.pageLimit);
+      return undefined;
+    }));
   }
 
   function normalizeGroupedRouteState() {
-    const inactiveResetPlan = resolveGroupedRouteInactiveResetPlan({
-      activeGroupByField: options.activeGroupByField.value,
-      groupWindowOffset: options.groupWindowOffset.value,
-      collapsedGroupKeys: options.collapsedGroupKeys.value,
-      groupPageOffsets: options.groupPageOffsets.value,
-    });
-    if (inactiveResetPlan.shouldReset) {
-      if (inactiveResetPlan.resetGroupWindowOffset) {
-        options.groupWindowOffset.value = 0;
-        options.syncRouteListState(inactiveResetPlan.offsetPatch);
-      }
-      if (inactiveResetPlan.resetCollapsedGroupKeys) {
-        options.collapsedGroupKeys.value = [];
-        options.syncRouteListState(inactiveResetPlan.collapsedPatch);
-      }
-      if (inactiveResetPlan.resetGroupPageOffsets) {
-        options.groupPageOffsets.value = {};
-        options.syncRouteListState(inactiveResetPlan.pagesPatch);
-      }
-      return;
-    }
     if (!options.activeGroupByField.value) {
+      if (options.groupWindowOffset.value || options.collapsedGroupKeys.value.length || Object.keys(options.groupPageOffsets.value).length) {
+        options.groupWindowOffset.value = 0;
+        options.collapsedGroupKeys.value = [];
+        options.groupPageOffsets.value = {};
+        options.syncRouteListState({ group_offset: undefined, group_collapsed: undefined, group_page: undefined });
+      }
       return;
     }
     const routeSnapshot = resolveActionViewRouteSnapshot(options.routeQueryMap.value);

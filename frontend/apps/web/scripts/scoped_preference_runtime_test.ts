@@ -55,6 +55,22 @@ await check('queued save retains original scope and rejects state after A-B-A na
   f.runtime.sync('B', 'scope-B', 'policy'); f.runtime.sync('A', 'scope-A', 'policy');
   assert.equal(owner.scope, 'scope-A'); assert.equal(owner.isCurrent(), false);
 });
+await check('changes to policy invalidate pending UI writes even if scope and policy return', () => {
+  const f = fixture(); f.runtime.sync('A', 'scope-A', 'allow');
+  const owner = f.runtime.capture();
+  f.runtime.sync('A', 'scope-A', 'deny');
+  f.runtime.sync('A', 'scope-A', 'allow');
+  assert.equal(owner.isCurrent(), false);
+});
+await check('unchanged projection after an in-flight reload retains its scoped GET', async () => {
+  const f = fixture(); f.runtime.sync('A', 'scope-A', 'policy');
+  f.runtime.sync('A', 'scope-A', undefined);
+  f.pending[0].resolve({ hidden_columns: ['stored'] }); await tick();
+  assert.deepEqual(f.applied, []);
+  f.runtime.sync('A', 'scope-A', 'policy');
+  assert.equal(f.pending.length, 1);
+  assert.deepEqual(f.applied, [{ hidden_columns: ['stored'] }]);
+});
 await check('contract withdrawal and recovery reload instead of losing preference', async () => {
   const f = fixture(); f.runtime.sync('A', 'scope-A', 'policy'); f.runtime.sync('A', 'scope-A', null);
   f.pending[0].resolve({ hidden_columns: ['stale'] }); await tick();
@@ -74,7 +90,10 @@ await check('page wires scoped save and policy/context invalidation', () => {
   assert.ok(page.includes('setUserViewPreference(owner.scope, preference)'));
   assert.ok(page.includes('owner.isCurrent() && saveSeq === listColumnSaveSeq'));
   assert.ok(page.includes('listColumnPreferenceRuntime.edit(preference)'));
-  assert.ok(page.includes('JSON.stringify([currentContextEpoch(), session.user?.id, session.recordContext, session.roleSurface])'));
+  const authority = page.slice(page.indexOf('function listColumnPreferenceAuthorityIdentity()'), page.indexOf('function clearListColumnPreference()'));
+  for (const source of ['currentContextEpoch()', 'session.user?.id', 'role_code', 'company_id', 'operation_strategy', 'selected?.id', 'request_context']) assert.ok(authority.includes(source), source);
+  assert.doesNotMatch(authority, /context\?\.options|session\.recordContext[,\]]|session\.roleSurface[,\]]/);
+  assert.match(page, /function handleListColumnWidthsChange[^\n]+\n {2}if \(listProfile.value\?\.preference_policy\?\.allow_width !== true\) return;/);
   const watch = page.slice(page.indexOf('identity: isComponentActive.value'), page.indexOf('identity: isComponentActive.value') + 900);
   for (const source of ['listColumnPreferenceAuthorityIdentity()', 'listProfile.value.preference_policy', 'listColumnPreferenceRuntime.sync']) assert.ok(watch.includes(source), source);
 });

@@ -117,7 +117,7 @@ def build_page_type(page_key: str) -> str:
         return "approval"
     if key in {"scene_health", "usage_analytics"}:
         return "monitor"
-    if key in {"action", "record", "scene"}:
+    if key in {"action", "record"}:
         return "detail"
     return "list"
 
@@ -163,7 +163,7 @@ def build_default_page_actions(page_key: str) -> list[Dict[str, Any]]:
             {"key": "open_workbench", "label": "返回角色首页", "intent": "ui.contract"},
             {"key": "refresh_page", "label": "刷新", "intent": "api.data"},
         ]
-    if key in {"action", "record", "scene"}:
+    if key in {"action", "record"}:
         return [
             {"key": "open_my_work", "label": "进入工作区", "intent": "ui.contract"},
             {"key": "open_workspace_overview", "label": "查看我的工作概览", "intent": "ui.contract"},

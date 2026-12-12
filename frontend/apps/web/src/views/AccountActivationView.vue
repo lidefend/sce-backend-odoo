@@ -29,6 +29,7 @@
       </section>
 
       <section class="activation-panel">
+        <StatusPanel v-if="headerActionDefect" title="账号导航契约错误" :contract-defect="headerActionDefect" variant="error" />
         <ScCard
           v-if="pageSectionEnabled('card', true) && pageSectionTagIs('card', 'section')"
           class="activation-card"
@@ -117,8 +118,8 @@
             <ScPanel tone="subtle" class="activation-note activation-note--success">
               <p>{{ pageText('success_message', '账号激活成功。现在可以使用正式密码登录。') }}</p>
             </ScPanel>
-            <ScButton type="button" appearance="auth-link" variant="ghost" @click="executeHeaderAction('open_login')">
-              {{ pageText('back_to_login', '返回登录') }}
+            <ScButton v-for="action in headerActions" :key="action.key" type="button" appearance="auth-link" variant="ghost" :disabled="headerActionBusy" @click="executeHeaderAction(action.key)">
+              {{ action.label }}
             </ScButton>
           </section>
 
@@ -131,12 +132,12 @@
             <p role="alert">{{ message }}</p>
           </ScPanel>
           <div
-            v-if="stage !== 'done' && pageSectionEnabled('support', true) && pageSectionTagIs('support', 'section')"
+            v-if="stage !== 'done' && headerActions.length && pageSectionEnabled('support', true) && pageSectionTagIs('support', 'section')"
             class="back-link"
             :style="pageSectionStyle('support')"
           >
-            <ScButton type="button" appearance="auth-link" variant="ghost" @click="executeHeaderAction('open_login')">
-              {{ pageText('back_to_login', '返回登录') }}
+            <ScButton v-for="action in headerActions" :key="action.key" type="button" appearance="auth-link" variant="ghost" :disabled="headerActionBusy" @click="executeHeaderAction(action.key)">
+              {{ action.label }}
             </ScButton>
           </div>
         </ScCard>
@@ -154,7 +155,8 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { usePageContract } from '../app/pageContract';
-import { executePageContractAction } from '../app/pageContractActionRuntime';
+import { usePublishedPageHeaderActions } from '../app/action_runtime/usePublishedPageHeaderActions';
+import StatusPanel from '../components/StatusPanel.vue';
 import { beginAccountActivation, completeAccountActivation } from '../services/accountActivation';
 import { config } from '../config';
 import ScButton from '../components/design-system/ScButton.vue';
@@ -170,8 +172,6 @@ const pageText = pageContract.text;
 const pageSectionEnabled = pageContract.sectionEnabled;
 const pageSectionStyle = pageContract.sectionStyle;
 const pageSectionTagIs = pageContract.sectionTagIs;
-const pageActionIntent = pageContract.actionIntent;
-const pageActionTarget = pageContract.actionTarget;
 const footerPrimary = computed(() => config.appBrand.footerPrimary || `Copyright © ${new Date().getFullYear()} ${pageText('brand_name', config.appBrand.name)}`);
 
 const stage = ref<'code' | 'password' | 'done'>('code');
@@ -182,6 +182,13 @@ const confirmPassword = ref('');
 const message = ref('');
 const busy = ref(false);
 const codeInput = ref<{ focus: () => void } | null>(null);
+
+const { headerActions, headerActionDefect, headerActionBusy, executeHeaderAction } = usePublishedPageHeaderActions({
+  pageKey: 'account_activation',
+  pageContract,
+  router,
+  isBusy: () => busy.value,
+});
 
 function onCodeValidated(result: { validateResult: unknown }) {
   if (result.validateResult === true && !busy.value) return startActivation();
@@ -231,16 +238,6 @@ async function finishActivation() {
   } finally {
     busy.value = false;
   }
-}
-
-async function executeHeaderAction(actionKey: string) {
-  await executePageContractAction({
-    actionKey,
-    router,
-    actionIntent: pageActionIntent,
-    actionTarget: pageActionTarget,
-    query: {},
-  });
 }
 
 onBeforeUnmount(() => {

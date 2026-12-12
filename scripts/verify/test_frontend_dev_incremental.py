@@ -201,7 +201,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.smart_construction_core.module_baseline",
             ),
             "frontend_component": (
-                "frontend/apps/web/src/views/SceneView.vue",
+                "frontend/apps/web/src/pages/ContractPageRoute.vue",
                 "verify.frontend.navigation_shell.unit",
             ),
             "contract_producer": (
@@ -428,6 +428,40 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn("verify.frontend.release_tools.unit", sampled)
         self.assertNotIn("verify.frontend.release.unit", sampled)
         self.assertNotIn("verify.frontend.release_tools.unit", select_iteration_targets(["docs/unrelated.md"]))
+
+    def test_native_import_synthetic_browser_is_available_in_development(self):
+        targets = select_targets(["frontend/apps/web/src/app/action_runtime/nativeImportLifecycle.ts"])
+        self.assertIn("verify.frontend.native_import.browser", targets)
+        self.assertIn("verify.frontend.collection_action_capability.unit", targets)
+
+    def test_mobile_relation_context_selects_its_two_existing_test_targets(self):
+        selected = select_targets(["frontend/apps/mobile/src/pages/contract/nativeRelationContext.ts"])
+        self.assertEqual(set(selected), {
+            "verify.frontend.mobile_many2one_candidates.unit",
+            "verify.frontend.mobile_relation_child_interaction.unit",
+        })
+
+    def test_relation_search_selects_each_affected_consumer(self):
+        mobile = "verify.frontend.mobile_many2one_candidates.unit"
+        web = "verify.frontend.professional_relation_lifecycle.unit"
+        self.assertEqual(set(select_targets(["frontend/apps/mobile/src/pages/contract/RelationPickerSearchControls.vue"])), {mobile})
+        self.assertIn(web, select_targets(["frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue"]))
+        self.assertTrue({mobile, web}.issubset(select_targets(["frontend/packages/schema/src/nativeRelationSearch.ts"])))
+        self.assertTrue({mobile, web}.isdisjoint(select_targets(["docs/unrelated.md"])))
+        quick_create = "verify.frontend.relation_quick_create.unit"
+        self.assertTrue({mobile, web, quick_create}.issubset(select_targets(["frontend/packages/schema/src/nativeRelationDraft.ts"])))
+        self.assertIn(quick_create, select_targets(["frontend/apps/web/src/pages/contractForm/relationQuickCreate.ts"]))
+        self.assertNotIn(quick_create, select_targets(["docs/unrelated.md"]))
+
+    def test_guard_sources_select_their_executable_make_targets(self):
+        cases = {
+            "scripts/verify/contract_form_action_plan_builder_guard.py": "verify.contract_form.action_plan.guard",
+            "scripts/verify/hierarchy_browser_architecture_guard.py": "verify.frontend.hierarchy_browser.architecture.guard",
+            "scripts/verify/test_frontend_system_state_recovery_guard.py": "verify.frontend.system_state_recovery.unit",
+        }
+        for path, target in cases.items():
+            with self.subTest(path=path):
+                self.assertIn(target, select_targets([path]))
 
     def test_shared_ownership_guards_and_test_script_lint_are_selected(self):
         cases = {
@@ -1399,6 +1433,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
 
     def test_product_language_scan_roots_select_the_language_guard(self):
         for path in (
+            "addons/smart_core/handlers/api_data_import.py",
             "addons/smart_core/handlers/ui_contract_v2.py",
             "docs/low_code_config_capability_iteration.md",
         ):
@@ -1635,6 +1670,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             [
                 "verify.execute_button.authority.unit",
                 "verify.frontend.lint.src",
+                "verify.frontend.product_language.guard",
                 "verify.frontend.systemic.convergence.static",
                 "verify.frontend.typecheck.strict",
                 "verify.p0_c_fix01.action_id.orm",
@@ -1649,6 +1685,13 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ]),
             ["verify.action_view_runtime_smoke.behavior"],
         )
+        for path in (
+            "frontend/apps/web/src/app/contract/actionPrompt.ts",
+            "frontend/packages/schema/src/actionConfirmationWire.ts",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("verify.action_view_runtime_smoke.behavior", select_targets([path]))
+
     def test_contract_consumer_declaration_changes_select_their_owners(self) -> None:
         cases = {
             "addons/smart_construction_core/tests/test_tender_award_fact.py": [
@@ -1733,7 +1776,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         for path in (
             "frontend/apps/web/src/app/routeQuery.ts",
             "frontend/apps/web/src/app/runtime/actionViewRoutePresetRuntime.ts",
-            "frontend/apps/web/src/views/SceneView.vue",
+            "frontend/apps/web/src/pages/ContractPageRoute.vue",
             "frontend/apps/web/scripts/record_entry_contract_test.ts",
             "frontend/apps/web/scripts/route_query_normalization_test.ts",
         ):
@@ -1781,14 +1824,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             },
         )
         self.assertEqual(
-            set(select_targets(["frontend/apps/web/src/views/SceneContractBlockGridView.vue"])),
+            set(select_targets(["frontend/apps/web/src/pages/ContractPageRoute.vue"])),
             {
                 "verify.frontend.contract_basis.unit",
                 "verify.frontend.contract_projection_authority.unit",
                 "verify.frontend.contract_v2_runtime_policy.unit",
+                "verify.frontend.delivery_hardening.guard",
                 "verify.frontend.lint.src",
+                "verify.frontend.navigation_shell.unit",
                 "verify.frontend.product_page_header.unit",
+                "verify.frontend.route_query.unit",
                 "verify.frontend.scene_entry_contract.unit",
+                "verify.frontend.style_system.guard",
                 "verify.frontend.systemic.convergence.static",
                 "verify.frontend.typecheck.strict",
             },
@@ -1927,6 +1974,8 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "frontend/apps/web/scripts/professional_workflow_model_test.ts",
             "frontend/apps/web/scripts/workflow_reason_trigger_test.ts",
             "frontend/apps/web/scripts/workflow_disabled_reason_browser_test.mjs",
+            "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+            "docs/architecture/unified_page_contract_v2/examples/form_project.json",
             "scripts/verify/frontend_professional_workflow_guard.py",
             "scripts/verify/test_frontend_professional_workflow_guard.py",
         ):
@@ -1934,6 +1983,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 targets = select_targets([path])
                 self.assertIn("verify.frontend.professional_workflow.unit", targets)
                 self.assertNotIn("verify.frontend.native_form_action_presentation.browser", targets)
+        self.assertIn("verify.frontend.playwright_vendor_coupling.guard", select_targets([
+            "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+        ]))
 
     def test_overlay_lifecycle_inputs_select_the_shared_primitive_guard(self) -> None:
         for path in (
@@ -1976,10 +2028,8 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         block = source.split("verify.frontend.professional_workflow.unit:", 1)[1].split(
             ".PHONY:", 1
         )[0]
-        self.assertIn(
-            "node frontend/apps/web/scripts/workflow_disabled_reason_browser_test.mjs",
-            block,
-        )
+        for script in ("workflow_disabled_reason_browser_test.mjs", "form_contract_authority_browser_test.mjs"):
+            self.assertIn(f"node frontend/apps/web/scripts/{script}", block)
 
     def test_primitive_port_inputs_select_port_contract(self) -> None:
         source_targets = set(select_targets([
@@ -2882,6 +2932,16 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             select_targets(["scripts/verify/unified_page_contract_v2_intent_guard.py"]),
             ["verify.unified_page_contract.v2.intent"],
         )
+        for path in (
+            "frontend/apps/mobile/src/pages/contract/index.vue",
+            "frontend/apps/mobile/src/pages/contract/intentFailure.ts",
+            "frontend/apps/mobile/src/pages/contract/attachmentTimeline.ts",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("verify.unified_page_contract.v2.intent", select_targets([path]))
+        self.assertIn("verify.frontend.collection_field_action.unit", select_targets([
+            "frontend/apps/web/src/app/action_runtime/useActionViewCollectionFieldRuntime.ts",
+        ]))
         self.assertEqual(
             select_targets(["scripts/verify/unified_page_contract_v2_web_consumer_guard.py"]),
             ["verify.unified_page_contract.v2.web_consumer"],
@@ -3002,7 +3062,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     select_targets([path]),
                     ["verify.backend.contract_lifecycle.authority"]
                     + (["verify.frontend.contract_fidelity.plan.unit"] if path.endswith("examples/form_project.json") else [])
-                    + ["verify.frontend.contract_v2_render_authority.unit", "verify.unified_page_contract.v2.schema"]
+                    + ["verify.frontend.contract_v2_render_authority.unit"]
+                    + (["verify.frontend.professional_workflow.unit"] if path.endswith("examples/form_project.json") else [])
+                    + ["verify.unified_page_contract.v2.schema"]
                     + (["verify.unified_page_contract.v2.stable_projection"]
                          if path.endswith("unified_page_contract_v2.schema.json") else []),
                 )
@@ -3575,22 +3637,20 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
     def test_scene_route_change_recommends_scene_entry_contract(self) -> None:
         # The scene runtime is cached by <KeepAlive> and its route ownership rule
         # must be re-verified whenever the view or the rule module changes.
-        for path in (
-            "frontend/apps/web/src/views/SceneView.vue",
-            "frontend/apps/web/src/app/sceneEntryContract.ts",
-        ):
-            expected = [
+        scene_route_targets = select_targets(["frontend/apps/web/src/pages/ContractPageRoute.vue"])
+        self.assertIn("verify.frontend.scene_entry_contract.unit", scene_route_targets)
+        self.assertIn("verify.frontend.route_query.unit", scene_route_targets)
+        self.assertEqual(
+            select_targets(["frontend/apps/web/src/app/sceneEntryContract.ts"]),
+            [
                 "verify.frontend.lint.src",
                 "verify.frontend.navigation_shell.unit",
                 "verify.frontend.route_query.unit",
                 "verify.frontend.scene_entry_contract.unit",
                 "verify.frontend.systemic.convergence.static",
                 "verify.frontend.typecheck.strict",
-            ]
-            self.assertEqual(
-                select_targets([path]),
-                expected,
-            )
+            ],
+        )
         self.assertEqual(
             select_targets([
                 "addons/smart_core/tests/test_scene_provider_target_identity_merge.py",
@@ -3614,6 +3674,24 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         for path in ratcheted:
             with self.subTest(path=path):
                 self.assertIn("verify.frontend.style_system.guard", select_targets([path]))
+
+    def test_live_scene_and_readonly_block_paths_select_their_authority_checks(self) -> None:
+        scene_targets = select_targets(["frontend/apps/web/src/app/contracts/v2/pageEntry.ts"])
+        self.assertIn("verify.frontend.scene_entry_contract.unit", scene_targets)
+        self.assertIn("verify.frontend.contract_projection_authority.unit", scene_targets)
+        chart = "verify.frontend.chart_dataset.unit"
+        boq = "verify.frontend.boq_import_preview.unit"
+        for path, expected in (
+            ("app/readonlyBlockRequest.ts", {chart, boq}),
+            ("api/chartFetch.ts", {chart}),
+            ("api/boqImportPreview.ts", {boq}),
+            ("components/page/blocks/BlockChartDataset.vue", {chart}),
+            ("components/page/blocks/BlockBoqImportPreview.vue", {boq}),
+        ):
+            with self.subTest(path=path):
+                targets = select_targets([f"frontend/apps/web/src/{path}"])
+                self.assertIn("verify.frontend.contract_projection_authority.unit", targets)
+                self.assertEqual({chart, boq}.intersection(targets), expected)
 
     def test_contract_basis_ledger_and_guard_changes_route_to_the_contract_gate(self) -> None:
         # The ledger and its guard are the direct inputs of the contract-basis

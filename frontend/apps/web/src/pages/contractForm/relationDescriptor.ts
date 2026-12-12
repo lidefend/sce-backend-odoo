@@ -6,6 +6,14 @@ import { normalizeModelWriteAuthority, normalizeRecordOpenIntent } from '../../a
 import { cleanRelationDisplayLabel, fieldType, normalizeRelationIds } from './fieldUtils';
 import type { RelationOption, RelationSearchColumn, RelationSearchRow, RelationUiLabels } from './types';
 
+export function relationOccurrenceKeyPrefix(field: string): string {
+  return `occurrence:${field}:`;
+}
+
+export function relationCandidateKey(field: string, widgetId?: string): string {
+  return widgetId ? relationOccurrenceKeyPrefix(field) + widgetId : field;
+}
+
 export function relationEntry(descriptor?: FieldDescriptor) {
   const entry = (descriptor as Record<string, unknown> | undefined)?.relationEntry;
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
@@ -42,9 +50,15 @@ export function relationEntry(descriptor?: FieldDescriptor) {
       requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_inline_create_contract',
     }, `关系字段 ${fieldName} 的内联创建缺少 match 声明`);
   }
-  const switchRaw = row.switch_context && typeof row.switch_context === 'object' && !Array.isArray(row.switch_context)
-    ? row.switch_context as Record<string, unknown>
-    : {};
+  const switchContext = row.switch_context;
+  if (switchContext && typeof switchContext === 'object' && 'enabled' in switchContext && switchContext.enabled === true) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      failureClass: 'contract_mismatch',
+      missing: `field.${fieldName}.relationEntry.switch_context`,
+      requiredDeclarationLayer: 'P0:smart_core:relation_entry_projection',
+    }, `关系字段 ${fieldName} 缺少可用的上下文切换配置`);
+  }
   const entryTarget = row.entry_target && typeof row.entry_target === 'object' && !Array.isArray(row.entry_target)
     ? row.entry_target as Record<string, unknown>
     : {};
@@ -64,15 +78,6 @@ export function relationEntry(descriptor?: FieldDescriptor) {
     domain,
     order: String(row.order || '').trim(),
     displayField: String(row.display_field || row.displayField || '').trim(),
-    switchContext: {
-      enabled: switchRaw.enabled === true,
-      codeField: String(switchRaw.code_field || switchRaw.codeField || '').trim(),
-      labelField: String(switchRaw.label_field || switchRaw.labelField || '').trim(),
-      defaultValuesField: String(switchRaw.default_values_field || switchRaw.defaultValuesField || '').trim(),
-      defaultClearFields: Array.isArray(switchRaw.default_clear_fields)
-        ? switchRaw.default_clear_fields.map((item) => String(item || '').trim()).filter(Boolean)
-        : [],
-    },
     reasonCode: String(row.reason_code || '').trim(),
     // P0 契约声明：关系字段候选取数规模（空关键字 options_limit / 有关键字
     // options_search_limit）。投影只原样透出声明值，消费点经 requireDeclaredNumber
@@ -122,31 +127,12 @@ export function relationColorField(descriptor?: FieldDescriptor) {
 }
 
 export function relationReadFields(descriptor?: FieldDescriptor) {
-  const fields = new Set(['id', 'name', 'display_name']);
+  const fields = new Set(['id', 'display_name']);
   const entry = relationEntry(descriptor);
   if (entry?.displayField) fields.add(entry.displayField);
-  if (entry?.switchContext?.enabled) {
-    if (entry.switchContext.codeField) fields.add(entry.switchContext.codeField);
-    if (entry.switchContext.labelField) fields.add(entry.switchContext.labelField);
-    if (entry.switchContext.defaultValuesField) fields.add(entry.switchContext.defaultValuesField);
-  }
   const colorField = relationColorField(descriptor);
   if (colorField) fields.add(colorField);
   return Array.from(fields);
-}
-
-export function parseRelationDefaultValues(value: unknown): Record<string, unknown> {
-  if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
-  const raw = String(value || '').trim();
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? parsed as Record<string, unknown>
-      : {};
-  } catch {
-    return {};
-  }
 }
 
 export function relationOptionFromRow(row: Record<string, unknown>, descriptor?: FieldDescriptor): RelationOption | null {
@@ -165,16 +151,9 @@ export function relationOptionFromRow(row: Record<string, unknown>, descriptor?:
   }
   const colorField = relationColorField(descriptor);
   const colorValue = colorField ? Number(row[colorField]) : NaN;
-  const switchContract = entry?.switchContext?.enabled ? entry.switchContext : null;
-  const switchCode = switchContract?.codeField ? String(row[switchContract.codeField] || '').trim() : '';
-  const switchLabel = switchContract?.labelField ? String(row[switchContract.labelField] || '').trim() : '';
-  const defaultValues = switchContract?.defaultValuesField
-    ? parseRelationDefaultValues(row[switchContract.defaultValuesField])
-    : {};
   return {
     id: Math.trunc(id),
     label,
-    ...(switchCode ? { switchContext: { code: switchCode, label: switchLabel || label, defaultValues } } : {}),
     ...(Number.isFinite(colorValue) ? { color: Math.trunc(colorValue) } : {}),
   };
 }
@@ -212,17 +191,6 @@ export function upsertRelationOptionRows(current: RelationOption[] | undefined, 
   const currentRows = Array.isArray(current) ? current : [];
   if (currentRows.some((item) => item.id === option.id)) return currentRows;
   return [option, ...currentRows];
-}
-
-export function normalizeRouteQueryValues(query: Record<string, unknown>): Record<string, string | string[]> {
-  return Object.fromEntries(
-    Object.entries(query).map(([key, value]) => [
-      key,
-      Array.isArray(value)
-        ? value.filter((item): item is string => typeof item === 'string')
-        : String(value || ''),
-    ]),
-  );
 }
 
 export function exactRelationOption(rows: RelationOption[], keyword: string) {
@@ -361,19 +329,9 @@ export function resolveRelationDomainDependencyValue(params: {
   formValue: unknown;
   routeDefaultValue: unknown;
   routeValue: unknown;
-  keyword: string;
-  options: RelationOption[];
 }) {
   if (params.dependency === 'id') return params.recordId;
-  const direct = params.formValue ?? params.routeDefaultValue ?? params.routeValue;
-  if (direct !== undefined && direct !== null && direct !== '') return direct;
-  const keyword = params.keyword.trim().toLowerCase();
-  if (!keyword) return direct;
-  const option = params.options.find((item) => {
-    const label = item.label.trim().toLowerCase();
-    return label === keyword || label.includes(keyword) || keyword.includes(label);
-  });
-  return option?.id || direct;
+  return params.formValue ?? params.routeDefaultValue ?? params.routeValue;
 }
 
 export function dynamicRelationDomainFromDescriptor(params: {
@@ -525,77 +483,40 @@ export function relationSearchDialogContract(descriptor?: FieldDescriptor): Reco
   return dialog as Record<string, unknown>;
 }
 
-export function fallbackRelationSearchColumns(descriptor?: FieldDescriptor): RelationSearchColumn[] {
-  return [{
-    name: 'display_name',
-    label: String(descriptor?.string || '名称'),
-  }];
-}
-
-function hasChineseBusinessLabel(value: unknown) {
-  const label = String(value || '').trim();
-  return /[\u3400-\u9fff]/u.test(label) && !/^(?:p1_visible|uc_formal|legacy_visible|x_)[\w.-]*$/i.test(label);
-}
-
 export function relationSearchColumnsFromContract(dialog: Record<string, unknown>): RelationSearchColumn[] {
-  const columns = Array.isArray(dialog.columns) ? dialog.columns : [];
-  const out: RelationSearchColumn[] = [];
-  for (const item of columns) {
-    const row = item && typeof item === 'object' ? item as Record<string, unknown> : {};
-    const name = String(row.name || row.field || '').trim();
-    if (!name || name === 'id') continue;
-    const label = String(row.label || row.string || name).trim() || name;
-    if (!hasChineseBusinessLabel(label)) continue;
-    out.push({ name, label });
-    if (out.length >= 8) break;
+  if (!Array.isArray(dialog.columns) || !dialog.columns.length) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'relation_entry.search_dialog.columns',
+      requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
+    }, '关系搜索缺少已声明的列。');
   }
-  return out;
+  return dialog.columns.map((row: { name?: unknown; label?: unknown }, index) => {
+    if (!row || typeof row.name !== 'string' || !row.name.trim()
+      || typeof row.label !== 'string' || !row.label.trim()) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        failureClass: 'contract_mismatch',
+        missing: `relation_entry.search_dialog.columns[${index}]`,
+        requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
+      }, '关系搜索的列缺少字段或标签。');
+    }
+    return { name: row.name, label: row.label };
+  });
 }
 
-export function normalizeRelationSearchColumns(
-  data: Record<string, unknown> | undefined,
-  fallbackDescriptor?: FieldDescriptor,
-): RelationSearchColumn[] {
-  const fields = data?.fields && typeof data.fields === 'object'
-    ? data.fields as Record<string, FieldDescriptor>
-    : {};
-  const views = data?.views && typeof data.views === 'object'
-    ? data.views as Record<string, unknown>
-    : {};
-  const tree = views.tree && typeof views.tree === 'object'
-    ? views.tree as Record<string, unknown>
-    : {};
-  const rawColumns = Array.isArray(tree.columns_schema) && tree.columns_schema.length
-    ? tree.columns_schema
-    : Array.isArray(tree.columns)
-      ? tree.columns
-      : [];
-  const out: RelationSearchColumn[] = [];
-  for (const item of rawColumns) {
-    const row = item && typeof item === 'object' ? item as Record<string, unknown> : null;
-    const name = String(row?.name || item || '').trim();
-    if (!name || name === 'id') continue;
-    const field = fields[name];
-    const label = String(row?.label || row?.string || field?.string || name).trim();
-    if (!hasChineseBusinessLabel(label)) continue;
-    out.push({ name, label });
-    if (out.length >= 6) break;
+export function relationSearchReadFields(columns: RelationSearchColumn[], dialog: Record<string, unknown>) {
+  const fields = dialog.read_fields;
+  if (!Array.isArray(fields) || !fields.every((field) => typeof field === 'string' && field.trim() === field && field)
+      || !fields.includes('id') || columns.some(({ name }) => !fields.includes(name))) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      failureClass: 'contract_mismatch',
+      missing: 'relation_entry.search_dialog.read_fields',
+      requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
+    }, '关系搜索的读取字段未覆盖已声明的列和记录标识。');
   }
-  if (!out.length) return fallbackRelationSearchColumns(fallbackDescriptor);
-  return out;
-}
-
-export function relationSearchReadFields(columns: RelationSearchColumn[], dialog: Record<string, unknown> = {}) {
-  const out = new Set<string>(['id', 'display_name', 'name']);
-  const contractFields = Array.isArray(dialog.read_fields) ? dialog.read_fields : [];
-  for (const field of contractFields) {
-    const name = String(field || '').trim();
-    if (name) out.add(name);
-  }
-  for (const column of columns) {
-    if (column.name) out.add(column.name);
-  }
-  return Array.from(out);
+  return [...new Set(fields as string[])];
 }
 
 export function relationSearchLimit(dialog: Record<string, unknown>) {
@@ -620,7 +541,15 @@ export function relationOptionsSearchLimit(entry: Record<string, unknown> | null
 }
 
 export function relationSearchOrder(dialog: Record<string, unknown>) {
-  return String(dialog.order || 'id desc').trim() || 'id desc';
+  const order = dialog.order;
+  if (typeof order !== 'string') {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'relation_entry.search_dialog.order',
+      requiredDeclarationLayer: 'P0:smart_core:page_assembler._build_relation_search_dialog_contract',
+    }, '关系搜索缺少已声明的排序。');
+  }
+  return order;
 }
 
 export function relationSearchRowsFromRecords(
@@ -650,11 +579,12 @@ export function closedRelationSearchDialogState() {
   return {
     open: false,
     fieldName: '',
+    occurrenceKey: undefined as string | undefined,
     title: '',
     keyword: '',
     loading: false,
     error: '',
-    options: [] as RelationOption[],
+    scopeChanged: false,
     rows: [],
     columns: [] as RelationSearchColumn[],
     selectedId: null,
@@ -665,6 +595,7 @@ export function closedRelationSearchDialogState() {
 
 export function openRelationSearchDialogState(params: {
   fieldName: string;
+  occurrenceKey?: string;
   descriptor?: FieldDescriptor;
   labels: RelationUiLabels;
   keyword: string;
@@ -678,11 +609,12 @@ export function openRelationSearchDialogState(params: {
   return {
     open: true,
     fieldName: params.fieldName,
+    occurrenceKey: params.occurrenceKey,
     labels: params.labels,
     title: params.labels.dialog_title || `${descriptorLabel}：搜索更多`,
     keyword: String(params.keyword || ''),
     error: '',
-    options: [] as RelationOption[],
+    scopeChanged: false,
     rows: [],
     columns: params.columns,
     selectedId: null,

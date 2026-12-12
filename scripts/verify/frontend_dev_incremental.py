@@ -395,7 +395,175 @@ RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS = (
     "scripts/verify/user_menu_preference_runtime_audit.py",
 )
 
+MOBILE_CONTRACT_RULES = {
+    "primary_record_source": ("primaryRecordSource.ts", "commandAuthority.ts", "followupDataSource.ts", "intentFailure.ts", "layoutVisibility.ts", "rowNavigation.ts"),
+    "relation_row_patch": ("relationRowPatch.ts",),
+    "record_persistence": ("recordPersistence.ts",),
+    "relation_persistence": ("relationPersistence.ts", "relationNativeCommands.ts"),
+    "relation_child_interaction": ("relationChildInteraction.ts", "nativeRelationContext.ts"),
+    "many2many_members": ("many2manyMembers.ts",),
+    "many2one_candidates": ("relationCandidates.ts", "nativeRelationContext.ts", "RelationPickerSearchControls.vue"),
+    "native_selection": ("fieldSelection.ts",),
+    "numeric_field": ("numericField.ts",),
+    "temporal_field": ("temporalField.ts",),
+    "plain_scalar_field": ("plainScalarField.ts",),
+    "structured_field": ("structuredField.ts",),
+    "attachment_field": ("attachmentField.ts",),
+    "attachment_timeline": ("attachmentTimeline.ts", "mobileAttachmentFile.ts", "mobileAttachmentUpload.ts"),
+}
+
+FRONTEND_GUARD_TARGETS = {
+    "contract_form_action_plan_builder_guard.py": "verify.contract_form.action_plan.guard",
+    "frontend_auth_surface_guard.py": "verify.frontend.auth_surface.guard",
+    "frontend_collection_action_toolbar_guard.py": "verify.frontend.collection_action_toolbar.unit",
+    "frontend_collection_navigation_controls_guard.py": "verify.frontend.collection_navigation_controls.unit",
+    "frontend_contract_consumer_intrusion_guard.py": "verify.frontend.contract_consumer_intrusion.guard",
+    "frontend_page_contract_runtime_universal_guard.py": "verify.frontend.page_contract.runtime_universal.guard",
+    "frontend_page_renderer_default_guard.py": "verify.frontend.page_renderer_default_guard",
+    "frontend_system_state_recovery_guard.py": "verify.frontend.system_state_recovery.unit",
+    "test_frontend_system_state_recovery_guard.py": "verify.frontend.system_state_recovery.unit",
+    "frontend_theme_profile_guard.py": "verify.frontend.theme_profile.unit",
+    "frontend_workbench_block_migration_guard.py": "verify.frontend.workbench_block_migration",
+    "group_summary_runtime_guard.py": "verify.frontend.group_summary_runtime.guard",
+    "hierarchy_browser_architecture_guard.py": "verify.frontend.hierarchy_browser.architecture.guard",
+    "page_orchestration_target_completion_guard.py": "verify.page_orchestration.target_completion.guard",
+    "scene_orchestration_provider_shape_guard.py": "verify.scene_orchestration.provider_shape.guard",
+    "search_groupby_savedfilters_guard.py": "verify.frontend.search_groupby_savedfilters.guard",
+    "unified_page_contract_v2_harmony_h5_compile_acceptance_guard.py":
+        "verify.unified_page_contract.v2.harmony_h5_compile_acceptance.host",
+    "user_delete_data_closure_guard.py": "verify.user_delete_data.closure_guard.self_test",
+    "workspace_home_provider_split_guard.py": "verify.workspace_home.provider_split.guard",
+}
+
 RULES = (
+    *(
+        Rule((
+            "frontend/apps/mobile/src/pages/contract/index.vue",
+            f"frontend/apps/mobile/scripts/{name}_test.ts",
+            *(f"frontend/apps/mobile/src/pages/contract/{path}" for path in modules),
+        ), (f"verify.frontend.mobile_{name}.unit",), exact_paths=True)
+        for name, modules in MOBILE_CONTRACT_RULES.items()
+    ),
+    Rule((
+        "frontend/packages/schema/src/recordEntryWire.ts",
+        "frontend/apps/web/src/app/runtime/recordEntryContract.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts",
+    ), (
+        "verify.frontend.mobile_primary_record_source.unit",
+        "verify.frontend.collection_row_action_identity.unit",
+        "verify.frontend.route_query.unit",
+    ), exact_paths=True),
+    Rule((
+        "frontend/apps/web/src/api/intents.ts",
+        "frontend/apps/web/src/stores/navigationProjectionActions.ts",
+        "frontend/apps/web/src/api/client.ts",
+        "frontend/apps/web/src/api/configurationPreview.ts",
+        "frontend/apps/web/src/api/intentRequestIdentity.ts",
+        "frontend/apps/web/src/app/contextEpoch.ts",
+        "frontend/apps/web/scripts/intent_request_coalescing_test.ts",
+    ), (
+        "verify.frontend.intent_request_coalescing.unit",
+        "verify.frontend.session_persistence.recovery.unit",
+        "verify.frontend.system_state_recovery.unit",
+    ), exact_paths=True),
+    Rule((
+        "frontend/apps/mobile/src/runtime/intentSession.ts",
+        "frontend/apps/mobile/src/pages/login/index.vue",
+    ), (
+        "verify.frontend.mobile_primary_record_source.unit",
+        "verify.frontend.mobile_temporal_field.unit",
+        "verify.frontend.mobile_viewport.unit",
+    ), exact_paths=True),
+    Rule(("frontend/apps/mobile/scripts/record_field_results_fixture.ts",), (
+        "verify.frontend.mobile_record_persistence.unit",
+        "verify.frontend.mobile_many2many_members.unit",
+        "verify.frontend.mobile_native_selection.unit",
+        "verify.frontend.mobile_structured_field.unit",
+    ), exact_paths=True),
+    Rule((
+        "frontend/apps/mobile/src/App.vue",
+        "frontend/apps/mobile/src/pages/home/index.vue",
+        "frontend/apps/mobile/src/pages/contract/intentFailure.ts",
+        "frontend/apps/mobile/src/pages/login/index.vue",
+        "frontend/apps/mobile/src/styles/design-system.css",
+        "frontend/apps/mobile/src/styles/design-system.scss",
+    ), (
+        "verify.frontend.mobile_viewport.unit",
+        "verify.frontend.auth_surface.guard",
+        "verify.frontend.theme_profile.unit",
+    ), exact_paths=True),
+    *(
+        Rule((f"scripts/verify/{script}",), (target,), exact_paths=True)
+        for script, target in FRONTEND_GUARD_TARGETS.items()
+    ),
+    Rule(("frontend/packages/schema/src/recordFormCapabilities.ts",), (
+        "verify.frontend.mobile_record_persistence.unit",
+        "verify.frontend.mobile_attachment_timeline.unit",
+        "verify.frontend.native_collaboration_presentation.unit",
+    ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/onchangeWidgetStatus.ts",), (
+        "verify.frontend.mobile_relation_row_patch.unit",
+        "verify.frontend.onchange_roundtrip.guard",
+    ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/attachmentMemberLabels.ts",), (
+        "verify.frontend.mobile_attachment_field.unit", "verify.frontend.record_form_hydration.unit",
+    ), exact_paths=True),
+    Rule(("frontend/apps/web/src/pages/contractForm/recordHydration.ts",), (
+        "verify.frontend.record_form_hydration.unit",
+    ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/referenceWire.ts",), (
+        "verify.frontend.mobile_structured_field.unit",
+        "verify.frontend.canonical_form_presenter.unit",
+        "verify.frontend.record_form_hydration.unit",
+    ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/nativeRelationContext.ts",), (
+        "verify.frontend.mobile_many2one_candidates.unit",
+        "verify.frontend.mobile_relation_child_interaction.unit",
+        "verify.frontend.professional_relation_lifecycle.unit",
+    ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/nativeRelationSearch.ts",), (
+        "verify.frontend.mobile_many2one_candidates.unit",
+        "verify.frontend.professional_relation_lifecycle.unit",
+    ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/nativeRelationDraft.ts",), (
+        "verify.frontend.mobile_many2one_candidates.unit",
+        "verify.frontend.professional_relation_lifecycle.unit",
+        "verify.frontend.relation_quick_create.unit",
+    ), exact_paths=True),
+    Rule((
+        "frontend/packages/schema/src/attachmentDeleteWire.ts",
+        "frontend/packages/schema/src/attachmentUploadWire.ts",
+    ), (
+        "verify.frontend.mobile_attachment_timeline.unit",
+        "verify.frontend.create_record_user_journey.unit",
+    ), exact_paths=True),
+    Rule((
+        "frontend/apps/web/scripts/native_chatter_ownership_test.mjs",
+        "frontend/apps/web/scripts/native_collaboration_presentation_test.ts",
+        "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordCollaborationPresentation.ts",
+        "frontend/packages/schema/src/attachmentUploadWire.ts",
+    ), ("verify.frontend.native_collaboration_presentation.unit",), exact_paths=True),
+    Rule(("frontend/packages/schema/src/submissionReadinessWire.ts",), (
+        "verify.frontend.mobile_primary_record_source.unit",
+        "verify.frontend.submission_readiness_notice_contract.unit",
+    ), exact_paths=True),
+    Rule(("frontend/apps/web/scripts/submission_readiness_notice_contract_test.ts",), (
+        "verify.frontend.submission_readiness_notice_contract.unit",
+    ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/actionConfirmationWire.ts",), (
+        "verify.action_view_runtime_smoke.behavior",
+        "verify.frontend.mobile_primary_record_source.unit",
+        "verify.frontend.canonical_form_presenter.unit",
+    ), exact_paths=True),
+    Rule(("frontend/packages/schema/src/nativeRelationQuickCreate.ts",), (
+        "verify.frontend.mobile_many2one_candidates.unit",
+        "verify.frontend.relation_quick_create.unit",
+    ), exact_paths=True),
+    Rule((
+        "frontend/apps/web/src/pages/contractForm/relationQuickCreate.ts",
+        "frontend/apps/web/scripts/relation_quick_create_test.ts",
+    ), ("verify.frontend.relation_quick_create.unit",), exact_paths=True),
     Rule(("scripts/verify/ci_artifact_host_write_guard.py", "scripts/verify/test_ci_artifact_host_write_guard.py"), ("verify.ci.scheduled_gates",)),
     Rule(("scripts/ci/contract_mechanism_impact.py", "scripts/ci/test_contract_mechanism_impact.py", "config/ci/contract_mechanism_impact_v1.json"), ("verify.contract.mechanism_impact.unit",)),
     Rule((
@@ -452,6 +620,12 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/api_data_import.py",
+        "frontend/apps/web/src/app/action_runtime/useActionViewContractActionButtonRuntime.ts",
+        "frontend/apps/web/src/app/action_runtime/useHierarchyCommandRuntime.ts",
+        "frontend/apps/web/src/app/contract/recordFieldActions.ts",
+        "frontend/apps/web/src/app/runtime/actionViewContractActionRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
     ), ("verify.frontend.product_language.guard",)),
     Rule((
         "docs/low_code_config_capability_iteration.md",
@@ -480,7 +654,10 @@ RULES = (
          ("verify.frontend.modifiers_runtime.guard",)),
     Rule(("scripts/verify/onchange_line_patch_guard.py",),
          ("verify.frontend.onchange_line_patch.guard",)),
-    Rule(("scripts/verify/relation_read_closure_guard.py",),
+    Rule(("scripts/verify/relation_read_closure_guard.py",
+          "frontend/apps/web/scripts/relation_read_closure_test.ts",
+          "frontend/apps/web/src/pages/contractForm/useRelationRuntime.ts",
+          "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts"),
          ("verify.frontend.relation_read_closure.guard",)),
     Rule(("scripts/verify/x2many_inline_edit_guard.py",),
          ("verify.frontend.x2many_inline_edit.guard",)),
@@ -529,6 +706,13 @@ RULES = (
     ), ("verify.frontend.contract_v2_occurrence_authority.unit",)),
     Rule((
         "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue",
+        "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
+        "frontend/apps/web/src/pages/contractForm/relationSearchControls.ts",
+        "frontend/apps/web/src/pages/contractForm/relationCreateDialogRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
         "frontend/apps/web/src/pages/contractForm/useRelationRuntime.ts",
         "frontend/apps/web/src/pages/contractForm/professionalRelationLifecycleModel.ts",
@@ -875,6 +1059,10 @@ RULES = (
     )),
     Rule((
         "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalManyToManySelect.vue",
+        "frontend/apps/web/src/components/template/relationField.types.ts",
+        "scripts/verify/frontend_professional_relation_field_guard.py",
+        "scripts/verify/test_frontend_professional_relation_field_guard.py",
         "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
         "frontend/apps/web/scripts/readonly_block_component_test.mjs",
@@ -913,7 +1101,7 @@ RULES = (
     Rule((
         "frontend/apps/web/src/app/routeQuery.ts",
         "frontend/apps/web/src/app/runtime/actionViewRoutePresetRuntime.ts",
-        "frontend/apps/web/src/views/SceneView.vue",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
         "frontend/apps/web/scripts/record_entry_contract_test.ts",
         "frontend/apps/web/scripts/route_query_normalization_test.ts",
     ), (
@@ -1943,6 +2131,7 @@ RULES = (
     Rule((
         "scripts/verify/action_view_contract_action_runtime_smoke.js",
         "scripts/verify/action_view_route_runtime_smoke.js",
+        "frontend/apps/web/src/app/contract/actionPrompt.ts",
     ), (
         "verify.action_view_runtime_smoke.behavior",
     )),
@@ -1980,6 +2169,9 @@ RULES = (
         "verify.frontend.console.guard",
     )),
     Rule((
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+        "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
         "frontend/apps/web/src/pages/contractForm/CanonicalActionBar.vue",
         "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
         "frontend/apps/web/src/pages/contractForm/professionalWorkflowModel.ts",
@@ -1990,6 +2182,9 @@ RULES = (
         "frontend/apps/web/scripts/professional_workflow_model_test.ts",
         "frontend/apps/web/scripts/workflow_reason_trigger_test.ts",
         "frontend/apps/web/scripts/workflow_disabled_reason_browser_test.mjs",
+        "frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",
+        "frontend/apps/web/scripts/fixtures/contract_act_legacy_runtime_save.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
         "scripts/verify/frontend_professional_workflow_guard.py",
         "scripts/verify/test_frontend_professional_workflow_guard.py",
     ), (
@@ -2074,8 +2269,11 @@ RULES = (
     Rule((
         "/components/template/FormSection.vue",
         "/components/template/formSection.mapper.ts",
+        "/components/template/formSection.adapter.ts",
         "/components/template/formSection.types.ts",
         "/app/presentation/contractFormPresenter.ts",
+        "frontend/apps/web/src/pages/contractForm/relationSelectionRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/useRelationRuntime.ts",
         "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
     ), (
         "verify.frontend.canonical_form_presenter.unit",
@@ -2240,7 +2438,7 @@ RULES = (
         "verify.frontend.page_pattern_reference_parity.unit",
     )),
     Rule((
-        "/views/SceneView.vue",
+        "/pages/ContractPageRoute.vue",
         "/app/sceneEntryContract.ts",
         "addons/smart_core/tests/test_scene_provider_target_identity_merge.py",
     ), (
@@ -2298,16 +2496,28 @@ RULES = (
         "verify.frontend.style_system.guard",
     )),
     Rule((
+        "frontend/apps/web/scripts/onchange_roundtrip_race_test.mjs",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/onchangeRoundtripIdentity.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+        "scripts/verify/onchange_roundtrip_guard.py",
+    ), ("verify.frontend.onchange_roundtrip.guard",)),
+    Rule((
         "frontend/apps/web/src/pages/ContractFormPage.vue",
         "frontend/apps/web/src/pages/contractForm/intakeAutosave.ts",
         "frontend/apps/web/src/pages/contractForm/useIntakeAutosaveRuntime.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
         "frontend/apps/web/src/pages/contractForm/useRecordFormState.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
         "frontend/apps/web/scripts/intake_autosave_runtime_test.ts",
         "frontend/apps/web/scripts/create_default_hydration_test.ts",
         "frontend/apps/web/scripts/create_record_user_journey_test.ts",
         "frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs",
+        "frontend/apps/web/src/pages/contractForm/nativeAttachmentDelete.ts",
+        "frontend/apps/web/src/pages/contractForm/nativeAttachmentUpload.ts",
+        "frontend/apps/web/src/pages/contractForm/nativeAttachmentVersion.ts",
         "frontend/apps/web/scripts/contract_form_save_failure_recovery_test.ts",
         "frontend/apps/web/scripts/contract_form_dirty_semantics_test.ts",
     ), (
@@ -2317,6 +2527,27 @@ RULES = (
         "verify.frontend.contract_form_save_failure_recovery.unit",
         "verify.frontend.contract_form_dirty_semantics.unit",
         "verify.frontend.contract_basis.unit",
+    )),
+    Rule((
+        "/components/template/fieldChange.dispatcher.ts",
+        "/components/template/formSection.adapter.ts",
+        "/components/template/NativeFormTreeRenderer.vue",
+        "/components/template/FormSection.vue",
+    ), (
+        "verify.frontend.contract_form_dirty_semantics.unit",
+        "verify.frontend.contract_field_occurrence_identity.unit",
+    )),
+    Rule((
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+        "frontend/apps/web/scripts/record_form_hydration_test.ts",
+    ), ("verify.frontend.record_form_hydration.unit",)),
+    Rule((
+        "frontend/apps/web/src/api/data.ts",
+        "frontend/apps/web/src/pages/contractForm/recordWriteProtocol.ts",
+    ), (
+        "verify.frontend.record_form_hydration.unit",
+        "verify.frontend.contract_form_save_failure_recovery.unit",
     )),
     Rule((
         "addons/smart_construction_core/services/contract_governance_overrides.py",
@@ -2435,6 +2666,7 @@ RULES = (
         "/views/ActionView.vue",
         "/app/action_runtime/useActionViewSelectionActionRuntime.ts",
         "/app/runtime/actionViewSelectionExportRuntime.ts",
+        "/app/runtime/actionViewBatchActionFlowRuntime.ts",
         "/app/runtime/actionViewBatchRuntime.ts",
         "frontend/apps/web/scripts/action_view_selection_feedback_test.ts",
         "/app/runtime/actionViewInteractionRuntime.ts",
@@ -2450,6 +2682,23 @@ RULES = (
         "verify.frontend.action_view_selection_feedback.unit",
         "verify.frontend.contract_basis.unit",
         "verify.frontend.style_system.guard",
+    )),
+    Rule((
+        "/app/runtime/actionViewCollectionCapabilityRuntime.ts",
+        "frontend/apps/web/scripts/collection_action_capability_test.ts",
+    ), (
+        "verify.frontend.collection_action_capability.unit",
+        "verify.frontend.action_view_selection_feedback.unit",
+    )),
+    Rule((
+        "/components/business/NativeImportWizard.vue",
+        "/app/action_runtime/nativeImportLifecycle.ts",
+        "/app/action_runtime/useActionViewCollectionActionRuntime.ts",
+        "frontend/apps/web/scripts/native_import_lifecycle_test.ts",
+        "scripts/verify/frontend_native_import_browser.mjs",
+    ), (
+        "verify.frontend.collection_action_capability.unit",
+        "verify.frontend.native_import.browser",
     )),
     # 契约基础台账与它的守卫是 contract_basis 行为锁的直接输入。改台账/守卫
     # 却落到「未映射」会让这份完整性缺口只能靠人工挑目标，甚至漏跑到交付冻结。
@@ -2622,7 +2871,15 @@ RULES = (
         "frontend/apps/web/src/api/executeModelAction.ts",
         "frontend/apps/web/src/api/myWork.ts",
         "frontend/apps/web/scripts/native_action_execution_test.mjs",
+        "frontend/apps/web/src/app/contract/recordFieldActions.ts",
     ), ("verify.frontend.native_action_execution.unit",)),
+    Rule((
+        "frontend/apps/web/src/app/contract/recordFieldActions.ts",
+        "frontend/apps/web/src/components/business/ContractReasonDialog.vue",
+        "frontend/apps/web/src/components/business/IntentConfirmationDialog.vue",
+        "frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue",
+        "frontend/apps/web/scripts/payment_settlement_introduce_dialog_amount_test.mjs",
+    ), ("verify.frontend.payment_settlement_introduce.amount.unit",)),
     Rule((
         "addons/smart_construction_core/models/support/native_business_operations.py",
         "addons/smart_construction_core/services/native_business_action_contract.py",
@@ -3059,8 +3316,7 @@ RULES = (
         "frontend/apps/web/src/components/product-page-header/ProductPageHeader.vue",
         "frontend/apps/web/src/app/activityPageTitle.ts",
         "frontend/apps/web/src/router/index.ts",
-        "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
-        "frontend/apps/web/src/views/SceneView.vue",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
         "frontend/apps/web/src/views/MyWorkView.vue",
         "frontend/apps/web/scripts/product_page_header_adapter_contract_test.ts",
     ), (
@@ -3078,8 +3334,12 @@ RULES = (
         "scripts/verify/test_frontend_delivery_hardening_guard.py",
         "scripts/verify/error_state_component_test.cjs",
         "addons/smart_construction_core/views/core/settlement_views.xml",
+        "frontend/apps/web/src/components/business/IntentConfirmationDialog.vue",
         "frontend/apps/web/src/components/StatusPanel.vue",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
         "frontend/apps/web/src/pages/ContractFormRoute.vue",
+        "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
         "frontend/apps/web/src/pages/contractFormRouteLoader.ts",
         "frontend/apps/web/src/App.vue",
         "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
@@ -3614,6 +3874,9 @@ RULES = (
         "verify.frontend.dev.incremental.unit",
         "verify.frontend.playwright_vendor_coupling.guard",
     )),
+    Rule(("frontend/apps/web/scripts/form_contract_authority_browser_test.mjs",), (
+        "verify.frontend.playwright_vendor_coupling.guard",
+    ), exact_paths=True),
     Rule((
         "addons/smart_core/core/native_action_view_set.py",
         "addons/smart_core/app_config_engine/services/resolvers/action_resolver.py",
@@ -3676,9 +3939,16 @@ RULES = (
     )),
     Rule((
         "scripts/verify/unified_page_contract_v2_intent_guard.py",
+        "frontend/apps/mobile/src/pages/contract/index.vue",
+        "frontend/apps/mobile/src/pages/contract/intentFailure.ts",
+        "frontend/apps/mobile/src/pages/contract/attachmentTimeline.ts",
     ), (
         "verify.unified_page_contract.v2.intent",
     )),
+    Rule((
+        "frontend/apps/web/src/app/action_runtime/useActionViewCollectionFieldRuntime.ts",
+        "frontend/apps/web/scripts/collection_field_action_test.ts",
+    ), ("verify.frontend.collection_field_action.unit",), exact_paths=True),
     Rule((
         "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
         "scripts/verify/test_unified_page_contract_v2_web_consumer_guard.py",
@@ -3764,8 +4034,8 @@ RULES = (
     )),
     Rule((
         "frontend/apps/web/src/app/contracts/v2/client.ts",
-        "frontend/apps/web/src/app/contracts/v2/pageRendererProjection.ts",
-        "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
         "frontend/apps/web/scripts/readonly_block_component_test.mjs",
         "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
         "frontend/apps/web/scripts/scene_entry_contract_test.ts",
@@ -3776,6 +4046,22 @@ RULES = (
         "verify.frontend.contract_projection_authority.unit",
         "verify.frontend.contract_v2_runtime_policy.unit",
         "verify.frontend.scene_entry_contract.unit",
+    )),
+    Rule((
+        "frontend/apps/web/src/app/readonlyBlockRequest.ts",
+        "frontend/apps/web/src/api/chartFetch.ts",
+        "frontend/apps/web/src/components/page/blocks/BlockChartDataset.vue",
+    ), (
+        "verify.frontend.contract_projection_authority.unit",
+        "verify.frontend.chart_dataset.unit",
+    )),
+    Rule((
+        "frontend/apps/web/src/app/readonlyBlockRequest.ts",
+        "frontend/apps/web/src/api/boqImportPreview.ts",
+        "frontend/apps/web/src/components/page/blocks/BlockBoqImportPreview.vue",
+    ), (
+        "verify.frontend.contract_projection_authority.unit",
+        "verify.frontend.boq_import_preview.unit",
     )),
     Rule((
         "addons/smart_core/tests/test_saved_search_capability_projection.py",
@@ -4550,7 +4836,6 @@ RULES = (
     ), exact_paths=True, override=True),
     Rule((
         "frontend/apps/web/src/app/sceneEntryContract.ts",
-        "frontend/apps/web/src/views/SceneView.vue",
     ), (
         "verify.frontend.navigation_shell.unit",
         "verify.frontend.route_query.unit",
@@ -4580,6 +4865,11 @@ DEVELOPMENT_ALLOWED_CANDIDATE_LIGHT_TARGETS = frozenset({
     "verify.release.business_completion.unit",
     "verify.quick.input_scope.unit",
     "verify.local.dev.frontend.quick.unit",
+    # Synthetic local import receipts in a loopback browser.
+    "verify.frontend.native_import.browser",
+    "verify.frontend.hierarchy_browser.architecture.guard",
+    # Native relation quick creation uses offline intent fixtures.
+    "verify.frontend.relation_quick_create.unit",
 })
 # Run bookkeeping and narrative documentation carry no frontend source input:
 # reconciling `.agent/` state or writing an iteration record must never be reported

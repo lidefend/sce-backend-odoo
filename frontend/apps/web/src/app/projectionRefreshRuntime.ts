@@ -5,9 +5,17 @@ type RefreshTarget = 'scene_projection' | 'workbench_projection' | 'role_surface
 export interface ProjectionRefreshContext {
   policy?: ProjectionRefreshPolicy | null;
   refreshScene?: () => Promise<void> | void;
-  refreshWorkbench?: () => Promise<void> | void;
-  refreshRoleSurface?: () => Promise<void> | void;
+  refreshSession?: () => Promise<void> | void;
+  ownsOperation?: () => boolean;
   recordTrace?: (params: { intent: string; writeMode?: string; latencyMs?: number | null }) => void;
+}
+
+export function projectionRefreshPolicyForMode(mode: unknown): ProjectionRefreshPolicy | undefined {
+  if (mode === 'none') return { on_success: [], mode, scope: 'page' };
+  if (mode !== 'partial' && mode !== 'full') return undefined;
+  const targets = ['scene_projection'];
+  if (mode === 'full') targets.push('workbench_projection');
+  return { on_success: targets, mode, scope: 'page' };
 }
 
 function normalizeTargets(policy?: ProjectionRefreshPolicy | null): RefreshTarget[] {
@@ -28,20 +36,21 @@ function normalizeTargets(policy?: ProjectionRefreshPolicy | null): RefreshTarge
 export async function executeProjectionRefresh(ctx: ProjectionRefreshContext) {
   const startedAt = Date.now();
   const targets = normalizeTargets(ctx.policy);
+  let sessionRefreshed = false;
   for (const target of targets) {
+    if (ctx.ownsOperation?.() === false) break;
     if (target === 'scene_projection') {
       await ctx.refreshScene?.();
-    } else if (target === 'workbench_projection') {
-      await ctx.refreshWorkbench?.();
-    } else if (target === 'role_surface_projection') {
-      await ctx.refreshRoleSurface?.();
+    } else if (!sessionRefreshed) {
+      sessionRefreshed = true;
+      await ctx.refreshSession?.();
     }
   }
   const elapsed = Date.now() - startedAt;
   // Client-only trace label for the local projection-refresh step.  The
   // ``local:`` namespace cannot collide with a dispatched contract intent, so
   // it is never mistaken for one (see scripts/verify/frontend_decision_authority.py).
-  ctx.recordTrace?.({
+  if (targets.length && ctx.ownsOperation?.() !== false) ctx.recordTrace?.({
     intent: 'local:projection_refresh',
     writeMode: targets.join(','),
     latencyMs: elapsed,

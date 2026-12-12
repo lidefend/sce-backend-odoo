@@ -1,26 +1,16 @@
 import { contractGapError } from '../contract/contractGap';
 import { buildPageRouteTarget } from '../contracts/v2/pageEntry';
 
+import {
+  entryIntentImpliesWrite, normalizeRecordOpenIntent, recordEntryRenderProfile, type RecordOpenIntent,
+} from '../../../../../packages/schema/src/recordEntryWire';
+
+export {
+  entryIntentImpliesWrite, normalizeRecordOpenIntent, RECORD_ENTRY_INTENTS, WRITE_IMPLYING_RECORD_ENTRY_INTENTS,
+  type RecordOpenIntent,
+} from '../../../../../packages/schema/src/recordEntryWire';
+
 type Dict = Record<string, unknown>;
-
-export const RECORD_ENTRY_INTENTS = [
-  'open',
-  'handling',
-  'explicit_readonly',
-  'explicit_edit',
-] as const;
-
-export type RecordOpenIntent = typeof RECORD_ENTRY_INTENTS[number];
-
-/**
- * 声明了「进入后可编辑」的意图集合。缺失写权限事实时不得降级为只读，
- * 必须作为ContractGapError停机（T5：分开「明确禁止」与「声明缺失」）。
- */
-export const WRITE_IMPLYING_RECORD_ENTRY_INTENTS = ['open', 'handling', 'explicit_edit'] as const;
-
-export function entryIntentImpliesWrite(intent: RecordOpenIntent): boolean {
-  return (WRITE_IMPLYING_RECORD_ENTRY_INTENTS as readonly string[]).includes(intent);
-}
 
 /** 正式记录入口契约的声明归属层，供停机引用。 */
 export const RECORD_ENTRY_DECLARATION_LAYER = 'P0:smart_core:entry_target.record_entry';
@@ -67,13 +57,6 @@ export interface RecordOpenTarget {
 
 export function normalizeModelWriteAuthority(raw: unknown): boolean | null {
   return typeof raw === 'boolean' ? raw : null;
-}
-
-export function normalizeRecordOpenIntent(raw: unknown): RecordOpenIntent | null {
-  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
-  return (RECORD_ENTRY_INTENTS as readonly string[]).includes(value)
-    ? value as RecordOpenIntent
-    : null;
 }
 
 export function resolveRecordEntryId(rawId: unknown): number | string | null {
@@ -174,12 +157,10 @@ export function resolveRecordOpenTarget(entry: RecordEntryContract): RecordOpenT
       requiredDeclarationLayer: RECORD_ENTRY_DECLARATION_LAYER,
     }, '记录入口缺少已生效场景身份：前端不得回退到 /f 或 /r 路由');
   }
-  const editable = (entry.entryIntent === 'open' || entry.entryIntent === 'handling' || entry.entryIntent === 'explicit_edit')
-    && entry.modelWriteAuthority === true;
   return buildPageRouteTarget(sceneKey, {
     ...(entry.carryQuery || {}),
     record_id: String(recordId),
-    render_profile: editable ? 'edit' : 'readonly',
+    render_profile: recordEntryRenderProfile(entry.entryIntent, entry.modelWriteAuthority),
   });
 }
 

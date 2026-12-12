@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -12,6 +13,7 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     followers = read_text("frontend/apps/web/src/pages/contractForm/ProfessionalFollowerManager.vue")
     model = read_text("frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts")
     attachment_runtime = read_text("frontend/apps/web/src/pages/contractForm/useNativeAttachmentRuntime.ts")
+    attachment_delete = read_text("frontend/apps/web/src/pages/contractForm/nativeAttachmentDelete.ts")
     chatter_runtime = read_text("frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts")
     collaboration_contract = read_text("frontend/apps/web/src/pages/contractForm/collaborationContract.ts")
     collaboration_realtime = read_text("frontend/apps/web/src/pages/contractForm/collaborationRealtime.ts")
@@ -95,11 +97,30 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("attachment deletion presentation must consume explicit backend authority")
     if "entry.attachment?.can_delete === true" not in model or "entry.attachment.delete_intent === 'chatter.attachment.delete'" not in model:
         failures.append("attachment deletion authority must require the exact backend intent")
-    if "!canDeleteCollaborationAttachment(entry)" not in attachment_runtime or "deleteChatterAttachment" not in attachment_runtime:
+    if (
+        "!canDeleteCollaborationAttachment(entry)" not in attachment_runtime
+        or "!params.canDelete(attachmentId)" not in attachment_runtime
+        or "await execute(ownsDelete, () => params.canDelete(attachmentId))" not in attachment_runtime
+        or "const write = options.write ?? deleteChatterAttachment" not in attachment_delete
+        or "if (!ownsWrite() || !operation.current() || !canDispatch() || (version && !previous)) return null;" not in attachment_delete
+    ):
         failures.append("attachment delete handler must independently reject missing or denied authority")
-    if "confirmAndDeleteNativeAttachment" not in contract_page or "intentConfirmationRef.value?.confirm" not in contract_page or "deleteNativeAttachment(entry)" not in contract_page:
+    attachment_confirmation = re.search(
+        r"await deleteNativeAttachment\(entry, \(owner\) => intentConfirmationRef\.value\?\.confirm\(\{[\s\S]*?\}, owner\)",
+        contract_page,
+    )
+    if not attachment_confirmation or not re.search(
+        r"if \(!await requestConfirmation\(request\) \|\| !ownsDelete\(\)\) return;\s+} finally \{[^}]*}\s+const result = await execute\(",
+        attachment_runtime,
+    ):
         failures.append("attachment deletion must settle through the professional confirmation component")
-    if attachment_runtime.count("!params.canUpload()") < 3:
+    upload_authority = (
+        r"function validateUpload\(file: File\) \{\s+if \(!params\.canUpload\(\)\)",
+        r"async function onAttachmentSelected\([\s\S]*?\|\| !params\.canUpload\(\)\) return;",
+        r"await fileToBase64\(file\);\s+if \(!ownsUpload\(\) \|\| !validateUpload\(file\)\) return;\s+const uploaded = await params\.uploadAttachment",
+        r"await fileToBase64\(item\.file\);\s+if \(!ownsUpload\(\)\) return false;\s+if \(!stillQueued\(\)\) continue;\s+if \(!validateUpload\(item\.file\)\) \{[^}]*}\s+const uploaded = await params\.uploadAttachment",
+    )
+    if any(not re.search(pattern, attachment_runtime) for pattern in upload_authority):
         failures.append("attachment upload handlers must independently reject missing or denied authority")
     if "(upload as Record<string, unknown>).intent === 'file.upload'" not in read_text("frontend/apps/web/src/pages/contractForm/collaborationContract.ts"):
         failures.append("attachment upload authority must require the exact backend intent")
@@ -131,7 +152,14 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("message deletion authority must require the exact backend intent")
     if "!canDeleteCollaborationMessage(entry)" not in chatter_runtime or "deleteChatterMessage" not in chatter_runtime:
         failures.append("message delete handler must independently reject missing or denied authority")
-    if "confirmAndDeleteNativeMessage" not in contract_page or "deleteNativeMessage(entry)" not in contract_page:
+    message_confirmation = re.search(
+        r"await deleteNativeMessage\(entry, \(owner\) => intentConfirmationRef\.value\?\.confirm\(\{[\s\S]*?\}, owner\)",
+        contract_page,
+    )
+    if not message_confirmation or not re.search(
+        r"await confirmMutation\(requestConfirmation, request\);\s+if \(!confirmed \|\| !requests\.isCurrent\(request\)\) return;\s+await deleteChatterMessage",
+        chatter_runtime,
+    ):
         failures.append("message deletion must settle through the professional confirmation component")
     if "canExecuteCollaborationCreateAction(action, 'activity')" not in chatter_runtime or "if (!exactReplyAuthorized && !canExecuteCollaborationCreateAction(action, activeMode.value)) return;" not in chatter_runtime or "canExecuteCollaborationCreateAction(action, mode)" not in chatter_runtime:
         failures.append("collaboration create handlers must independently enforce the active contract action when opening and executing")

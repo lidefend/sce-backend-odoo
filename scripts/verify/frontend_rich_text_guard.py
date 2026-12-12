@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OWNER = "frontend/apps/web/src/components/content/ScRichText.vue"
 CONSUMERS = {
     "frontend/apps/web/src/components/professional-fields/ProfessionalBaseFieldControl.vue": 1,
-    "frontend/apps/web/src/components/page/blocks/BlockRichTextOverview.vue": 1,
+    # Readonly overview and the saved baseline shown during conflict review.
+    "frontend/apps/web/src/components/page/blocks/BlockRichTextOverview.vue": 2,
     "frontend/apps/web/src/components/template/FormSection.vue": 2,
     "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue": 1,
 }

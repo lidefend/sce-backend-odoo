@@ -23,6 +23,7 @@ import type { ContractV2NormalizedStore, ContractV2Snapshot } from '../src/app/c
 import {
   resolveActionViewPageSizeOptions,
   resolveActionViewPageSizeRange,
+  resolveActionViewSelectedPageSize,
 } from '../src/app/runtime/actionViewListPageSizeRuntime';
 import { isContractGapError } from '../src/app/contract/contractGap';
 import type { ContractGapError } from '../src/app/contract/contractGap';
@@ -77,6 +78,11 @@ const otherStore = createContractV2Store(snapshotWithSearch({
 }));
 check(resolveActionViewPageSizeOptions(otherStore), [25, 75], 'a second declaration is honoured verbatim');
 check(resolveActionViewPageSizeRange(otherStore), { min: 25, max: 75 }, 'a second range is honoured verbatim');
+check(resolveActionViewSelectedPageSize(store, '50'), 50, 'a declared selection restores from the address');
+check(resolveActionViewSelectedPageSize(store, '25'), undefined, 'being in range cannot grant an undeclared selection');
+check(resolveActionViewSelectedPageSize(otherStore, '25'), 25, 'the same value is usable when the contract declares it');
+check(resolveActionViewSelectedPageSize(store, 20.5), undefined, 'fractional values cannot select an integer page size');
+check(resolveActionViewSelectedPageSize(store, ['20']), undefined, 'ambiguous route values do not select a size');
 
 // 4. Fail-closed: baseline was proven working above, so a throw here is the
 //    removed declaration and not a broken harness.

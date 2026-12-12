@@ -31,7 +31,7 @@ function visibleExportFields(
   }, []);
 }
 
-function downloadBase64(filename: string, mimeType: string, contentB64: string): void {
+export function downloadBase64(filename: string, mimeType: string, contentB64: string): void {
   if (!contentB64) return;
   const binary = atob(contentB64);
   const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
@@ -52,9 +52,11 @@ export async function executeActionViewSelectionExport(options: {
   columnLabels: Record<string, string>;
   context: Record<string, unknown>;
   setBusy: (busy: boolean) => void;
+  ownsOperation: () => boolean;
   onSuccess: (count: number) => void;
   onFailure: (error: unknown) => void;
 }): Promise<void> {
+  if (!options.ownsOperation() || !options.ids.length) return;
   options.setBusy(true);
   try {
     const exportFields = visibleExportFields(
@@ -64,6 +66,7 @@ export async function executeActionViewSelectionExport(options: {
       options.columnLabels,
     );
     const fields = exportFields.map((item) => item.field);
+    if (!fields.length) throw new Error('当前选择没有可导出的字段');
     const result = await exportActionViewRecords({
       model: options.model,
       ids: options.ids,
@@ -71,6 +74,7 @@ export async function executeActionViewSelectionExport(options: {
       columnLabels: Object.fromEntries(exportFields.map((item) => [item.field, item.label])),
       context: options.context,
     });
+    if (!options.ownsOperation()) return;
     downloadBase64(result.file_name, result.mime_type, result.content_b64);
     options.onSuccess(Number(result.count || 0));
   } catch (error) {

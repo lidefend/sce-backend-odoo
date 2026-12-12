@@ -4,11 +4,13 @@ function firstText(value: unknown): string {
 }
 
 export function resolveContractFormRouteModel(options: {
+  routeName?: unknown;
   routeModel?: unknown;
   queryModel?: unknown;
   bootstrapModel?: unknown;
   contractModel?: unknown;
 }): string {
+  if (options.routeName === 'page') return firstText(options.bootstrapModel);
   return firstText(options.routeModel)
     || firstText(options.queryModel)
     || firstText(options.bootstrapModel)

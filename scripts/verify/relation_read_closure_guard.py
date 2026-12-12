@@ -61,10 +61,17 @@ def main() -> int:
         "canRead: row.can_read === true,",
         "canOpen: row.can_open === true,",
         "if (entry?.canRead !== true)",
-        "if (relationEntry(descriptor)?.canRead !== true) return [];",
-        "if (entry?.canRead !== true) return [];",
-        "if (relationEntry(resolvedDescriptor)?.canRead !== true) return;",
-        "if (!params.canRead) {",
+        "const source = relationSearchSource(name, relationSearchDialog.occurrenceKey);",
+        "if (!source) return [];",
+        "if (relationEntry(descriptor)?.canRead !== true) return;",
+        "if (!model || entry?.canRead !== true) return null;",
+        "const scope = relationCandidateScope(name, widgetId);",
+        "invalidateRelationCandidates(candidateKey);",
+        "if (nativeContext === null) return null;",
+        "fieldOccurrenceDecision(name, widgetId) !== 'writable'",
+        "if (!relation || !params.canRead || (candidateKey === params.fieldName && deniedRelationModels.has(relation))) {\n"
+        "      invalidateRelationCandidates(candidateKey);\n"
+        "      return [];",
         "if (!relation || !params.canRead || deniedRelationModels.has(relation)) return [];",
         "const contractAccessPolicy = computed<ContractAccessPolicy>(() => {",
         "if (policy.mode === 'block') {",
@@ -73,11 +80,6 @@ def main() -> int:
     for marker in frontend_required:
         if marker not in frontend:
             errors.append(f"frontend missing marker: {marker}")
-
-    # Both candidate-query callsites must pass the backend projection into the
-    # shared runtime, whose query and fetch paths each fail closed before I/O.
-    if frontend.count("canRead: entry?.canRead === true,") < 2:
-        errors.append("frontend missing canRead propagation in one of relation query paths")
 
     frontend_forbidden = [
         "canRead: row.can_read !== false,",

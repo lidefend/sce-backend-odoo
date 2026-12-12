@@ -35,10 +35,10 @@
     <PaymentSettlementIntroduceDialog
       v-if="introduceContract"
       :contract="introduceContract"
+      :field-name="field.name"
       :adapter="adapter"
       :open="dialogOpen"
       @close="dialogOpen = false"
-      @introduced="emit('reload-requested')"
       @busy-change="introduceBusy = $event"
     />
     <ScInlineState

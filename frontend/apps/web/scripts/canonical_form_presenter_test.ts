@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { decorateFormFavoriteField } from '../src/components/template/formSection.adapter';
 import contractV2Schema from '../../../../docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json';
 import { decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 import {
@@ -49,7 +50,6 @@ import { contractActionConfirmationPrompt } from '../src/pages/contractForm/acti
 import { canonicalFormActionIconClass } from '../src/pages/contractForm/canonicalFormActionIcon';
 import {
   buildCanonicalNativeFormBridge,
-  resolveCanonicalNativeFieldSchemas,
 } from '../src/pages/contractForm/canonicalNativeFormBridge';
 import { normalizeContractFieldValue } from '../src/pages/contractForm/valueUtils';
 import { relationCreateMode } from '../src/pages/contractForm/relationDescriptor';
@@ -68,10 +68,6 @@ import {
   buildContractFormActions,
   resolveContractActionForNativeOccurrence,
 } from '../src/pages/contractForm/contractActionPresentation';
-import {
-  applyInternalRelationContextSwitch,
-  settleRelationSelectionContextSwitch,
-} from '../src/pages/contractForm/relationSelectionRuntime';
 import {
   executeRecordFormReturn,
   resolveRelationCreateDialogCancelMessage,
@@ -95,7 +91,6 @@ import { collectUnifiedPageContractV2FieldWidgets } from '../src/app/contracts/u
 import { computed, reactive, ref } from 'vue';
 import { useRecordFormProgress } from '../src/pages/contractForm/useRecordFormProgress';
 import {
-  collectNativeFavoriteFieldNames,
   nativeNodeFieldDescriptor,
   nativeNodeWidget,
   nativeNodeWidgetSemantics,
@@ -121,31 +116,30 @@ assert.equal(formStructureFieldSemanticOrder({
   }],
 } as ContractV2Snapshot['formStructureContract'], 'undeclared_field'), undefined,
 'semantic order must not invent authority for undeclared fields');
+relationRuntime.relationSearchDialog.open = true;
 relationRuntime.relationSearchDialog.fieldName = 'project_id';
-relationRuntime.relationSearchDialog.descriptor = undefined;
 relationRuntime.relationSearchDialog.keyword = '唯一项目';
-relationRuntime.relationSearchDialog.options = [{ id: 41, label: '唯一项目' }];
+relationRuntime.relationSearchDialog.rows = [{ id: 41, label: '唯一项目', values: {} }];
 let selectedExactRelationId = 0;
 await relationRuntime.createRelationFromSearchDialog({
   resolveDescriptor: () => ({ type: 'many2one', relation: 'project.project' } as never),
   resolveMode: () => 'quick',
-  selectOption: (option) => { selectedExactRelationId = option.id; },
-  quickCreate: async () => { throw new Error('exact option must not quick-create'); },
+  quickCreate: async () => { selectedExactRelationId = 41; return true; },
   readValidationErrors: () => [],
   clearValidationErrors: () => {},
   openCreateForm: async () => { throw new Error('exact option must not open create form'); },
 });
-assert.equal(selectedExactRelationId, 41, 'an exact governed option must be selected without creating a duplicate');
+assert.equal(selectedExactRelationId, 41, 'quick creation delegates matching to the atomic operation even when results show an exact label');
 
 relationRuntime.relationSearchDialog.open = true;
+relationRuntime.relationSearchDialog.fieldName = 'project_id';
 relationRuntime.relationSearchDialog.keyword = '新项目';
-relationRuntime.relationSearchDialog.options = [];
+relationRuntime.relationSearchDialog.rows = [];
 let openedCreateField = '';
 let openedCreateModel = '';
 await relationRuntime.createRelationFromSearchDialog({
   resolveDescriptor: () => ({ type: 'many2one', relation: 'project.project' } as never),
   resolveMode: () => 'dialog',
-  selectOption: () => { throw new Error('missing option must not be selected'); },
   quickCreate: async () => { throw new Error('dialog mode must not quick-create'); },
   readValidationErrors: () => [],
   clearValidationErrors: () => {},
@@ -387,115 +381,6 @@ assert.equal(settleRelationCreateDialog({
 }), false, 'duplicate success messages must be idempotent');
 assert.equal(backfillCount, 1);
 assert.equal(closeSearchCount, 1);
-
-const contextSwitchFormData: Record<string, unknown> = { source_type: 7, note: '保留未保存内容' };
-const contextSwitchKeywords: Record<string, string> = { source_type: '来源类型' };
-let contextCode = '';
-let contextReloads = 0;
-let valueSeenByRouteGuard: unknown = 'not-observed';
-let otherDirtyValueSeenByRouteGuard = '';
-assert.equal(await applyInternalRelationContextSwitch({
-  fieldName: 'source_type',
-  formData: contextSwitchFormData,
-  relationKeywords: contextSwitchKeywords,
-  previousValue: false,
-  previousKeyword: '',
-  replaceRoute: async () => {
-    valueSeenByRouteGuard = contextSwitchFormData.source_type;
-    otherDirtyValueSeenByRouteGuard = String(contextSwitchFormData.note || '');
-    contextCode = 'finance.payment.apply.pay';
-  },
-  contextApplied: () => contextCode === 'finance.payment.apply.pay',
-  reload: async () => { contextReloads += 1; },
-}), true);
-assert.equal(valueSeenByRouteGuard, false, 'internal context navigation must not dirty itself');
-assert.equal(otherDirtyValueSeenByRouteGuard, '保留未保存内容', 'unrelated dirty values must remain guarded');
-assert.equal(contextSwitchFormData.source_type, 7, 'selected required relation must survive route replacement');
-assert.equal(contextSwitchKeywords.source_type, '来源类型');
-assert.equal(contextReloads, 1, 'an applied internal context route must reload exactly once');
-
-contextCode = '';
-contextReloads = 0;
-assert.equal(await applyInternalRelationContextSwitch({
-  fieldName: 'source_type',
-  formData: contextSwitchFormData,
-  relationKeywords: contextSwitchKeywords,
-  previousValue: false,
-  previousKeyword: '',
-  replaceRoute: async () => {},
-  contextApplied: () => false,
-  reload: async () => { contextReloads += 1; },
-}), false);
-assert.equal(contextSwitchFormData.source_type, 7, 'cancelled navigation must preserve the selected relation');
-assert.equal(contextReloads, 0, 'cancelled navigation must not reload and clear the form');
-
-let settledDirtyCount = 0;
-let settledDependentClearCount = 0;
-let settledError = '';
-assert.equal(await settleRelationSelectionContextSwitch({
-  switchContext: async () => true,
-  finalizeUnswitchedSelection: () => {
-    settledDirtyCount += 1;
-    settledDependentClearCount += 1;
-  },
-  reportError: (error) => { settledError = String(error); },
-}), true, 'an applied context switch must remain owned by reload');
-assert.equal(settledDirtyCount, 0, 'an applied context switch must not duplicate dirty bookkeeping');
-assert.equal(settledDependentClearCount, 0, 'an applied context switch must not clear dependents twice');
-assert.equal(settledError, '');
-
-assert.equal(await settleRelationSelectionContextSwitch({
-  switchContext: async () => false,
-  finalizeUnswitchedSelection: () => {
-    settledDirtyCount += 1;
-    settledDependentClearCount += 1;
-  },
-  reportError: (error) => { settledError = String(error); },
-}), false, 'cancelled context navigation must settle as an ordinary local selection');
-assert.equal(settledDirtyCount, 1, 'cancelled navigation must mark the selection dirty exactly once');
-assert.equal(settledDependentClearCount, 1, 'cancelled navigation must clear dependents exactly once');
-assert.equal(contextSwitchFormData.source_type, 7, 'cancel bookkeeping must retain the selected value');
-
-const rejectedContextFormData: Record<string, unknown> = {
-  source_type: 11,
-  note: '拒绝后仍保留的其他未保存内容',
-};
-const rejectedContextKeywords: Record<string, string> = { source_type: '来源类型' };
-let rejectedReloads = 0;
-let rejectedGuardValue: unknown = 'not-observed';
-let rejectedErrorReports = 0;
-assert.equal(await settleRelationSelectionContextSwitch({
-  switchContext: () => applyInternalRelationContextSwitch({
-    fieldName: 'source_type',
-    formData: rejectedContextFormData,
-    relationKeywords: rejectedContextKeywords,
-    previousValue: false,
-    previousKeyword: '',
-    replaceRoute: async () => {
-      rejectedGuardValue = rejectedContextFormData.source_type;
-      throw new Error('ROUTE_REPLACE_REJECTED');
-    },
-    contextApplied: () => false,
-    reload: async () => { rejectedReloads += 1; },
-  }),
-  finalizeUnswitchedSelection: () => {
-    settledDirtyCount += 1;
-    settledDependentClearCount += 1;
-  },
-  reportError: (error) => {
-    rejectedErrorReports += 1;
-    settledError = error instanceof Error ? error.message : String(error);
-  },
-}), false, 'a rejected route replacement must be contained as an unswitched selection');
-assert.equal(settledDirtyCount, 2, 'rejected navigation must mark dirty exactly once');
-assert.equal(settledDependentClearCount, 2, 'rejected navigation must clear dependents exactly once');
-assert.equal(settledError, 'ROUTE_REPLACE_REJECTED', 'rejected navigation must remain diagnosable');
-assert.equal(rejectedErrorReports, 1, 'rejected navigation must report its error exactly once');
-assert.equal(rejectedGuardValue, false, 'the selected relation must not trip its own route guard');
-assert.equal(rejectedReloads, 0, 'rejected navigation must never reload');
-assert.equal(rejectedContextFormData.source_type, 11, 'rejected navigation must restore the selected value');
-assert.equal(rejectedContextKeywords.source_type, '来源类型', 'rejected navigation must restore the selected label');
-assert.equal(rejectedContextFormData.note, '拒绝后仍保留的其他未保存内容', 'other unsaved fields must remain protected');
 
 function snapshot(): ContractV2Snapshot {
   return {
@@ -1144,30 +1029,13 @@ assert.equal(nativeNodeWidget({
     widgetOptions: { kind: 'date_range', end_field: 'date' },
   },
 }), 'daterange');
-const declaredFavoriteFields = new Set<string>();
-collectNativeFavoriteFieldNames([
-  { type: 'field', name: 'dashboard_visible', widget: 'checkbox', string: '仪表板' },
-  { type: 'field', name: 'component_favorite', widget: 'checkbox', componentConfig: { nativeWidget: 'boolean_favorite' } },
-  { type: 'field', name: 'favorite_flag', widget: 'boolean_favorite' },
-  { type: 'field', name: 'is_favorite', widget: 'checkbox' },
-], declaredFavoriteFields);
-assert.deepEqual(
-  [...declaredFavoriteFields],
-  ['favorite_flag'],
-  'favorite persistence is selected only by declared native widget identity, never by field name, label or componentConfig',
-);
-
 const nestedOne2manyRows = reactive({ responsibility_ids: [{ isNew: true, dirty: true, removed: false }] });
 const nestedProgress = useRecordFormProgress({
   layoutNodes: () => [],
   canonicalFormFields: computed(() => ({ responsibility_ids: { type: 'one2many' } })),
   formData: reactive<Record<string, unknown>>({ responsibility_ids: [] }),
   originalValues: ref<Record<string, unknown>>({ responsibility_ids: [] }),
-  relationKeywords: reactive<Record<string, string>>({}),
   fieldType: (descriptor) => String(descriptor?.type || ''),
-  relationInlineCreate: () => ({ enabled: false, createOnNoMatch: false }),
-  relationKeyword: () => '',
-  relationModel: () => '',
   one2manyFieldRows: (name) => nestedOne2manyRows[name as keyof typeof nestedOne2manyRows] || [],
   isFieldWritable: () => true,
   isFieldVisible: () => true,
@@ -2134,7 +2002,7 @@ assert.equal(canonicalNodeHasContent(bodyActionNode!), true);
 assert.deepEqual(bodyActionModel.actionBar.map((action) => action.key), ['action_submit']);
 const nativeBridge = buildCanonicalNativeFormBridge(bodyActionModel);
 assert.deepEqual(
-  resolveCanonicalNativeFieldSchemas([
+  decorateFormFavoriteField([
     {
       key: 'field.is_favorite', name: 'is_favorite', label: 'Favorite', type: 'boolean', widget: 'boolean_favorite',
       required: false, readonly: false, inputValue: false,
@@ -2148,13 +2016,13 @@ assert.deepEqual(
     key: 'field.name', name: 'name', label: 'Name', type: 'char', required: true, readonly: true,
     inputValue: 'Canonical record title',
     favoriteToggle: {
-      name: 'is_favorite', label: 'Favorite', active: false, readonly: false, descriptor: undefined,
+      occurrenceKey: 'field.is_favorite', name: 'is_favorite', label: 'Favorite', active: false, readonly: false, descriptor: undefined,
     },
   }],
   'canonical native title projection must decorate the textual title with favorite state instead of rendering the boolean as H1',
 );
 assert.deepEqual(
-  resolveCanonicalNativeFieldSchemas([
+  decorateFormFavoriteField([
     {
       key: 'field.is_favorite', name: 'is_favorite', label: 'Favorite', type: 'boolean', widget: 'checkbox',
       required: false, readonly: false, inputValue: false,
@@ -2617,7 +2485,11 @@ const relationMappedField = canonicalFieldToFormSection({
   },
 }, {
   relationKeyword: () => '演示项目',
-  filteredRelationOptions: () => [{ id: 7, label: '演示项目' }],
+  relationOptionsForField: (name, occurrence) => {
+    assert.equal(name, 'project_id');
+    assert.equal(occurrence, 'field.project_id');
+    return [{ id: 7, label: '演示项目' }];
+  },
   selectedRelationOptions: () => [],
   relationCreateMode: () => 'page',
   relationInlineCreate: () => ({ enabled: true, createOnNoMatch: true, nameField: 'name' }),
@@ -4156,6 +4028,20 @@ const fieldError = (fieldCode: string, message: string): BusinessFieldError => c
   message,
   target: createBusinessErrorTarget({ model: model.identity.model, recordId: null, fieldCode }),
 })!;
+{
+  const sourceField = collectFields(model.zones.primary).find(field => field.fieldCode === 'name');
+  assert.ok(sourceField);
+  const reference = { ...sourceField, fieldType: 'many2one_reference', value: 24, readonly: true,
+    fieldDescriptor: { ...sourceField.fieldDescriptor, fieldType: 'many2one_reference', semanticType: 'reference', referenceModelField: 'source_model' } };
+  const source = { ...model, zones: { primary: [{ ...model.zones.primary[0], fields: [reference] }], subordinate: [] } };
+  const rendered = applyCanonicalFormValidation(source, {}, {}, new Map([['name', { value: 24, text: 'project.project #24' }]]));
+  assert.equal(canonicalFieldToFormSection(rendered.zones.primary[0].fields[0]).readonlyDisplayText, 'project.project #24');
+  const replaced = applyCanonicalFormValidation(source, {}, {}, new Map([['name', { value: 72, text: 'old.model #72' }]]));
+  const schema = canonicalFieldToFormSection(replaced.zones.primary[0].fields[0]);
+  assert.equal(schema.readonlyDisplayText, '#24（缺少目标模型）');
+  assert.equal(schema.value, 24);
+}
+
 const validationProjection = applyCanonicalFormValidation(model, indexBusinessFieldErrors([fieldError('name', 'Name 为必填项')]));
 const validationField = collectFields(validationProjection.zones.primary).find((field) => field.fieldCode === 'name');
 assert.equal(validationField?.invalid, true, 'canonical validation must mark the matching field invalid');
@@ -4213,7 +4099,7 @@ assert.deepEqual(normalizeNativeFormStatusbar({
   visible: false, field: 'state', current: '', states: [{ value: 'draft', label: '草稿' }], reachedValues: [], readonly: true,
 }, 'create forms must retain the native statusbar claim without rendering a business status');
 
-console.log('[canonical_form_presenter_test] PASS cases=177');
+console.log('[canonical_form_presenter_test] PASS presentation assertions');
 
 // Container and navigation consume the same readonly display projection.
 const emptySectionModel = structuredClone(bodyActionModel);
@@ -5254,7 +5140,7 @@ const hydratedRelation = canonicalFieldToFormSection({
   ...relationField, value: { id: 852, displayName: '', model: 'project.project' },
 }, {
   relationKeyword: () => 'uncommitted search',
-  filteredRelationOptions: () => [],
+  relationOptionsForField: () => [],
   selectedRelationOptions: () => [{ id: 999, label: 'Wrong record' }, { id: 852, label: 'Readback Project' }],
   relationCreateMode: () => 'none',
   relationInlineCreate: () => ({ enabled: false, createOnNoMatch: false, nameField: '' }),

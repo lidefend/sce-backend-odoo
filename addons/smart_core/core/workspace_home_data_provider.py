@@ -137,10 +137,6 @@ def build_data_sources() -> Dict[str, Dict[str, Any]]:
     return _call_provider("build_data_sources", default)
 
 
-def build_legacy_blocks(role_code: str) -> List[Dict[str, Any]]:
-    return _call_provider("build_legacy_blocks", [], role_code)
-
-
 def build_zones(role_code: str, audience: List[str], zone_rank: Dict[str, int]) -> List[Dict[str, Any]]:
     return _call_provider("build_zones", [], role_code, audience, zone_rank)
 

@@ -20,12 +20,43 @@
           :loading="dialog.loading"
           :aria-label="dialog.labels.search_placeholder || '输入名称搜索'"
           @update:model-value="$emit('keyword-change', String($event))"
-          @keydown.enter.prevent="$emit('search')"
+          @keydown.enter.prevent="!dialog.loading && $emit('search')"
         />
         <ScButton :disabled="dialog.loading" @click="$emit('search')">
           {{ dialog.labels.search || '搜索' }}
         </ScButton>
       </div>
+      <RelationSearchControlsPanel
+        :controls="dialog.controls" :selection="dialog.selection" :result="dialog.result"
+        :disabled="busy || dialog.loading || dialog.scopeChanged"
+        @selection-change="emit('selection-change', $event)"
+      />
+      <div v-if="dialog.result?.groups.length && !dialog.error" class="relation-dialog-search">
+        <ScSelect
+          :model-value="dialog.activeGroup"
+          :options="dialog.result.groups.map(group => ({ value: group.key, label: group.label }))"
+          aria-label="当前分组"
+          :disabled="dialog.loading"
+          @update:model-value="emit('active-group', $event)"
+        />
+        <ScButton
+          v-if="dialog.result.previousWindow !== undefined" :disabled="dialog.loading" variant="ghost"
+          @click="changeGroupWindow(dialog.result.previousWindow)"
+        >上一批分组</ScButton>
+        <ScButton
+          v-if="dialog.result.nextWindow !== undefined" :disabled="dialog.loading" variant="ghost"
+          @click="changeGroupWindow(dialog.result.nextWindow)"
+        >下一批分组</ScButton>
+        <ScButton
+          v-if="currentGroup?.prev !== undefined" :disabled="dialog.loading" variant="ghost"
+          @click="changeGroupPage(currentGroup.prev)"
+        >分组上一页</ScButton>
+        <ScButton
+          v-if="currentGroup?.next !== undefined" :disabled="dialog.loading" variant="ghost"
+          @click="changeGroupPage(currentGroup.next)"
+        >分组下一页</ScButton>
+      </div>
+      <p v-if="currentGroup?.pageNotice" role="status">{{ currentGroup.pageNotice }}</p>
       <p v-if="dialog.error" class="validation-error" role="alert">{{ dialog.error }}</p>
       <div v-if="!dialog.error" class="relation-dialog-table-wrap">
         <ScLoading class="relation-dialog-loading" :loading="dialog.loading" :label="dialog.labels.loading || '正在加载关系记录'">
@@ -87,7 +118,7 @@
           <ScButton
             v-if="dialog.createMode !== 'none'"
             variant="secondary"
-            :disabled="busy || dialog.loading"
+            :disabled="busy || dialog.loading || dialog.scopeChanged"
             @click="$emit('create')"
           >
             {{ dialog.labels.create || '新建' }}
@@ -118,19 +149,27 @@ import ScEmptyState from '../../components/design-system/ScEmptyState.vue';
 import ScInput from '../../components/design-system/ScInput.vue';
 import ScLoading from '../../components/design-system/ScLoading.vue';
 import ScRadio from '../../components/design-system/ScRadio.vue';
-import type { RelationOption, RelationSearchColumn, RelationSearchRow, RelationUiLabels } from './types';
+import ScSelect from '../../components/design-system/ScSelect.vue';
+import RelationSearchControlsPanel from './RelationSearchControlsPanel.vue';
+import type { RelationSearchControls, RelationSearchResult, RelationSearchSelection } from './relationSearchControls';
+import type { RelationSearchColumn, RelationSearchRow, RelationUiLabels } from './types';
 
 export type RelationSearchDialogState = {
   open: boolean;
   fieldName: string;
+  occurrenceKey?: string;
   title: string;
   keyword: string;
   loading: boolean;
   error: string;
-  options: RelationOption[];
+  scopeChanged: boolean;
   rows: RelationSearchRow[];
   columns: RelationSearchColumn[];
   selectedId: number | null;
+  controls?: RelationSearchControls;
+  selection: RelationSearchSelection;
+  result?: RelationSearchResult;
+  activeGroup: string;
   createMode: 'none' | 'quick' | 'page' | 'dialog';
   labels: RelationUiLabels;
 };
@@ -148,7 +187,21 @@ const emit = defineEmits<{
   confirm: [row?: RelationSearchRow];
   'select-row': [row: RelationSearchRow];
   'keyword-change': [keyword: string];
+  'selection-change': [selection: RelationSearchSelection];
+  'group-page': [selection: RelationSearchSelection];
+  'active-group': [key: string];
 }>();
+
+const currentGroup = computed(() => props.dialog.result?.groups.find(row => row.key === props.dialog.activeGroup));
+
+function changeGroupWindow(offset: number) {
+  emit('group-page', { ...props.dialog.selection, groupOffset: offset, rowOffsets: {} });
+}
+function changeGroupPage(offset: number) {
+  emit('group-page', {
+    ...props.dialog.selection, rowOffsets: { ...props.dialog.selection.rowOffsets, [props.dialog.activeGroup]: offset },
+  });
+}
 
 const searchInputRef = ref<{ $el?: HTMLInputElement } | null>(null);
 const relationTableRows = computed(() => props.dialog.rows.map((row) => ({ ...row.values, ...row, id: row.id })));
@@ -196,6 +249,7 @@ watch(
     await nextTick();
     searchInputRef.value?.$el?.focus();
   },
+  { immediate: true },
 );
 
 function relationSearchCell(row: RelationSearchRow, columnName: string) {

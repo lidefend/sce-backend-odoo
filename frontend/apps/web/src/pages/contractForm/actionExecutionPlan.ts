@@ -1,3 +1,5 @@
+import type { ExecuteButtonRequest } from '@sc/schema';
+import { relationActionOrigin, workItemActionOrigin } from './relationActionOrigin';
 import type { ContractAction } from './types';
 
 export type FormActionExecutionPlan =
@@ -41,26 +43,7 @@ export type FormActionExecutionPlan =
   }
   | { kind: 'unsupported' };
 
-export async function collectActionParams(
-  action: ContractAction,
-  onFailure: (reason: 'missing_reason' | 'missing_contract') => void,
-  requestReason?: (presentation: NonNullable<ContractAction['reasonPresentation']>) => Promise<string | null>,
-): Promise<Record<string, unknown> | null> {
-  const required = new Set((action.requiredParams || []).map((item) => item.toLowerCase()));
-  if (!action.requiresReason && !required.has('reason')) return {};
-  const presentation = action.reasonPresentation;
-  if (!requestReason || !presentation || !presentation.title || !presentation.label || !presentation.help
-    || !presentation.submitLabel || !presentation.cancelLabel) {
-    onFailure('missing_contract');
-    return null;
-  }
-  const requestedReason = await requestReason(presentation);
-  if (requestedReason === null) return null;
-  const reason = String(requestedReason).trim();
-  if (reason) return { reason };
-  onFailure('missing_reason');
-  return null;
-}
+export { collectActionParams } from '../../app/contract/actionPrompt';
 
 export function buildFormActionExecutionPlan(params: {
   action: ContractAction;
@@ -146,4 +129,36 @@ export function buildFormActionExecutionPlan(params: {
     };
   }
   return { kind: 'unsupported' };
+}
+
+
+export function buildFormButtonRequest(
+  plan: Extract<FormActionExecutionPlan, { kind: 'record_button' }>,
+  source: { actionId: number; menuId: unknown; sceneKey?: string; query: Record<string, unknown> },
+  executionScope: string | undefined,
+  actionParams: Record<string, unknown>,
+): ExecuteButtonRequest {
+  return {
+    model: plan.model,
+    res_id: plan.recordId ?? [],
+    button: {
+      name: plan.methodName,
+      type: plan.buttonType,
+      execution_scope: executionScope,
+      action_id: plan.authorityActionId,
+      backend_identity: plan.backendIdentity,
+      source_widget_id: plan.sourceWidgetId,
+      server_action_id: plan.serverActionId || undefined,
+      xml_id: plan.serverActionXmlId || undefined,
+    },
+    action_params: Object.keys(actionParams).length ? actionParams : undefined,
+    context: plan.context,
+    meta: {
+      menu_id: Number(source.menuId || 0) || undefined,
+      action_id: source.actionId || undefined,
+      scene_key: String(source.sceneKey || '').trim() || undefined,
+      relation_origin: relationActionOrigin(source.query),
+      work_item_origin: workItemActionOrigin(source.query),
+    },
+  };
 }

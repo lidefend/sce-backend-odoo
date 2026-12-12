@@ -98,6 +98,9 @@ const legacyCreateForm = normalizeRetainedActivityPageIdentity(createPage({
   menu_id: undefined,
   record_id: undefined,
 }));
+assert.ok(legacyEntryAction);
+assert.ok(legacyCreateForm);
+assert.equal(normalizeRetainedActivityPageIdentity(createPage({ route: '/f/project.project/%E0%A4' })), null);
 assert.deepEqual(
   {
     kind: legacyEntryAction.kind,
@@ -141,7 +144,7 @@ assert.deepEqual(
   'published create-form titles update every instance in the same business scope only',
 );
 
-console.log('[activity_page_restore_reconciliation_test] PASS cases=8');
+console.log('[activity_page_restore_reconciliation_test] PASS cases=11');
 
 const capacityPages = Array.from({ length: 7 }, (_, index) => createPage({
   key: `page:${index + 1}`,
@@ -261,11 +264,20 @@ assert.equal(
   'scene:projects.list:all:record-context:39',
   'record-free Scene pages still bind their live record context',
 );
+const collection = { ...pageRecordInput, query: {} };
+const draft = { ...collection, query: { render_profile: 'create', activity_page_id: 'ap_first' } };
+const firstDraftKey = resolveActivityRouteKey(draft);
+assert.ok(firstDraftKey);
+assert.notEqual(firstDraftKey, resolveActivityRouteKey(collection));
+assert.notEqual(firstDraftKey, pageRecordKey);
+assert.notEqual(firstDraftKey, resolveActivityRouteKey({ ...draft, query: { ...draft.query, activity_page_id: 'ap_second' } }));
+assert.equal(resolveActivityRouteKey({ ...draft, query: { ...draft.query, record_id: 'new' } }), firstDraftKey);
+assert.equal(resolveActivityRouteKey({ ...draft, query: { render_profile: 'create' } }), '');
 const epochs = { [persistedRecordKey]: 0 };
 const advanced = advanceActivityPageCacheEpoch(epochs, persistedRecordKey);
 assert.equal(advanced[persistedRecordKey], 1, 'close advances the exact key App reads');
 assert.equal(epochs[persistedRecordKey], 0, 'epoch advancement does not mutate prior state');
-console.log('[activity_page_cache_identity_test] PASS cases=8');
+console.log('[activity_page_cache_identity_test] PASS cases=14');
 
 const actionOwner = { active: true, routeName: 'page', instanceRouteKey: 'action:809:menu:559', currentRouteKey: 'action:809:menu:559' };
 assert.equal(isActionPageIdentityOwner(actionOwner), true, 'active action can publish its own title');

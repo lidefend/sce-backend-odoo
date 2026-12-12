@@ -40,10 +40,11 @@ function loadTs(moduleName, importerDir = APP_DIR) {
     }
     if (request.startsWith('.')) return loadTs(request, path.dirname(sourcePath));
     if (request === 'vue') return VUE;
+    if (request === 'vue-router') return require(path.join(ROOT, 'frontend/apps/web/node_modules/vue-router'));
     if (!request.startsWith('@')) return require(request);
     throw new Error(`unsupported lifecycle smoke import: ${request}`);
   };
-  vm.runInNewContext(`(function(require,module,exports){${output}\n})`, {}, { filename: sourcePath })(localRequire, module, module.exports);
+  vm.runInNewContext(`(function(require,module,exports){${output}\n})`, { URLSearchParams }, { filename: sourcePath })(localRequire, module, module.exports);
   return module.exports;
 }
 
@@ -52,6 +53,282 @@ function equal(actual, expected, label) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
     throw new Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
   }
+}
+
+function verifyCollectionContextNavigation() {
+  const { collectionRouteAfterContextChange, holdRouteForContextNavigation, routeContextNavigationPending } =
+    loadTs('./routeContextNavigation');
+  const collection = {
+    name: 'page', path: '/p/list', hash: '#records',
+    query: {
+      search: 'active', list_limit: '50', list_offset: '150', group_by: 'state', group_page: 'state%3Aopen:6',
+      group_offset: '2', group_collapsed: 'old', group_fp: 'old', group_wid: 'old', group_wdg: 'old', group_wik: 'old',
+    },
+  };
+  equal(collectionRouteAfterContextChange(collection), {
+    path: '/p/list', query: { search: 'active', list_limit: '50', group_by: 'state' }, hash: '#records', force: true,
+  }, 'context change resets record-relative pagination while preserving query scope and fragment');
+  equal(collectionRouteAfterContextChange({ ...collection, query: { record_id: '41' } }), undefined,
+    'context pagination reset does not replace a record route');
+  equal(collectionRouteAfterContextChange({ ...collection, query: { render_profile: 'create' } }), undefined,
+    'context pagination reset does not replace a create draft route');
+  const first = holdRouteForContextNavigation();
+  const second = holdRouteForContextNavigation();
+  first();
+  equal(routeContextNavigationPending.value, true, 'superseded context work cannot release a newer route barrier');
+  second();
+  equal(routeContextNavigationPending.value, false, 'the current context transaction releases the route barrier');
+
+  const { nextRouteAuthorityRecordContext } = loadTs('routeAuthority');
+  const current = {
+    selected: { id: 501 }, company_id: 1, operation_strategy: 'build',
+    request_context: { project_id: 501 }, clear_request_context: { company_id: 1 },
+    options: [{ id: 502, company_id: 1, operation_strategy: 'build', request_context: { project_id: 502 } }],
+  };
+  const target = { selected: { id: 502 }, company_id: 1, operation_strategy: 'build' };
+  equal(nextRouteAuthorityRecordContext(current, target)?.request_context, { project_id: 502 },
+    'older activity uses the request context of the matching declared option');
+  equal(nextRouteAuthorityRecordContext(current, { ...target, request_context: { project_id: 502, scope: 'approved' } })?.request_context,
+    { project_id: 502, scope: 'approved' }, 'current activity uses its saved request context');
+  equal(nextRouteAuthorityRecordContext(current, { ...target, selected: { id: 503 } }), undefined,
+    'a missing activity context never inherits the previous record request');
+  equal(nextRouteAuthorityRecordContext(current, { ...target, selected: null })?.request_context, { company_id: 1 },
+    'an unselected activity uses the declared clear request context');
+}
+
+async function verifyContractViewReturn() {
+  const pageSource = fs.readFileSync(path.join(APP_DIR, '../pages/ContractPageRoute.vue'), 'utf8');
+  const script = pageSource.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)?.[1] || '';
+  const source = ts.createSourceFile('ContractPageRoute.ts', script, ts.ScriptTarget.ESNext, true);
+  const observer = source.statements.find((statement) =>
+    ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)
+    && statement.expression.expression.getText(source) === 'watch',
+  );
+  if (!observer) throw new Error('Scene view observer is missing');
+  const pageIdentity = VUE.ref({ key: 'tree' });
+  const loadedIdentity = VUE.ref('tree');
+  const bootstrap = VUE.ref({ viewType: 'tree' });
+  const loadedViews = [];
+  let releasedReads = 0;
+  const stop = vm.runInNewContext(observer.getText(source), {
+    watch: VUE.watch,
+    pageIdentity,
+    loadedIdentity,
+    bootstrap,
+    reload: () => {
+      loadedViews.push(pageIdentity.value.key);
+      bootstrap.value = null;
+    },
+    releasePendingRead: () => { releasedReads += 1; },
+  });
+  equal(loadedViews, [], 'an already-renderable matching view reuses the issued bootstrap');
+  pageIdentity.value = { key: 'kanban' };
+  await VUE.nextTick();
+  pageIdentity.value = { key: 'tree' };
+  await VUE.nextTick();
+  equal(loadedViews, ['kanban', 'tree'], 'returning while a view is pending reloads the original bootstrap');
+  pageIdentity.value = null;
+  await VUE.nextTick();
+  equal(releasedReads, 1, 'losing the Scene identity releases the pending read');
+  equal(loadedViews, ['kanban', 'tree'], 'losing the Scene identity cannot issue another read');
+  stop();
+}
+
+async function verifyNavigationPublication() {
+  const { createMemoryHistory, createRouter, isNavigationFailure, NavigationFailureType } =
+    require(path.join(ROOT, 'frontend/apps/web/node_modules/vue-router'));
+  const routerSource = fs.readFileSync(path.join(APP_DIR, '../router/index.ts'), 'utf8');
+  const shellSource = fs.readFileSync(path.join(APP_DIR, '../App.vue'), 'utf8');
+  equal(shellSource.includes('activityCacheKey(slotRoute)'), false, 'the shell shares a computed cache key between branches');
+  equal(shellSource.includes('const activityCacheKey = computed('), true, 'the cache key is reactive to route and session state');
+
+  const source = ts.createSourceFile('router.ts', routerSource, ts.ScriptTarget.ESNext, true);
+  const registration = source.statements.find((statement) =>
+    ts.isExpressionStatement(statement)
+    && ts.isCallExpression(statement.expression)
+    && statement.expression.expression.getText(source) === 'router.afterEach',
+  );
+  if (!registration) throw new Error('router publication hook is missing');
+  const callback = registration.expression.arguments[0].getText(source);
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['initial', 'slow', 'fast', 'blocked'].map((name) => ({ path: `/${name}`, name, component: {} })),
+  });
+  const published = [];
+  vm.runInNewContext(`router.afterEach(${callback})`, {
+    router,
+    useSessionStore: () => ({
+      menuTree: [],
+      pageContracts: {},
+      setActionMeta: (meta) => published.push(`action:${meta.path}`),
+    }),
+    resolvePageRouteActionMeta: (route) => ({ path: route.path }),
+    resolveRoutePageIdentity: () => ({}),
+    shouldDeferActivityPageTitle: () => false,
+    registerRouteActivity: (route, { actionMeta }) => published.push(`activity:${route.path}:${actionMeta.path}`),
+    beginPageIdentity: (route) => published.push(`identity:${route}`),
+  });
+
+  let releaseSlow;
+  let enterSlow;
+  const slowGate = new Promise((resolve) => { releaseSlow = resolve; });
+  const slowStarted = new Promise((resolve) => { enterSlow = resolve; });
+  router.beforeEach((to) => {
+    if (to.name === 'blocked') return false;
+    if (to.name === 'slow') {
+      enterSlow();
+      return slowGate;
+    }
+  });
+
+  await router.push('/initial');
+  const slow = router.push('/slow');
+  await slowStarted;
+  await router.push('/fast');
+  releaseSlow();
+  equal(isNavigationFailure(await slow, NavigationFailureType.cancelled), true, 'earlier navigation is cancelled');
+  equal(isNavigationFailure(await router.push('/blocked'), NavigationFailureType.aborted), true, 'a rejected route is aborted');
+  equal(isNavigationFailure(await router.push('/fast'), NavigationFailureType.duplicated), true, 'the active route is a duplicate');
+  equal(router.currentRoute.value.fullPath, '/fast', 'the successful destination remains the current route');
+  equal(published, ['action:/initial', 'activity:/initial:/initial', 'identity:/initial', 'action:/fast', 'activity:/fast:/fast', 'identity:/fast'],
+    'only successful navigation publishes action metadata, activity and page identity in order');
+}
+
+function verifyActivityTargetScope() {
+  const { routeAuthorityEntries } = loadTs('routeAuthority');
+  const routerFile = path.join(APP_DIR, '../router/index.ts');
+  const source = ts.createSourceFile(routerFile, fs.readFileSync(routerFile, 'utf8'), ts.ScriptTarget.ESNext, true);
+  const names = new Set(['resolvePageRouteActionMeta', 'registerRouteActivity', 'resolveActivityRoute', 'buildActivityQuery']);
+  const declarations = source.statements.filter((statement) =>
+    ts.isFunctionDeclaration(statement) && names.has(statement.name?.text),
+  );
+  if (declarations.length !== names.size) throw new Error('activity target projection is missing');
+  const js = ts.transpileModule(declarations.map((declaration) => declaration.getText(source)).join('\n'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const registered = [];
+  const session = {
+    token: 'test', isReady: true,
+    currentAction: { action_id: 777, menu_id: 888, model: 'previous.model' },
+    routeAuthority: {
+      primary_actions: [{ scene_key: 'declared', route_kind: 'PRIMARY_NAV', action_id: 41, menu_id: 31, model: 'declared.model' }],
+      role_home_actions: [],
+      contextual_actions: [],
+      admin_actions: [],
+      menu_containers: [],
+      denied_actions: [{ scene_key: 'denied', route_kind: 'DENIED', action_id: 42, menu_id: 32, model: 'denied.model' }],
+    },
+    currentActivityRecordContextSnapshot: () => null,
+    registerActivityPage: (page) => registered.push(page),
+  };
+  const { resolvePageRouteActionMeta, registerRouteActivity } = vm.runInNewContext(
+    `${js}
+({ resolvePageRouteActionMeta, registerRouteActivity })`,
+    {
+      useSessionStore: () => session,
+      routeAuthorityEntries,
+      routeQueryText: (value) => String(value ?? ''),
+      positiveInteger: (value) => Number(value) || 0,
+      resolveActivityRouteKey: ({ params }) => `scene:${params.sceneKey}`,
+      URLSearchParams,
+      resolveActivityTitle: (route) => route.params.sceneKey,
+    },
+  );
+  for (const sceneKey of ['declared', 'unbound', 'denied']) {
+    const route = { name: 'page', path: `/p/${sceneKey}`, fullPath: `/p/${sceneKey}#records`, hash: '#records', params: { sceneKey }, query: {}, meta: {} };
+    registerRouteActivity(route, { actionMeta: resolvePageRouteActionMeta(route, session), settling: false });
+  }
+  equal(registered.map((page) => [page.scene_key, page.action_id, page.menu_id, page.model]), [
+    ['declared', 41, 31, 'declared.model'],
+    ['unbound', null, null, null],
+    ['denied', null, null, null],
+  ], 'activity targets come only from the current Scene projection');
+  equal(registered[0].route, '/p/declared#records', 'activity registration persists the route fragment');
+}
+
+async function verifyActivityTransition() {
+  const { createMemoryHistory, createRouter } = require(path.join(ROOT, 'frontend/apps/web/node_modules/vue-router'));
+  const shell = fs.readFileSync(path.join(APP_DIR, '../layouts/AppShell.vue'), 'utf8');
+  const script = shell.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)?.[1];
+  const source = ts.createSourceFile('AppShell.ts', script || '', ts.ScriptTarget.ESNext, true);
+  const names = new Set(['pushActivityRoute', 'navigateToActivityPage', 'activateActivityPage', 'closeActivityPage']);
+  const functions = source.statements.filter((node) => ts.isFunctionDeclaration(node) && names.has(node.name?.text));
+  if (functions.length !== names.size) throw new Error('activity transition functions are missing');
+  const js = ts.transpileModule(functions.map((fn) => fn.getText(source)).join('\n'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['source', 'next'].map((name) => ({ path: `/${name}`, name, component: {} })),
+  });
+  let blocked = true;
+  router.beforeEach((to) => !(blocked && to.name === 'next'));
+  await router.push('/source');
+  const existing = { key: 'source', route: '/source', record_context: { selected: 1 } };
+  const next = { key: 'next', route: '/next', record_context: { selected: 2 }, runtime_query: { search: 'saved' } };
+  let context = existing.record_context;
+  let contextEpoch = 0;
+  const activeActivityPageKey = { value: existing.key };
+  const session = {
+    activityPages: [existing, next],
+    currentActivityRecordContextSnapshot: () => context,
+    applyActivityRecordContext: async (value) => {
+      if (context === value) return true;
+      context = value;
+      contextEpoch += 1;
+      return true;
+    },
+    markActivityPageActive: (key) => { activeActivityPageKey.value = key; },
+    nextActivityPageAfterClose: () => next,
+    closeActivityPage: (key) => { session.activityPages = session.activityPages.filter((page) => page.key !== key); },
+  };
+  const { activateActivityPage, closeActivityPage } = vm.runInNewContext(
+    `let activityNavigationPending = false;
+${js}
+({ activateActivityPage, closeActivityPage })`,
+    {
+      router,
+      route: { get fullPath() { return router.currentRoute.value.fullPath; } },
+      session,
+      activeActivityPageKey,
+      currentContextEpoch: () => contextEpoch,
+      isCurrentContextEpoch: (epoch) => epoch === contextEpoch,
+      holdRouteForContextNavigation: loadTs('routeContextNavigation').holdRouteForContextNavigation,
+      mergeActivityRuntimeRouteQuery: loadTs('activityRuntimeQuery').mergeActivityRuntimeRouteQuery,
+    },
+  );
+  await activateActivityPage(next);
+  equal(activeActivityPageKey.value, 'source', 'rejected activity switch retains selected tab');
+  equal(context.selected, 1, 'rejected activity switch restores the context it changed');
+  await closeActivityPage(existing);
+  equal(session.activityPages.map((page) => page.key), ['source', 'next'], 'rejected successor preserves the closing tab');
+  blocked = false;
+  await closeActivityPage(existing);
+  equal(router.currentRoute.value.fullPath, '/next?search=saved', 'successor restores its query before the old tab closes');
+  equal(session.activityPages.map((page) => page.key), ['next'], 'successful successor retires the old tab');
+}
+
+async function verifyContractActivityOwner() {
+  const { createMemoryHistory, createRouter } = require(path.join(ROOT, 'frontend/apps/web/node_modules/vue-router'));
+  const { useOwnedPageContractActivityKey } = loadTs('contracts/v2/pageEntry');
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/p/:sceneKey', name: 'page', component: {} }],
+  });
+  const app = VUE.createApp({});
+  app.use(router);
+  const parent = VUE.ref({ activityKey: 'scene:first:all:record-context:2', actionId: 41 });
+  const selected = VUE.ref(2);
+  await router.push('/p/first');
+  const owner = app.runWithContext(() => useOwnedPageContractActivityKey(parent, () => selected.value));
+  equal(owner.value, parent.value.activityKey, 'issued scene publishes to its owned tab');
+  await router.push('/p/first?search=next');
+  equal(owner.value, parent.value.activityKey, 'runtime query changes retain the original activity owner');
+  selected.value = 3;
+  equal(owner.value, '', 'cached scene loses publication ownership after a context change');
+  selected.value = 2;
+  await router.push('/p/second');
+  equal(owner.value, '', 'another scene cannot inherit ownership even with the same backend action');
 }
 
 async function main() {
@@ -145,9 +422,11 @@ async function main() {
     breadcrumbs: [{ label: '资金管理', to: '/m/1' }],
   });
   beginPageIdentity(routeKey.value, { fallbackTitle: 'loading' });
+  const publishedTabTitles = [];
   const composedIdentity = usePublishedPageIdentity(VUE.computed(() => pageInput.value), {
     routeKey: () => routeKey.value,
     active: () => active.value,
+    onTitle: (title) => publishedTabTitles.push(title),
     immediate: true,
   });
   const runtimeIdentity = usePageIdentityRuntime();
@@ -187,6 +466,19 @@ async function main() {
   );
   equal(runtimeIdentity.identity.value.source, composedIdentity.value.source, 'detail publication preserves identity source');
 
+  const countBeforeRejection = publishedTabTitles.length;
+  beginPageIdentity('/unrelated-route', { fallbackTitle: '其他页面' });
+  pageInput.value = { kind: 'detail', recordDisplayName: '无发布权限的旧页面' };
+  await VUE.nextTick();
+  equal(runtimeIdentity.identity.value.title, '其他页面', 'unowned page cannot replace current identity');
+  equal(publishedTabTitles.length, countBeforeRejection, 'rejected identity does not publish an activity title');
+  const queryRoute = `${routeKey.value}?filter=open`;
+  beginPageIdentity(queryRoute, { fallbackTitle: '查询切换' });
+  routeKey.value = queryRoute;
+  await VUE.nextTick();
+  equal(runtimeIdentity.identity.value.title, '无发布权限的旧页面', 'revalidated route key republishes its owned identity without a data change');
+  equal(publishedTabTitles.at(-1), runtimeIdentity.identity.value.title, 'activity title follows only accepted identity');
+
   const retainedTitle = runtimeIdentity.identity.value.title;
   active.value = false;
   pageInput.value = {
@@ -217,6 +509,13 @@ async function main() {
   );
   equal(runtimeIdentity.identity.value, currentIdentity, 'rejected old route publication leaves global identity unchanged');
   clearPageIdentity();
+
+  await verifyNavigationPublication();
+  verifyActivityTargetScope();
+  await verifyActivityTransition();
+  await verifyContractActivityOwner();
+  verifyCollectionContextNavigation();
+  await verifyContractViewReturn();
 
   console.log(`[frontend_page_identity_lifecycle_smoke] PASS assertions=${assertionCount}`);
 }

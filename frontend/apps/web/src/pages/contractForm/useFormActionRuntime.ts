@@ -1,17 +1,16 @@
 import type { ActionResponseNavigationResult } from './useActionResponseNavigation';
 import type { ActionFeedbackOwner } from './useNativeActionFeedback';
-import { relationActionOrigin, workItemActionOrigin } from './relationActionOrigin';
 import type { Ref } from 'vue';
 import type { Router, LocationQueryRaw } from 'vue-router';
+import { actionFeedbackFor } from '../../app/contract/actionFeedback';
 import { executeButton } from '../../api/executeButton';
 import { pickContractNavQuery } from '../../app/navigationContext';
 import { buildEntryTargetRouteTarget } from '../../app/routeQuery';
 import { contractGapError } from '../../app/contract/contractGap';
-import { buildFormActionExecutionPlan } from './actionExecutionPlan';
+import { buildFormActionExecutionPlan, buildFormButtonRequest } from './actionExecutionPlan';
 import {
   applyFormRuntimeStatusEvent,
   beginFormRuntimeBusy,
-  endFormRuntimeBusy,
 } from './runtimeStateApplier';
 import type { BusyKind, ContractAction, SubmissionFeedback, UiStatus } from './types';
 
@@ -28,7 +27,7 @@ export function useFormActionRuntime(params: {
   beginActionFeedback?: () => ActionFeedbackOwner;
   actionId: () => number;
   applyClientMode: (mode: string, toggle?: boolean) => boolean | void;
-  applyProjectionRefreshPolicy: (policy?: ContractAction['refreshPolicy']) => Promise<void>;
+  applyProjectionRefreshPolicy: (policy?: ContractAction['refreshPolicy'], ownsOperation?: () => boolean) => Promise<void>;
   busyKind: Ref<BusyKind>;
   busyActionIdentity?: Ref<string>;
   collectActionParams: (action: ContractAction) => Promise<Record<string, unknown> | null>;
@@ -57,10 +56,11 @@ export function useFormActionRuntime(params: {
   );
 
   async function runAction(action: ContractAction) {
-    if (!action.enabled) return;
+    if (!action.enabled || params.busyKind.value) return;
     if (params.validateSubmissionRequirements?.(action) === false) return;
     const owner = params.beginActionFeedback?.();
-    if (!await params.confirmActionSafety(action) || (owner && !owner.owns())) return;
+    const ownsOperation = () => owner?.owns() !== false;
+    if (!ownsOperation() || !await params.confirmActionSafety(action) || !ownsOperation()) return;
     const plan = buildFormActionExecutionPlan({
       action,
       modelName: params.modelName(),
@@ -130,9 +130,10 @@ export function useFormActionRuntime(params: {
     }
     if (plan.kind === 'scene_mutation') {
       const actionParams = await params.collectActionParams(action);
-      if (actionParams === null) return;
+      if (actionParams === null || !ownsOperation() || params.busyKind.value) return;
       const actionIdentity = activityIdentity(action);
-      beginFormRuntimeBusy(params, 'runAction', 'action', actionIdentity);
+      const releaseBusy = beginFormRuntimeBusy(params, 'runAction', 'action', actionIdentity);
+      let committed = false;
       try {
         const response = await params.executeSceneMutation({
           mutation: plan.mutation,
@@ -142,12 +143,18 @@ export function useFormActionRuntime(params: {
           context: plan.context,
           params: actionParams,
         });
-        if (owner && !owner.owns()) return;
+        if (!ownsOperation()) return;
+        committed = true;
         const data = response && typeof response === 'object' ? (response as { data?: unknown }).data : undefined;
-        await params.applyProjectionRefreshPolicy(plan.refreshPolicy);
+        await params.applyProjectionRefreshPolicy(plan.refreshPolicy, ownsOperation);
         await owner?.publish(data);
         return;
       } catch (err) {
+        if (!ownsOperation()) return;
+        if (committed) {
+          params.submissionFeedback.value = { kind: 'warn', message: '操作已完成，但页面未能更新，请重新加载查看。' };
+          return;
+        }
         applyFormRuntimeStatusEvent(params, {
           kind: 'status',
           transaction: 'runAction',
@@ -156,65 +163,52 @@ export function useFormActionRuntime(params: {
         });
         return;
       } finally {
-        if (!owner || owner.owns()) endFormRuntimeBusy(params, 'runAction', actionIdentity);
+        releaseBusy();
       }
     }
     if (plan.kind === 'record_button') {
-      if (plan.recordId !== null
-        && (!await params.ensureSavedBeforeRecordAction() || (owner && !owner.owns()))) return;
       const actionParams = await params.collectActionParams(action);
-      if (actionParams === null || (owner && !owner.owns())) return;
+      if (actionParams === null || !ownsOperation() || params.busyKind.value) return;
+      if (plan.recordId !== null
+        && (!await params.ensureSavedBeforeRecordAction() || !ownsOperation())) return;
       const actionIdentity = activityIdentity(action);
-      beginFormRuntimeBusy(params, 'runAction', 'action', actionIdentity);
+      const releaseBusy = beginFormRuntimeBusy(params, 'runAction', 'action', actionIdentity);
+      let committed = false;
       try {
-        const response = await executeRecordButton({
-          model: plan.model,
-          res_id: plan.recordId ?? [],
-          button: {
-            name: plan.methodName,
-            type: plan.buttonType,
-            execution_scope: action.executionScope,
-            action_id: plan.authorityActionId,
-            backend_identity: plan.backendIdentity,
-            source_widget_id: plan.sourceWidgetId,
-            server_action_id: plan.serverActionId || undefined,
-            xml_id: plan.serverActionXmlId || undefined,
-          },
-          action_params: Object.keys(actionParams).length ? actionParams : undefined,
-          context: plan.context,
-          meta: {
-            menu_id: Number(params.routeMenuId() || 0) || undefined,
-            action_id: params.actionId() || undefined,
-            scene_key: String(params.sceneKey?.() || '').trim() || undefined,
-            relation_origin: relationActionOrigin(params.currentQuery()),
-            work_item_origin: workItemActionOrigin(params.currentQuery()),
-          },
-        });
-        if (owner && !owner.owns()) return;
+        const response = await executeRecordButton(buildFormButtonRequest(plan, {
+          actionId: params.actionId(), menuId: params.routeMenuId(),
+          sceneKey: params.sceneKey?.(), query: params.currentQuery(),
+        }, action.executionScope, actionParams));
+        if (!ownsOperation()) return;
+        const feedback = actionFeedbackFor(response, plan.authorityActionId);
+        if (feedback && feedback.status !== 'success') {
+          params.submissionFeedback.value = { kind: 'error', message: feedback.message };
+          return;
+        }
+        committed = true;
         const result = response?.result;
         const navigation = await params.navigateActionResponseResult(result, owner);
-        if (navigation === 'invalidated') return;
-        if (navigation) {
-          if (plan.refreshPolicy) {
-            await params.applyProjectionRefreshPolicy(plan.refreshPolicy);
-          }
-          return;
-        }
-        const refresh = result?.type;
-        if (refresh === 'refresh' && !plan.refreshPolicy) {
-          await params.reload();
-          await owner?.publish(result);
-          return;
-        }
+        if (navigation || !ownsOperation()) return;
         if (plan.refreshPolicy) {
-          await params.applyProjectionRefreshPolicy(plan.refreshPolicy);
+          await params.applyProjectionRefreshPolicy(plan.refreshPolicy, ownsOperation);
         } else {
           await params.reload();
         }
+        if (!ownsOperation()) return;
+        if (feedback?.message) params.submissionFeedback.value = { kind: 'success', message: feedback.message };
         await owner?.publish(result);
         return;
       } catch (err) {
-        if (owner && !owner.owns()) return;
+        if (!ownsOperation()) return;
+        if (committed) {
+          params.submissionFeedback.value = { kind: 'warn', message: '操作已完成，但页面未能更新，请重新加载查看。' };
+          return;
+        }
+        const feedback = actionFeedbackFor(err, plan.authorityActionId);
+        if (feedback && feedback.status !== 'success') {
+          params.submissionFeedback.value = { kind: 'error', message: feedback.message };
+          return;
+        }
         applyFormRuntimeStatusEvent(params, {
           kind: 'status',
           transaction: 'runAction',
@@ -222,7 +216,7 @@ export function useFormActionRuntime(params: {
           errorMessage: err instanceof Error ? err.message : '操作执行失败',
         });
       } finally {
-        if (!owner || owner.owns()) endFormRuntimeBusy(params, 'runAction', actionIdentity);
+        releaseBusy();
       }
     }
   }

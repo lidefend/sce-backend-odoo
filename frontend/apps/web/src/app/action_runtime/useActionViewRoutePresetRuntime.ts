@@ -1,5 +1,6 @@
 import type { Ref } from 'vue';
 import type { SceneListProfile } from '../resolvers/sceneRegistry';
+import type { ActionViewQueryNavigationResult } from '../runtime/actionViewNavigationApplyRuntime';
 
 type Dict = Record<string, unknown>;
 
@@ -33,6 +34,7 @@ type UseActionViewRoutePresetRuntimeOptions = {
   searchTerm: Ref<string>;
   sortValue: Ref<string>;
   filterValue: Ref<'all' | 'active' | 'archived'>;
+  activeContractFilterKey: Ref<string>;
   activeSavedFilterKey: Ref<string>;
   activeGroupByField: Ref<string>;
   groupWindowOffset: Ref<number>;
@@ -52,13 +54,13 @@ type UseActionViewRoutePresetRuntimeOptions = {
   routeContextSource: Ref<string>;
   lastTrackedPreset: Ref<string>;
   resolveWorkspaceContextQuery: () => Record<string, unknown>;
-  replaceCurrentRouteQuery: (query: Record<string, unknown>) => void | Promise<unknown>;
+  replaceCurrentRouteQuery: (query: Dict, callerOwnsReload?: boolean) => Promise<ActionViewQueryNavigationResult>;
   trackUsageEvent: (event: string, payload: Dict) => Promise<unknown>;
   load: () => Promise<void>;
   resolveActionViewRouteSnapshot: (query: Record<string, unknown>) => RouteSnapshot;
   resolveRoutePresetSearchTerm: (input: Dict) => string;
   resolveRoutePresetAppliedLabel: (input: Dict) => string;
-  resolveRoutePresetActiveFilterValue: (routeActiveFilter: string) => 'all' | 'active' | 'archived' | '';
+  resolveRoutePresetActiveFilterValue: (routeActiveFilter: string) => 'all' | 'active' | 'archived';
   resolveRoutePresetSavedFilterValue: (savedFilter: string) => string;
   resolveRoutePresetGroupWindowState: (input: Dict) => {
     activeGroupByField: string;
@@ -87,11 +89,12 @@ type UseActionViewRoutePresetRuntimeOptions = {
   buildActionViewRouteSyncStatePayload: (input: Dict) => Record<string, unknown>;
   buildActionViewSyncedRouteQuery: (query: Record<string, unknown>, patch: Record<string, unknown>) => Record<string, unknown>;
   resolveRouteSyncExtra: (extra?: Record<string, unknown>) => Record<string, unknown>;
-  resolveRouteSyncShouldAwaitLoad: (mode: 'fire_and_forget' | 'await') => boolean;
 };
 
 export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePresetRuntimeOptions) {
-  function applyRoutePreset() {
+  let appliedGroupValue = '';
+
+  function applyRoutePreset(preserveDefaults = false) {
     const routeSnapshot = options.resolveActionViewRouteSnapshot(options.routeQueryMap.value);
     const preset = routeSnapshot.preset;
     const presetFilter = routeSnapshot.presetFilter;
@@ -132,14 +135,13 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
       text: options.pageText,
     });
     setIfDiff(options.searchTerm, routeSearchTerm);
-    if (routeOrder) {
-      setIfDiff(options.sortValue, routeOrder);
-    }
-    const routeActiveFilterValue = options.resolveRoutePresetActiveFilterValue(routeActiveFilter);
-    if (routeActiveFilterValue) setIfDiff(options.filterValue, routeActiveFilterValue);
-    if (savedFilter) {
+    if (routeOrder || !preserveDefaults) setIfDiff(options.sortValue, routeOrder);
+    setIfDiff(options.filterValue, options.resolveRoutePresetActiveFilterValue(routeActiveFilter));
+    setIfDiff(options.activeContractFilterKey, presetFilter);
+    const savedFilterCleared = options.routeQueryMap.value.saved_filter_cleared === '1';
+    if (savedFilter && !savedFilterCleared) {
       setIfDiff(options.activeSavedFilterKey, options.resolveRoutePresetSavedFilterValue(savedFilter));
-    } else {
+    } else if (!preserveDefaults || savedFilterCleared) {
       setIfDiff(options.activeSavedFilterKey, '');
     }
     const groupWindowState = options.resolveRoutePresetGroupWindowState({
@@ -157,10 +159,11 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
     setIfDiff(options.groupWindowDigest, groupWindowState.groupWindowDigest);
     setIfDiff(options.groupWindowIdentityKey, groupWindowState.groupWindowIdentityKey);
     const groupSummaryResetState = options.resolveRoutePresetGroupSummaryResetState(groupValue);
-    if (groupSummaryResetState.shouldReset) {
+    if (groupSummaryResetState.shouldReset || groupValue !== appliedGroupValue) {
       options.activeGroupSummaryKey.value = groupSummaryResetState.activeGroupSummaryKey;
       options.activeGroupSummaryDomain.value = groupSummaryResetState.activeGroupSummaryDomain;
     }
+    appliedGroupValue = groupValue;
     const groupVisualState = options.resolveRoutePresetGroupVisualState({
       groupSampleLimitRaw,
       groupSortRaw,
@@ -209,13 +212,19 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
     void options.replaceCurrentRouteQuery(nextQuery);
   }
 
-  function applyRoutePatchAndReload(patch: Record<string, unknown>) {
+  async function applyRoutePatchAndReload(patch: Dict, applyCommittedState?: () => void) {
     const query = options.buildActionViewPatchedRouteQuery(options.routeQueryMap.value, patch);
-    void Promise.resolve(options.replaceCurrentRouteQuery(query))
-      .then(() => new Promise((resolve) => {
-        setTimeout(resolve, 0);
-      }))
-      .then(() => options.load());
+    const result = await options.replaceCurrentRouteQuery(query, Boolean(applyCommittedState));
+    if (result === 'failed') return;
+    if (applyCommittedState || result === 'unchanged') {
+      applyCommittedState?.();
+      await options.load();
+    }
+  }
+
+  function syncRoutePatch(patch: Dict) {
+    const query = options.buildActionViewPatchedRouteQuery(options.routeQueryMap.value, patch);
+    return options.replaceCurrentRouteQuery(query, true);
   }
 
   function syncRouteListState(extra?: Record<string, unknown>) {
@@ -244,32 +253,20 @@ export function useActionViewRoutePresetRuntime(options: UseActionViewRoutePrese
         extra: options.resolveRouteSyncExtra(extra),
       }),
     );
-    options.replaceCurrentRouteQuery(query);
-  }
-
-  function restartLoadWithRouteSync(extra?: Record<string, unknown>) {
-    syncRouteListState(extra);
-    const shouldAwaitLoad = options.resolveRouteSyncShouldAwaitLoad('await');
-    if (!shouldAwaitLoad) return Promise.resolve();
-    return options.load();
+    void options.replaceCurrentRouteQuery(query, true);
   }
 
   function syncRouteStateAndReload(extra?: Record<string, unknown>) {
     syncRouteListState(extra);
-    const shouldAwaitLoad = options.resolveRouteSyncShouldAwaitLoad('fire_and_forget');
-    if (shouldAwaitLoad) {
-      void restartLoadWithRouteSync();
-      return;
-    }
-    void options.load();
+    return options.load();
   }
 
   return {
     applyRoutePreset,
     clearRoutePreset,
     applyRoutePatchAndReload,
+    syncRoutePatch,
     syncRouteListState,
     syncRouteStateAndReload,
-    restartLoadWithRouteSync,
   };
 }

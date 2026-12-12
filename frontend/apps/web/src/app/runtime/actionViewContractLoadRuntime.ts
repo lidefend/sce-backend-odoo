@@ -32,6 +32,7 @@ export function resolvePreferredActionViewMode(options: {
 export function resolveRouteSelectionState(options: {
   routeFilterRaw: unknown;
   routeSavedFilterRaw: unknown;
+  routeSavedFilterClearedRaw?: unknown;
   routeGroupByRaw: unknown;
   routeGroupClearedRaw?: unknown;
   routeGroupValueRaw?: unknown;
@@ -48,6 +49,7 @@ export function resolveRouteSelectionState(options: {
 } {
   const routeFilter = String(options.routeFilterRaw || '').trim();
   const routeSavedFilter = String(options.routeSavedFilterRaw || '').trim();
+  const savedFilterCleared = options.routeSavedFilterClearedRaw === '1';
   const routeGroupBy = String(options.routeGroupByRaw || '').trim();
 
   let activeContractFilterKey = String(options.activeContractFilterKey || '').trim();
@@ -62,8 +64,8 @@ export function resolveRouteSelectionState(options: {
     }
   }
 
-  let activeSavedFilterKey = String(options.activeSavedFilterKey || '').trim();
-  if (!activeSavedFilterKey && routeSavedFilter) {
+  let activeSavedFilterKey = savedFilterCleared ? '' : String(options.activeSavedFilterKey || '').trim();
+  if (!savedFilterCleared && !activeSavedFilterKey && routeSavedFilter) {
     activeSavedFilterKey = routeSavedFilter;
   }
   if (activeSavedFilterKey) {
@@ -71,7 +73,7 @@ export function resolveRouteSelectionState(options: {
     if (!hasSavedFilter) {
       activeSavedFilterKey = '';
     }
-  } else {
+  } else if (!savedFilterCleared) {
     const defaultSaved = options.savedFilterChips.find((row) => row.isDefault);
     if (defaultSaved) activeSavedFilterKey = defaultSaved.key;
   }

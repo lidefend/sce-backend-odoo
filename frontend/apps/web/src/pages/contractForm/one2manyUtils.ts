@@ -679,12 +679,15 @@ export function setOne2manyDraftRowField(params: {
 }) {
   const rows = ensureOne2manyRows(params.rowsByField, params.fieldName);
   const row = rows.find((item) => item.key === params.rowKey);
-  if (!row) return false;
+  if (!row || row.removed) return false;
   const behavior = resolveOne2manyRowColumnBehavior(
     params.column, row.values || {}, params.parentValues || {}, row.modifierPatches || {}, params.columns,
   );
   if (behavior.invisible || behavior.columnInvisible || behavior.readonly) return false;
   const normalized = normalizeOne2manyColumnValue(params.column, params.value);
+  const wasPresent = row.isNew ? row.dirtyFields.includes(params.column.name)
+    : Object.prototype.hasOwnProperty.call(row.values, params.column.name);
+  if (wasPresent && normalizeOne2manyColumnValue(params.column, row.values[params.column.name]) === normalized) return false;
   row.values = {
     ...(row.values || {}),
     [params.column.name]: normalized,
@@ -1111,6 +1114,14 @@ export function formRuntimeCommandHintLabel(commands: unknown[]): string {
   return Array.from(new Set(labels)).join('、');
 }
 
+export function matchesOne2manyLinePatch(row: One2ManyInlineRow, patch: { row_key?: unknown; row_id?: unknown }) {
+  const key = patch.row_key ?? '';
+  const id = patch.row_id ?? 0;
+  if (typeof key !== 'string' || typeof id !== 'number') return false;
+  if (row.removed || (!key && !id) || !Number.isSafeInteger(id) || id < 0) return false;
+  return (!key || key === row.key) && (!id || (!row.isNew && id === row.id));
+}
+
 export function one2manyRowHintsFromPatches(params: {
   patches: Array<Record<string, unknown>>;
   fieldName: string;
@@ -1128,11 +1139,8 @@ export function one2manyRowHintsFromPatches(params: {
   };
   if (Array.isArray(params.row.warnings)) params.row.warnings.forEach(appendWarning);
   params.patches.forEach((patch) => {
-    if (String(patch.field || '') !== params.fieldName) return;
-    const rowKey = String(patch.row_key || '').trim();
-    const rowId = Number(patch.row_id || 0);
-    const matched = (rowKey && rowKey === params.row.key) || (rowId > 0 && Number(params.row.id || 0) === rowId);
-    if (!matched) return;
+    if (patch?.field !== params.fieldName) return;
+    if (!matchesOne2manyLinePatch(params.row, patch)) return;
     const warns = Array.isArray(patch.warnings) ? patch.warnings : [];
     warns.forEach(appendWarning);
     const rowState = String(patch.row_state || '').trim().toLowerCase();

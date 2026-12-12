@@ -215,7 +215,7 @@ def main() -> int:
             [
                 "loadSceneContractV2",
                 "providePageContractBootstrap",
-                "resolvePageContractRenderKind",
+                "resolveScenePageView",
                 "<ActionView ",
                 "<ContractFormPage",
             ],
@@ -254,6 +254,7 @@ def main() -> int:
         "NotFoundView.vue",
         "ActionViewShell.vue",
         "MyWorkView.vue",
+        "MyCapabilitiesView.vue",
         "PlatformDutyView.vue",
         "RouteErrorView.vue",
     }
@@ -295,6 +296,10 @@ def main() -> int:
             _check_forbidden(text, ["listRecords("], rel, errors)
 
     per_view_required = {
+        "MyCapabilitiesView.vue": [
+            "import { useMyCapabilities } from '../composables/myCapabilities/useMyCapabilities';",
+            "= useMyCapabilities();",
+        ],
         "PlatformDutyView.vue": [
             "import PlatformDutyPanel from '../components/platform-duty/PlatformDutyPanel.vue';",
             "<PlatformDutyPanel />",
@@ -329,24 +334,20 @@ def main() -> int:
         ],
         "AccountActivationView.vue": [
             "const pageContract = usePageContract('account_activation');",
-            "const pageActionIntent = pageContract.actionIntent;",
-            "const pageActionTarget = pageContract.actionTarget;",
+            "= usePublishedPageHeaderActions({",
             "pageSectionEnabled('card', true)",
             "pageSectionEnabled('code_form', true)",
             "pageSectionEnabled('password_form', true)",
             "pageSectionEnabled('success', true)",
-            "executePageContractAction({",
-            "executeHeaderAction('open_login')",
+            "executeHeaderAction(action.key)",
         ],
         "PasswordRecoveryView.vue": [
             "const pageContract = usePageContract('password_recovery');",
-            "const pageActionIntent = pageContract.actionIntent;",
-            "const pageActionTarget = pageContract.actionTarget;",
+            "= usePublishedPageHeaderActions({",
             "pageSectionEnabled('card', true)",
             "pageSectionEnabled('message', true)",
             "pageSectionEnabled('support', true)",
-            "executePageContractAction({",
-            "executeHeaderAction('open_login')",
+            "executeHeaderAction(action.key)",
         ],
         "HomeView.vue": [
             "import WorkspaceHome from '../components/role-home/WorkspaceHome.vue';",
@@ -524,7 +525,6 @@ def main() -> int:
                 '"key": "quick_actions"',
                 '"key": "status_loading"',
                 '"key": "status_error"',
-                '"key": "status_forbidden"',
                 '"key": "status_panel"',
                 '"key": "tables_top"',
                 '"key": "tables_role_user"',
@@ -539,6 +539,14 @@ def main() -> int:
             "page_contracts_builder.py",
             errors,
         )
+
+    scene_page = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
+    _check_required(
+        _read(scene_page),
+        ["loadSceneContractV2(identity.sceneKey, {", "<ScErrorState", "errorMessage.value = errorText(error);"],
+        scene_page.relative_to(ROOT).as_posix(),
+        errors,
+    )
 
     report = {
         "ok": len(errors) == 0,

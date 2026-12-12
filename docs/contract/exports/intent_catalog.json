@@ -21,7 +21,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 107,
+      "test_refs": 109,
       "request_schema_hint": [
         "context",
         "fields",
@@ -392,23 +392,16 @@
       },
       "aliases": [],
       "stability": "stable",
-      "has_idempotency_window": true,
-      "test_refs": 9,
+      "has_idempotency_window": false,
+      "test_refs": 11,
       "request_schema_hint": [
         "action",
         "assignee_id",
-        "company_id",
-        "context",
-        "current_project_id",
-        "export_failed_csv",
         "idempotency_key",
         "ids",
         "ids[]",
         "if_match_map",
         "model",
-        "operationStrategy",
-        "operation_strategy",
-        "project_id",
         "request_id",
         "vals",
         "values"
@@ -642,12 +635,13 @@
       },
       "aliases": [],
       "stability": "stable",
-      "has_idempotency_window": true,
+      "has_idempotency_window": false,
       "test_refs": 2,
       "request_schema_hint": [
         "columns",
         "columns[]",
         "content",
+        "context",
         "dry_run",
         "fields",
         "fields[]",
@@ -1566,6 +1560,31 @@
       ],
       "inferred_example": null,
       "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "batch.result.query",
+      "owner": {
+        "module": "addons/smart_core/handlers/api_data_batch.py",
+        "class": "ApiDataBatchResultHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 1,
+      "request_schema_hint": [
+        "batch_id",
+        "cursor",
+        "limit",
+        "model",
+        "op"
+      ],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
       "behavioral_acceptance": "not_established_by_catalog"
     },
     {
@@ -3109,7 +3128,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 2,
+      "test_refs": 1,
       "request_schema_hint": [],
       "response_data_schema_hint": [
         "block_schema",
@@ -3404,7 +3423,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 37,
+      "test_refs": 40,
       "request_schema_hint": [
         "button",
         "button.actionId",
@@ -26023,7 +26042,7 @@
       ],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 941,
+      "test_refs": 955,
       "request_schema_hint": [
         "company_id",
         "credential",
@@ -28924,7 +28943,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 5,
+      "test_refs": 7,
       "request_schema_hint": [],
       "response_data_schema_hint": [],
       "error_schema_hint": [],
@@ -34589,7 +34608,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 6,
+      "test_refs": 5,
       "request_schema_hint": [
         "access_mode",
         "action_id",
@@ -36280,7 +36299,7 @@
       ],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 28,
+      "test_refs": 32,
       "request_schema_hint": [
         "home_action_id",
         "root_xmlid",
@@ -40417,7 +40436,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 223,
+      "test_refs": 231,
       "request_schema_hint": [
         "op",
         "source_mode"
@@ -40729,7 +40748,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 38,
+      "test_refs": 41,
       "request_schema_hint": [
         "_request_carrier",
         "acceptedContractVersions",
@@ -45008,7 +45027,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 2,
+      "test_refs": 1,
       "request_schema_hint": [],
       "response_data_schema_hint": [
         "block_schema",

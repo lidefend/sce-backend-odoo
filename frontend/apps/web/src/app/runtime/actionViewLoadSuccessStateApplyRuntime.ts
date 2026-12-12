@@ -38,8 +38,6 @@ export function resolveLoadGroupSummaryApplyState(options: {
 export function resolveLoadGroupedRowsApplyState(options: {
   resultData: Dict;
   groupPaging: Dict;
-  groupSampleLimit: number;
-  groupPageOffsets: Record<string, number>;
   emptyLabel: string;
   maxItems: number;
   buildGroupKey: (value: unknown) => string;
@@ -47,8 +45,6 @@ export function resolveLoadGroupedRowsApplyState(options: {
   resolveLoadSuccessGroupedRowsStateFn: (input: {
     resultDataRaw: unknown;
     groupPagingRaw: unknown;
-    groupSampleLimit: number;
-    groupPageOffsets: Record<string, number>;
     emptyLabel: string;
     maxItems: number;
     buildGroupKey: (value: unknown) => string;
@@ -61,8 +57,6 @@ export function resolveLoadGroupedRowsApplyState(options: {
     groupedRows: options.resolveLoadSuccessGroupedRowsStateFn({
       resultDataRaw: options.resultData,
       groupPagingRaw: options.groupPaging,
-      groupSampleLimit: options.groupSampleLimit,
-      groupPageOffsets: options.groupPageOffsets,
       emptyLabel: options.emptyLabel,
       maxItems: options.maxItems,
       buildGroupKey: options.buildGroupKey,

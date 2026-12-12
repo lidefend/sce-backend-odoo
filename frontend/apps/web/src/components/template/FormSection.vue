@@ -219,6 +219,11 @@
                 :described-by="fieldDescribedBy(field)"
                 @change="emitFieldChange(field, $event)"
               />
+              <template v-else-if="field.readonlyDisplayText !== undefined">
+                <slot name="readonly" :field="field">
+                  <span class="readonly-value">{{ field.readonlyDisplayText }}</span>
+                </slot>
+              </template>
               <ProfessionalBusinessValueControl
                 v-else-if="usesProfessionalBusinessValue(field)"
                 :field="field"
@@ -469,6 +474,7 @@ import type {
   FormSectionFieldChange,
   TemplateFieldType,
 } from './formSection.types';
+import { favoriteFieldChange } from './fieldChange.dispatcher';
 import type { RelationFieldAdapter } from './relationField.types';
 import { resolveInputPlaceholder, resolveSelectPlaceholder } from './placeholder.mapper';
 import {
@@ -947,6 +953,7 @@ function inputPlaceholderText(field: FormSectionFieldSchema) {
 }
 
 function readonlyText(field: FormSectionFieldSchema) {
+  if (field.readonlyDisplayText !== undefined) return field.readonlyDisplayText;
   const fieldType = String(field.type || field.descriptor?.ttype || field.descriptor?.type || '').trim().toLowerCase();
   const normalizedValue = ['date', 'datetime', 'many2one'].includes(fieldType)
     && String(field.value).trim().toLowerCase() === 'false'
@@ -1113,14 +1120,8 @@ function emitDateRangeEndChange(field: FormSectionFieldSchema, value: string | n
 }
 
 function emitFavoriteToggle(field: FormSectionFieldSchema) {
-  const favorite = field.favoriteToggle;
-  if (!favorite || favorite.readonly) return;
-  emit('field-change', {
-    name: favorite.name,
-    type: 'boolean',
-    value: !favorite.active,
-    descriptor: favorite.descriptor,
-  });
+  const change = favoriteFieldChange(field?.favoriteToggle);
+  if (change) emit('field-change', change);
 }
 
 function emitFieldAction(field: FormSectionFieldSchema, action: FormSectionFieldAction) {

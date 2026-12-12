@@ -255,6 +255,10 @@ _EXCLUDED = {
 AUTHORITY: dict[str, dict] = {
     # --- R2: intent literals, verified against the published intent catalog ---
     "R2_intent_literal|api.data": _derived("docs/contract/exports/intent_catalog.json"),
+    "R2_intent_literal|api.data.batch": _derived("docs/contract/exports/intent_catalog.json"),
+    "R2_intent_literal|api.data.import": _derived("docs/contract/exports/intent_catalog.json"),
+    "R2_intent_literal|api.data.unlink": _derived("docs/contract/exports/intent_catalog.json"),
+    "R2_intent_literal|batch.result.query": _derived("docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"),
     "R2_intent_literal|chatter.events.poll": _derived(
         "addons/smart_core/handlers/chatter_events_poll.py"
     ),
@@ -301,6 +305,9 @@ AUTHORITY: dict[str, dict] = {
     ),
     "R4_business_state_literal|expired": _derived(
         "addons/smart_core/models/auth_credential_policy.py:24"
+    ),
+    "R4_business_state_literal|failure|frontend/apps/web/src/app/contract/nativeRecordAction.ts": _derived(
+        "addons/smart_core/handlers/execute_button.py:1061"
     ),
     "R4_business_state_literal|fail": _derived(
         "addons/smart_core/delivery/release_operator_read_model_service.py:533"
@@ -394,6 +401,15 @@ AUTHORITY: dict[str, dict] = {
         "classification": "contract-derived",
         "evidence": "addons/smart_core/core/system_init_payload_builder.py:204",
     },
+    # --- R4: native relation search receipts and parent dependency declarations ---
+    (
+        "R4_business_state_literal|unavailable|"
+        "frontend/apps/web/src/pages/contractForm/RelationSearchControlsPanel.vue"
+    ): _derived("addons/smart_core/core/native_relation_search.py:467"),
+    (
+        "R4_business_state_literal|requires_draft_values|"
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts"
+    ): _derived("docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json:539"),
     # --- R4: chatter activity status consumed from the contract ---
     (
         "R4_business_state_literal|pending|"

@@ -1,8 +1,12 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Ref } from 'vue';
-import type { PageBlockActionFeedback } from '@sc/schema';
+import type { ExecuteButtonRequest, PageBlockActionFeedback } from '@sc/schema';
 import { contractGapError } from '../contract/contractGap';
-import { firstActionFeedback } from '../contract/actionFeedback';
+import { collectActionParams, contractActionConfirmationPrompt, type ActionPromptDeclaration, type ReasonPresentation } from '../contract/actionPrompt';
+import type { buildContractActionButtonRequest } from '../runtime/actionViewContractActionRuntime';
+import { actionFeedbackFor } from '../contract/actionFeedback';
+import { beginBooleanActivity } from '../contextEpoch';
+import type { ProjectionRefreshContext } from '../projectionRefreshRuntime';
+import type { ProjectionRefreshPolicy } from '../sceneActionProtocol';
 
 type Dict = Record<string, unknown>;
 
@@ -21,7 +25,7 @@ type MutationPayload = {
   [key: string]: unknown;
 };
 
-type ContractActionButtonLike = {
+type ContractActionButtonLike = ActionPromptDeclaration & {
   key: string;
   label?: string;
   enabled?: boolean;
@@ -32,6 +36,9 @@ type ContractActionButtonLike = {
   sourceWidgetId?: string;
   sourceChannel?: string;
   executionScope?: string;
+  nativeButton?: boolean;
+  serverActionId?: number;
+  serverActionXmlId?: string;
   url?: string;
   target?: string;
   entryTarget?: Dict;
@@ -41,15 +48,7 @@ type ContractActionButtonLike = {
   context?: Dict;
   methodName?: string;
   selection?: ContractActionSelection;
-  refreshPolicy?: Dict;
-};
-
-type ProjectionRefreshInput = {
-  policy: Dict;
-  refreshScene: () => Promise<void>;
-  refreshWorkbench: () => Promise<void>;
-  refreshRoleSurface: () => Promise<void>;
-  recordTrace: (input: { intent: string; writeMode: string; latencyMs?: number }) => void;
+  refreshPolicy?: ProjectionRefreshPolicy;
 };
 
 type SceneMutationInput = {
@@ -58,20 +57,7 @@ type SceneMutationInput = {
   recordId?: number | null;
   model?: string;
   context?: Dict;
-};
-
-type ExecuteButtonInput = {
-  model: string;
-  res_id: number | number[];
-  button: {
-    name: string;
-    type: string;
-    action_id?: string;
-    backend_identity?: string;
-    source_widget_id?: string;
-    execution_scope?: string;
-  };
-  context?: Dict;
+  params?: Dict;
 };
 
 type ContractActionResponseNavigation = {
@@ -80,11 +66,19 @@ type ContractActionResponseNavigation = {
   query?: Dict;
 };
 
+export type RecordActionInvocation = {
+  recordId: number;
+  isCurrent: () => boolean;
+  canDispatch: () => boolean;
+  refreshScene: (ownsOperation: () => boolean) => Promise<void>;
+};
+
 type UseActionViewActionRuntimeOptions = {
   selectedIds: Ref<number[]>;
   batchBusy: Ref<boolean>;
   batchMessage: Ref<string>;
   pageText: (key: string, fallback: string) => string;
+  captureOperation: () => () => boolean;
   load: () => Promise<void>;
   sessionLoadAppInit: () => Promise<void>;
   recordIntentTrace: (payload: { intent: string; writeMode: string; latencyMs?: number }) => void;
@@ -107,22 +101,13 @@ type UseActionViewActionRuntimeOptions = {
   resolveRequiresRecordContextMessage: (text: (key: string, fallback: string) => string) => string;
   resolveSelectionBlockMessage: (input: { selection: ContractActionSelection; selectedCount: number; text: (key: string, fallback: string) => string }) => string;
   resolveMissingModelMessage: (text: (key: string, fallback: string) => string) => string;
-  executeProjectionRefresh: (options: ProjectionRefreshInput) => Promise<void>;
+  executeProjectionRefresh: (options: ProjectionRefreshContext) => Promise<unknown>;
   executeSceneMutation: (options: SceneMutationInput) => Promise<unknown>;
-  executeButton: (payload: ExecuteButtonInput) => Promise<unknown>;
-  buildButtonRequest: (input: {
-    model: string;
-    recordId: number | number[];
-    executionScope?: string;
-    methodName?: string;
-    actionKey: string;
-    contractActionId?: string;
-    backendIdentity?: string;
-    sourceWidgetId?: string;
-    sourceChannel?: string;
-    kind: string;
-    context?: Dict;
-  }) => ExecuteButtonInput;
+  executeButton: (payload: ExecuteButtonRequest) => Promise<unknown>;
+  buildButtonRequest: typeof buildContractActionButtonRequest;
+  isActionCurrent?: (action: ContractActionButtonLike) => boolean;
+  requestConfirmation?: (prompt: { actionLabel: string; message: string }) => Promise<boolean>;
+  requestReason?: (prompt: ReasonPresentation) => Promise<string | null>;
   resolveResponseNavigation: (response: unknown) => ContractActionResponseNavigation;
   shouldNavigate: (input: ContractActionResponseNavigation) => boolean;
 };
@@ -150,33 +135,73 @@ function buildMutationContext(action: ContractActionButtonLike, recordId: number
 }
 
 export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOptions) {
-  async function applyActionRefreshPolicy(policy?: Dict) {
-    if (!policy || !Array.isArray(policy.on_success) || !policy.on_success.length) {
-      await options.load();
+  async function applyActionRefreshPolicy(
+    ownsOperation: () => boolean, policy?: ProjectionRefreshPolicy, invocation?: RecordActionInvocation,
+  ) {
+    const refreshScene = invocation ? () => invocation.refreshScene(ownsOperation) : options.load;
+    if (!ownsOperation()) return;
+    if (!policy) {
+      await refreshScene();
       return;
     }
+    if (!policy.on_success.length) return;
+
     await options.executeProjectionRefresh({
       policy,
-      refreshScene: async () => {
-        await options.load();
-      },
-      refreshWorkbench: async () => {
-        await options.sessionLoadAppInit();
-      },
-      refreshRoleSurface: async () => {
-        await options.sessionLoadAppInit();
-      },
+      ownsOperation,
+      refreshScene,
+      refreshSession: options.sessionLoadAppInit,
       recordTrace: ({ intent, writeMode, latencyMs }) => {
-        options.recordIntentTrace({ intent, writeMode, latencyMs });
+        options.recordIntentTrace({ intent, writeMode: writeMode ?? '', latencyMs: latencyMs ?? undefined });
       },
     });
   }
 
-  async function runContractAction(action: ContractActionButtonLike) {
-    if (action.enabled === false) return;
+  async function runContractAction(action: ContractActionButtonLike, invocation?: RecordActionInvocation) {
+    if (options.batchBusy.value || (invocation ? !invocation.canDispatch() : action.enabled === false)) return;
+    const ownsView = options.captureOperation();
+    const ownsOperation = () => ownsView() && options.isActionCurrent?.(action) !== false
+      && invocation?.isCurrent() !== false;
+    if (!ownsOperation()) return;
+    if (invocation) options.batchMessage.value = '';
+    const releaseBusy = beginBooleanActivity(options.batchBusy);
+    try {
+      let actionParams: Dict = {};
+      if (action.requiresConfirmation || action.actionSafety?.requiresConfirm || action.requiresReason || action.requiredParams?.length) {
+        try {
+          const confirmation = contractActionConfirmationPrompt(action);
+          if (confirmation && !await options.requestConfirmation?.(confirmation)) return;
+          if (!ownsOperation() || (invocation && !invocation.canDispatch())) return;
+          const supplied = await collectActionParams(action, (failure) => {
+            if (!ownsOperation()) return;
+            options.batchMessage.value = failure === 'unsupported_params'
+              ? '当前动作包含未支持的必填参数'
+              : failure === 'missing_contract' ? '当前动作缺少原因输入声明' : '请填写操作原因';
+          }, options.requestReason);
+          if (supplied === null || !ownsOperation()) return;
+          actionParams = supplied;
+        } catch (error) {
+          if (ownsOperation()) options.batchMessage.value = error instanceof Error ? error.message : '当前动作缺少确认声明';
+          return;
+        }
+      }
+      if (invocation && !invocation.canDispatch()) return;
+      await executeCurrentAction(action, actionParams, ownsOperation, invocation);
+    } finally {
+      releaseBusy();
+    }
+  }
+
+  async function executeCurrentAction(
+    action: ContractActionButtonLike, actionParams: Dict, ownsOperation: () => boolean, invocation?: RecordActionInvocation,
+  ) {
     const kind = String(action.kind || '').trim();
     const selection = action.selection || 'none';
     if (kind === 'open') {
+      if (Object.keys(actionParams).length) {
+        options.batchMessage.value = '页面导航无法接收动作参数';
+        return;
+      }
       const openNavigation = options.resolveOpenNavigation({
         actionId: action.actionId,
         url: action.url,
@@ -200,7 +225,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     }
 
     if (action.mutation) {
-      const ids = resolveSelectedIdsForAction(selection, options.selectedIds.value);
+      const ids = invocation ? [invocation.recordId] : resolveSelectedIdsForAction(selection, options.selectedIds.value);
       const contextRecordId = options.resolveActionContextRecordId();
       const execIds = options.resolveExecIds({ selectedIds: ids, contextRecordId });
       if (!execIds.length && mutationRequiresRecordContext(action)) {
@@ -208,44 +233,42 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
         return;
       }
 
-      options.batchBusy.value = true;
-      try {
-        let successCount = 0;
-        let failureCount = 0;
-        const runIds = options.resolveRunIds(execIds);
-        for (const id of runIds) {
-          try {
-            await options.executeSceneMutation({
-              mutation: action.mutation,
-              actionKey: action.key,
-              recordId: id > 0 ? id : null,
-              model: action.model,
-              context: buildMutationContext(action, id),
-            });
-            ({ successCount, failureCount } = options.resolveCounters({
-              successCount,
-              failureCount,
-              ok: true,
-            }));
-          } catch {
-            ({ successCount, failureCount } = options.resolveCounters({
-              successCount,
-              failureCount,
-              ok: false,
-            }));
-          }
+      let successCount = 0;
+      let failureCount = 0;
+      const runIds = options.resolveRunIds(execIds);
+      for (const id of runIds) {
+        try {
+          await options.executeSceneMutation({
+            mutation: action.mutation,
+            actionKey: action.key,
+            recordId: id > 0 ? id : null,
+            model: action.model,
+            context: buildMutationContext(action, id),
+            params: actionParams,
+          });
+          if (!ownsOperation()) return;
+          ({ successCount, failureCount } = options.resolveCounters({
+            successCount,
+            failureCount,
+            ok: true,
+          }));
+        } catch {
+          if (!ownsOperation()) return;
+          ({ successCount, failureCount } = options.resolveCounters({
+            successCount,
+            failureCount,
+            ok: false,
+          }));
         }
-        options.batchMessage.value = options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
-        if (successCount > 0) {
-          await applyActionRefreshPolicy(action.refreshPolicy);
-        }
-      } finally {
-        options.batchBusy.value = false;
+      }
+      options.batchMessage.value = options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
+      if (successCount > 0) {
+        await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy, invocation);
       }
       return;
     }
 
-    const ids = resolveSelectedIdsForAction(selection, options.selectedIds.value);
+    const ids = invocation ? [invocation.recordId] : resolveSelectedIdsForAction(selection, options.selectedIds.value);
     const selectionMessage = options.resolveSelectionBlockMessage({
       selection,
       selectedCount: ids.length,
@@ -261,76 +284,77 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     }
     const contextRecordId = options.resolveActionContextRecordId();
     const execIds = options.resolveExecIds({ selectedIds: ids, contextRecordId });
-    if (!execIds.length) {
+    const allowsEmptyContext = action.executionScope === 'context' && (kind === 'server' || kind === 'server_action');
+    if (!execIds.length && !allowsEmptyContext) {
       options.batchMessage.value = options.resolveRequiresRecordContextMessage(options.pageText);
       return;
     }
 
-    options.batchBusy.value = true;
-    try {
-      let successCount = 0;
-      let failureCount = 0;
-      let terminalFeedback: PageBlockActionFeedback | undefined;
-      if (
-        selection === 'multi'
-        && action.executionScope !== 'record'
-        && action.executionScope !== 'recordset'
-      ) {
-        throw contractGapError({ kind: 'contract_defect', missing: 'action.executionScope', requiredDeclarationLayer: 'P0: native collection action execution' }, 'Collection action execution scope is not declared');
-      }
-      const requests = action.executionScope === 'recordset' ? [execIds] : execIds;
-      for (const id of requests) {
-        try {
-          const response = await options.executeButton(options.buildButtonRequest({
-            model: action.model,
-            recordId: id,
-            executionScope: action.executionScope,
-            methodName: action.methodName,
-            actionKey: action.key,
-            contractActionId: action.contractActionId,
-            backendIdentity: action.backendIdentity,
-            sourceWidgetId: action.sourceWidgetId,
-            sourceChannel: action.sourceChannel,
-            kind,
-            context: action.context,
-          }));
-          terminalFeedback = firstActionFeedback(
-            (response as Record<string, unknown> | null)?.runtimePatch,
-          ) || terminalFeedback;
+    let successCount = 0;
+    let failureCount = 0;
+    let terminalFeedback: PageBlockActionFeedback | undefined;
+    if (
+      selection === 'multi'
+      && action.executionScope !== 'record'
+      && action.executionScope !== 'recordset'
+    ) {
+      throw contractGapError({ kind: 'contract_defect', missing: 'action.executionScope', requiredDeclarationLayer: 'P0: native collection action execution' }, 'Collection action execution scope is not declared');
+    }
+    const requests = action.executionScope === 'recordset' || !execIds.length ? [execIds] : execIds;
+    for (const id of requests) {
+      try {
+        const response = await options.executeButton(options.buildButtonRequest({
+          model: action.model,
+          recordId: id,
+          executionScope: action.executionScope,
+          methodName: action.methodName,
+          actionKey: action.key,
+          nativeButton: action.nativeButton,
+          contractActionId: action.contractActionId,
+          backendIdentity: action.backendIdentity,
+          sourceWidgetId: action.sourceWidgetId,
+          sourceChannel: action.sourceChannel,
+          kind,
+          context: action.context,
+          actionParams,
+          serverActionId: action.serverActionId,
+          serverActionXmlId: action.serverActionXmlId,
+        }));
+        if (!ownsOperation()) return;
+        const feedback = actionFeedbackFor(response, action.contractActionId);
+        terminalFeedback = feedback || terminalFeedback;
+        const ok = !feedback || feedback.status === 'success';
+        if (ok) {
           const navigation = options.resolveResponseNavigation(response);
           if (options.shouldNavigate(navigation)) {
             await options.routerPush(options.buildRouteTarget(navigation));
             return;
           }
-          ({ successCount, failureCount } = options.resolveCounters({
-            successCount,
-            failureCount,
-            ok: true,
-          }));
-        } catch (error) {
-          const details = error && typeof error === 'object'
-            ? (error as { details?: Record<string, unknown> }).details
-            : undefined;
-          terminalFeedback = firstActionFeedback(details?.runtimePatch) || terminalFeedback;
-          ({ successCount, failureCount } = options.resolveCounters({
-            successCount,
-            failureCount,
-            ok: false,
-          }));
+        }
+        ({ successCount, failureCount } = options.resolveCounters({ successCount, failureCount, ok }));
+      } catch (error) {
+        if (!ownsOperation()) return;
+        terminalFeedback = actionFeedbackFor(error, action.contractActionId) || terminalFeedback;
+        ({ successCount, failureCount } = options.resolveCounters({
+          successCount,
+          failureCount,
+          ok: false,
+        }));
+      }
+    }
+    options.batchMessage.value = terminalFeedback?.message
+      || options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
+    if (successCount > 0) {
+      try {
+        await applyActionRefreshPolicy(ownsOperation, action.refreshPolicy, invocation);
+      } catch (error) {
+        if (!invocation) throw error;
+        if (ownsOperation()) {
+          options.batchMessage.value += `。${options.pageText('action_refresh_failed', '操作已执行，页面刷新失败')}`;
         }
       }
-      options.batchMessage.value = terminalFeedback?.message
-        || options.resolveDoneMessage({ successCount, failureCount, text: options.pageText });
-      if (successCount > 0) {
-        await applyActionRefreshPolicy(action.refreshPolicy);
-      }
-    } finally {
-      options.batchBusy.value = false;
     }
   }
 
-  return {
-    applyActionRefreshPolicy,
-    runContractAction,
-  };
+  return { runContractAction };
 }

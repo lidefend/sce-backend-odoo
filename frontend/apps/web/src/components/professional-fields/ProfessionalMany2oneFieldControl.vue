@@ -25,6 +25,7 @@
           :placeholder="placeholder"
           @update:model-value="onValueChange"
           @update:query-value="onQueryValueChange"
+          @popup-visible-change="onPopupVisibleChange"
         >
           <template #panel-actions>
             <ScButton
@@ -141,7 +142,6 @@ const createEntryVisible = computed(() => (
 const primitiveOptions = computed(() => {
   const rows = (props.field.relationOptions || [])
     .filter(Boolean)
-    .slice(0, 8)
     .map((option) => ({ value: String(option.value), label: String(option.label || '') }));
   const value = relationValue.value;
   if (value && !rows.some((option) => option.value === value)) {
@@ -170,6 +170,10 @@ function onValueChange(value: string) {
 // The official Select emits the query-keyword channel on every input change;
 // the relation runtime owns the keyword and debounces the actual request, so
 // the primitive's debounced `query` event is intentionally not duplicated here.
+function onPopupVisibleChange({ visible }: { visible: boolean }) {
+  if (visible) emit('query', queryKeyword.value);
+}
+
 function onQueryValueChange(value: string) {
   emit('query', String(value || ''));
 }

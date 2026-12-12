@@ -5,9 +5,7 @@ import type { LocationQueryRaw, Router } from 'vue-router';
 type UseActionViewHeaderRuntimeOptions = {
   batchMessage: Ref<string>;
   pageText: (key: string, fallback: string) => string;
-  syncRouteListState: (extra?: Record<string, unknown>) => void;
   load: () => Promise<void>;
-  resolveReloadTriggerPlan: () => { shouldSyncRoute: boolean; shouldLoad: boolean };
   resolveFocusActionPushState: (input: { action: unknown; workspaceContextQuery: Record<string, unknown> }) => { target: unknown };
   resolveWorkspaceContextQuery: () => Record<string, unknown>;
   routerPush: (target: unknown) => Promise<unknown>;
@@ -27,9 +25,7 @@ type UseActionViewHeaderRuntimeOptions = {
 
 export function useActionViewHeaderRuntime(options: UseActionViewHeaderRuntimeOptions) {
   function reload() {
-    const triggerPlan = options.resolveReloadTriggerPlan();
-    if (triggerPlan.shouldSyncRoute) options.syncRouteListState();
-    if (triggerPlan.shouldLoad) void options.load();
+    void options.load();
   }
 
   function openFocusAction(action: unknown) {

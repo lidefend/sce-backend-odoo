@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { computed, type ComputedRef } from 'vue';
+import { computed, ref, type ComputedRef } from 'vue';
 import { shouldShowNativeCollaborationPanel } from '../src/pages/contractForm/collaborationPresentation';
 import { nativeCollaborationUnavailableMessage, resolveNativeFollowerContract } from '../src/pages/contractForm/collaborationContract';
+import { useRecordCollaborationPresentation } from '../src/pages/contractForm/useRecordCollaborationPresentation';
 import { useRecordActionPresentation } from '../src/pages/contractForm/useRecordActionPresentation';
 
 assert.equal(shouldShowNativeCollaborationPanel({
@@ -99,5 +100,36 @@ const wiredCreateMessage = nativeCollaborationUnavailableMessage({
 });
 assert.ok(wiredCreateMessage.includes('暂存或提交'), 'the wired create-flow copy keeps the contract save label');
 assert.equal(wiredCreateMessage.includes('[object Object]'), false, 'the save action object is never stringified into user copy');
+
+const persistedId = ref(17);
+const effective = ref<{ create: boolean; write?: boolean }>({ create: true, write: false });
+const preview = ref(false);
+const status = ref({ pageVisible: true, pageAuth: 'edit' });
+const uploadPresentation = useRecordCollaborationPresentation({
+  recordId: persistedId,
+  configurationPreview: computed(() => preview.value),
+  v2ContractStore: computed(() => ({
+    snapshot: {
+      statusContract: { globalStatus: { ...status.value, effectiveRecordCapabilities: effective.value } },
+      runtimeContract: { collaboration: { attachments: { enabled: true, upload: {
+        intent: 'file.upload', enabled: true, max_bytes: 20, accepted_types: ['text/plain'],
+      } } } },
+    },
+  })),
+} as unknown as Parameters<typeof useRecordCollaborationPresentation>[0]);
+
+assert.equal(uploadPresentation.nativeAttachmentUploadEnabled.value, false, 'edit presentation does not grant record write');
+effective.value = { create: true };
+assert.equal(uploadPresentation.nativeAttachmentUploadEnabled.value, false, 'missing record write fails closed');
+persistedId.value = 0;
+assert.equal(uploadPresentation.nativeAttachmentUploadEnabled.value, true, 'authorized create can stage files');
+persistedId.value = 17;
+effective.value = { create: false, write: true };
+assert.equal(uploadPresentation.nativeAttachmentUploadEnabled.value, true, 'saved record uses current write authority');
+preview.value = true;
+assert.equal(uploadPresentation.nativeAttachmentUploadEnabled.value, false, 'preview mode cannot upload');
+preview.value = false;
+status.value.pageVisible = false;
+assert.equal(uploadPresentation.nativeAttachmentUploadEnabled.value, false, 'page access denial takes priority');
 
 console.log('native collaboration presentation tests passed');

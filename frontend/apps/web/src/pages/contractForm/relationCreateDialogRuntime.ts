@@ -6,9 +6,11 @@ export type RelationCreateDialogState = {
   src: string;
   nonce: string;
   fieldName: string;
+  occurrenceKey?: string;
   parentModel: string;
   relationModel: string;
   restoreSearchOnCancel: boolean;
+  ownsSelection?: () => boolean;
 };
 
 export type RelationCreatedDialogResult = {
@@ -28,9 +30,11 @@ export function closedRelationCreateDialogState(): RelationCreateDialogState {
     src: '',
     nonce: '',
     fieldName: '',
+    occurrenceKey: undefined,
     parentModel: '',
     relationModel: '',
     restoreSearchOnCancel: false,
+    ownsSelection: undefined,
   };
 }
 

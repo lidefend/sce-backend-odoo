@@ -6,6 +6,8 @@
     :data-list-composition-reason="listComposition.reason"
     :aria-busy="loading || undefined"
   >
+    <ScInlineState v-if="batchMessage" :label="batchMessage" />
+    <ScInlineState v-if="favoriteMessage" :label="favoriteMessage" />
     <ProductLoadingSkeleton
       v-if="loading && !hasRetainedContent"
       :title="title"
@@ -85,10 +87,7 @@
           :can-previous="false"
           :can-next="false"
           page-text=""
-          :page-jump-value="pageJumpInput"
-          :page-limit-value="pageLimitInput"
           :list-limit="listLimit"
-          :total-pages="totalPages"
           :current-page="currentPage"
           :total-records="listRecordTotal"
           :page-limit-options="pageLimitOptions"
@@ -133,7 +132,6 @@
             :more-actions-label="uiLabel('more_batch_actions', '更多批量操作')"
             :clear-label="uiLabel('clear', '取消选择')"
             :loading="loading"
-            :message="batchMessage"
             @action="runSelectionAction"
             @clear="clearSelection"
           />
@@ -275,23 +273,16 @@
         :mode="collectionPaginationMode"
         :record-count-text="listRecordCountText"
         :loading="loading"
-        :can-previous="showGroupedWindowPagination ? Boolean(canGroupWindowPrev) : canPagePrev"
-        :can-next="showGroupedWindowPagination ? Boolean(canGroupWindowNext) : canPageNext"
-        :page-text="showGroupedWindowPagination ? groupWindowPageText : paginationPageText"
-        :page-jump-value="pageJumpInput"
-        :page-limit-value="pageLimitInput"
+        :can-previous="Boolean(canGroupWindowPrev)"
+        :can-next="Boolean(canGroupWindowNext)"
+        :page-text="groupWindowPageText"
         :list-limit="listLimit"
-        :total-pages="totalPages"
         :current-page="currentPage"
         :total-records="listRecordTotal"
         :page-limit-options="pageLimitOptions"
         :labels="collectionPaginationLabels"
-        @previous="showGroupedWindowPagination ? onGroupWindowPrev?.() : pagePrev()"
-        @next="showGroupedWindowPagination ? onGroupWindowNext?.() : pageNext()"
-        @page-jump-input="onPageJumpInput"
-        @page-jump="jumpPage"
-        @page-limit-input="onPageLimitInput"
-        @page-limit-apply="applyPageLimit"
+        @previous="onGroupWindowPrev?.()"
+        @next="onGroupWindowNext?.()"
         @page-limit-select="onPageLimitSelectChange"
         @page-select="selectPage"
       />
@@ -329,7 +320,7 @@ import ScStatusBadge from '../components/design-system/ScStatusBadge.vue';
 import { formatMonetaryDisplayValue, resolveCurrencyDisplayLabel } from '../app/presentation/businessValuePresentation';
 import { resolveStandardListComposition } from '../app/presentation/standardListComposition';
 import type { StandardPageTypeDecision } from '../app/presentation/standardPageType';
-import { resolveCollectionPageJump, resolveCollectionPageLimit, resolveCollectionPageOffset, resolveCollectionPaginationMode } from '../app/presentation/collectionPaginationPresentation';
+import { resolveCollectionPageOffset, resolveCollectionPaginationMode } from '../app/presentation/collectionPaginationPresentation';
 import {
   resolveCollectionAggregateCurrencyIdentity,
   resolveCollectionAggregateEntry,
@@ -343,6 +334,7 @@ import ScEmptyState from '../components/design-system/ScEmptyState.vue';
 import { resolveEmptyCopy, resolveErrorCopy, type StatusError } from '../composables/useStatus';
 import type { SceneListProfile } from '../app/resolvers/sceneRegistry';
 import { formatAttachmentReferenceValue, parseAttachmentReferenceLinks } from '../utils/display';
+import { readAttachmentMemberLabels } from '../../../../packages/schema/src/attachmentMemberLabels';
 import {
   FIELD_VALUE_EMPTY_TEXT,
   containsAttachmentReference,
@@ -382,7 +374,6 @@ type ColumnOption = {
   type?: string;
   widget?: string;
   cellRole?: string;
-  mutation?: Record<string, unknown>;
   displayField?: string;
   valueField?: string;
   aggregationField?: string;
@@ -439,7 +430,6 @@ const props = defineProps<{
   listOffset?: number;
   listLimit?: number;
   pageSizeOptions?: number[];
-  pageSizeRange?: { min: number; max: number };
   listAggregates?: Record<string, CollectionAggregateEntry>;
   columnOptions?: ColumnOption[];
   columnVisibility?: Record<string, boolean>;
@@ -466,8 +456,10 @@ const props = defineProps<{
   onToggleSelectionAll?: (ids: number[], selected: boolean) => void;
   onRunSelectionAction?: (key: string) => void;
   onClearSelection?: () => void;
-  onToggleRecordFavorite?: (row: Record<string, unknown>, field: string, nextValue: boolean) => void | Promise<void>;
   batchMessage?: string;
+  favoriteMessage?: string;
+  favoriteDisabledReason?: (row: Record<string, unknown>, field: string) => string;
+  onToggleFavorite?: (row: Record<string, unknown>, field: string) => void;
   groupedRows?: Array<{
     key: string;
     label: string;
@@ -602,11 +594,8 @@ const groupedRows = computed(() =>
 );
 const showGroupedRows = computed(() => props.enableGroupedRows === true && groupedRows.value.length > 0);
 const groupJumpPageInput = ref<Record<string, string>>({});
-const pageJumpInput = ref('');
-const pageLimitInput = ref('');
 const plainSearchDraft = ref('');
 const plainSearchComposing = ref(false);
-const observedListLimit = ref(0);
 const tableSurfaceRoot = ref<HTMLElement | null>(null);
 const tableSurfaceWidth = ref(0);
 let tableSurfaceResizeObserver: ResizeObserver | null = null;
@@ -722,6 +711,11 @@ function normalizeCellRawValue(value: unknown) {
 }
 function relationDisplayItems(row: Record<string, unknown>, field: string): Array<{ id: number; label: string }> {
   const displayValues = row.__display_values;
+  const option = columnOption(field);
+  const type = option?.dataType || option?.type;
+  if (option?.relation === 'ir.attachment' && (type === 'many2many' || type === 'one2many')) {
+    return readAttachmentMemberLabels(field, row[field], displayValues);
+  }
   if (!displayValues || typeof displayValues !== 'object' || Array.isArray(displayValues)) return [];
   const values = (displayValues as Record<string, unknown>)[field];
   if (!Array.isArray(values)) return [];
@@ -872,24 +866,22 @@ function collectionRowCellProps(row: Record<string, unknown>, field: string) {
   else if (links.length) kind = 'attachments';
   else if (isAttachmentCountCell(field)) kind = 'attachment-count';
   else if (relationItems.length) kind = 'relation-tags';
+  const favoriteHint = kind === 'favorite'
+    ? props.favoriteDisabledReason?.(row, field) ?? '当前列表未发布收藏写入所需的版本协议' : '';
   return {
     kind,
     text: presentation.text,
     tone: presentation.tone,
     label: favoriteTitle(field),
     favoriteActive: isFavoriteValue(value),
-    disabled: props.loading || !props.onToggleRecordFavorite,
+    favoriteHint,
+    favoriteWritable: kind === 'favorite' && Boolean(props.onToggleFavorite) && !favoriteHint,
     secondaryText: shouldRenderRowSecondary(field, row)
       ? semanticCell(rowSecondary.value, columnValue(row, rowSecondary.value)).text
       : '',
     links,
     relationItems,
   };
-}
-
-function toggleRecordFavorite(row: Record<string, unknown>, field: string) {
-  if (!props.onToggleRecordFavorite || !isFavoriteColumn(field)) return;
-  props.onToggleRecordFavorite(row, columnValueField(field), !isFavoriteValue(columnValue(row, field)));
 }
 
 function toggleGroupCollapsed(key: string) {
@@ -1005,7 +997,7 @@ function pageGroupNext(group: { key: string; label: string; count: number; domai
   if (!props.onGroupPageChange) return;
   const limit = resolveGroupPageLimit(group);
   const offset = resolveGroupPageOffset(group);
-  const maxOffset = Math.max(0, Number(group.count || 0) - limit);
+  const maxOffset = (groupTotalPages(group) - 1) * limit;
   const next = Math.min(maxOffset, offset + limit);
   props.onGroupPageChange({ key: group.key, label: group.label, count: group.count, domain: group.domain, offset: next, limit });
 }
@@ -1126,7 +1118,7 @@ const selectionActions = computed(() =>
 );
 const selectableRows = computed(() => pageVisibleRows.value.map((row) => rowId(row)).filter((id): id is number => typeof id === 'number'));
 const showSelectionColumn = computed(() => props.selectionEnabled !== false && !!props.onToggleSelection && !!props.onToggleSelectionAll);
-const showBatchBar = computed(() => showSelectionColumn.value && (selectedCount.value > 0 || Boolean(props.batchMessage)));
+const showBatchBar = computed(() => showSelectionColumn.value && selectedCount.value > 0);
 const allSelected = computed(() => {
   const rows = selectableRows.value;
   if (!rows.length) return false;
@@ -1137,23 +1129,10 @@ const someSelected = computed(() => {
   if (!rows.length || allSelected.value) return false;
   return rows.some((id) => selectedIdSet.value.has(id));
 });
-const declaredPageSizeRange = computed(() => ({
-  min: requireDeclaredNumber(props.pageSizeRange?.min, {
-    missing: 'search.defaults.page_size_range.min',
-    requiredDeclarationLayer: 'P0:smart_core:app_search_config.get_search_contract',
-  }),
-  max: requireDeclaredNumber(props.pageSizeRange?.max, {
-    missing: 'search.defaults.page_size_range.max',
-    requiredDeclarationLayer: 'P0:smart_core:app_search_config.get_search_contract',
-  }),
+const listLimit = computed(() => requireDeclaredNumber(props.listLimit, {
+  missing: 'search.defaults.limit',
+  requiredDeclarationLayer: 'P0:smart_core:app_search_config.get_search_contract',
 }));
-const listLimit = computed(() => {
-  if (observedListLimit.value > 0) return observedListLimit.value;
-  return requireDeclaredNumber(props.listLimit, {
-    missing: 'search.defaults.limit',
-    requiredDeclarationLayer: 'P0:smart_core:app_search_config.get_search_contract',
-  });
-});
 const pageLimitOptions = computed(() => requireDeclaredNumberList(props.pageSizeOptions, {
   missing: 'search.defaults.page_size_options',
   requiredDeclarationLayer: 'P0:smart_core:app_search_config.get_search_contract',
@@ -1193,32 +1172,14 @@ const listRecordTotal = computed(() =>
 const listRecordCountText = computed(() =>
   uiLabel('footer_record_count', '共 {count} 条', { count: listRecordTotal.value }),
 );
-const canPagePrev = computed(() => listOffset.value > 0);
-const canPageNext = computed(() => {
-  const total = listTotal.value || 0;
-  return listOffset.value + listLimit.value < total;
-});
-const paginationPageText = computed(() =>
-  uiLabel('pagination_page', '第 {current} / {total} 页', {
-    current: currentPage.value,
-    total: totalPages.value,
-  }),
-);
 const collectionPaginationMode = computed(() => resolveCollectionPaginationMode({
   groupedWindow: showGroupedWindowPagination.value,
   paged: showPagination.value,
 }));
 const collectionPaginationLabels = computed(() => ({
   region: uiLabel('pagination_region', '列表分页'),
-  previous: uiLabel('pagination_prev', '上一页'),
-  next: uiLabel('pagination_next', '下一页'),
   groupPrevious: uiLabel('group_window_prev', '上一组'),
   groupNext: uiLabel('group_window_next', '下一组'),
-  pageInput: uiLabel('pagination_page_input', '页码'),
-  jump: uiLabel('pagination_jump', '跳转'),
-  pageSize: uiLabel('pagination_page_size', '每页'),
-  pageSizeInput: uiLabel('pagination_page_size_input', '输入每页条数'),
-  pageSizeSelect: uiLabel('pagination_page_size_select', '选择每页条数'),
 }));
 function isSelected(row: Record<string, unknown>) {
   const id = rowId(row);
@@ -1271,47 +1232,14 @@ function emitPageOffset(offset: number) {
   props.onPageChange(resolveCollectionPageOffset({ requestedOffset: offset, total: listTotal.value, limit: listLimit.value }));
 }
 
-function pagePrev() {
-  emitPageOffset(listOffset.value - listLimit.value);
-}
-
-function pageNext() {
-  emitPageOffset(listOffset.value + listLimit.value);
-}
-
-function onPageJumpInput(value: string) { pageJumpInput.value = value; }
-
-function jumpPage() {
-  const target = resolveCollectionPageJump({
-    requestedPage: pageJumpInput.value,
-    currentPage: currentPage.value,
-    totalPages: totalPages.value,
-    limit: listLimit.value,
-    total: listTotal.value,
-  });
-  pageJumpInput.value = String(target.page);
-  emitPageOffset(target.offset);
-}
 function selectPage(page: number) {
   const normalizedPage = Math.min(Math.max(Math.trunc(page), 1), totalPages.value);
   emitPageOffset((normalizedPage - 1) * listLimit.value);
 }
 
-function applyPageLimitValue(raw: number) {
-  const normalized = resolveCollectionPageLimit(raw, listLimit.value, declaredPageSizeRange.value);
-  pageLimitInput.value = String(normalized);
-  if (normalized === listLimit.value) return;
-  observedListLimit.value = normalized;
-  props.onPageLimitChange?.(normalized);
+function onPageLimitSelectChange(value: number) {
+  props.onPageLimitChange?.(value);
 }
-
-function onPageLimitInput(value: string) { pageLimitInput.value = value; }
-
-function applyPageLimit() {
-  applyPageLimitValue(Number(pageLimitInput.value || listLimit.value));
-}
-
-function onPageLimitSelectChange(value: string) { applyPageLimitValue(Number(value || 0)); }
 
 function onPlainSearchInput(value: string) {
   plainSearchDraft.value = String(value || '');
@@ -1361,42 +1289,10 @@ function clearActiveConditions() {
 }
 
 watch(
-  currentPage,
-  (page) => {
-    pageJumpInput.value = String(page);
-  },
-  { immediate: true },
-);
-
-watch(
-  listLimit,
-  (limit) => {
-    pageLimitInput.value = String(limit);
-  },
-  { immediate: true },
-);
-
-watch(
   () => props.searchTerm,
   (value) => {
     if (plainSearchComposing.value) return;
     plainSearchDraft.value = value || '';
-  },
-  { immediate: true },
-);
-
-watch(
-  [() => props.records.length, listTotal],
-  ([length, totalRaw]) => {
-    const total = totalRaw || 0;
-    if (length <= 0 || total <= 0) return;
-    if (length > observedListLimit.value) {
-      observedListLimit.value = length;
-      return;
-    }
-    if (listOffset.value === 0) {
-      observedListLimit.value = length;
-    }
   },
   { immediate: true },
 );
@@ -1675,8 +1571,8 @@ function collectionCell(row: Record<string, unknown>, field: string) {
     return h(ScMoney, { display: cellProps.text, label: columnLabel(field) });
   }
   return h(CollectionRowCell, {
-    ...collectionRowCellProps(row, field),
-    onToggleFavorite: () => toggleRecordFavorite(row, field),
+    ...cellProps,
+    onToggleFavorite: () => props.onToggleFavorite?.(row, field),
     onOpenRecord: () => handleRow(row),
     onOpenAttachment: (link: { name: string; url: string }) => previewAttachmentLink(link, row),
     onOpenAttachmentCount: () => previewRecordAttachmentCount(row, field),

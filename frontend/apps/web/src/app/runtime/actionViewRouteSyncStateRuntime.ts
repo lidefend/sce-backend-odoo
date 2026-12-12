@@ -39,12 +39,3 @@ export function buildActionViewRouteSyncStatePayload(options: {
     extra: options.extra,
   };
 }
-
-export function resolveRouteSyncExtra(extra?: Dict): Dict | undefined {
-  if (!extra || !Object.keys(extra).length) return undefined;
-  return extra;
-}
-
-export function resolveRouteSyncShouldAwaitLoad(mode: 'fire_and_forget' | 'await'): boolean {
-  return mode === 'await';
-}

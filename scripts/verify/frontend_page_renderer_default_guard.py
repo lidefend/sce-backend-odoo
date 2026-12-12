@@ -15,10 +15,17 @@ REQUIRED = {
         "<PageRenderer",
         'v-if="useUnifiedWorkbenchRenderer"',
         "const useUnifiedWorkbenchRenderer = computed(() => {",
-        "route.query.legacy_workbench",
-        "const hasV1 =",
-        "return hasV1 && zones.length > 0;",
+        "return isCanonical && zones.length > 0;",
         "<section v-else",
+    ],
+    "frontend/apps/web/src/router/index.ts": [
+        "path: '/p/:sceneKey', name: 'page', component: () => import('../pages/ContractPageRoute.vue')",
+    ],
+    "frontend/apps/web/src/pages/ContractPageRoute.vue": [
+        "loadSceneContractV2(identity.sceneKey, {",
+        "resolveScenePageView(result.snapshot, identity.viewType)",
+        "<ActionView v-else-if=\"bootstrap?.renderKind === 'collection'\"",
+        "<ContractFormPage v-else-if=\"bootstrap?.renderKind === 'form'\"",
     ],
     "frontend/apps/web/src/views/MyWorkView.vue": [
         'data-my-work-renderer="product-workspace"',
@@ -51,6 +58,9 @@ def main() -> int:
         for token in tokens:
             if token not in text:
                 errors.append(f"{rel} missing token: {token}")
+    workbench = _read(ROOT / "frontend/apps/web/src/views/WorkbenchView.vue")
+    if "legacy_workbench" in workbench:
+        errors.append("Workbench renderer must follow its page contract without a query override")
     if errors:
         return _fail(errors)
     print("[frontend_page_renderer_default_guard] PASS")

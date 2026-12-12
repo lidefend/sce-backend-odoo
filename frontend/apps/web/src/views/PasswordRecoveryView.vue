@@ -20,6 +20,7 @@
       </section>
 
       <section class="recovery-panel">
+        <StatusPanel v-if="headerActionDefect" title="账号导航契约错误" :contract-defect="headerActionDefect" variant="error" />
         <ScCard
           v-if="pageSectionEnabled('card', true) && pageSectionTagIs('card', 'section')"
           class="recovery-card"
@@ -37,8 +38,8 @@
           <ScPanel v-if="pageSectionEnabled('support', true) && pageSectionTagIs('support', 'section')" tone="subtle" class="recovery-note recovery-note--muted" :style="pageSectionStyle('support')">
             <p>{{ pageText('hint', '为保护账号安全，本页面不会确认某个账号是否存在。') }}</p>
           </ScPanel>
-          <ScButton type="button" appearance="auth-link" variant="ghost" @click="executeHeaderAction('open_login')">
-            {{ pageText('back_to_login', '返回登录') }}
+          <ScButton v-for="action in headerActions" :key="action.key" type="button" appearance="auth-link" variant="ghost" :disabled="headerActionBusy" @click="executeHeaderAction(action.key)">
+            {{ action.label }}
           </ScButton>
         </ScCard>
       </section>
@@ -55,7 +56,8 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { usePageContract } from '../app/pageContract';
-import { executePageContractAction } from '../app/pageContractActionRuntime';
+import { usePublishedPageHeaderActions } from '../app/action_runtime/usePublishedPageHeaderActions';
+import StatusPanel from '../components/StatusPanel.vue';
 import { getPasswordRecoveryStatus } from '../services/accountActivation';
 import { config } from '../config';
 import ScButton from '../components/design-system/ScButton.vue';
@@ -68,9 +70,13 @@ const pageText = pageContract.text;
 const pageSectionEnabled = pageContract.sectionEnabled;
 const pageSectionStyle = pageContract.sectionStyle;
 const pageSectionTagIs = pageContract.sectionTagIs;
-const pageActionIntent = pageContract.actionIntent;
-const pageActionTarget = pageContract.actionTarget;
 const footerPrimary = computed(() => config.appBrand.footerPrimary || `Copyright © ${new Date().getFullYear()} ${pageText('brand_name', config.appBrand.name)}`);
+
+const { headerActions, headerActionDefect, headerActionBusy, executeHeaderAction } = usePublishedPageHeaderActions({
+  pageKey: 'password_recovery',
+  pageContract,
+  router,
+});
 
 const message = ref(pageText('message_default', '当前请通过已批准的组织身份核验流程申请密码恢复。'));
 onMounted(async () => {
@@ -82,15 +88,6 @@ onMounted(async () => {
   }
 });
 
-async function executeHeaderAction(actionKey: string) {
-  await executePageContractAction({
-    actionKey,
-    router,
-    actionIntent: pageActionIntent,
-    actionTarget: pageActionTarget,
-    query: {},
-  });
-}
 </script>
 
 <style scoped>

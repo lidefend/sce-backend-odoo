@@ -97,6 +97,7 @@ const props = defineProps<{
   id?: string;
   modelValue: string;
   maxLength?: number;
+  characterCount?: number;
   disabled?: boolean;
   required?: boolean;
   invalid?: boolean;
@@ -143,7 +144,7 @@ const toolbarItems: ToolbarItem[] = [
   { command: 'createLink', label: '链接', icon: 'link', title: '插入链接' },
 ];
 
-const currentLength = computed(() => String(props.modelValue ?? '').length);
+const currentLength = computed(() => props.characterCount ?? String(props.modelValue ?? '').length);
 const hasLengthLimit = computed(() => Number.isFinite(props.maxLength) && Number(props.maxLength) > 0);
 const overLimit = computed(() => hasLengthLimit.value && currentLength.value > Number(props.maxLength));
 

@@ -23,8 +23,7 @@
     <!-- 编辑态：TDesign Select 多选 -->
     <TDesignSelect
       v-else
-      ref="selectRef"
-      v-model="selectedIds"
+      :model-value="selectedIds"
       :options="selectOptions"
       multiple
       filterable
@@ -53,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { TDesignSelect } from '../design-system/tdesignPrimitiveBridge';
 import type { FormSectionFieldSchema } from '../template/formSection.types';
 import type { RelationFieldAdapter } from '../template/relationField.types';
@@ -77,27 +76,19 @@ const props = defineProps<{
   adapter: RelationFieldAdapter;
 }>();
 
-const selectRef = ref<InstanceType<typeof TDesignSelect> | null>(null);
-
-// ===== 数据适配 =====
-const selectedIds = computed<(string | number)[]>({
-  get: () => props.adapter.relationIds(props.field.name).map(String),
-  set: (ids) => {
-    const numericIds = ids.map((id) => Number(id)).filter((id) => Number.isFinite(id));
-    props.adapter.setRelationIds(props.field.name, numericIds);
-  },
-});
+const selectedIds = computed(() => props.adapter.relationIds(props.field.name).map(String));
+let popupOpen = false;
 
 const selectedOptions = computed<RelationOption[]>(() =>
   props.adapter.selectedRelationOptions(props.field.name) || [],
 );
 
-const filteredOptions = computed<RelationOption[]>(() =>
-  props.adapter.filteredRelationOptions(props.field.name) || [],
+const candidateOptions = computed<RelationOption[]>(() =>
+  props.adapter.relationOptionsForField(props.field.name, props.field.key) || [],
 );
 
 const canInlineCreate = computed(() =>
-  Boolean(props.adapter.canInlineCreateRelation?.(props.field.name)),
+  Boolean(props.adapter.canInlineCreateRelation?.(props.field.name, props.field.key)),
 );
 
 // The official panel is at least as wide as its content (`useOverlayInnerStyle`
@@ -128,10 +119,10 @@ const tagInputProps = { max: -1 };
 
 const createOption = computed<SelectOption | null>(() => {
   if (!canInlineCreate.value) return null;
-  const keyword = props.adapter.relationKeyword(props.field.name)?.trim();
+  const keyword = props.adapter.relationKeyword(props.field.name, props.field.key)?.trim();
   if (!keyword) return null;
   // 搜索无精确匹配时显示创建选项
-  const exactMatch = filteredOptions.value.some(
+  const exactMatch = candidateOptions.value.some(
     (opt) => opt.label.trim().toLowerCase() === keyword.toLowerCase(),
   );
   if (exactMatch) return null;
@@ -143,7 +134,7 @@ const createOption = computed<SelectOption | null>(() => {
 });
 
 const selectOptions = computed<SelectOption[]>(() => {
-  const options: SelectOption[] = filteredOptions.value.map((opt) => ({
+  const options: SelectOption[] = candidateOptions.value.map((opt) => ({
     value: String(opt.id),
     label: opt.label,
     color: opt.color,
@@ -154,28 +145,14 @@ const selectOptions = computed<SelectOption[]>(() => {
   return options;
 });
 
-// ===== 事件处理 =====
-// The official Select owns input, highlight, selection and the popup; this
-// control only mirrors the official search/check/close signals into the runtime
-// keyword (see the official-enter-keyword note above for the one TagInput
-// configuration this control has to set).
 function onSearch(keyword: string) {
-  props.adapter.setRelationKeyword(props.field.name, keyword || '');
-}
-
-// The installed official Select (tdesign-vue-next 1.20.5) resets its own keyword
-// without reporting it as a search: a check selection clears the input because
-// `reserveKeyword` defaults to false (`es/select/select.mjs`, `setInnerValue`),
-// and a closed panel renders an empty input (`inputValue` is emptied when the
-// popup is hidden). `search` is emitted only for typing, so these two official
-// signals are the reset sources the runtime keyword follows; without them the
-// candidate list stays filtered by a keyword the input no longer shows.
-function resetKeyword() {
-  props.adapter.setRelationKeyword(props.field.name, '');
+  if (popupOpen) props.adapter.setRelationKeyword(props.field.name, keyword || '', props.field.key);
 }
 
 function onPopupVisibleChange(visible: boolean) {
-  if (!visible) resetKeyword();
+  popupOpen = visible;
+  if (visible) onSearch('');
+  else props.adapter.closeRelationCandidatePanel(props.field.name, props.field.key);
 }
 
 function onChange(value: (string | number)[], context?: { trigger?: string }) {
@@ -183,27 +160,17 @@ function onChange(value: (string | number)[], context?: { trigger?: string }) {
   const createVal = value.find((v) => String(v).startsWith('__create__'));
   if (createVal) {
     const keyword = String(createVal).replace('__create__', '');
-    // 移除创建选项，触发快速创建
-    const normalIds = value.filter((v) => !String(v).startsWith('__create__'));
-    selectedIds.value = normalIds;
     if (keyword && canInlineCreate.value) {
-      props.adapter.setRelationKeyword(props.field.name, keyword);
-      props.adapter.quickCreateRelationMany?.(props.field.name);
+      props.adapter.quickCreateRelationMany?.(props.field.name, keyword, props.field.key);
     }
     return;
   }
   // 普通选择：同步到 adapter
   const numericIds = value.map((id) => Number(id)).filter((id) => Number.isFinite(id));
-  props.adapter.setRelationIds(props.field.name, numericIds);
-  if (String(context?.trigger || '') === 'check') resetKeyword();
+  props.adapter.setRelationIds(props.field.name, numericIds, props.field.key);
+  // Select clears the keyword on a check without emitting a search event.
+  if (context?.trigger === 'check') onSearch('');
 }
-
-// 组件挂载时预加载选项数据（空状态字段不会在 hydrate 时加载）
-onMounted(() => {
-  if (!props.field.readonly) {
-    props.adapter.setRelationKeyword(props.field.name, '');
-  }
-});
 
 // ===== 工具函数 =====
 function tagColorStyle(color: unknown): Record<string, string> {
@@ -221,14 +188,6 @@ function tagColorStyle(color: unknown): Record<string, string> {
   const bg = palette[Math.abs(Math.trunc(idx)) % palette.length];
   return { '--tag-bg': bg, backgroundColor: bg };
 }
-
-// 当 adapter 外部更新 relationIds 时，确保 v-model 同步
-watch(
-  () => props.adapter.relationIds(props.field.name),
-  () => {
-    // selectedIds 是 computed，自动响应
-  },
-);
 </script>
 
 <style scoped>

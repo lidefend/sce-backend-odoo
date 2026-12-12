@@ -1,5 +1,9 @@
 import { computed, type ComputedRef, type Ref } from 'vue';
-import { resolveContractV2Collaboration, type ContractV2NormalizedStore } from '../../app/contracts/v2';
+import {
+  resolveContractV2Collaboration, resolveContractV2EffectiveFormCapabilities, resolveContractV2PageAccessVerdict,
+  type ContractV2NormalizedStore,
+} from '../../app/contracts/v2';
+import { hasRecordFormOperation } from '../../../../../packages/schema/src/recordFormCapabilities';
 import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import type { NativeChatterAction } from './types';
 import type { ChatterTimelineEntry, CollaborationFollower, CollaborationUserOption } from '../../api/chatter';
@@ -147,7 +151,12 @@ export function useRecordCollaborationPresentation(context: {
   const nativeAttachmentViewLabel = computed(() => resolveNativeAttachmentLabel('view', '查看'));
   const nativeAttachmentMaxBytes = computed(() => nativeAttachmentMaxBytesFromContract(nativeAttachments.value));
   const nativeAttachmentAcceptedTypes = computed(() => nativeAttachmentAcceptedTypesFromContract(nativeAttachments.value) || []);
-  const nativeAttachmentUploadEnabled = computed(() => nativeAttachmentUploadEnabledFromContract(nativeAttachments.value));
+  const nativeAttachmentUploadEnabled = computed(() => {
+    const store = context.v2ContractStore.value;
+    return !context.configurationPreview?.value && !resolveContractV2PageAccessVerdict(store).blocked
+      && hasRecordFormOperation(resolveContractV2EffectiveFormCapabilities(store), context.recordId.value ? 'write' : 'create')
+      && nativeAttachmentUploadEnabledFromContract(nativeAttachments.value);
+  });
   const notificationRecipientsEnabled = computed(() => (
     collaborationActionAllowsNotificationRecipients(messageAction.value)
   ));
@@ -166,7 +175,7 @@ export function useRecordCollaborationPresentation(context: {
     attachmentUploading: context.attachmentUploading.value, attachmentUploadingLabel: nativeAttachmentUploadingLabel.value,
     attachmentDeletingIds: context.attachmentDeletingIds.value,
     messageDeletingIds: context.messageDeletingIds.value,
-    attachmentUploadEnabled: !context.configurationPreview?.value && nativeAttachmentUploadEnabled.value,
+    attachmentUploadEnabled: nativeAttachmentUploadEnabled.value,
     attachmentAcceptedTypes: nativeAttachmentAcceptedTypes.value,
     attachmentViewLabel: nativeAttachmentViewLabel.value, busy: context.busy.value, chatterDraft: context.chatterDraft.value,
     followerEnabled: Boolean(nativeFollowerContract.value), followerLabel: nativeFollowerContract.value?.label || '关注者',

@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ref } from 'vue';
 
+import { normalizeSceneActionProtocol } from '../src/app/sceneActionProtocol';
 import { normalizeV2ActionRows } from '../src/app/action_runtime/useActionViewActionPresentationRuntime';
 import { useActionViewContractActionButtonRuntime } from '../src/app/action_runtime/useActionViewContractActionButtonRuntime';
 import { useActionViewActionRuntime } from '../src/app/action_runtime/useActionViewActionRuntime';
 import { buildContractActionButtonRequest } from '../src/app/runtime/actionViewContractActionRuntime';
+import { decodeContractV2ActionRule } from '../src/app/contracts/v2/schema';
 import type { ContractV2NormalizedStore } from '../src/app/contracts/v2/types';
 
 const fixturePath = path.resolve(
@@ -82,11 +84,32 @@ const store = {
 } as unknown as ContractV2NormalizedStore;
 
 const rows = normalizeV2ActionRows(store);
+const noRefreshRule = structuredClone(store);
+noRefreshRule.snapshot.actionContract.actionRuleList[0].refreshMode = 'none';
+const noRefresh = normalizeSceneActionProtocol(normalizeV2ActionRows(noRefreshRule)[0]);
+assert.deepEqual(noRefresh?.refresh_policy?.on_success, []);
+assert.equal(noRefresh?.refresh_policy?.mode, 'none');
 assert.equal(rows.length, 2);
 const toolbarRow = rows.find((row) => row.key === 'button_immediate_install');
 assert.ok(toolbarRow);
 assert.equal(toolbarRow.selection, 'multi');
 assert.equal(toolbarRow.unified_page_contract_v2_source_channel, 'native_tree_toolbar_action');
+const declaredRefresh = { on_success: ['role_surface_projection'], mode: 'partial' };
+const decodedPromptRule = decodeContractV2ActionRule({
+  ...treeToolbarRule,
+  requiredParams: ['reason'],
+  refreshPolicy: declaredRefresh,
+  required_params: ['record_note'],
+  requiresReason: true,
+});
+assert.deepEqual(decodedPromptRule.required_params, ['record_note', 'reason']);
+assert.equal(decodedPromptRule.requires_reason, true);
+assert.throws(() => decodeContractV2ActionRule({ ...treeToolbarRule, requiredParams: 'reason' }));
+const decodedStore = structuredClone(store);
+decodedStore.snapshot.actionContract.actionRuleList = [decodedPromptRule];
+const decodedRow = normalizeV2ActionRows(decodedStore)[0];
+assert.deepEqual(decodedRow.required_params, ['record_note', 'reason']);
+assert.deepEqual(normalizeSceneActionProtocol(decodedRow)?.refresh_policy?.on_success, ['role_surface_projection']);
 const selectedIds = ref([7]);
 const buttonRuntime = useActionViewContractActionButtonRuntime({
   selectedIds,
@@ -140,6 +163,7 @@ assert.deepEqual(built.button, requestFixture);
 let captured: unknown = null;
 const batchMessage = ref('');
 const runtime = useActionViewActionRuntime({
+  captureOperation: () => () => true,
   selectedIds,
   batchBusy: ref(false),
   batchMessage,
@@ -197,6 +221,7 @@ assert.equal(
 
 let missingActionExecuted = false;
 const missingRuntime = useActionViewActionRuntime({
+  captureOperation: () => () => true,
   selectedIds,
   batchBusy: ref(false),
   batchMessage: ref(''),

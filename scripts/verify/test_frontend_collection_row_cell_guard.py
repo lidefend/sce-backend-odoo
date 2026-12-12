@@ -26,6 +26,12 @@ class CollectionRowCellGuardTest(unittest.TestCase):
         altered = self.list_source + '\n<button class="favorite-toggle">legacy</button>\n'
         self.assertTrue(any("parallel row-cell DOM" in item for item in self.contract(list_source=altered)))
 
+    def test_unversioned_favorite_event_fails(self):
+        altered = self.cell_source.replace(':disabled="!favoriteWritable"', '')
+        self.assertTrue(any("favoriteWritable" in item for item in self.contract(cell_source=altered)))
+        legacy = self.list_source + "\nconst onToggleRecordFavorite = 'write.direct';\n"
+        self.assertTrue(any("authorized field action" in item for item in self.contract(list_source=legacy)))
+
     def test_missing_group_adapter_fails(self):
         altered = self.list_source.replace(':columns="collectionTableColumns(group.key)"', ':columns="legacyGroupColumns"')
         self.assertTrue(any("TDesign column" in item for item in self.contract(list_source=altered)))

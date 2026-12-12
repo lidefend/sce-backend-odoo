@@ -7,14 +7,15 @@ export function parseGroupPageOffsets(raw: string): Record<string, number> {
     const rawKey = pair.slice(0, delimiterIndex);
     const rawOffset = pair.slice(delimiterIndex + 1);
     const encodedKey = String(rawKey || '').trim();
-    const key = decodeURIComponent(encodedKey);
     const offset = Number(rawOffset || 0);
-    if (!key) return;
-    if (!Number.isFinite(offset) || offset < 0) return;
-    out[key] = Math.trunc(offset);
-    if (encodedKey && encodedKey !== key) {
-      out[encodedKey] = Math.trunc(offset);
+    if (!encodedKey || !Number.isFinite(offset) || offset < 0) return;
+    let key = encodedKey;
+    try {
+      key = decodeURIComponent(encodedKey);
+    } catch {
+      // Keep legacy unescaped keys that include a literal percent sign.
     }
+    out[key] = Math.trunc(offset);
   });
   return out;
 }

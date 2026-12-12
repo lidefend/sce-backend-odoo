@@ -36,11 +36,21 @@ class ProfessionalWorkflowGuardTests(unittest.TestCase):
                 return text.replace('<template>', '<template>' + source, 1) if path.endswith('ContractFormActionBlocks.vue') else text
             self.assertTrue(any('permanent body' in error for error in validate(read_text)))
 
-    def test_strict_gap_stop_cannot_be_removed_with_guidance(self):
-        def read_text(path):
-            text = (ROOT / path).read_text(encoding="utf-8")
-            return text.replace('v-if="strictContractMissingSummary && !isIntakeCreateMode"', 'v-if="false"') if path.endswith('ContractFormActionBlocks.vue') else text
-        self.assertTrue(any('explicit stop' in error for error in validate(read_text)))
+    def test_missing_contract_stop_cannot_be_disconnected(self):
+        cases = (
+            ("ContractFormPage.vue", ':contract-defect="renderErrorDefect"', "structured contract stop"),
+            ("ContractFormPage.vue", "formContractAuthorityError, formData, formDataFieldNames,", "before record hydration"),
+            ("useRecordPageLifecycle.ts", "if (authorityError) throw authorityError;", "before record hydration"),
+        )
+        for filename, marker, reason in cases:
+            with self.subTest(filename=filename, marker=marker):
+                def read_text(path):
+                    text = (ROOT / path).read_text(encoding="utf-8")
+                    if not path.endswith(filename):
+                        return text
+                    self.assertIn(marker, text)
+                    return text.replace(marker, "")
+                self.assertTrue(any(reason in error for error in validate(read_text)))
 
     def test_synthesized_task_blocker_cannot_return(self):
         def read_text(path):

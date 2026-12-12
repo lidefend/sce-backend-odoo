@@ -2,7 +2,6 @@ import type { ContractV2NormalizedStore } from '../contracts/v2';
 
 type UseActionViewModeRuntimeOptions = {
   pageText: (key: string, fallback: string) => string;
-  preferredViewMode: { value: string };
   viewMode: { value: string };
   availableViewModes: { value: string[] };
   normalizeActionViewMode: (mode: string) => string;
@@ -12,8 +11,7 @@ type UseActionViewModeRuntimeOptions = {
     contract?: ContractV2NormalizedStore | null;
   }) => string;
   contract: { value: ContractV2NormalizedStore | null };
-  persistMode?: (mode: string) => void;
-  load: () => Promise<void>;
+  navigateToView: (mode: string) => void;
 };
 
 export function useActionViewModeRuntime(options: UseActionViewModeRuntimeOptions) {
@@ -27,18 +25,8 @@ export function useActionViewModeRuntime(options: UseActionViewModeRuntimeOption
 
   function switchViewMode(mode: string) {
     const normalized = options.normalizeActionViewMode(mode);
-    if (!normalized || normalized === options.viewMode.value) return;
-    const hasNativeActionViewSet = Boolean(options.contract.value.snapshot.nativeActionContract);
-    if (hasNativeActionViewSet && !options.availableViewModes.value.includes(normalized)) return;
-    if (!hasNativeActionViewSet
-      && options.availableViewModes.value.length
-      && !options.availableViewModes.value.includes(normalized)) return;
-    options.preferredViewMode.value = normalized;
-    if (options.persistMode) {
-      options.persistMode(normalized);
-      return;
-    }
-    void options.load();
+    if (!normalized || normalized === options.viewMode.value || !options.availableViewModes.value.includes(normalized)) return;
+    options.navigateToView(normalized);
   }
 
   return {

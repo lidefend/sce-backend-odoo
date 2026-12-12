@@ -407,7 +407,7 @@ function decodeActionSourceAuthority(value: unknown, path: string): ContractV2Di
   return authority;
 }
 
-function decodePageBlockActionTarget(value: unknown, path: string): ContractV2Dictionary {
+export function decodePageActionTarget(value: unknown, path: string): ContractV2Dictionary {
   const target = asRecord(value);
   if (!Object.keys(target).length) {
     throw new PageOrchestrationDecodeError([{ path, message: 'must be a non-empty target' }]);
@@ -483,7 +483,7 @@ function decodePageBlockAction(value: unknown, path: string): ContractV2PageBloc
       message: 'must be ContractV2ActionRule.target',
     }]);
   }
-  const targetValue = decodePageBlockActionTarget(target.value, `${path}.target.value`);
+  const targetValue = decodePageActionTarget(target.value, `${path}.target.value`);
   const visibility = asRecord(source.visibility);
   rejectUnknownKeys(visibility, ACTION_VISIBILITY_KEYS, `${path}.visibility`);
   if (typeof visibility.visible !== 'boolean' || visibility.source !== 'action_contract') {

@@ -30,18 +30,27 @@ export function applyFormRuntimeBusyEvent(
   if (refs.busyActionIdentity) refs.busyActionIdentity.value = next.busyActionIdentity;
 }
 
+const busyOwners = new WeakMap<FormRuntimeBusyRefs['busyKind'], object>();
+
 export function beginFormRuntimeBusy(
   refs: FormRuntimeBusyRefs,
   transaction: FormRuntimeBusyEvent['transaction'],
   busyKind: Extract<FormRuntimeBusyEvent, { kind: 'begin' }>['busyKind'],
   actionIdentity = '',
 ) {
+  const owner = {};
+  busyOwners.set(refs.busyKind, owner);
   applyFormRuntimeBusyEvent(refs, {
     kind: 'begin',
     transaction,
     busyKind,
     actionIdentity,
   });
+  return () => {
+    if (busyOwners.get(refs.busyKind) === owner && refs.busyKind.value === busyKind) {
+      endFormRuntimeBusy(refs, transaction, actionIdentity);
+    }
+  };
 }
 
 export function endFormRuntimeBusy(
@@ -54,4 +63,5 @@ export function endFormRuntimeBusy(
     transaction,
     actionIdentity,
   });
+  if (refs.busyKind.value === null) busyOwners.delete(refs.busyKind);
 }

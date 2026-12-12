@@ -166,13 +166,17 @@ def main() -> int:
     errors += check_orthogonality(css_profiles)
     for label, source, markers in (
         ("App.vue", app_text, ("useThemeApplicationRuntime();",)),
-        ("main.ts", main_text, ("startThemeApplicationRuntime();", "import.meta.hot.dispose(stopThemeApplicationRuntime)")),
+        ("main.ts", main_text, ("startThemeApplicationRuntime();",)),
         ("tdesignGlobalConfig.ts", tdesign_config_text, ("startTdesignGlobalConfigRuntime", "stopTdesignGlobalConfigRuntime", "exclude: []")),
         ("themeApplicationRuntime.ts", application_runtime_text, ("onMounted(startThemeApplicationRuntime)", "onBeforeUnmount(stopThemeApplicationRuntime)")),
     ):
         for marker in markers:
             if marker not in source:
                 errors.append(f"{label} missing application theme lifecycle marker: {marker}")
+
+    dispose = re.search(r"import\.meta\.hot\.dispose\(\s*\(\)\s*=>\s*\{([^}]*)}\s*\);", main_text)
+    if not dispose or not re.search(r"^\s*stopThemeApplicationRuntime\(\);", dispose[1], re.MULTILINE):
+        errors.append("main.ts must stop the application theme runtime inside the HMR disposal callback")
 
     if errors:
         print(f"[theme_profile_guard] FAIL")

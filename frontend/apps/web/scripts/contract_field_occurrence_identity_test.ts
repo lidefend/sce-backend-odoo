@@ -217,22 +217,22 @@ function createRuntime(overrides: Record<string, unknown> = {}) {
     pendingInlineCreateFields: ref<string[]>([]),
     formFields: { value: {
       amount: { name: 'amount', type: 'char' },
-      owner_id: { name: 'owner_id', type: 'many2one', relation: 'x.related', relationEntry: { can_read: true, can_create: true, inline_create: { enabled: true, create_on_no_match: true } } },
+      owner_id: { name: 'owner_id', type: 'many2one', relation: 'x.related', relationEntry: { can_read: true, can_create: true, inline_create: { enabled: true, create_on_no_match: true, name_field: 'name', match: 'single_contains_or_exact' } } },
     } },
-    model: { value: 'x.document' }, recordId: { value: 501 }, rights: { value: { write: true } },
+    model: { value: 'x.document' }, recordId: { value: 501 },
     formData, originalValues: { value: { amount: '1', owner_id: 17 } },
-    submissionFeedback: { value: null }, relationKeywords: {}, invalidatedRelationKeywords: {},
+    relationKeywords: {}, invalidatedRelationKeywords: {},
     clearedDynamicRelationFields: {}, relationQueryTimers: {}, relationOptions: { value: {} },
     validationErrors: { value: [] }, validationFieldErrors: { value: {} },
     onchangeModifiersPatch: { value: {} }, onchangeWarnings: { value: [] }, onchangeLinePatches: { value: [] },
     applyingOnchangePatch: { value: false }, changedFieldSet: changed, dirtyFieldSet: dirty,
     getOnchangeTimer: () => null, setOnchangeTimer: (timer: ReturnType<typeof setTimeout> | null) => { if (timer) timerCalls.push(1); },
     contractV2ActionRules: { value: onchangeRules }, layoutNodes, nativeStatusbar: { value: {} }, route: { query: {} },
-    isNativeFavoriteField: () => false, clearDynamicRelationDependents: () => {},
+    clearDynamicRelationDependents: () => {},
     openRelationCreateForm: async () => ({}), openRelationSearchDialog: async () => ({}),
     openRelationRecordForm: async () => ({}), relationOptionsForField: () => [],
-    switchFormByRelationOption: async () => ({}), queryRelationOptions: async () => [],
-    setRelationKeyword: () => {}, setMany2oneOption: () => {}, relationKeyword: () => '',
+    queryRelationOptions: async () => [],
+    setRelationKeyword: () => {}, mergeRelationOptions: () => {}, relationKeyword: () => '',
     quickCreateRelation: async (_name: string, _descriptor: unknown, label: string) => { inlineCreates.push(label); },
     relationUiLabel: (_descriptor: unknown, _key: string, fallback?: string) => fallback || '',
     relationModel: () => '', relationIds: () => [], upsertRelationOption: () => {},
@@ -355,7 +355,7 @@ function createRuntime(overrides: Record<string, unknown> = {}) {
   const { runtime, inlineCreates } = createRuntime();
   await runtime.commitMany2oneInline('owner_id', {
     type: 'many2one', relation: 'x.related',
-    relationEntry: { can_read: true, can_create: true, inline_create: { enabled: true, create_on_no_match: true } },
+    relationEntry: { can_read: true, can_create: true, inline_create: { enabled: true, create_on_no_match: true, name_field: 'name', match: 'single_contains_or_exact' } },
   } as never, 'Staged on writable position', 'field.owner_id');
   await runtime.resolvePendingInlineRelationCreates();
   assert.deepEqual(inlineCreates, ['Staged on writable position'], 'a writable occurrence may apply its create result');
@@ -363,7 +363,7 @@ function createRuntime(overrides: Record<string, unknown> = {}) {
   const flip = createRuntime();
   await flip.runtime.commitMany2oneInline('owner_id', {
     type: 'many2one', relation: 'x.related',
-    relationEntry: { can_read: true, can_create: true, inline_create: { enabled: true, create_on_no_match: true } },
+    relationEntry: { can_read: true, can_create: true, inline_create: { enabled: true, create_on_no_match: true, name_field: 'name', match: 'single_contains_or_exact' } },
   } as never, 'Staged then readonly', 'field.owner_id.occ.gone');
   await flip.runtime.resolvePendingInlineRelationCreates();
   assert.deepEqual(flip.inlineCreates, [], 'a position whose identity no longer resolves must not apply its result');

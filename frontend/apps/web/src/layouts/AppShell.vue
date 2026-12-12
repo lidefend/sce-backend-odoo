@@ -424,7 +424,10 @@ import { getSceneByKey, getSceneRegistryDiagnostics, resolveSceneLayout } from '
 import { isDeliveryModeEnabled, isHudEnabled } from '../config/debug';
 import { parseSceneKeyFromQuery } from '../app/routeQuery';
 import { buildRuntimeNavigationRegistry } from '../app/navigationRegistry';
+import { mergeActivityRuntimeRouteQuery } from '../app/activityRuntimeQuery';
 import { clearPageIdentity, usePageIdentityRuntime } from '../app/pageIdentityRuntime';
+import { currentContextEpoch, isCurrentContextEpoch } from '../app/contextEpoch';
+import { collectionRouteAfterContextChange, holdRouteForContextNavigation } from '../app/routeContextNavigation';
 import {
   applyTheme,
   nextTheme,
@@ -929,9 +932,31 @@ async function selectRecordContext(option: RecordContextOption) {
   const previousRecordContextId = Number(selectedRecordContext.value?.id || 0) || 0;
   const nextRecordContextId = Number(option?.id || 0) || 0;
   if (previousRecordContextId === nextRecordContextId) return;
-  await session.selectRecordContext(option);
+  if (!await applyContextAndResetCollectionRoute(() => session.selectRecordContext(option))) return;
   emitRecordContextChanged(previousRecordContextId);
   workspacePanelMode.value = 'navigation';
+}
+
+async function applyContextAndResetCollectionRoute(apply: () => Promise<boolean | void>): Promise<boolean> {
+  const sourceRoute = router.currentRoute.value;
+  const resetRoute = collectionRouteAfterContextChange(sourceRoute);
+  const release = resetRoute ? holdRouteForContextNavigation() : undefined;
+  try {
+    const change = apply();
+    const epoch = currentContextEpoch();
+    const applied = await change;
+    if (applied === false || !isCurrentContextEpoch(epoch) || !session.isReady) return false;
+    if (resetRoute && router.currentRoute.value === sourceRoute) {
+      const resetsQuery = router.resolve(resetRoute).fullPath !== sourceRoute.fullPath;
+      const failedReset = await router.replace(resetRoute).then(Boolean, () => true);
+      if (failedReset && resetsQuery && isCurrentContextEpoch(epoch) && router.currentRoute.value === sourceRoute) {
+        await router.replace({ ...resetRoute, query: sourceRoute.query }).catch(() => undefined);
+      }
+    }
+    return isCurrentContextEpoch(epoch);
+  } finally {
+    release?.();
+  }
 }
 
 function scopeSensitiveRoute(): boolean {
@@ -954,10 +979,10 @@ async function selectCompanyScope(companyIdValue: number) {
   }
   const previousRecordContextId = Number(selectedRecordContext.value?.id || 0) || 0;
   const previousRoute = await leaveScopeSensitiveRoute();
-  const applied = await session.selectBusinessScope({
+  const applied = await applyContextAndResetCollectionRoute(() => session.selectBusinessScope({
     company_id: companyId,
     operation_strategy: selectedOperationStrategy.value,
-  });
+  }));
   if (applied === false) {
     if (previousRoute) await router.replace(previousRoute);
     return;
@@ -973,10 +998,10 @@ async function changeOperationScope(operationStrategy: string) {
   if (normalized === selectedOperationStrategy.value) return;
   const previousRecordContextId = Number(selectedRecordContext.value?.id || 0) || 0;
   const previousRoute = await leaveScopeSensitiveRoute();
-  const applied = await session.selectBusinessScope({
+  const applied = await applyContextAndResetCollectionRoute(() => session.selectBusinessScope({
     company_id: selectedCompanyId.value || null,
     operation_strategy: normalized,
-  });
+  }));
   if (applied === false) {
     if (previousRoute) await router.replace(previousRoute);
     return;
@@ -989,7 +1014,7 @@ async function changeOperationScope(operationStrategy: string) {
 async function clearRecordContextSelection() {
   const previousRecordContextId = Number(selectedRecordContext.value?.id || 0) || 0;
   if (!previousRecordContextId) return;
-  await session.selectRecordContext(null);
+  if (!await applyContextAndResetCollectionRoute(() => session.selectRecordContext(null))) return;
   emitRecordContextChanged(previousRecordContextId);
   workspacePanelMode.value = 'navigation';
 }
@@ -1531,57 +1556,85 @@ async function openApiKeyManagement() {
   router.push('/account/api-keys').catch(() => {});
 }
 
-function resolveActivityPageRoute(page: ActivityPage): string {
-  const baseRoute = String(page.route || '').trim();
-  if (!baseRoute || !page.runtime_query || !Object.keys(page.runtime_query).length) return baseRoute;
-  const [beforeHash, hashText = ''] = baseRoute.split('#', 2);
-  const [path, queryText = ''] = beforeHash.split('?', 2);
-  const params = new URLSearchParams(queryText);
-  Object.entries(page.runtime_query).forEach(([key, raw]) => {
-    params.delete(key);
-    const values = Array.isArray(raw) ? raw : [raw];
-    values.forEach((value) => {
-      const text = String(value || '').trim();
-      if (text) params.append(key, text);
-    });
-  });
-  const nextQuery = params.toString();
-  const hash = hashText ? `#${hashText}` : '';
-  return `${path}${nextQuery ? `?${nextQuery}` : ''}${hash}`;
+let activityNavigationPending = false;
+
+async function pushActivityRoute(target: string, authorizeDirtyPage: boolean): Promise<boolean> {
+  const expected = router.resolve(target).fullPath;
+  if (route.fullPath === expected) return true;
+  if (authorizeDirtyPage) session.authorizeActivityPageNavigation();
+  try {
+    const failure = await router.push(target);
+    return !failure && route.fullPath === expected;
+  } catch {
+    return false;
+  } finally {
+    if (authorizeDirtyPage) session.clearActivityPageNavigationAuthorization();
+  }
+}
+
+async function navigateToActivityPage(page: ActivityPage): Promise<boolean> {
+  const sourceRoute = router.currentRoute.value;
+  const sourceContext = session.currentActivityRecordContextSnapshot();
+  const sourceEpoch = currentContextEpoch();
+  const switchingFromDirtyPage = page.key !== activeActivityPageKey.value
+    && Boolean(session.activityPages.find((item) => item.key === activeActivityPageKey.value)?.dirty);
+  const scopeSwitch = session.applyActivityRecordContext(page.record_context);
+  const destinationEpoch = currentContextEpoch();
+  const release = destinationEpoch !== sourceEpoch ? holdRouteForContextNavigation() : undefined;
+  let arrived = false;
+  try {
+    const applied = await scopeSwitch;
+    if (!applied || router.currentRoute.value !== sourceRoute || !isCurrentContextEpoch(destinationEpoch)) return false;
+    arrived = await pushActivityRoute(mergeActivityRuntimeRouteQuery(page.route, page.runtime_query), switchingFromDirtyPage);
+    if (arrived && session.activityPages.some((item) => item.key === page.key)) {
+      session.markActivityPageActive(page.key);
+    }
+    return arrived;
+  } finally {
+    try {
+      if (!arrived && destinationEpoch !== sourceEpoch && isCurrentContextEpoch(destinationEpoch)
+        && router.currentRoute.value === sourceRoute) {
+        await session.applyActivityRecordContext(sourceContext);
+      }
+    } finally {
+      release?.();
+    }
+  }
 }
 
 async function activateActivityPage(page: ActivityPage) {
-  if (!page?.key || !page.route) return;
-  const switchingFromDirtyPage = page.key !== activeActivityPageKey.value
-    && Boolean(session.activityPages.find((item) => item.key === activeActivityPageKey.value)?.dirty);
-  if (switchingFromDirtyPage) session.authorizeActivityPageNavigation();
-  await session.applyActivityRecordContext(page.record_context);
-  const targetRoute = resolveActivityPageRoute(page);
-  if (route.fullPath !== targetRoute) {
-    await router.push(targetRoute).catch(() => {});
+  if (activityNavigationPending || !page?.key || !page.route) return;
+  activityNavigationPending = true;
+  try {
+    await navigateToActivityPage(page);
+  } finally {
+    activityNavigationPending = false;
   }
-  session.markActivityPageActive(page.key);
-  session.clearActivityPageNavigationAuthorization();
 }
 
 async function closeActivityPage(page: ActivityPage) {
-  if (!page?.key) return;
-  const wasActive = page.key === activeActivityPageKey.value;
-  if (page.dirty) {
-    const confirmed = await activityCloseConfirmationRef.value?.confirm({
-      actionLabel: '关闭页面',
-      message: `“${page.title || '当前页面'}”存在未保存修改。关闭后这些修改将丢失，是否继续？`,
-    }) ?? false;
-    if (!confirmed) return;
-    if (wasActive) session.authorizeActivityPageNavigation();
+  if (activityNavigationPending || !page?.key) return;
+  activityNavigationPending = true;
+  try {
+    if (page.dirty) {
+      const confirmed = await activityCloseConfirmationRef.value?.confirm({
+        actionLabel: '关闭页面',
+        message: `“${page.title || '当前页面'}”存在未保存修改。关闭后这些修改将丢失，是否继续？`,
+      }) ?? false;
+      if (!confirmed) return;
+    }
+    if (page.key === activeActivityPageKey.value) {
+      const sourceRoute = router.currentRoute.value;
+      const successor = session.nextActivityPageAfterClose(page.key);
+      const arrived = successor
+        ? await navigateToActivityPage(successor)
+        : await pushActivityRoute(roleLandingPath.value || '/', Boolean(page.dirty));
+      if (!arrived || (!successor && router.currentRoute.value === sourceRoute)) return;
+    }
+    session.closeActivityPage(page.key);
+  } finally {
+    activityNavigationPending = false;
   }
-  const nextPage = session.closeActivityPage(page.key);
-  if (!wasActive) return;
-  if (nextPage) {
-    await activateActivityPage(nextPage).finally(() => session.clearActivityPageNavigationAuthorization());
-    return;
-  }
-  await router.push(roleLandingPath.value || '/').catch(() => {}).finally(() => session.clearActivityPageNavigationAuthorization());
 }
 
 async function refreshInit() {

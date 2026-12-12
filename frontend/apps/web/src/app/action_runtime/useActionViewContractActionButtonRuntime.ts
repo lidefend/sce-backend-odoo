@@ -1,3 +1,6 @@
+import { readActionPromptDeclaration, type ActionPromptDeclaration } from '../contract/actionPrompt';
+import type { ProjectionRefreshPolicy } from '../sceneActionProtocol';
+
 type Dict = Record<string, unknown>;
 
 type ContractActionSelection = 'none' | 'single' | 'multi';
@@ -9,13 +12,7 @@ type MutationContract = {
   payload_schema?: { required?: string[] };
   [key: string]: unknown;
 };
-type ProjectionRefreshPolicy = {
-  on_success?: string[];
-  on_failure?: string[];
-  [key: string]: unknown;
-};
-
-type ContractActionButton = {
+export type ContractActionButton = ActionPromptDeclaration & {
   key: string;
   label: string;
   presentationTier?: string;
@@ -28,6 +25,9 @@ type ContractActionButton = {
   sourceWidgetId?: string;
   sourceChannel?: string;
   executionScope?: string;
+  nativeButton: boolean;
+  serverActionId?: number;
+  serverActionXmlId?: string;
   methodName: string;
   model: string;
   target: string;
@@ -39,6 +39,7 @@ type ContractActionButton = {
   entryTarget?: Dict;
   sceneKey?: string;
   enabled: boolean;
+  authorityEnabled: boolean;
   hint: string;
   mutation?: MutationContract;
   refreshPolicy?: ProjectionRefreshPolicy;
@@ -73,7 +74,8 @@ export function useActionViewContractActionButtonRuntime(options: UseActionViewC
     const protocol = options.normalizeSceneActionProtocol(row);
     const targetPayload = options.parseContractContextRaw(row.target);
     const legacyPayload = options.parseContractContextRaw(row.payload);
-    const payload = Object.keys(targetPayload).length ? targetPayload : legacyPayload;
+    const nativeButton = row.native_button === true;
+    const payload = nativeButton ? legacyPayload : (Object.keys(targetPayload).length ? targetPayload : legacyPayload);
     const entryTarget = options.parseContractContextRaw(payload.entry_target || payload.entryTarget);
 
     const explicitKind = options.normalizeActionKind(row.kind);
@@ -84,11 +86,13 @@ export function useActionViewContractActionButtonRuntime(options: UseActionViewC
     );
     const kind = protocol?.mutation
       ? 'mutation'
-      : hasOpenTarget
+      : !nativeButton && hasOpenTarget
         ? 'open'
         : explicitKind;
     const actionId = options.toPositiveInt(payload.action_id) ?? options.toPositiveInt(payload.ref);
-    const methodName = options.detectObjectMethodFromActionKey(key, String(payload.method || '').trim());
+    const methodName = nativeButton
+      ? String(payload.method || '').trim()
+      : options.detectObjectMethodFromActionKey(key, String(payload.method || '').trim());
     const level = String(row.level || '').trim().toLowerCase();
     const selectionRaw = String(row.selection || 'none').toLowerCase();
     const selection: ContractActionSelection =
@@ -101,13 +105,15 @@ export function useActionViewContractActionButtonRuntime(options: UseActionViewC
     const selectedCount = options.selectedIds.value.length;
     const enabledBySelection =
       selection == 'none' ? true : selection === 'single' ? selectedCount === 1 : selectedCount > 0;
-    const enabled = enabledBySelection;
-    const hint = enabledBySelection
-      ? ''
-      : selection === 'single'
+    const authorityAllowed = row.enabled !== false && (!nativeButton || row.native_authorized === true);
+    const enabled = authorityAllowed && enabledBySelection;
+    const hint = !authorityAllowed
+      ? String(row.reason_message || options.pageText('action_not_available', '当前无法执行此操作'))
+      : enabledBySelection ? '' : selection === 'single'
         ? options.pageText('hint_select_single_record', '请选择 1 条记录')
         : options.pageText('hint_select_record_first', '请先选择记录');
     return {
+      ...readActionPromptDeclaration(row),
       key,
       label: rawLabel,
       presentationTier: String(
@@ -126,17 +132,24 @@ export function useActionViewContractActionButtonRuntime(options: UseActionViewC
       sourceWidgetId: String(row.unified_page_contract_v2_source_widget_id || '').trim(),
       sourceChannel: String(row.unified_page_contract_v2_source_channel || '').trim(),
       executionScope: String(row.execution_scope || ''),
+      nativeButton,
       methodName,
+      serverActionId: options.toPositiveInt(payload.server_action_id) || undefined,
+      serverActionXmlId: String(payload.xml_id || '').trim() || undefined,
       model: String(row.target_model || row.model || protocol?.mutation?.model || options.resolvedModelRef.value || options.modelRef.value || '').trim(),
       target: String(payload.target || '').trim(),
       url: String(payload.url || payload.route || '').trim(),
       selection,
       visibleProfiles,
-      context: options.parseContractContextRaw(payload.context_raw),
+      context: {
+        ...options.parseContractContextRaw(targetPayload.context ?? targetPayload.context_raw ?? targetPayload.contextRaw),
+        ...options.parseContractContextRaw(payload.context ?? payload.context_raw),
+      },
       domainRaw: String(payload.domain_raw || '').trim(),
       entryTarget: Object.keys(entryTarget).length ? entryTarget : undefined,
       sceneKey: String(payload.scene_key || payload.sceneKey || entryTarget.scene_key || '').trim() || undefined,
       enabled,
+      authorityEnabled: authorityAllowed,
       hint,
       mutation: protocol?.mutation,
       refreshPolicy: protocol?.refresh_policy,

@@ -250,6 +250,16 @@ async function caseFirstBatchFailureDoesNotDeclareUsable(): Promise<void> {
   assert.equal(usable, 0, 'a failed first batch must not declare the surface usable');
 }
 
+async function caseLeavingStopsBackgroundDrain(): Promise<void> {
+  let owns = true;
+  const limits: number[] = [];
+  await loadHierarchicalWorksheet(sheetGroupsHierarchy, { ...sheet, page_size: 1 }, {
+    ownsOperation: () => owns,
+    onUsable: () => { owns = false; },
+  }, { list: limitsSource(4, limits) as never, drainPageLimit: 1, drainBatchYieldMs: 0 });
+  assert.deepEqual(limits, [1], 'no additional page is requested after the worksheet loses ownership');
+}
+
 await caseFirstBatchIsReadyBeforeWholeTable();
 await caseUsableFiresOnceWhileDraining();
 await caseRelationModeWaitsForBothFirstBatches();
@@ -261,4 +271,6 @@ await caseInvalidDeclaredPageSizeStopsTheSurface();
 await caseDeclaredPageSizeIsConsumedWithoutFrontendClamping();
 await caseFirstBatchFailureDoesNotDeclareUsable();
 
-console.log('[hierarchical_worksheet_load_stage_test] PASS cases=10');
+await caseLeavingStopsBackgroundDrain();
+
+console.log('[hierarchical_worksheet_load_stage_test] PASS cases=11');

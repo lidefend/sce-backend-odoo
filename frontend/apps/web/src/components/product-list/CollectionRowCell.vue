@@ -2,12 +2,12 @@
   <ScIconButton
     v-if="kind === 'favorite'"
     data-semantic-component="CollectionRowCell"
-    type="button"
     class="favorite-toggle"
     appearance="favorite-toggle"
     :class="{ active: favoriteActive }"
-    :disabled="disabled"
-    :label="label"
+    :label="favoriteDescription"
+    :disabled="!favoriteWritable"
+    :aria-pressed="favoriteActive"
     @click.stop="$emit('toggle-favorite')"
   >
     <ScIcon class="favorite-star" :name="favoriteActive ? 'star' : 'star-outline'" :size="16" />
@@ -59,19 +59,21 @@
 <script setup lang="ts">
 import ScIcon from '../design-system/ScIcon.vue';
 import ScButton from '../design-system/ScButton.vue';
+import { computed } from 'vue';
 import ScIconButton from '../design-system/ScIconButton.vue';
 
 export type CollectionRowCellKind = 'favorite' | 'status' | 'primary' | 'attachments' | 'attachment-count' | 'relation-tags' | 'text';
 export type CollectionAttachmentLink = { name: string; url: string };
 export type CollectionRelationDisplayItem = { id: number; label: string };
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   kind: CollectionRowCellKind;
   text: string;
   tone?: string;
   label?: string;
   favoriteActive?: boolean;
-  disabled?: boolean;
+  favoriteHint?: string;
+  favoriteWritable?: boolean;
   secondaryText?: string;
   links?: CollectionAttachmentLink[];
   relationItems?: CollectionRelationDisplayItem[];
@@ -79,15 +81,20 @@ withDefaults(defineProps<{
   tone: 'neutral',
   label: '',
   favoriteActive: false,
-  disabled: false,
+  favoriteHint: '',
+  favoriteWritable: false,
   secondaryText: '',
   links: () => [],
   relationItems: () => [],
 });
 
+const favoriteDescription = computed(() => (
+  [props.label, props.favoriteActive ? '已收藏' : '未收藏', props.favoriteHint].filter(Boolean).join('，')
+));
+
 defineEmits<{
-  'toggle-favorite': [];
   'open-record': [];
+  'toggle-favorite': [];
   'open-attachment': [link: CollectionAttachmentLink];
   'open-attachment-count': [];
 }>();

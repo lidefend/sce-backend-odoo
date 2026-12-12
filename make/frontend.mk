@@ -210,6 +210,7 @@ verify.frontend.system_state_recovery.unit: guard.prod.forbid
 
 .PHONY: verify.frontend.scene_entry_contract.unit
 verify.frontend.scene_entry_contract.unit: guard.prod.forbid
+	@node frontend/apps/web/scripts/readonly_block_component_test.mjs --kind scene-entry
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/scene_entry_contract_test.ts --bundle --platform=node --format=esm --outfile=/tmp/scene-entry-contract-test.mjs >/dev/null
 	@node /tmp/scene-entry-contract-test.mjs
 	@python3 addons/smart_core/tests/test_scene_ready_contract_builder_semantic_consumption.py
@@ -305,7 +306,7 @@ verify.frontend.boq_line_patch.unit: guard.prod.forbid
 
 .PHONY: verify.frontend.overview_rich_text.unit
 verify.frontend.overview_rich_text.unit: guard.prod.forbid
-	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/overview_rich_text_model_test.ts --bundle --platform=node --format=esm --outfile=/tmp/overview-rich-text-model-test.mjs >/dev/null
+	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/overview_rich_text_model_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/overview-rich-text-model-test.mjs >/dev/null
 	@node --test --test-reporter=tap /tmp/overview-rich-text-model-test.mjs
 
 .PHONY: verify.frontend.product_page_header.unit verify.frontend.collection_action_toolbar.unit verify.frontend.collection_aggregate_footer.unit verify.frontend.collection_group_header.unit verify.frontend.collection_summary_strip.unit verify.frontend.collection_mobile_record_row.unit verify.frontend.collection_kanban_record_card.unit verify.frontend.collection_navigation_controls.unit verify.frontend.collection_row_action_identity.unit verify.frontend.collection_row_cell.unit verify.frontend.collection_selection_control.unit
@@ -388,6 +389,10 @@ refresh.frontend.component_driver_takeover.inventory: guard.prod.forbid
 .PHONY: verify.frontend.theme_profile.unit verify.frontend.boq_import_preview.unit
 verify.frontend.theme_profile.unit: guard.prod.forbid
 	@python3 scripts/verify/frontend_theme_profile_guard.py
+
+.PHONY: verify.contract_form.action_plan.guard
+verify.contract_form.action_plan.guard: guard.prod.forbid
+	@python3 scripts/verify/contract_form_action_plan_builder_guard.py
 
 .PHONY: verify.frontend.mobile_viewport.unit
 verify.frontend.mobile_viewport.unit: guard.prod.forbid
@@ -484,6 +489,7 @@ verify.frontend.professional_workflow.unit: guard.prod.forbid
 	@python3 -m unittest scripts/verify/test_frontend_professional_workflow_guard.py
 	@python3 scripts/verify/frontend_professional_workflow_guard.py
 	@node frontend/apps/web/scripts/workflow_disabled_reason_browser_test.mjs
+	@node frontend/apps/web/scripts/form_contract_authority_browser_test.mjs
 
 .PHONY: verify.frontend.professional_audit.unit
 verify.frontend.professional_audit.unit: guard.prod.forbid
@@ -744,7 +750,91 @@ verify.frontend.contract_v2_runtime_policy.unit: guard.prod.forbid
 .PHONY: verify.frontend.contract_v2_collection_revalidation.unit
 verify.frontend.contract_v2_collection_revalidation.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/contract-v2-collection-revalidation-test.mjs >/dev/null
-	@node --test --test-reporter=tap /tmp/contract-v2-collection-revalidation-test.mjs
+	@node --test --experimental-test-isolation=none --test-reporter=tap /tmp/contract-v2-collection-revalidation-test.mjs
+
+.PHONY: verify.frontend.mobile_primary_record_source.unit
+verify.frontend.mobile_primary_record_source.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-primary-record-source.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/primary_record_source_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_relation_row_patch.unit
+verify.frontend.mobile_relation_row_patch.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-relation-row-patch.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/relation_row_patch_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_record_persistence.unit
+verify.frontend.mobile_record_persistence.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-record-persistence.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/record_persistence_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_relation_persistence.unit
+verify.frontend.mobile_relation_persistence.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-relation-persistence.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/relation_persistence_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_relation_child_interaction.unit
+verify.frontend.mobile_relation_child_interaction.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-relation-child-interaction.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/relation_child_interaction_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_many2many_members.unit
+verify.frontend.mobile_many2many_members.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-many2many-members.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/many2many_members_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_many2one_candidates.unit
+verify.frontend.mobile_many2one_candidates.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-many2one-candidates.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/many2one_candidates_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_native_selection.unit
+verify.frontend.mobile_native_selection.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-native-selection.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/native_selection_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_numeric_field.unit
+verify.frontend.mobile_numeric_field.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-numeric-field.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/numeric_field_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_temporal_field.unit
+verify.frontend.mobile_temporal_field.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-temporal-field.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/temporal_field_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_plain_scalar_field.unit
+verify.frontend.mobile_plain_scalar_field.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-plain-scalar-field.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/plain_scalar_field_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_structured_field.unit
+verify.frontend.mobile_structured_field.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-structured-field.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/structured_field_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_attachment_field.unit
+verify.frontend.mobile_attachment_field.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-attachment-field.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/attachment_field_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
+
+.PHONY: verify.frontend.mobile_attachment_timeline.unit
+verify.frontend.mobile_attachment_timeline.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/mobile-attachment-timeline.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/mobile/scripts/attachment_timeline_test.ts --bundle --platform=node --format=esm --outfile="$$bundle" >/dev/null; \
+		node --test --experimental-test-isolation=none --test-reporter=tap "$$bundle"
 
 # The record delete control is projected from the contract's declared record
 # operation disposition: it appears only for a granted `unlink` capability and
@@ -766,6 +856,10 @@ verify.frontend.collection_action_capability.unit: guard.prod.forbid
 	@node /tmp/detail-collection-pagination-test.mjs
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/native_import_lifecycle_test.ts --bundle --platform=node --format=esm --outfile=/tmp/native-import-lifecycle-test.mjs >/dev/null
 	@node /tmp/native-import-lifecycle-test.mjs
+
+.PHONY: verify.frontend.native_import.browser
+verify.frontend.native_import.browser: guard.prod.forbid
+	@node scripts/verify/frontend_native_import_browser.mjs
 
 # A declared node's authoritative verdict (field widgetStatus / declared action
 # buttonStatus / container containerStatus) must be consumed for that node; a
@@ -833,6 +927,7 @@ verify.frontend.action_view_context_policy.unit: guard.prod.forbid
 verify.frontend.native_form_action_presentation.browser: guard.prod.forbid
 	@node scripts/verify/frontend_native_form_action_presentation_browser.mjs
 	@node frontend/apps/web/scripts/workflow_disabled_reason_browser_test.mjs
+	@node frontend/apps/web/scripts/form_contract_authority_browser_test.mjs
 
 verify.frontend.hierarchical_worksheet.unit: guard.prod.forbid
 	@python3 addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py
@@ -858,6 +953,20 @@ verify.frontend.dev_acceptance_remediation.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/dev_acceptance_remediation_test.ts --bundle --platform=node --format=esm --outfile=/tmp/dev-acceptance-remediation-test.mjs >/dev/null
 	@node /tmp/dev-acceptance-remediation-test.mjs
 
+.PHONY: verify.frontend.collection_field_action.unit
+verify.frontend.collection_field_action.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/collection-field-action.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/collection_field_action_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile="$$bundle" >/dev/null; \
+		node --test --test-reporter=tap "$$bundle"
+
+verify.frontend.pr.unit: verify.frontend.collection_field_action.unit verify.frontend.action_view_batch_result.unit
+
+.PHONY: verify.frontend.action_view_batch_result.unit
+verify.frontend.action_view_batch_result.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/action-view-batch-result.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/action_view_batch_result_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile="$$bundle" >/dev/null; \
+		node --test --test-reporter=tap "$$bundle"
+
 .PHONY: verify.frontend.action_view_selection_feedback.unit
 verify.frontend.action_view_selection_feedback.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/action_view_selection_feedback_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/action-view-selection-feedback-test.mjs >/dev/null
@@ -875,6 +984,7 @@ verify.frontend.pr.unit: verify.frontend.localized_display.unit verify.frontend.
 verify.frontend.pr.unit: verify.business_config.unit verify.business_config.approval_targets.unit
 verify.frontend.pr.unit: verify.frontend.professional_relation_lifecycle.unit verify.frontend.contract_v2_occurrence_authority.unit
 verify.frontend.pr.unit: verify.frontend.contract_basis.unit
+verify.frontend.pr.unit: verify.frontend.mobile_primary_record_source.unit verify.frontend.mobile_relation_row_patch.unit verify.frontend.mobile_record_persistence.unit verify.frontend.mobile_relation_persistence.unit verify.frontend.mobile_relation_child_interaction.unit verify.frontend.mobile_many2many_members.unit verify.frontend.mobile_many2one_candidates.unit verify.frontend.mobile_native_selection.unit verify.frontend.mobile_numeric_field.unit verify.frontend.mobile_temporal_field.unit verify.frontend.mobile_plain_scalar_field.unit verify.frontend.mobile_structured_field.unit verify.frontend.mobile_attachment_field.unit verify.frontend.mobile_attachment_timeline.unit
 
 verify.frontend.release.unit: verify.frontend.official_icon.unit verify.frontend.global_component_capability.unit verify.frontend.component_driver_takeover.unit verify.frontend.scene_component_bridge.unit verify.frontend.scene_component_bridge.guard verify.frontend.primitive_adapter.unit verify.frontend.navigation_shell.unit verify.frontend.product_page_header.unit verify.frontend.product_page_pattern.unit verify.frontend.professional_component_registry.unit verify.frontend.native_widget_provenance.unit verify.frontend.professional_base_field.unit verify.frontend.professional_business_value.unit verify.frontend.professional_relation_field.unit verify.frontend.professional_detail_collection.unit verify.frontend.professional_workflow.unit verify.frontend.professional_audit.unit verify.frontend.professional_collaboration.unit verify.frontend.professional_relation_lifecycle.unit verify.frontend.contract_prompt_action_presentation.unit verify.frontend.low_code_field_create_dialog.unit verify.frontend.form_header_action_primitives.unit verify.frontend.action_view_page_actions.unit verify.frontend.relational_action_primitives.unit verify.frontend.state_dashboard.unit verify.frontend.professional.extensions.unit verify.frontend.boq_import_preview.unit verify.frontend.chart_dataset.unit verify.frontend.mobile_viewport.unit verify.frontend.intent_request_identity.unit verify.frontend.intent_request_coalescing.unit verify.frontend.collection_row_action_identity.unit verify.frontend.action_view_page_size_runtime.unit verify.frontend.action_view_surface_gate_runtime.unit verify.menu_config_tree_editor.behavior verify.contract_form_runtime_state.behavior verify.action_view_runtime_smoke.behavior verify.frontend.platform_capability_explorer.unit verify.platform.duty.contract.unit verify.frontend.dev_acceptance_remediation.unit verify.frontend.startup_performance.unit verify.frontend.payment_settlement_introduce.amount.unit
 verify.frontend.release.unit: verify.business_config.unit verify.business_config.approval_targets.unit
@@ -1441,7 +1551,7 @@ verify.frontend.contract_header_action.unit: guard.prod.forbid verify.frontend.c
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/contract_header_action_presentation_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/contract-header-action-presentation-test.mjs >/dev/null
 	@node /tmp/contract-header-action-presentation-test.mjs
 
-.PHONY: verify.frontend.canonical_form_presenter.unit verify.frontend.approval_contract.closure.unit verify.frontend.hierarchy_command_authority.unit verify.frontend.readonly_main_data_coverage.unit verify.frontend.create_default_hydration.unit verify.frontend.create_record_user_journey.unit verify.frontend.j13_required_value_semantics.unit
+.PHONY: verify.frontend.canonical_form_presenter.unit verify.frontend.approval_contract.closure.unit verify.frontend.hierarchy_command_authority.unit verify.frontend.record_form_hydration.unit verify.frontend.create_default_hydration.unit verify.frontend.create_record_user_journey.unit verify.frontend.j13_required_value_semantics.unit
 verify.frontend.canonical_form_presenter.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/canonical_form_presenter_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/canonical-form-presenter-test.mjs >/dev/null
 	@node /tmp/canonical-form-presenter-test.mjs
@@ -1454,9 +1564,9 @@ verify.frontend.hierarchy_command_authority.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/hierarchy_command_authority_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/hierarchy-command-authority-test.mjs >/dev/null
 	@node /tmp/hierarchy-command-authority-test.mjs
 
-verify.frontend.readonly_main_data_coverage.unit: guard.prod.forbid
-	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/readonly_main_data_coverage_test.ts --bundle --platform=node --format=esm --outfile=/tmp/readonly-main-data-coverage-test.mjs >/dev/null
-	@node /tmp/readonly-main-data-coverage-test.mjs
+verify.frontend.record_form_hydration.unit: guard.prod.forbid
+	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/record_form_hydration_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/record-form-hydration-test.mjs >/dev/null
+	@node /tmp/record-form-hydration-test.mjs
 
 verify.frontend.create_default_hydration.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/create_default_hydration_test.ts --bundle --platform=node --format=esm --outfile=/tmp/create-default-hydration-test.mjs >/dev/null
@@ -1471,6 +1581,14 @@ verify.frontend.create_record_user_journey.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/create_record_user_journey_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/create-record-user-journey-test.mjs >/dev/null
 	@node /tmp/create-record-user-journey-test.mjs
 	@node --test frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs
+
+.PHONY: verify.frontend.relation_quick_create.unit
+verify.frontend.relation_quick_create.unit: guard.prod.forbid
+	@set -eu; bundle=$$(mktemp /tmp/relation-quick-create.XXXXXX.mjs); trap 'rm -f "$$bundle"' EXIT; \
+		frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/relation_quick_create_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile="$$bundle" >/dev/null; \
+		node --test --test-reporter=tap "$$bundle"
+
+verify.frontend.pr.unit: verify.frontend.relation_quick_create.unit
 
 .PHONY: verify.frontend.contract_field_occurrence_identity.unit
 verify.frontend.contract_field_occurrence_identity.unit: guard.prod.forbid
@@ -1533,9 +1651,12 @@ verify.frontend.native_section_navigation.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/native_section_navigation_test.ts --bundle --platform=node --format=esm --outfile=/tmp/native-section-navigation-test.mjs >/dev/null
 	@node --test --test-reporter=tap /tmp/native-section-navigation-test.mjs
 
+verify.frontend.pr.unit: verify.frontend.native_collaboration_presentation.unit
+
 verify.frontend.native_collaboration_presentation.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/native_collaboration_presentation_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --alias:vue=./frontend/apps/web/node_modules/vue/dist/vue.runtime.esm-bundler.js --outfile=/tmp/native-collaboration-presentation-test.mjs >/dev/null
 	@node --test --test-reporter=tap /tmp/native-collaboration-presentation-test.mjs
+	@node --test --test-reporter=tap frontend/apps/web/scripts/native_chatter_ownership_test.mjs
 
 .PHONY: verify.form_structure_authority_unification.unit
 verify.form_structure_authority_unification.unit: guard.prod.forbid
@@ -1556,7 +1677,7 @@ verify.frontend.quick.gate: verify.frontend.playwright_vendor_coupling.guard
 verify.frontend.quick.gate: verify.frontend.business_entry.evidence_scope.unit
 verify.frontend.quick.gate: verify.role_capability_group_authority.unit
 verify.frontend.quick.gate: verify.frontend.presentation.lane.unit
-verify.frontend.quick.gate: guard.prod.forbid verify.frontend.workspace_content_alignment.guard verify.frontend.page_identity verify.frontend.contract_header_action.unit verify.frontend.readonly_main_data_coverage.unit verify.frontend.relation_entry.contract_guard verify.frontend.relation_read_closure.guard verify.frontend.modifiers_runtime.guard verify.frontend.onchange_roundtrip.guard verify.frontend.onchange_contract_schema.guard verify.frontend.onchange_line_patch.guard verify.frontend.x2many_command_semantic.guard verify.frontend.x2many_inline_edit.guard verify.contract.subviews.guard verify.frontend.view_type_render_coverage.guard verify.frontend.view_type_contract_semantic.guard verify.frontend.search_groupby_savedfilters.guard verify.frontend.saved_search_capability.unit verify.frontend.record_denied_reason.unit verify.frontend.contract_record_action_state.unit verify.frontend.group_summary_runtime.guard verify.frontend.grouped_rows_runtime.guard verify.frontend.grouped_pagination_semantic.guard verify.frontend.grouped_pagination_semantic_drift.guard verify.frontend.grouped_contract_consistency.guard verify.frontend.grouped_drift_summary.baseline.guard verify.frontend.typecheck.strict verify.frontend.build
+verify.frontend.quick.gate: guard.prod.forbid verify.frontend.workspace_content_alignment.guard verify.frontend.page_identity verify.frontend.contract_header_action.unit verify.frontend.record_form_hydration.unit verify.frontend.relation_entry.contract_guard verify.frontend.relation_read_closure.guard verify.frontend.modifiers_runtime.guard verify.frontend.onchange_roundtrip.guard verify.frontend.onchange_contract_schema.guard verify.frontend.onchange_line_patch.guard verify.frontend.x2many_command_semantic.guard verify.frontend.x2many_inline_edit.guard verify.contract.subviews.guard verify.frontend.view_type_render_coverage.guard verify.frontend.view_type_contract_semantic.guard verify.frontend.search_groupby_savedfilters.guard verify.frontend.saved_search_capability.unit verify.frontend.record_denied_reason.unit verify.frontend.contract_record_action_state.unit verify.frontend.group_summary_runtime.guard verify.frontend.grouped_rows_runtime.guard verify.frontend.grouped_pagination_semantic.guard verify.frontend.grouped_pagination_semantic_drift.guard verify.frontend.grouped_contract_consistency.guard verify.frontend.grouped_drift_summary.baseline.guard verify.frontend.typecheck.strict verify.frontend.build
 	@echo "[OK] verify.frontend.quick.gate done"
 
 verify.frontend.suggested_action.contract_guard: guard.prod.forbid

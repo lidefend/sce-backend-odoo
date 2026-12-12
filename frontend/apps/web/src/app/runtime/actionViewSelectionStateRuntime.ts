@@ -4,12 +4,6 @@ export function resolveClearSelectionState(): number[] {
   return [];
 }
 
-export function resolveAssigneeSelectionState(options: {
-  assigneeId: number | null;
-}): number | null {
-  return options.assigneeId;
-}
-
 export function resolveToggleSelectionState(options: {
   selectedIds: number[];
   id: number;

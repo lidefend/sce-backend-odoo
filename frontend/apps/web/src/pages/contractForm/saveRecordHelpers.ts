@@ -98,7 +98,6 @@ export async function validateBeforeSaveRecord(params: {
   recordId: number | null;
   saveLabel: string;
   resolvePendingInlineRelationCreates: () => Promise<string[]>;
-  resolvePendingMany2manyTagCreates: () => Promise<string[]>;
 }): Promise<SaveRecordValidationResult> {
   if (params.one2manyIssues.length) {
     return {
@@ -125,15 +124,6 @@ export async function validateBeforeSaveRecord(params: {
       ok: false,
       showOne2manyErrors: false,
       validationErrors: relationCreateIssues,
-      submissionFeedback: { kind: 'warn', message: '创建失败，请检查填写内容' },
-    };
-  }
-  const tagCreateIssues = await params.resolvePendingMany2manyTagCreates();
-  if (tagCreateIssues.length) {
-    return {
-      ok: false,
-      showOne2manyErrors: false,
-      validationErrors: tagCreateIssues,
       submissionFeedback: { kind: 'warn', message: '创建失败，请检查填写内容' },
     };
   }
