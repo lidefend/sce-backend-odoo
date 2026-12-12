@@ -201,10 +201,10 @@
   "blockers": [
     {
       "kind": "verification_pending",
-      "detail": "The current Practice backend paired with the round-12 Web build measured 2070 ms cold median and 119 ms retained median. The cold median exceeds the 1600 ms budget. Exact paired deployed candidate verification remains open."
+      "detail": "Exact local candidate 45dc1d1fa measured 3699 ms cold and 174 ms retained median by driver. The home work summary remains concurrent with the cold Scene read. Formal paired Practice deployment and S2 acceptance remain open."
     }
   ],
-  "next_exact_step": "Measure strict interactive readiness from the Practice menu with the paired frontend and backend candidate, preserving the cold and retained budgets and Server-Timing stages.",
+  "next_exact_step": "Resolve the concurrent home work-summary cost using a bounded authoritative home contract, then measure immediate cold entry and retained reopen with an exact paired Practice deployment.",
   "id": "PROJECT-INTAKE-FIRST-LOAD-20261212",
   "branch": "fix/project-intake-performance-on-main-1238",
   "status": "verification_pending",
