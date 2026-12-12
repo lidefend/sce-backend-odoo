@@ -47,6 +47,21 @@ assert.match(
   /08\/25\/2026/,
   'collaboration metadata consumes the caller locale',
 );
+const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+Object.defineProperty(globalThis, 'document', {
+  configurable: true,
+  value: { documentElement: { lang: 'de-DE' } },
+});
+try {
+  assert.equal(
+    formatCollaborationTimelineMeta('at 2026-08-25T08:30:00Z'),
+    formatCollaborationTimelineMeta('at 2026-08-25T08:30:00Z', 'de-DE'),
+    'collaboration metadata must use the runtime locale by default',
+  );
+} finally {
+  if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument);
+  else Reflect.deleteProperty(globalThis, 'document');
+}
 assert.equal(canDownloadCollaborationAttachment({ key: 'missing', type: 'attachment', attachment: { id: 1, name: 'a' } } as never), false);
 assert.equal(canDownloadCollaborationAttachment({ key: 'denied', type: 'attachment', attachment: { id: 1, name: 'a', can_download: false } } as never), false);
 assert.equal(canDownloadCollaborationAttachment({ key: 'missing-intent', type: 'attachment', attachment: { id: 1, name: 'a', can_download: true } } as never), false);

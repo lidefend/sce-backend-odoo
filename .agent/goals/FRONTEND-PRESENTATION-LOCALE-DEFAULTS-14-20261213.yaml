@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-LOCALE-DEFAULTS-14-20261213",
+    "title": "Unify runtime locale resolution across frontend presentation",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Shared values, numeric fields, BOQ, form configuration, messages, My Work, audit and collaboration presentation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Make runtimeIntlLocale the single locale-resolution authority and remove duplicated zh-CN defaults across shared value, numeric field, BOQ, form configuration, global message, My Work, audit and collaboration presentation adapters.",
+    "why_here": "Locale resolution is one frontend presentation policy; business values, precision, labels, timestamps and write shapes remain contract facts.",
+    "why_not_elsewhere": [
+      "No Contract V2 or backend change is required.",
+      "No numeric precision, unit, timestamp source, visibility or permission changes.",
+      "No ORM or runtime environment is involved."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/app/presentation/businessValuePresentation.ts",
+        "frontend/apps/web/src/app/presentation/boqImportPreview.ts",
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "frontend/apps/web/src/utils/fieldSemantics.ts",
+        "frontend/apps/web/src/utils/localizedDisplay.ts",
+        "frontend/apps/web/src/components/GlobalMessagePanel.vue",
+        "frontend/apps/web/src/components/professional-fields/ProfessionalBusinessValueControl.vue",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalAuditEvent.vue",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts",
+        "frontend/apps/web/src/pages/contractForm/professionalAuditModel.ts",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+        "scripts/verify/frontend_localized_display_contract_test.ts",
+        "frontend/apps/web/scripts/boq_import_preview_model_test.ts",
+        "frontend/apps/web/scripts/bound_form_configuration_test.ts",
+        "frontend/apps/web/scripts/business_semantics_consistency_test.ts",
+        "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+        "frontend/apps/web/scripts/professional_audit_model_test.ts",
+        "frontend/apps/web/scripts/professional_collaboration_model_test.ts"
+      ],
+      "product_behavior": "Every presentation adapter resolves an explicit locale first and otherwise follows the active document/navigator locale through one shared resolver."
+    },
+    "exclusions": [
+      "Contract V2, backend, schema or store changes",
+      "Numeric precision, currency, unit, timestamp source or permission changes",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-LOCALE-DEFAULTS-14-20261213/run.json"
+  }
+}

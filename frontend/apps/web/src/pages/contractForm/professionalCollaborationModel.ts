@@ -1,7 +1,7 @@
 import type { ChatterAttachment, ChatterTimelineEntry, CollaborationUserOption } from '../../api/chatter';
 import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import type { ScIconName } from '../../components/design-system/scIcon';
-import { normalizeLocale } from '../../utils/localizedDisplay';
+import { runtimeIntlLocale } from '../../utils/localizedDisplay';
 import type { NativeChatterAction } from './types';
 
 export type ProfessionalCollaborationCapability = 'comment' | 'attachment' | 'activity' | 'follower';
@@ -186,8 +186,8 @@ export function collaborationActionDeclaresField(
   ));
 }
 
-export function formatCollaborationTimelineMeta(value: string, locale = 'zh-CN'): string {
-  const resolvedLocale = (normalizeLocale(locale) || 'zh_CN').replace('_', '-');
+export function formatCollaborationTimelineMeta(value: string, locale = ''): string {
+  const resolvedLocale = runtimeIntlLocale(locale);
   return String(value || '').replace(
     /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?/g,
     (raw) => {
@@ -338,7 +338,7 @@ function formatTrackingValue(value: string | null | undefined): string {
   return value == null || String(value).trim() === '' ? '空' : String(value);
 }
 
-export function parseMessageEntry(entry: ChatterTimelineEntry, locale = 'zh-CN'): ParsedMessageInfo {
+export function parseMessageEntry(entry: ChatterTimelineEntry, locale = ''): ParsedMessageInfo {
   // Author and body are independent server fields; absent optional author stays blank.
   return {
     author: entry.message?.author_name ?? '',
@@ -383,7 +383,7 @@ export interface ParsedActivityInfo {
   statusLabel: string;
 }
 
-export function parseActivityEntry(entry: ChatterTimelineEntry, locale = 'zh-CN'): ParsedActivityInfo {
+export function parseActivityEntry(entry: ChatterTimelineEntry, locale = ''): ParsedActivityInfo {
   const activity = entry.activity || {};
   const title = entry.title || entry.body || '待办活动';
   const deadline = activity.deadline ? new Date(activity.deadline) : undefined;

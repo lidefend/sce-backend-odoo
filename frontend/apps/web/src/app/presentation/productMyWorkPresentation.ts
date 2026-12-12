@@ -5,7 +5,7 @@ import {
 } from './businessValuePresentation';
 import { contractGapError } from '../contract/contractGap';
 import { FIELD_VALUE_EMPTY_TEXT, formatTemporalFieldValue } from '../../utils/fieldSemantics';
-import { runtimeLocale } from '../../utils/localizedDisplay';
+import { runtimeIntlLocale } from '../../utils/localizedDisplay';
 
 export type ProductMyWorkFactPresentation = {
   key: string;
@@ -34,7 +34,7 @@ export function formatProductMyWorkFact(fact: ProductMyWorkFact, timeZone = '', 
       Number(money.value),
       digits,
       money.currency || money.currency_symbol || '',
-      locale || 'zh-CN',
+      runtimeIntlLocale(locale),
       FIELD_VALUE_EMPTY_TEXT,
     );
   }
@@ -74,7 +74,7 @@ export function productMyWorkSearchMatches(
 ): boolean {
   const requested = String(query ?? '').trim();
   if (!requested) return true;
-  const resolvedLocale = String(locale || runtimeLocale()).trim().replace('_', '-') || 'zh-CN';
+  const resolvedLocale = runtimeIntlLocale(locale);
   return String(searchText ?? '')
     .toLocaleLowerCase(resolvedLocale)
     .includes(requested.toLocaleLowerCase(resolvedLocale));

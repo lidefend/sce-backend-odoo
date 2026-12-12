@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 
 import { formatDisplayValue, resolveLocalizedDisplayValue, stripInternalMigrationMetadata } from '../../frontend/apps/web/src/utils/display.ts';
+import { runtimeIntlLocale } from '../../frontend/apps/web/src/utils/localizedDisplay.ts';
 import {
   FIELD_VALUE_EMPTY_TEXT,
   FIELD_VALUE_FALSE_TEXT,
@@ -11,7 +12,10 @@ import {
 } from '../../frontend/apps/web/src/utils/fieldSemantics.ts';
 import { presentListCell } from '../../frontend/apps/web/src/pages/listPage/listCellPresentation.ts';
 import { resolveReadonlyEmptyText } from '../../frontend/apps/web/src/components/professional-fields/professionalBaseFieldModel.ts';
-import { presentDeclaredBusinessValue } from '../../frontend/apps/web/src/app/presentation/businessValuePresentation.ts';
+import {
+  formatMonetaryDisplayValue,
+  presentDeclaredBusinessValue,
+} from '../../frontend/apps/web/src/app/presentation/businessValuePresentation.ts';
 import {
   mergeWorkspaceNavigationLinks,
   resolveWorkspaceNavigationLink,
@@ -182,11 +186,34 @@ assert.throws(() => presentDeclaredBusinessValue({
 }), /pricing_mode.*缺少有效选择项标签/);
 
 assert.equal(formatNumericFieldValue('1234.5', 'float', { digits: [16, 2] }), '1,234.50');
+assert.equal(runtimeIntlLocale('de_DE'), 'de-DE', 'the shared locale resolver returns one BCP 47 presentation value');
+assert.equal(runtimeIntlLocale('zh-CN'), 'zh-CN', 'the shared locale resolver preserves explicit hyphenated locales');
 assert.equal(
   formatNumericFieldValue('1234.5', 'float', { digits: [16, 2], locale: 'de-DE' }),
   '1.234,50',
   'shared numeric field values must follow the caller locale',
 );
+const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+Object.defineProperty(globalThis, 'document', {
+  configurable: true,
+  value: { documentElement: { lang: 'de-DE' } },
+});
+try {
+  assert.equal(runtimeIntlLocale(), 'de-DE');
+  assert.equal(
+    formatNumericFieldValue('1234.5', 'float', { digits: [16, 2] }),
+    '1.234,50',
+    'all shared numeric presentation must resolve the same runtime locale',
+  );
+  assert.equal(
+    formatMonetaryDisplayValue(1234.5, [16, 2]),
+    '1.234,50',
+    'shared value presentation must use the runtime locale when no locale is supplied',
+  );
+} finally {
+  if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument);
+  else Reflect.deleteProperty(globalThis, 'document');
+}
 assert.equal(formatNumericFieldValue('1234', 'integer'), '1,234');
 assert.equal(formatDisplayValue(1234.5, { type: 'float', digits: [16, 2] }), '1,234.50');
 

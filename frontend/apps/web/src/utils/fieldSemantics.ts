@@ -1,6 +1,6 @@
 import type { FieldDescriptor } from '@sc/schema';
 import { contractGapError } from '../app/contract/contractGap';
-import { runtimeLocale } from './localizedDisplay';
+import { runtimeIntlLocale } from './localizedDisplay';
 
 /**
  * 字段语义单一权威。
@@ -155,7 +155,7 @@ export function formatNumericFieldValue(
     : validDeclaredScale
       ? declaredScale
       : null;
-  const locale = String(options?.locale || runtimeLocale()).trim().replace('_', '-') || 'zh-CN';
+  const locale = runtimeIntlLocale(options?.locale);
   return parsed.toLocaleString(locale, {
     maximumFractionDigits: fractionDigits ?? 20,
     minimumFractionDigits: fractionDigits ?? 0,
