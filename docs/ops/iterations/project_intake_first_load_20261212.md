@@ -154,3 +154,13 @@ Scene 单页读取原来会在入口及最终绑定阶段分别形成全量生�
 用同一 Practice 后端交替加载三次基线静态包和三次本轮静态包。页面计时采用 Chromium 自身记录的名称可编辑且创建按钮可见的时刻。Scene 收包到默认值请求发出的中位间隔由 90 ms 降至 33 ms，Scene 收包到表单就绪的中位间隔由 486 ms 降至 432 ms。冷开就绪中位数为 2366 ms 和 2129 ms，候选样本为 2129、2407、2111 ms。同会话保留重开中位数为 139 ms 和 126 ms，未重新发出 Scene、默认值或初始联动请求。两组样本的 Scene 往返波动，端到端差值不能全部归因于前端改动。原始回执为 `.runtime/practice-frontend-probe/intake-hydration-alternating.json`。
 
 浏览器用例验证表单模块尚未加载时默认值请求已发出，回包前编辑树仍未挂载，回包后只消费一次。未授予创建能力时没有提前读取，缺少保存动作声明时没有发出默认值请求。浏览器用例共 19 项通过。诊断使用本轮工作树生产构建和当前 Practice 后端，未达到 1600 ms 的冷开中位数预算，S2 仍待精确前后端版本配对验收。
+
+### 主线门禁阻断
+
+`ci.local.iteration` 停在 `verify.frontend.delivery_hardening.guard` 的 `SettlementComplianceVisibilityTest.test_group_closure_matches_payment_read_authority`。按 `origin/main=e56e65536` 的原始 XML、ACL 和测试脚本单独复现，失败项相同。项目经理能力组 `group_sc_cap_project_manager` 对 `payment.request` 有直接读取权限，但其能力组闭包未覆盖结算视图中 `compliance_state` 和 `compliance_message` 的可见组。需确认结算合规字段和付款读取权限是否要求相同范围，再收敛正式授权源及对应断言。记录为单独待处理问题，本轮前端保持现有声明边界。原始回执为 `.runtime/project-intake-hydration-iteration.log` 和 `.runtime/project-intake-hydration-main-guard.log`。
+
+### 提交版本复测
+
+精确 Web 提交 `bb92dd4ce` 的生产构建再次与同一 Practice 后端交替测试。默认值发出间隔中位数为 73 ms 和 25 ms，Scene 收包到可编辑中位数为 337 ms 和 321 ms。基线及候选的冷开中位数为 2102 ms 和 2070 ms，候选三次分别为 2060、2070、2299 ms。同会话重开中位数为 87 ms 和 119 ms，六次重开均没有重复读取。复测确认调用提前，整页收益小于第一组，候选冷开未达标。证据 `.runtime/practice-frontend-probe/intake-hydration-exact-alternating.json`。
+
+页头守卫已沿实际调用检查共用的保存语义校验。新增反向用例覆盖页面改用非权威动作及共用校验改用其他执行器。

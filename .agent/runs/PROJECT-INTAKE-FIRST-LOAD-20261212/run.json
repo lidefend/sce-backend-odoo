@@ -19,6 +19,8 @@
     ".agent/runs/PROJECT-INTAKE-FIRST-LOAD-20261212/run.json",
     "docs/ops/iterations/project_intake_first_load_20261212.md",
     "scripts/verify/frontend_contract_projection_authority_guard.py",
+    "scripts/verify/frontend_product_page_header_guard.py",
+    "scripts/verify/test_frontend_product_page_header_guard.py",
     "scripts/verify/page_orchestration_target_completion_guard.py",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
     "scripts/verify/frontend_page_renderer_default_guard.py",
@@ -197,7 +199,7 @@
   "blockers": [
     {
       "kind": "verification_pending",
-      "detail": "The current Practice backend paired with the round-12 Web build measured 2129 ms cold median and 126 ms retained median. The cold median exceeds the 1600 ms budget. Exact paired deployed candidate verification remains open."
+      "detail": "The current Practice backend paired with the round-12 Web build measured 2070 ms cold median and 119 ms retained median. The cold median exceeds the 1600 ms budget. Exact paired deployed candidate verification remains open."
     }
   ],
   "next_exact_step": "Measure strict interactive readiness from the Practice menu with the paired frontend and backend candidate, preserving the cold and retained budgets and Server-Timing stages.",

@@ -8,6 +8,28 @@ class ProductPageHeaderGuardTest(unittest.TestCase):
     def test_repository_contract_passes(self):
         self.assertEqual(validate(), [])
 
+    def test_shared_form_save_authority_stays_bound_to_declared_action(self):
+        real = Path.read_text
+        cases = (
+            ("ContractFormPage.vue",
+             "resolveFormPersistenceAuthorityError(declaredSaveAction.value,",
+             "resolveFormPersistenceAuthorityError(null,",
+             "ContractForm save authority is not sourced"),
+            ("formPersistenceAuthority.ts",
+             "semantics.executor !== 'record.save'",
+             "semantics.executor !== 'record.unlink'",
+             "Shared form save authority omits"),
+        )
+        for filename, before, after, reason in cases:
+            with self.subTest(filename=filename):
+                def altered(path, *args, **kwargs):
+                    value = real(path, *args, **kwargs)
+                    return value.replace(before, after) if path.name == filename else value
+
+                with patch("pathlib.Path.read_text", altered):
+                    failures = validate()
+                self.assertTrue(any(reason in item for item in failures), failures)
+
     def test_my_work_redirect_must_target_the_delivered_scene(self):
         real = Path.read_text
 
