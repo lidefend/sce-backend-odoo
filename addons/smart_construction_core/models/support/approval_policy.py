@@ -991,6 +991,8 @@ class ScApprovalPolicy(models.Model):
             for policy in self:
                 if vals.get("company_id", policy.company_id.id) != policy.company_id.id:
                     raise UserError(_("审批规则建立后不能更改所属公司。"))
+                if vals.get("target_model", policy.target_model) != policy.target_model:
+                    raise UserError(_("审批规则建立后不能更改适用的业务单据。"))
             self._check_rule_companies()
         if "manager_scope_key" in vals and "manager_group_id" not in vals:
             group = self._group_for_approval_scope(vals.get("manager_scope_key"))

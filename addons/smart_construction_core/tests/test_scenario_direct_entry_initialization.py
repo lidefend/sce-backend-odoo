@@ -541,6 +541,12 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertTrue(payment.step_ids.tier_definition_id.sudo().active)
         with self.assertRaisesRegex(UserError, "更改所属公司"):
             payment.write({"company_id": self.env.company.id})
+        definition = payment.step_ids.tier_definition_id.sudo()
+        definition_fields = ["model", "server_action_id", "rejected_server_action_id"]
+        original_execution = definition.read(definition_fields)
+        with self.assertRaisesRegex(UserError, "更改适用的业务单据"):
+            payment.write({"target_model": "sc.expense.claim"})
+        self.assertEqual(definition.read(definition_fields), original_execution)
         with self.assertRaisesRegex(UserError, "有权限的公司"):
             actor.create({
                 "name": "Out-of-scope payment approval",
