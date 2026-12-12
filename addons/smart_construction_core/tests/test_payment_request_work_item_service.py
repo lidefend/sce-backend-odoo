@@ -245,6 +245,26 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
         )
         self.assertNotIn("model", draft["record"])
 
+    def test_work_item_actions_do_not_resolve_handoff_roles(self):
+        service = PaymentRequestWorkItemService(self.env(user=self.finance))
+        handler = service._action_handler
+        legacy_projection = handler._action_entry
+
+        def with_handoff(record, spec, *, include_handoff):
+            return legacy_projection(record, spec)
+
+        for fixture, expected_keys in (
+            (self.draft, ["submit"]),
+            (self.submitted, ["approve", "reject"]),
+        ):
+            record = fixture.with_env(service.env)
+            with patch.object(handler, "_action_entry", side_effect=with_handoff):
+                expected = service._allowed_actions(record)
+            service._allowed_actions_cache.clear()
+            with patch.object(handler, "_role_fact_for_action", side_effect=AssertionError("card requested handoff")):
+                self.assertEqual(service._allowed_actions(record), expected)
+                self.assertEqual([row["key"] for row in expected], expected_keys)
+
     def test_payment_shortcut_uses_only_published_unscoped_read_route(self):
         service = PaymentRequestWorkItemService(self.env(user=self.executive))
         authority_path = "odoo.addons.smart_construction_core.services.payment_request_work_item_service.build_runtime_route_authority"
