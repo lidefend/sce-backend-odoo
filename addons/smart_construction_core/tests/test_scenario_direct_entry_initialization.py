@@ -326,7 +326,10 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(load_role_surface_contract(self.env)['roles'], expected_landings)
         self._assert_installed_collection_favorite_contract()
         self._assert_installed_relation_origin_contract()
-        self._assert_installed_project_intake_scene()
+        # The intake probe publishes a temporary snapshot even on a leaf install.
+        with self.env.cr.savepoint() as intake_fixture:
+            self._assert_installed_project_intake_scene()
+            intake_fixture.rollback()
         self._assert_installed_tax_quick_create_contract()
         self._assert_attachment_upload_parent_receipt()
         self._assert_authorized_related_field_projections()

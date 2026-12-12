@@ -1132,3 +1132,11 @@
 - 必须：Declare loopback synthetic-browser targets explicitly as local checks and keep candidate environments in the candidate lane
 - 验证：test_native_import_synthetic_browser_is_available_in_development
 - 来源：FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211 incremental iteration log
+
+### PIT-140 — 立项 Scene 产品事实夹具必须隔离发布状态
+
+- 现象：核心模块独立安装的产品事实用例读取立项 Scene 得到 409；共享发布夹具后，供应商应付科目校验误见已发布的关联创建入口。
+- 根因：立项断言依赖已发布快照，核心模块独立安装没有发布器；为立项补出的快照如果跨断言存活，会改变后续应针对原安装状态核验的事实。
+- 必须：在可回滚的保存点内通过正式组合器准备立项声明，再回到原安装状态继续其他事实对账。涉及同一工作树的 ORM 门禁按顺序运行。
+- 验证：make verify.product.fact_closure.orm，应覆盖立项及供应商会计科目两种发布状态，不扩展 ORM selector。
+- 来源：addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py

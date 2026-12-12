@@ -2,6 +2,7 @@
   "schema_version": 2,
   "baseline_sha": "e56e6553668f087c752227423620e68206b395ca",
   "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
     "addons/smart_construction_core/services/capability_registry.py",
     "addons/smart_construction_scene/services/capability_scene_targets.py",
     "addons/smart_core/utils/delete_policy.py",
