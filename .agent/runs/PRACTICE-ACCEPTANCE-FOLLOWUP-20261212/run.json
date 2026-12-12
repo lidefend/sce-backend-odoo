@@ -108,9 +108,9 @@
   },
   "status": "verification_pending",
   "blockers": [],
-  "next_exact_step": "Bind the reviewed follow-up to exact-head integration and repeat the affected Practice journeys after an authorized deployment.",
+  "next_exact_step": "Publish the business-only candidate and complete protected exact-head main integration.",
   "id": "PRACTICE-ACCEPTANCE-FOLLOWUP-20261212",
-  "branch": "fix/practice-acceptance-followup-20261212",
+  "branch": "fix/practice-business-integration-20261212",
   "goal": ".agent/goals/PRACTICE-ACCEPTANCE-FOLLOWUP-20261212.yaml",
   "record": "docs/ops/iterations/practice_acceptance_followup_20261212.md"
 }
