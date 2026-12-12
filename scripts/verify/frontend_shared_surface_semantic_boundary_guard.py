@@ -16,6 +16,7 @@ PROTECTED_FILES = (
     ROOT / "frontend/apps/web/src/pages/ListPage.vue",
     ROOT / "frontend/apps/web/src/pages/ContractFormPage.vue",
     ROOT / "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+    ROOT / "frontend/apps/web/src/components/template/formSection.adapter.ts",
     ROOT / "frontend/apps/web/src/components/action/HierarchyBrowser.vue",
     ROOT / "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
     ROOT / "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
@@ -60,6 +61,11 @@ RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "metadata-business-inference",
         re.compile(r"(?:sceneKey|scene_key|groupKey|group_key|zoneKey|zone_key|zone|xmlid|xml_id)\s*\.?(?:includes|startsWith|match)\("),
         "共享层不得从 scene/group/zone/XML ID 推导业务语义。",
+    ),
+    (
+        "field-name-literal-branch",
+        re.compile(r"\b(?:props\.)?(?:field|fieldSchema|descriptor)\.name\s*(?:===|==|!==|!=)\s*['\"`]"),
+        "共享表单不得按字段名分支；字段身份必须来自声明或 occurrence。",
     ),
     (
         "route-metadata-presentation-map",

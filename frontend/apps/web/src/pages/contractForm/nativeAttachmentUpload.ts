@@ -2,7 +2,7 @@ import { attachmentParentReturnFields } from '../../../../../packages/schema/src
 import type { InjectionKey } from 'vue';
 import type { FileUploadRequest, FileUploadResponse } from '@sc/schema';
 import {
-  readAttachmentUploadReceipt, resolveUploadEffect, type AttachmentUploadResult,
+  readAttachmentUploadReceipt, resolveUploadEffect, resolveUploadField, type AttachmentUploadResult,
 } from '../../../../../packages/schema/src/attachmentUploadWire';
 import { ApiError } from '../../api/client';
 import { readRecord } from '../../api/data';
@@ -18,8 +18,13 @@ export type UploadParentAttachment = (
 
 export const nativeFormAttachmentUpload: InjectionKey<{
   canUpload: () => boolean;
+  ownsParentLink: (fieldName: string) => boolean;
   upload: UploadParentAttachment;
 }> = Symbol('native-form-attachment-upload');
+
+export function attachmentUploadOwnsParentLink(declaration: unknown, fieldName: string): boolean {
+  return resolveUploadField(declaration) === fieldName;
+}
 
 export function createNativeAttachmentUpload(options: {
   declaration: () => unknown;

@@ -1064,7 +1064,8 @@ async function handleAttachmentUpload(field: FormSectionFieldSchema, files: File
         () => isCurrent() && !props.field.readonly && attachmentUpload.canUpload());
       if (!created || !isCurrent()) return;
       const label = created.name || file.name;
-      if (field.name === 'attachment_ids' && (created.effect === 'parent_link' || created.effect === 'versioned_parent_link')) {
+      if (attachmentUpload.ownsParentLink(field.name)
+        && (created.effect === 'parent_link' || created.effect === 'versioned_parent_link')) {
         confirmedAttachmentLinks.value = [...confirmedAttachmentLinks.value, { id: created.id, label }];
       } else {
         props.adapter.setRelationIds(field.name,

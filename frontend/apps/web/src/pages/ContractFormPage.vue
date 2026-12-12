@@ -678,7 +678,7 @@ import {
   type NativeAttachmentViewerLike,
 } from './contractForm/useNativeAttachmentRuntime';
 import { useNativeChatterRuntime } from './contractForm/useNativeChatterRuntime';
-import { createNativeAttachmentUpload, nativeFormAttachmentUpload } from './contractForm/nativeAttachmentUpload';
+import { attachmentUploadOwnsParentLink, createNativeAttachmentUpload, nativeFormAttachmentUpload } from './contractForm/nativeAttachmentUpload';
 import { createNativeAttachmentDelete } from './contractForm/nativeAttachmentDelete';
 import { attachmentParentScope, createNativeAttachmentVersions } from './contractForm/nativeAttachmentVersion';
 import { canDeleteCollaborationAttachment } from './contractForm/professionalCollaborationModel';
@@ -1061,6 +1061,10 @@ const uploadParentAttachment = createNativeAttachmentUpload({
 });
 provide(nativeFormAttachmentUpload, {
   canUpload: () => nativeAttachmentUploadEnabled.value,
+  ownsParentLink: (fieldName) => attachmentUploadOwnsParentLink(
+    resolveContractV2SurfacePolicies(v2ContractStore.value).attachment_upload_parent_write,
+    fieldName,
+  ),
   upload: uploadParentAttachment,
 });
 const {

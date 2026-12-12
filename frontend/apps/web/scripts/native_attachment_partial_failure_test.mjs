@@ -9,7 +9,7 @@ const output = await build({
   stdin: {
     contents: `export { createRenderer, ref } from 'vue';
       export { useNativeAttachmentRuntime } from './src/pages/contractForm/useNativeAttachmentRuntime';
-      export { createNativeAttachmentUpload } from './src/pages/contractForm/nativeAttachmentUpload';
+      export { attachmentUploadOwnsParentLink, createNativeAttachmentUpload } from './src/pages/contractForm/nativeAttachmentUpload';
       export { createNativeAttachmentDelete } from './src/pages/contractForm/nativeAttachmentDelete';
       export { attachmentParentScope, createNativeAttachmentVersions } from './src/pages/contractForm/nativeAttachmentVersion';
       export { ApiError } from './src/api/client';
@@ -32,12 +32,24 @@ const output = await build({
     },
   }],
 });
-const { createRenderer, ref, useNativeAttachmentRuntime, createNativeAttachmentUpload, createNativeAttachmentDelete,
+const { createRenderer, ref, useNativeAttachmentRuntime, attachmentUploadOwnsParentLink, createNativeAttachmentUpload, createNativeAttachmentDelete,
   attachmentParentScope, createNativeAttachmentVersions, ApiError, beginContextTransition } = await import(
   'data:text/javascript;base64,' + Buffer.from(output.outputFiles[0].text).toString('base64')
 );
 const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {} });
 const completedUpload = ({ model, res_id, name }) => ({ id: 121, model, res_id, name });
+
+test('attachment parent-link ownership comes from the declared upload field', () => {
+  const linked = { intent: 'file.upload', receipt_field: 'parent_record', effect: 'parent_link', field: 'attachment_ids' };
+  assert.equal(attachmentUploadOwnsParentLink(linked, 'attachment_ids'), true);
+  assert.equal(attachmentUploadOwnsParentLink(linked, 'document_attachment_ids'), false);
+  assert.equal(attachmentUploadOwnsParentLink(
+    { intent: 'file.upload', receipt_field: 'parent_record', effect: 'attachment_only' },
+    'attachment_ids',
+  ), false);
+  assert.throws(() => attachmentUploadOwnsParentLink({ ...linked, field: 'document_attachment_ids' }, 'document_attachment_ids'),
+    /附件上传协议无效/);
+});
 const attachmentEntry = {
   id: 13, type: 'attachment', attachment: { id: 13, can_delete: true, delete_intent: 'chatter.attachment.delete' },
 };

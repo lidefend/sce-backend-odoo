@@ -76,8 +76,7 @@ export function decorateFormFavoriteField(schemas: readonly FormSectionFieldSche
   if (!favorite || schemas.length === 1) return [...schemas];
 
   const fields = schemas.filter((field) => field !== favorite);
-  const target = fields.find((field) => field.name === 'name')
-    || fields.find((field) => ['char', 'text'].includes(field.type))
+  const target = fields.find((field) => ['char', 'text'].includes(field.type))
     || fields[0];
   const value = favorite.inputValue ?? favorite.value;
   const normalized = String(value ?? '').trim().toLowerCase();
