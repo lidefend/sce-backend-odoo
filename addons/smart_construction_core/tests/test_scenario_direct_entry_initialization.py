@@ -708,8 +708,13 @@ class TestScenarioDirectInitialization(TransactionCase):
 
             self._ensure_published_scenario_fixture()
             candidates = self.env[scenario_action.res_model].search([("active", "=", True)])
-            row = candidates.filtered(lambda record: record.sc_product_released and not record.sc_company_enabled)[:1]
+            row = candidates.filtered("sc_product_released")[:1]
             self.assertTrue(row, "the installed release has no scenario available to enable")
+            from odoo.addons.smart_construction_scene.services.business_scene_enablement import business_key
+            from odoo.addons.smart_construction_scene.services.tenant_scene_activation import write_tenant_enablement
+
+            write_tenant_enablement(self.env, self.env.company.id, business_key(row.code), False)
+            row.invalidate_recordset(["sc_company_enabled"])
             self.assertFalse(row.sc_company_enabled)
 
             for method, enabled in (("action_enable_for_company", True), ("action_disable_for_company", False)):

@@ -58,7 +58,12 @@ export type ProductCapabilityItem = {
   description: string;
 };
 
-export type UserCapabilityItem = ProductCapabilityItem & { status_label: string; reason_code: string };
+export type UserCapabilityItem = ProductCapabilityItem & {
+  status_label: string;
+  reason_code: string;
+  entry_key: string;
+  entry_target: Record<string, unknown>;
+};
 
 export type ProductCapabilityCatalog = {
   user_capabilities: { items: UserCapabilityItem[]; empty_message: string };

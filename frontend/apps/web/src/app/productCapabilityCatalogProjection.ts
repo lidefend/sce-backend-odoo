@@ -146,7 +146,11 @@ export function projectUserCapabilities(catalog: unknown): { items: UserCapabili
   const base = projectCapabilities({ capabilities: surface.items });
   const items = base.map((row, index) => {
     const source = rowObject((surface.items as unknown[])[index], 'user_capabilities.item');
+    const target = rowObject(source.entry_target, 'user_capabilities.entry_target');
+    requiredText(target.type, 'user_capabilities.entry_target.type');
     return { ...row,
+      entry_key: requiredText(source.entry_key, 'user_capabilities.entry_key'),
+      entry_target: target,
       status_label: requiredText(source.status_label, 'user_capabilities.status_label'),
       reason_code: optionalText(source.reason_code, 'user_capabilities.reason_code'),
     };

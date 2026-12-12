@@ -1,18 +1,32 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+import logging
+
 from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
 from odoo.addons.smart_construction_scene.services.workspace_scenario_projection import (
     resolve_request_company,
     bind_company_context,
+)
+from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
+    BUSINESS_SCOPE,
+    MENU_SCOPE,
+    business_catalog,
+    business_key,
+    center_key as center_decision_key,
+    company_delivery_selection,
+    enabled_scenario_locations,
+    menu_key,
 )
 from odoo.addons.smart_construction_scene.services.tenant_scene_activation import (
     ENABLEMENT_STORAGE_SOURCE,
     enablement_param_key,
 )
 
-CATALOG_VERSION = "scenario_activation_catalog.v4"
-CENTER_ACTIVATION_VERSION = "scenario_center_activation.v1"
+_logger = logging.getLogger(__name__)
+
+CATALOG_VERSION = "scenario_activation_catalog.v5"
+CENTER_ACTIVATION_VERSION = "scenario_center_activation.v2"
 PRODUCT_CONFIGURATION_CENTER_KEY = "construction.center.product_configuration"
 BUSINESS_CENTER_KEYS = (
     "workspace.home.workbench",
@@ -45,7 +59,9 @@ def _resolve_request_company(env, params):
     through ``resolve_allowed_company_id``.
     """
     requested = params.get("company_id") if isinstance(params, dict) else None
-    return resolve_request_company(requested, env.user.company_ids.ids, env.company.id or 0)
+    platform_scope = getattr(env.user, "_sc_authorized_company_ids", None)
+    authorized = platform_scope() if callable(platform_scope) else env.user.company_ids.ids
+    return resolve_request_company(requested, authorized, env.company.id or 0)
 
 
 def _product_surface_index(env=None):
@@ -100,7 +116,7 @@ def _target_scope(env, company_id: int) -> dict:
     }
 
 
-def _business_center_catalog(surface, business_scenarios):
+def _business_center_catalog(surface, business_scenarios, choices):
     rows_by_key = {
         str(row.get("scene_key") or "").strip(): row
         for row in business_scenarios
@@ -132,11 +148,12 @@ def _business_center_catalog(surface, business_scenarios):
         ]
         scene_rows = [rows_by_key[scene_key] for scene_key in scene_keys]
         enabled_scene_count = sum(bool(row.get("tenant_enabled")) for row in scene_rows)
-        released = bool(scene_rows) and all(
+        released = any(
             bool(row.get("product_released")) and bool(row.get("enable_allowed"))
             for row in scene_rows
         )
-        if not scene_rows or not released:
+        selected = released and choices.get(center_decision_key(center_key), True)
+        if not released:
             state = "blocked"
             state_label = "产品未就绪"
         elif enabled_scene_count == len(scene_rows):
@@ -155,6 +172,7 @@ def _business_center_catalog(surface, business_scenarios):
             "scene_keys": scene_keys,
             "scene_count": len(scene_keys),
             "enabled_scene_count": enabled_scene_count,
+            "configured_enabled": selected,
             "status": state,
             "status_label": state_label,
             "recommended": center_key in RECOMMENDED_CENTER_KEYS,
@@ -163,29 +181,31 @@ def _business_center_catalog(surface, business_scenarios):
     return rows
 
 
-def _catalog(env, company_id=0):
+def _catalog(env, company_id=0, *, include_menus=True):
     from odoo.addons.smart_construction_core.services.product_menu_source import (
         load_published_menu_release_projection,
     )
     release_projection = load_published_menu_release_projection(env)
     release_state_by_menu = release_projection.get("menu_release_states") or {}
-    from odoo.addons.smart_construction_core.services.scenario_surface_projection import load_runtime_surface
-    from odoo.addons.smart_construction_scene.services.business_scene_enablement import business_catalog, business_key
-    from odoo.addons.smart_construction_scene.services.tenant_scene_activation import read_tenant_enablement
+    from odoo.addons.smart_construction_core.services.scenario_surface_projection import (
+        load_runtime_surface,
+        runtime_menu_scope,
+    )
 
     surface = load_runtime_surface(env)
-    enablement = {}
-    if company_id:
-        scene_keys = set()
-        for s in (surface.get("scenarios") or []):
-            key = str(s.get("key") or "").strip()
-            if key:
-                scene_keys.add(business_key(key))
-        enablement = {key: read_tenant_enablement(env, company_id, key) for key in scene_keys}
-
+    index = runtime_menu_scope(env, surface)[0]
+    selection = company_delivery_selection(env, company_id, surface, index)
+    _, choices, _ = selection
     can_manage = bool(env.user.has_group("smart_construction_core.group_sc_cap_business_config_admin"))
+    menu_labels = {}
+    for menu, location in (index.items() if include_menus else ()):
+        if location.get("location") != "scenario" or location.get("direct_platform_exempt"):
+            continue
+        native_menu = env.ref(menu, raise_if_not_found=False)
+        menu_labels[menu] = getattr(native_menu, "name", "") or menu
     business_scenarios = business_catalog(
-        surface, release_state_by_menu, enablement, can_manage=bool(can_manage)
+        surface, release_state_by_menu, {}, can_manage=can_manage,
+        company_selection=selection, menu_labels=menu_labels,
     )
     standard_snapshot = next(
         (
@@ -222,12 +242,10 @@ def _catalog(env, company_id=0):
             [] if row.get("product_released") else ["PRODUCT_NOT_RELEASED"]
         )
         row["enable_allowed"] = bool(row.get("product_released"))
-    from odoo.addons.smart_construction_core.services.scenario_surface_projection import build_menu_index
-
     published_menu_keys = set(release_state_by_menu)
     scenario_menu_keys = {
         menu_key
-        for menu_key, location in build_menu_index(surface).items()
+        for menu_key, location in index.items()
         if any(
             candidate.get("location") == "scenario"
             for candidate in (
@@ -255,7 +273,7 @@ def _catalog(env, company_id=0):
         )
     if not business_scenarios:
         blockers.append("SCENARIO_COMPOSITION_EMPTY")
-    business_centers = _business_center_catalog(surface, business_scenarios)
+    business_centers = _business_center_catalog(surface, business_scenarios, choices)
     center_count = len(surface.get("centers") or [])
     business_center_count = len(business_centers)
     unassigned_page_count = len(published_menu_keys - scenario_menu_keys)
@@ -302,13 +320,11 @@ def _catalog(env, company_id=0):
         "business_centers": business_centers,
         "center_activation": {
             "contract_version": CENTER_ACTIVATION_VERSION,
-            "title": "最后一步：选择企业业务中心",
-            "description": "请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议；保存时，勾选的中心启用，取消勾选的中心停用，其他中心保持原状态。",
+            "title": "业务中心、场景和菜单",
+            "description": "中心停用期间，下属场景与菜单不生效。重新启用中心后，原有场景和菜单设置继续生效。",
             "selection_label": "已选择业务中心",
             "selection_count_label": "个业务中心",
-            "scene_count_label": "个业务场景",
             "apply_label": "保存业务中心设置",
-            "advanced_label": "高级：单独选择业务场景",
             "intent": "scenario.activation.centers.set",
             "recommended_center_keys": [
                 center["key"]
@@ -388,11 +404,11 @@ class ScenarioActivationSetHandler(BaseIntentHandler):
         if error:
             return {"ok": False, "error": error}
         env = bind_company_context(self.env, company_id)
-        from odoo.addons.smart_construction_scene.services.business_scene_enablement import BUSINESS_SCOPE, business_key
         scope = params.get("enablement_scope", "scene_entry.v1")
-        if scope not in ("scene_entry.v1", BUSINESS_SCOPE):
+        if scope not in ("scene_entry.v1", BUSINESS_SCOPE, MENU_SCOPE):
             return {"ok": False, "error": {"code": 400, "message": "invalid enablement_scope"}}
-        if scope == BUSINESS_SCOPE:
+        target_menu = {}
+        if scope in (BUSINESS_SCOPE, MENU_SCOPE):
             candidates = _catalog(env, company_id)["business_scenarios"]
             candidate = next((row for row in candidates if row["scene_key"] == scene_key), None)
             if candidate is None:
@@ -400,6 +416,15 @@ class ScenarioActivationSetHandler(BaseIntentHandler):
             if enabled and not candidate["product_released"]:
                 return {"ok": False, "error": {"code": 409, "message": "business scenario not released"}}
             stored_key = business_key(scene_key)
+            if scope == MENU_SCOPE:
+                target_xmlid = params.get("menu_xmlid")
+                if not isinstance(target_xmlid, str) or not target_xmlid.strip():
+                    return {"ok": False, "error": {"code": 400, "message": "menu_xmlid must be a nonempty string"}}
+                target_xmlid = target_xmlid.strip()
+                if not any(row["menu_xmlid"] == target_xmlid for row in candidate["menus"]):
+                    return {"ok": False, "error": {"code": 404, "message": "menu is not published in this scenario"}}
+                stored_key = menu_key(scene_key, target_xmlid)
+                target_menu = {"menu_xmlid": target_xmlid}
         else:
             # Reserved namespace is only writable through the explicit business contract.
             if scene_key.startswith("business."):
@@ -449,6 +474,7 @@ class ScenarioActivationSetHandler(BaseIntentHandler):
         return {
             "ok": True,
             "data": {
+                **target_menu,
                 "scene_key": scene_key,
                 "stored_scene_key": stored_key,
                 "enablement_scope": scope,
@@ -456,6 +482,7 @@ class ScenarioActivationSetHandler(BaseIntentHandler):
                 "actor": _actor_fact(env),
                 "target_scope": _target_scope(env, company.id),
                 "readback": {
+                    **target_menu,
                     "enabled": persisted_enabled,
                     "company_id": int(company.id),
                     "requested_scene_key": scene_key,
@@ -507,7 +534,7 @@ class ScenarioCenterActivationSetHandler(BaseIntentHandler):
         if error:
             return {"ok": False, "error": error}
         env = bind_company_context(self.env, company_id)
-        catalog = _catalog(env, company_id=company_id)
+        catalog = _catalog(env, company_id=company_id, include_menus=False)
         centers = {
             center["key"]: center
             for center in ((catalog.get("business_centers") or []))
@@ -524,47 +551,24 @@ class ScenarioCenterActivationSetHandler(BaseIntentHandler):
         ]
         if blocked:
             return {"ok": False, "error": {"code": 409, "message": "business center not released", "details": blocked}}
-        scene_keys = sorted({
-            scene_key
-            for center in selected
-            for scene_key in (center.get("scene_keys") or [])
-        })
-        scenes = {
-            row["scene_key"]: row
-            for row in (catalog.get("business_scenarios") or [])
-            if isinstance(row, dict) and row.get("scene_key") in scene_keys
-        }
-        missing = sorted(set(scene_keys) - set(scenes))
-        if missing:
-            return {"ok": False, "error": {"code": 409, "message": "business center scenario missing", "details": missing}}
-        from odoo.addons.smart_construction_scene.services.business_scene_enablement import business_key
-        from odoo.addons.smart_construction_scene.services.tenant_scene_activation import (
-            read_tenant_enablement,
-            write_tenant_enablement,
-        )
-        all_scenes = {
-            row["scene_key"]: row
-            for row in (catalog.get("business_scenarios") or [])
-            if isinstance(row, dict) and row.get("scene_key")
-        }
-        target_scene_keys = set(scene_keys)
+        from odoo.addons.smart_construction_scene.services.tenant_scene_activation import write_tenant_enablement
+
+        target_centers = set(center_keys)
         try:
             with env.cr.savepoint():
-                for scene_key in sorted(all_scenes):
-                    write_tenant_enablement(
-                        env,
-                        company_id,
-                        business_key(scene_key),
-                        scene_key in target_scene_keys,
-                    )
-                enabled_scene_keys = [
-                    scene_key
-                    for scene_key in sorted(all_scenes)
-                    if read_tenant_enablement(env, company_id, business_key(scene_key))
-                ]
-                if enabled_scene_keys != sorted(target_scene_keys):
+                for key, center in centers.items():
+                    enabled = key in target_centers
+                    if enabled != center["configured_enabled"]:
+                        write_tenant_enablement(env, company_id, center_decision_key(key), enabled)
+                delivered = _catalog(env, company_id, include_menus=False)
+                if {row["key"] for row in delivered["business_centers"] if row["configured_enabled"]} != target_centers:
                     raise RuntimeError("business center enablement readback mismatch")
+                scene_keys = sorted(
+                    row["scene_key"] for row in delivered["business_scenarios"]
+                    if row["tenant_enabled"] and row["center_key"] in target_centers
+                )
         except Exception:
+            _logger.exception("Business center selection could not be saved")
             return {
                 "ok": False,
                 "error": {
@@ -585,7 +589,7 @@ class ScenarioCenterActivationSetHandler(BaseIntentHandler):
                 "readback": {
                     "company_id": company_id,
                     "center_keys": center_keys,
-                    "scene_keys": enabled_scene_keys,
+                    "scene_keys": scene_keys,
                     "source": ENABLEMENT_STORAGE_SOURCE,
                     "write_committed": True,
                     "access_granted": False,
@@ -620,40 +624,20 @@ class WorkspaceScenarioProjectionGetHandler(BaseIntentHandler):
             load_runtime_surface,
             runtime_menu_scope,
         )
-        from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
-            business_catalog,
-            business_key,
-        )
-        from odoo.addons.smart_construction_scene.services.tenant_scene_activation import (
-            read_tenant_enablement,
-        )
-
         params = params if params is not None else self.params or {}
         company_id, error = _resolve_request_company(self.env, params)
         if error:
             return {"ok": False, "error": error}
         env = bind_company_context(self.env, company_id)
         surface = load_runtime_surface(env)
+        index = runtime_menu_scope(env, surface)[0] or {}
         release_states = {
             str(menu_key): str(location.get("release_state") or "released")
-            for menu_key, location in (runtime_menu_scope(env, surface)[0] or {}).items()
+            for menu_key, location in index.items()
         }
-        enablement = {
-            business_key(scene_key): read_tenant_enablement(
-                env, company_id, business_key(scene_key)
-            )
-            for scene_key in (
-                str(scene.get("key") or "").strip()
-                for scene in (surface.get("scenarios") or [])
-            )
-            if scene_key
-        }
-        rows = business_catalog(
-            surface,
-            release_states,
-            enablement,
-            can_manage=False,
-        )
+        selection = company_delivery_selection(env, company_id, surface, index)
+        enabled, _, index = selection
+        rows = business_catalog(surface, release_states, {}, company_selection=selection)
         authority = published_route_authority(env)
         allowed_menu_xmlids = {
             str(row.get("menu_xmlid") or "").strip()
@@ -669,19 +653,10 @@ class WorkspaceScenarioProjectionGetHandler(BaseIntentHandler):
             and row.get("allowed_operation") != "none"
             and str(row.get("menu_xmlid") or "").strip()
         }
-        index = runtime_menu_scope(env, surface)[0] or {}
         scenario_menu_keys = {}
-        for menu_xmlid, location in index.items():
-            for placement in (
-                location.get("scenario_locations")
-                if isinstance(location.get("scenario_locations"), list)
-                else [location]
-            ):
-                if not isinstance(placement, dict):
-                    continue
-                scenario_key = str(placement.get("scenario_key") or "").strip()
-                if scenario_key:
-                    scenario_menu_keys.setdefault(scenario_key, set()).add(menu_xmlid)
+        for menu_xmlid in allowed_menu_xmlids:
+            for placement in enabled_scenario_locations(index.get(menu_xmlid), enabled):
+                scenario_menu_keys.setdefault(placement["scenario_key"], set()).add(menu_xmlid)
         projected_rows = []
         for row in rows:
             role_assigned = bool(

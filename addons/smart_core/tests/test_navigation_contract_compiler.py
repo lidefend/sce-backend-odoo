@@ -34,6 +34,7 @@ MODULE = _load_module(
     SMART_CORE_DIR / "delivery" / "navigation_contract_compiler.py",
 )
 NavigationContractCompiler = MODULE.NavigationContractCompiler
+DEFAULT_SCENARIO_PROVIDER = object()
 
 
 def _authority(*pairs):
@@ -152,17 +153,36 @@ class FakeMenuService:
 
 
 class NavigationContractCompilerTests(unittest.TestCase):
-    def compile(self, authority, nav, *, scenario_provider=None, designed=()):
+    def compile(
+        self,
+        authority,
+        nav,
+        *,
+        scenario_provider=DEFAULT_SCENARIO_PROVIDER,
+        designed=(),
+        delivery_payload=None,
+    ):
         service = FakeMenuService(_authority((999, 999)))
         def forbidden(*args, **kwargs):
             self.fail("projection recomputed effective authority")
         service.build_route_authority = forbidden
         service.filter_route_authority_by_publication = forbidden
+        if scenario_provider is DEFAULT_SCENARIO_PROVIDER:
+            scenario_provider = lambda current_nav, current_authority: {
+                "ok": True,
+                "nav": copy.deepcopy(current_nav),
+                "tree": {"centers": []},
+            }
+        elif scenario_provider is None:
+            scenario_provider = lambda current_nav, current_authority: None
         result = NavigationContractCompiler(
-            service, scenario_surface_provider=scenario_provider or (lambda nav, authority: None),
+            service, scenario_surface_provider=scenario_provider,
             action_pair_walker=_walk_pairs,
         ).compile(nav=nav, effective_authority=authority, company_id=2,
-                  delivery_payload={"product_key": "construction.standard"},
+                  delivery_payload=delivery_payload or {
+                      "product_key": "construction.standard",
+                      "base_product_key": "construction",
+                  },
                   designed_scene_keys=designed)
         self.assertEqual(service.filter_calls, 1)
         self.assertEqual(service.canonical_calls, 1)
@@ -295,11 +315,77 @@ class NavigationContractCompilerTests(unittest.TestCase):
 
     def test_scenarioization_cannot_add_authority(self):
         def project(nav, authority):
-            return {"nav": [{"menu_id": 10, "action_id": 20, "scene_key": "allowed"},
+            return {"ok": True,
+                    "nav": [{"menu_id": 10, "action_id": 20, "scene_key": "allowed"},
                             {"menu_id": 99, "action_id": 100, "scene_key": "forbidden"}]}
         with self.assertRaisesRegex(RuntimeError, "scenario navigation contains unauthorized"):
             self.compile(_authority((10, 20)), [{"menu_id": 10, "action_id": 20}],
                          scenario_provider=project, designed={"allowed", "forbidden"})
+
+    def test_required_business_product_rejects_missing_scenario_projection(self):
+        with self.assertRaisesRegex(
+            RuntimeError,
+            "scenario surface projection is required",
+        ):
+            self.compile(
+                {**_authority((10, 20)), "scenario_composition": {}},
+                [{"menu_id": 10, "action_id": 20}],
+                scenario_provider=None,
+            )
+
+    def test_scenario_projection_failure_is_explicit(self):
+        def project(nav, authority):
+            del nav, authority
+            return {
+                "ok": False,
+                "error_code": "SCENARIO_SURFACE_PROJECTION_FAILED",
+                "message": "projection unavailable",
+            }
+
+        with self.assertRaisesRegex(
+            RuntimeError,
+            "SCENARIO_SURFACE_PROJECTION_FAILED",
+        ):
+            self.compile(
+                _authority((10, 20)),
+                [{"menu_id": 10, "action_id": 20}],
+                scenario_provider=project,
+            )
+
+    def test_empty_scenario_projection_is_authoritative(self):
+        def project(nav, authority):
+            del nav, authority
+            return {
+                "ok": True,
+                "nav": [],
+                "tree": {"centers": []},
+                "diagnostics": {"center_count": 0},
+            }
+
+        result = self.compile(
+            _authority((10, 20)),
+            [{"menu_id": 10, "action_id": 20}],
+            scenario_provider=project,
+        )
+        self.assertEqual(result.nav, [])
+        self.assertEqual(result.navigation["nav"], [])
+        self.assertEqual(
+            result.navigation["scenario_surface"]["diagnostics"]["center_count"],
+            0,
+        )
+
+    def test_non_business_product_keeps_legacy_navigation_without_projection(self):
+        result = self.compile(
+            _authority((10, 20)),
+            [{"menu_id": 10, "action_id": 20}],
+            scenario_provider=None,
+            delivery_payload={
+                "product_key": "platform.standard",
+                "base_product_key": "platform",
+            },
+        )
+        self.assertEqual(_walk_pairs(result.nav), [(10, 20)])
+        self.assertNotIn("scenario_surface", result.navigation)
 
 
 if __name__ == "__main__":

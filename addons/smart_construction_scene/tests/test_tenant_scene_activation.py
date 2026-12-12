@@ -101,11 +101,26 @@ class ContextEnv:
     """Controlled ORM transport retaining principal while changing context."""
     context = {"lang": "zh_CN", "allowed_company_ids": [1]}
 
+    def __contains__(self, model):
+        return False
+
     def __call__(self, *, context):
         bound = copy.copy(self)
         bound.context = context
         bound.company = types.SimpleNamespace(id=context["allowed_company_ids"][0])
         return bound
+
+
+def _search_config_parameters(get_param):
+    def search_read(domain, fields):
+        key_field, operator, keys = domain[0]
+        assert (key_field, operator, fields) == ("key", "in", ["key", "value"])
+        return [
+            {"key": key, "value": value}
+            for key in keys
+            if (value := get_param(key, "")) != ""
+        ]
+    return search_read
 
 
 class NativeRecordsetDouble(list):
@@ -292,6 +307,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
                 if name == "ir.config_parameter":
                     model = types.SimpleNamespace(
                         get_param=lambda key, default="0": params.get(key, default),
+                        search_read=_search_config_parameters(params.get),
                         set_param=lambda key, value: params.__setitem__(key, value),
                     )
                     return types.SimpleNamespace(sudo=lambda: model)
@@ -306,7 +322,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
     def test_catalog_handler_uses_actual_publication(self):
         handlers, env = self._handlers_and_env()
         result = handlers._catalog(env, company_id=1)
-        self.assertEqual(result["contract_version"], "scenario_activation_catalog.v4")
+        self.assertEqual(result["contract_version"], "scenario_activation_catalog.v5")
         self.assertEqual(result["catalog_status"], "ready")
         self.assertEqual(result["published_page_count"], len(self.expected))
         cardinality = result["catalog_cardinality"]
@@ -360,7 +376,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
             "保存业务中心设置",
         )
         self.assertIn(
-            "取消勾选的中心停用，其他中心保持原状态",
+            "原有场景和菜单设置继续生效",
             result["center_activation"]["description"],
         )
         self.assertEqual(
@@ -467,7 +483,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
         scene_key = "project.planning"
         stored_key = business_enablement.business_key(scene_key)
         storage_key = "sc.scene.tenant.enablement.1." + stored_key
-        params = {storage_key: "1"}
+        params = {}
 
         class Env(ContextEnv):
             company = base_env.company
@@ -492,6 +508,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
                     model = types.SimpleNamespace(
                         set_param=set_param,
                         get_param=lambda key, default="0": params.get(key, default),
+                        search_read=_search_config_parameters(params.get),
                     )
                     return types.SimpleNamespace(sudo=lambda: model)
                 return base_env[name]
@@ -500,14 +517,13 @@ class TestActualPublicationConsumers(unittest.TestCase):
         surface = copy.deepcopy(scenario_surface.load_surface())
         surface["runtime_scope"] = "published_release"
         focus = next(scene for scene in surface["scenarios"] if scene["key"] == scene_key)
-        focus["active"] = False
-
         with patch.object(scenario_surface, "load_runtime_surface", return_value=surface):
             catalog = handlers._catalog(env, company_id=1)
             row = next(item for item in catalog["business_scenarios"]
                        if item["scene_key"] == scene_key)
+            self.assertNotIn(storage_key, params)
             self.assertTrue(row["tenant_enabled"])
-            self.assertFalse(row["product_released"])
+            self.assertTrue(row["product_released"])
             self.assertEqual(row["status_label"], "企业已启用")
             self.assertEqual(row["actions"], [
                 {"key": "disable", "label": "停用", "enabled": False},
@@ -528,6 +544,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
             self.assertEqual(result["data"]["stored_scene_key"], stored_key)
             self.assertEqual(params[storage_key], "0")
 
+            focus["active"] = False
             reread = handlers._catalog(env, company_id=1)
             reread_row = next(item for item in reread["business_scenarios"]
                               if item["scene_key"] == scene_key)
@@ -581,6 +598,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
                     model = types.SimpleNamespace(
                         set_param=lambda key, value: params.__setitem__(key, value),
                         get_param=lambda key, default="0": params.get(key, default),
+                        search_read=_search_config_parameters(params.get),
                     )
                     return types.SimpleNamespace(sudo=lambda: model)
                 return base_env[name]
@@ -596,33 +614,31 @@ class TestActualPublicationConsumers(unittest.TestCase):
             handler = handlers.ScenarioCenterActivationSetHandler()
             handler.env, handler.params = env, {}
 
+            scene_off = project_center["scene_keys"][0]
+            scene_storage = tenant_scene_activation.enablement_param_key(1, business_enablement.business_key(scene_off))
+            params[scene_storage] = "0"
             project_result = handler.handle({
                 "company_id": 1,
                 "center_keys": [project_center["key"]],
             })
             self.assertTrue(project_result["ok"], project_result)
-            self.assertEqual(project_result["data"]["scene_keys"], sorted(project_center["scene_keys"]))
-            for scene_key in project_center["scene_keys"]:
-                self.assertEqual(
-                    params["sc.scene.tenant.enablement.1." + business_enablement.business_key(scene_key)],
-                    "1",
-                )
+            self.assertEqual(
+                project_result["data"]["scene_keys"], sorted(set(project_center["scene_keys"]) - {scene_off}),
+            )
 
             workspace_result = handler.handle({
                 "company_id": 1,
                 "center_keys": [workspace_center["key"]],
             })
             self.assertTrue(workspace_result["ok"], workspace_result)
-            for scene_key in project_center["scene_keys"]:
-                self.assertEqual(
-                    params["sc.scene.tenant.enablement.1." + business_enablement.business_key(scene_key)],
-                    "0",
-                )
-            for scene_key in workspace_center["scene_keys"]:
-                self.assertEqual(
-                    params["sc.scene.tenant.enablement.1." + business_enablement.business_key(scene_key)],
-                    "1",
-                )
+            self.assertEqual(
+                params[tenant_scene_activation.enablement_param_key(1, business_enablement.center_key(project_center["key"]))],
+                "0",
+            )
+            restored = handler.handle({"company_id": 1, "center_keys": [project_center["key"]]})
+            self.assertTrue(restored["ok"], restored)
+            self.assertEqual(restored["data"]["scene_keys"], project_result["data"]["scene_keys"])
+            self.assertEqual(params[scene_storage], "0")
 
             empty_result = handler.handle({
                 "company_id": 1,
@@ -961,7 +977,9 @@ class TestActualPublicationConsumers(unittest.TestCase):
                         if self.company.id != 2 or self.context["allowed_company_ids"] != [2]:
                             raise AssertionError("enablement query did not switch ORM company")
                         return "0"
-                    return types.SimpleNamespace(sudo=lambda: types.SimpleNamespace(get_param=get_param))
+                    return types.SimpleNamespace(sudo=lambda: types.SimpleNamespace(
+                        get_param=get_param, search_read=_search_config_parameters(get_param),
+                    ))
                 if name == "sc.scene":
                     return types.SimpleNamespace(sudo=lambda: types.SimpleNamespace(search=lambda domain: []))
                 raise AssertionError(name)
@@ -1037,6 +1055,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
                     model = types.SimpleNamespace(
                         set_param=set_param,
                         get_param=lambda key, default="0": params.get(key, default),
+                        search_read=_search_config_parameters(params.get),
                     )
                     return types.SimpleNamespace(sudo=lambda: model)
                 raise AssertionError(f"disable must not read enable dependencies: {name}")
@@ -1098,6 +1117,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
                     model = types.SimpleNamespace(
                         set_param=set_param,
                         get_param=lambda key, default="0": params.get(key, default),
+                        search_read=_search_config_parameters(params.get),
                     )
                     return types.SimpleNamespace(sudo=lambda: model)
                 raise AssertionError(name)
@@ -1167,6 +1187,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
                             model = types.SimpleNamespace(
                                 set_param=set_param,
                                 get_param=lambda key, default="0": params.get(key, default),
+                                search_read=_search_config_parameters(params.get),
                             )
                             return types.SimpleNamespace(sudo=lambda: model)
                         raise AssertionError(name)
@@ -1380,8 +1401,10 @@ class TestAuthorizedWorkspaceProjection(unittest.TestCase):
                         queries.append(key)
                         rest = key[len("sc.scene.tenant.enablement."):]
                         scene_key = rest.split(".", 1)[1] if "." in rest else rest
-                        return "1" if scene_key in ("business.v1:project", "business.v1:finance", "business.v1:other") else "0"
-                    return types.SimpleNamespace(sudo=lambda: types.SimpleNamespace(get_param=get_param))
+                        return "1" if scene_key in ("business.v1:project", "business.v1:finance", "business.v1:other") else default
+                    return types.SimpleNamespace(sudo=lambda: types.SimpleNamespace(
+                        get_param=get_param, search_read=_search_config_parameters(get_param),
+                    ))
                 raise AssertionError(name)
         handler = handlers.WorkspaceScenarioProjectionGetHandler()
         handler.env, handler.params = Env(1), {}
@@ -1640,6 +1663,27 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
                     composition["selected_by_menu"]["1"]["scenario_key"],
                     expected_scene,
                 )
+
+    def test_menu_stop_is_scoped_to_its_scene_placement(self):
+        menu = "test.shared"
+        location = {
+            "location": "scenario", "menu_id": 1,
+            "scenario_locations": [
+                {"scenario_key": "scene.a", "company_menu_enabled": False},
+                {"scenario_key": "scene.b", "company_menu_enabled": True},
+            ],
+        }
+        authority = {"primary_actions": [{"menu_id": 1, "action_id": 11, "menu_xmlid": menu}]}
+        def project(b_enabled):
+            return business_enablement.filter_business_authority(
+                authority, surface_index={menu: location},
+                enabled={"scene.a": True, "scene.b": b_enabled},
+                entries=[], menu_xmlids_by_id={1: menu},
+            )
+        surviving = project(True)
+        self.assertEqual(route_authority.published_pairs(surviving), {(1, 11)})
+        self.assertEqual(surviving["scenario_composition"]["selected_by_menu"]["1"]["scenario_key"], "scene.b")
+        self.assertFalse(project(False)["primary_actions"])
 
     def test_direct_exemption_preserves_route_and_projects_navigation_kind(self):
         location = {

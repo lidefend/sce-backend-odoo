@@ -274,14 +274,35 @@ class NavigationContractCompiler:
 
         scenario_surface = self.scenario_surface_provider(nav, authority)
         scenarioized_nav = nav
-        if isinstance(scenario_surface, dict):
+        requires_scenario_surface = (
+            bool(authority.get("business_scene_composition"))
+            or isinstance(authority.get("scenario_composition"), dict)
+        )
+        if scenario_surface is None:
+            if requires_scenario_surface:
+                raise RuntimeError("scenario surface projection is required")
+        elif not isinstance(scenario_surface, dict):
+            raise RuntimeError("scenario surface projection is invalid")
+        elif scenario_surface.get("ok") is not True:
+            reason = (
+                str(scenario_surface.get("error_code") or "").strip()
+                or str(scenario_surface.get("message") or "").strip()
+                or "unknown failure"
+            )
+            raise RuntimeError(
+                "scenario surface projection failed: %s" % reason
+            )
+        else:
             navigation["scenario_surface"] = scenario_surface
             provided_nav = scenario_surface.get("nav")
-            if isinstance(provided_nav, list):
-                # Business composition may have no centers for a restricted
-                # principal, but it must not erase an already-authorized
-                # platform landing leaf from the final scene surface.
-                scenarioized_nav = provided_nav or nav
+            if not isinstance(provided_nav, list):
+                raise RuntimeError(
+                    "scenario surface projection did not return navigation"
+                )
+            # A legal empty projection is authoritative. Configuration entries
+            # are supplied by the projection itself; falling back to the full
+            # native menu would leak disabled business scenes.
+            scenarioized_nav = provided_nav
 
         scene_shells = self.scene_shell_compiler.compile(
             scenarioized_nav,

@@ -66,6 +66,14 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         button = group.find("button")
         self.assertIsNotNone(button)
         self.assertEqual(button.get('name'), str(action.id))
+        from odoo.addons.smart_core.delivery.edition_release_snapshot_service import EditionReleaseSnapshotService
+
+        self.env["ir.config_parameter"].sudo().set_param("smart_core.platform_release_db", self.env.cr.dbname)
+        EditionReleaseSnapshotService(self.env).freeze_release_surface(
+            product_key="construction.standard", version="native-company-scenario-test", replace_active=True,
+        )
+        scenario = self.env["sc.product.scenario"].search([("active", "=", True)]).filtered("sc_product_released")[:1]
+        self.assertTrue(scenario)
         manager_scenario = scenario.with_user(self.manager)
         service = (
             'odoo.addons.smart_construction_scene.models.'
@@ -161,6 +169,13 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             product_key="construction.standard", version="synthetic-initialization-journey",
             note="Rolled-back initialization journey fixture", replace_active=True,
         )
+        from odoo.addons.smart_construction_scene.services.business_scene_enablement import business_key
+        from odoo.addons.smart_construction_scene.services.tenant_scene_activation import write_tenant_enablement
+        from odoo.addons.smart_construction_core.services.scenario_surface_projection import load_runtime_surface
+
+        all_scenes = load_runtime_surface(self.env)["scenarios"]
+        for scene in all_scenes:
+            write_tenant_enablement(self.env, company.id, business_key(scene["key"]), False)
         activation = ScenarioActivationSetHandler(actor)
         from odoo.addons.smart_core.security.intent_authorization import authorize_intent
         self.assertTrue(authorize_intent(actor, 'scenario.activation.set', {})['allowed'])
@@ -196,6 +211,9 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             rules()['enterprise.scenario_enablement']['evidence']['enabled_scene_count'],
             0,
         )
+        for scene in all_scenes:
+            if scene.get("owner_center") == "workspace.home.workbench":
+                write_tenant_enablement(self.env, company.id, business_key(scene["key"]), True)
         center_result = center_activation.run(payload={
             'intent': 'scenario.activation.centers.set',
             'params': {
@@ -205,7 +223,7 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         })
         self.assertTrue(center_result['ok'], center_result)
         center_data = center_result['data']
-        self.assertEqual(center_data['contract_version'], 'scenario_center_activation.v1')
+        self.assertEqual(center_data['contract_version'], 'scenario_center_activation.v2')
         self.assertEqual(center_data['center_keys'], ['workspace.home.workbench'])
         self.assertEqual(
             center_data['scene_keys'],
@@ -227,9 +245,30 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             '保存业务中心设置',
         )
         self.assertIn(
-            '取消勾选的中心停用，其他中心保持原状态',
+            '原有场景和菜单设置继续生效',
             center_catalog['center_activation']['description'],
         )
+        from odoo.addons.smart_construction_core.services.scenario_surface_projection import runtime_menu_scope
+
+        runtime_index = runtime_menu_scope(actor)[0]
+        protected = [
+            (key, placement["scenario_key"])
+            for key, location in runtime_index.items()
+            if location.get("direct_platform_exempt")
+            for placement in location.get("scenario_locations") or []
+        ]
+        configured_rows = {row["scene_key"]: row for row in center_catalog["business_scenarios"]}
+        protected = [(key, scene) for key, scene in protected if scene in configured_rows]
+        self.assertTrue(protected)
+        for menu_xmlid, scene_key in protected:
+            self.assertNotIn(menu_xmlid, [menu["menu_xmlid"] for menu in configured_rows[scene_key]["menus"]])
+        menu_xmlid, scene_key = protected[0]
+        rejected = activation.run(payload={'intent': 'scenario.activation.set', 'params': {
+            'company_id': company.id, 'scene_key': scene_key, 'enablement_scope': 'business.menu.v1',
+            'menu_xmlid': menu_xmlid, 'enabled': False,
+        }})
+        self.assertFalse(rejected['ok'])
+        self.assertEqual(rejected['error']['code'], 404)
         project_center = next(
             center for center in center_catalog["business_centers"]
             if center["key"] == "construction.center.project"

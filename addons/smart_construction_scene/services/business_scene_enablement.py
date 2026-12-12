@@ -6,6 +6,8 @@ from copy import deepcopy
 
 BUSINESS_PREFIX = "business.v1:"
 BUSINESS_SCOPE = "business.v1"
+CENTER_SCOPE = "business.center.v1"
+MENU_SCOPE = "business.menu.v1"
 AUTHORITY_BUCKETS = ("primary_actions", "role_home_actions", "contextual_actions", "admin_actions", "menu_containers")
 ENTERPRISE_INITIALIZATION_SCOPE = "enterprise_initialization"
 ENTERPRISE_INITIALIZATION_SOURCES = frozenset({
@@ -23,11 +25,74 @@ def business_states(stored):
             if key.startswith(BUSINESS_PREFIX)}
 
 
-def business_catalog(surface, release_states, stored, *, can_manage=False):
+def center_key(center):
+    return f"{CENTER_SCOPE}:{center}"
+
+
+def menu_key(scene, menu):
+    return f"{MENU_SCOPE}:{scene}:{menu}"
+
+
+def company_delivery_selection(env, company_id, surface, index):
+    """Read company choices once, then apply them to the published placements."""
+    from .tenant_scene_activation import read_tenant_enablements
+
+    scenes = {
+        str(scene["key"]).strip(): scene
+        for scene in surface.get("scenarios") or []
+        if str(scene.get("key") or "").strip()
+    }
+    centers = {
+        str(row["key"]).strip() for row in surface.get("centers") or []
+        if str(row.get("key") or "").strip()
+    }
+    centers.update(scene["owner_center"] for scene in scenes.values() if scene.get("owner_center"))
+    centers.update(
+        placement["center_key"]
+        for location in index.values()
+        for placement in _scenario_locations(location)
+        if placement.get("center_key")
+    )
+    keys = {business_key(scene) for scene in scenes} | {center_key(center) for center in centers}
+    keys.update(
+        menu_key(placement["scenario_key"], menu)
+        for menu, location in index.items()
+        if not location.get("direct_platform_exempt")
+        for placement in _scenario_locations(location)
+    )
+    choices = read_tenant_enablements(env, company_id, keys) if company_id else {}
+    scoped_index = {}
+    for menu, location in index.items():
+        placements = _scenario_locations(location)
+        if placements and not location.get("direct_platform_exempt"):
+            scoped_index[menu] = {**location, "scenario_locations": [
+                {
+                    **placement,
+                    "company_center_enabled": choices.get(center_key(placement.get("center_key")), True),
+                    "company_menu_enabled": choices.get(menu_key(placement["scenario_key"], menu), True),
+                }
+                for placement in placements
+            ]}
+        else:
+            scoped_index[menu] = location
+    effective = {
+        scene: (
+            bool(definition.get("active", True))
+            and choices.get(business_key(scene), True)
+            and choices.get(center_key(definition.get("owner_center")), True)
+        )
+        for scene, definition in scenes.items()
+    }
+    return effective, choices, scoped_index
+
+
+def business_catalog(surface, release_states, stored, *, can_manage=False, company_selection=None, menu_labels=None):
     from odoo.addons.smart_construction_core.services.scenario_surface_projection import build_menu_index
 
-    index = build_menu_index(surface)
-    enabled = business_states(stored)
+    if company_selection is None:
+        enabled, choices, index = business_states(stored), {}, build_menu_index(surface)
+    else:
+        enabled, choices, index = company_selection
     rows = []
     runtime_scope = str(surface.get("runtime_scope") or "").strip()
     centers = {
@@ -62,10 +127,13 @@ def business_catalog(surface, release_states, stored, *, can_manage=False):
             # published_release or maintained_draft.
             released = [menu for menu in menus if release_states.get(menu) == "released"]
         is_enabled = enabled.get(key, False)
+        selected = choices.get(business_key(key), bool(scene.get("active", True))) if company_selection is not None else is_enabled
         if not scene.get("active", True):
             released = []
+        if company_selection is not None and not released:
+            is_enabled = False
         actions = []
-        if can_manage and is_enabled:
+        if can_manage and selected:
             actions.append({"key": "disable", "label": "停用", "enabled": False})
         elif can_manage and released:
             actions.append({"key": "enable", "label": "启用", "enabled": True})
@@ -81,10 +149,43 @@ def business_catalog(surface, release_states, stored, *, can_manage=False):
         ).strip()
         scenario_sequence = _int_or(scene.get("sequence"), 10)
         center_sequence = _int_or(center.get("sequence"), 999)
+        menu_entries = []
+        if company_selection is not None:
+            for menu in released:
+                location = index[menu]
+                if location.get("direct_platform_exempt") or menu not in (menu_labels or {}):
+                    continue
+                menu_enabled = choices.get(menu_key(key, menu), True)
+                placement = next(item for item in _scenario_locations(location) if item["scenario_key"] == key)
+                effective_enabled = is_enabled and placement.get("company_center_enabled", True) and menu_enabled
+                status = "已停用"
+                if effective_enabled:
+                    status = "已生效"
+                elif menu_enabled:
+                    status = "已配置开启，当前未生效"
+                menu_entries.append({
+                    "menu_xmlid": menu,
+                    "enablement_scope": MENU_SCOPE,
+                    "label": menu_labels[menu],
+                    "configured_enabled": menu_enabled,
+                    "effective_enabled": effective_enabled,
+                    "status_label": status,
+                    "actions": ([{
+                        "key": "disable" if menu_enabled else "enable",
+                        "label": "停用菜单" if menu_enabled else "启用菜单",
+                        "enabled": not menu_enabled,
+                    }] if can_manage else []),
+                })
+        status = "未启用"
+        if is_enabled:
+            status = "企业已启用"
+        elif selected and released:
+            status = "已配置开启，当前未生效"
         rows.append({"scene_key": key, "name": scene.get("name") or key,
                      "enablement_scope": BUSINESS_SCOPE, "product_released": bool(released),
-                     "tenant_enabled": is_enabled, "released_menu_count": len(released),
-                     "status_label": "企业已启用" if is_enabled else "未启用",
+                     "tenant_enabled": is_enabled, "configured_enabled": selected,
+                     "menus": menu_entries, "released_menu_count": len(released),
+                     "status_label": status,
                      "release_label": "已发布" if released else "未发布",
                      "center_key": center_key,
                      "center_label": center_label,
@@ -164,9 +265,24 @@ def enabled_scenario_locations(location, enabled):
         candidate
         for candidate in _scenario_locations(location)
         if candidate.get("scenario_active", True)
+        and candidate.get("company_center_enabled", True)
+        and candidate.get("company_menu_enabled", True)
         and enabled.get(candidate.get("scenario_key")) is True
     ]
     return sorted(rows, key=_location_sort_key)
+
+
+def effective_business_scene_keys(surface, index, enabled):
+    business_keys = {
+        scene["key"] for scene in surface.get("scenarios") or []
+        if scene.get("enablement_scope", BUSINESS_SCOPE) == BUSINESS_SCOPE
+    }
+    return {
+        placement["scenario_key"]
+        for location in index.values()
+        for placement in enabled_scenario_locations(location, enabled)
+        if placement["scenario_key"] in business_keys
+    }
 
 
 def location_business_enabled(location, enabled):
@@ -196,6 +312,7 @@ def scenario_center_enablement(surface_index, enabled):
                 continue
             states[center_key] = bool(states.get(center_key)) or bool(
                 candidate.get("scenario_active", True)
+                and candidate.get("company_center_enabled", True)
                 and enabled.get(scenario_key) is True
             )
     return states

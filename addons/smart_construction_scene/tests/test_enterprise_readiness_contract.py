@@ -161,12 +161,20 @@ def _load_diagnosis(env):
         "odoo.addons.smart_construction_core.services.scenario_surface_projection"
     )
     surface.load_runtime_surface = lambda _env: {"scenarios": env.surface_scenes}
+    surface.runtime_menu_scope = lambda _env, _surface: ({}, {}, {})
     sys.modules[surface.__name__] = surface
 
     business = types.ModuleType(
         "odoo.addons.smart_construction_scene.services.business_scene_enablement"
     )
-    business.business_key = lambda key: f"business.v1:{key}"
+    business.company_delivery_selection = lambda _env, _company, surface, index: (
+        {row["key"]: row["key"] in env.enabled_scene_keys for row in surface["scenarios"]},
+        {},
+        index,
+    )
+    business.effective_business_scene_keys = lambda _surface, _index, enabled: {
+        key for key, value in enabled.items() if value
+    }
     sys.modules[business.__name__] = business
 
     activation = types.ModuleType(

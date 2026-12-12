@@ -81,6 +81,87 @@ class TestCompanyRouteScopeCache(TransactionCase):
         self.assertEqual(first, authority)
         self.assertEqual(authority["denied_actions"], [])
 
+    def test_navigation_authority_filter_uses_current_company_scene_decisions(self):
+        from odoo.addons.smart_construction_scene import core_extension
+
+        surface = {
+            "scenarios": [
+                {"key": "scene.enabled", "active": True},
+                {"key": "scene.disabled", "active": True},
+            ],
+        }
+        index = {
+            "test.menu.enabled": {
+                "location": "scenario",
+                "menu_id": 11,
+                "scenario_locations": [{
+                    "scenario_key": "scene.enabled",
+                    "scenario_active": True,
+                }],
+            },
+            "test.menu.disabled": {
+                "location": "scenario",
+                "menu_id": 12,
+                "scenario_locations": [{
+                    "scenario_key": "scene.disabled",
+                    "scenario_active": True,
+                }],
+            },
+        }
+        authority = {
+            "primary_actions": [
+                {"menu_id": 11, "menu_xmlid": "test.menu.enabled",
+                 "action_id": 101, "allowed": True},
+                {"menu_id": 12, "menu_xmlid": "test.menu.disabled",
+                 "action_id": 102, "allowed": True},
+            ],
+            "role_home_actions": [],
+            "contextual_actions": [],
+            "admin_actions": [],
+            "menu_containers": [],
+            "denied_actions": [],
+        }
+        with patch.object(
+            scenario_surface_projection,
+            "load_runtime_surface",
+            return_value=surface,
+        ), patch.object(
+            scenario_surface_projection,
+            "runtime_menu_scope",
+            return_value=(
+                index,
+                {11: "test.menu.enabled", 12: "test.menu.disabled"},
+                {101: ["test.menu.enabled"], 102: ["test.menu.disabled"]},
+            ),
+        ), patch.object(
+            core_extension,
+            "_load_effective_scene_declarations_for_request",
+            return_value=[],
+        ), patch(
+            "odoo.addons.smart_construction_scene.services."
+            "tenant_scene_activation.read_tenant_enablements",
+            return_value={
+                "business.v1:scene.enabled": True,
+                "business.v1:scene.disabled": False,
+            },
+        ):
+            filtered = core_extension.smart_core_navigation_authority_filter(
+                self.env,
+                authority,
+            )
+        self.assertEqual(
+            [row["action_id"] for row in filtered["primary_actions"]],
+            [101],
+        )
+        self.assertEqual(
+            [row["action_id"] for row in filtered["denied_actions"]],
+            [102],
+        )
+        self.assertEqual(
+            filtered["denied_actions"][0]["reason_code"],
+            "BUSINESS_SCENARIO_NOT_ENABLED",
+        )
+
     def test_internal_actions_preserve_initialization_lifecycle_and_native_denial(self):
         from odoo.addons.smart_core.delivery import effective_delivery_service as module
         from odoo.addons.smart_core.delivery.menu_service import MenuService
@@ -311,6 +392,8 @@ class TestCompanyRouteScopeCache(TransactionCase):
         )
 
         admitted = EffectiveDeliveryService(env).resolve()
+        project_menu = self.env.ref("smart_construction_core.menu_sc_project_project")
+        project_action = self.env.ref("smart_construction_core.action_sc_project_list")
         initialize_rows = [
             row
             for bucket in ("primary_actions", "contextual_actions", "admin_actions")
@@ -327,6 +410,15 @@ class TestCompanyRouteScopeCache(TransactionCase):
         self.assertEqual(
             ((initialize_rows[0].get("entry_target") or {}).get("record_entry") or {}).get("record_id"),
             self.env.company.id,
+        )
+        self.assertFalse(
+            any(
+                int(row.get("menu_id") or 0) == project_menu.id
+                and int(row.get("action_id") or 0) == project_action.id
+                for bucket in ("primary_actions", "role_home_actions", "contextual_actions", "admin_actions")
+                for row in admitted.route_authority.get(bucket) or []
+            ),
+            "disabled business scenes must not remain in route authority",
         )
         nav_rows = []
         pending = list(admitted.payload["nav"] or [])
@@ -747,9 +839,10 @@ class TestCompanyRouteScopeCache(TransactionCase):
         with patch.object(delivery, "call_extension_hook_first", side_effect=selection_denies):
             self.assertEqual(service.resolve().role_surface["landing_scene_key"], "workspace.home")
 
-    def test_effective_authority_uses_release_and_native_facts_without_tenant_scene_data(self):
+    def test_effective_authority_uses_current_company_scene_selection(self):
         from odoo.addons.smart_core.delivery.effective_delivery_service import EffectiveDeliveryService
         from odoo.addons.smart_core.delivery.runtime_route_authority import published_route_authority, published_pairs
+        from odoo.addons.smart_core.handlers.route_authority_validate import RouteAuthorityValidateHandler
         from odoo.addons.smart_construction_scene.services.tenant_scene_activation import write_tenant_enablement
         from odoo.addons.smart_construction_scene.services.business_scene_enablement import business_key
         actor = self.env["res.users"].with_context(no_reset_password=True).create({
@@ -776,28 +869,182 @@ class TestCompanyRouteScopeCache(TransactionCase):
         surface = scenario_surface_projection.load_runtime_surface(self.env)
         scenarios = surface.get("scenarios") or []
         self.assertTrue(scenarios)
+        for company in (company_a, company_b):
+            for scene in scenarios:
+                scene_key = str(scene.get("key") or "").strip()
+                if not scene_key:
+                    continue
+                write_tenant_enablement(
+                    self.env,
+                    company.id,
+                    business_key(scene_key),
+                    False,
+                )
         project_menu = self.env.ref("smart_construction_core.menu_sc_project_project")
         project_action = self.env.ref("smart_construction_core.action_sc_project_list")
-        initiation_menu = self.env.ref("smart_construction_core.menu_sc_project_initiation")
-        initiation_action = self.env.ref("smart_construction_core.action_project_initiation")
-        for company in (company_a, company_b, company_a):
-            env = actor.with_user(actor).with_context(allowed_company_ids=[company.id]).env
-            fresh = EffectiveDeliveryService(env).resolve()
-            cached = published_route_authority(env)
-            fresh_pairs = published_pairs(fresh.route_authority)
-            self.assertIn((project_menu.id, project_action.id), fresh_pairs)
-            self.assertIn((initiation_menu.id, initiation_action.id), fresh_pairs)
-            self.assertEqual(published_pairs(cached), fresh_pairs)
-            self.assertEqual(cached["principal_scope"]["company_id"], company.id)
-        env = actor.with_user(actor).with_context(allowed_company_ids=[company_a.id]).env
-        release_authorized_pairs = published_pairs(published_route_authority(env))
-        self.assertIn((project_menu.id, project_action.id), release_authorized_pairs)
-        for scene in scenarios:
-            write_tenant_enablement(self.env, company_a.id, business_key(scene["key"]), False)
-        fresh = published_pairs(EffectiveDeliveryService(env).resolve().route_authority)
-        self.assertEqual(published_pairs(published_route_authority(env)), fresh)
-        self.assertEqual(
-            fresh,
-            release_authorized_pairs,
-            "tenant scene data must not become a second navigation authorization fact",
+        project_pair = (project_menu.id, project_action.id)
+        for company in (company_a, company_b):
+            env = actor.with_user(actor).with_context(
+                allowed_company_ids=[company.id],
+            ).env
+            authority = EffectiveDeliveryService(env).resolve().route_authority
+            self.assertNotIn(project_pair, published_pairs(authority))
+            self.assertFalse(
+                any(
+                    (authority.get("scenario_composition") or {}).get(
+                        "center_enablement",
+                        {},
+                    ).values()
+                ),
+                "a company with no enabled business scenes must not enable centers",
+            )
+            self.assertEqual(
+                published_pairs(published_route_authority(env)),
+                published_pairs(authority),
+            )
+            self.assertEqual(
+                published_route_authority(env)["principal_scope"]["company_id"],
+                company.id,
+            )
+        denied = RouteAuthorityValidateHandler(
+            actor.with_user(actor).with_context(
+                allowed_company_ids=[company_a.id],
+            ).env,
+            su_env=self.env,
+        ).handle({
+            "params": {
+                "action_id": project_action.id,
+                "menu_id": project_menu.id,
+            },
+        })
+        self.assertFalse(denied.ok)
+
+        from odoo.addons.smart_construction_core.handlers.industry_product_configuration_capability import (
+            ProductConfigurationCapabilityCatalogHandler,
         )
+        from odoo.addons.smart_core.handlers.system_init import SystemInitHandler
+        from odoo.addons.smart_construction_scene.handlers.scenario_activation import (
+            ScenarioActivationSetHandler,
+            ScenarioCenterActivationSetHandler,
+        )
+
+        plan = self.env["sc.subscription.plan"].create({
+            "name": "Scene delivery multi-company test",
+            "code": "scene-delivery-multi-company-test",
+            "multi_company_enabled": True,
+        })
+        self.env["sc.subscription"].create({
+            "company_id": company_a.id,
+            "plan_id": plan.id,
+            "state": "active",
+        })
+        project_menu_xmlid = "smart_construction_core.menu_sc_project_project"
+        write_tenant_enablement(self.env, company_a.id, business_key("project.initiation"), True)
+        env = actor.with_user(actor).with_context(allowed_company_ids=[company_a.id, company_b.id]).env
+        for company in (company_a, company_b, company_a):
+            expected = company == company_a
+            startup = SystemInitHandler(env).handle({"params": {
+                "company_id": company.id,
+                "client_type": "web_pc",
+                "accepted_contract_versions": ["2.7.x"],
+                "product_key": "construction.standard",
+            }})
+            self.assertTrue(startup.ok, startup)
+            centers = startup.data["navigation"]["scenario_surface"]["tree"]["centers"]
+            entry = next((
+                row for center in centers for section in [*center["scenarios"], center]
+                for row in section["entries"] if row.get("menu_xmlid") == project_menu_xmlid
+            ), None)
+            result = ProductConfigurationCapabilityCatalogHandler(env).handle(
+                {"context": {"company_id": company.id}},
+            )
+            self.assertTrue(result["ok"], result)
+            capability = next((
+                row for row in result["data"]["user_capabilities"]["items"]
+                if row["key"] == project_menu_xmlid
+            ), None)
+            self.assertEqual(bool(entry), expected)
+            self.assertEqual(bool(capability), expected)
+            if expected:
+                self.assertEqual(capability["entry_target"]["scene_key"], entry["scene_key"])
+
+        from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import (
+            resolve_scene_native_request,
+            scene_native_target_admitted,
+        )
+
+        declaration = {
+            "code": "test.project.legacy",
+            "scene_type": "atomic",
+            "target": {
+                "model": "project.project", "menu_id": project_menu.id, "action_id": project_action.id,
+            },
+        }
+
+        normalized, error = resolve_scene_native_request(env, declaration, {
+            "action_xmlid": "test.unrelated_action",
+            "menuId": 999999,
+            "subject": "model",
+            "op": "model",
+            "model": "res.partner",
+        }, lambda code, message: (code, message))
+        self.assertIsNone(error)
+        self.assertEqual(normalized["action_id"], project_action.id)
+        self.assertEqual(normalized["menu_id"], project_menu.id)
+        self.assertEqual(normalized["model"], "project.project")
+        self.assertEqual(normalized["subject"], "action")
+        self.assertEqual(normalized["op"], "action_open")
+        self.assertNotIn("action_xmlid", normalized)
+        self.assertNotIn("menuId", normalized)
+        self.assertFalse(scene_native_target_admitted({}, company_a.id, 0, project_action.id))
+
+        def read_legacy_scene():
+            with patch.object(UiContractV2Handler, "_scene_declarations", return_value=[declaration]):
+                return UiContractV2Handler(env).run({"intent": "ui.contract.v2", "params": {
+                    "source_type": "scene_contract",
+                    "scene_key": declaration["code"],
+                    "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                }})
+
+        initial_contract = read_legacy_scene()
+        self.assertTrue(initial_contract.ok, initial_contract.error)
+        menu_settings = ScenarioActivationSetHandler(env)
+        menu_params = {
+            "company_id": company_a.id,
+            "scene_key": "project.initiation",
+            "enablement_scope": "business.menu.v1",
+            "menu_xmlid": project_menu_xmlid,
+        }
+        disabled = menu_settings.handle({**menu_params, "enabled": False})
+        self.assertTrue(disabled["ok"], disabled)
+        self.assertEqual(disabled["data"]["readback"]["menu_xmlid"], project_menu_xmlid)
+        denied_contract = read_legacy_scene()
+        self.assertFalse(denied_contract.ok)
+        self.assertEqual(denied_contract.error["reason_code"], "SCENE_NATIVE_TARGET_NOT_AUTHORIZED")
+        self.assertNotIn(project_pair, published_pairs(published_route_authority(env)))
+        configured_centers = ScenarioCenterActivationSetHandler(env)
+        closed = configured_centers.handle({"company_id": company_a.id, "center_keys": []})
+        self.assertTrue(closed["ok"], closed)
+        opened = configured_centers.handle({
+            "company_id": company_a.id,
+            "center_keys": ["construction.center.project"],
+        })
+        self.assertTrue(opened["ok"], opened)
+        self.assertIn("project.initiation", opened["data"]["scene_keys"])
+        self.assertNotIn(project_pair, published_pairs(published_route_authority(env)))
+        enabled = menu_settings.handle({**menu_params, "enabled": True})
+        self.assertTrue(enabled["ok"], enabled)
+        self.assertIn(project_pair, published_pairs(published_route_authority(env)))
+
+        write_tenant_enablement(self.env, company_a.id, business_key("project.initiation"), False)
+        formerly_allowed = RouteAuthorityValidateHandler(env, su_env=self.env).handle({
+            "params": {
+                "action_id": project_action.id,
+                "menu_id": project_menu.id,
+            },
+        })
+        self.assertFalse(formerly_allowed.ok)

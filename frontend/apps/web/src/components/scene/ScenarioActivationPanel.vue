@@ -34,108 +34,111 @@
             </div>
             <span class="scenario-activation-panel__selection-count">
               {{ centerActivation?.selection_label }}：{{ selectedCenters.length }}
-              {{ centerActivation?.selection_count_label }} · {{ selectedSceneCount }}
-              {{ centerActivation?.scene_count_label }}
+              {{ centerActivation?.selection_count_label }}
             </span>
           </header>
-          <div class="scenario-activation-panel__center-grid">
-            <article
-              v-for="center in businessCenters"
-              :key="center.key"
-              class="scenario-activation-panel__center"
-              :data-center-key="center.key"
-              :data-center-status="center.status"
+          <ul class="scenario-activation-panel__tree">
+            <li
+              v-for="group in scenarioGroups"
+              :key="group.center.key"
+              class="scenario-activation-panel__node"
+              :data-center-key="group.center.key"
+              :data-center-status="group.center.status"
             >
-              <div class="scenario-activation-panel__center-title">
+              <div class="scenario-activation-panel__node-heading">
                 <ScCheckbox
-                  :checked="selectedCenterKeys.includes(center.key)"
-                  :disabled="busy || !center.enable_allowed"
-                  :label="center.name"
-                  @update:checked="toggleCenter(center.key)"
+                  :checked="selectedCenterKeys.includes(group.center.key)"
+                  :disabled="busy || !actor?.can_manage_enterprise_configuration || !group.center.enable_allowed"
+                  :label="group.center.name"
+                  @update:checked="toggleCenter(group.center.key)"
                 />
-                <span v-if="center.recommended" class="scenario-activation-panel__recommended">推荐</span>
+                <span>{{ group.center.status_label }}</span>
               </div>
-              <p class="scenario-activation-panel__center-meta">
-                {{ center.scene_count }} 个业务场景 · {{ center.status_label }}
-                <template v-if="center.status === 'partial'">
-                  （{{ center.enabled_scene_count }}/{{ center.scene_count }}）
-                </template>
-              </p>
-            </article>
-          </div>
-          <div class="scenario-activation-panel__center-actions">
-            <p>推荐标记只表示建议；只有勾选并保存后才会改变企业当前状态。</p>
+              <ScDisclosure
+                v-if="group.scenarios.length"
+                class="scenario-activation-panel__branch"
+                :open="expandedCenters.has(group.center.key)"
+                :title="`${group.scenarios.length} 个场景 · ${group.center.enabled_scene_count} 个生效`"
+                @update:open="rememberExpansion(expandedCenters, group.center.key, $event)"
+              >
+                <ul class="scenario-activation-panel__tree">
+                  <li
+                    v-for="row in group.scenarios"
+                    :key="row.scene_key"
+                    class="scenario-activation-panel__node"
+                    :data-scenario-key="row.scene_key"
+                  >
+                    <div class="scenario-activation-panel__node-heading">
+                      <strong>{{ row.name }}</strong>
+                      <span>{{ row.status_label }}</span>
+                      <ScButton
+                        v-for="action in row.actions"
+                        :key="action.key"
+                        size="small"
+                        variant="ghost"
+                        type="button"
+                        :disabled="busy || centerSelectionDirty"
+                        @click="execute(row, action)"
+                      >
+                        {{ action.label }}
+                      </ScButton>
+                    </div>
+                    <p v-if="row.enablement_blockers.length" class="scenario-activation-panel__blockers">
+                      {{ row.product_qualification.label }} · {{ qualificationVersion(row) }}
+                    </p>
+                    <ScDisclosure
+                      v-if="row.menus.length"
+                      class="scenario-activation-panel__branch"
+                      :open="expandedScenarios.has(row.scene_key)"
+                      :title="`${row.menus.length} 个菜单`"
+                      @update:open="rememberExpansion(expandedScenarios, row.scene_key, $event)"
+                    >
+                      <ul class="scenario-activation-panel__tree">
+                        <li
+                          v-for="menu in row.menus"
+                          :key="menu.menu_xmlid"
+                          class="scenario-activation-panel__node-heading"
+                          :data-scenario-menu-key="menu.menu_xmlid"
+                        >
+                          <span>{{ menu.label }}</span>
+                          <span>{{ menu.status_label }}</span>
+                          <ScButton
+                            v-for="action in menu.actions"
+                            :key="action.key"
+                            size="small"
+                            variant="ghost"
+                            type="button"
+                            :disabled="busy || centerSelectionDirty"
+                            @click="execute(row, action, menu)"
+                          >
+                            {{ action.label }}
+                          </ScButton>
+                        </li>
+                      </ul>
+                    </ScDisclosure>
+                  </li>
+                </ul>
+              </ScDisclosure>
+            </li>
+          </ul>
+          <div v-if="actor?.can_manage_enterprise_configuration" class="scenario-activation-panel__center-actions">
             <ScButton
               variant="primary"
               type="button"
-              :disabled="busy || !centerSelectionDirty || selectedCenters.some(center => !center.enable_allowed)"
+              :disabled="busy || !centerSelectionDirty"
               @click="applyCenters"
             >
               {{ centerActivation?.apply_label }}
             </ScButton>
           </div>
         </section>
-        <ScDisclosure
-          class="scenario-activation-panel__advanced"
-          :title="centerActivation?.advanced_label || ''"
-        >
-          <div class="scenario-activation-panel__groups">
-            <section
-              v-for="group in scenarioGroups"
-              :key="group.center.key"
-              class="scenario-activation-panel__center-group"
-              :data-scenario-center-key="group.center.key"
-            >
-              <header class="scenario-activation-panel__advanced-head">
-                <div>
-                  <h5>{{ group.center.name }}</h5>
-                  <p>{{ group.center.status_label }} · {{ group.center.enabled_scene_count }}/{{ group.center.scene_count }}</p>
-                </div>
-                <span>{{ group.scenarios.length }} 个业务场景</span>
-              </header>
-              <ul class="scenario-activation-panel__list">
-                <li
-                  v-for="row in group.scenarios"
-                  :key="row.scene_key"
-                  class="scenario-activation-panel__row"
-                  :data-scenario-key="row.scene_key"
-                >
-                  <div class="scenario-activation-panel__row-main">
-                    <span class="scenario-activation-panel__name">{{ row.name }}</span>
-                    <span class="scenario-activation-panel__state">{{ row.release_label }}</span>
-                    <span class="scenario-activation-panel__enabled">{{ row.status_label }}</span>
-                  </div>
-                  <p class="scenario-activation-panel__qualification">
-                    产品资格：{{ row.product_qualification.label }}
-                    · 生效版本：{{ qualificationVersion(row) }}
-                  </p>
-                  <p v-if="row.enablement_blockers.length" class="scenario-activation-panel__blockers">
-                    启用阻断：{{ row.enablement_blockers.join(' · ') }}
-                  </p>
-                  <ScButton
-                    v-for="action in row.actions"
-                    :key="action.key"
-                    size="small"
-                    variant="ghost"
-                    type="button"
-                    :disabled="busy"
-                    :title="row.enablement_blockers.join(' · ') || action.key + ' 至 ' + String(action.enabled)"
-                    @click="execute(row, action)"
-                  >
-                    {{ action.label }}
-                  </ScButton>
-                </li>
-              </ul>
-            </section>
-          </div>
-        </ScDisclosure>
       </template>
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, reactive } from 'vue';
 import ScButton from '../design-system/ScButton.vue';
 import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScDisclosure from '../design-system/ScDisclosure.vue';
@@ -161,19 +164,20 @@ const {
   applyCenters,
 } = useScenarioActivation();
 
+const expandedCenters = reactive(new Set<string>());
+const expandedScenarios = reactive(new Set<string>());
+
+function rememberExpansion(branches: Set<string>, key: string, open: boolean) {
+  if (open) branches.add(key);
+  else branches.delete(key);
+}
+
 const selectedCenters = computed(() => businessCenters.value.filter(center => selectedCenterKeys.value.includes(center.key)));
-const selectedSceneCount = computed(() => new Set(selectedCenters.value.flatMap(center => center.scene_keys)).size);
 const scenarioGroups = computed(() => groupScenariosByCenter(rows.value, businessCenters.value));
 const centerSelectionDirty = computed(() => {
-  const selected = new Set(selectedCenterKeys.value);
-  const active = new Set(
-    businessCenters.value
-      .filter(center => center.enabled_scene_count > 0)
-      .map(center => center.key),
-  );
-  if (selected.size !== active.size
-    || [...selected].some(key => !active.has(key))) return true;
-  return selectedCenters.value.some(center => center.enabled_scene_count < center.scene_count);
+  const active = businessCenters.value.filter(center => center.configured_enabled);
+  return active.length !== selectedCenterKeys.value.length
+    || active.some(center => !selectedCenterKeys.value.includes(center.key));
 });
 
 const catalogEmptyLabel = computed(() => {
@@ -236,111 +240,40 @@ function qualificationVersion(row: BusinessScenario) {
   font-size: 12px;
   white-space: nowrap;
 }
-.scenario-activation-panel__center-grid {
+.scenario-activation-panel__tree {
+  list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 10px;
-  margin-top: 14px;
+  gap: 8px;
+  padding: 0;
+  margin: 10px 0 0;
 }
-.scenario-activation-panel__center {
-  min-width: 0;
-  padding: 12px;
+.scenario-activation-panel__node {
+  padding: 10px 12px;
   border: 1px solid var(--sc-app-border);
   border-radius: 8px;
-  background: var(--sc-app-panel);
 }
-.scenario-activation-panel__center:has(.sc-checkbox[data-checked='true']) {
-  border-color: var(--sc-app-primary);
-  box-shadow: inset 0 0 0 1px var(--sc-app-primary);
-}
-.scenario-activation-panel__center-title {
+.scenario-activation-panel__node-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 8px 14px;
+  min-height: 28px;
 }
-.scenario-activation-panel__recommended {
-  flex: none;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--sc-app-selected-bg);
-  color: var(--sc-app-selected-text);
-  font-size: 11px;
-}
-.scenario-activation-panel__center-meta {
-  margin: 8px 0 0;
+.scenario-activation-panel__node-heading > span:nth-child(2) {
   color: var(--sc-app-text-secondary);
   font-size: 12px;
+}
+.scenario-activation-panel__branch {
+  margin: 6px 0 0 10px;
+  padding-left: 12px;
+  border-left: 1px solid var(--sc-app-border);
 }
 .scenario-activation-panel__center-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--sc-app-border);
-}
-.scenario-activation-panel__center-actions p {
-  margin: 0;
-  color: var(--sc-app-text-secondary);
-  font-size: 12px;
-}
-.scenario-activation-panel__advanced {
   margin-top: 14px;
-  border-top: 1px solid var(--sc-app-border);
-  padding-top: 12px;
 }
-.scenario-activation-panel__groups { display: grid; gap: 16px; }
-.scenario-activation-panel__center-group {
-  padding: 14px;
-  border: 1px solid var(--sc-app-border);
-  border-radius: 10px;
-  background: var(--sc-app-subtle-bg);
-}
-.scenario-activation-panel__advanced-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.scenario-activation-panel__advanced-head h5 { margin: 0; font-size: 14px; }
-.scenario-activation-panel__advanced-head p,
-.scenario-activation-panel__advanced-head > span {
-  margin: 4px 0 0;
-  color: var(--sc-app-text-secondary);
-  font-size: 12px;
-}
-.scenario-activation-panel__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
-  gap: 12px;
-  padding: 0;
-  margin: 16px 0 0;
-  list-style: none;
-}
-.scenario-activation-panel__row {
-  padding: 14px;
-  border: 1px solid var(--sc-app-border);
-  border-radius: 8px;
-  min-width: 0;
-}
-.scenario-activation-panel__row-main { margin-bottom: 8px; }
-.scenario-activation-panel__label, .scenario-activation-panel__name { font-weight: 600; }
-.scenario-activation-panel__state, .scenario-activation-panel__enabled {
-  font-size: 12px;
-  color: var(--sc-app-text-secondary);
-}
-.scenario-activation-panel__qualification, .scenario-activation-panel__blockers {
+.scenario-activation-panel__blockers {
   margin: 6px 0;
-  color: var(--sc-app-text-secondary);
+  color: var(--sc-app-danger-text);
   font-size: 12px;
 }
-.scenario-activation-panel__blockers { color: var(--sc-app-danger-text); }
-.scenario-activation-panel__detail { display: grid; gap: 8px; font-size: 13px; }
-.scenario-activation-panel__detail :deep(button) { justify-self: start; }
-.scenario-activation-panel__status { padding: 16px 0; color: var(--sc-app-text-secondary); }
-.scenario-activation-panel__status--error { color: var(--sc-app-danger-text); }
 </style>

@@ -9,6 +9,7 @@
  * menu, role or model derivation may re-filter it.
  */
 import assert from 'node:assert/strict';
+import { buildEntryTargetRouteTarget } from '../src/app/routeQuery';
 
 import {
   capabilityStatusLabel,
@@ -156,10 +157,18 @@ assert.equal(capabilityStatusLabel('planned'), '未发布', 'planned label');
 assert.equal(capabilityStatusLabel('unknown'), 'unknown', 'an unknown declared status is echoed');
 cases += 4;
 
-const personal = { ...item('finance', '', 'deny', false), status_label: '无权限', reason: '需要财务权限', reason_code: 'FORBIDDEN' };
-assert.deepEqual(projectUserCapabilities({ user_capabilities: { items: [personal], empty_message: '无业务权限' } }).items, [personal]);
+const personal = {
+  ...item('finance', '', 'allow'), status_label: '可进入', reason_code: '',
+  entry_key: 'finance.center', entry_target: { type: 'scene', scene_key: 'finance.payment' },
+};
+const personalList = projectUserCapabilities({ user_capabilities: { items: [personal], empty_message: '无业务权限' } });
+assert.deepEqual(personalList.items, [personal]);
+assert.deepEqual(buildEntryTargetRouteTarget(personalList.items[0].entry_target), {
+  name: 'page', params: { sceneKey: 'finance.payment' }, query: {},
+});
+cases++;
 assert.deepEqual(projectUserCapabilities({ user_capabilities: { items: [], empty_message: '无业务权限' } }), { items: [], empty_message: '无业务权限' });
-for (const invalid of [undefined, {}, { user_capabilities: {} }, { user_capabilities: { items: [personal] } }, { user_capabilities: { items: [{ ...personal, status_label: '' }], empty_message: 'empty' } }]) {
+for (const invalid of [undefined, {}, { user_capabilities: {} }, { user_capabilities: { items: [personal] } }, { user_capabilities: { items: [{ ...personal, status_label: '' }], empty_message: 'empty' } }, { user_capabilities: { items: [{ ...personal, entry_target: {} }], empty_message: 'empty' } }]) {
   assert.throws(() => projectUserCapabilities(invalid), isProductCapabilityCatalogGap);
   cases++;
 }

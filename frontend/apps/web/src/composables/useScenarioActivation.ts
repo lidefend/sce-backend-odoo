@@ -43,6 +43,15 @@ export type ScenarioProductQualification = {
     [key: string]: unknown;
   };
 };
+export type ScenarioMenu = {
+  menu_xmlid: string;
+  enablement_scope: string;
+  label: string;
+  configured_enabled: boolean;
+  effective_enabled: boolean;
+  status_label: string;
+  actions: ScenarioAction[];
+};
 export type BusinessScenario = {
   scene_key: string; name: string; enablement_scope: string;
   status_label: string; release_label: string;
@@ -53,6 +62,9 @@ export type BusinessScenario = {
   center_label: string;
   center_sequence: number;
   scenario_sequence: number;
+  configured_enabled: boolean;
+  tenant_enabled: boolean;
+  menus: ScenarioMenu[];
   actions: ScenarioAction[];
 };
 export type ScenarioBusinessCenter = {
@@ -62,6 +74,7 @@ export type ScenarioBusinessCenter = {
   scene_keys: string[];
   scene_count: number;
   enabled_scene_count: number;
+  configured_enabled: boolean;
   status: 'enabled' | 'partial' | 'not_enabled' | 'blocked';
   status_label: string;
   recommended: boolean;
@@ -73,9 +86,7 @@ export type ScenarioCenterActivation = {
   description: string;
   selection_label: string;
   selection_count_label: string;
-  scene_count_label: string;
   apply_label: string;
-  advanced_label: string;
   intent: string;
   recommended_center_keys: string[];
 };
@@ -97,6 +108,7 @@ export type ScenarioCatalogPresentation = {
   empty_label: string;
 };
 export type ScenarioReadback = {
+  menu_xmlid?: string;
   scene_key: string;
   stored_scene_key: string;
   enablement_scope: string;
@@ -106,6 +118,7 @@ export type ScenarioReadback = {
     enabled: boolean;
     company_id: number;
     requested_scene_key: string;
+    menu_xmlid?: string;
     stored_scene_key: string;
     enablement_scope: string;
     target_state: boolean;
@@ -151,8 +164,13 @@ type Catalog = {
   center_activation: ScenarioCenterActivation;
 };
 
+function validAction(action: ScenarioAction): boolean {
+  return Boolean(action && typeof action.key === 'string' && action.key
+    && typeof action.label === 'string' && action.label && typeof action.enabled === 'boolean');
+}
+
 function requireCatalog(value: Catalog): Catalog {
-  if (!value || value.contract_version !== 'scenario_activation_catalog.v4'
+  if (!value || value.contract_version !== 'scenario_activation_catalog.v5'
     || !Number.isInteger(value.published_page_count) || value.published_page_count < 0
     || !value.published_snapshot
     || !Number.isInteger(value.published_snapshot.snapshot_id)
@@ -195,9 +213,14 @@ function requireCatalog(value: Catalog): Catalog {
       )
       || !Number.isInteger(row.center_sequence) || row.center_sequence <= 0
       || !Number.isInteger(row.scenario_sequence) || row.scenario_sequence <= 0
-      || !Array.isArray(row.actions) || row.actions.some(action => !action
-        || typeof action.key !== 'string' || !action.key || typeof action.label !== 'string' || !action.label
-        || typeof action.enabled !== 'boolean')
+      || typeof row.configured_enabled !== 'boolean' || typeof row.tenant_enabled !== 'boolean'
+      || !Array.isArray(row.actions) || !row.actions.every(validAction)
+      || !Array.isArray(row.menus) || row.menus.some(menu => !menu || typeof menu.menu_xmlid !== 'string'
+        || !menu.menu_xmlid || menu.enablement_scope !== 'business.menu.v1' || typeof menu.label !== 'string' || !menu.label
+        || typeof menu.configured_enabled !== 'boolean' || typeof menu.effective_enabled !== 'boolean'
+        || typeof menu.status_label !== 'string' || !menu.status_label
+        || !Array.isArray(menu.actions) || !menu.actions.every(validAction))
+      || new Set(row.menus.map(menu => menu.menu_xmlid)).size !== row.menus.length
       || !row.product_qualification || typeof row.product_qualification.status !== 'string'
       || typeof row.product_qualification.label !== 'string' || !row.product_qualification.label
       || typeof row.product_qualification.reason_code !== 'string'
@@ -216,6 +239,7 @@ function requireCatalog(value: Catalog): Catalog {
       || center.scene_count !== center.scene_keys.length
       || !Number.isInteger(center.enabled_scene_count)
       || center.enabled_scene_count < 0 || center.enabled_scene_count > center.scene_count
+      || typeof center.configured_enabled !== 'boolean'
       || !['enabled', 'partial', 'not_enabled', 'blocked'].includes(center.status)
       || typeof center.status_label !== 'string' || !center.status_label
       || typeof center.recommended !== 'boolean'
@@ -236,10 +260,9 @@ function requireCatalog(value: Catalog): Catalog {
       ),
     ))
     || !value.center_activation
-    || typeof value.center_activation.contract_version !== 'string'
-    || !value.center_activation.contract_version
-    || ['title', 'description', 'selection_label', 'selection_count_label', 'scene_count_label',
-      'apply_label', 'advanced_label', 'intent'].some(
+    || value.center_activation.contract_version !== 'scenario_center_activation.v2'
+    || ['title', 'description', 'selection_label', 'selection_count_label',
+      'apply_label', 'intent'].some(
       key => typeof value.center_activation[key as keyof ScenarioCenterActivation] !== 'string'
         || !value.center_activation[key as keyof ScenarioCenterActivation],
     )
@@ -286,21 +309,24 @@ export function groupScenariosByCenter(
 
 export function requireScenarioCenterReadback(
   value: ScenarioCenterReadback,
-  expected: { companyId: number; centerKeys: string[]; sceneKeys: string[] },
+  expected: { companyId: number; centerKeys: string[]; allowedSceneKeys: string[] },
 ): ScenarioCenterReadback {
   const expectedCenters = [...expected.centerKeys].sort();
-  const expectedScenes = [...expected.sceneKeys].sort();
+  const sceneKeys = value?.scene_keys;
+  const allowedScenes = new Set(expected.allowedSceneKeys);
   const readback = value?.readback;
   const valid = value
-    && value.contract_version === 'scenario_center_activation.v1'
+    && value.contract_version === 'scenario_center_activation.v2'
     && value.company_id === expected.companyId
     && [...(value.center_keys || [])].sort().join('\n') === expectedCenters.join('\n')
-    && [...(value.scene_keys || [])].sort().join('\n') === expectedScenes.join('\n')
-    && value.enabled_scene_count === expectedScenes.length
+    && Array.isArray(sceneKeys) && new Set(sceneKeys).size === sceneKeys.length
+    && sceneKeys.every(key => allowedScenes.has(key))
+    && value.enabled_scene_count === sceneKeys.length
     && readback
     && readback.company_id === expected.companyId
     && [...(readback.center_keys || [])].sort().join('\n') === expectedCenters.join('\n')
-    && [...(readback.scene_keys || [])].sort().join('\n') === expectedScenes.join('\n')
+    && Array.isArray(readback.scene_keys)
+    && [...readback.scene_keys].sort().join('\n') === [...sceneKeys].sort().join('\n')
     && readback.source === 'ir.config_parameter'
     && readback.write_committed === true
     && readback.access_granted === false;
@@ -319,6 +345,7 @@ export function requireScenarioReadback(
   expected: {
     companyId: number;
     sceneKey: string;
+    menuXmlid?: string;
     enablementScope: string;
     targetState: boolean;
   },
@@ -326,6 +353,7 @@ export function requireScenarioReadback(
   const readback = value?.readback;
   const valid = value
     && value.scene_key === expected.sceneKey
+    && value.menu_xmlid === expected.menuXmlid
     && typeof value.stored_scene_key === 'string'
     && value.stored_scene_key.trim().length > 0
     && value.enablement_scope === expected.enablementScope
@@ -338,6 +366,7 @@ export function requireScenarioReadback(
     && readback
     && readback.company_id === expected.companyId
     && readback.requested_scene_key === expected.sceneKey
+    && readback.menu_xmlid === expected.menuXmlid
     && readback.stored_scene_key === value.stored_scene_key
     && readback.enablement_scope === expected.enablementScope
     && readback.enabled === expected.targetState
@@ -424,7 +453,7 @@ export function useScenarioActivation() {
       businessCenters.value = catalog.business_centers;
       centerActivation.value = catalog.center_activation;
       selectedCenterKeys.value = catalog.business_centers
-        .filter(center => center.enabled_scene_count > 0)
+        .filter(center => center.configured_enabled)
         .map(center => center.key);
       actor.value = catalog.actor;
       targetScope.value = catalog.target_scope;
@@ -459,7 +488,7 @@ export function useScenarioActivation() {
     const expected = {
       companyId,
       centerKeys: centers.map(center => center.key),
-      sceneKeys: Array.from(new Set(centers.flatMap(center => center.scene_keys))).sort(),
+      allowedSceneKeys: centers.flatMap(center => center.scene_keys),
     };
     const key = contextKey();
     const epoch = currentContextEpoch();
@@ -498,9 +527,10 @@ export function useScenarioActivation() {
     }
   }
 
-  async function execute(row: BusinessScenario, action: ScenarioAction) {
+  async function execute(row: BusinessScenario, action: ScenarioAction, menu?: ScenarioMenu) {
     if (busy.value || refreshRequired || state.value !== 'ready' || session.initStatus !== 'ready'
-      || !current(catalogKey, catalogEpoch) || !rows.value.includes(row) || !row.actions.includes(action)) return;
+      || !current(catalogKey, catalogEpoch) || !rows.value.includes(row)
+      || (menu ? !row.menus.includes(menu) || !menu.actions.includes(action) : !row.actions.includes(action))) return;
     const key = contextKey();
     const epoch = currentContextEpoch();
     const operation = ++mutation;
@@ -510,10 +540,11 @@ export function useScenarioActivation() {
     centerReadback.value = null;
     let verifiedReadback: ScenarioReadback | null = null;
     try {
-      const expected = { companyId, sceneKey: row.scene_key,
-        enablementScope: row.enablement_scope, targetState: action.enabled };
+      const expected = { companyId, sceneKey: row.scene_key, menuXmlid: menu?.menu_xmlid,
+        enablementScope: menu?.enablement_scope ?? row.enablement_scope, targetState: action.enabled };
       const response = await intentRequest<ScenarioReadback>({ intent: 'scenario.activation.set', params: { company_id: companyId,
-        scene_key: row.scene_key, enablement_scope: row.enablement_scope, enabled: action.enabled } });
+        scene_key: row.scene_key, ...(menu && { menu_xmlid: menu.menu_xmlid }),
+        enablement_scope: expected.enablementScope, enabled: action.enabled } });
       if (!current(key, epoch) || operation !== mutation) return;
       refreshRequired = true;
       verifiedReadback = requireScenarioReadback(response, expected);

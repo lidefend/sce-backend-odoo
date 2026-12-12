@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_construction_core.services import capability_registry
@@ -538,23 +540,45 @@ class TestCapabilityVerdictProjection(TransactionCase):
 
     def test_personal_catalog_handler_uses_actual_user_verdicts(self):
         from ..handlers.industry_product_configuration_capability import ProductConfigurationCapabilityCatalogHandler
+        from odoo.addons.smart_core.delivery.effective_delivery_service import EffectiveDeliveryService
         user = self.env['res.users'].with_context(no_reset_password=True).create({
             'name': 'Personal catalog actor', 'login': 'personal-catalog-actor',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                 self.env.ref('smart_construction_core.group_sc_role_finance_user').id])],
         })
         env = user.with_user(user).env
-        expected = capability_registry.list_capabilities_for_user(env, user)
-        data = ProductConfigurationCapabilityCatalogHandler(env).handle()['data']
+        entry = {
+            "menu_id": 20, "action_id": 200, "menu_xmlid": "test.menu_payment",
+            "label": "付款申请", "entry_target": {"type": "scene", "scene_key": "entry.finance.payment"},
+        }
+        navigation = {
+            "nav": [entry],
+            "scenario_surface": {"ok": True, "tree": {"centers": [
+                {"key": "finance", "name": "财务中心", "scenarios": [], "entries": [entry]},
+            ]}},
+        }
+        with patch.object(
+            EffectiveDeliveryService,
+            "resolve",
+            return_value=type("Delivery", (), {"payload": {"navigation": navigation}})(),
+        ), patch.object(
+            capability_registry,
+            'list_capabilities_for_user',
+            side_effect=AssertionError('personal capability cannot use the static registry'),
+        ):
+            data = ProductConfigurationCapabilityCatalogHandler(env).handle()['data']
         actual = data['user_capabilities']['items']
-        self.assertTrue(expected)
-        self.assertEqual({r['key']: r['status'] for r in actual},
-                         {r['key']: r['capability_state'] for r in expected})
+        self.assertEqual(len(actual), 1)
+        self.assertEqual(actual[0]['entry_target'], entry['entry_target'])
+        self.assertEqual(actual[0]['label'], '付款申请')
+        self.assertEqual(actual[0]['entry'], '财务中心')
+        self.assertEqual(actual[0]['key'], 'test.menu_payment')
+        self.assertEqual(actual[0]['status'], 'allow')
         self.assertEqual(data['configuration_cards'], [])
         self.assertEqual(data['capabilities'], [])
 
     def test_home_catalog_preserves_published_blocks_without_personal_capabilities(self):
-        from unittest.mock import patch
+        from odoo.addons.smart_core.delivery.effective_delivery_service import EffectiveDeliveryService
         from ..handlers.industry_product_configuration_capability import ProductConfigurationCapabilityCatalogHandler
 
         groups = (
@@ -570,11 +594,19 @@ class TestCapabilityVerdictProjection(TransactionCase):
                     "groups_id": [(6, 0, [self.env.ref("base.group_user").id, self.env.ref(group).id])],
                 })
                 handler = ProductConfigurationCapabilityCatalogHandler(user.with_user(user).env)
-                provider = "odoo.addons.smart_core.core.capability_provider.load_capabilities_for_user"
-                with patch(provider, return_value=[]) as full_provider:
+                navigation = {"nav": [], "scenario_surface": {"ok": True, "tree": {"centers": []}}}
+                with patch.object(
+                    EffectiveDeliveryService,
+                    "resolve",
+                    return_value=type("Delivery", (), {"payload": {"navigation": navigation}})(),
+                ) as full_provider:
                     full = handler.handle()["data"]
                     full_provider.assert_called_once()
-                with patch(provider, side_effect=AssertionError("home requested personal capabilities")):
+                with patch.object(
+                    EffectiveDeliveryService,
+                    "resolve",
+                    side_effect=AssertionError("home requested personal capabilities"),
+                ):
                     home = handler.handle({"params": {"projection": "login_home"}})["data"]
                 self.assertEqual(home, {key: full[key] for key in (
                     "schema_version", "login_home", "success", "reason_code",
