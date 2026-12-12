@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { formatProductMyWorkFact, partitionProductMyWorkFacts } from '../src/app/presentation/productMyWorkPresentation.ts';
+import {
+  formatProductMyWorkFact,
+  partitionProductMyWorkFacts,
+  productMyWorkSearchMatches,
+} from '../src/app/presentation/productMyWorkPresentation.ts';
 
 const facts = [
   { key: 'project', label: '项目', value: '城市更新项目', field_group: 'business', display_role: 'text' },
@@ -10,6 +14,14 @@ const facts = [
 
 assert.equal(formatProductMyWorkFact(facts[1]), '¥50.00');
 assert.equal(formatProductMyWorkFact(facts[3]), '2026-09-09 08:30');
+assert.equal(productMyWorkSearchMatches('Approval Request', 'approval', 'en-US'), true);
+assert.equal(
+  productMyWorkSearchMatches('I', 'i', 'tr-TR'),
+  false,
+  'My Work search must use the runtime locale case-folding rules',
+);
+assert.equal(productMyWorkSearchMatches('I', 'ı', 'tr-TR'), true);
+assert.equal(productMyWorkSearchMatches('anything', '   ', 'en-US'), true);
 
 const presentation = partitionProductMyWorkFacts([...facts], 2);
 assert.deepEqual(presentation.primary.map((entry) => entry.fact.key), ['project', 'amount']);
@@ -25,4 +37,4 @@ assert.equal(
   'progressive disclosure must keep every contract fact accessible',
 );
 
-console.log('[product_my_work_presentation_test] PASS cases=4');
+console.log('[product_my_work_presentation_test] PASS cases=8');

@@ -2,10 +2,10 @@
 import { computed, watch } from 'vue';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
 import type {
-  ContractFieldGovernanceAction,
   ContractFieldGovernanceRow,
   LowCodeFieldSize,
 } from './types';
+import { buildContractModeFieldGovernanceRows } from './actionContract';
 
 type PresentationDependencies = Record<string, any>;
 
@@ -17,9 +17,6 @@ export function useRecordFormDesignerPresentation(dependencies: PresentationDepe
     busy,
     changedFieldGroupFromDrafts,
     changedFieldVisibilityFromDrafts,
-    contractActionRuleClientMode,
-    contractActionRuleControl,
-    contractActionRuleKey,
     contractFieldLabel,
     contractV2ActionRules,
     effectiveFieldGroupTitleFromDrafts,
@@ -58,7 +55,6 @@ export function useRecordFormDesignerPresentation(dependencies: PresentationDepe
     nativeFormDesignFieldKeys,
     nativeFormDesignFieldLabels,
     normalizeFieldGroupTitle,
-    parseMaybeJsonRecord,
     refreshLowCodeFormLayoutBase,
     resolveFormDesignFieldLabel,
     selectedFormSettingsFieldGroupTitleDraft,
@@ -68,43 +64,13 @@ export function useRecordFormDesignerPresentation(dependencies: PresentationDepe
     v2ContractStore,
   } = dependencies;
   const formFields = computed(() => resolveContractV2FormFieldMap(v2ContractStore.value));
-  const contractModeBaseFieldRows = computed<ContractFieldGovernanceRow[]>(() => {
-    const mode = activeContractMode.value;
-    if (!mode) return [];
-    const rows = new Map<string, ContractFieldGovernanceRow>();
-    contractV2ActionRules.value.forEach((rule) => {
-      const sourceWidgetId = String(rule.sourceWidgetId || rule.source_widget_id || '').trim();
-      if (!sourceWidgetId.startsWith('field.')) return;
-      const expectedMode = contractActionRuleClientMode(rule);
-      if (expectedMode && expectedMode !== mode) return;
-      const fieldKey = sourceWidgetId.slice('field.'.length);
-      if (!fieldKey) return;
-      const control = contractActionRuleControl(rule);
-      const target = parseMaybeJsonRecord(rule.target);
-      const params = parseMaybeJsonRecord(target.params || rule.params);
-      const fieldLabel = String(params.label || fieldKey).trim();
-      const action: ContractFieldGovernanceAction = {
-        key: contractActionRuleKey(rule),
-        label: String(control.label || rule.label || contractActionRuleKey(rule)).trim(),
-        value: String(control.value || contractActionRuleKey(rule)).trim(),
-        checked: control.checked === true,
-        disabled: control.disabled === true || busy.value,
-        title: String(control.title || '').trim(),
-        raw: rule,
-      };
-      if (!rows.has(fieldKey)) {
-        rows.set(fieldKey, { fieldKey, label: fieldLabel, actions: [] });
-      }
-      rows.get(fieldKey)?.actions.push(action);
-    });
-    return Array.from(rows.values()).map((row) => ({
-      ...row,
-      actions: row.actions.sort((left, right) => {
-        const order = (value: string) => (value === 'show' ? 0 : value === 'hide' ? 1 : 2);
-        return order(left.value) - order(right.value) || left.label.localeCompare(right.label);
-      }),
-    }));
-  });
+  const contractModeBaseFieldRows = computed<ContractFieldGovernanceRow[]>(() => (
+    buildContractModeFieldGovernanceRows({
+      rules: contractV2ActionRules.value,
+      mode: activeContractMode.value,
+      busy: busy.value,
+    })
+  ));
 
   const activeContractModeFieldRows = computed<ContractFieldGovernanceRow[]>(() => {
     const computedRows = contractModeBaseFieldRows.value;

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-FIELD-ORDER-13-20261213",
+    "title": "Preserve contract order for field governance actions",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Contract field governance action presentation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Project field governance actions in Contract V2 declaration order instead of sorting show/hide controls by local labels.",
+    "why_here": "The action list order is delivered by the contract; the frontend must not invent a second ordering authority.",
+    "why_not_elsewhere": [
+      "No Contract V2 or backend change is required.",
+      "No action labels, visibility values, permissions or execution change.",
+      "No ORM or runtime environment is involved."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormDesignerPresentation.ts",
+        "frontend/apps/web/scripts/form_designer_actions_test.ts"
+      ],
+      "product_behavior": "Field governance controls retain contract declaration order, including show/hide actions."
+    },
+    "exclusions": [
+      "Field visibility semantics or action values",
+      "Contract V2 or backend changes",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-FIELD-ORDER-13-20261213/run.json"
+  }
+}

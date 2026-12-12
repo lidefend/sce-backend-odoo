@@ -1,0 +1,96 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "faf0f8de27b02f42be8e628b0f7e5f372fbffda3",
+  "scope": [
+    "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormDesignerPresentation.ts",
+    "frontend/apps/web/scripts/form_designer_actions_test.ts",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/frontend_presentation_field_order_13_20261213.md",
+    ".agent/goals/FRONTEND-PRESENTATION-FIELD-ORDER-13-20261213.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-FIELD-ORDER-13-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing form designer action, typecheck, lint and agent ledger tests only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.form_designer_actions.unit verify.frontend.typecheck.strict verify.frontend.lint.src verify.agent.ledger.unit",
+      "reason": "The batch extracts the field-governance rule projection consumed by the form designer."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI in the same shared frontend presentation PR",
+      "reason": "This batch must ship in the single PR requested by the owner."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused presentation batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Field governance actions and their order continue to come from Contract V2 rules."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "form_designer_actions": {
+      "target": "verify.frontend.form_designer_actions.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormDesignerPresentation.ts",
+        "frontend/apps/web/scripts/form_designer_actions_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormDesignerPresentation.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordFormDesignerPresentation.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-FIELD-ORDER-13-20261213.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-FIELD-ORDER-13-20261213/run.json",
+        "docs/ops/iterations/frontend_presentation_field_order_13_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Finish the ledger receipt, commit FE-PRESENTATION-13 on the shared presentation branch, then publish both batches as one PR.",
+  "id": "FRONTEND-PRESENTATION-FIELD-ORDER-13-20261213",
+  "branch": "feature/frontend-presentation-state-20261213",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-FIELD-ORDER-13-20261213.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_field_order_13_20261213.md"
+}

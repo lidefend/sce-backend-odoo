@@ -1,0 +1,118 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "66927771d6bfc105cf2a9f0832eb6af225f0f2ba",
+  "scope": [
+    "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+    "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+    "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "docs/ops/iterations/frontend_presentation_mywork_search_12_20261213.md",
+    ".agent/goals/FRONTEND-PRESENTATION-MYWORK-SEARCH-12-20261213.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-MYWORK-SEARCH-12-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing My Work presentation, workflow, rendering, typecheck, lint and agent ledger tests only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.state_dashboard.unit verify.frontend.my_work_approval.guard verify.frontend.rendering_detail_state.unit verify.frontend.typecheck.strict verify.frontend.lint.src verify.agent.ledger.unit",
+      "reason": "The batch changes My Work search presentation and a Vue rendering source."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI in the shared frontend presentation PR",
+      "reason": "This batch will be included in the same PR as the remaining presentation closure batches."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused presentation batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "My Work search_text and item identities continue to come from the contract."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "state_dashboard": {
+      "target": "verify.frontend.state_dashboard.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "my_work_guard": {
+      "target": "verify.frontend.my_work_approval.guard",
+      "inputs": [
+        "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+        "scripts/verify/frontend_my_work_approval_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "rendering_detail": {
+      "target": "verify.frontend.rendering_detail_state.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/generate_frontend_visual_projection_inventory.py",
+        "scripts/audit/generate_frontend_official_design_alignment_inventory.py",
+        "scripts/verify/frontend_rendering_detail_state_guard.py",
+        "scripts/verify/test_frontend_rendering_detail_state_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-MYWORK-SEARCH-12-20261213.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-MYWORK-SEARCH-12-20261213/run.json",
+        "docs/ops/iterations/frontend_presentation_mywork_search_12_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Finish the ledger receipt, commit FE-PRESENTATION-12 on the shared presentation branch, then complete the remaining companion batches before opening one PR.",
+  "id": "FRONTEND-PRESENTATION-MYWORK-SEARCH-12-20261213",
+  "branch": "feature/frontend-presentation-state-20261213",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-MYWORK-SEARCH-12-20261213.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_mywork_search_12_20261213.md"
+}

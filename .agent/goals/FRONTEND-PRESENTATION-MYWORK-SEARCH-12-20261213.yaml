@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-MYWORK-SEARCH-12-20261213",
+    "title": "Use runtime locale for My Work search normalization",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "My Work search presentation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Normalize My Work search text with the runtime locale instead of hard-coded zh-CN, preserving contract search_text and item identity.",
+    "why_here": "Case folding is presentation/search behavior; product items and search_text remain contract facts.",
+    "why_not_elsewhere": [
+      "No Contract V2 or backend change is required.",
+      "No item filtering rules, permissions, sorting or actions change.",
+      "No ORM or runtime environment is involved."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+        "frontend/apps/web/scripts/product_my_work_presentation_test.ts"
+      ],
+      "product_behavior": "Search normalization follows the runtime locale, including locale-sensitive case folding."
+    },
+    "exclusions": [
+      "Search backend, data scope or contract text changes",
+      "Sorting, permissions, actions or item identity changes",
+      "ORM, database, deployment or browser-matrix validation"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-MYWORK-SEARCH-12-20261213/run.json"
+  }
+}

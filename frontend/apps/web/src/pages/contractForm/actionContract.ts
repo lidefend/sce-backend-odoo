@@ -6,7 +6,12 @@ import {
   entryTargetModel,
   pickContractNavQuery,
 } from '../../app/navigationContext';
-import type { ContractAction, ContractFieldGovernanceAction, ContractPromptField } from './types';
+import type {
+  ContractAction,
+  ContractFieldGovernanceAction,
+  ContractFieldGovernanceRow,
+  ContractPromptField,
+} from './types';
 
 export { contractActionConfirmationPrompt, normalizeActionSafety, normalizeRequiredParams } from '../../app/contract/actionPrompt';
 
@@ -31,6 +36,46 @@ export function contractActionRuleKey(rule: Record<string, unknown>) {
 export function contractActionRuleControl(rule: Record<string, unknown>) {
   const target = parseMaybeJsonRecord(rule.target);
   return parseMaybeJsonRecord(target.control || target.ui_control || rule.control || rule.ui_control);
+}
+
+export function buildContractModeFieldGovernanceRows(params: {
+  rules: Record<string, unknown>[];
+  mode: string;
+  busy: boolean;
+}): ContractFieldGovernanceRow[] {
+  const mode = String(params.mode || '').trim();
+  if (!mode) return [];
+  const rows = new Map<string, ContractFieldGovernanceRow>();
+  params.rules.forEach((rule) => {
+    const sourceWidgetId = String(rule.sourceWidgetId || rule.source_widget_id || '').trim();
+    if (!sourceWidgetId.startsWith('field.')) return;
+    const expectedMode = contractActionRuleClientMode(rule);
+    if (expectedMode && expectedMode !== mode) return;
+    const fieldKey = sourceWidgetId.slice('field.'.length);
+    if (!fieldKey) return;
+    const control = contractActionRuleControl(rule);
+    const target = parseMaybeJsonRecord(rule.target);
+    const actionParams = parseMaybeJsonRecord(target.params || rule.params);
+    const key = contractActionRuleKey(rule);
+    const action: ContractFieldGovernanceAction = {
+      key,
+      label: String(control.label || rule.label || key).trim(),
+      value: String(control.value || key).trim(),
+      checked: control.checked === true,
+      disabled: control.disabled === true || params.busy,
+      title: String(control.title || '').trim(),
+      raw: rule,
+    };
+    if (!rows.has(fieldKey)) {
+      rows.set(fieldKey, {
+        fieldKey,
+        label: String(actionParams.label || fieldKey).trim(),
+        actions: [],
+      });
+    }
+    rows.get(fieldKey)?.actions.push(action);
+  });
+  return Array.from(rows.values());
 }
 
 export function contractPromptFieldsFromRule(rule: Record<string, unknown>): ContractPromptField[] {
