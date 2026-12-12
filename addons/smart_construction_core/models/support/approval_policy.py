@@ -866,6 +866,10 @@ class ScApprovalPolicy(models.Model):
         }
 
     def sync_tier_definitions(self):
+        if not self.env.su:
+            self.check_access_rights("write")
+            self.check_access_rule("write")
+            self._check_rule_companies()
         TierDefinition = self.env["tier.definition"].sudo()
         synced = TierDefinition.browse()
         for policy in self.sudo().with_context(active_test=False):
@@ -959,8 +963,8 @@ class ScApprovalPolicy(models.Model):
             target = vals.get("target_model", defaults.get("target_model"))
             if not target:
                 raise ValidationError(_("请先选择审批规则适用的业务单据。"))
-            if not self.env.su and target == "payment.request" and not vals.get("company_id", defaults.get("company_id")):
-                raise UserError(_("请为付款申请审批规则选择公司。"))
+            if not self.env.su:
+                self._check_rule_company(vals.get("company_id", defaults.get("company_id")))
             vals.update(self._normalize_approval_toggle_vals(vals))
             scope_key = vals.get("manager_scope_key")
             if scope_key and not vals.get("manager_group_id"):
@@ -971,14 +975,23 @@ class ScApprovalPolicy(models.Model):
             records.sync_tier_definitions()
         return records
 
+    @api.model
+    def _check_rule_company(self, company_id):
+        if not company_id or company_id not in self.env.user._sc_data_company_ids():
+            raise UserError(_("请在有权限的公司中设置审批规则。"))
+
+    def _check_rule_companies(self):
+        if self.env.su:
+            return
+        for policy in self:
+            policy._check_rule_company(policy.company_id.id)
+
     def write(self, vals):
-        if not self.env.su and any(
-            (policy.target_model == "payment.request" and not policy.company_id)
-            or (vals.get("target_model", policy.target_model) == "payment.request"
-                and not vals.get("company_id", policy.company_id))
-            for policy in self
-        ):
-            raise UserError(_("请在当前公司的审批规则中设置付款审批。"))
+        if not self.env.su:
+            for policy in self:
+                if vals.get("company_id", policy.company_id.id) != policy.company_id.id:
+                    raise UserError(_("审批规则建立后不能更改所属公司。"))
+            self._check_rule_companies()
         if "manager_scope_key" in vals and "manager_group_id" not in vals:
             group = self._group_for_approval_scope(vals.get("manager_scope_key"))
             vals = dict(vals, manager_group_id=group.id if group else False)
@@ -1002,8 +1015,7 @@ class ScApprovalPolicy(models.Model):
         return res
 
     def unlink(self):
-        if not self.env.su and any(policy.target_model == "payment.request" and not policy.company_id for policy in self):
-            raise UserError(_("请在当前公司的审批规则中设置付款审批。"))
+        self._check_rule_companies()
         active_policies = self.filtered("active")
         if active_policies:
             raise UserError("请先停用审批规则后再删除。")
@@ -1074,6 +1086,13 @@ class ScApprovalStep(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if not self.env.su:
+            defaults = self.default_get(["policy_id", "tier_definition_id"])
+            if defaults.get("tier_definition_id") or any("tier_definition_id" in vals for vals in vals_list):
+                raise UserError(_("审批定义由审批规则同步生成。"))
+            default_policy = defaults.get("policy_id")
+            policy_ids = {vals.get("policy_id", default_policy) for vals in vals_list} - {None, False}
+            self.env["sc.approval.policy"].browse(list(policy_ids))._check_rule_companies()
         for vals in vals_list:
             scope_key = vals.get("approval_scope_key")
             if scope_key and not vals.get("approve_group_id"):
@@ -1085,6 +1104,12 @@ class ScApprovalStep(models.Model):
         return records
 
     def write(self, vals):
+        if not self.env.su:
+            if "tier_definition_id" in vals:
+                raise UserError(_("审批定义由审批规则同步生成。"))
+            if "policy_id" in vals and any(step.policy_id.id != vals["policy_id"] for step in self):
+                raise UserError(_("审批步骤建立后不能更改所属规则。"))
+            self.mapped("policy_id")._check_rule_companies()
         if "approval_scope_key" in vals and "approve_group_id" not in vals:
             group = self._group_for_approval_scope(vals.get("approval_scope_key"))
             vals = dict(vals, approve_group_id=group.id if group else False)
@@ -1094,6 +1119,7 @@ class ScApprovalStep(models.Model):
         return res
 
     def unlink(self):
+        self.mapped("policy_id")._check_rule_companies()
         if self.env.context.get("skip_delete_guard"):
             tier_definitions = self.mapped("tier_definition_id").sudo()
             res = super().unlink()

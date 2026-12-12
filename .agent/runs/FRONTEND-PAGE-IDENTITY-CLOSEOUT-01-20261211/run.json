@@ -507,7 +507,9 @@
     "scripts/verify/local_dev_system_parameter_mutation.mjs",
     "scripts/verify/local_dev_system_parameter_readback.py",
     "scripts/verify/test_coverage_registry.yaml",
-    "scripts/verify/local_dev_workspace_feedback.mjs"
+    "scripts/verify/local_dev_workspace_feedback.mjs",
+    "addons/smart_construction_core/handlers/approval_policy_configuration.py",
+    "addons/smart_construction_core/tests/test_approval_policy_configuration_handler.py"
   ],
   "environment": {
     "kind": "offline",

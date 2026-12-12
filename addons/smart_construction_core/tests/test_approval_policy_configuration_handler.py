@@ -53,6 +53,9 @@ def _load_handler_module():
 class _User:
     id = 9
 
+    def _sc_data_company_ids(self):
+        return [7]
+
     def has_group(self, xmlid):
         return xmlid in {
             "smart_core.group_smart_core_business_config_admin",
@@ -154,7 +157,11 @@ class _PolicyModel:
         self.last_search_domain = domain
         self.last_search_order = order or ""
         target_model = next((value for field, op, value in domain if field == "target_model" and op == "="), "")
-        rows = [row for row in self.rows if row.target_model == target_model]
+        company_id = next(value for field, op, value in domain if field == "company_id" and op == "=")
+        rows = [
+            row for row in self.rows
+            if row.target_model == target_model and getattr(row.company_id, "id", row.company_id) == company_id
+        ]
         if not rows:
             return _EmptyRecord()
         return rows[0] if limit == 1 else rows
@@ -241,6 +248,20 @@ class ApprovalPolicyConfigurationHandlerTests(unittest.TestCase):
         self.assertEqual(authority["lowcode_boundary"], "approval_policy")
         self.assertEqual(authority["policy_source"], "sc.approval.policy")
         self.assertEqual(authority["lowcode_source"], self.module.APPROVAL_POLICY_SOURCE_TENANT_LOWCODING)
+
+    def test_company_configuration_does_not_update_shared_rule(self):
+        shared = _PolicyRecord(company_id=False)
+        model = _PolicyModel([shared])
+        env = _Env({"sc.approval.policy": model})
+        handler = self.module.ApprovalPolicyConfigSetHandler(
+            env=env, params={"model": "payment.request", "approval_required": False},
+        )
+
+        response = handler.handle()
+
+        self.assertTrue(response["ok"])
+        self.assertEqual(model.created[0]["company_id"], env.company.id)
+        self.assertEqual(shared.write_calls, [])
 
     def test_set_creates_policy_and_normalizes_disabled_mode(self):
         model = _PolicyModel([])

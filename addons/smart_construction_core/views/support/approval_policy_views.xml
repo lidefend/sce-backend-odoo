@@ -72,7 +72,7 @@
                             <field name="active" string="规则有效"/>
                         </group>
                         <group>
-                            <field name="company_id" groups="base.group_multi_company" string="公司"/>
+                            <field name="company_id" groups="base.group_multi_company" string="公司" readonly="id"/>
                             <field name="manager_group_id" invisible="1"/>
                         </group>
                     </group>

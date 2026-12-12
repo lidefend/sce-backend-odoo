@@ -101,9 +101,10 @@ class ApprovalPolicyConfigGetHandler(BaseIntentHandler):
         user = self.env.user
         if _to_int(getattr(user, "id", 0)) == 1:
             return
-        if any(user.has_group(xmlid) for xmlid in BUSINESS_CONFIG_GROUPS):
-            return
-        raise AccessError("只有业务配置管理员或平台管理员可以配置审批规则。")
+        if not any(user.has_group(xmlid) for xmlid in BUSINESS_CONFIG_GROUPS):
+            raise AccessError("只有业务配置管理员或平台管理员可以配置审批规则。")
+        if self.env.company.id not in user._sc_data_company_ids():
+            raise AccessError("当前公司不在可配置的业务范围内。")
 
     def _policy_model(self):
         if "sc.approval.policy" not in self.env:
@@ -145,9 +146,7 @@ class ApprovalPolicyConfigGetHandler(BaseIntentHandler):
         SearchPolicy = Policy.with_context(active_test=False) if hasattr(Policy, "with_context") else Policy
         domain = [
             ("target_model", "=", model),
-            "|",
             ("company_id", "=", self.env.company.id),
-            ("company_id", "=", False),
         ]
         return SearchPolicy.search(domain, order="company_id desc, sequence, id", limit=1)
 

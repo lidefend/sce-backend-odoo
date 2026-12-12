@@ -539,6 +539,46 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(payment.mode, "single")
         self.assertEqual(payment.step_ids.approval_scope_key, "finance_manager")
         self.assertTrue(payment.step_ids.tier_definition_id.sudo().active)
+        with self.assertRaisesRegex(UserError, "更改所属公司"):
+            payment.write({"company_id": self.env.company.id})
+        with self.assertRaisesRegex(UserError, "有权限的公司"):
+            actor.create({
+                "name": "Out-of-scope payment approval",
+                "target_model": "payment.request",
+                "company_id": self.env.company.id,
+            })
+        self.assertEqual(payment.company_id, company)
+        self.assertEqual(payment.step_ids.tier_definition_id.sudo().company_id, company)
+        shared = approval_policy.create({
+            "name": "Shared payment approval template",
+            "target_model": "payment.request",
+            "company_id": False,
+            "active": False,
+            "step_ids": [(0, 0, {"name": "Shared review", "approval_scope_key": "finance_manager"})],
+        })
+        step_model = actor.env["sc.approval.step"]
+        shared_step = step_model.browse(shared.step_ids.id)
+        with self.assertRaisesRegex(UserError, "有权限的公司"):
+            step_model.create({
+                "name": "Extra step on shared payment policy", "policy_id": shared.id,
+                "approval_scope_key": "finance_manager",
+            })
+        with self.assertRaisesRegex(UserError, "有权限的公司"):
+            shared_step.write({"name": "Replacement shared review"})
+        with self.assertRaisesRegex(UserError, "有权限的公司"):
+            shared_step.unlink()
+        with self.assertRaisesRegex(UserError, "有权限的公司"):
+            actor.browse(shared.id).sync_tier_definitions()
+        foreign_rule = approval_policy.search([
+            ("company_id", "=", self.env.company.id), ("target_model", "!=", "payment.request"),
+        ], limit=1)
+        self.assertTrue(foreign_rule)
+        for other_rule in (shared, foreign_rule):
+            with self.assertRaisesRegex(UserError, "更改所属规则"):
+                payment.step_ids.write({"policy_id": other_rule.id})
+        with self.assertRaisesRegex(UserError, "同步生成"):
+            payment.step_ids.write({"tier_definition_id": False})
+        self.assertEqual(shared.step_ids.name, "Shared review")
         payment.write({"mode": "linear"})
         self.assertTrue(payment.step_ids.tier_definition_id.sudo().approve_sequence)
         payment.write({"approval_required": False})
