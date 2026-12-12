@@ -350,6 +350,15 @@ export function useRecordFormState(context: {
     canDispatchOnchange() && onchangeRequests.isCurrent(ticket) && matchesOnchangeDraft(draft, onchangeDraftFields(), comparableDraftValue)
   );
 
+  function initializeOnchangeFromDefaults(fields: Iterable<string>): Promise<boolean> {
+    for (const name of fields) {
+      if (isFieldWritable(name) && fieldRequiresServerOnchange(context.contractV2ActionRules.value, name)) {
+        context.changedFieldSet.add(name);
+      }
+    }
+    return runOnchangeRoundtrip();
+  }
+
   function runOnchangeRoundtrip(): Promise<boolean> {
     cancelOnchangeTimer();
     if (!canDispatchOnchange()) return Promise.resolve(false);
@@ -445,5 +454,5 @@ export function useRecordFormState(context: {
     // visible layout node; the native model/ACL remains the write authority.
     for(const name of context.dirtyFieldSet){if(name in values||context.canonicalFieldWritable?.(name)===false)continue;const descriptor=context.formFields.value[name];if(!descriptor||descriptor.readonly===true)continue;const value=normalizeFieldValue(name,context.formData[name]);if(!shouldWriteFieldValue({recordId:context.recordId.value,dirty:true,value,descriptor}))continue;values[name]=value;}
     const status=context.nativeStatusbar.value.field;if(context.recordId.value&&status&&context.dirtyFieldSet.has(status)&&!context.nativeStatusbar.value.readonly&&status in context.formFields.value&&!(status in values))values[status]=normalizeFieldValue(status,context.formData[status]);return values;};
-  return {runOnchangeRoundtrip, hasPendingOnchange, queueOnchange, resetOnchange, adoptOnchangeSurface, captureOnchangeSurface, collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,setBooleanField,setMany2oneField,setMany2oneOption,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
+  return {initializeOnchangeFromDefaults, runOnchangeRoundtrip, hasPendingOnchange, queueOnchange, resetOnchange, adoptOnchangeSurface, captureOnchangeSurface, collectWritableValues,commitMany2oneInline,comparableFieldValue,inputFieldValue,isFieldWritable,markFieldChanged,normalizeFieldValue,queryMany2oneInline,quickCreateMany2manyTag,resetPendingInlineRelationCreates,resolvePendingInlineRelationCreates,setBooleanField,setMany2oneField,setMany2oneOption,setRelationIds,setRelationMultiField,setSelectionField,setTechnicalCompanionTextField,setTextField};
 }

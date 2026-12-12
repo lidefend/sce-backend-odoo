@@ -1551,7 +1551,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish the PR #1234 guard corrections and verify required exact-head integration checks and independent review. Keep pending business acceptance explicitly tracked.",
+  "next_exact_step": "Verify the frontend create-default onchange correction on the served candidate. Pair approval onchange declarations and scene action authorization with the owning contract producer before repeating the Practice writable journeys.",
   "id": "FRONTEND-PAGE-IDENTITY-CLOSEOUT-01-20261211",
   "branch": "fix/frontend-page-identity-closeout-20261211",
   "status": "verification_pending",

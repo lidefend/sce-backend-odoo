@@ -402,4 +402,32 @@ function roundtripFixture() {
   check('child work pauses a competing parent response and preserves its trigger for settlement');
 }
 
+{
+  const { requests, context, form } = roundtripFixture();
+  context.recordId.value = null;
+  Object.assign(context.formData, { a: 'declared default', x: 'readonly default', y: 'plain default' });
+  context.canonicalFieldWritable = (name) => name !== 'x';
+  context.contractV2ActionRules.value = context.contractV2ActionRules.value.filter(
+    (rule) => rule.source_widget_id !== 'field.y',
+  );
+
+  const initialization = form.initializeOnchangeFromDefaults(['a', 'x', 'y']);
+  const first = await waitForRequest(requests, 0);
+  assert.deepEqual(first.params.changed_fields, ['a']);
+  assert.equal(context.dirtyFieldSet.size, 0);
+  first.resolve({});
+  assert.equal(await initialization, true);
+
+  let finished = false;
+  const noTriggers = form.initializeOnchangeFromDefaults(['x', 'y']).then((result) => {
+    finished = true;
+    return result;
+  });
+  await settle();
+  assert.equal(finished, true);
+  assert.equal(await noTriggers, true);
+  assert.equal(requests.length, 1);
+  check('create defaults trigger only declared writable onchange fields without dirtying the draft');
+}
+
 console.log(`[onchange_roundtrip_race] PASS checks=${checks}`);
