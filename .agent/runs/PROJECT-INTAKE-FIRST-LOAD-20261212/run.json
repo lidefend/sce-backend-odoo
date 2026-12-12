@@ -2,6 +2,7 @@
   "schema_version": 2,
   "baseline_sha": "84995b94eb8262af28bcde2bfb12a943a2e8db34",
   "scope": [
+    "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
     "addons/smart_construction_core/views/core/settlement_views.xml",
     ".agent/EXECUTION_PITFALLS.md",
     "addons/smart_construction_core/services/capability_registry.py",

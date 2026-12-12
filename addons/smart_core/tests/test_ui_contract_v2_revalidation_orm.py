@@ -11,11 +11,20 @@ from odoo.tests.common import TransactionCase, tagged
 from odoo.addons.smart_core.core.contract_lifecycle import (
     verify_unified_page_contract_integrity,
 )
+from odoo.addons.smart_core.delivery.runtime_route_authority import index_published_scene_targets
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 
 
 @tagged("post_install", "-at_install", "smart_core", "ui_contract_v2_revalidation")
 class TestUiContractV2RevalidationOrm(TransactionCase):
+    def _published_authority(self, authority=None):
+        facts = authority or {}
+        return patch.object(
+            type(self.env["sc.product.policy"]),
+            "_published_route_snapshot",
+            return_value=(facts, index_published_scene_targets(facts)),
+        )
+
     def _action(self, name):
         return self.env["ir.actions.act_window"].sudo().create({
             "name": name,
@@ -220,8 +229,6 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         )
 
     def test_scene_only_native_delegate_resolves_published_route_authority(self):
-        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
-
         action, menu, scene_key = self._native_delegate_entry(
             "Partner scene-only entry",
             "test_scene_only_native_delegate",
@@ -239,7 +246,7 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             "contextual_actions": [],
             "admin_actions": [],
         }
-        with patch.object(handler_module, "published_route_authority", return_value=authority):
+        with self._published_authority(authority):
             result = self._handler().handle(self._scene_payload(scene_key))
         envelope = self._envelope(result)
         contract = envelope["data"]
@@ -254,8 +261,6 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         )
 
     def test_scene_only_native_delegate_rejects_ambiguous_route_authority(self):
-        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
-
         action, menu, scene_key = self._native_delegate_entry(
             "Partner ambiguous scene entry",
             "test_scene_only_native_delegate_ambiguous",
@@ -286,7 +291,7 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             "contextual_actions": [],
             "admin_actions": [],
         }
-        with patch.object(handler_module, "published_route_authority", return_value=authority):
+        with self._published_authority(authority):
             result = self._handler().handle(self._scene_payload(scene_key))
         self.assertFalse(result.ok)
         self.assertEqual(result.code, 409)
@@ -296,8 +301,6 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         from odoo.addons.smart_core.delivery.scene_identity import (
             native_delegate_scene_key,
         )
-        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
-
         action = self._action("Partner exact action Scene")
         action_xmlid = "smart_core.test_exact_action_scene"
         self.env["ir.model.data"].sudo().create({
@@ -310,16 +313,7 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             action_id=action.id,
             action_xmlid=action_xmlid,
         )
-        with patch.object(
-            handler_module,
-            "published_route_authority",
-            return_value={
-                "primary_actions": [],
-                "role_home_actions": [],
-                "contextual_actions": [],
-                "admin_actions": [],
-            },
-        ):
+        with self._published_authority():
             result = self._handler().handle(self._scene_payload(scene_key))
         contract = self._envelope(result)["data"]
         self.assertEqual(contract["sceneEnvelope"]["identity"]["key"], scene_key)
@@ -336,20 +330,9 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         from odoo.addons.smart_core.delivery.scene_identity import (
             native_delegate_scene_key,
         )
-        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
-
         action = self._action("Partner runtime action Scene")
         scene_key = native_delegate_scene_key(action_id=action.id)
-        with patch.object(
-            handler_module,
-            "published_route_authority",
-            return_value={
-                "primary_actions": [],
-                "role_home_actions": [],
-                "contextual_actions": [],
-                "admin_actions": [],
-            },
-        ):
+        with self._published_authority():
             result = self._handler().handle(self._scene_payload(scene_key))
         contract = self._envelope(result)["data"]
         self.assertEqual(contract["sceneEnvelope"]["identity"]["key"], scene_key)
@@ -359,18 +342,7 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         )
 
     def test_scene_only_native_action_identity_rejects_missing_xmlid(self):
-        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
-
-        with patch.object(
-            handler_module,
-            "published_route_authority",
-            return_value={
-                "primary_actions": [],
-                "role_home_actions": [],
-                "contextual_actions": [],
-                "admin_actions": [],
-            },
-        ):
+        with self._published_authority():
             result = self._handler().handle(
                 self._scene_payload("entry.smart_core.missing_action_scene")
             )
@@ -382,8 +354,6 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         from odoo.addons.smart_core.delivery.scene_identity import (
             native_delegate_scene_key,
         )
-        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
-
         action = self._action("Partner exact action Scene ambiguous authority")
         action_xmlid = "smart_core.test_exact_action_scene_ambiguous"
         self.env["ir.model.data"].sudo().create({
@@ -396,19 +366,12 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             action_id=action.id,
             action_xmlid=action_xmlid,
         )
-        with patch.object(
-            handler_module,
-            "published_route_authority",
-            return_value={
-                "primary_actions": [
-                    {"scene_key": scene_key, "menu_id": 0, "action_id": action.id},
-                    {"scene_key": scene_key, "menu_id": 0, "action_id": action.id + 1},
-                ],
-                "role_home_actions": [],
-                "contextual_actions": [],
-                "admin_actions": [],
-            },
-        ):
+        with self._published_authority({
+            "primary_actions": [
+                {"scene_key": scene_key, "menu_id": 0, "action_id": action.id},
+                {"scene_key": scene_key, "menu_id": 0, "action_id": action.id + 1},
+            ],
+        }):
             result = self._handler().handle(self._scene_payload(scene_key))
         self.assertFalse(result.ok)
         self.assertEqual(result.code, 409)

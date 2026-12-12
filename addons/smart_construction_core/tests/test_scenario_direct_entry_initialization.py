@@ -400,7 +400,11 @@ class TestScenarioDirectInitialization(TransactionCase):
         from odoo.addons.smart_core.core.native_view_projection import project_native_view
         from odoo.addons.smart_core.core.system_init_request_context import SystemInitRequestContext
         from odoo.addons.smart_core.delivery.effective_delivery_service import EffectiveDeliveryService
-        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import CONTRACT_PROJECTION_HOT_CACHE
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import (
+            native_relation_scene_key,
+            seal_runtime_contract,
+        )
         from ..services import role_catalog_contract
 
         self._ensure_published_scenario_fixture()
@@ -414,6 +418,15 @@ class TestScenarioDirectInitialization(TransactionCase):
         })
         env = menu.with_user(actor).with_context(allowed_company_ids=actor.company_ids.ids).env
         scene_key = native_relation_scene_key(env, action.id, menu.id)
+        payload = {
+            "params": {
+                "source_type": "scene_contract",
+                "scene_key": scene_key,
+                "client_type": "web_pc",
+                "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            },
+        }
         published = EffectiveDeliveryService(env).resolve(request_context=SystemInitRequestContext(env))
         policy = env["sc.product.policy"]
         foreign_product = replace(published, identity={**published.identity, "product_key": "other.product"})
@@ -454,15 +467,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             load_role_contract.reset_mock()
             full_actor_field_reads.clear()
             full_actor_field_ms = 0.0
-            result = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env).handle({
-                "params": {
-                    "source_type": "scene_contract",
-                    "scene_key": scene_key,
-                    "client_type": "web_pc",
-                    "accepted_contract_versions": ["2.7.x"],
-                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-                },
-            })
+            result = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env).handle(payload)
             rebuild.assert_not_called()
 
         self.assertTrue(result.ok, result.error)
@@ -489,6 +494,20 @@ class TestScenarioDirectInitialization(TransactionCase):
                 "full_actor_field_ms": round(full_actor_field_ms, 3),
             }, sort_keys=True),
         )
+        etag = result.data["meta"]["etag"]
+        self.assertTrue(etag)
+        conditional = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env)
+        with patch.object(conditional, "_client_contract_etag", return_value=etag), patch.object(
+            CONTRACT_PROJECTION_HOT_CACHE, "get_assembled_runtime_etag", return_value=etag,
+        ) as early_etag, patch(
+            "odoo.addons.smart_core.handlers.ui_contract_v2_authority.seal_runtime_contract",
+            wraps=seal_runtime_contract,
+        ) as seal:
+            revalidated = conditional.handle(payload)
+
+        self.assertTrue(revalidated.ok, revalidated.error)
+        early_etag.assert_not_called()
+        seal.assert_called_once()
 
     def _assert_practice_configuration_contracts(self):
         from odoo.addons.smart_core.delivery.delivery_engine import DeliveryEngine
