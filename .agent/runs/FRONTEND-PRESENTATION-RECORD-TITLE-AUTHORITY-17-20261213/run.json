@@ -1,0 +1,135 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "a12e58ee5f01d8cebb63ddea73dcf44bc2c2209c",
+  "scope": [
+    "frontend/apps/web/src/app/presentation/canonicalFormRenderModel.ts",
+    "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+    "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+    "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+    "scripts/verify/frontend_shared_surface_semantic_boundary_guard.py",
+    "docs/ops/iterations/frontend_presentation_record_title_authority_17_20261213.md",
+    ".agent/goals/FRONTEND-PRESENTATION-RECORD-TITLE-AUTHORITY-17-20261213.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-RECORD-TITLE-AUTHORITY-17-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing canonical form presenter, shared-surface boundary, contract basis, typecheck, lint, incremental-selection and agent ledger checks only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.canonical_form_presenter.unit verify.frontend.shared_surface_semantic_boundary.guard verify.frontend.contract_basis.unit verify.frontend.contract_form_dirty_semantics.unit verify.frontend.dev.incremental.unit verify.frontend.typecheck.strict verify.frontend.lint.src verify.agent.ledger.unit",
+      "reason": "The batch changes canonical record-title presentation and its shared-surface guard."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The final canonical form behavior must be validated against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused P0 cleanup."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "recordIdentity.titleField remains a Contract V2 dataMeta declaration."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "canonical_form_presenter": {
+      "target": "verify.frontend.canonical_form_presenter.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/canonicalFormRenderModel.ts",
+        "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "shared_surface_guard": {
+      "target": "verify.frontend.shared_surface_semantic_boundary.guard",
+      "inputs": [
+        "scripts/verify/frontend_shared_surface_semantic_boundary_guard.py",
+        "scripts/verify/test_frontend_shared_surface_semantic_boundary_guard.py",
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts"
+      ],
+      "kind": "offline"
+    },
+    "contract_basis": {
+      "target": "verify.frontend.contract_basis.unit",
+      "inputs": [
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py",
+        "docs/architecture/frontend_contract_basis_ledger.json"
+      ],
+      "kind": "offline"
+    },
+    "contract_form_dirty_semantics": {
+      "target": "verify.frontend.contract_form_dirty_semantics.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+        "frontend/apps/web/scripts/contract_form_dirty_semantics_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/canonicalFormRenderModel.ts",
+        "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/canonicalFormRenderModel.ts",
+        "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+        "frontend/apps/web/package.json"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-RECORD-TITLE-AUTHORITY-17-20261213.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-RECORD-TITLE-AUTHORITY-17-20261213/run.json",
+        "docs/ops/iterations/frontend_presentation_record_title_authority_17_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the exact FE-PRESENTATION-17 candidate, then run one precise-head PR CI and protected merge.",
+  "id": "FRONTEND-PRESENTATION-RECORD-TITLE-AUTHORITY-17-20261213",
+  "branch": "feature/frontend-presentation-record-title-authority-17-20261213",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-RECORD-TITLE-AUTHORITY-17-20261213.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_record_title_authority_17_20261213.md"
+}

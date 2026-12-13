@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-RECORD-TITLE-AUTHORITY-17-20261213",
+    "title": "Bind create-title suppression to the declared record identity",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Canonical form record-title presentation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Replace literal name/display_name title inference in the canonical form floorplan with dataContract.dataMeta.recordIdentity.titleField and guard the presentation boundary.",
+    "why_here": "The record identity field is declared by Contract V2 dataMeta; the form presenter may consume that field but must not infer it from conventional field names.",
+    "why_not_elsewhere": [
+      "No backend, model, workflow or Contract V2 schema change is required.",
+      "The record identity declaration already exists and is decoded.",
+      "Canonical create-field filtering is a pure frontend presentation decision."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/app/presentation/canonicalFormRenderModel.ts",
+        "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+        "scripts/verify/frontend_shared_surface_semantic_boundary_guard.py"
+      ],
+      "product_behavior": "During create, only the contract-declared record-title field is suppressed when its unresolved identity placeholder is New or slash; similarly named fields retain their visible facts."
+    },
+    "exclusions": [
+      "Record title text generation or translation",
+      "Contract V2 schema or backend recordIdentity projection",
+      "Page header layout, permissions or workflows",
+      "ORM, database, browser matrix, deployment or user acceptance"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-RECORD-TITLE-AUTHORITY-17-20261213/run.json"
+  }
+}

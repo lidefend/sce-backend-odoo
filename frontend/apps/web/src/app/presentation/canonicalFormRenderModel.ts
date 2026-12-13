@@ -114,6 +114,7 @@ export type CanonicalFormRenderModel = {
     presentationMode: CanonicalFormPresentationMode;
     bodyStructureAuthority?: 'containerTree' | 'compatibility';
     sourceContractSha256: string;
+    recordTitleField?: string;
   };
   shell: {
     title: string;

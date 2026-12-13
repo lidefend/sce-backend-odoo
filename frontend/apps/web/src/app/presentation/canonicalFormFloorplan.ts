@@ -77,19 +77,27 @@ function createNodeHasContent(node: CanonicalFormNode): boolean {
   return node.children.some(createNodeHasContent);
 }
 
-function unresolvedCreateIdentity(field: CanonicalFormNode['fields'][number]): boolean {
-  const code = field.fieldCode.trim().toLowerCase();
+function unresolvedCreateIdentity(field: CanonicalFormNode['fields'][number], recordTitleField: string): boolean {
+  const declaredTitleField = recordTitleField.trim();
+  const code = field.fieldCode.trim();
   const value = String(field.value ?? '').trim().toLowerCase();
-  return field.readonly && ['name', 'display_name'].includes(code) && ['new', '/'].includes(value);
+  return Boolean(declaredTitleField)
+    && field.readonly
+    && code === declaredTitleField
+    && ['new', '/'].includes(value);
 }
 
-function createReadyNode(node: CanonicalFormNode, readonlyTitleAncestor = false): CanonicalFormNode {
+function createReadyNode(
+  node: CanonicalFormNode,
+  recordTitleField: string,
+  readonlyTitleAncestor = false,
+): CanonicalFormNode {
   const shellOwnsReadonlyTitle = readonlyTitleAncestor || node.kind.trim().toLowerCase() === 'h1';
   const projected = {
     ...node,
     text: punctuationOnly(node.text) ? '' : node.text,
     fields: node.fields.filter((field) => (
-      !unresolvedCreateIdentity(field)
+      !unresolvedCreateIdentity(field, recordTitleField)
       && !(shellOwnsReadonlyTitle && field.readonly)
       && (
         !field.visible
@@ -99,7 +107,7 @@ function createReadyNode(node: CanonicalFormNode, readonlyTitleAncestor = false)
         || hasPresentableValue(field)
       )
     )),
-    children: node.children.map((child) => createReadyNode(child, shellOwnsReadonlyTitle)),
+    children: node.children.map((child) => createReadyNode(child, recordTitleField, shellOwnsReadonlyTitle)),
   };
   return {
     ...projected,
@@ -420,9 +428,13 @@ function flattenPresentableFields(nodes: CanonicalFormNode[], region: string): C
   return projected;
 }
 
-function visibleNodes(nodes: CanonicalFormNode[], mode: CanonicalFormRenderModel['identity']['mode']): CanonicalFormNode[] {
+function visibleNodes(
+  nodes: CanonicalFormNode[],
+  mode: CanonicalFormRenderModel['identity']['mode'],
+  recordTitleField = '',
+): CanonicalFormNode[] {
   return nodes
-    .map((node) => mode === 'create' ? createReadyNode(node) : node)
+    .map((node) => mode === 'create' ? createReadyNode(node, recordTitleField) : node)
     .filter((node) => node.visible && nodeHasContent(node));
 }
 
@@ -511,6 +523,7 @@ export function composeCanonicalFormFloorplan(
       options.claimedStatusbarFieldCode || '',
     ),
     renderModel.identity.mode,
+    renderModel.identity.recordTitleField || '',
   );
   const createNodes = renderModel.identity.mode === 'create'
     ? deduplicateEquivalentCreateFields(visiblePrimaryNodes)
@@ -569,7 +582,11 @@ export function composeCanonicalFormFloorplan(
   const postRelationInputNodes = semanticProductMode && writeMode
     ? fieldNodes(primaryNodes, (field) => supplementaryInputPredicate(field) && postRelationFields.has(field))
     : [];
-  const subordinateNodes = visibleNodes(renderModel.zones.subordinate, renderModel.identity.mode);
+  const subordinateNodes = visibleNodes(
+    renderModel.zones.subordinate,
+    renderModel.identity.mode,
+    renderModel.identity.recordTitleField || '',
+  );
   const primaryRelationNodes = semanticProductMode ? relationRoleNodes(primaryNodes.filter(nodeHasRelationCapability)) : [];
   const subordinateRelationNodes = semanticProductMode ? relationRoleNodes(subordinateNodes.filter(nodeHasRelationCapability)) : [];
   const relationNodes = [...primaryRelationNodes, ...subordinateRelationNodes];

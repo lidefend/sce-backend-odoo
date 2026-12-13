@@ -21,6 +21,7 @@ PROTECTED_FILES = (
     ROOT / "frontend/apps/web/src/components/action/HierarchyPlanner.vue",
     ROOT / "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
     ROOT / "frontend/apps/web/src/api/myWork.ts",
+    ROOT / "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
 )
 PROTECTED_DIRS = (
     ROOT / "frontend/apps/web/src/components/page",

@@ -912,6 +912,7 @@ export function presentContractV2Form(
       presentationMode,
       bodyStructureAuthority: structure?.structureAuthority === 'container_tree' ? 'containerTree' : 'compatibility',
       sourceContractSha256: snapshot.meta.lifecycle.integrity.contractSha256,
+      recordTitleField: text(snapshot.dataContract.dataMeta?.recordIdentity?.titleField),
     },
     shell: {
       title: text(structure?.navigation.title) || snapshot.pageInfo.pageName,
