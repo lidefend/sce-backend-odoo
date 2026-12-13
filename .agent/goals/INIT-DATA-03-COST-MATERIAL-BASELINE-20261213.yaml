@@ -47,6 +47,7 @@
         "docs/audit/init_data_01",
         "docs/ops/iterations/init_data_03_cost_material_baseline_20261213.md",
         "docs/ops/iterations/scene_material_catalog_responsibility_gap_20261213.md",
+        "docs/ops/iterations/material_uom_fact_unification_gap_20261213.md",
         ".agent/active-runs.json"
       ],
       "product_behavior": "A clean standard installation contains the 29-code cost hierarchy, ten material categories and a published material catalog maintenance entry; it contains no company-scoped material catalogs or fabricated price/inventory facts."

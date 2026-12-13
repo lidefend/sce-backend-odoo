@@ -35,6 +35,7 @@
     "docs/audit/init_data_01/installed_facts_demo.csv",
     "docs/ops/iterations/init_data_03_cost_material_baseline_20261213.md",
     "docs/ops/iterations/scene_material_catalog_responsibility_gap_20261213.md",
+    "docs/ops/iterations/material_uom_fact_unification_gap_20261213.md",
     ".agent/EXECUTION_PITFALLS.md",
     ".agent/goals/INIT-DATA-03-COST-MATERIAL-BASELINE-20261213.yaml",
     ".agent/runs/INIT-DATA-03-COST-MATERIAL-BASELINE-20261213/run.json",
@@ -112,6 +113,7 @@
         ".agent/runs/INIT-DATA-03-COST-MATERIAL-BASELINE-20261213/run.json",
         "docs/ops/iterations/init_data_03_cost_material_baseline_20261213.md",
         "docs/ops/iterations/scene_material_catalog_responsibility_gap_20261213.md",
+        "docs/ops/iterations/material_uom_fact_unification_gap_20261213.md",
         "scripts/verify/agent_ledger_consistency_guard.py",
         "scripts/verify/test_agent_ledger_consistency_guard.py"
       ],

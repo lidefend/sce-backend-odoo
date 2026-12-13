@@ -68,6 +68,8 @@ is included.
   `uom_id`; a plan line's relational `uom_id` comes from the technical product. This
   remaining calculation-facing unit binding gap is recorded for a later schema decision
   and is not expanded into a cost/inventory mechanism refactor in this batch.
+- The independent next-priority record is
+  [material_uom_fact_unification_gap_20261213.md](material_uom_fact_unification_gap_20261213.md).
 
 ## Validation evidence
 
