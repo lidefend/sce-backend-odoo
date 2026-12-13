@@ -5883,6 +5883,7 @@
     "smart_construction_core.field_sc_material_catalog__source_origin",
     "smart_construction_core.field_sc_material_catalog__spec_model",
     "smart_construction_core.field_sc_material_catalog__uom_id",
+    "smart_construction_core.field_sc_material_catalog__uom_po_id",
     "smart_construction_core.field_sc_material_catalog__website_message_ids",
     "smart_construction_core.field_sc_material_catalog__write_date",
     "smart_construction_core.field_sc_material_catalog__write_uid",
@@ -14251,11 +14252,11 @@
     {
       "abstract": false,
       "company_scoped": false,
-      "count": 36575,
+      "count": 36576,
       "installed": true,
       "model": "ir.model.data",
       "user_scoped": false,
-      "xmlidless_count": 36575
+      "xmlidless_count": 36576
     },
     {
       "abstract": false,
@@ -16048,7 +16049,7 @@
     "smart_construction_acceptance_fixture",
     "smart_construction_demo"
   ],
-  "installed_xmlids": 17811,
+  "installed_xmlids": 17812,
   "mechanism_generated_orphan_xmlids": [
     "sc_norm_engine.constraint_sc_norm_catalog_catalog_code_uniq",
     "sc_norm_engine.constraint_sc_norm_catalog_catalog_region_edition_version_uniq",
@@ -21891,6 +21892,7 @@
     "smart_construction_core.field_sc_material_catalog__source_origin",
     "smart_construction_core.field_sc_material_catalog__spec_model",
     "smart_construction_core.field_sc_material_catalog__uom_id",
+    "smart_construction_core.field_sc_material_catalog__uom_po_id",
     "smart_construction_core.field_sc_material_catalog__website_message_ids",
     "smart_construction_core.field_sc_material_catalog__write_date",
     "smart_construction_core.field_sc_material_catalog__write_uid",
@@ -30224,19 +30226,19 @@
     }
   },
   "record_facts_file": "installed_facts_standard.csv",
-  "record_facts_sha256": "c1c137f5df2797d4af7c4cbffba0ebf7538c2328dcc0d85e789e168f7d5804fe",
+  "record_facts_sha256": "7a82274c7e3dc30edca0fdfd74bbcf4cc50a3b16d4e0a83f7f5b52955aec374b",
   "schema": "sce.init_data_runtime_reconciliation.v1",
   "seed_status": "not_applicable",
-  "source_digest": "2f596a39193e5c90108fcd543c6c87ad51e2bf98685fcf1d172776225c9c1b8e",
-  "source_head": "c4f034ebe65f3544be59e66b289363d392b949e8",
+  "source_digest": "5b04097b5677d429d735fa7edcf6ea647b7903d1d593a50619e8afcb78ceb9b1",
+  "source_head": "d405b10da01650088d1c61088064c684367209d0",
   "source_xmlids": 3771,
   "summary": {
     "audit_complete": true,
-    "database_orphan_xmlid_count": 14087,
+    "database_orphan_xmlid_count": 14088,
     "explained_dynamic_orphan_xmlid_count": 0,
     "forbidden_installed_module_count": 0,
     "forbidden_installed_xmlid_count": 0,
-    "mechanism_generated_orphan_xmlid_count": 14087,
+    "mechanism_generated_orphan_xmlid_count": 14088,
     "missing_module_count": 0,
     "missing_source_xmlid_count": 7,
     "model_mismatch_count": 0,

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 
 class ScMaterialCatalog(models.Model):
@@ -24,7 +24,15 @@ class ScMaterialCatalog(models.Model):
     spec_model = fields.Char(string="规格型号", index=True)
     uom_id = fields.Many2one(
         "uom.uom",
-        string="计量单位",
+        string="库存单位",
+        required=True,
+        index=True,
+        tracking=True,
+        ondelete="restrict",
+    )
+    uom_po_id = fields.Many2one(
+        "uom.uom",
+        string="采购单位",
         required=True,
         index=True,
         tracking=True,
@@ -71,11 +79,18 @@ class ScMaterialCatalog(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get("product_id") and not self.env.user._is_superuser():
+                raise UserError(_("材料档案不能绑定由业务用户指定的原生产品。"))
+            if not vals.get("uom_po_id") and vals.get("uom_id"):
+                vals["uom_po_id"] = vals["uom_id"]
         records = super().create(vals_list)
-        records._ensure_native_product()
+        records._sync_native_product_from_catalog()
         return records
 
     def write(self, vals):
+        if vals.get("product_id") and not self.env.user._is_superuser():
+            raise UserError(_("材料档案不能由业务用户替换原生产品身份。"))
         sync_product = bool(
             {
                 "name",
@@ -84,13 +99,18 @@ class ScMaterialCatalog(models.Model):
                 "company_id",
                 "spec_model",
                 "uom_id",
+                "uom_po_id",
                 "active",
             }
             & set(vals)
         )
-        result = super().write(vals)
+        result = super(
+            ScMaterialCatalog,
+            self.with_context(skip_material_product_identity_check=True),
+        ).write(vals)
         if sync_product:
-            self._ensure_native_product()
+            self._sync_native_product_from_catalog()
+            self._check_native_product_identity()
         return result
 
     def _native_product_name(self):
@@ -110,7 +130,7 @@ class ScMaterialCatalog(models.Model):
             "default_code": self._native_product_code(),
             "type": "product",
             "uom_id": self.uom_id.id,
-            "uom_po_id": self.uom_id.id,
+            "uom_po_id": self.uom_po_id.id,
             "company_id": self.company_id.id,
             "purchase_ok": True,
             "sale_ok": False,
@@ -120,11 +140,11 @@ class ScMaterialCatalog(models.Model):
             vals["categ_id"] = self.category_id.id
         return vals
 
-    def _ensure_native_product(self):
+    def _sync_native_product_from_catalog(self):
         Product = self.env["product.product"].sudo()
         for record in self:
-            if not record.uom_id:
-                raise ValidationError(_("材料档案必须维护原生计量单位。"))
+            if not record.uom_id or not record.uom_po_id:
+                raise ValidationError(_("材料档案必须维护库存单位和采购单位。"))
             vals = record._native_product_vals()
             product = record.product_id.sudo()
             if product:
@@ -134,14 +154,39 @@ class ScMaterialCatalog(models.Model):
                 record.product_id = product.id
         return self.product_id
 
+    def _get_native_product(self):
+        self.ensure_one()
+        product = self.product_id.sudo()
+        if not product:
+            raise ValidationError(_("材料档案缺少原生产品身份。"))
+        if product.company_id != self.company_id:
+            raise ValidationError(_("材料档案与原生产品必须属于同一公司。"))
+        if product.uom_id != self.uom_id:
+            raise ValidationError(_("材料档案与库存产品的库存单位不一致。"))
+        if product.uom_po_id != self.uom_po_id:
+            raise ValidationError(_("材料档案与库存产品的采购单位不一致。"))
+        return product
+
     @api.constrains("company_id", "project_id")
     def _check_project_company(self):
         for record in self:
             if record.project_id and record.project_id.company_id != record.company_id:
                 raise ValidationError(_("材料档案所属项目必须属于同一公司。"))
 
-    @api.constrains("company_id", "product_id", "uom_id")
+    @api.constrains("uom_id", "uom_po_id")
+    def _check_purchase_uom_category(self):
+        for record in self:
+            if (
+                record.uom_id
+                and record.uom_po_id
+                and record.uom_id.category_id != record.uom_po_id.category_id
+            ):
+                raise ValidationError(_("采购单位必须与库存单位同类别。"))
+
+    @api.constrains("company_id", "product_id", "uom_id", "uom_po_id")
     def _check_native_product_identity(self):
+        if self.env.context.get("skip_material_product_identity_check"):
+            return
         for record in self:
             product = record.product_id
             if not product:
@@ -150,9 +195,9 @@ class ScMaterialCatalog(models.Model):
                 raise ValidationError(_("材料档案的原生产品必须属于同一公司。"))
             if (
                 product.uom_id != record.uom_id
-                or product.uom_po_id != record.uom_id
+                or product.uom_po_id != record.uom_po_id
             ):
-                raise ValidationError(_("材料档案与原生产品的库存单位和采购单位必须一致。"))
+                raise ValidationError(_("材料档案与原生产品的库存单位或采购单位不一致。"))
 
     @api.depends("name", "code", "spec_model")
     def _compute_display_name(self):

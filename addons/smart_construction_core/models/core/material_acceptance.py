@@ -149,7 +149,7 @@ class ScMaterialSystemDefaultMixin(models.AbstractModel):
             vals["supplier_id"] = self._sc_default_supplier_id()
             defaulted_fields.append("supplier_id")
         catalog = self.env["sc.material.catalog"].browse(vals.get("material_catalog_id")) if vals.get("material_catalog_id") else False
-        catalog_product = catalog._ensure_native_product() if catalog else False
+        catalog_product = catalog._get_native_product() if catalog else False
         if catalog:
             if not vals.get("material_spec"):
                 vals["material_spec"] = catalog.spec_model or ""
@@ -183,7 +183,7 @@ class ScMaterialSystemDefaultMixin(models.AbstractModel):
     def _sc_apply_catalog_to_record(self, record, catalog):
         if not catalog:
             return
-        record.product_id = catalog._ensure_native_product()
+        record.product_id = catalog._get_native_product()
         record.product_uom_id = catalog.uom_id
         record.material_spec = catalog.spec_model or record.material_spec
 
@@ -1533,25 +1533,48 @@ class ScMaterialInbound(models.Model):
             record.project_id = acceptance.project_id
             record.supplier_id = acceptance.supplier_id
             record.line_ids = [(5, 0, 0)] + [
-                (
-                    0,
-                    0,
-                    {
-                        "acceptance_line_id": line.id,
-                        "product_id": line.product_id.id,
-                        "material_catalog_id": line.material_catalog_id.id,
-                        "material_spec": line.material_spec,
-                        "product_uom_id": line.product_uom_id.id,
-                        "qty": line.accepted_qty or line.received_qty,
-                        "unit_price": line.purchase_order_line_id.price_unit
-                        or line.purchase_request_line_id.estimated_unit_price
-                        or 0.0,
-                        "note": line.issue_note,
-                    },
-                )
+                (0, 0, record._prepare_acceptance_inbound_line_vals(line))
                 for line in acceptance.line_ids
                 if line.result in ("accepted", "partial") and (line.accepted_qty or line.received_qty)
             ]
+
+    def _prepare_acceptance_inbound_line_vals(self, line):
+        self.ensure_one()
+        line._sc_validate_material_uom()
+        product = line.product_id
+        target_uom = line.product_uom_id or product.uom_id
+        source_uom = target_uom
+        source_price = 0.0
+        if line.purchase_order_line_id:
+            source = line.purchase_order_line_id
+            if source.product_id != product:
+                raise ValidationError(_("验收明细与来源采购订单的产品身份不一致。"))
+            source_uom = source.product_uom
+            source_price = source.price_unit
+        elif line.purchase_request_line_id:
+            source = line.purchase_request_line_id
+            if source.product_id != product:
+                raise ValidationError(_("验收明细与来源采购申请的产品身份不一致。"))
+            source_uom = source.product_uom_id
+            source_price = source.estimated_unit_price
+        if (
+            source_uom
+            and target_uom
+            and source_uom.category_id != target_uom.category_id
+        ):
+            raise ValidationError(_("采购来源单位与入库单位必须同类别。"))
+        if source_uom and target_uom and source_uom != target_uom:
+            source_price = source_uom._compute_price(source_price, target_uom)
+        return {
+            "acceptance_line_id": line.id,
+            "product_id": product.id,
+            "material_catalog_id": line.material_catalog_id.id,
+            "material_spec": line.material_spec,
+            "product_uom_id": target_uom.id,
+            "qty": line.accepted_qty or line.received_qty,
+            "unit_price": source_price,
+            "note": line.issue_note,
+        }
 
     def action_load_acceptance_lines(self):
         for record in self:

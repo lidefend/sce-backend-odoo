@@ -61,9 +61,9 @@ acceptance are not claimed.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Python syntax for changed models/tests/tools | PASS, 18 files compiled in memory | command output retained in the batch session |
-| `make verify.init_data.fact_inventory.static` | PASS, 17 tests, 5,336 facts | source digest `2f596a39193e5c90108fcd543c6c87ad51e2bf98685fcf1d172776225c9c1b8e` |
+| `make verify.init_data.fact_inventory.static` | PASS, 17 tests, 5,336 facts | `.runtime/agent-runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/init-data-static-r1.log` |
 | `make verify.agent.ledger.unit` | PASS | 18 tests; `.runtime/agent-runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/agent-ledger-final.log` |
-| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797161445142520425/odoo.log`; fresh template installation |
+| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797163632799958288/odoo.log`; fresh template installation |
 | `make verify.init_data.standard.orm` | module/readback PASS | record facts 4,771; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0 |
 | `make verify.init_data.demo.orm` | module/readback PASS; known Seed failure retained | record facts 5,336; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0; `seed=failed` |
 | `make verify.test.coverage.registry` | PASS, 21 tests | 252 tag groups all gated or dispositioned |
@@ -85,7 +85,24 @@ Both are `PD003/BANK_ACCOUNT_PATTERN` synthetic Demo fixture exemptions. No
 scanner rule, directory, wildcard or real-data exemption was added.
 
 Static, standard and Demo evidence share source digest
-`2f596a39193e5c90108fcd543c6c87ad51e2bf98685fcf1d172776225c9c1b8e`.
+`5b04097b5677d429d735fa7edcf6ea647b7903d1d593a50619e8afcb78ceb9b1`.
 The standard database contains no forced company material catalog; the 23-row template
 remains optional. Demo catalog source records now carry native UoM references, and the
 080 steel catalog reuses its existing native product identity.
+
+### Review R1 remediation
+
+- Acceptance-to-inbound preparation derives the source price UoM from the purchase
+  order or purchase request and applies native `_compute_price()` when the accepted
+  unit differs. The real `action_load_acceptance_lines()` path verifies 2 t at
+  3,500 per t received as 2,000 kg and preserves a 7,000 amount.
+- Supplier cumulative-return checks convert current and historical return quantities
+  into the source inbound UoM, compare with native rounding, validate source
+  product/catalog identity, and aggregate multiple lines for the same source.
+- Product creation and synchronization occur only during material-catalog create/write.
+  Business users cannot set or replace `product_id`; business paths only read and
+  validate the linked product.
+- `uom_po_id` supports an independent purchase unit within the same native UoM
+  category while `uom_id` remains the stock unit.
+- Material plan lines require the exact product linked by the material catalog, and
+  `product_id` is protected after the plan leaves draft.

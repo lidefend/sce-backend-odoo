@@ -181,6 +181,7 @@
                     <group string="单位与价格">
                         <group>
                             <field name="uom_id" required="1"/>
+                            <field name="uom_po_id" required="1"/>
                             <field name="product_id" readonly="1"/>
                         </group>
                         <group>

@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree
 
+from odoo import fields
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools import html2plaintext
@@ -348,6 +349,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'category_id',
             'company_id',
             'uom_id',
+            'uom_po_id',
             'product_id',
             'active',
         ):
@@ -411,6 +413,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'category_id',
             'company_id',
             'uom_id',
+            'uom_po_id',
             'product_id',
         }.issubset(contract_fields))
 
@@ -591,6 +594,187 @@ class TestScenarioDirectInitialization(TransactionCase):
             'uom_id': ton.id,
         })
         self.assertNotEqual(rebar.product_id, rebar20.product_id)
+        with self.assertRaises(ValidationError):
+            material_line.write({'product_id': rebar20.product_id.id})
+
+        rebar_kg = MaterialCatalog.create({
+            'code': 'TEST-MAT-REBAR16-KG',
+            'name': '热轧带肋钢筋',
+            'category_id': categories['material_category_steel'].id,
+            'company_id': self.env.company.id,
+            'spec_model': 'HRB400E Φ16 采购吨',
+            'uom_id': kilogram.id,
+            'uom_po_id': ton.id,
+        })
+        self.assertEqual(rebar_kg.product_id.uom_id, kilogram)
+        self.assertEqual(rebar_kg.product_id.uom_po_id, ton)
+
+        locked_plan = self.env['project.material.plan'].sudo().create({
+            'project_id': material_project.id,
+            'state': 'approved',
+            'line_ids': [(0, 0, {
+                'material_catalog_id': rebar20.id,
+                'quantity': 1.0,
+            })],
+        })
+        with self.assertRaises(UserError):
+            locked_plan.line_ids.write({'product_id': rebar.product_id.id})
+
+        supplier = self.env['res.partner'].sudo().create({
+            'name': 'Material UOM supplier',
+            'supplier_rank': 1,
+        })
+        purchase_order = self.env['purchase.order'].sudo().create({
+            'partner_id': supplier.id,
+            'project_id': material_project.id,
+            'order_line': [(0, 0, {
+                'product_id': rebar.product_id.id,
+                'name': rebar.product_id.display_name,
+                'product_qty': 2.0,
+                'product_uom': ton.id,
+                'price_unit': 3500.0,
+                'date_planned': fields.Datetime.now(),
+            })],
+        })
+        acceptance = self.env['sc.material.acceptance'].sudo().create({
+            'project_id': material_project.id,
+            'supplier_id': supplier.id,
+            'purchase_order_id': purchase_order.id,
+            'line_ids': [(0, 0, {
+                'purchase_order_line_id': purchase_order.order_line.id,
+                'material_catalog_id': rebar.id,
+                'received_qty': 2000.0,
+                'accepted_qty': 2000.0,
+                'product_uom_id': kilogram.id,
+                'result': 'accepted',
+            })],
+        })
+        converted_inbound = self.env['sc.material.inbound'].sudo().create({
+            'project_id': material_project.id,
+            'supplier_id': supplier.id,
+            'acceptance_id': acceptance.id,
+        })
+        converted_inbound.action_load_acceptance_lines()
+        converted_line = converted_inbound.line_ids
+        self.assertEqual(converted_line.product_id, rebar.product_id)
+        self.assertEqual(converted_line.product_uom_id, kilogram)
+        self.assertEqual(converted_line.qty, 2000.0)
+        self.assertAlmostEqual(converted_line.unit_price, 3.5)
+        self.assertAlmostEqual(converted_line.amount, 7000.0)
+
+        source_line = self.env['sc.material.inbound.line'].sudo().create({
+            'inbound_id': inbound.id,
+            'material_catalog_id': rebar.id,
+            'qty': 2.0,
+            'unit_price': 3500.0,
+        })
+        first_return = self.env['sc.material.supplier.return'].sudo().create({
+            'project_id': material_project.id,
+            'source_inbound_id': inbound.id,
+            'supplier_id': supplier.id,
+            'line_ids': [(0, 0, {
+                'source_inbound_line_id': source_line.id,
+                'material_catalog_id': rebar.id,
+                'product_uom_id': kilogram.id,
+                'qty': 500.0,
+                'unit_price': 3.5,
+            })],
+        })
+        first_return.state = 'returned'
+        second_return = self.env['sc.material.supplier.return'].sudo().create({
+            'project_id': material_project.id,
+            'source_inbound_id': inbound.id,
+            'supplier_id': supplier.id,
+            'line_ids': [(0, 0, {
+                'source_inbound_line_id': source_line.id,
+                'material_catalog_id': rebar.id,
+                'product_uom_id': kilogram.id,
+                'qty': 1500.0,
+                'unit_price': 3.5,
+            })],
+        })
+        second_return._check_returnable_quantities()
+        excessive_return = self.env['sc.material.supplier.return'].sudo().create({
+            'project_id': material_project.id,
+            'source_inbound_id': inbound.id,
+            'supplier_id': supplier.id,
+            'line_ids': [(0, 0, {
+                'source_inbound_line_id': source_line.id,
+                'material_catalog_id': rebar.id,
+                'product_uom_id': ton.id,
+                'qty': 3.0,
+                'unit_price': 3500.0,
+            })],
+        })
+        with self.assertRaises(ValidationError):
+            excessive_return._check_returnable_quantities()
+        grouped_return = self.env['sc.material.supplier.return'].sudo().create({
+            'project_id': material_project.id,
+            'source_inbound_id': inbound.id,
+            'supplier_id': supplier.id,
+            'line_ids': [
+                (0, 0, {
+                    'source_inbound_line_id': source_line.id,
+                    'material_catalog_id': rebar.id,
+                    'product_uom_id': kilogram.id,
+                    'qty': 1200.0,
+                    'unit_price': 3.5,
+                }),
+                (0, 0, {
+                    'source_inbound_line_id': source_line.id,
+                    'material_catalog_id': rebar.id,
+                    'product_uom_id': kilogram.id,
+                    'qty': 900.0,
+                    'unit_price': 3.5,
+                }),
+            ],
+        })
+        with self.assertRaises(ValidationError):
+            grouped_return._check_returnable_quantities()
+
+        business_user = self.env['res.users'].sudo().create({
+            'name': 'Material UOM business user',
+            'login': 'material_uom_business_user',
+            'email': 'material_uom_business_user@example.invalid',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('project.group_project_user').id,
+                self.env.ref(
+                    'smart_construction_core.group_sc_cap_material_user'
+                ).id,
+            ])],
+        })
+        product_snapshot = rebar.product_id.read([
+            'name',
+            'default_code',
+            'categ_id',
+            'company_id',
+            'uom_id',
+            'uom_po_id',
+            'type',
+            'purchase_ok',
+            'sale_ok',
+            'active',
+        ])[0]
+        business_plan = self.env['project.material.plan'].with_user(
+            business_user
+        ).create({
+            'project_id': material_project.id,
+            'line_ids': [(0, 0, {
+                'material_catalog_id': rebar.id,
+                'quantity': 1.0,
+            })],
+        })
+        self.assertEqual(business_plan.line_ids.product_id, rebar.product_id)
+        self.assertEqual(
+            rebar.product_id.read(list(product_snapshot))[0],
+            product_snapshot,
+        )
+        with self.assertRaises(UserError):
+            rebar.with_user(business_user).write({
+                'product_id': rebar20.product_id.id,
+            })
+
         Scenario = self.env['sc.product.scenario'].sudo().with_context(active_test=False)
         records = Scenario.search([])
         self.assertTrue(records, 'installation produced no scenario facts')

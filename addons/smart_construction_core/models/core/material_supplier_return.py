@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.tools.float_utils import float_compare
 
 
 class ScMaterialSupplierReturn(models.Model):
@@ -172,24 +173,52 @@ class ScMaterialSupplierReturn(models.Model):
     def _check_returnable_quantities(self):
         ReturnLine = self.env["sc.material.supplier.return.line"]
         for record in self:
+            current_by_source = {}
             for line in record.line_ids:
                 if line.qty <= 0:
                     raise ValidationError(_("退货数量必须大于 0。"))
+                line._sc_validate_material_uom()
                 source = line.source_inbound_line_id
                 if not source:
                     continue
                 if record.source_inbound_id and source.inbound_id != record.source_inbound_id:
                     raise ValidationError(_("退货明细与来源入库单不一致。"))
-                already_returned = sum(
-                    ReturnLine.search(
-                        [
-                            ("source_inbound_line_id", "=", source.id),
-                            ("return_id.state", "=", "returned"),
-                            ("return_id", "!=", record.id),
-                        ]
-                    ).mapped("qty")
+                if line.product_id != source.product_id:
+                    raise ValidationError(_("退货材料必须与来源入库产品一致。"))
+                if (
+                    source.material_catalog_id
+                    and line.material_catalog_id != source.material_catalog_id
+                ):
+                    raise ValidationError(_("退货材料档案必须与来源入库材料档案一致。"))
+                source_uom = source.product_uom_id or source.product_id.uom_id
+                return_uom = line.product_uom_id or source_uom
+                if source_uom.category_id != return_uom.category_id:
+                    raise ValidationError(_("退货单位必须与来源入库单位同类别。"))
+                current_by_source[source] = current_by_source.get(source, 0.0) + return_uom._compute_quantity(
+                    line.qty,
+                    source_uom,
                 )
-                if line.qty + already_returned > source.qty:
+            for source, current_qty in current_by_source.items():
+                source_uom = source.product_uom_id or source.product_id.uom_id
+                previous_lines = ReturnLine.search(
+                    [
+                        ("source_inbound_line_id", "=", source.id),
+                        ("return_id.state", "=", "returned"),
+                        ("return_id", "!=", record.id),
+                    ]
+                )
+                already_returned = sum(
+                    (line.product_uom_id or source_uom)._compute_quantity(
+                        line.qty,
+                        source_uom,
+                    )
+                    for line in previous_lines
+                )
+                if float_compare(
+                    already_returned + current_qty,
+                    source.qty,
+                    precision_rounding=source_uom.rounding,
+                ) > 0:
                     raise ValidationError(
                         _(
                             "材料 %(material)s 的累计退货数量不能超过来源入库数量 %(qty)s。"

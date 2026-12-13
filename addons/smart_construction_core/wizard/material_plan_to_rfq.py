@@ -97,7 +97,7 @@ class MaterialPlanToRfqWizard(models.TransientModel):
                     raise UserError(_("物资计划缺少材料档案，请补全材料档案后再生成询比价。"))
                 product = getattr(line, "product_id", None)
                 if not product:
-                    product = material_catalog._ensure_native_product()
+                    product = material_catalog._get_native_product()
                 if not product:
                     raise UserError(_("材料档案缺少原生产品身份，请联系管理员。"))
                 qty = (

@@ -5883,6 +5883,7 @@
     "smart_construction_core.field_sc_material_catalog__source_origin",
     "smart_construction_core.field_sc_material_catalog__spec_model",
     "smart_construction_core.field_sc_material_catalog__uom_id",
+    "smart_construction_core.field_sc_material_catalog__uom_po_id",
     "smart_construction_core.field_sc_material_catalog__website_message_ids",
     "smart_construction_core.field_sc_material_catalog__write_date",
     "smart_construction_core.field_sc_material_catalog__write_uid",
@@ -14446,11 +14447,11 @@
     {
       "abstract": false,
       "company_scoped": false,
-      "count": 36803,
+      "count": 36804,
       "installed": true,
       "model": "ir.model.data",
       "user_scoped": false,
-      "xmlidless_count": 36803
+      "xmlidless_count": 36804
     },
     {
       "abstract": false,
@@ -16791,7 +16792,7 @@
   "forbidden_modules": [
     "smart_construction_acceptance_fixture"
   ],
-  "installed_xmlids": 18039,
+  "installed_xmlids": 18040,
   "mechanism_generated_orphan_xmlids": [
     "sc_norm_engine.constraint_sc_norm_catalog_catalog_code_uniq",
     "sc_norm_engine.constraint_sc_norm_catalog_catalog_region_edition_version_uniq",
@@ -22634,6 +22635,7 @@
     "smart_construction_core.field_sc_material_catalog__source_origin",
     "smart_construction_core.field_sc_material_catalog__spec_model",
     "smart_construction_core.field_sc_material_catalog__uom_id",
+    "smart_construction_core.field_sc_material_catalog__uom_po_id",
     "smart_construction_core.field_sc_material_catalog__website_message_ids",
     "smart_construction_core.field_sc_material_catalog__write_date",
     "smart_construction_core.field_sc_material_catalog__write_uid",
@@ -31220,19 +31222,19 @@
     }
   },
   "record_facts_file": "installed_facts_demo.csv",
-  "record_facts_sha256": "8269161f4be7a9b47ec1651709dcb624d0b4b2fd2d58b82c58701538f135f5a2",
+  "record_facts_sha256": "8e485cb973c59eb696c0d4c9419653b109a4525eaebe5b81ef5cf491377b551a",
   "schema": "sce.init_data_runtime_reconciliation.v1",
   "seed_status": "failed",
-  "source_digest": "2f596a39193e5c90108fcd543c6c87ad51e2bf98685fcf1d172776225c9c1b8e",
-  "source_head": "c4f034ebe65f3544be59e66b289363d392b949e8",
+  "source_digest": "5b04097b5677d429d735fa7edcf6ea647b7903d1d593a50619e8afcb78ceb9b1",
+  "source_head": "d405b10da01650088d1c61088064c684367209d0",
   "source_xmlids": 4175,
   "summary": {
     "audit_complete": true,
-    "database_orphan_xmlid_count": 14147,
+    "database_orphan_xmlid_count": 14148,
     "explained_dynamic_orphan_xmlid_count": 50,
     "forbidden_installed_module_count": 0,
     "forbidden_installed_xmlid_count": 0,
-    "mechanism_generated_orphan_xmlid_count": 14097,
+    "mechanism_generated_orphan_xmlid_count": 14098,
     "missing_module_count": 0,
     "missing_source_xmlid_count": 243,
     "model_mismatch_count": 0,

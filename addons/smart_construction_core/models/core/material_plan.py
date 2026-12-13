@@ -560,7 +560,7 @@ class ProjectMaterialPlanLine(models.Model):
             catalog = self.env["sc.material.catalog"].browse(vals.get("material_catalog_id")) if vals.get("material_catalog_id") else False
             if catalog:
                 vals.setdefault("spec", catalog.spec_model or False)
-                product = catalog._ensure_native_product()
+                product = catalog._get_native_product()
                 vals["product_id"] = product.id
                 if not vals.get("uom_id"):
                     vals["uom_id"] = catalog.uom_id.id
@@ -578,7 +578,7 @@ class ProjectMaterialPlanLine(models.Model):
             if not catalog:
                 continue
             line.spec = catalog.spec_model or False
-            line.product_id = catalog._ensure_native_product()
+            line.product_id = catalog._get_native_product()
             line.uom_id = catalog.uom_id
 
     @api.onchange("product_id")
@@ -587,9 +587,12 @@ class ProjectMaterialPlanLine(models.Model):
             if line.product_id and not line.material_catalog_id:
                 line.uom_id = line.product_id.uom_po_id or line.product_id.uom_id
 
-    @api.constrains("product_id", "uom_id")
+    @api.constrains("material_catalog_id", "product_id", "uom_id")
     def _check_uom_category(self):
         for line in self:
+            if line.material_catalog_id:
+                if line.product_id != line.material_catalog_id._get_native_product():
+                    raise ValidationError(_("计划行产品必须与材料档案对应的原生产品一致。"))
             if line.product_id and line.uom_id:
                 base_uom = line.product_id.uom_po_id or line.product_id.uom_id
                 if line.uom_id.category_id != base_uom.category_id:
@@ -598,7 +601,7 @@ class ProjectMaterialPlanLine(models.Model):
     def _ensure_material_product(self):
         for line in self:
             if line.material_catalog_id:
-                product = line.material_catalog_id._ensure_native_product()
+                product = line.material_catalog_id._get_native_product()
                 if line.product_id != product:
                     line.product_id = product
                 if not line.uom_id:
@@ -609,7 +612,15 @@ class ProjectMaterialPlanLine(models.Model):
     # 硬约束：非草稿状态禁止修改/删除明细
     def write(self, vals):
         vals = dict(vals or {})
-        lock_fields = {"material_catalog_id", "spec", "quantity", "uom_id", "vendor_id", "note"}
+        lock_fields = {
+            "material_catalog_id",
+            "product_id",
+            "spec",
+            "quantity",
+            "uom_id",
+            "vendor_id",
+            "note",
+        }
         for line in self:
             if line.plan_id and line.plan_id.state != "draft" and lock_fields.intersection(vals):
                 raise UserError(_("已确认/完成的物资计划不允许修改明细。"))
@@ -642,7 +653,7 @@ class ProjectMaterialPlanLine(models.Model):
                     ):
                         line_vals["spec"] = new_catalog.spec_model or False
                     line_vals["product_id"] = (
-                        new_catalog._ensure_native_product().id
+                        new_catalog._get_native_product().id
                         if new_catalog
                         else line_vals.get("product_id")
                     )
