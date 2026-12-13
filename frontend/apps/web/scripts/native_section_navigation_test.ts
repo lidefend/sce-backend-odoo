@@ -17,6 +17,13 @@ import {
   contractSurfaceNavigationItems,
 } from '../src/pages/contractForm/nativeSectionNavigation';
 import * as nativeSectionNavigationModule from '../src/pages/contractForm/nativeSectionNavigation';
+import { resolveTemplateSectionPresentation } from '../src/components/template/sectionPresentation.mapper';
+
+assert.equal(
+  resolveTemplateSectionPresentation({ title: '', kind: 'group' }).title,
+  '',
+  'a section without a contract title must not receive a synthetic information-group label',
+);
 
 assert.equal(sectionRevealTargetsContain('["field:line_ids:relation-collection"]', 'field:line_ids:relation-collection'), true);
 assert.equal(sectionRevealTargetsContain('["field:line_ids:relation-collection-extra"]', 'field:line_ids:relation-collection'), false);
@@ -374,6 +381,17 @@ assert.equal(
   relationSections.some((item) => item.sourceIdentity === 'descriptor.attachments'),
   false,
   'only descriptor-declared attachment semantics remove a relation from business navigation',
+);
+assert.deepEqual(
+  relationshipCollectionNavigationItems([node({
+    nodeId: 'section.untitled.relation',
+    fields: [field({
+      widgetId: 'lines.untitled', fieldCode: 'untitled_line_ids', fieldType: 'one2many',
+      semanticRole: 'relation', label: '',
+    })],
+  })]),
+  [],
+  'a visible relation without a contract-declared label must not receive a synthetic navigation title',
 );
 
 const repeatedRelationOccurrences = workspaceSectionNavigationItems([node({

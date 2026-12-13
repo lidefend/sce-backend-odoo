@@ -399,10 +399,12 @@ export function relationshipCollectionNavigationItems(
 
   nodes.forEach((node) => visit(node));
   candidates.forEach((field) => {
+    const label = String(field.label || '').trim();
+    if (!label) return;
     const key = `field:${field.widgetId}:relation`;
     items.push({
       key,
-      label: String(field.label || '关系明细').trim() || '关系明细',
+      label,
       selector: selectorFor(key),
       role: 'relation',
       contentKind: 'relation-collection',

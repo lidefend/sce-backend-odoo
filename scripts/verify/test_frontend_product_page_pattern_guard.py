@@ -83,6 +83,49 @@ class ProductPagePatternGuardTest(unittest.TestCase):
         with patch("pathlib.Path.read_text", altered):
             self.assertTrue(any("region-titles" in item for item in validate()))
 
+    def test_relation_navigation_cannot_fallback_to_platform_label(self):
+        real = Path.read_text
+
+        def altered(path, *args, **kwargs):
+            value = real(path, *args, **kwargs)
+            if path.name == "nativeSectionNavigation.ts":
+                return value.replace(
+                    "const label = String(field.label || '').trim();",
+                    "const label = String(field.label || '关系明细').trim();",
+                    1,
+                )
+            return value
+
+        with patch("pathlib.Path.read_text", altered):
+            self.assertTrue(any("关系明细" in item for item in validate()))
+
+    def test_shared_section_and_status_labels_require_declarations(self):
+        real = Path.read_text
+
+        def altered(path, *args, **kwargs):
+            value = real(path, *args, **kwargs)
+            if path.name == "sectionPresentation.mapper.ts":
+                return value.replace("title: rawTitle,", "title: rawTitle || '信息分组',", 1)
+            if path.name == "detailLayoutRuntime.ts":
+                return value.replace(
+                    "const tabLabel = (rawLabel: string): string => String(rawLabel || '').trim();",
+                    "const tabLabel = (rawLabel: string): string => String(rawLabel || '').trim() || '信息页签';",
+                    1,
+                )
+            if path.name == "ContractFormProductHeader.vue":
+                return value.replace(
+                    "?.label || ''",
+                    "?.label || '未设置'",
+                    1,
+                )
+            return value
+
+        with patch("pathlib.Path.read_text", altered):
+            failures = validate()
+            self.assertTrue(any("信息分组" in item for item in failures))
+            self.assertTrue(any("信息页签" in item for item in failures))
+            self.assertTrue(any("未设置" in item for item in failures))
+
 
 if __name__ == "__main__":
     unittest.main()

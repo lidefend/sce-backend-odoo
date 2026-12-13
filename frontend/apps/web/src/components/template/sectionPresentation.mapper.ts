@@ -19,7 +19,7 @@ export function resolveTemplateSectionPresentation(
   void _options;
   const rawTitle = String(section.title || '').trim();
   return {
-    title: rawTitle || '信息分组',
+    title: rawTitle,
     hint: '',
     tone: 'core',
     isAdvanced: false,

@@ -1,0 +1,144 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "07784c43e2a5e593603bffff0f7ab469acd96165",
+  "scope": [
+    "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+    "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+    "frontend/apps/web/src/components/template/sectionPresentation.mapper.ts",
+    "frontend/apps/web/src/app/runtime/detailLayoutRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
+    "frontend/apps/web/scripts/native_section_navigation_test.ts",
+    "scripts/verify/frontend_product_page_pattern_guard.py",
+    "scripts/verify/test_frontend_product_page_pattern_guard.py",
+    "docs/ops/iterations/frontend_presentation_region_label_fallbacks_19_20261213.md",
+    ".agent/goals/FRONTEND-PRESENTATION-REGION-LABEL-FALLBACKS-19-20261213.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-REGION-LABEL-FALLBACKS-19-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing native section navigation, product page pattern, contract basis, typecheck, lint, incremental-selection and agent ledger checks only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.native_section_navigation.unit verify.frontend.form_structure_surface_contract.unit verify.frontend.product_page_pattern.unit verify.frontend.contract_basis.unit verify.frontend.dev.incremental.unit verify.frontend.typecheck.strict verify.frontend.lint.src verify.agent.ledger.unit",
+      "reason": "The batch changes active form-region navigation label admission and its static guard."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI, including frontend_release_gate build and integration checks",
+      "reason": "The exact candidate must be validated against current main, including the frontend release build."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused P0 cleanup."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Relation collection and supplemental region titles remain contract-declared presentation facts."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "native_section_navigation": {
+      "target": "verify.frontend.native_section_navigation.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+        "frontend/apps/web/src/components/template/sectionPresentation.mapper.ts",
+        "frontend/apps/web/scripts/native_section_navigation_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "product_page_pattern": {
+      "target": "verify.frontend.product_page_pattern.unit",
+      "inputs": [
+        "scripts/verify/frontend_product_page_pattern_guard.py",
+        "scripts/verify/test_frontend_product_page_pattern_guard.py",
+        "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+        "frontend/apps/web/src/components/template/sectionPresentation.mapper.ts",
+        "frontend/apps/web/src/app/runtime/detailLayoutRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue"
+      ],
+      "kind": "offline"
+    },
+    "form_structure_surface_contract": {
+      "target": "verify.frontend.form_structure_surface_contract.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+        "frontend/apps/web/scripts/form_structure_surface_contract_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "contract_basis": {
+      "target": "verify.frontend.contract_basis.unit",
+      "inputs": [
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py",
+        "docs/architecture/frontend_contract_basis_ledger.json"
+      ],
+      "kind": "offline"
+    },
+    "dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+        "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+        "frontend/apps/web/src/components/template/sectionPresentation.mapper.ts",
+        "frontend/apps/web/src/app/runtime/detailLayoutRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+        "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+        "frontend/apps/web/src/components/template/sectionPresentation.mapper.ts",
+        "frontend/apps/web/src/app/runtime/detailLayoutRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
+        "frontend/apps/web/package.json"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-REGION-LABEL-FALLBACKS-19-20261213.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-REGION-LABEL-FALLBACKS-19-20261213/run.json",
+        "docs/ops/iterations/frontend_presentation_region_label_fallbacks_19_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Append the consolidated frontend fallback closure to PR #1252, update its exact head, wait once for final required CI, then merge through the protected PR flow.",
+  "id": "FRONTEND-PRESENTATION-REGION-LABEL-FALLBACKS-19-20261213",
+  "branch": "feature/frontend-presentation-region-label-fallbacks-19-20261213",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-REGION-LABEL-FALLBACKS-19-20261213.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_region_label_fallbacks_19_20261213.md"
+}
