@@ -124,7 +124,7 @@
   "blockers": [
     "PIT-134: local ci.local.iteration expanded this P4 audit-test delta into descriptor_conformance and remained blocked by the pre-existing SCENE_NATIVE_TARGET_NOT_AUTHORIZED failure in the reused smart_construction_bundle test template. The R2 audit-target change does not modify that mechanism; exact targeted checks and exact-head remote CI remain the governing evidence."
   ],
-  "next_exact_step": "Commit the R2 scenario gap-status alignment, update PR #1260, and wait for exact-head review and required CI.",
+  "next_exact_step": "Push the R2 scenario gap-status alignment to PR #1260 and wait for exact-head review and required CI.",
   "id": "INIT-DATA-03-COST-MATERIAL-BASELINE-20261213",
   "branch": "feature/init-data-03-cost-material-baseline-20261213",
   "status": "active",

@@ -130,6 +130,6 @@ evidence is stored under `docs/audit/init_data_01/`.
 
 ## Status
 
-R2 status alignment is implemented and its targeted local checks have passed. Updating
-PR #1260 and waiting for exact-head required CI remain pending. Mainline, deployment and
-user acceptance are not claimed.
+R2 status alignment is committed and its targeted local checks have passed. PR #1260
+exact-head required CI remains pending. Mainline, deployment and user acceptance are not
+claimed.
