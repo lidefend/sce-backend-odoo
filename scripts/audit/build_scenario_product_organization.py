@@ -1278,11 +1278,11 @@ NEXT_OVERRIDES = {
 KNOWN_GAPS = [
     {
         "id": "GAP-01",
-        "status": "release_scope_change_required",
+        "status": "deferred_scene_responsibility",
         "evidence": "原生菜单树存在 menu_sc_material_catalog，但 product_menu_source 未发布该入口；project.material.plan 在提交前强制要求 material_catalog_id。",
         "issue": "已发布办理面缺少“材料档案”。",
         "impact": "材料计划提交要求 material_catalog_id，但当前用户没有已发布的材料档案维护入口。",
-        "recommendation": "接受为发布范围变更候选：复用既有 menu_sc_material_catalog 作为供应链与资源中心正式入口；该入口纳入发布前，材料计划保留“依赖未发布主数据”，不能标记为完整可运行。",
+        "recommendation": "转场景职责专题：原子能力链已存在，但场景产品导航尚未纳入材料档案；由场景职责同步专题决定场景归属、顺序和发布口径，本 INIT 批次不关闭该场景缺口。",
         "affected_paths": "supply.procurement → supply.inventory → material.settlement",
     },
     {
@@ -2254,6 +2254,7 @@ def render_markdown(payload):
         "",
         "- `resolved_reuse_existing_page`：已由现有办理面承接，不需要新增同名页面。",
         "- `connection_fix_required`：页面存在，但只有对象上下文、目标动作和返回链补齐后才能标记为完整可运行。",
+        "- `deferred_scene_responsibility`：原子能力已存在，但场景归属、顺序和产品导航发布尚未闭合；该缺口保留，不由当前组织批次关闭。",
         "- `release_scope_change_required` / `release_scope_or_connection_required`：当前已发布办理面不能独立闭合，受影响路径保持待实现，不计入组织定稿后的已运行结果。",
     ])
     lines.extend([

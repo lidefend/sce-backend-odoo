@@ -406,7 +406,7 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
         self.assertEqual(
             gap_status,
             {
-                "GAP-01": "release_scope_change_required",
+                "GAP-01": "deferred_scene_responsibility",
                 "GAP-02": "resolved_reuse_existing_page",
                 "GAP-03": "connection_fix_required",
                 "GAP-04": "connection_fix_required",

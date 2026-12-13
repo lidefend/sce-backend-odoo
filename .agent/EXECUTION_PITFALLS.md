@@ -1156,3 +1156,11 @@
 - 必须：For human-readable HTML product facts, normalize the installed value with html2plaintext before exact text comparison while retaining exact checks for name and calculation fields.
 - 验证：Re-run verify.product.fact_closure.orm with a normalized note assertion and require the sole selected test to pass with database_installation and installed_facts_to_generated_contract evidence.
 - 来源：.runtime/test-baseline/1797145099961693778/odoo.log: payment_term.note Markup mismatch at test_scenario_direct_entry_initialization.py line 145
+
+### PIT-143 — CSV template assertion compares complete row items
+
+- 现象：A material template test expected a five-field mapping to be contained as a complete dict_items view in a CSV row that also carries optional auxiliary unit and remark columns.
+- 根因：dict_items containment requires all key-value pairs to match, so it is unsuitable for asserting a required subset of a CSV row.
+- 必须：Assert each required CSV field individually or compare a projected subset; reserve complete-row equality for schemas with an exact declared column set.
+- 验证：Re-run verify.product.fact_closure.orm after changing the template assertion to compare required fields one by one.
+- 来源：.runtime/test-baseline/1797152196671185680/odoo.log: template row dict_items mismatch at test_scenario_direct_entry_initialization.py line 310

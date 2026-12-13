@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="cost_code_lab" model="project.cost.code">
+        <field name="name">人工成本</field>
+        <field name="code">LAB</field>
+        <field name="type">labor</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_lab_own" model="project.cost.code">
+        <field name="name">自有作业人员人工</field>
+        <field name="code">LAB-01</field>
+        <field name="parent_id" ref="cost_code_lab"/>
+        <field name="type">labor</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_lab_casual" model="project.cost.code">
+        <field name="name">零星用工</field>
+        <field name="code">LAB-02</field>
+        <field name="parent_id" ref="cost_code_lab"/>
+        <field name="type">labor</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="cost_code_mat" model="project.cost.code">
+        <field name="name">材料成本</field>
+        <field name="code">MAT</field>
+        <field name="type">material</field>
+        <field name="active">1</field>
+        <field name="note">材料实际耗用和入库确认使用的标准自动归集科目。</field>
+    </record>
+    <record id="cost_code_mat_steel" model="project.cost.code">
+        <field name="name">钢材</field>
+        <field name="code">MAT-01</field>
+        <field name="parent_id" ref="cost_code_mat"/>
+        <field name="type">material</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_mat_concrete" model="project.cost.code">
+        <field name="name">混凝土及制品</field>
+        <field name="code">MAT-02</field>
+        <field name="parent_id" ref="cost_code_mat"/>
+        <field name="type">material</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_mat_aggregate" model="project.cost.code">
+        <field name="name">砂石及胶凝材料</field>
+        <field name="code">MAT-03</field>
+        <field name="parent_id" ref="cost_code_mat"/>
+        <field name="type">material</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_mat_installation" model="project.cost.code">
+        <field name="name">安装材料</field>
+        <field name="code">MAT-04</field>
+        <field name="parent_id" ref="cost_code_mat"/>
+        <field name="type">material</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_mat_finish" model="project.cost.code">
+        <field name="name">装饰材料</field>
+        <field name="code">MAT-05</field>
+        <field name="parent_id" ref="cost_code_mat"/>
+        <field name="type">material</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="cost_code_mach" model="project.cost.code">
+        <field name="name">机械成本</field>
+        <field name="code">MACH</field>
+        <field name="type">machine</field>
+        <field name="active">1</field>
+        <field name="note">设备使用确认使用的标准自动归集科目。</field>
+    </record>
+    <record id="cost_code_mach_shift" model="project.cost.code">
+        <field name="name">机械台班</field>
+        <field name="code">MACH-01</field>
+        <field name="parent_id" ref="cost_code_mach"/>
+        <field name="type">machine</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_mach_rental" model="project.cost.code">
+        <field name="name">设备租用</field>
+        <field name="code">MACH-02</field>
+        <field name="parent_id" ref="cost_code_mach"/>
+        <field name="type">machine</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_mach_fuel" model="project.cost.code">
+        <field name="name">机械燃料及维修</field>
+        <field name="code">MACH-03</field>
+        <field name="parent_id" ref="cost_code_mach"/>
+        <field name="type">machine</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="cost_code_sub" model="project.cost.code">
+        <field name="name">分包成本</field>
+        <field name="code">SUB</field>
+        <field name="type">subcontract</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_sub_professional" model="project.cost.code">
+        <field name="name">专业工程分包</field>
+        <field name="code">SUB-01</field>
+        <field name="parent_id" ref="cost_code_sub"/>
+        <field name="type">subcontract</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_sub_labor" model="project.cost.code">
+        <field name="name">劳务分包</field>
+        <field name="code">SUB-02</field>
+        <field name="parent_id" ref="cost_code_sub"/>
+        <field name="type">subcontract</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="cost_code_oh" model="project.cost.code">
+        <field name="name">项目管理费</field>
+        <field name="code">OH</field>
+        <field name="type">overhead</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_oh_salary" model="project.cost.code">
+        <field name="name">管理人员薪酬</field>
+        <field name="code">OH-01</field>
+        <field name="parent_id" ref="cost_code_oh"/>
+        <field name="type">overhead</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_oh_office" model="project.cost.code">
+        <field name="name">办公及差旅</field>
+        <field name="code">OH-02</field>
+        <field name="parent_id" ref="cost_code_oh"/>
+        <field name="type">overhead</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_oh_logistics" model="project.cost.code">
+        <field name="name">项目后勤</field>
+        <field name="code">OH-03</field>
+        <field name="parent_id" ref="cost_code_oh"/>
+        <field name="type">overhead</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="cost_code_meas" model="project.cost.code">
+        <field name="name">措施费</field>
+        <field name="code">MEAS</field>
+        <field name="type">measure</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_meas_temporary" model="project.cost.code">
+        <field name="name">临时设施</field>
+        <field name="code">MEAS-01</field>
+        <field name="parent_id" ref="cost_code_meas"/>
+        <field name="type">measure</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_meas_safety" model="project.cost.code">
+        <field name="name">安全文明施工</field>
+        <field name="code">MEAS-02</field>
+        <field name="parent_id" ref="cost_code_meas"/>
+        <field name="type">measure</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_meas_scaffold" model="project.cost.code">
+        <field name="name">脚手架与支撑</field>
+        <field name="code">MEAS-03</field>
+        <field name="parent_id" ref="cost_code_meas"/>
+        <field name="type">measure</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="cost_code_tax" model="project.cost.code">
+        <field name="name">税金</field>
+        <field name="code">TAX</field>
+        <field name="type">tax</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_tax_project" model="project.cost.code">
+        <field name="name">经企业确认计入项目成本的税金</field>
+        <field name="code">TAX-01</field>
+        <field name="parent_id" ref="cost_code_tax"/>
+        <field name="type">tax</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="cost_code_oth" model="project.cost.code">
+        <field name="name">其他成本</field>
+        <field name="code">OTH</field>
+        <field name="type">other</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_oth_testing" model="project.cost.code">
+        <field name="name">检验检测</field>
+        <field name="code">OTH-01</field>
+        <field name="parent_id" ref="cost_code_oth"/>
+        <field name="type">other</field>
+        <field name="active">1</field>
+    </record>
+    <record id="cost_code_oth_confirmed" model="project.cost.code">
+        <field name="name">其他经确认支出</field>
+        <field name="code">OTH-02</field>
+        <field name="parent_id" ref="cost_code_oth"/>
+        <field name="type">other</field>
+        <field name="active">1</field>
+    </record>
+</odoo>

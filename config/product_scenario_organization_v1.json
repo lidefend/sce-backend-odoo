@@ -7,7 +7,7 @@
   "basis": {
     "center_count": 11,
     "center_source": "config/product_primary_center_baseline_v1.json",
-    "page_source": "addons/smart_construction_core/data/product_menu_source.json",
+    "page_source": "addons/smart_construction_core/data/product_policy_menu_sync.xml",
     "page_identity": "menu_xmlid",
     "multi_reference_rule": "One primary organization row per released page; shared use is described as references to the same identity."
   },
@@ -4555,11 +4555,11 @@
   "gaps": [
     {
       "id": "GAP-01",
-      "status": "release_scope_change_required",
+      "status": "deferred_scene_responsibility",
       "evidence": "原生菜单树存在 menu_sc_material_catalog，但 product_menu_source 未发布该入口；project.material.plan 在提交前强制要求 material_catalog_id。",
       "issue": "已发布办理面缺少“材料档案”。",
       "impact": "材料计划提交要求 material_catalog_id，但当前用户没有已发布的材料档案维护入口。",
-      "recommendation": "接受为发布范围变更候选：复用既有 menu_sc_material_catalog 作为供应链与资源中心正式入口；该入口纳入发布前，材料计划保留“依赖未发布主数据”，不能标记为完整可运行。",
+      "recommendation": "转场景职责专题：原子能力链已存在，但场景产品导航尚未纳入材料档案；由场景职责同步专题决定场景归属、顺序和发布口径，本 INIT 批次不关闭该场景缺口。",
       "affected_paths": "supply.procurement → supply.inventory → material.settlement"
     },
     {

@@ -313,7 +313,7 @@ class TestDemoActionRoles(TransactionCase):
             "name": "Demo cockpit manual cost transaction fixture", "user_id": actor.id,
             "company_id": actor.company_id.id,
         })
-        cost_code = self.env.ref("smart_construction_demo.sc_cost_code_root_material")
+        cost_code = self.env.ref("smart_construction_core.cost_code_mat")
         partner = self.env.ref("smart_construction_demo.sc_demo_partner_vendor_steel")
         model = self.env["project.cost.ledger"].with_user(actor).sudo(False)
         self.env["project.project"]._sc_demo_seed_cost_ledger(project, partner, cost_code, model)

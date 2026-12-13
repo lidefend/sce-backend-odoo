@@ -14448,11 +14448,11 @@
     {
       "abstract": false,
       "company_scoped": false,
-      "count": 36773,
+      "count": 36805,
       "installed": true,
       "model": "ir.model.data",
       "user_scoped": false,
-      "xmlidless_count": 36773
+      "xmlidless_count": 36805
     },
     {
       "abstract": false,
@@ -14573,6 +14573,15 @@
     },
     {
       "abstract": false,
+      "company_scoped": false,
+      "count": 13,
+      "installed": true,
+      "model": "product.category",
+      "user_scoped": false,
+      "xmlidless_count": 0
+    },
+    {
+      "abstract": false,
       "company_scoped": true,
       "count": 0,
       "installed": true,
@@ -14628,7 +14637,7 @@
     {
       "abstract": false,
       "company_scoped": false,
-      "count": 7,
+      "count": 29,
       "installed": true,
       "model": "project.cost.code",
       "user_scoped": false,
@@ -16784,7 +16793,7 @@
   "forbidden_modules": [
     "smart_construction_acceptance_fixture"
   ],
-  "installed_xmlids": 18009,
+  "installed_xmlids": 18041,
   "mechanism_generated_orphan_xmlids": [
     "sc_norm_engine.constraint_sc_norm_catalog_catalog_code_uniq",
     "sc_norm_engine.constraint_sc_norm_catalog_catalog_region_edition_version_uniq",
@@ -31134,7 +31143,7 @@
   ],
   "mode": "demo",
   "model_mismatches": [],
-  "module_owned_source_xmlids": 4103,
+  "module_owned_source_xmlids": 4135,
   "module_states": {
     "sc_norm_engine": {
       "id": 468,
@@ -31159,8 +31168,8 @@
     },
     "smart_construction_core": {
       "id": 472,
-      "installed_version": "17.0.0.192",
-      "latest_version": "17.0.0.192",
+      "installed_version": "17.0.0.193",
+      "latest_version": "17.0.0.193",
       "name": "smart_construction_core",
       "state": "installed"
     },
@@ -31215,12 +31224,12 @@
     }
   },
   "record_facts_file": "installed_facts_demo.csv",
-  "record_facts_sha256": "f8b5f401c30cd2a73fd12297553b3520ead245bd350a2aab480791f9b8c36694",
+  "record_facts_sha256": "b0b328b7f8a8d21c84bf231fbf524258da63c692dbab0ac7cde22371a120d5ab",
   "schema": "sce.init_data_runtime_reconciliation.v1",
   "seed_status": "failed",
-  "source_digest": "d3473a97d01bb491d237f77d2c8f8fe9505a851c064c088370aedda57009f923",
-  "source_head": "5f19bddaa2dfa4bfb9de72a3c0d4baf1ba1e03c3",
-  "source_xmlids": 4143,
+  "source_digest": "23449a67a5e17f640c357f4f15f08efd12dc0f33873be5a3d9db44b080b02846",
+  "source_head": "627ef69af4c0aba42161fc0909e59fbb521ad2cb",
+  "source_xmlids": 4175,
   "summary": {
     "audit_complete": true,
     "database_orphan_xmlid_count": 14149,
@@ -31233,7 +31242,7 @@
     "model_mismatch_count": 0,
     "probed_forbidden_module_count": 1,
     "reconciliation_clean": false,
-    "record_fact_count": 5305,
+    "record_fact_count": 5335,
     "seed_failed": true,
     "unexplained_database_orphan_xmlid_count": 0
   },

@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "INIT-DATA-03-COST-MATERIAL-BASELINE-20261213",
+    "title": "Deliver standard cost codes and material reference baseline",
+    "status": "active",
+    "formal_product_layer": "P1 industry product initialization facts",
+    "layer_target": "Standard construction cost hierarchy, material categories, material reference template and material catalog product entry",
+    "module": [
+      "smart_construction_core",
+      "smart_construction_scene"
+    ],
+    "standard_vs_user_specific": "standard_product_defaults_with_optional_enterprise_material_template",
+    "objective": "Install 29 standard project cost codes and ten material categories, expose the existing material catalog maintenance page as an atomic capability menu, and provide a 23-row optional company-level material reference template without creating fabricated enterprise material facts.",
+    "why_here": "Cost codes and material categories are shared industry master data owned by the construction product, while concrete material catalogs are company-scoped optional enterprise data.",
+    "why_not_elsewhere": [
+      "No cost engine, inventory accounting or formula changes are included.",
+      "No company-specific material catalog, price, supplier, inventory or purchase fact is installed.",
+      "No duplicate cost-item dictionaries are created.",
+      "No Demo enterprise is rebuilt.",
+      "No Practice or persistent business database is modified."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/data/cost_code_data.xml",
+        "addons/smart_construction_core/data/material_category_data.xml",
+        "addons/smart_construction_core/data/import_templates/sc_material_catalog_reference_template.csv",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/models/core/material_catalog.py",
+        "addons/smart_construction_core/models/core/material_plan.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "demo_addons/smart_construction_demo/data/base/cost_demo.xml",
+        "demo_addons/smart_construction_demo/data/scenario/s65_cost_budget_funding_surface/10_cost_budget_funding_records.xml",
+        "demo_addons/smart_construction_demo/seed/steps/step_20_projects_demo.py",
+        "demo_addons/smart_construction_demo/tests/test_demo_action_roles.py",
+        "scripts/audit/build_scenario_product_organization.py",
+        "scripts/audit/test_build_scenario_product_organization.py",
+        "config/product_scenario_organization_v1.json",
+        "docs/product/product_scenario_organization_v1.md",
+        "config/product_menu_contract_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "docs/audit/init_data_01",
+        "docs/ops/iterations/init_data_03_cost_material_baseline_20261213.md",
+        "docs/ops/iterations/scene_material_catalog_responsibility_gap_20261213.md",
+        "docs/ops/iterations/material_uom_fact_unification_gap_20261213.md",
+        ".agent/active-runs.json"
+      ],
+      "product_behavior": "A clean standard installation contains the 29-code cost hierarchy, ten material categories and a published material catalog maintenance entry; it contains no company-scoped material catalogs or fabricated price/inventory facts."
+    },
+    "acceptance": [
+      "The standard installation contains exactly 29 target cost codes with eight parents and 21 children and correct parent/type relationships.",
+      "MAT and MACH resolve to the installed runtime automatic-collection identities without duplicates; their current deactivation/reactivation behavior is recorded.",
+      "Ten standard material categories are installed.",
+      "The existing native material catalog menu, action, form and atomic material.catalog.open capability target remain coherent and are not mixed into the scenario product menu source.",
+      "The missing scenario product-navigation inclusion is recorded as a separate open scene-responsibility item rather than claimed closed.",
+      "The material catalog form exposes company, category, code, name, specification and unit maintenance fields.",
+      "The optional import template contains 23 rows and ten categories without price, inventory, supplier or brand facts, and the standard database creates zero material catalog rows.",
+      "The corrected template imports all 23 rows through the existing native import adapter with correct category XMLIDs and current-company ownership; replay and new-request duplicate behavior are distinguished.",
+      "Same-name/different-specification material display and material-change specification propagation are verified; any remaining relational UoM mismatch is reported separately.",
+      "Static, standard and demo initialization audit evidence shares one source digest."
+    ],
+    "exclusions": [
+      "Historical data migration or upgrade compatibility",
+      "Cost formula, inventory valuation or accounting mechanism changes",
+      "Forced installation of company material catalogs or prices",
+      "New generic import/template engine",
+      "Frontend runtime, approval or Demo enterprise changes",
+      "Bulk MERGE cleanup"
+    ],
+    "rollback": "Revert this candidate and rebuild a clean disposable product database; no historical or persistent business database is an upgrade target.",
+    "run": ".agent/runs/INIT-DATA-03-COST-MATERIAL-BASELINE-20261213/run.json"
+  }
+}

@@ -67,7 +67,7 @@
 
     <record id="sc_demo_alloc_065_rebar_material" model="project.budget.cost.alloc">
       <field name="budget_boq_line_id" ref="smart_construction_demo.sc_demo_budget_line_065_rebar"/>
-      <field name="cost_code_id" ref="smart_construction_demo.sc_cost_code_root_material"/>
+      <field name="cost_code_id" ref="smart_construction_core.cost_code_mat"/>
       <field name="ratio">0.72</field>
       <field name="amount_budget">318240.0</field>
       <field name="note">钢筋主材成本分摊。</field>
@@ -75,7 +75,7 @@
 
     <record id="sc_demo_alloc_065_rebar_labor" model="project.budget.cost.alloc">
       <field name="budget_boq_line_id" ref="smart_construction_demo.sc_demo_budget_line_065_rebar"/>
-      <field name="cost_code_id" ref="smart_construction_demo.sc_cost_code_root_labor"/>
+      <field name="cost_code_id" ref="smart_construction_core.cost_code_lab"/>
       <field name="ratio">0.18</field>
       <field name="amount_budget">79560.0</field>
       <field name="note">钢筋人工成本分摊。</field>

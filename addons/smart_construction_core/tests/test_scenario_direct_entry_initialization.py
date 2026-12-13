@@ -1,6 +1,8 @@
 import json
 import runpy
 import ast
+import base64
+import csv
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path
@@ -181,6 +183,334 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(payment_line.value, 'percent')
         self.assertAlmostEqual(payment_line.value_amount, 100.0)
         self.assertEqual(payment_line.nb_days, 60)
+
+        CostCode = self.env['project.cost.code'].sudo().with_context(active_test=False)
+        parent_types = {
+            'LAB': 'labor',
+            'MAT': 'material',
+            'MACH': 'machine',
+            'SUB': 'subcontract',
+            'OH': 'overhead',
+            'MEAS': 'measure',
+            'TAX': 'tax',
+            'OTH': 'other',
+        }
+        child_codes = {
+            'LAB-01': ('LAB', '自有作业人员人工'),
+            'LAB-02': ('LAB', '零星用工'),
+            'MAT-01': ('MAT', '钢材'),
+            'MAT-02': ('MAT', '混凝土及制品'),
+            'MAT-03': ('MAT', '砂石及胶凝材料'),
+            'MAT-04': ('MAT', '安装材料'),
+            'MAT-05': ('MAT', '装饰材料'),
+            'MACH-01': ('MACH', '机械台班'),
+            'MACH-02': ('MACH', '设备租用'),
+            'MACH-03': ('MACH', '机械燃料及维修'),
+            'SUB-01': ('SUB', '专业工程分包'),
+            'SUB-02': ('SUB', '劳务分包'),
+            'OH-01': ('OH', '管理人员薪酬'),
+            'OH-02': ('OH', '办公及差旅'),
+            'OH-03': ('OH', '项目后勤'),
+            'MEAS-01': ('MEAS', '临时设施'),
+            'MEAS-02': ('MEAS', '安全文明施工'),
+            'MEAS-03': ('MEAS', '脚手架与支撑'),
+            'TAX-01': ('TAX', '经企业确认计入项目成本的税金'),
+            'OTH-01': ('OTH', '检验检测'),
+            'OTH-02': ('OTH', '其他经确认支出'),
+        }
+        target_cost_codes = set(parent_types) | set(child_codes)
+        installed_cost_codes = CostCode.search([
+            ('code', 'in', sorted(target_cost_codes)),
+        ])
+        self.assertEqual(set(installed_cost_codes.mapped('code')), target_cost_codes)
+        self.assertEqual(len(installed_cost_codes), 29)
+        parents = {
+            record.code: record
+            for record in installed_cost_codes
+            if record.code in parent_types
+        }
+        for code, cost_type in parent_types.items():
+            record = parents[code]
+            self.assertFalse(record.parent_id, code)
+            self.assertEqual(record.type, cost_type, code)
+        for code, (parent_code, name) in child_codes.items():
+            record = installed_cost_codes.filtered(lambda row: row.code == code)
+            self.assertEqual(record.name, name, code)
+            self.assertEqual(record.parent_id, parents[parent_code], code)
+            self.assertEqual(record.type, parents[parent_code].type, code)
+        for code in ('MAT', 'MACH'):
+            seeded = parents[code]
+            resolved = CostCode._get_or_create_standard_code(
+                code,
+                seeded.name,
+                seeded.type,
+                seeded.note or '',
+            )
+            self.assertEqual(resolved, seeded, code)
+            seeded.active = False
+            reactivated = CostCode._get_or_create_standard_code(
+                code,
+                seeded.name,
+                seeded.type,
+                seeded.note or '',
+            )
+            self.assertEqual(reactivated, seeded, code)
+            self.assertTrue(reactivated.active, code)
+            assert_xmlid_noupdate(
+                'smart_construction_core.cost_code_%s' % code.lower(),
+                True,
+            )
+
+        material_categories = {
+            'material_category_steel': '钢材',
+            'material_category_concrete': '商品混凝土',
+            'material_category_aggregate': '砂石及胶凝材料',
+            'material_category_masonry': '砌筑材料',
+            'material_category_waterproof': '防水材料',
+            'material_category_plumbing': '给排水材料',
+            'material_category_electrical': '电气材料',
+            'material_category_finish': '装饰材料',
+            'material_category_turnover': '周转材料',
+            'material_category_sundry': '零星辅材',
+        }
+        categories = {}
+        for xmlid, name in material_categories.items():
+            category = self.env.ref('smart_construction_core.%s' % xmlid)
+            self.assertEqual(category.name, name)
+            assert_xmlid_noupdate(
+                'smart_construction_core.%s' % xmlid,
+                True,
+            )
+            categories[xmlid] = category
+        MaterialCatalog = self.env['sc.material.catalog'].sudo()
+        self.assertFalse(MaterialCatalog.with_context(active_test=False).search([]))
+        template_path = (
+            Path(__file__).resolve().parents[1]
+            / 'data/import_templates/sc_material_catalog_reference_template.csv'
+        )
+        with template_path.open(encoding='utf-8', newline='') as handle:
+            template_rows = list(csv.DictReader(handle))
+        self.assertEqual(len(template_rows), 23)
+        self.assertEqual(len({row['code'] for row in template_rows}), 23)
+        self.assertEqual(
+            {row['category_id/id'] for row in template_rows},
+            {
+                'smart_construction_core.%s' % xmlid
+                for xmlid in material_categories
+            },
+        )
+        forbidden_template_fields = {
+            'planned_price',
+            'internal_price',
+            'supplier_id',
+            'vendor_id',
+            'stock_qty',
+            'brand',
+        }
+        self.assertFalse(forbidden_template_fields.intersection(template_rows[0]))
+        for field_name, expected in {
+            'code': 'CL-01-001',
+            'name': '热轧带肋钢筋',
+            'category_id/id': 'smart_construction_core.material_category_steel',
+            'spec_model': 'HRB400E Φ16',
+            'uom_text': 't',
+        }.items():
+            self.assertEqual(template_rows[0][field_name], expected)
+
+        material_menu = self.env.ref(
+            'smart_construction_core.menu_sc_material_catalog'
+        )
+        material_action = self.env.ref(
+            'smart_construction_core.action_sc_material_product_template'
+        )
+        material_form = self.env.ref(
+            'smart_construction_core.view_sc_material_catalog_form'
+        )
+        self.assertTrue(material_menu.active)
+        self.assertEqual(material_menu.action, material_action)
+        self.assertEqual(material_action.res_model, 'sc.material.catalog')
+        self.assertIn('form', material_action.view_mode)
+        self.assertEqual(material_form.model, 'sc.material.catalog')
+        for field_name in (
+            'code',
+            'name',
+            'spec_model',
+            'category_id',
+            'company_id',
+            'uom_text',
+            'active',
+        ):
+            self.assertIn('name="%s"' % field_name, material_form.arch_db)
+        from odoo.addons.smart_construction_scene.services.capability_scene_targets import (
+            CAPABILITY_ENTRY_NATIVE_TARGETS,
+            CAPABILITY_ENTRY_SCENE_MAP,
+        )
+        self.assertEqual(
+            CAPABILITY_ENTRY_SCENE_MAP['material.catalog.open'],
+            'material.catalog',
+        )
+        self.assertEqual(
+            CAPABILITY_ENTRY_NATIVE_TARGETS['material.catalog.open']['menu_xmlid'],
+            'smart_construction_core.menu_sc_material_catalog',
+        )
+        material_contract_result = UiContractV2Handler(
+            self.env,
+            su_env=self.env['ir.model'].sudo().env,
+        ).handle({
+            'op': 'action_open',
+            'model': 'sc.material.catalog',
+            'action_id': material_action.id,
+            'menu_id': material_menu.id,
+            'scene_key': (
+                'entry.smart_construction_core.'
+                'menu_sc_material_catalog'
+            ),
+            'view_type': 'form',
+            'render_profile': 'create',
+            'client_type': 'web_pc',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(
+                WEB_CLIENT_CONTRACT_CAPABILITIES
+            ),
+            'delivery_profile': 'full',
+            'context': {'company_id': self.env.company.id},
+        })
+        material_contract_result = (
+            material_contract_result.to_legacy_dict()
+            if hasattr(material_contract_result, 'to_legacy_dict')
+            else material_contract_result
+        )
+        self.assertTrue(
+            material_contract_result.get('ok', True),
+            material_contract_result.get('error'),
+        )
+        contract_fields = set()
+        pending_nodes = list(
+            material_contract_result['data']['layoutContract']['containerTree']
+        )
+        while pending_nodes:
+            node = pending_nodes.pop()
+            if node.get('type') == 'field':
+                contract_fields.add(node.get('name'))
+            pending_nodes.extend(node.get('children') or [])
+        self.assertTrue({
+            'code',
+            'name',
+            'spec_model',
+            'category_id',
+            'company_id',
+            'uom_text',
+        }.issubset(contract_fields))
+
+        from odoo.addons.smart_core.handlers.api_data_import import ApiDataImportHandler
+        template_headers = list(template_rows[0])
+        import_content = template_path.read_bytes()
+        self.env.flush_all()
+
+        def import_materials(idempotency_key):
+            result = ApiDataImportHandler(
+                env=MaterialCatalog.env,
+                su_env=self.env,
+                context={'allowed_company_ids': self.env.company.ids},
+                payload={'params': {
+                    'model': 'sc.material.catalog',
+                    'phase': 'execute',
+                    'file_name': template_path.name,
+                    'file_type': 'text/csv',
+                    'file': base64.b64encode(import_content).decode(),
+                    'fields': template_headers,
+                    'columns': template_headers,
+                    'has_headers': True,
+                    'idempotency_key': idempotency_key,
+                    'request_id': idempotency_key,
+                }},
+            ).handle()
+            self.assertTrue(result.get('ok'), result)
+            self.assertTrue(result['data']['valid'], result['data']['messages'])
+            self.assertEqual(result['data']['imported_count'], 23)
+            return result
+
+        imported = import_materials('import:v2:init-data-03-material-template-1')
+        self.assertEqual(len(imported['data']['ids']), 23)
+        imported_rows = MaterialCatalog.browse(imported['data']['ids'])
+        self.assertEqual(set(imported_rows.mapped('code')), {
+            row['code'] for row in template_rows
+        })
+        self.assertEqual(set(imported_rows.mapped('company_id')), {self.env.company})
+        self.assertFalse(any(imported_rows.mapped('planned_price')))
+        self.assertFalse(any(imported_rows.mapped('internal_price')))
+        self.assertFalse(any(imported_rows.mapped('project_id')))
+        for row in template_rows:
+            material = imported_rows.filtered(lambda item: item.code == row['code'])
+            self.assertEqual(material.name, row['name'])
+            self.assertEqual(material.spec_model, row['spec_model'])
+            self.assertEqual(material.uom_text, row['uom_text'])
+            self.assertEqual(
+                material.category_id,
+                self.env.ref(row['category_id/id']),
+            )
+        replay = import_materials('import:v2:init-data-03-material-template-1')
+        self.assertTrue(replay['data']['idempotent_replay'])
+        self.assertEqual(MaterialCatalog.search_count([]), 23)
+        import_materials('import:v2:init-data-03-material-template-2')
+        self.assertEqual(MaterialCatalog.search_count([]), 46)
+
+        first_material = MaterialCatalog.create({
+            'code': 'TEST-MAT-C30',
+            'name': '预拌混凝土',
+            'category_id': categories['material_category_concrete'].id,
+            'company_id': self.env.company.id,
+            'spec_model': 'C30',
+            'uom_text': 'm³',
+        })
+        second_material = MaterialCatalog.create({
+            'code': 'TEST-MAT-C35',
+            'name': '预拌混凝土',
+            'category_id': categories['material_category_concrete'].id,
+            'company_id': self.env.company.id,
+            'spec_model': 'C35',
+            'uom_text': 'm³',
+        })
+        self.assertIn('C30', first_material.display_name)
+        self.assertIn('C35', second_material.display_name)
+        self.assertNotEqual(first_material.display_name, second_material.display_name)
+        material_project = self.env['project.project'].sudo().create({
+            'name': 'Material plan unit propagation project',
+        })
+        material_plan = self.env['project.material.plan'].sudo().create({
+            'project_id': material_project.id,
+        })
+        material_line = self.env['project.material.plan.line'].sudo().create({
+            'plan_id': material_plan.id,
+            'material_catalog_id': first_material.id,
+            'quantity': 12.0,
+        })
+        self.assertEqual(material_line.material_catalog_id, first_material)
+        self.assertEqual(material_line.spec_model, 'C30')
+        self.assertEqual(material_line.material_uom_text, 'm³')
+        rebar = MaterialCatalog.create({
+            'code': 'TEST-MAT-REBAR16',
+            'name': '热轧带肋钢筋',
+            'category_id': categories['material_category_steel'].id,
+            'company_id': self.env.company.id,
+            'spec_model': 'HRB400E Φ16',
+            'uom_text': 't',
+        })
+        material_line.write({
+            'material_catalog_id': rebar.id,
+            'spec': 'C30',
+            'material_uom_text': 'm³',
+        })
+        self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
+        self.assertEqual(material_line.material_uom_text, 't')
+        material_line.invalidate_recordset()
+        self.assertEqual(material_line.material_catalog_id, rebar)
+        self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
+        material_line.write({'quantity': 2.0})
+        self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
+        self.assertEqual(material_line.material_uom_text, 't')
+        material_line.write({'spec': '企业自定义规格'})
+        self.assertEqual(material_line.spec_model, '企业自定义规格')
         Scenario = self.env['sc.product.scenario'].sudo().with_context(active_test=False)
         records = Scenario.search([])
         self.assertTrue(records, 'installation produced no scenario facts')
