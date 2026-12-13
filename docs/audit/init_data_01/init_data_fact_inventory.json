@@ -13,11 +13,11 @@
     "smart_construction_demo.sc_demo_exec_receipt_treasury_ledger",
     "smart_construction_demo.sc_demo_treasury_ledger_070_daily"
   ],
-  "fact_record_count": 5291,
+  "fact_record_count": 5305,
   "fact_record_file": "init_data_fact_inventory.csv",
-  "fact_record_sha256": "c79d36b5e003fdd974f377d10b90254aa0ae7899b3a2dd67283a0d50641dafba",
+  "fact_record_sha256": "2ffd2dde542d7425440fe41d1191003aac693684cc0035080034ff2b3eff1703",
   "identity": {
-    "source_digest": "01a5aee1bf09277ed9065ab2d3026b50f98672a4a13db4bdb42c7a7402626b57"
+    "source_digest": "d3473a97d01bb491d237f77d2c8f8fe9505a851c064c088370aedda57009f923"
   },
   "initialization_source_files": [
     "addons/sc_norm_engine/__init__.py",
@@ -94,6 +94,7 @@
     "addons/smart_construction_core/data/company_project_refund_workspace_contract.xml",
     "addons/smart_construction_core/data/construction_diary_list_contract.xml",
     "addons/smart_construction_core/data/construction_plan_form_productization_contract.xml",
+    "addons/smart_construction_core/data/contract_dictionary_data.xml",
     "addons/smart_construction_core/data/contract_execution_component_profile_data.xml",
     "addons/smart_construction_core/data/contract_tier_actions.xml",
     "addons/smart_construction_core/data/cron_signup_throttle_gc.xml",
@@ -807,7 +808,6 @@
     "addons/smart_construction_scene/views/scene_governance_views.xml",
     "addons/smart_construction_seed/__init__.py",
     "addons/smart_construction_seed/__manifest__.py",
-    "addons/smart_construction_seed/data/sc_seed_dictionary_contract.xml",
     "addons/smart_construction_seed/hooks.py",
     "addons/smart_construction_seed/seed/__init__.py",
     "addons/smart_construction_seed/seed/registry.py",
@@ -1506,6 +1506,7 @@
     "addons/smart_construction_core/data/company_project_refund_workspace_contract.xml",
     "addons/smart_construction_core/data/construction_diary_list_contract.xml",
     "addons/smart_construction_core/data/construction_plan_form_productization_contract.xml",
+    "addons/smart_construction_core/data/contract_dictionary_data.xml",
     "addons/smart_construction_core/data/contract_execution_component_profile_data.xml",
     "addons/smart_construction_core/data/contract_tier_actions.xml",
     "addons/smart_construction_core/data/cron_signup_throttle_gc.xml",
@@ -1775,7 +1776,6 @@
     "addons/smart_construction_scene/security/sc_scene_company_enablement_rules.xml",
     "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
     "addons/smart_construction_scene/views/scene_governance_views.xml",
-    "addons/smart_construction_seed/data/sc_seed_dictionary_contract.xml",
     "addons/smart_core/data/contract_slo_retention_cron.xml",
     "addons/smart_core/data/platform_bootstrap_company.xml",
     "addons/smart_core/data/sc_platform_namespace_seed.xml",
@@ -1849,7 +1849,7 @@
     "by_layer": {
       "L0": 4073,
       "L1": 458,
-      "L2": 157,
+      "L2": 171,
       "L3": 6,
       "L4": 23,
       "L5": 574
@@ -1858,44 +1858,43 @@
       "sc_norm_engine": 40,
       "smart_construction_bootstrap": 8,
       "smart_construction_bundle": 8,
-      "smart_construction_core": 4370,
+      "smart_construction_core": 4389,
       "smart_construction_demo": 574,
       "smart_construction_portal": 6,
       "smart_construction_scene": 70,
-      "smart_construction_seed": 12,
+      "smart_construction_seed": 7,
       "smart_core": 199,
       "smart_license_core": 4
     },
     "by_recommendation": {
       "COMPLETE": 53,
       "ISOLATE": 574,
-      "KEEP": 3072,
+      "KEEP": 3073,
       "MERGE": 1289,
-      "NORMALIZE": 158,
-      "TEMPLATE": 145
+      "NORMALIZE": 155,
+      "TEMPLATE": 161
     },
     "csv_records": 918,
     "dynamic_unknown_count": 412,
-    "fact_rows": 5291,
+    "fact_rows": 5305,
     "hook_producers": 8,
     "initialization_source_files": 1405,
     "issue_counts": {
       "action_target": 569,
-      "ascii_only_user_label": 206,
+      "ascii_only_user_label": 205,
       "duplicate_model_code": 20,
       "duplicate_model_name": 48,
       "missing_user_visible_name": 185,
       "not_registered_in_declared_profile": 35,
-      "placeholder_name": 2,
       "profiles": 100,
       "redeclared_xmlid": 1290,
       "target_model": 918,
       "technical_base_name": 2,
-      "technical_base_xmlid": 8
+      "technical_base_xmlid": 6
     },
     "migration_producers": 15,
     "model_logic_producers": 192,
     "seed_producers": 135,
-    "xml_records": 3787
+    "xml_records": 3801
   }
 }

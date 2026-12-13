@@ -2,7 +2,7 @@
 # pyright: reportUnusedExpression=false
 {
     'name': 'Smart Construction Core',
-    'version': '17.0.0.191',
+    'version': '17.0.0.192',
     'summary': 'Core module for construction enterprise management (Architecture 2.0)',
     'author': 'Leedefend',
     'depends': [
@@ -35,6 +35,7 @@
         'data/menu_config_runtime_params.xml',
         'data/supplier_type_data.xml',
         'data/project_dictionary_data.xml',
+        'data/contract_dictionary_data.xml',
         'data/expense_contract_category_data.xml',
         'data/sc_capability_group_seed.xml',
         'data/runtime_user_defaults.xml',

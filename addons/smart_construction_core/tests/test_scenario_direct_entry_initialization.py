@@ -9,6 +9,7 @@ from xml.etree import ElementTree
 
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
+from odoo.tools import html2plaintext
 
 from odoo.addons.smart_core.core.contract_version_negotiation import (
     WEB_CLIENT_CONTRACT_CAPABILITIES,
@@ -53,6 +54,133 @@ class TestScenarioDirectInitialization(TransactionCase):
                 relative = path.removeprefix('addons/smart_construction_core/')
                 self.assertIn(relative, ('data/product_scenario_seed.xml', 'data/product_policy_menu_sync.xml'))
                 self.assertEqual(hashlib.sha256((root / relative).read_bytes()).hexdigest(), scope['source_sha256'][path])
+        Dictionary = self.env['sc.dictionary'].sudo()
+        expected_dictionaries = {
+            'project_type': {
+                'PT_BUILD': '房屋建筑工程',
+                'PT_MUNICIPAL': '市政公用工程',
+                'PT_ROAD': '公路工程',
+                'PT_WATER': '水利水电工程',
+                'PT_POWER': '电力工程',
+                'PT_MEP': '机电安装工程',
+                'PT_FITOUT': '装饰装修工程',
+                'PT_LANDSCAPE': '园林绿化工程',
+                'PT_OTHER': '其他工程',
+            },
+            'project_category': {
+                'PROJECT_CATEGORY_DIRECT': '公司直营',
+                'PROJECT_CATEGORY_JOINT': '联营项目',
+            },
+            'contract_type': {
+                'BASE_CONTRACT_OUT': '收入合同',
+                'BASE_CONTRACT_IN': '支出合同',
+            },
+            'contract_category': {
+                'BASE_CONTRACT_BUILD': '施工合同',
+                'CC_MATERIAL': '材料采购合同',
+                'CC_LABOR': '劳务合同',
+                'CC_MACHINE': '机械作业合同',
+                'CC_RENT': '租赁合同',
+                'CC_SUB': '专业分包合同',
+                'CC_SERVICE': '技术服务合同',
+                'CC_OTHER': '其他合同',
+            },
+            'expense_contract_category': {
+                'material': '材料',
+                'labor': '劳务',
+                'machine': '机械',
+                'rental': '租赁',
+                'subcontract': '专业分包',
+                'other': '其他',
+            },
+        }
+        for dictionary_type, expected in expected_dictionaries.items():
+            installed = Dictionary.search([('type', '=', dictionary_type)])
+            self.assertEqual(
+                {row.code: row.name for row in installed},
+                expected,
+                dictionary_type,
+            )
+            self.assertEqual(
+                len(installed),
+                len(expected),
+                '%s contains duplicate facts' % dictionary_type,
+            )
+        self.assertFalse(Dictionary.search([
+            ('type', '=', 'project_type'),
+            ('code', '=', 'BASE_PROJECT_TYPE'),
+        ]))
+        self.assertFalse(Dictionary.search([
+            ('type', '=', 'project_category'),
+            ('code', '=', 'BASE_PROJECT_CATEGORY'),
+        ]))
+        self.assertFalse(Dictionary.search([
+            ('type', 'in', ('project_type', 'project_category', 'contract_type', 'contract_category')),
+            ('code', 'in', ('PT01', 'PT02', 'PT03', 'PC01', 'PC02', 'PC03', 'CT_OUT', 'CT_IN', 'CC01', 'CC02', 'CC03')),
+        ]))
+        Project = self.env['project.project'].sudo()
+        self.assertEqual(
+            Project._project_category_for_operation_strategy('direct').code,
+            'PROJECT_CATEGORY_DIRECT',
+        )
+        self.assertEqual(
+            Project._project_category_for_operation_strategy('joint').code,
+            'PROJECT_CATEGORY_JOINT',
+        )
+        supplier_types = self.env['sc.supplier.type'].sudo().search([])
+        self.assertEqual(
+            {row.code: (row.name, row.sequence) for row in supplier_types},
+            {
+                'material': ('材料供应商', 10),
+                'labor': ('劳务供应商', 20),
+                'subcontract': ('分包单位', 30),
+                'service': ('服务供应商', 40),
+                'equipment': ('设备供应商', 50),
+                'other': ('其他', 90),
+            },
+        )
+        Data = self.env['ir.model.data'].sudo()
+
+        def assert_xmlid_noupdate(xmlid, expected):
+            module, name = xmlid.split('.', 1)
+            row = Data.search([
+                ('module', '=', module),
+                ('name', '=', name),
+            ], limit=1)
+            self.assertTrue(row, xmlid)
+            self.assertEqual(row.noupdate, expected, xmlid)
+
+        assert_xmlid_noupdate(
+            'smart_construction_core.dict_expense_contract_category_material',
+            True,
+        )
+        settlement_stage_xmlids = (
+            'dict_settlement_stage_plan',
+            'dict_settlement_stage_declared',
+            'dict_settlement_stage_preliminary',
+            'dict_settlement_stage_first_review',
+            'dict_settlement_stage_second_review',
+            'dict_settlement_stage_final',
+            'dict_settlement_stage_spot_check',
+        )
+        for name in settlement_stage_xmlids:
+            assert_xmlid_noupdate(
+                'smart_construction_core.%s' % name,
+                False,
+            )
+        payment_term = self.env.ref(
+            'smart_construction_core.account_payment_term_60days'
+        )
+        self.assertEqual(payment_term.name, '60 天内全额付款')
+        self.assertEqual(
+            html2plaintext(payment_term.note).strip(),
+            '按单据计算基准日加 60 天，全额到期。',
+        )
+        self.assertEqual(len(payment_term.line_ids), 1)
+        payment_line = payment_term.line_ids
+        self.assertEqual(payment_line.value, 'percent')
+        self.assertAlmostEqual(payment_line.value_amount, 100.0)
+        self.assertEqual(payment_line.nb_days, 60)
         Scenario = self.env['sc.product.scenario'].sudo().with_context(active_test=False)
         records = Scenario.search([])
         self.assertTrue(records, 'installation produced no scenario facts')

@@ -88,7 +88,7 @@ for name in required_modules:
 required_xmlids = (
     "smart_core.namespace_platform",
     "smart_construction_bundle.param_construction_bundle_product_key",
-    "smart_construction_seed.seed_dict_contract_type_out",
+    "smart_construction_core.seed_dict_contract_type_out",
 )
 missing_xmlids = [
     xmlid

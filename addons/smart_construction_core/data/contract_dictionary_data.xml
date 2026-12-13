@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Local XMLID names retain the pre-INIT-02 identity for upgrade compatibility. -->
+    <record id="seed_dict_contract_type_out" model="sc.dictionary">
+        <field name="name">收入合同</field>
+        <field name="code">BASE_CONTRACT_OUT</field>
+        <field name="type">contract_type</field>
+        <field name="sequence">10</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="seed_dict_contract_type_in" model="sc.dictionary">
+        <field name="name">支出合同</field>
+        <field name="code">BASE_CONTRACT_IN</field>
+        <field name="type">contract_type</field>
+        <field name="sequence">20</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="seed_dict_contract_category_build" model="sc.dictionary">
+        <field name="name">施工合同</field>
+        <field name="code">BASE_CONTRACT_BUILD</field>
+        <field name="type">contract_category</field>
+        <field name="sequence">10</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="seed_dict_contract_category_material" model="sc.dictionary">
+        <field name="name">材料采购合同</field>
+        <field name="code">CC_MATERIAL</field>
+        <field name="type">contract_category</field>
+        <field name="sequence">20</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="seed_dict_contract_category_labor" model="sc.dictionary">
+        <field name="name">劳务合同</field>
+        <field name="code">CC_LABOR</field>
+        <field name="type">contract_category</field>
+        <field name="sequence">30</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="seed_dict_contract_category_machine" model="sc.dictionary">
+        <field name="name">机械作业合同</field>
+        <field name="code">CC_MACHINE</field>
+        <field name="type">contract_category</field>
+        <field name="sequence">40</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="seed_dict_contract_category_rent" model="sc.dictionary">
+        <field name="name">租赁合同</field>
+        <field name="code">CC_RENT</field>
+        <field name="type">contract_category</field>
+        <field name="sequence">50</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="seed_dict_contract_category_sub" model="sc.dictionary">
+        <field name="name">专业分包合同</field>
+        <field name="code">CC_SUB</field>
+        <field name="type">contract_category</field>
+        <field name="sequence">60</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="seed_dict_contract_category_service" model="sc.dictionary">
+        <field name="name">技术服务合同</field>
+        <field name="code">CC_SERVICE</field>
+        <field name="type">contract_category</field>
+        <field name="sequence">70</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="seed_dict_contract_category_other" model="sc.dictionary">
+        <field name="name">其他合同</field>
+        <field name="code">CC_OTHER</field>
+        <field name="type">contract_category</field>
+        <field name="sequence">80</field>
+        <field name="active">1</field>
+    </record>
+</odoo>

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <data noupdate="1">
     <record id="dict_expense_contract_category_material" model="sc.dictionary">
         <field name="name">材料</field>
         <field name="code">material</field>
@@ -47,6 +48,7 @@
         <field name="sequence">60</field>
         <field name="active">1</field>
     </record>
+    </data>
 
     <record id="dict_settlement_stage_plan" model="sc.dictionary">
         <field name="name">结算计划</field>

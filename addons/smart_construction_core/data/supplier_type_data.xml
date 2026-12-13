@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<odoo>
+<odoo noupdate="1">
     <record id="sc_supplier_type_material" model="sc.supplier.type">
         <field name="name">材料供应商</field>
         <field name="code">material</field>

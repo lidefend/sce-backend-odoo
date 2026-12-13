@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213",
+    "title": "Deliver standard project, contract, supplier and payment-term facts",
+    "status": "active",
+    "formal_product_layer": "P1 industry product initialization facts",
+    "layer_target": "Standard construction enterprise dictionaries and payment terms",
+    "module": [
+      "smart_construction_core",
+      "smart_construction_seed",
+      "smart_construction_demo"
+    ],
+    "standard_vs_user_specific": "standard_product_defaults",
+    "objective": "Install one professional, non-duplicative standard baseline for project types, operating models, contract directions and categories, expense-contract categories, supplier types and Chinese payment terms.",
+    "why_here": "These facts are consumed by project initiation, contract handling, supplier maintenance and finance defaults, and therefore belong to the industry product modules rather than the optional seed layer.",
+    "why_not_elsewhere": [
+      "No project model field is added; existing sc.dictionary dimensions remain authoritative.",
+      "No Demo enterprise is rebuilt or populated.",
+      "No cost, material, approval or sequence design from the broader INIT-Design-v1 roadmap is included.",
+      "No Practice, persistent development, customer or production database is modified."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/data/project_dictionary_data.xml",
+        "addons/smart_construction_core/data/contract_dictionary_data.xml",
+        "addons/smart_construction_core/data/expense_contract_category_data.xml",
+        "addons/smart_construction_core/data/supplier_type_data.xml",
+        "addons/smart_construction_core/data/default_payment_terms.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_seed/__manifest__.py",
+        "addons/smart_construction_seed/data/sc_seed_dictionary_contract.xml",
+        "addons/smart_construction_seed/seed/steps/step_dictionary_min.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_20_projects_demo.py",
+        "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+        "scripts/test/frontend_acceptance_db_ensure.sh",
+        "scripts/verify/test_frontend_release_local_entry.py",
+        "docs/audit/init_data_01",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/module_dependency_map.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "docs/ops/iterations/init_data_02_project_contract_supplier_20261213.md",
+        ".agent/EXECUTION_PITFALLS.md",
+        ".agent/active-runs.json"
+      ],
+      "product_behavior": "Fresh standard installations expose nine engineering types, two preserved operating models, two contract directions, eight contract categories, six preserved expense-contract categories and six supplier types; placeholder project dictionary facts are absent and the 60-day term is Chinese-labelled without changing its calculation."
+    },
+    "acceptance": [
+      "New standard installation creates exactly the declared project and contract dictionary facts.",
+      "The two operation_strategy values continue to map to the two preserved project_category records.",
+      "Placeholder BASE_PROJECT_TYPE and BASE_PROJECT_CATEGORY facts are absent from new installations.",
+      "The six expense_contract_category technical codes remain unchanged.",
+      "The six supplier types remain unique and unchanged.",
+      "The 60-day payment term displays Chinese name and note and retains 100 percent due after 60 days.",
+      "The optional seed layer does not independently create overlapping project or contract dictionary facts.",
+      "The six expense-contract categories remain noupdate while the seven settlement stages retain their original update semantics.",
+      "The sole product fact closure entry installs the modules and reconciles installed facts with the generated contract.",
+      "Affected initialization-audit evidence is regenerated for standard and demo isolation."
+    ],
+    "exclusions": [
+      "Demo enterprise rebuild",
+      "Cost, material, approval and sequence changes",
+      "Project, supplier or contract model expansion",
+      "Practice or persistent business data mutation",
+      "Frontend runtime, platform architecture and Contract V2 changes",
+      "Bulk MERGE cleanup",
+      "Historical XMLID migration and upgrade compatibility for pre-release databases"
+    ],
+    "rollback": "Revert this single candidate and rebuild a clean disposable product database from the restored source; pre-release historical databases are not upgrade targets.",
+    "run": ".agent/runs/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213/run.json"
+  }
+}

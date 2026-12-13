@@ -1148,3 +1148,11 @@
 - 必须：Scene 重新读取沿已准入的原生委派完成当次运行态校验和封装，再比较 ETag。将直接创建入口的既有快捷分支限制在其原调用范围。
 - 验证：运行契约 V2 节点与边界单测，覆盖 Scene 创建、直接创建、记录绑定及联动授权的快捷分支选择。
 - 来源：addons/smart_core/handlers/ui_contract_v2.py
+
+### PIT-142 — Payment term fixture assertion ignores HTML normalization
+
+- 现象：The payment-term note assertion compared a Markup field carrying a <p> wrapper with a plain-text literal and failed after successful module installation.
+- 根因：account.payment.term.note is an HTML field normalized by the ORM, so the test literal was not equivalent to the installed database value.
+- 必须：For human-readable HTML product facts, normalize the installed value with html2plaintext before exact text comparison while retaining exact checks for name and calculation fields.
+- 验证：Re-run verify.product.fact_closure.orm with a normalized note assertion and require the sole selected test to pass with database_installation and installed_facts_to_generated_contract evidence.
+- 来源：.runtime/test-baseline/1797145099961693778/odoo.log: payment_term.note Markup mismatch at test_scenario_direct_entry_initialization.py line 145

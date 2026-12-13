@@ -1,0 +1,121 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "2974681329e2b37333155110596a696dd16d12b5",
+  "scope": [
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/data/project_dictionary_data.xml",
+    "addons/smart_construction_core/data/contract_dictionary_data.xml",
+    "addons/smart_construction_core/data/expense_contract_category_data.xml",
+    "addons/smart_construction_core/data/supplier_type_data.xml",
+    "addons/smart_construction_core/data/default_payment_terms.xml",
+    "addons/smart_construction_core/migrations/17.0.0.192/pre-migrate.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_seed/__manifest__.py",
+    "addons/smart_construction_seed/data/sc_seed_dictionary_contract.xml",
+    "addons/smart_construction_seed/seed/steps/step_dictionary_min.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_20_projects_demo.py",
+    "demo_addons/smart_construction_demo/seed/steps/step_40_contracts_demo.py",
+    "scripts/test/frontend_acceptance_db_ensure.sh",
+    "scripts/verify/test_frontend_release_local_entry.py",
+    "docs/audit/init_data_01/README.md",
+    "docs/audit/init_data_01/INIT_DATA_01_FACT_AUDIT_REPORT.md",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/audit/init_data_01/runtime_reconciliation_standard.json",
+    "docs/audit/init_data_01/runtime_reconciliation_demo.json",
+    "docs/audit/init_data_01/installed_facts_standard.csv",
+    "docs/audit/init_data_01/installed_facts_demo.csv",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/module_dependency_map.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/init_data_02_project_contract_supplier_20261213.md",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/goals/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213.yaml",
+    ".agent/runs/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing worktree-scoped local.test and explicit INIT-DATA audit carriers only; disposable generated databases are removed after use. No persistent development, sample, acceptance, customer or production database is touched."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "The changed surface is standard product initialization data, so the sole allowed product proof must install the modules and compare installed facts with the generated contract."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact candidate must pass the current target mainline integration checks before a protected merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or explicit exact-main full audit",
+      "reason": "This batch produces a standard product fact candidate but does not select, deploy or qualify a release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend source or shared contract mechanism changes are included; the generated contract is consumed as product-fact evidence."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/data/project_dictionary_data.xml",
+        "addons/smart_construction_core/data/contract_dictionary_data.xml",
+        "addons/smart_construction_core/data/expense_contract_category_data.xml",
+        "addons/smart_construction_core/data/supplier_type_data.xml",
+        "addons/smart_construction_core/data/default_payment_terms.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_seed/__manifest__.py",
+        "addons/smart_construction_seed/seed/steps/step_dictionary_min.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "make/ci.mk"
+      ],
+      "kind": "runtime"
+    },
+    "init_data_static": {
+      "target": "verify.init_data.fact_inventory.static",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "config/tenant/module_sets.v1.json",
+        "addons",
+        "demo_addons",
+        "make/init_data_audit.mk",
+        "Makefile"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213.yaml",
+        ".agent/runs/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213/run.json",
+        "docs/ops/iterations/init_data_02_project_contract_supplier_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Regenerate static, standard and demo audit evidence from the final source, confirm all three share one source digest, run the sole product fact closure entry, and update PR #1259.",
+  "id": "INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213",
+  "branch": "feature/init-data-02-project-contract-supplier-20261213",
+  "status": "active",
+  "goal": ".agent/goals/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213.yaml",
+  "record": "docs/ops/iterations/init_data_02_project_contract_supplier_20261213.md"
+}
