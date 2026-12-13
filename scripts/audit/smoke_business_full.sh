@@ -264,7 +264,7 @@ else:
             "name": "BF Smoke Material",
             "code": "BF-SMOKE-MATERIAL",
             "spec_model": "SMOKE",
-            "uom_text": "Unit",
+            "uom_id": uom_id,
             "source_origin": "manual",
         }],
     )

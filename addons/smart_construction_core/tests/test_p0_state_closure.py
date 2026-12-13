@@ -172,7 +172,7 @@ class TestP0StateClosure(BusinessTransactionCase):
                 "code": name.replace(" ", "-").upper(),
                 "company_id": self.company.id,
                 "spec_model": "P0-SPEC",
-                "uom_text": "件",
+                "uom_id": self.uom_unit.id,
             }
         )
 

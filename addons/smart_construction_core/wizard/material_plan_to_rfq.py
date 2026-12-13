@@ -97,9 +97,9 @@ class MaterialPlanToRfqWizard(models.TransientModel):
                     raise UserError(_("物资计划缺少材料档案，请补全材料档案后再生成询比价。"))
                 product = getattr(line, "product_id", None)
                 if not product:
-                    product = self.env["product.product"].search([("default_code", "=", "SC-SYSTEM-DEFAULT-MATERIAL")], limit=1)
+                    product = material_catalog._get_native_product()
                 if not product:
-                    raise UserError(_("缺少系统默认材料兜底记录，请联系管理员。"))
+                    raise UserError(_("材料档案缺少原生产品身份，请联系管理员。"))
                 qty = (
                     getattr(line, "qty", None)
                     or getattr(line, "product_qty", None)
@@ -108,6 +108,8 @@ class MaterialPlanToRfqWizard(models.TransientModel):
                     or 1.0
                 )
                 uom = getattr(line, "product_uom_id", None) or getattr(line, "uom_id", None)
+                if not uom:
+                    uom = material_catalog.uom_id
                 if not uom and product and hasattr(product, "uom_po_id"):
                     uom = product.uom_po_id or product.uom_id
                 if not uom:

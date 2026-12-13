@@ -68,15 +68,6 @@ def _warehouse():
 def _product_and_catalog(project, suffix):
     uom = env.ref("uom.product_uom_unit", raise_if_not_found=False) or env["uom.uom"].sudo().search([], limit=1)  # noqa: F821
     token = _token()
-    product = env["product.product"].sudo().create(  # noqa: F821
-        {
-            "name": "MLAP %s Material %s" % (suffix, token),
-            "default_code": "MLAP-%s-%s" % (suffix, token),
-            "type": "product",
-            "uom_id": uom.id,
-            "uom_po_id": uom.id,
-        }
-    )
     catalog = env["sc.material.catalog"].sudo().create(  # noqa: F821
         {
             "name": "MLAP %s Catalog %s" % (suffix, token),
@@ -84,10 +75,10 @@ def _product_and_catalog(project, suffix):
             "company_id": env.company.id,  # noqa: F821
             "project_id": project.id,
             "spec_model": "MLAP-SPEC-%s" % suffix,
-            "uom_text": "件",
+            "uom_id": uom.id,
         }
     )
-    return product, catalog
+    return catalog.product_id, catalog
 
 
 def _create_loss_outbound(suffix):

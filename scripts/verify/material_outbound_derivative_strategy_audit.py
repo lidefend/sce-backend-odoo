@@ -88,15 +88,6 @@ def _warehouse():
 def _product_and_catalog(project, outbound_type):
     uom = env.ref("uom.product_uom_unit", raise_if_not_found=False) or env["uom.uom"].sudo().search([], limit=1)  # noqa: F821
     token = _token()
-    product = env["product.product"].sudo().create(  # noqa: F821
-        {
-            "name": "MODS %s Material %s" % (outbound_type, token),
-            "default_code": "MODS-%s-%s" % (outbound_type, token),
-            "type": "product",
-            "uom_id": uom.id,
-            "uom_po_id": uom.id,
-        }
-    )
     catalog = env["sc.material.catalog"].sudo().create(  # noqa: F821
         {
             "name": "MODS %s Catalog %s" % (outbound_type, token),
@@ -104,10 +95,10 @@ def _product_and_catalog(project, outbound_type):
             "company_id": env.company.id,  # noqa: F821
             "project_id": project.id,
             "spec_model": "MODS-SPEC-%s" % outbound_type,
-            "uom_text": "件",
+            "uom_id": uom.id,
         }
     )
-    return product, catalog
+    return catalog.product_id, catalog
 
 
 def _parse_action_value(value):

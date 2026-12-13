@@ -686,7 +686,8 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         self.env.user.groups_id |= self.env.ref("smart_construction_core.group_sc_cap_material_user")
         supplier = self.env["res.partner"].create({"name": "Plan RFQ Supplier", "supplier_rank": 1})
         material = self.env["sc.material.catalog"].create({
-            "name": "Plan RFQ Material", "spec_model": "Plan-Spec", "uom_text": "件",
+            "name": "Plan RFQ Material", "spec_model": "Plan-Spec",
+            "uom_id": self.env.ref("uom.product_uom_unit").id,
         })
         plan = self.env["project.material.plan"].create(
             {
@@ -727,7 +728,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         self.assertEqual(rfq.note, "plan rfq note")
         self.assertEqual(rfq.line_ids.source_material_plan_line_id, plan.line_ids)
         self.assertEqual(rfq.line_ids.supplier_id, supplier)
-        self.assertEqual(rfq.line_ids.product_id, self.product)
+        self.assertEqual(rfq.line_ids.product_id, material.product_id)
         self.assertEqual(rfq.line_ids.material_spec, "Plan-Spec")
         self.assertEqual(rfq.line_ids.qty, 4)
         self.assertEqual(rfq.line_ids.note, "plan line note")
@@ -737,7 +738,8 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         supplier = self.env["res.partner"].create({"name": "Plan RFQ Multi Supplier A", "supplier_rank": 1})
         supplier_b = self.env["res.partner"].create({"name": "Plan RFQ Multi Supplier B", "supplier_rank": 1})
         material = self.env["sc.material.catalog"].create({
-            "name": "Plan RFQ Material", "spec_model": "Multi-Spec", "uom_text": "件",
+            "name": "Plan RFQ Material", "spec_model": "Multi-Spec",
+            "uom_id": self.env.ref("uom.product_uom_unit").id,
         })
         plan = self.env["project.material.plan"].create(
             {
@@ -1218,7 +1220,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         self.assertIn('name="tax_amount" sum="税额合计"', dashboard_tree)
         self.assertIn('name="due_date"', workbench_tree)
 
-        for field_name in ("aux_uom_text", "depth", "short_pinyin", "active"):
+        for field_name in ("product_id", "depth", "short_pinyin", "active"):
             self.assertIn('name="%s"' % field_name, material_tree)
 
     def test_legacy_detail_lists_expose_source_and_amount_fields(self):

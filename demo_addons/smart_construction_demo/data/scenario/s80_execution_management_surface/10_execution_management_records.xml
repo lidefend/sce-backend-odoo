@@ -15,7 +15,8 @@
       <field name="company_id" ref="base.main_company"/>
       <field name="project_id" ref="smart_construction_demo.sc_demo_project_001"/>
       <field name="spec_model">HRB400E Φ20</field>
-      <field name="uom_text">吨</field>
+      <field name="uom_id" ref="uom.product_uom_ton"/>
+      <field name="product_id" ref="sc_demo_product_080_steel"/>
       <field name="planned_price">4050.0</field>
       <field name="internal_price">3980.0</field>
       <field name="depth">执行管理</field>

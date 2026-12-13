@@ -95,7 +95,6 @@ class ProjectMaterialPlan(models.Model):
         "line_ids.spec",
         "line_ids.spec_model",
         "line_ids.uom_id",
-        "line_ids.material_uom_text",
         "line_ids.note",
         "line_ids.attachment_ids",
     )
@@ -106,7 +105,7 @@ class ProjectMaterialPlan(models.Model):
                 line.spec_model or line.spec for line in rec.line_ids
             )
             rec.material_uom_summary = rec._summarize_line_text(
-                line.material_uom_text or line.uom_id.name for line in rec.line_ids
+                line.uom_id.name for line in rec.line_ids
             )
             rec.line_note_summary = rec._summarize_line_text(rec.line_ids.mapped("note"))
             rec.line_attachment_count = sum(len(line.attachment_ids) for line in rec.line_ids)
@@ -147,13 +146,14 @@ class ProjectMaterialPlan(models.Model):
         return self.env.user
 
     def _normalize_lines_uom(self):
-        """Validate material identity without forcing product-management semantics."""
+        """Bind catalog lines to native product/UoM facts and reject incompatible units."""
         for line in self.line_ids:
             if not line.material_catalog_id:
                 raise UserError(_("计划行缺少材料档案，请补全后再提交。"))
-            line._ensure_technical_product()
-            if not line.material_uom_text and line.uom_id:
-                line.material_uom_text = line.uom_id.name
+            line._ensure_material_product()
+            if not line.uom_id:
+                line.uom_id = line.material_catalog_id.uom_id
+            line._check_uom_category()
 
     def _check_business_anchor(self):
         for rec in self:
@@ -369,7 +369,7 @@ class ProjectMaterialPlan(models.Model):
                 rec.purchase_request_count = 0
 
     def _prepare_purchase_request_line_vals(self, line):
-        line._ensure_technical_product()
+        line._ensure_material_product()
         return {
             "source_material_plan_line_id": line.id,
             "product_id": line.product_id.id,
@@ -514,7 +514,6 @@ class ProjectMaterialPlanLine(models.Model):
     bill_qty = fields.Float(string="清单数量")
     unplanned_qty = fields.Float(string="未计划数量", compute="_compute_unplanned_qty", store=True)
     uom_id = fields.Many2one("uom.uom", string="单位")
-    material_uom_text = fields.Char(string="单位文本")
     vendor_id = fields.Many2one(
         "res.partner",
         string="建议供应商",
@@ -561,8 +560,11 @@ class ProjectMaterialPlanLine(models.Model):
             catalog = self.env["sc.material.catalog"].browse(vals.get("material_catalog_id")) if vals.get("material_catalog_id") else False
             if catalog:
                 vals.setdefault("spec", catalog.spec_model or False)
-                vals.setdefault("material_uom_text", catalog.uom_text or False)
-            if not vals.get("product_id"):
+                product = catalog._get_native_product()
+                vals["product_id"] = product.id
+                if not vals.get("uom_id"):
+                    vals["uom_id"] = catalog.uom_id.id
+            elif not vals.get("product_id"):
                 vals["product_id"] = self._default_technical_product_id()
             if not vals.get("uom_id") and vals.get("product_id"):
                 product = Product.browse(vals["product_id"])
@@ -576,35 +578,49 @@ class ProjectMaterialPlanLine(models.Model):
             if not catalog:
                 continue
             line.spec = catalog.spec_model or False
-            line.material_uom_text = catalog.uom_text
-            line._ensure_technical_product()
+            line.product_id = catalog._get_native_product()
+            line.uom_id = catalog.uom_id
 
     @api.onchange("product_id")
     def _onchange_product_id_set_uom(self):
         for line in self:
             if line.product_id and not line.material_catalog_id:
                 line.uom_id = line.product_id.uom_po_id or line.product_id.uom_id
-                line.material_uom_text = line.uom_id.name
 
-    @api.constrains("product_id", "uom_id")
+    @api.constrains("material_catalog_id", "product_id", "uom_id")
     def _check_uom_category(self):
         for line in self:
             if line.material_catalog_id:
-                continue
+                if line.product_id != line.material_catalog_id._get_native_product():
+                    raise ValidationError(_("计划行产品必须与材料档案对应的原生产品一致。"))
             if line.product_id and line.uom_id:
                 base_uom = line.product_id.uom_po_id or line.product_id.uom_id
                 if line.uom_id.category_id != base_uom.category_id:
                     raise ValidationError(_("计划行单位必须与材料单位同类别"))
 
-    def _ensure_technical_product(self):
+    def _ensure_material_product(self):
         for line in self:
-            if not line.product_id:
+            if line.material_catalog_id:
+                product = line.material_catalog_id._get_native_product()
+                if line.product_id != product:
+                    line.product_id = product
+                if not line.uom_id:
+                    line.uom_id = line.material_catalog_id.uom_id
+            elif not line.product_id:
                 line.product_id = line._default_technical_product_id()
 
     # 硬约束：非草稿状态禁止修改/删除明细
     def write(self, vals):
         vals = dict(vals or {})
-        lock_fields = {"material_catalog_id", "spec", "quantity", "uom_id", "material_uom_text", "vendor_id", "note"}
+        lock_fields = {
+            "material_catalog_id",
+            "product_id",
+            "spec",
+            "quantity",
+            "uom_id",
+            "vendor_id",
+            "note",
+        }
         for line in self:
             if line.plan_id and line.plan_id.state != "draft" and lock_fields.intersection(vals):
                 raise UserError(_("已确认/完成的物资计划不允许修改明细。"))
@@ -636,20 +652,16 @@ class ProjectMaterialPlanLine(models.Model):
                         or vals.get("spec") in old_specs
                     ):
                         line_vals["spec"] = new_catalog.spec_model or False
-                    old_uoms = {
-                        value
-                        for value in (
-                            line.material_uom_text,
-                            old_catalog.uom_text,
-                        )
-                        if value
-                    }
-                    if (
-                        "material_uom_text" not in vals
-                        or not vals.get("material_uom_text")
-                        or vals.get("material_uom_text") in old_uoms
-                    ):
-                        line_vals["material_uom_text"] = new_catalog.uom_text or False
+                    line_vals["product_id"] = (
+                        new_catalog._get_native_product().id
+                        if new_catalog
+                        else line_vals.get("product_id")
+                    )
+                    line_vals["uom_id"] = (
+                        new_catalog.uom_id.id
+                        if new_catalog
+                        else line_vals.get("uom_id")
+                    )
                 result = (
                     super(ProjectMaterialPlanLine, line).write(line_vals)
                     and result

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+from odoo.tools.float_utils import float_compare
 
 
 class ScMaterialSupplierReturn(models.Model):
@@ -161,7 +162,6 @@ class ScMaterialSupplierReturn(models.Model):
                         "material_spec": line.material_spec,
                         "product_uom_id": line.product_uom_id.id,
                         "qty": line.qty,
-                        "unit_price": line.unit_price,
                         "note": line.note,
                     },
                 )
@@ -171,35 +171,65 @@ class ScMaterialSupplierReturn(models.Model):
 
     def _check_returnable_quantities(self):
         ReturnLine = self.env["sc.material.supplier.return.line"]
+        current_by_source = {}
         for record in self:
             for line in record.line_ids:
                 if line.qty <= 0:
                     raise ValidationError(_("退货数量必须大于 0。"))
+                line._sc_validate_material_uom()
                 source = line.source_inbound_line_id
                 if not source:
                     continue
                 if record.source_inbound_id and source.inbound_id != record.source_inbound_id:
                     raise ValidationError(_("退货明细与来源入库单不一致。"))
-                already_returned = sum(
-                    ReturnLine.search(
-                        [
-                            ("source_inbound_line_id", "=", source.id),
-                            ("return_id.state", "=", "returned"),
-                            ("return_id", "!=", record.id),
-                        ]
-                    ).mapped("qty")
+                if line.product_id != source.product_id:
+                    raise ValidationError(_("退货材料必须与来源入库产品一致。"))
+                if (
+                    source.material_catalog_id
+                    and line.material_catalog_id != source.material_catalog_id
+                ):
+                    raise ValidationError(_("退货材料档案必须与来源入库材料档案一致。"))
+                source_uom = source.product_uom_id or source.product_id.uom_id
+                return_uom = line.product_uom_id or source_uom
+                if source_uom.category_id != return_uom.category_id:
+                    raise ValidationError(_("退货单位必须与来源入库单位同类别。"))
+                current_by_source[source] = current_by_source.get(source, 0.0) + return_uom._compute_quantity(
+                    line.qty,
+                    source_uom,
+                    round=False,
                 )
-                if line.qty + already_returned > source.qty:
-                    raise ValidationError(
-                        _(
-                            "材料 %(material)s 的累计退货数量不能超过来源入库数量 %(qty)s。"
-                        )
-                        % {
-                            "material": source.material_catalog_id.display_name
-                            or source.product_id.display_name,
-                            "qty": source.qty,
-                        }
+        for source, current_qty in current_by_source.items():
+            source_uom = source.product_uom_id or source.product_id.uom_id
+            previous_lines = ReturnLine.search(
+                [
+                    ("source_inbound_line_id", "=", source.id),
+                    ("return_id.state", "=", "returned"),
+                    ("return_id", "not in", self.ids),
+                ]
+            )
+            already_returned = sum(
+                (line.product_uom_id or source_uom)._compute_quantity(
+                    line.qty,
+                    source_uom,
+                    round=False,
+                )
+                for line in previous_lines
+            )
+            if float_compare(
+                already_returned + current_qty,
+                source.qty,
+                precision_rounding=source_uom.rounding,
+            ) > 0:
+                raise ValidationError(
+                    _(
+                        "材料 %(material)s 的累计退货数量不能超过来源入库数量 %(qty)s。"
                     )
+                    % {
+                        "material": source.material_catalog_id.display_name
+                        or source.product_id.display_name,
+                        "qty": source.qty,
+                    }
+                )
 
     def action_submit(self):
         self._sc_require_material_user(_("提交材料退货"))
@@ -275,7 +305,17 @@ class ScMaterialSupplierReturnLine(models.Model):
     product_uom_id = fields.Many2one("uom.uom", string="单位")
     qty = fields.Float("退货数量", required=True)
     currency_id = fields.Many2one(related="return_id.currency_id", store=True, readonly=True)
-    unit_price = fields.Monetary("退货单价", currency_field="currency_id")
+    unit_price = fields.Float(
+        "退货单价",
+        digits=(16, 8),
+        help="按当前退货明细单位记录；金额在数量乘算后按币种精度入账。",
+    )
+    price_auto_generated = fields.Boolean(
+        string="单价由来源自动生成",
+        default=False,
+        copy=False,
+        readonly=True,
+    )
     amount = fields.Monetary(
         "退货金额", currency_field="currency_id", compute="_compute_amount", store=True
     )
@@ -284,16 +324,134 @@ class ScMaterialSupplierReturnLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for values in vals_list:
+            explicit_price = "unit_price" in values
             self._sc_apply_line_defaults(values)
+            source = self.env["sc.material.inbound.line"].browse(
+                values.get("source_inbound_line_id")
+            ) if values.get("source_inbound_line_id") else False
+            if source:
+                target_uom = self.env["uom.uom"].browse(
+                    values.get("product_uom_id")
+                ) if values.get("product_uom_id") else source.product_uom_id
+                source_price = self._source_price_for_source_uom(
+                    source,
+                    target_uom,
+                )
+                if not explicit_price:
+                    values["unit_price"] = source_price
+                    values["price_auto_generated"] = True
+                elif (
+                    self._prices_equal(values.get("unit_price"), source_price)
+                    or self._prices_equal(
+                        values.get("unit_price"),
+                        source.unit_price,
+                    )
+                ):
+                    values["unit_price"] = source_price
+                    values["price_auto_generated"] = True
+                else:
+                    values["price_auto_generated"] = False
         return super().create(vals_list)
+
+    def write(self, vals):
+        result = True
+        for record in self:
+            line_vals = dict(vals)
+            source = self.env["sc.material.inbound.line"].browse(
+                vals.get("source_inbound_line_id")
+            ) if vals.get("source_inbound_line_id") else record.source_inbound_line_id
+            target_uom = self.env["uom.uom"].browse(
+                vals.get("product_uom_id")
+            ) if vals.get("product_uom_id") else record.product_uom_id
+            source_changed = "source_inbound_line_id" in vals
+            uom_changed = "product_uom_id" in vals
+            price_supplied = "unit_price" in vals
+            incoming_price = vals.get("unit_price")
+            auto_source_price = (
+                self._source_price_for_source_uom(
+                    source,
+                    target_uom or source.product_uom_id,
+                )
+                if source
+                else 0.0
+            )
+            unchanged_auto_price = bool(
+                record.price_auto_generated
+                and source
+                and (
+                    not price_supplied
+                    or self._prices_equal(incoming_price, record.unit_price)
+                    or self._prices_equal(incoming_price, source.unit_price)
+                    or self._prices_equal(incoming_price, auto_source_price)
+                )
+            )
+            if unchanged_auto_price:
+                line_vals["unit_price"] = auto_source_price
+                line_vals["price_auto_generated"] = True
+            elif (
+                not record.price_auto_generated
+                and uom_changed
+                and record.product_uom_id
+                and target_uom
+                and (
+                    not price_supplied
+                    or self._prices_equal(incoming_price, record.unit_price)
+                )
+            ):
+                line_vals["unit_price"] = record.product_uom_id._compute_price(
+                    record.unit_price,
+                    target_uom,
+                )
+                line_vals["price_auto_generated"] = False
+            elif price_supplied:
+                line_vals["price_auto_generated"] = False
+            result = (
+                super(ScMaterialSupplierReturnLine, record).write(line_vals)
+                and result
+            )
+        return result
 
     @api.depends("qty", "unit_price")
     def _compute_amount(self):
         for record in self:
-            record.amount = record.qty * record.unit_price
+            currency = (
+                record.currency_id
+                or record.return_id.project_id.company_id.currency_id
+                or record.env.company.currency_id
+            )
+            record.amount = currency.round(record.qty * record.unit_price)
 
-    @api.constrains("qty")
+    @api.model
+    def _source_price_for_source_uom(self, source, target_uom):
+        if not source or not target_uom:
+            return 0.0
+        source_uom = source.product_uom_id
+        if not source_uom or source_uom.category_id != target_uom.category_id:
+            raise ValidationError(_("退货单位必须与来源入库单位同类别。"))
+        if source_uom == target_uom:
+            return source.unit_price
+        return source_uom._compute_price(source.unit_price, target_uom)
+
+    @api.model
+    def _prices_equal(self, first, second):
+        return float_compare(
+            first or 0.0,
+            second or 0.0,
+            precision_digits=8,
+        ) == 0
+
+    def _source_price_for_uom(self, target_uom):
+        self.ensure_one()
+        if not self.source_inbound_line_id or not target_uom:
+            return self.unit_price
+        return self._source_price_for_source_uom(
+            self.source_inbound_line_id,
+            target_uom,
+        )
+
+    @api.constrains("qty", "material_catalog_id", "product_id", "product_uom_id")
     def _check_qty(self):
+        self._sc_validate_material_uom()
         for record in self:
             if record.qty <= 0:
                 raise ValidationError(_("退货数量必须大于 0。"))
@@ -308,4 +466,22 @@ class ScMaterialSupplierReturnLine(models.Model):
             record.material_catalog_id = line.material_catalog_id
             record.material_spec = line.material_spec
             record.product_uom_id = line.product_uom_id
-            record.unit_price = line.unit_price
+            record.unit_price = record._source_price_for_source_uom(
+                line,
+                line.product_uom_id,
+            )
+            record.price_auto_generated = True
+
+    @api.onchange("product_uom_id")
+    def _onchange_product_uom_id(self):
+        for record in self:
+            source = record.source_inbound_line_id
+            if (
+                not source
+                or not record.product_uom_id
+                or not record.price_auto_generated
+            ):
+                continue
+            record.unit_price = record._source_price_for_uom(
+                record.product_uom_id
+            )

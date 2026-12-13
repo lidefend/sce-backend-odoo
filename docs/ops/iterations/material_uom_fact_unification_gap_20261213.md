@@ -3,7 +3,7 @@
 ## Separate follow-up record
 
 - Discovered from: INIT-DATA-03
-- Status: next-priority follow-up, not part of PR #1260
+- Status: implemented in MATERIAL-UOM-01 after PR #1260, pending review
 - Scope owner: material master, material plan, procurement and cost quantity facts
 
 ## Confirmed source facts
@@ -37,5 +37,16 @@ The task must decide the relational unit field and conversion behavior, update t
 optional material template, validate same-unit and converted-unit cases, and prove the
 purchase/cost quantity chain before claiming end-to-end material handling complete.
 
-Until then, INIT-DATA-03 only claims material master-data readiness and does not claim
-the material-to-procurement calculation chain is complete.
+## Implemented resolution
+
+- `sc.material.catalog.uom_id` is the single native measurement fact; the free-text
+  `uom_text` field is removed from the clean-install model.
+- Each material specification maintains a company-scoped native `product.product`
+  identity with the catalog UoM as both stock and purchase UoM.
+- Material plans bind the selected material catalog to that product; switching material
+  replaces the product and UoM, and cross-category units are rejected.
+- Procurement, acceptance, inbound/outbound, return and settlement lines derive their
+  product and native UoM from the catalog and validate category compatibility.
+- The optional 23-row template imports `uom_id/id` from native Odoo UoM XMLIDs.
+
+No custom UoM dictionary, conversion engine or historical migration is introduced.

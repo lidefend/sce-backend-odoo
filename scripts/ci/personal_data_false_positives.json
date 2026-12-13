@@ -367,6 +367,13 @@
     },
     {
       "rule_id": "PD003",
+      "path": "demo_addons/smart_construction_demo/data/scenario/s70_daily_business_surface/10_daily_business_records.xml",
+      "blob_id": "14fe322138f67cb5d953758dcf8c6d5c52e8d1a7",
+      "classification": "BANK_ACCOUNT_PATTERN",
+      "reason": "verified_synthetic_demo_business_fixture_sequential_placeholder"
+    },
+    {
+      "rule_id": "PD003",
       "path": "demo_addons/smart_construction_demo/data/scenario/s74_partner_supplier_surface/10_partner_supplier_records.xml",
       "blob_id": "64b11ea1c239876b9af7c62b0341054a99a2751a",
       "classification": "BANK_ACCOUNT_PATTERN",
@@ -397,6 +404,13 @@
       "rule_id": "PD003",
       "path": "demo_addons/smart_construction_demo/data/scenario/s86_tender_rental_finance_surface/10_tender_rental_finance_records.xml",
       "blob_id": "deb294974d5e8c6eb49bacac337f1d5e5bcf2a56",
+      "classification": "BANK_ACCOUNT_PATTERN",
+      "reason": "verified_synthetic_demo_business_fixture_sequential_placeholder"
+    },
+    {
+      "rule_id": "PD003",
+      "path": "demo_addons/smart_construction_demo/data/scenario/s86_tender_rental_finance_surface/10_tender_rental_finance_records.xml",
+      "blob_id": "853c2ce4b859ec239845de934bc72d6e2e0f86fc",
       "classification": "BANK_ACCOUNT_PATTERN",
       "reason": "verified_synthetic_demo_business_fixture_sequential_placeholder"
     },

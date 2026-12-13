@@ -84,7 +84,7 @@ def _material(project):
             "company_id": env.company.id,  # noqa: F821
             "project_id": project.id,
             "spec_model": "MCDT-SPEC",
-            "uom_text": "件",
+            "uom_id": env.ref("uom.product_uom_unit").id,  # noqa: F821
         }
     )
 
@@ -195,6 +195,7 @@ try:
         "warehouse": _warehouse(),
     }
     shared["material"] = _material(shared["project"])
+    shared["product"] = shared["material"].product_id
 
     plan = _create_plan(shared)
     plan_line = plan.line_ids[:1]
