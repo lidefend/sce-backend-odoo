@@ -83,6 +83,22 @@ class ProductPagePatternGuardTest(unittest.TestCase):
         with patch("pathlib.Path.read_text", altered):
             self.assertTrue(any("region-titles" in item for item in validate()))
 
+    def test_relation_navigation_cannot_fallback_to_platform_label(self):
+        real = Path.read_text
+
+        def altered(path, *args, **kwargs):
+            value = real(path, *args, **kwargs)
+            if path.name == "nativeSectionNavigation.ts":
+                return value.replace(
+                    "const label = String(field.label || '').trim();",
+                    "const label = String(field.label || '关系明细').trim();",
+                    1,
+                )
+            return value
+
+        with patch("pathlib.Path.read_text", altered):
+            self.assertTrue(any("关系明细" in item for item in validate()))
+
 
 if __name__ == "__main__":
     unittest.main()

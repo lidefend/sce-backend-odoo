@@ -375,6 +375,17 @@ assert.equal(
   false,
   'only descriptor-declared attachment semantics remove a relation from business navigation',
 );
+assert.deepEqual(
+  relationshipCollectionNavigationItems([node({
+    nodeId: 'section.untitled.relation',
+    fields: [field({
+      widgetId: 'lines.untitled', fieldCode: 'untitled_line_ids', fieldType: 'one2many',
+      semanticRole: 'relation', label: '',
+    })],
+  })]),
+  [],
+  'a visible relation without a contract-declared label must not receive a synthetic navigation title',
+);
 
 const repeatedRelationOccurrences = workspaceSectionNavigationItems([node({
   nodeId: 'section.repeated.relation',

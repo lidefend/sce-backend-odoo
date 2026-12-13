@@ -66,6 +66,11 @@ def validate() -> list[str]:
     for forbidden_title in ('data-section-title="概览"', 'data-section-title="关键金额"', 'data-section-title="基本信息"', 'data-section-title="办理条件"', 'data-section-title="关系明细"', 'data-section-title="附件与辅助信息"'):
         if forbidden_title in task_page:
             failures.append(f"task floorplan retains a platform-authored business title: {forbidden_title}")
+    navigation = source("frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts")
+    if "field.label || '关系明细'" in navigation:
+        failures.append("relation navigation invents the platform-authored label 关系明细 when the contract declares none")
+    if "props.postRelationInputTitle || '补充信息'" in task_page:
+        failures.append("supplemental navigation invents the platform-authored label 补充信息 when no title is declared")
     supplementary_block = task_page.split('data-floorplan-region="supplementary-input"', 1)[0].rsplit("<", 1)[-1]
     if supplementary_block.startswith("ScDisclosure"):
         failures.append("task floorplan hides editable supplementary inputs in a disclosure")

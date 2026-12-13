@@ -492,7 +492,7 @@ const sectionLinks = computed(() => uniqueSectionLinks([
   ),
   ...postRelationSectionLinks.value,
   props.postRelationInputNodes.length && !postRelationSectionLinks.value.length && props.postRelationInputTitle
-    ? floorplanSection('post-relation-input', props.postRelationInputTitle || '补充信息', 'context')
+    ? floorplanSection('post-relation-input', props.postRelationInputTitle, 'context')
     : null,
   props.subordinateNodes.length && regionTitle('subordinate')
     ? floorplanSection('subordinate', regionTitle('subordinate'), 'context') : null,

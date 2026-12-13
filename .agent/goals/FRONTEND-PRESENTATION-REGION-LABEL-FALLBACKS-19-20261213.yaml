@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-REGION-LABEL-FALLBACKS-19-20261213",
+    "title": "Remove synthetic business-region labels from active form navigation",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Relation-collection and supplemental region navigation labels",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Only emit form-region navigation entries when the contract declares a readable title; missing titles remain visible as gaps instead of falling back to platform-authored business labels.",
+    "why_here": "Region identity comes from the floorplan and canonical field declarations, while the frontend is responsible only for deciding whether a declared navigation entry can be rendered.",
+    "why_not_elsewhere": [
+      "No backend, Contract V2 schema, field, action, permission or value change is required.",
+      "Canonical field labels and region titles are already available to the frontend.",
+      "Fail-closed omission of an untitled navigation entry is a P0 presentation decision."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+        "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+        "frontend/apps/web/scripts/native_section_navigation_test.ts",
+        "scripts/verify/frontend_product_page_pattern_guard.py",
+        "scripts/verify/test_frontend_product_page_pattern_guard.py"
+      ],
+      "product_behavior": "A relation collection with a declared label keeps its navigation entry; one without a label produces no synthetic business title or navigation target. Supplemental navigation consumes its declared title without a local fallback."
+    },
+    "exclusions": [
+      "Backend labels or contract schema",
+      "Field, action, permission or workflow semantics",
+      "Visual redesign of form navigation",
+      "ORM, database, browser permission matrix, deployment or user acceptance"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-REGION-LABEL-FALLBACKS-19-20261213/run.json"
+  }
+}
