@@ -10,6 +10,7 @@
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/ops/iterations/init_data_04b_02_role_authority_boundaries_20261214.md",
+    "scripts/ci/personal_data_false_positives.json",
     ".agent/active-runs.json",
     ".agent/goals/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214.yaml",
     ".agent/runs/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214/run.json",
