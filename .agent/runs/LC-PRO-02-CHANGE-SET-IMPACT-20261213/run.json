@@ -1,0 +1,136 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "5075d16194ff25ccc2349fc4c71c2d86dd6ce572",
+  "scope": [
+    "frontend/apps/web/src/views/businessConfigSurface/changeSetImpact.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigImpactDialog.vue",
+    "frontend/apps/web/src/views/businessConfigSurface/template.html",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigImpactDialog.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigPublishLifecycle.ts",
+    "frontend/apps/web/scripts/business_config_change_set_presentation_test.ts",
+    "frontend/apps/web/scripts/business_config_context_race_test.mjs",
+    "scripts/verify/low_code_publish_boundary_guard.mjs",
+    "docs/ops/iterations/lc_pro_02_change_set_impact_20261213.md",
+    ".agent/goals/LC-PRO-02-CHANGE-SET-IMPACT-20261213.yaml",
+    ".agent/runs/LC-PRO-02-CHANGE-SET-IMPACT-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing business-config guard inventory, business-config unit chain, contract basis, typecheck, lint, incremental-selection and agent ledger checks only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.business_config.guard_inventory verify.business_config.unit verify.frontend.contract_basis.unit verify.frontend.dev.incremental.unit verify.frontend.typecheck.strict verify.frontend.lint.src verify.agent.ledger.unit",
+      "reason": "The batch changes the P3 change-set impact confirmation model and its product surface."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI, including frontend_release_gate build and integration checks",
+      "reason": "The exact candidate must be validated against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused P3 cleanup."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "BusinessConfigChangeSet remains the declared source for page, role, model, action, view, risk and company impact facts."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "business_config_guard_inventory": {
+      "target": "verify.business_config.guard_inventory",
+      "inputs": [
+        "scripts/verify/business_config_guard_inventory.py",
+        "make/runtime_ops.mk"
+      ],
+      "kind": "offline"
+    },
+    "business_config_unit": {
+      "target": "verify.business_config.unit",
+      "inputs": [
+        "frontend/apps/web/src/views/businessConfigSurface/changeSetImpact.ts",
+        "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigImpactDialog.vue",
+        "frontend/apps/web/src/views/businessConfigSurface/template.html",
+        "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigImpactDialog.ts",
+        "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigPublishLifecycle.ts",
+        "frontend/apps/web/scripts/business_config_change_set_presentation_test.ts",
+        "frontend/apps/web/scripts/business_config_context_race_test.mjs",
+        "scripts/verify/low_code_publish_boundary_guard.mjs",
+        "make/runtime_ops.mk"
+      ],
+      "kind": "offline"
+    },
+    "contract_basis": {
+      "target": "verify.frontend.contract_basis.unit",
+      "inputs": [
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py",
+        "docs/architecture/frontend_contract_basis_ledger.json"
+      ],
+      "kind": "offline"
+    },
+    "dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/views/businessConfigSurface/changeSetImpact.ts",
+        "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigImpactDialog.vue",
+        "frontend/apps/web/src/views/businessConfigSurface/template.html",
+        "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigImpactDialog.ts",
+        "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigPublishLifecycle.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/views/businessConfigSurface/changeSetImpact.ts",
+        "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigImpactDialog.vue",
+        "frontend/apps/web/src/views/businessConfigSurface/template.html",
+        "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigImpactDialog.ts",
+        "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigPublishLifecycle.ts",
+        "frontend/apps/web/package.json"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/LC-PRO-02-CHANGE-SET-IMPACT-20261213.yaml",
+        ".agent/runs/LC-PRO-02-CHANGE-SET-IMPACT-20261213/run.json",
+        "docs/ops/iterations/lc_pro_02_change_set_impact_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit LC-PRO-02, publish its exact clean HEAD as one PR with the seven registered local checks, wait for exact-head required CI, then merge through the protected PR flow.",
+  "id": "LC-PRO-02-CHANGE-SET-IMPACT-20261213",
+  "branch": "feature/lc-pro-02-change-set-impact-closure-20261213",
+  "status": "active",
+  "goal": ".agent/goals/LC-PRO-02-CHANGE-SET-IMPACT-20261213.yaml",
+  "record": "docs/ops/iterations/lc_pro_02_change_set_impact_20261213.md"
+}

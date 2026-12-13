@@ -5,6 +5,7 @@ import {
   type ContextRequestIdentity,
 } from '../../app/contextEpoch';
 import type { BusinessConfigEditorIntentOwner } from './useBusinessConfigEditorIntent';
+import { resolveBusinessConfigChangeSetImpact } from './changeSetImpact';
 
 export type BusinessConfigPublishLifecycleDependencies = {
   currentModel: Readonly<import('vue').Ref<string>>;
@@ -315,7 +316,12 @@ export function useBusinessConfigPublishLifecycle(deps: BusinessConfigPublishLif
   async function publishUnifiedDraft() {
     const request = requestOwner.begin('publish', { viewType: 'change-set-publish' });
     try {
-      const confirmed = await openImpactDialog({ summary: `发布 ${changeSet.value?.item_count || 0} 项可逆配置`, immediate: true, rollbackText: '发布将生成一个变更批次，可按批次回滚。' });
+      const confirmed = await openImpactDialog({
+        summary: `发布 ${changeSet.value?.item_count || 0} 项可逆配置`,
+        immediate: true,
+        rollbackText: '发布将生成一个变更批次，可按批次回滚。',
+        impact: resolveBusinessConfigChangeSetImpact(changeSet.value),
+      });
       if (!confirmed || !requestOwner.isCurrent(request)) return;
       const result = await publishDraft();
       if (!requestOwner.isCurrent(request)) return;
@@ -330,6 +336,13 @@ export function useBusinessConfigPublishLifecycle(deps: BusinessConfigPublishLif
   async function rollbackUnifiedDraft() {
     const request = requestOwner.begin('rollback', { viewType: 'change-set-rollback' });
     try {
+      const confirmed = await openImpactDialog({
+        summary: `回滚已发布批次 ${changeSet.value?.id || ''}`,
+        immediate: true,
+        rollbackText: '回滚会恢复该批次发布前的配置版本，并在完成后重新读取运行契约。',
+        impact: resolveBusinessConfigChangeSetImpact(changeSet.value),
+      });
+      if (!confirmed || !requestOwner.isCurrent(request)) return;
       const result = await rollbackPublished();
       if (!requestOwner.isCurrent(request)) return;
       await loadSurface();

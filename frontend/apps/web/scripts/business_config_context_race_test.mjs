@@ -27,10 +27,13 @@ vm.runInNewContext(contextModule.code, {
 const context = contextModule.exports;
 
 const scopeModule = loadTypeScriptModule('../src/views/businessConfigSurface/useBusinessConfigScopeLifecycle.ts');
+const impactModule = loadTypeScriptModule('../src/views/businessConfigSurface/changeSetImpact.ts');
 const publishModule = loadTypeScriptModule('../src/views/businessConfigSurface/useBusinessConfigPublishLifecycle.ts');
 const versionsModule = loadTypeScriptModule('../src/views/businessConfigSurface/useBusinessConfigVersions.ts');
 const productExperienceModule = loadTypeScriptModule('../src/views/businessConfigSurface/useBusinessConfigProductExperience.ts');
 const approvalModule = loadTypeScriptModule('../src/views/businessConfigSurface/useBusinessConfigApprovalEditor.ts');
+const changeSetImpact = {};
+vm.runInNewContext(impactModule.code, { exports: changeSetImpact });
 
 class ApiError extends Error {
   constructor(message, status, reasonCode = '') {
@@ -151,6 +154,7 @@ function loadPublishLifecycle(getIdentity, editorIntentOwner = context.createCon
     require: (name) => {
       if (name === 'vue') return vue;
       if (name === '../../app/contextEpoch') return context;
+      if (name === './changeSetImpact') return changeSetImpact;
       throw new Error(`unexpected publish dependency: ${name}`);
     },
   });

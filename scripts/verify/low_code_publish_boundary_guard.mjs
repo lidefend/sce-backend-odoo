@@ -95,6 +95,16 @@ function loadPublishLifecycle() {
   }).outputText;
   const contextModule = { exports: {} };
   Function('module', 'exports', contextOutput)(contextModule, contextModule.exports);
+  const impactSource = fs.readFileSync(path.join(webRoot, 'views/businessConfigSurface/changeSetImpact.ts'), 'utf8');
+  const impactOutput = ts.transpileModule(impactSource, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const impactModule = { exports: {} };
+  Function('module', 'exports', 'require', impactOutput)(
+    impactModule,
+    impactModule.exports,
+    (name) => { throw new Error(`unexpected change-set impact dependency: ${name}`); },
+  );
   const source = fs.readFileSync(path.join(webRoot, 'views/businessConfigSurface/useBusinessConfigPublishLifecycle.ts'), 'utf8');
   const output = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -106,6 +116,7 @@ function loadPublishLifecycle() {
     (name) => {
       if (name === 'vue') return vue;
       if (name === '../../app/contextEpoch') return contextModule.exports;
+      if (name === './changeSetImpact') return impactModule.exports;
       throw new Error(`unexpected publish lifecycle dependency: ${name}`);
     },
   );

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { resolveBusinessConfigChangeSetPresentation } from '../src/views/businessConfigSurface/changeSetPresentation';
+import { resolveBusinessConfigChangeSetImpact } from '../src/views/businessConfigSurface/changeSetImpact';
 import type { BusinessConfigChangeSet, BusinessConfigChangeSetState } from '../src/api/businessConfig';
 
 function changeSet(state: BusinessConfigChangeSetState, itemCount: number, failureMessage = ''): BusinessConfigChangeSet {
@@ -75,7 +76,55 @@ assert.equal(published.statusLabel, '已发布');
 assert.equal(published.canRollback, true);
 assert.equal(published.canDiscard, false);
 
-console.log('[business_config_change_set_presentation_test] PASS cases=7');
+const impactSet = changeSet('draft', 3);
+impactSet.items[0] = {
+  ...impactSet.items[0],
+  config_type: 'form',
+  model: 'project.project',
+  action_id: 10,
+  view_type: 'form',
+  role_key: 'pm',
+  risk_level: 'low',
+};
+impactSet.items[1] = {
+  ...impactSet.items[1],
+  config_type: 'list',
+  model: 'project.project',
+  action_id: 10,
+  view_type: 'tree',
+  role_key: 'pm',
+  risk_level: 'medium',
+};
+impactSet.items[2] = {
+  ...impactSet.items[2],
+  config_type: 'menu',
+  model: 'project.project',
+  action_id: 10,
+  view_type: 'menu',
+  role_key: '',
+  risk_level: 'high',
+};
+assert.deepEqual(resolveBusinessConfigChangeSetImpact(impactSet), {
+  itemCount: 3,
+  pageCount: 3,
+  roleCount: 2,
+  highRiskCount: 1,
+  companyId: 1,
+  pages: [
+    'project.project · 入口 10 · form',
+    'project.project · 入口 10 · tree',
+    'project.project · 入口 10 · menu',
+  ],
+  roles: ['pm', '未限定角色'],
+  configTypes: ['表单', '列表', '菜单'],
+});
+const duplicateImpact = changeSet('draft', 2);
+duplicateImpact.items[1] = { ...duplicateImpact.items[1] };
+assert.equal(resolveBusinessConfigChangeSetImpact(duplicateImpact)?.pageCount, 1);
+assert.equal(resolveBusinessConfigChangeSetImpact(duplicateImpact)?.roleCount, 1);
+assert.equal(resolveBusinessConfigChangeSetImpact(null), null);
+
+console.log('[business_config_change_set_presentation_test] PASS cases=10');
 
 import { effectiveConfigurationLabel, configurationTargetRoleLabel } from '../src/views/businessConfigSurface/effectiveConfiguration';
 const effective = (rows: unknown[]) => ({ formStructureContract: { sourceAuthority: { governance_source: { businessConfigContracts: rows } } } });

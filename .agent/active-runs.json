@@ -359,6 +359,7 @@
     "feature/frontend-presentation-field-name-inference-16-20261213": ".agent/runs/FRONTEND-PRESENTATION-FIELD-NAME-INFERENCE-16-20261213/run.json",
     "feature/frontend-presentation-record-title-authority-17-20261213": ".agent/runs/FRONTEND-PRESENTATION-RECORD-TITLE-AUTHORITY-17-20261213/run.json",
     "feature/frontend-presentation-region-label-fallbacks-19-20261213": ".agent/runs/FRONTEND-PRESENTATION-REGION-LABEL-FALLBACKS-19-20261213/run.json",
-    "feature/frontend-presentation-task-region-titles-18-20261213": ".agent/runs/FRONTEND-PRESENTATION-TASK-REGION-TITLES-18-20261213/run.json"
+    "feature/frontend-presentation-task-region-titles-18-20261213": ".agent/runs/FRONTEND-PRESENTATION-TASK-REGION-TITLES-18-20261213/run.json",
+    "feature/lc-pro-02-change-set-impact-closure-20261213": ".agent/runs/LC-PRO-02-CHANGE-SET-IMPACT-20261213/run.json"
   }
 }

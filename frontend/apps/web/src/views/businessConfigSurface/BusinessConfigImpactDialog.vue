@@ -1,9 +1,11 @@
 <template>
   <ScDialog :open="open" title="确认配置影响" close-label="取消操作" @close="$emit('cancel')">
     <dl class="impact-summary">
-      <div><dt>影响页面</dt><dd>{{ pageLabel || '当前业务页面' }}</dd></div>
-      <div><dt>影响角色</dt><dd>{{ roleLabel || '当前适用角色' }}</dd></div>
+      <div><dt>影响页面</dt><dd>{{ impact?.pages.join('；') || pageLabel || '当前业务页面' }}</dd></div>
+      <div><dt>影响角色</dt><dd>{{ impact?.roles.join('、') || roleLabel || '当前适用角色' }}</dd></div>
       <div><dt>影响公司</dt><dd>{{ companyLabel || '当前公司' }}</dd></div>
+      <div v-if="impact"><dt>配置范围</dt><dd>{{ impact.itemCount }} 项{{ impact.configTypes.length ? ` · ${impact.configTypes.join('、')}` : '' }}</dd></div>
+      <div v-if="impact?.highRiskCount"><dt>高风险项</dt><dd class="impact-warning">{{ impact.highRiskCount }} 项，需要确认影响后再继续</dd></div>
       <div><dt>变更摘要</dt><dd>{{ summary }}</dd></div>
       <div><dt>生效方式</dt><dd>{{ immediate ? '确认后立即生效' : '仅保存当前草稿' }}</dd></div>
       <div><dt>回滚说明</dt><dd>{{ rollbackText }}</dd></div>
@@ -18,6 +20,7 @@
 <script setup lang="ts">
 import ScButton from '../../components/design-system/ScButton.vue';
 import ScDialog from '../../components/design-system/ScDialog.vue';
+import type { BusinessConfigChangeSetImpact } from './changeSetImpact';
 
 withDefaults(defineProps<{
   open: boolean;
@@ -27,9 +30,11 @@ withDefaults(defineProps<{
   summary: string;
   immediate?: boolean;
   rollbackText?: string;
+  impact?: BusinessConfigChangeSetImpact | null;
 }>(), {
   immediate: true,
   rollbackText: '系统保留配置版本，可从版本记录恢复。',
+  impact: null,
 });
 
 defineEmits<{ confirm: []; cancel: [] }>();
@@ -40,5 +45,6 @@ defineEmits<{ confirm: []; cancel: [] }>();
 .impact-summary div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--sc-product-space-2); }
 .impact-summary dt { color: var(--sc-app-text-secondary); }
 .impact-summary dd { margin: 0; color: var(--sc-app-text-primary); }
+.impact-summary .impact-warning { color: var(--sc-app-danger-text, var(--sc-app-text-primary)); }
 @media (max-width: 480px) { .impact-summary div { grid-template-columns: 1fr; gap: var(--sc-product-space-1); } }
 </style>
