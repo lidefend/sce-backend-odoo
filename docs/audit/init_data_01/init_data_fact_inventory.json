@@ -17,7 +17,7 @@
   "fact_record_file": "init_data_fact_inventory.csv",
   "fact_record_sha256": "e016508906df10b46f9cc4efbe17399d0a3955115812ccad5ef5631a0ebfeb58",
   "identity": {
-    "source_digest": "9598abb1af9cdb4ba9d7a1226108d3d6833b642cb71a30afa18817f5646b1fa3"
+    "source_digest": "fc90f8327834969fc9e15fb53388cff8b595df844ebd1327a780ce45922e7dca"
   },
   "initialization_source_files": [
     "addons/sc_norm_engine/__init__.py",
@@ -118,6 +118,7 @@
     "addons/smart_construction_core/data/formal_list_contract_sync.xml",
     "addons/smart_construction_core/data/general_contract_tax_sync.xml",
     "addons/smart_construction_core/data/hr_payroll_form_productization_contract.xml",
+    "addons/smart_construction_core/data/import_templates/sc_job_reference_template.csv",
     "addons/smart_construction_core/data/import_templates/sc_material_catalog_reference_template.csv",
     "addons/smart_construction_core/data/industry_product_configuration_capability_v1.json",
     "addons/smart_construction_core/data/invoice_input_form_productization_contract.xml",
@@ -1883,7 +1884,7 @@
     "dynamic_unknown_count": 411,
     "fact_rows": 5336,
     "hook_producers": 8,
-    "initialization_source_files": 1408,
+    "initialization_source_files": 1409,
     "issue_counts": {
       "action_target": 569,
       "ascii_only_user_label": 205,

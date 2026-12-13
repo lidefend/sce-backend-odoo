@@ -78,11 +78,35 @@
       "kind": "offline"
     }
   },
+  "results": [
+    {
+      "check": "remote_integration",
+      "status": "passed",
+      "pr": 1262,
+      "source_head": "a0f92957ec557109059a5f7af56f80dd2cf85b3f",
+      "base_sha": "2238cd78ffd03a4f135c500489bf8c35509e9992",
+      "successful_checks": 10,
+      "skipped_checks": 5,
+      "failed_checks": 0
+    },
+    {
+      "check": "mainline_integration",
+      "status": "passed",
+      "merge_commit": "eb597c1a181085472059fc2f4b1a833a9e74767f",
+      "main_sha": "eb597c1a181085472059fc2f4b1a833a9e74767f"
+    },
+    {
+      "check": "product_decisions",
+      "status": "passed",
+      "decision_set": "D01-D08",
+      "next_batch": "INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214"
+    }
+  ],
   "blockers": [],
-  "next_exact_step": "Run the three declared offline checks, publish the audit-only PR and wait for product decision review; do not implement organization, job or role changes.",
+  "next_exact_step": "Completed. PR #1262 merged as eb597c1a181085472059fc2f4b1a833a9e74767f; product decisions D01-D08 are approved and implementation is split into INIT-DATA-04A through 04E.",
   "id": "INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214",
   "branch": "audit/init-data-04-org-role-baseline-20261214",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214.yaml",
   "record": "docs/ops/iterations/init_data_04_org_job_role_audit_20261214.md"
 }
