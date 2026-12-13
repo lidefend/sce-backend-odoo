@@ -30222,8 +30222,8 @@
   "record_facts_sha256": "409f0b3dc02cee4e18e77066b5293487e394b0ae7b78def4dfbcc63c7abcf447",
   "schema": "sce.init_data_runtime_reconciliation.v1",
   "seed_status": "not_applicable",
-  "source_digest": "a1d624e8a4138b9ef40b50cc8df2fa680bba01280f15c2ec24c494435bc6958b",
-  "source_head": "225ff87e51e5674ffca24e526bb17ee7a9354e0c",
+  "source_digest": "23449a67a5e17f640c357f4f15f08efd12dc0f33873be5a3d9db44b080b02846",
+  "source_head": "627ef69af4c0aba42161fc0909e59fbb521ad2cb",
   "source_xmlids": 3771,
   "summary": {
     "audit_complete": true,

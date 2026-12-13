@@ -604,18 +604,57 @@ class ProjectMaterialPlanLine(models.Model):
     # 硬约束：非草稿状态禁止修改/删除明细
     def write(self, vals):
         vals = dict(vals or {})
-        if "material_catalog_id" in vals:
-            catalog = (
-                self.env["sc.material.catalog"].browse(vals["material_catalog_id"])
-                if vals.get("material_catalog_id")
-                else self.env["sc.material.catalog"]
-            )
-            vals.setdefault("spec", catalog.spec_model or False)
-            vals.setdefault("material_uom_text", catalog.uom_text or False)
         lock_fields = {"material_catalog_id", "spec", "quantity", "uom_id", "material_uom_text", "vendor_id", "note"}
         for line in self:
             if line.plan_id and line.plan_id.state != "draft" and lock_fields.intersection(vals):
                 raise UserError(_("已确认/完成的物资计划不允许修改明细。"))
+        if "material_catalog_id" in vals:
+            result = True
+            for line in self:
+                line_vals = dict(vals)
+                old_catalog = line.material_catalog_id
+                new_catalog = (
+                    self.env["sc.material.catalog"].browse(
+                        vals["material_catalog_id"]
+                    )
+                    if vals.get("material_catalog_id")
+                    else self.env["sc.material.catalog"]
+                )
+                if new_catalog != old_catalog:
+                    old_specs = {
+                        value
+                        for value in (
+                            line.spec,
+                            line.spec_model,
+                            old_catalog.spec_model,
+                        )
+                        if value
+                    }
+                    if (
+                        "spec" not in vals
+                        or not vals.get("spec")
+                        or vals.get("spec") in old_specs
+                    ):
+                        line_vals["spec"] = new_catalog.spec_model or False
+                    old_uoms = {
+                        value
+                        for value in (
+                            line.material_uom_text,
+                            old_catalog.uom_text,
+                        )
+                        if value
+                    }
+                    if (
+                        "material_uom_text" not in vals
+                        or not vals.get("material_uom_text")
+                        or vals.get("material_uom_text") in old_uoms
+                    ):
+                        line_vals["material_uom_text"] = new_catalog.uom_text or False
+                result = (
+                    super(ProjectMaterialPlanLine, line).write(line_vals)
+                    and result
+                )
+            return result
         return super().write(vals)
 
     def unlink(self):

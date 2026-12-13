@@ -1,4 +1,4 @@
-code,name,category_id/.id,spec_model,uom_text,aux_uom_text,remark
+code,name,category_id/id,spec_model,uom_text,aux_uom_text,remark
 CL-01-001,热轧带肋钢筋,smart_construction_core.material_category_steel,HRB400E Φ16,t,,行业参考模板；采购前补齐执行标准和技术参数
 CL-01-002,热轧带肋钢筋,smart_construction_core.material_category_steel,HRB400E Φ20,t,,行业参考模板；采购前补齐执行标准和技术参数
 CL-01-003,热轧光圆钢筋,smart_construction_core.material_category_steel,HPB300 Φ8,t,,行业参考模板；采购前补齐执行标准和技术参数

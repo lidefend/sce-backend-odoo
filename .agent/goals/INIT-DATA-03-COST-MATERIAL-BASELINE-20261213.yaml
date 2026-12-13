@@ -59,6 +59,7 @@
       "The missing scenario product-navigation inclusion is recorded as a separate open scene-responsibility item rather than claimed closed.",
       "The material catalog form exposes company, category, code, name, specification and unit maintenance fields.",
       "The optional import template contains 23 rows and ten categories without price, inventory, supplier or brand facts, and the standard database creates zero material catalog rows.",
+      "The corrected template imports all 23 rows through the existing native import adapter with correct category XMLIDs and current-company ownership; replay and new-request duplicate behavior are distinguished.",
       "Same-name/different-specification material display and material-change specification propagation are verified; any remaining relational UoM mismatch is reported separately.",
       "Static, standard and demo initialization audit evidence shares one source digest."
     ],

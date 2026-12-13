@@ -119,7 +119,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Validate the 29 cost codes, ten material categories, atomic material catalog menu/capability chain, 23-row reference template and specification propagation, then regenerate static and runtime audit evidence from the final source.",
+  "next_exact_step": "Commit the R1 import and material-switch remediation, update PR #1260, and wait for exact-head review and CI.",
   "id": "INIT-DATA-03-COST-MATERIAL-BASELINE-20261213",
   "branch": "feature/init-data-03-cost-material-baseline-20261213",
   "status": "active",

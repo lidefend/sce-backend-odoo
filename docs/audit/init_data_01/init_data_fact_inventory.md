@@ -2,7 +2,7 @@
 
 Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_REPORT.md)
 
-- Source digest: `a1d624e8a4138b9ef40b50cc8df2fa680bba01280f15c2ec24c494435bc6958b`
+- Source digest: `23449a67a5e17f640c357f4f15f08efd12dc0f33873be5a3d9db44b080b02846`
 - Initialization source files: `1408`
 - Fact rows: `5335`
 - XML records/functions: `3833`

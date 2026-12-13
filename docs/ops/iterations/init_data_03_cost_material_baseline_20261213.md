@@ -47,6 +47,8 @@ is included.
 - 10 standard `product.category` material groups.
 - A 23-row optional company material import template with no price, inventory,
   supplier, brand or historical transaction facts.
+- Template relation uses `category_id/id` XMLID mapping and is exercised through the
+  existing native `ApiDataImportHandler`.
 - Existing material catalog menu/action/form verified as the atomic
   `material.catalog.open` capability chain.
 - Scenario product-navigation inclusion is not claimed closed in this batch.
@@ -60,6 +62,8 @@ is included.
   records remain distinguishable in relation selectors.
 - Switching a material on a draft plan line replaces the previous specification instead
   of retaining the old material's specification.
+- Switching with stale caller-supplied specification/unit values also replaces them with
+  the new material values; a genuinely different explicit specification remains editable.
 - `sc.material.catalog` still stores its unit as text (`uom_text`) and has no relational
   `uom_id`; a plan line's relational `uom_id` comes from the technical product. This
   remaining calculation-facing unit binding gap is recorded for a later schema decision
@@ -69,15 +73,31 @@ is included.
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797152675907478476/odoo.log`; `database_installation` and `installed_facts_to_generated_contract` |
-| `make verify.init_data.fact_inventory.static` | PASS, 17 tests, 5,335 facts | `.runtime/agent-runs/INIT-DATA-03-COST-MATERIAL-BASELINE-20261213/init-data-static-final.log` |
-| `make verify.init_data.standard.orm` | PASS | 10 modules; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0 |
-| `make verify.init_data.demo.orm` | module install PASS; known seed failure retained | Demo XML installs cleanly; `demo_full` still fails at the existing `demo_audit` membership dependency |
+| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797155533750977161/odoo.log`; `database_installation` and `installed_facts_to_generated_contract` |
+| `make verify.init_data.fact_inventory.static` | PASS, 17 tests, 5,335 facts | `.runtime/agent-runs/INIT-DATA-03-COST-MATERIAL-BASELINE-20261213/init-data-static-r1-remediation.log` |
+| `make verify.init_data.standard.orm` | PASS | `.runtime/agent-runs/INIT-DATA-03-COST-MATERIAL-BASELINE-20261213/init-data-standard-r1-remediation.log`; 10 modules; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0 |
+| `make verify.init_data.demo.orm` | module install PASS; known seed failure retained | `.runtime/agent-runs/INIT-DATA-03-COST-MATERIAL-BASELINE-20261213/init-data-demo-r1-remediation.log`; Demo XML installs cleanly; `demo_full` still fails at the existing `demo_audit` membership dependency |
 
 Static, standard and demo evidence all bind source digest
-`a1d624e8a4138b9ef40b50cc8df2fa680bba01280f15c2ec24c494435bc6958b`.
+`23449a67a5e17f640c357f4f15f08efd12dc0f33873be5a3d9db44b080b02846`.
 Both installed-fact files contain exactly the 29 target cost codes and 10 material
 categories. No company material catalog is installed by the standard product itself.
+
+### R1 material import and switching remediation
+
+- The malformed `category_id/.id` template header was corrected to `category_id/id`.
+- The sole product fact closure test imports all 23 rows through the existing native
+  import adapter and verifies owner company, category relation, code, name, specification
+  and unit readback, with zero prices or project ownership.
+- Replaying the same idempotency key returns the committed receipt and keeps 23 records.
+  A new idempotency key with the same file creates another 23 records: request idempotency
+  is not business-level catalog deduplication.
+- Switching from C30 concrete to Φ16 steel while sending the old C30/m³ values results in
+  Φ16/t after save/readback. Quantity-only edits preserve current material data, and an
+  explicit different specification remains editable.
+- The negative assertion that permanently required the atomic material catalog menu to be
+  absent from the scenario product source was removed. The atomic capability remains
+  positively verified, while the scenario gap remains separately recorded.
 
 ## Evidence
 
@@ -86,6 +106,5 @@ evidence is stored under `docs/audit/init_data_01/`.
 
 ## Status
 
-Implementation and local validation are complete. Commit, single-PR publication,
-exact-head CI and review remain pending. Mainline, deployment and user acceptance are
-not claimed.
+R1 remediation implementation and local validation are complete. Updating PR #1260 and
+its exact-head CI remains pending. Mainline, deployment and user acceptance are not claimed.

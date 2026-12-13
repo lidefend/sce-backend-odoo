@@ -1,6 +1,7 @@
 import json
 import runpy
 import ast
+import base64
 import csv
 from copy import deepcopy
 from datetime import timedelta
@@ -292,7 +293,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(len(template_rows), 23)
         self.assertEqual(len({row['code'] for row in template_rows}), 23)
         self.assertEqual(
-            {row['category_id/.id'] for row in template_rows},
+            {row['category_id/id'] for row in template_rows},
             {
                 'smart_construction_core.%s' % xmlid
                 for xmlid in material_categories
@@ -310,7 +311,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         for field_name, expected in {
             'code': 'CL-01-001',
             'name': '热轧带肋钢筋',
-            'category_id/.id': 'smart_construction_core.material_category_steel',
+            'category_id/id': 'smart_construction_core.material_category_steel',
             'spec_model': 'HRB400E Φ16',
             'uom_text': 't',
         }.items():
@@ -340,17 +341,9 @@ class TestScenarioDirectInitialization(TransactionCase):
             'active',
         ):
             self.assertIn('name="%s"' % field_name, material_form.arch_db)
-        from ..services.product_menu_source import load_raw_source
         from odoo.addons.smart_construction_scene.services.capability_scene_targets import (
             CAPABILITY_ENTRY_NATIVE_TARGETS,
             CAPABILITY_ENTRY_SCENE_MAP,
-        )
-        self.assertNotIn(
-            'smart_construction_core.menu_sc_material_catalog',
-            {
-                row.get('menu_xmlid')
-                for row in load_raw_source().get('entries', [])
-            },
         )
         self.assertEqual(
             CAPABILITY_ENTRY_SCENE_MAP['material.catalog.open'],
@@ -409,6 +402,59 @@ class TestScenarioDirectInitialization(TransactionCase):
             'uom_text',
         }.issubset(contract_fields))
 
+        from odoo.addons.smart_core.handlers.api_data_import import ApiDataImportHandler
+        template_headers = list(template_rows[0])
+        import_content = template_path.read_bytes()
+        self.env.flush_all()
+
+        def import_materials(idempotency_key):
+            result = ApiDataImportHandler(
+                env=MaterialCatalog.env,
+                su_env=self.env,
+                context={'allowed_company_ids': self.env.company.ids},
+                payload={'params': {
+                    'model': 'sc.material.catalog',
+                    'phase': 'execute',
+                    'file_name': template_path.name,
+                    'file_type': 'text/csv',
+                    'file': base64.b64encode(import_content).decode(),
+                    'fields': template_headers,
+                    'columns': template_headers,
+                    'has_headers': True,
+                    'idempotency_key': idempotency_key,
+                    'request_id': idempotency_key,
+                }},
+            ).handle()
+            self.assertTrue(result.get('ok'), result)
+            self.assertTrue(result['data']['valid'], result['data']['messages'])
+            self.assertEqual(result['data']['imported_count'], 23)
+            return result
+
+        imported = import_materials('import:v2:init-data-03-material-template-1')
+        self.assertEqual(len(imported['data']['ids']), 23)
+        imported_rows = MaterialCatalog.browse(imported['data']['ids'])
+        self.assertEqual(set(imported_rows.mapped('code')), {
+            row['code'] for row in template_rows
+        })
+        self.assertEqual(set(imported_rows.mapped('company_id')), {self.env.company})
+        self.assertFalse(any(imported_rows.mapped('planned_price')))
+        self.assertFalse(any(imported_rows.mapped('internal_price')))
+        self.assertFalse(any(imported_rows.mapped('project_id')))
+        for row in template_rows:
+            material = imported_rows.filtered(lambda item: item.code == row['code'])
+            self.assertEqual(material.name, row['name'])
+            self.assertEqual(material.spec_model, row['spec_model'])
+            self.assertEqual(material.uom_text, row['uom_text'])
+            self.assertEqual(
+                material.category_id,
+                self.env.ref(row['category_id/id']),
+            )
+        replay = import_materials('import:v2:init-data-03-material-template-1')
+        self.assertTrue(replay['data']['idempotent_replay'])
+        self.assertEqual(MaterialCatalog.search_count([]), 23)
+        import_materials('import:v2:init-data-03-material-template-2')
+        self.assertEqual(MaterialCatalog.search_count([]), 46)
+
         first_material = MaterialCatalog.create({
             'code': 'TEST-MAT-C30',
             'name': '预拌混凝土',
@@ -442,12 +488,29 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(material_line.material_catalog_id, first_material)
         self.assertEqual(material_line.spec_model, 'C30')
         self.assertEqual(material_line.material_uom_text, 'm³')
-        material_line.write({'material_catalog_id': second_material.id})
-        self.assertEqual(material_line.spec_model, 'C35')
-        self.assertEqual(material_line.material_uom_text, 'm³')
+        rebar = MaterialCatalog.create({
+            'code': 'TEST-MAT-REBAR16',
+            'name': '热轧带肋钢筋',
+            'category_id': categories['material_category_steel'].id,
+            'company_id': self.env.company.id,
+            'spec_model': 'HRB400E Φ16',
+            'uom_text': 't',
+        })
+        material_line.write({
+            'material_catalog_id': rebar.id,
+            'spec': 'C30',
+            'material_uom_text': 'm³',
+        })
+        self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
+        self.assertEqual(material_line.material_uom_text, 't')
         material_line.invalidate_recordset()
-        self.assertEqual(material_line.material_catalog_id, second_material)
-        self.assertEqual(material_line.spec_model, 'C35')
+        self.assertEqual(material_line.material_catalog_id, rebar)
+        self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
+        material_line.write({'quantity': 2.0})
+        self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
+        self.assertEqual(material_line.material_uom_text, 't')
+        material_line.write({'spec': '企业自定义规格'})
+        self.assertEqual(material_line.spec_model, '企业自定义规格')
         Scenario = self.env['sc.product.scenario'].sudo().with_context(active_test=False)
         records = Scenario.search([])
         self.assertTrue(records, 'installation produced no scenario facts')
