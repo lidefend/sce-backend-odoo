@@ -125,11 +125,35 @@
       "kind": "offline"
     }
   },
+  "results": [
+    {
+      "check": "product_fact_closure",
+      "status": "passed",
+      "test_count": 1,
+      "evidence": ".runtime/test-baseline/1797175347494643798/odoo.log"
+    },
+    {
+      "check": "remote_integration",
+      "status": "passed",
+      "pr": 1261,
+      "source_head": "e7b32c7c9299db148133d9ca529a885cf9517f0b",
+      "base_sha": "c4f034ebe65f3544be59e66b289363d392b949e8",
+      "successful_checks": 13,
+      "skipped_checks": 4,
+      "failed_checks": 0
+    },
+    {
+      "check": "mainline_integration",
+      "status": "passed",
+      "merge_commit": "2238cd78ffd03a4f135c500489bf8c35509e9992",
+      "main_sha": "2238cd78ffd03a4f135c500489bf8c35509e9992"
+    }
+  ],
   "blockers": [],
-  "next_exact_step": "Run final agent-ledger and documentation checks, commit the MATERIAL-UOM-01 candidate, publish its independent PR and wait for exact-head required CI.",
+  "next_exact_step": "Completed. PR #1261 merged as 2238cd78ffd03a4f135c500489bf8c35509e9992; the material unit topic is frozen and no deployment or user acceptance is claimed.",
   "id": "MATERIAL-UOM-01-NATIVE-UOM-20261213",
   "branch": "feature/material-uom-native-facts-20261213",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/MATERIAL-UOM-01-NATIVE-UOM-20261213.yaml",
   "record": "docs/ops/iterations/material_uom_01_native_uom_20261213.md"
 }
