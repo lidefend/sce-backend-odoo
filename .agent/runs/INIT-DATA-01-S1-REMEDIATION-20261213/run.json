@@ -120,7 +120,7 @@
   "blockers": [],
   "next_exact_step": "Review the corrected facts and generated evidence, commit one clean candidate, publish it as a separate PR, and wait for exact-head required checks.",
   "id": "INIT-DATA-01-S1-REMEDIATION-20261213",
-  "branch": "fix/init-data-fact-audit-integrity-20261213",
+  "branch": "fix/init-data-fact-audit-integrity-v2-20261213",
   "status": "active",
   "goal": ".agent/goals/INIT-DATA-01-S1-REMEDIATION-20261213.yaml",
   "record": "docs/ops/iterations/init_data_01_s1_remediation_20261213.md"

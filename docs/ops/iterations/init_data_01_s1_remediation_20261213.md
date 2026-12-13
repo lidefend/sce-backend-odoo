@@ -3,7 +3,7 @@
 ## Status
 
 - Goal: `INIT-DATA-01-S1-REMEDIATION-20261213`
-- Branch: `fix/init-data-fact-audit-integrity-20261213`
+- Branch: `fix/init-data-fact-audit-integrity-v2-20261213`
 - Baseline: `6474dcd00a5d632ea4452592ed53ed39c6383ed4`
 - Batch state: active
 - Mainline state: separate correction PR required after local reconciliation
@@ -90,6 +90,9 @@ reports and evidence. Product initialization data remains read-only.
 - PR #1256 `public_guard` initially failed only on RH007 oversized JSON blobs.
   The facts were moved to record-level CSV with JSON SHA binding, then regenerated;
   no audit assertion or pollution check was weakened.
+- #1256 remains a closed superseded attempt because its remote ancestry retained
+  the initial oversized blobs. The replacement branch starts from one clean
+  single-tree commit over current main.
 
 ### Correction products
 
