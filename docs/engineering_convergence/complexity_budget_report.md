@@ -52,9 +52,9 @@ Generated from repository source files. This report is informational during the 
 | 2205 | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
 | 2197 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2146 | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
+| 2133 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2133 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2125 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
-| 2118 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2111 | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
 | 2095 | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2071 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
@@ -340,9 +340,9 @@ Generated from repository source files. This report is informational during the 
 | 2205 | split_plan_required | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
 | 2197 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 2146 | split_plan_required | Python source | `addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py` |
+| 2133 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2133 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2125 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
-| 2118 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 2111 | split_plan_required | Python source | `scripts/verify/frontend_professional_component_registry_guard.py` |
 | 2095 | split_plan_required | Python source | `addons/smart_construction_core/models/core/subcontract_management.py` |
 | 2071 | split_plan_required | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |

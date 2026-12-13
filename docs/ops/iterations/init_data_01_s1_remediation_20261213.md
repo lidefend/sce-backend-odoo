@@ -53,6 +53,9 @@ reports and evidence. Product initialization data remains read-only.
 ### S2 — Record results and layer correction
 
 - Standard reconciliation delivers 4,717 record facts; Demo delivers 5,291.
+- Tracked reconciliation JSON carries summary/diff identity plus the record CSV
+  path and SHA-256; full record rows live in the dedicated CSV to remain below
+  the public-history RH007 oversized-blob threshold.
 - Cross-module overlays have `installed_count=null` and explicit
   `cross_module_overlay` status rather than being reported as missing.
 - `account.payment.term` is classified as L1 reference configuration.
@@ -84,6 +87,9 @@ reports and evidence. Product initialization data remains read-only.
 - Both disposable audit databases were removed; no `sc_init_std_*` or
   `sc_demo_init_audit_*` database remains.
 - `ci.delivery.freeze.prepare`: passed and refreshed generated evidence.
+- PR #1256 `public_guard` initially failed only on RH007 oversized JSON blobs.
+  The facts were moved to record-level CSV with JSON SHA binding, then regenerated;
+  no audit assertion or pollution check was weakened.
 
 ### Correction products
 

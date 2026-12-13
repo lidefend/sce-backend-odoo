@@ -1139,11 +1139,6 @@ def write_static_outputs(root: Path = ROOT) -> dict[str, Any]:
     payload = static_payload(root)
     output_dir = root / OUTPUT_DIR.relative_to(ROOT)
     output_dir.mkdir(parents=True, exist_ok=True)
-    json_path = root / STATIC_JSON.relative_to(ROOT)
-    json_path.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
     csv_path = root / STATIC_CSV.relative_to(ROOT)
     with csv_path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
@@ -1177,6 +1172,19 @@ def write_static_outputs(root: Path = ROOT) -> dict[str, Any]:
         )
         writer.writeheader()
         writer.writerows(payload["facts"])
+    json_payload = {
+        key: value
+        for key, value in payload.items()
+        if key != "facts"
+    }
+    json_payload["fact_record_file"] = STATIC_CSV.name
+    json_payload["fact_record_sha256"] = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+    json_payload["fact_record_count"] = len(payload["facts"])
+    json_path = root / STATIC_JSON.relative_to(ROOT)
+    json_path.write_text(
+        json.dumps(json_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
     md_path = root / STATIC_MD.relative_to(ROOT)
     summary = payload["summary"]
     lines = [
@@ -1885,17 +1893,6 @@ def _publish_reconciliation(
     output: Path,
 ) -> dict[str, Any]:
     reconciliation = _reconcile(mode, static, runtime)
-    (output / "reconciliation.json").write_text(
-        json.dumps(reconciliation, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-    tracked_path = OUTPUT_DIR / f"runtime_reconciliation_{mode}.json"
-    path = ROOT / tracked_path.relative_to(ROOT)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(reconciliation, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
     csv_path = ROOT / (OUTPUT_DIR.relative_to(ROOT)) / f"installed_facts_{mode}.csv"
     records = reconciliation["record_facts"]
     if records:
@@ -1908,6 +1905,24 @@ def _publish_reconciliation(
             )
             writer.writeheader()
             writer.writerows(records)
+    json_reconciliation = {
+        key: value
+        for key, value in reconciliation.items()
+        if key != "record_facts"
+    }
+    json_reconciliation["record_facts_file"] = csv_path.name
+    json_reconciliation["record_facts_sha256"] = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+    rendered = json.dumps(
+        json_reconciliation,
+        ensure_ascii=False,
+        indent=2,
+        sort_keys=True,
+    ) + "\n"
+    (output / "reconciliation.json").write_text(rendered, encoding="utf-8")
+    tracked_path = OUTPUT_DIR / f"runtime_reconciliation_{mode}.json"
+    path = ROOT / tracked_path.relative_to(ROOT)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(rendered, encoding="utf-8")
     summary = reconciliation["summary"]
     print(
         f"[init_data_audit:{mode}] modules={len(reconciliation['expected_modules'])} "
