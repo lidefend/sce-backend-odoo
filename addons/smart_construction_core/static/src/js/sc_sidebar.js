@@ -1066,13 +1066,13 @@ function buildMenuIndex(sections) {
   return index;
 }
 
-function buildPinnedEntries(config, menus, menuMap) {
+export function buildPinnedEntries(config, menus, menuMap) {
   const entries = Array.isArray(config) ? config : [];
   return entries
     .map((entry, idx) => {
       if (!entry) return null;
       const key = entry.key || `pinned_${idx}`;
-      const name = entry.name || "";
+      let name = entry.name || "";
       let menuId = null;
       let actionId = null;
       let disabled = false;
@@ -1081,6 +1081,7 @@ function buildPinnedEntries(config, menus, menuMap) {
         menuNode = findMenuByXmlid(null, menuMap || menus, entry.menu_xmlid);
       }
       if (menuNode) {
+        name = menuNode.name || "";
         menuId = menuNode.id;
         const resolved = resolveNodeAction(menuNode, menuMap);
         actionId = resolved.actionId;

@@ -126,7 +126,7 @@ Generated from repository source files. This report is informational during the 
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
 | 1381 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1374 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
-| 1368 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
+| 1369 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |
 | 1353 | Python source | `scripts/ops/local_quick_evidence.py` |
