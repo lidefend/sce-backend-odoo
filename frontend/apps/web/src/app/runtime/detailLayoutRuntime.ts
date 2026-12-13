@@ -143,7 +143,7 @@ export function buildDetailShellViews(options: {
     activeNotebookTab = null;
   };
 
-  const tabLabel = (rawLabel: string): string => String(rawLabel || '').trim() || '信息页签';
+  const tabLabel = (rawLabel: string): string => String(rawLabel || '').trim();
 
   const nestedSection = (section: DetailSectionView, kind: LayoutKind, shell: DetailShellView | null): DetailSectionView => ({
     ...section,

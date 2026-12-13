@@ -17,6 +17,13 @@ import {
   contractSurfaceNavigationItems,
 } from '../src/pages/contractForm/nativeSectionNavigation';
 import * as nativeSectionNavigationModule from '../src/pages/contractForm/nativeSectionNavigation';
+import { resolveTemplateSectionPresentation } from '../src/components/template/sectionPresentation.mapper';
+
+assert.equal(
+  resolveTemplateSectionPresentation({ title: '', kind: 'group' }).title,
+  '',
+  'a section without a contract title must not receive a synthetic information-group label',
+);
 
 assert.equal(sectionRevealTargetsContain('["field:line_ids:relation-collection"]', 'field:line_ids:relation-collection'), true);
 assert.equal(sectionRevealTargetsContain('["field:line_ids:relation-collection-extra"]', 'field:line_ids:relation-collection'), false);

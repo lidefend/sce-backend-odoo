@@ -71,6 +71,15 @@ def validate() -> list[str]:
         failures.append("relation navigation invents the platform-authored label 关系明细 when the contract declares none")
     if "props.postRelationInputTitle || '补充信息'" in task_page:
         failures.append("supplemental navigation invents the platform-authored label 补充信息 when no title is declared")
+    section_presentation = source("frontend/apps/web/src/components/template/sectionPresentation.mapper.ts")
+    if "rawTitle || '信息分组'" in section_presentation:
+        failures.append("section presentation invents the platform-authored label 信息分组 when no title is declared")
+    detail_layout = source("frontend/apps/web/src/app/runtime/detailLayoutRuntime.ts")
+    if "|| '信息页签'" in detail_layout:
+        failures.append("notebook presentation invents the platform-authored label 信息页签 when no title is declared")
+    product_header = source("frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue")
+    if "?.label || '未设置'" in product_header:
+        failures.append("form header invents the platform-authored status label 未设置 when no state label is declared")
     supplementary_block = task_page.split('data-floorplan-region="supplementary-input"', 1)[0].rsplit("<", 1)[-1]
     if supplementary_block.startswith("ScDisclosure"):
         failures.append("task floorplan hides editable supplementary inputs in a disclosure")

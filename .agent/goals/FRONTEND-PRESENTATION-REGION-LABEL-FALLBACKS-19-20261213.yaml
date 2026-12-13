@@ -21,11 +21,14 @@
       "paths": [
         "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
         "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+        "frontend/apps/web/src/components/template/sectionPresentation.mapper.ts",
+        "frontend/apps/web/src/app/runtime/detailLayoutRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
         "frontend/apps/web/scripts/native_section_navigation_test.ts",
         "scripts/verify/frontend_product_page_pattern_guard.py",
         "scripts/verify/test_frontend_product_page_pattern_guard.py"
       ],
-      "product_behavior": "A relation collection with a declared label keeps its navigation entry; one without a label produces no synthetic business title or navigation target. Supplemental navigation consumes its declared title without a local fallback."
+      "product_behavior": "Relation, supplemental, section, notebook and status presentations consume declared labels only; missing labels remain gaps instead of platform-authored business titles."
     },
     "exclusions": [
       "Backend labels or contract schema",

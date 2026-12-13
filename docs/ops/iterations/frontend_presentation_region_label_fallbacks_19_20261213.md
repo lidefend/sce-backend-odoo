@@ -16,6 +16,7 @@
 
 - `CanonicalFormNode.fields[].label` 是关系集合导航标题的唯一输入；
 - `ObjectTaskPage.postRelationInputTitle` 是补充信息区域的唯一标题输入；
+- `sectionPresentation.mapper`、notebook tab title 和 statusbar state label 只接受契约声明；
 - 无标题关系集合仍可由正文 renderer 呈现，但不得生成合成区域标题或导航目标；
 - 缺失或冲突标题保持显式缺口，不使用本地默认值补齐。
 
@@ -39,11 +40,11 @@
 ## 计划
 
 1. 关系集合导航仅接受非空 `field.label`；
-2. 删除 `ObjectTaskPage` 补充信息导航中的不可达本地标题兜底；
-3. 增加缺失关系标题不生成导航入口的反例；
+2. 删除补充信息、信息分组、信息页签和状态标签的本地业务兜底；
+3. 增加缺失关系标题及共享区域标题不生成平台标签的反例；
 4. 扩展产品页面结构守卫，禁止上述默认标题回退；
-5. 执行非零离线定向检查并登记回执；
-6. 以单一 PR 发布精确 HEAD，合并后回读主线。
+5. 在同一 PR 内执行最终非零离线定向检查并登记回执；
+6. 精确 HEAD 合并后回读主线。
 
 ## 验证
 
@@ -53,9 +54,9 @@
 
 | 检查 | 入口 | 结果 | 证据 |
 | --- | --- | --- | --- |
-| 区域导航标题准入 | `make verify.frontend.native_section_navigation.unit` | PASS, 1 script | `native_section_navigation-final.log`；`authority=7 next_action=3 content_identity=11 active_tracking=11 structure_consumption=7`；缺标题关系不生成入口 |
+| 区域与共享章节标题准入 | `make verify.frontend.native_section_navigation.unit` | PASS, 1 script | `native_section_navigation-final.log`；`authority=7 next_action=3 content_identity=11 active_tracking=11 structure_consumption=7`；缺标题关系和信息分组不生成平台标签 |
 | 表单结构 surface 契约 | `make verify.frontend.form_structure_surface_contract.unit` | PASS, 1 script | `form_structure_surface_contract-final.log` |
-| 产品页面结构守卫 | `make verify.frontend.product_page_pattern.unit` | PASS, 7 tests | `product_page_pattern-final.log`；12 个模型断言与 7 个守卫测试通过 |
+| 产品页面结构守卫 | `make verify.frontend.product_page_pattern.unit` | PASS, 8 tests | `product_page_pattern-final.log`；12 个模型断言与 8 个守卫测试通过；关系、信息分组、信息页签和状态标签均禁止兜底 |
 | 契约基座 | `make verify.frontend.contract_basis.unit` | PASS, 26 tests | `contract_basis-final.log`；`bindings=48 exemptions=9 open_defects=0` |
 | 前端增量选择 | `make verify.frontend.dev.incremental.unit` | PASS, 386 tests | `dev_incremental-final.log`；selected target `verify.docs.links` 实际执行 |
 | 严格类型 | `make verify.frontend.typecheck.strict` | PASS | `typecheck-final.log` |

@@ -167,7 +167,7 @@ if (narrowViewportQuery) {
 }
 
 const currentStatusIndex = computed(() => props.statusbar.states.findIndex((item) => String(item.value) === props.statusbar.current));
-const currentStatusLabel = computed(() => props.statusbar.states[currentStatusIndex.value]?.label || '未设置');
+const currentStatusLabel = computed(() => props.statusbar.states[currentStatusIndex.value]?.label || '');
 const headerDirtyState = computed(() => props.busyKind === 'save' ? 'saving' : props.dirty ? 'dirty' : 'clean');
 
 /**

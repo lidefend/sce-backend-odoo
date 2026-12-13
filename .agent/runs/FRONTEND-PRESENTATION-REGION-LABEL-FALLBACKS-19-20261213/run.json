@@ -4,6 +4,9 @@
   "scope": [
     "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
     "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+    "frontend/apps/web/src/components/template/sectionPresentation.mapper.ts",
+    "frontend/apps/web/src/app/runtime/detailLayoutRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
     "frontend/apps/web/scripts/native_section_navigation_test.ts",
     "scripts/verify/frontend_product_page_pattern_guard.py",
     "scripts/verify/test_frontend_product_page_pattern_guard.py",
@@ -49,6 +52,7 @@
       "target": "verify.frontend.native_section_navigation.unit",
       "inputs": [
         "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
+        "frontend/apps/web/src/components/template/sectionPresentation.mapper.ts",
         "frontend/apps/web/scripts/native_section_navigation_test.ts",
         "make/frontend.mk"
       ],
@@ -59,7 +63,10 @@
       "inputs": [
         "scripts/verify/frontend_product_page_pattern_guard.py",
         "scripts/verify/test_frontend_product_page_pattern_guard.py",
-        "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue"
+        "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+        "frontend/apps/web/src/components/template/sectionPresentation.mapper.ts",
+        "frontend/apps/web/src/app/runtime/detailLayoutRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue"
       ],
       "kind": "offline"
     },
@@ -95,6 +102,9 @@
       "inputs": [
         "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
         "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+        "frontend/apps/web/src/components/template/sectionPresentation.mapper.ts",
+        "frontend/apps/web/src/app/runtime/detailLayoutRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
         "frontend/pnpm-lock.yaml"
       ],
       "kind": "offline"
@@ -104,6 +114,9 @@
       "inputs": [
         "frontend/apps/web/src/pages/contractForm/nativeSectionNavigation.ts",
         "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+        "frontend/apps/web/src/components/template/sectionPresentation.mapper.ts",
+        "frontend/apps/web/src/app/runtime/detailLayoutRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
         "frontend/apps/web/package.json"
       ],
       "kind": "offline"
@@ -122,7 +135,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit FE-PRESENTATION-19, publish its exact clean HEAD as one PR with the eight registered local checks, wait for exact-head required CI, then merge through the protected PR flow.",
+  "next_exact_step": "Append the consolidated frontend fallback closure to PR #1252, update its exact head, wait once for final required CI, then merge through the protected PR flow.",
   "id": "FRONTEND-PRESENTATION-REGION-LABEL-FALLBACKS-19-20261213",
   "branch": "feature/frontend-presentation-region-label-fallbacks-19-20261213",
   "status": "active",
