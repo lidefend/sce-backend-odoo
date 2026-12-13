@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214",
+    "title": "Audit enterprise organization, job and business-role initialization facts",
+    "status": "active",
+    "formal_product_layer": "P1 construction industry organization and role initialization facts",
+    "layer_target": "Standard department, job, business-role, project-member, account and approval-reference initialization facts",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "standard product catalog and initialization mechanics; enterprise departments, employees, assignments and authorizations remain tenant-owned",
+    "objective": "Produce a source-backed inventory of the organization, job, business-role and approval-reference facts delivered to a new enterprise, then identify explicit product decisions and bounded remediation options before implementation.",
+    "why_here": "Organization, job and business-role catalogs are construction-industry P1 product semantics. Native Odoo supplies hr.department, hr.job, res.users and res.groups; the industry module supplies roles, capability composition and initialization entry behavior.",
+    "why_not_elsewhere": [
+      "No Odoo native HR, user, group or ACL mechanism is redesigned.",
+      "No enterprise department, employee or account is fabricated.",
+      "No frontend fallback or runtime role inference is introduced.",
+      "No persistent database audit, migration or Practice write is performed.",
+      "No approval mechanism or permission model is refactored in this audit batch."
+    ],
+    "blast_radius": {
+      "paths": [
+        "docs/audit/init_data_04/org_job_role_fact_inventory.csv",
+        "docs/audit/init_data_04/org_job_role_fact_inventory.md",
+        "docs/audit/init_data_01/init_data_fact_inventory.csv",
+        "docs/audit/init_data_01/init_data_fact_inventory.json",
+        "docs/audit/init_data_01/init_data_fact_inventory.md",
+        "docs/ops/iterations/init_data_04_org_job_role_audit_20261214.md",
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214.yaml",
+        ".agent/runs/INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214/run.json",
+        ".agent/goals/MATERIAL-UOM-01-NATIVE-UOM-20261213.yaml",
+        ".agent/runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/run.json",
+        "docs/ops/iterations/material_uom_01_native_uom_20261213.md"
+      ],
+      "product_behavior": "No product behavior changes in this batch. The deliverable is a fact inventory and product-decision request."
+    },
+    "acceptance": [
+      "The audit identifies what standard installation creates for departments, jobs, users, business roles, project member scopes and approval references.",
+      "Every finding names its source file or existing installation fact evidence.",
+      "Demo-only organization and people facts are isolated from standard enterprise initialization.",
+      "Each proposed change is classified as product-decision-required, keep, isolate, template or later remediation.",
+      "No model, XML data, permission or workflow implementation is included."
+    ],
+    "exclusions": [
+      "Organization, job or role data implementation",
+      "Demo enterprise rebuild",
+      "Persistent Practice or development database mutation",
+      "Native Odoo mechanism verification",
+      "Frontend changes",
+      "Approval mechanism redesign",
+      "Historical migration",
+      "Deployment or user acceptance"
+    ],
+    "rollback": "Revert this documentation and ledger-only audit candidate; no database or product behavior needs restoration.",
+    "run": ".agent/runs/INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214/run.json"
+  }
+}

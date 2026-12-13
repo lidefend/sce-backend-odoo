@@ -3,7 +3,7 @@
   "goal": {
     "id": "MATERIAL-UOM-01-NATIVE-UOM-20261213",
     "title": "Unify material units and execution identity on native Odoo UoM and product facts",
-    "status": "active",
+    "status": "completed",
     "formal_product_layer": "P1 construction industry material facts",
     "layer_target": "Material catalog native UoM identity, company-scoped product identity, and material execution unit propagation",
     "module": [

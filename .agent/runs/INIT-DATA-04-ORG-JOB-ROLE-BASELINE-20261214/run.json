@@ -1,0 +1,88 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "2238cd78ffd03a4f135c500489bf8c35509e9992",
+  "scope": [
+    "docs/audit/init_data_04/org_job_role_fact_inventory.csv",
+    "docs/audit/init_data_04/org_job_role_fact_inventory.md",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/ops/iterations/init_data_04_org_job_role_audit_20261214.md",
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214.yaml",
+    ".agent/runs/INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214/run.json",
+    ".agent/goals/MATERIAL-UOM-01-NATIVE-UOM-20261213.yaml",
+    ".agent/runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/run.json",
+    "docs/ops/iterations/material_uom_01_native_uom_20261213.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing source inventory, committed standard/demo installation facts and local static verification only; no database, service or persistent environment access."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.init_data.fact_inventory.static verify.agent.ledger.unit verify.docs.links",
+      "reason": "The candidate is a source-backed audit plus ledger closeout; affected proof is the existing static initialization inventory, ledger consistency and documentation links."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The audit document and ledger closeout must pass the current target mainline integration checks before review or merge eligibility."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or explicit exact-main full audit",
+      "reason": "This audit does not select, deploy or qualify a product release."
+    }
+  },
+  "checks": {
+    "init_data_static": {
+      "target": "verify.init_data.fact_inventory.static",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "config/tenant/module_sets.v1.json",
+        "addons",
+        "demo_addons",
+        "make/init_data_audit.mk",
+        "Makefile"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214.yaml",
+        ".agent/runs/INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214/run.json",
+        ".agent/goals/MATERIAL-UOM-01-NATIVE-UOM-20261213.yaml",
+        ".agent/runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/run.json",
+        "docs/ops/iterations/material_uom_01_native_uom_20261213.md",
+        "docs/ops/iterations/init_data_04_org_job_role_audit_20261214.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "docs_links": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "docs/audit/init_data_04/org_job_role_fact_inventory.md",
+        "docs/audit/init_data_04/org_job_role_fact_inventory.csv",
+        "docs/ops/iterations/material_uom_01_native_uom_20261213.md",
+        "docs/ops/iterations/init_data_04_org_job_role_audit_20261214.md",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run the three declared offline checks, publish the audit-only PR and wait for product decision review; do not implement organization, job or role changes.",
+  "id": "INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214",
+  "branch": "audit/init-data-04-org-role-baseline-20261214",
+  "status": "active",
+  "goal": ".agent/goals/INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214.yaml",
+  "record": "docs/ops/iterations/init_data_04_org_job_role_audit_20261214.md"
+}

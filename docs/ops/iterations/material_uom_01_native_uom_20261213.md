@@ -157,3 +157,13 @@ sole product-fact closure.
   converted with native `_compute_price()`.
 - The sole product-fact closure now covers the real load path, readback, a 1 t to
   501 kg unit change, unchanged front-end echo, and manual price unit conversion.
+
+### Post-merge closeout
+
+- PR #1261 source head `e7b32c7c9299db148133d9ca529a885cf9517f0b` was merged
+  through the protected pull-request flow.
+- The exact-head required checks completed with 13 success, 4 skipped and 0 failed.
+- Main and the daily main worktree were fast-forwarded to the squash merge
+  `2238cd78ffd03a4f135c500489bf8c35509e9992`.
+- MATERIAL-UOM-01 is completed. The unit-system topic is frozen; no deployment,
+  Practice mutation or user acceptance is claimed.
