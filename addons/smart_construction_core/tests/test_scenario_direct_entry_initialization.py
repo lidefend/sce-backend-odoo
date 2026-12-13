@@ -326,8 +326,10 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(load_role_surface_contract(self.env)['roles'], expected_landings)
         self._assert_installed_collection_favorite_contract()
         self._assert_installed_relation_origin_contract()
-        self._assert_installed_project_board_card_entry()
-        # The intake probe publishes a temporary snapshot even on a leaf install.
+        # Keep temporary publication facts out of the following independent checks.
+        with self.env.cr.savepoint() as board_fixture:
+            self._assert_installed_project_board_card_entry()
+            board_fixture.rollback()
         with self.env.cr.savepoint() as intake_fixture:
             self._assert_installed_project_intake_scene()
             intake_fixture.rollback()
@@ -520,24 +522,29 @@ class TestScenarioDirectInitialization(TransactionCase):
         action = menu.action
         form = action.view_ids.filtered(lambda row: row.view_mode == "form").view_id
         self.assertEqual(form, self.env.ref("smart_construction_core.view_project_dashboard_readonly_form"))
-        self.assertIs(ast.literal_eval(action.context).get("edit"), False)
-        actor = self.env["res.users"].with_context(no_reset_password=True).create({
-            "name": "Project dashboard contract fact",
-            "login": "project-dashboard-contract-fact",
-            "company_id": self.env.company.id,
-            "company_ids": [(6, 0, self.env.company.ids)],
-            "groups_id": [(6, 0, [
-                self.env.ref("base.group_user").id,
-                self.env.ref("smart_construction_core.group_sc_role_business_admin").id,
-            ])],
-        })
+        self.assertNotIn("edit", ast.literal_eval(action.context))
+
+        def make_actor(login, group):
+            return self.env["res.users"].with_context(no_reset_password=True).create({
+                "name": login,
+                "login": login,
+                "company_id": self.env.company.id,
+                "company_ids": [(6, 0, self.env.company.ids)],
+                "groups_id": [(6, 0, [
+                    self.env.ref("base.group_user").id,
+                    self.env.ref(f"smart_construction_core.{group}").id,
+                ])],
+            })
+
+        editor = make_actor("project-dashboard-editor", "group_sc_role_business_admin")
+        reader = make_actor("project-dashboard-reader", "group_sc_role_general_user")
         project = self.env[action.res_model].with_context(tracking_disable=True).create({
-            "name": "Project dashboard contract fact", "user_id": actor.id,
-            "company_id": actor.company_id.id, "operation_strategy": "direct",
+            "name": "Project dashboard contract fact", "user_id": editor.id,
+            "company_id": editor.company_id.id, "operation_strategy": "direct",
             "privacy_visibility": "employees",
         })
-        env = project.with_user(actor).env
-        scene_key = native_relation_scene_key(env, action.id, menu.id)
+        project.message_subscribe(partner_ids=reader.partner_id.ids)
+        scene_key = native_relation_scene_key(project.with_user(editor).env, action.id, menu.id)
         params = {
             "source_type": "scene_contract",
             "scene_key": scene_key,
@@ -546,7 +553,8 @@ class TestScenarioDirectInitialization(TransactionCase):
             "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
         }
 
-        def read(**options):
+        def read(actor, **options):
+            env = project.with_user(actor).env
             result = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env).handle({
                 "params": {**params, **options},
             })
@@ -555,30 +563,35 @@ class TestScenarioDirectInitialization(TransactionCase):
             self.assertTrue(result.get("ok", True), result.get("error"))
             return result["data"]
 
-        board = read()
-        self.assertEqual(board["pageInfo"]["viewType"], "kanban")
-        (card,) = [
-            row for row in board["actionContract"]["actionRuleList"]
-            if row.get("sourceWidgetId") == "page.row" and row.get("intent") in {"open", "open_scene"}
-        ]
-        self.assertIs(card.get("allowed"), True, card)
-        self.assertIs(card.get("enabled"), True, card)
-        target = card["target"]
-        entry = target["record_entry"]
-        self.assertEqual(entry["record_id"], "${id}")
-        self.assertEqual(entry["entry_intent"], "open")
-        self.assertIs(entry["model_write_authority"], False)
-        self.assertEqual((entry["model"], entry["menu_id"], entry["action_id"]),
-                         (action.res_model, menu.id, action.id))
-        detail = read(
-            scene_key=target.get("scene_key") or board["sceneEnvelope"]["identity"]["key"],
-            record_id=project.id,
-        )
-        self.assertEqual(detail["pageInfo"]["viewType"], "form")
-        self.assertEqual(detail["dataContract"]["mainData"]["id"], project.id)
-        self.assertEqual(detail["dataContract"]["dataMeta"]["sourceContext"]["formViewId"], form.id)
-        self.assertEqual(detail["statusContract"]["globalStatus"]["pageAuth"], "read")
-        self.assertIs(detail["statusContract"]["globalStatus"]["effectiveRecordCapabilities"]["write"], False)
+        for actor, can_write in ((editor, True), (reader, False)):
+            board = read(actor)
+            self.assertEqual(board["pageInfo"]["viewType"], "kanban")
+            (card,) = [
+                row for row in board["actionContract"]["actionRuleList"]
+                if row.get("sourceWidgetId") == "page.row" and row.get("intent") in {"open", "open_scene"}
+            ]
+            self.assertIs(card.get("allowed"), True, card)
+            self.assertIs(card.get("enabled"), True, card)
+            target = card["target"]
+            entry = target["record_entry"]
+            self.assertEqual(entry["record_id"], "${id}")
+            self.assertEqual(entry["entry_intent"], "open")
+            self.assertIs(entry["model_write_authority"], can_write, actor.login)
+            self.assertEqual((entry["model"], entry["menu_id"], entry["action_id"]),
+                             (action.res_model, menu.id, action.id))
+            detail = read(
+                actor,
+                scene_key=target.get("scene_key") or board["sceneEnvelope"]["identity"]["key"],
+                record_id=project.id,
+                render_profile="edit",
+            )
+            self.assertEqual(detail["pageInfo"]["viewType"], "form")
+            self.assertEqual(detail["dataContract"]["mainData"]["id"], project.id)
+            self.assertEqual(detail["dataContract"]["dataMeta"]["sourceContext"]["formViewId"], form.id)
+            status = detail["statusContract"]["globalStatus"]
+            self.assertIs(status["entryCapabilities"]["write"], True, actor.login)
+            self.assertIs(status["effectiveRecordCapabilities"]["write"], can_write, actor.login)
+            self.assertEqual(status["pageAuth"], "edit" if can_write else "read", actor.login)
 
     def _assert_installed_project_intake_scene(self):
         import logging

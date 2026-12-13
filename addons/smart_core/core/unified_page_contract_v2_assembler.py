@@ -7652,6 +7652,17 @@ def _row_declared_action_semantics(
     return None
 
 
+def _default_native_row_open(row: dict[str, Any], target: dict[str, Any]) -> bool:
+    return (
+        _text(row.get("intent"), "open").lower() == "open"
+        and _text(target.get("view_type")).lower() == "form"
+        and not any(target.get(key) for key in (
+            "record_entry", "entry_target", "action_id", "action_ref", "xml_id",
+            "url", "route", "target", "scene_key", "sceneKey",
+        ))
+    )
+
+
 def _complete_native_row_record_entry(
     contract: dict[str, Any],
     ui: dict[str, Any],
@@ -7670,13 +7681,7 @@ def _complete_native_row_record_entry(
     Explicit action, route, scene, URL and record-entry targets remain untouched.
     """
 
-    if any(target.get(key) for key in (
-        "record_entry", "action_id", "action_ref", "xml_id", "url", "route", "target",
-    )):
-        return
-    if _text(row.get("intent"), "open").lower() != "open":
-        return
-    if _text(target.get("view_type")).lower() != "form":
+    if not _default_native_row_open(row, target):
         return
 
     page_info = _dict(contract.get("pageInfo"))
@@ -7840,12 +7845,7 @@ def _append_ui_contract_row_actions(
             continue
         raw_key = _text(row.get("key") or row.get("name") or row.get("intent"), "row_action")
         key = _stable_id(raw_key, "row_action")
-        declared_target = _dict(row.get("target"))
-        form_open = (
-            _text(row.get("intent")).lower() == "open"
-            and _text(declared_target.get("view_type")).lower() == "form"
-        )
-        if (key == "open_form" or form_open) and not _row_open_view_available(contract):
+        if key == "open_form" and not _row_open_view_available(contract):
             continue
         policy = _dict(action_policies.get(raw_key) or action_policies.get(key))
         enabled_when = _dict(policy.get("enabled_when") or policy.get("enabledWhen"))
@@ -8177,14 +8177,15 @@ def _append_registered_kanban_row_action(
             continue
         if _text(row.get("triggerType")) == "row_click" or _text(row.get("sourceWidgetId")) == "page.row":
             return
-    # Run registered rows through the same native-action and record-entry
-    # projection as rows delivered by the effective view.
-    views = _dict(ui.get("views"))
-    view = _dict(views.get(view_type))
-    _append_ui_contract_row_actions(contract, {
-        **ui,
-        "views": {**views, view_type: {**view, "row_actions": [action]}},
-    }, source=source)
+    action = deepcopy(action)
+    target = _dict(action.get("target"))
+    if _default_native_row_open(action, target):
+        if not _row_open_view_available(contract):
+            return
+        _complete_native_row_record_entry(contract, ui, action, target, source=source)
+        if target.get("record_entry"):
+            action["source_channel"] = "contract_kanban_row_action"
+    _append_actions(contract, [action], source_widget_id="page.row")
 
 
 def _assemble_unknown(source: dict[str, Any], *, client_type: str, request_id: str) -> dict[str, Any]:
