@@ -1,0 +1,196 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "b2fb32626db529860b67bae753c35b94f3ee51ee",
+  "scope": [
+    "Makefile",
+    "make/init_data_audit.mk",
+    "scripts/audit/init_data_fact_inventory.py",
+    "scripts/audit/test_init_data_fact_inventory.py",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "config/ci/path_ownership_v1.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/audit/init_data_01/README.md",
+    "docs/audit/init_data_01/INIT_DATA_01_FACT_AUDIT_REPORT.md",
+    "docs/audit/init_data_01/runtime_reconciliation_standard.json",
+    "docs/audit/init_data_01/runtime_reconciliation_demo.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/ops/iterations/init_data_01_fact_audit_20261213.md",
+    ".agent/goals/INIT-DATA-01-FACT-AUDIT-20261213.yaml",
+    ".agent/runs/INIT-DATA-01-FACT-AUDIT-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing worktree-scoped local.clean PostgreSQL/odoo carrier and disposable sc_demo_init_audit_* databases only; no persistent sc_clean, sc_dev_demo, sample, acceptance, customer or production database mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.init_data.fact_inventory.unit verify.init_data.fact_inventory.static verify.init_data.standard.orm verify.init_data.demo.orm",
+      "reason": "The batch adds a machine parser and requires fresh standard/demo installation reconciliation against the exact candidate source."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The audit tooling, generated inventory and repository ledger must be validated against the current target main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This audit does not select or deploy a product release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend or shared runtime contract consumer changes are part of this audit."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "inventory_unit": {
+      "target": "verify.init_data.fact_inventory.unit",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "config/tenant/module_sets.v1.json",
+        "config/ci/path_ownership_v1.json",
+        "scripts/audit/verification_lane_baseline.json",
+        "scripts/audit/verification_lane_dispositions.json",
+        "make/init_data_audit.mk",
+        "Makefile"
+      ],
+      "kind": "offline"
+    },
+    "static_inventory": {
+      "target": "verify.init_data.fact_inventory.static",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "config/tenant/module_sets.v1.json",
+        "addons",
+        "demo_addons",
+        "make/init_data_audit.mk",
+        "Makefile"
+      ],
+      "kind": "offline"
+    },
+    "standard_installation": {
+      "target": "verify.init_data.standard.orm",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "config/tenant/module_sets.v1.json",
+        "addons",
+        "make/init_data_audit.mk",
+        "docker-compose.yml",
+        ".env.local.clean"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/init-data-audit/standard/readback.json"
+      }
+    },
+    "demo_installation": {
+      "target": "verify.init_data.demo.orm",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "config/tenant/module_sets.v1.json",
+        "addons",
+        "demo_addons",
+        "make/init_data_audit.mk",
+        "docker-compose.yml",
+        ".env.local.clean"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/init-data-audit/demo/readback.json"
+      }
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-01-FACT-AUDIT-20261213.yaml",
+        ".agent/runs/INIT-DATA-01-FACT-AUDIT-20261213/run.json",
+        "docs/ops/iterations/init_data_01_fact_audit_20261213.md",
+        "docs/audit/init_data_01/INIT_DATA_01_FACT_AUDIT_REPORT.md",
+        "docs/audit/init_data_01/README.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "path_ownership": {
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/backend_impact_plan.py"
+      ],
+      "kind": "offline"
+    },
+    "dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "config/ci/path_ownership_v1.json",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "ci_workflow": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "r10_profile": {
+      "target": "verify.r10.performance_ab.profile",
+      "inputs": [
+        "config/ops/r10_performance_ab_profile.v1.json",
+        "scripts/ops/r10_performance_ab_profile.py",
+        "scripts/ops/test_r10_performance_ab_profile.py",
+        "scripts/ops/r10_performance_ab_lifecycle.py",
+        "scripts/ops/test_r10_performance_ab_lifecycle.py",
+        "make/r10_performance.mk"
+      ],
+      "kind": "offline"
+    },
+    "lane_coverage": {
+      "target": "verify.verification.lane_coverage",
+      "inputs": [
+        "scripts/audit/verification_lane_coverage.py",
+        "scripts/audit/verification_lane_baseline.json",
+        "scripts/audit/verification_lane_dispositions.json",
+        "scripts/audit/verification_lane_exemptions.json",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run the final static inventory, agent-ledger and targeted iteration checks on the completed audit report, then commit one exact candidate and publish its single PR.",
+  "id": "INIT-DATA-01-FACT-AUDIT-20261213",
+  "branch": "audit/init-data-fact-audit-20261213",
+  "status": "active",
+  "goal": ".agent/goals/INIT-DATA-01-FACT-AUDIT-20261213.yaml",
+  "record": "docs/ops/iterations/init_data_01_fact_audit_20261213.md"
+}

@@ -17,6 +17,7 @@
     "audit/fepc-13m-minimal-title": ".agent/runs/FEPC-13M-R1/run.json",
     "audit/full-center-enablement-walkthrough-20261124": ".agent/runs/FULL-CENTER-ENABLEMENT-WALKTHROUGH-20261124/run.json",
     "audit/identity-architecture-01-20261123": ".agent/runs/IDENTITY-ARCHITECTURE-01/run.json",
+    "audit/init-data-fact-audit-20261213": ".agent/runs/INIT-DATA-01-FACT-AUDIT-20261213/run.json",
     "audit/native-qweb-semantic-unification-20261130": ".agent/runs/NATIVE-QWEB-SEMANTIC-UNIFICATION-01/run.json",
     "audit/native-scene-01-a01-a04-20261116": ".agent/runs/NATIVE-SCENE-01-A01-A04/run.json",
     "audit/native-scene-01-b-semantic-conversion-20261116": ".agent/runs/NATIVE-SCENE-01-B-SEMANTIC-CONVERSION/run.json",
