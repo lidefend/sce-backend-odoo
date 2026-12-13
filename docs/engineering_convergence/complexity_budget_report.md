@@ -12,7 +12,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Category | File |
 | ---: | --- | --- |
-| 8193 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 8207 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7676 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7663 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7268 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -28,7 +28,7 @@ Generated from repository source files. This report is informational during the 
 | 3811 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
-| 3619 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 3621 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3510 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3409 | Python source | `addons/smart_core/delivery/menu_service.py` |
@@ -41,7 +41,7 @@ Generated from repository source files. This report is informational during the 
 | 2779 | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2767 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2759 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
-| 2690 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 2756 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2650 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2444 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
@@ -73,8 +73,8 @@ Generated from repository source files. This report is informational during the 
 | 1847 | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1838 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1834 | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |
-| 1830 | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1830 | Python source | `scripts/audit/verification_lane_coverage.py` |
+| 1826 | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1817 | Python source | `addons/smart_construction_core/models/support/workflow_contract_service.py` |
 | 1816 | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
 | 1815 | Python source | `addons/smart_core/core/page_contracts_builder.py` |
@@ -90,7 +90,7 @@ Generated from repository source files. This report is informational during the 
 | 1679 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1665 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
-| 1645 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
+| 1647 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1626 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
 | 1596 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
@@ -300,7 +300,7 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
-| 8193 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 8207 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7676 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7663 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7268 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -316,7 +316,7 @@ Generated from repository source files. This report is informational during the 
 | 3811 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
-| 3619 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 3621 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3510 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3409 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |
@@ -329,7 +329,7 @@ Generated from repository source files. This report is informational during the 
 | 2779 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2767 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2759 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
-| 2690 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 2756 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 2650 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2444 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
@@ -361,8 +361,8 @@ Generated from repository source files. This report is informational during the 
 | 1847 | split_plan_required | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1838 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1834 | split_plan_required | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |
-| 1830 | split_plan_required | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1830 | split_plan_required | Python source | `scripts/audit/verification_lane_coverage.py` |
+| 1826 | split_plan_required | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1817 | split_plan_required | Python source | `addons/smart_construction_core/models/support/workflow_contract_service.py` |
 | 1816 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
 | 1815 | split_plan_required | Python source | `addons/smart_core/core/page_contracts_builder.py` |
@@ -378,7 +378,7 @@ Generated from repository source files. This report is informational during the 
 | 1679 | split_plan_required | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1665 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1652 | split_plan_required | Python source | `scripts/release/release_publication.py` |
-| 1645 | split_plan_required | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
+| 1647 | split_plan_required | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1626 | split_plan_required | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 
 ## Interpretation

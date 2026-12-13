@@ -283,6 +283,7 @@
     "fix/role-authority-exact-source-recovery-20261208": ".agent/runs/ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208/run.json",
     "fix/scenario-entry-nav-contract-20261111": ".agent/runs/SCENARIO-ENTRY-NAV-CONTRACT-20261111/run.json",
     "fix/scenario-menu-fact-enumeration-20261106": ".agent/runs/SCENARIO-MENU-FACT-ENUMERATION-20261106/run.json",
+    "fix/scene-entry-repair-20261213": ".agent/runs/SCENE-ENTRY-REPAIR-20261213/run.json",
     "fix/scene-fact-data-convergence-20261104": ".agent/runs/SCENE-FACT-DATA-CONVERGENCE-20261104/run.json",
     "fix/scene-form-identity-propagation-20261208": ".agent/runs/SCENE-FORM-IDENTITY-PROPAGATION-01-20261208/run.json",
     "fix/scene-native-delegate-identity-20261210": ".agent/runs/SCENE-NATIVE-DELEGATE-IDENTITY-01-20261210/run.json",

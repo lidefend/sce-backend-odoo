@@ -442,7 +442,7 @@ import {
 import { config } from '../config';
 import { openAction } from '../services/action_service';
 import { routeAuthorityContextAllowed, routeAuthorityEntries } from '../app/routeAuthority';
-import { isRecordWorkItemNavigation, resolveActionWebRoute } from '../services/actionRoutePolicy';
+import { isAuthorizedSceneSurfaceRoute, isRecordWorkItemNavigation, resolveActionWebRoute } from '../services/actionRoutePolicy';
 import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { contractGapError } from '../app/contract/contractGap';
 import type { BusinessScopeOperationOption, CanonicalNavigationNode, NavNode, RecordContextOption } from '@sc/schema';
@@ -1528,7 +1528,9 @@ function handleCanonicalSelect(node: CanonicalNavigationNode) {
       }, `产品入口与管理面授权的路由不一致：${node.label}`);
     }
   } else if (sceneKey) {
-    nextTarget = buildPageRouteTarget(sceneKey, target.query) as never;
+    if (!isAuthorizedSceneSurfaceRoute(selection.authority, target)) {
+      nextTarget = buildPageRouteTarget(sceneKey, target.query) as never;
+    }
   } else if (node.actionId && !target.path.startsWith('/admin/')) {
     throw contractGapError({
       kind: 'contract_defect',
