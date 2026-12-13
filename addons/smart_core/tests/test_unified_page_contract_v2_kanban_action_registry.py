@@ -112,6 +112,30 @@ class UnifiedPageContractV2KanbanActionRegistryTests(unittest.TestCase):
         self.assertEqual(actions[0]["actionKey"], "open_project_dashboard")
         self.assertEqual(actions[0]["sourceWidgetId"], "page.row")
         self.assertEqual(actions[0]["triggerType"], "click")
+        self.assertEqual(actions[0]["target"], {
+            "route": "/s/project.management", "scene_key": "project.management",
+        })
+        self.assertEqual(actions[0]["button"], {})
+
+    def test_registered_record_open_preserves_explicit_target(self):
+        target = {
+            "view_type": "form",
+            "action_id": 42,
+            "record_entry": {
+                "model": "project.project", "action_id": 42,
+                "entry_intent": "explicit_readonly", "record_id": "${id}",
+            },
+        }
+        self.assembler.register_kanban_row_action(
+            "project.project", {"key": "open_record", "intent": "open", "target": target},
+        )
+        contract = self.assembler.assemble_unified_page_contract_v2(
+            _kanban_source(), source_type="ui.contract", client_type="web_pc", request_id="test.kanban.explicit",
+        )
+
+        (action,) = contract["actionContract"]["actionRuleList"]
+        self.assertEqual(action["target"], target)
+        self.assertEqual(action["button"], {})
 
     def test_kanban_surface_excludes_form_header_action_rules(self):
         source = _kanban_source()

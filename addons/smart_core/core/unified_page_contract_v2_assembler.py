@@ -2803,7 +2803,7 @@ def _assemble_ui_contract(
     _append_ui_contract_actions(contract, ui, source_widget_id="page.root", main_data=contract["dataContract"]["mainData"])
     _append_ui_contract_tree_header_actions(contract, ui)
     _append_ui_contract_row_actions(contract, ui, source=source)
-    _append_registered_kanban_row_action(contract, model=model, view_type=view_type)
+    _append_registered_kanban_row_action(contract, model=model, view_type=view_type, ui=ui, source=source)
     _ensure_native_surface_policies(contract, source)
     surface_policies = contract["actionContract"].get("surfacePolicies", {})
     surface_policies.pop("collection_field_actions", None)
@@ -7652,6 +7652,17 @@ def _row_declared_action_semantics(
     return None
 
 
+def _default_native_row_open(row: dict[str, Any], target: dict[str, Any]) -> bool:
+    return (
+        _text(row.get("intent"), "open").lower() == "open"
+        and _text(target.get("view_type")).lower() == "form"
+        and not any(target.get(key) for key in (
+            "record_entry", "entry_target", "action_id", "action_ref", "xml_id",
+            "url", "route", "target", "scene_key", "sceneKey",
+        ))
+    )
+
+
 def _complete_native_row_record_entry(
     contract: dict[str, Any],
     ui: dict[str, Any],
@@ -7670,13 +7681,7 @@ def _complete_native_row_record_entry(
     Explicit action, route, scene, URL and record-entry targets remain untouched.
     """
 
-    if any(target.get(key) for key in (
-        "record_entry", "action_id", "action_ref", "xml_id", "url", "route", "target",
-    )):
-        return
-    if _text(row.get("intent"), "open").lower() != "open":
-        return
-    if _text(target.get("view_type")).lower() != "form":
+    if not _default_native_row_open(row, target):
         return
 
     page_info = _dict(contract.get("pageInfo"))
@@ -7698,10 +7703,9 @@ def _complete_native_row_record_entry(
         0,
     )
     global_status = _dict(_dict(contract.get("statusContract")).get("globalStatus"))
-    model_rights = _dict(global_status.get("modelRights"))
-    write_authority = model_rights.get("write")
+    write_authority = _dict(global_status.get("effectiveRecordCapabilities")).get("write")
     if not isinstance(write_authority, bool):
-        write_authority = _dict(global_status.get("effectiveRecordCapabilities")).get("write")
+        write_authority = _dict(global_status.get("modelRights")).get("write")
     if not model or not action_id or not isinstance(write_authority, bool):
         return
 
@@ -8161,7 +8165,9 @@ def _append_ui_contract_tree_header_actions(
     )
 
 
-def _append_registered_kanban_row_action(contract: dict[str, Any], *, model: str, view_type: str) -> None:
+def _append_registered_kanban_row_action(
+    contract: dict[str, Any], *, model: str, view_type: str, ui: dict[str, Any], source: dict[str, Any],
+) -> None:
     action = _KANBAN_ROW_ACTION_REGISTRY.get((_text(model), _text(view_type)))
     if not action:
         return
@@ -8171,11 +8177,15 @@ def _append_registered_kanban_row_action(contract: dict[str, Any], *, model: str
             continue
         if _text(row.get("triggerType")) == "row_click" or _text(row.get("sourceWidgetId")) == "page.row":
             return
-    _append_actions(
-        contract,
-        [deepcopy(action)],
-        source_widget_id="page.row",
-    )
+    action = deepcopy(action)
+    target = _dict(action.get("target"))
+    if _default_native_row_open(action, target):
+        if not _row_open_view_available(contract):
+            return
+        _complete_native_row_record_entry(contract, ui, action, target, source=source)
+        if target.get("record_entry"):
+            action["source_channel"] = "contract_kanban_row_action"
+    _append_actions(contract, [action], source_widget_id="page.row")
 
 
 def _assemble_unknown(source: dict[str, Any], *, client_type: str, request_id: str) -> dict[str, Any]:

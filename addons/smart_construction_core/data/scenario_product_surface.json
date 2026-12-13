@@ -8,7 +8,7 @@
   "source_design": [
     "config/product_scenario_organization_v1.json",
     "config/product_primary_center_baseline_v1.json",
-    "addons/smart_construction_core/data/product_menu_source.json"
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml"
   ],
   "taxonomy": {
     "L0": "product_center",

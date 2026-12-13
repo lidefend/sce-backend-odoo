@@ -77,7 +77,7 @@ const rowMethodAction = rule({
   button: { name: 'action_open_actual_revenue_lines', type: 'object' },
 });
 
-function makeStore(actionRuleList: Dict[], viewType = 'list') {
+function makeStore(actionRuleList: Dict[], viewType = 'list', buttonStatus?: Dict) {
   return {
     snapshot: {
       pageInfo: { viewType, model: 'project.project' },
@@ -85,12 +85,13 @@ function makeStore(actionRuleList: Dict[], viewType = 'list') {
       actionContract: { actionRuleList, dependencyGraph: {} },
     },
     widgetsByFieldCode: new Map(),
+    buttonStatusById: new Map(buttonStatus ? [[`btn.${rowAction.actionId}`, buttonStatus]] : []),
   } as unknown as Parameters<typeof useActionViewNavigationRuntime>[0]['actionContract']['value'];
 }
 
 type Push = Dict;
 
-function drive(actionRuleList: Dict[], row: Dict, options?: { viewType?: string; editable?: boolean; collectionSemantic?: string; pushes?: Push[] }) {
+function drive(actionRuleList: Dict[], row: Dict, options?: { viewType?: string; editable?: boolean; collectionSemantic?: string; pushes?: Push[]; buttonStatus?: Dict }) {
   const pushes: Push[] = options?.pushes || [];
   const runtime = useActionViewNavigationRuntime({
     routeQueryMap: { value: { view_mode: 'list' } } as never,
@@ -98,7 +99,7 @@ function drive(actionRuleList: Dict[], row: Dict, options?: { viewType?: string;
     menuId: { value: 501 } as never,
     actionId: { value: 348 } as never,
     sceneKey: { value: 'entry.smart_construction_core.menu_user_role_assignment' } as never,
-    actionContract: { value: makeStore(actionRuleList, options?.viewType || 'list') } as never,
+    actionContract: { value: makeStore(actionRuleList, options?.viewType || 'list', options?.buttonStatus) } as never,
     canEditRecord: { value: options?.editable === true } as never,
     collectionSemantic: { value: options?.collectionSemantic || '' } as never,
     resolvedModelRef: { value: 'project.project' } as never,
@@ -120,6 +121,17 @@ assert.equal(isRowPlacementAction(undefined), false, 'undefined action is not a 
 assert.equal(isRowPlacementAction({ sourceWidgetId: ' page.row ' }), true, 'placement id is trimmed');
 assert.equal(isRowNavigationAction(rowAction), true, 'row navigation is distinguished from row buttons');
 assert.equal(isRowNavigationAction(rowMethodAction), false, 'an object-method row button is not row activation');
+
+for (const denial of [
+  { allowed: false }, { enabled: false }, { disabled: true },
+  { authorizationAllowed: false }, { businessAvailable: false },
+]) {
+  const pushes = drive([{ ...rowAction, ...denial }], { id: 10 }, { viewType: 'kanban' });
+  assert.equal(pushes.length, 0, 'a denied card action must never request its target record');
+}
+assert.equal(drive([rowAction], { id: 10 }, {
+  viewType: 'kanban', buttonStatus: { visible: false, disabled: true },
+}).length, 0, 'row opening honors the final button status');
 
 // 1. Header and object-method row actions declared before row navigation must
 // never be chosen as the row-open target.

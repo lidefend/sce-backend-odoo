@@ -326,7 +326,10 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(load_role_surface_contract(self.env)['roles'], expected_landings)
         self._assert_installed_collection_favorite_contract()
         self._assert_installed_relation_origin_contract()
-        # The intake probe publishes a temporary snapshot even on a leaf install.
+        # Keep temporary publication facts out of the following independent checks.
+        with self.env.cr.savepoint() as board_fixture:
+            self._assert_installed_project_board_card_entry()
+            board_fixture.rollback()
         with self.env.cr.savepoint() as intake_fixture:
             self._assert_installed_project_intake_scene()
             intake_fixture.rollback()
@@ -367,6 +370,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'relation_search_controls': 'matched',
             'relation_delivery_boundaries': 'matched',
             'mobile_row_entry_delivery': 'matched',
+            'project_board_card_entry': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
 
@@ -509,6 +513,100 @@ class TestScenarioDirectInitialization(TransactionCase):
             "snapshot_json": {"policy_snapshot_schema": "maintained_product_policy.v1",
                               "policy": policy, "policy_sha256": sha256(serialized.encode()).hexdigest()},
         })
+
+    def _assert_installed_project_board_card_entry(self):
+        from odoo.addons.smart_core.handlers.ui_contract_v2_authority import native_relation_scene_key
+
+        self._ensure_published_scenario_fixture()
+        menu = self.env.ref("smart_construction_core.menu_sc_project_kanban")
+        action = menu.action
+        self.assertEqual((menu.name, action.name), ("项目驾驶仓", "项目驾驶仓"))
+        form = action.view_ids.filtered(lambda row: row.view_mode == "form").view_id
+        self.assertEqual(form, self.env.ref("smart_construction_core.view_project_dashboard_readonly_form"))
+        self.assertNotIn("edit", ast.literal_eval(action.context))
+
+        def make_actor(login, group):
+            return self.env["res.users"].with_context(no_reset_password=True).create({
+                "name": login,
+                "login": login,
+                "company_id": self.env.company.id,
+                "company_ids": [(6, 0, self.env.company.ids)],
+                "groups_id": [(6, 0, [
+                    self.env.ref("base.group_user").id,
+                    self.env.ref(f"smart_construction_core.{group}").id,
+                ])],
+            })
+
+        editor = make_actor("project-dashboard-editor", "group_sc_role_business_admin")
+        project = self.env[action.res_model].with_context(tracking_disable=True).create({
+            "name": "Project dashboard contract fact", "user_id": editor.id,
+            "company_id": editor.company_id.id, "operation_strategy": "direct",
+            "privacy_visibility": "employees",
+        })
+        scene_key = native_relation_scene_key(project.with_user(editor).env, action.id, menu.id)
+        params = {
+            "source_type": "scene_contract",
+            "scene_key": scene_key,
+            "client_type": "web_pc",
+            "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        }
+
+        def read(actor, **options):
+            env = project.with_user(actor).env
+            result = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env).handle({
+                "params": {**params, **options},
+            })
+            if hasattr(result, "to_legacy_dict"):
+                result = result.to_legacy_dict()
+            self.assertTrue(result.get("ok", True), (actor.login, result.get("error")))
+            return result["data"]
+
+        board = read(editor)
+        self.assertEqual(board["pageInfo"]["viewType"], "kanban")
+        self.assertEqual(board["pageInfo"]["pageName"], menu.name)
+        (card,) = [
+            row for row in board["actionContract"]["actionRuleList"]
+            if row.get("sourceWidgetId") == "page.row" and row.get("intent") in {"open", "open_scene"}
+        ]
+        self.assertIs(card.get("allowed"), True, card)
+        self.assertIs(card.get("enabled"), True, card)
+        target = card["target"]
+        entry = target["record_entry"]
+        self.assertEqual(entry["record_id"], "${id}")
+        self.assertEqual(entry["entry_intent"], "open")
+        self.assertIs(entry["model_write_authority"], True)
+        self.assertEqual((entry["model"], entry["menu_id"], entry["action_id"]),
+                         (action.res_model, menu.id, action.id))
+
+        def assert_record_write(can_write):
+            detail = read(
+                editor,
+                scene_key=target.get("scene_key") or board["sceneEnvelope"]["identity"]["key"],
+                record_id=project.id,
+                render_profile="edit",
+            )
+            self.assertEqual(detail["pageInfo"]["viewType"], "form")
+            self.assertEqual(detail["dataContract"]["mainData"]["id"], project.id)
+            self.assertEqual(detail["dataContract"]["dataMeta"]["sourceContext"]["formViewId"], form.id)
+            status = detail["statusContract"]["globalStatus"]
+            self.assertIs(status["entryCapabilities"]["write"], True)
+            self.assertIs(status["effectiveRecordCapabilities"]["write"], can_write)
+            self.assertEqual(status["pageAuth"], "edit" if can_write else "read")
+
+        assert_record_write(True)
+        # Vary the record permission while keeping the actor, Action, View,
+        # and requested render profile identical.
+        self.env["ir.rule"].sudo().create({
+            "name": "Project dashboard contract fact write restriction",
+            "model_id": self.env["ir.model"]._get(action.res_model).id,
+            "domain_force": repr([("id", "!=", project.id)]),
+            "perm_read": False,
+            "perm_write": True,
+            "perm_create": False,
+            "perm_unlink": False,
+        })
+        assert_record_write(False)
 
     def _assert_installed_project_intake_scene(self):
         import logging
