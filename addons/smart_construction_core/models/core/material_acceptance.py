@@ -1677,7 +1677,11 @@ class ScMaterialInboundLine(models.Model):
     product_uom_id = fields.Many2one("uom.uom", string="单位")
     qty = fields.Float(string="入库数量", required=True)
     currency_id = fields.Many2one("res.currency", string="币种", related="inbound_id.project_id.company_id.currency_id", store=True)
-    unit_price = fields.Monetary(string="单价", currency_field="currency_id")
+    unit_price = fields.Float(
+        string="单价",
+        digits=(16, 8),
+        help="按当前明细单位记录；金额在数量乘算后按币种精度入账。",
+    )
     amount = fields.Monetary(string="金额", currency_field="currency_id", compute="_compute_amount", store=True)
     note = fields.Char(string="备注")
 
@@ -1705,7 +1709,12 @@ class ScMaterialInboundLine(models.Model):
     @api.depends("qty", "unit_price")
     def _compute_amount(self):
         for record in self:
-            record.amount = record.qty * record.unit_price
+            currency = (
+                record.currency_id
+                or record.inbound_id.project_id.company_id.currency_id
+                or record.env.company.currency_id
+            )
+            record.amount = currency.round(record.qty * record.unit_price)
 
     @api.onchange("product_id")
     def _onchange_product_id(self):

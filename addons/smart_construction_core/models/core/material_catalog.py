@@ -3,6 +3,9 @@ from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
 
+_MATERIAL_PRODUCT_BINDING_TOKEN = object()
+
+
 class ScMaterialCatalog(models.Model):
     _name = "sc.material.catalog"
     _description = "材料档案"
@@ -80,7 +83,7 @@ class ScMaterialCatalog(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
-            if vals.get("product_id") and not self.env.user._is_superuser():
+            if "product_id" in vals and not self.env.user._is_superuser():
                 raise UserError(_("材料档案不能绑定由业务用户指定的原生产品。"))
             if not vals.get("uom_po_id") and vals.get("uom_id"):
                 vals["uom_po_id"] = vals["uom_id"]
@@ -89,8 +92,12 @@ class ScMaterialCatalog(models.Model):
         return records
 
     def write(self, vals):
-        if vals.get("product_id") and not self.env.user._is_superuser():
-            raise UserError(_("材料档案不能由业务用户替换原生产品身份。"))
+        if (
+            "product_id" in vals
+            and self.env.context.get("sc_material_product_binding_token")
+            is not _MATERIAL_PRODUCT_BINDING_TOKEN
+        ):
+            raise UserError(_("材料档案不能由业务用户指定、替换或清空原生产品身份。"))
         sync_product = bool(
             {
                 "name",
@@ -151,8 +158,14 @@ class ScMaterialCatalog(models.Model):
                 product.write(vals)
             else:
                 product = Product.with_company(record.company_id).create(vals)
-                record.product_id = product.id
+                record._bind_native_product(product)
         return self.product_id
+
+    def _bind_native_product(self, product):
+        for record in self:
+            record.with_context(
+                sc_material_product_binding_token=_MATERIAL_PRODUCT_BINDING_TOKEN
+            ).write({"product_id": product.id})
 
     def _get_native_product(self):
         self.ensure_one()

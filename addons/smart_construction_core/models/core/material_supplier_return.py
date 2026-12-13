@@ -197,6 +197,7 @@ class ScMaterialSupplierReturn(models.Model):
                 current_by_source[source] = current_by_source.get(source, 0.0) + return_uom._compute_quantity(
                     line.qty,
                     source_uom,
+                    round=False,
                 )
             for source, current_qty in current_by_source.items():
                 source_uom = source.product_uom_id or source.product_id.uom_id
@@ -211,6 +212,7 @@ class ScMaterialSupplierReturn(models.Model):
                     (line.product_uom_id or source_uom)._compute_quantity(
                         line.qty,
                         source_uom,
+                        round=False,
                     )
                     for line in previous_lines
                 )
@@ -304,7 +306,11 @@ class ScMaterialSupplierReturnLine(models.Model):
     product_uom_id = fields.Many2one("uom.uom", string="单位")
     qty = fields.Float("退货数量", required=True)
     currency_id = fields.Many2one(related="return_id.currency_id", store=True, readonly=True)
-    unit_price = fields.Monetary("退货单价", currency_field="currency_id")
+    unit_price = fields.Float(
+        "退货单价",
+        digits=(16, 8),
+        help="按当前退货明细单位记录；金额在数量乘算后按币种精度入账。",
+    )
     amount = fields.Monetary(
         "退货金额", currency_field="currency_id", compute="_compute_amount", store=True
     )
@@ -319,7 +325,24 @@ class ScMaterialSupplierReturnLine(models.Model):
     @api.depends("qty", "unit_price")
     def _compute_amount(self):
         for record in self:
-            record.amount = record.qty * record.unit_price
+            currency = (
+                record.currency_id
+                or record.return_id.project_id.company_id.currency_id
+                or record.env.company.currency_id
+            )
+            record.amount = currency.round(record.qty * record.unit_price)
+
+    def _source_price_for_uom(self, target_uom):
+        self.ensure_one()
+        source = self.source_inbound_line_id
+        if not source or not target_uom:
+            return self.unit_price
+        source_uom = source.product_uom_id
+        if not source_uom or source_uom.category_id != target_uom.category_id:
+            raise ValidationError(_("退货单位必须与来源入库单位同类别。"))
+        if source_uom == target_uom:
+            return source.unit_price
+        return source_uom._compute_price(source.unit_price, target_uom)
 
     @api.constrains("qty", "material_catalog_id", "product_id", "product_uom_id")
     def _check_qty(self):
@@ -339,3 +362,37 @@ class ScMaterialSupplierReturnLine(models.Model):
             record.material_spec = line.material_spec
             record.product_uom_id = line.product_uom_id
             record.unit_price = line.unit_price
+
+    @api.onchange("product_uom_id")
+    def _onchange_product_uom_id(self):
+        for record in self:
+            source = record.source_inbound_line_id
+            if not source or not record.product_uom_id:
+                continue
+            previous_uom = (
+                record._origin.product_uom_id
+                if record._origin
+                else source.product_uom_id
+            )
+            current_price = source.unit_price
+            if previous_uom and previous_uom.category_id == source.product_uom_id.category_id:
+                current_price = source.product_uom_id._compute_price(
+                    source.unit_price,
+                    previous_uom,
+                )
+            if (
+                not record.unit_price
+                or float_compare(
+                    record.unit_price,
+                    current_price,
+                    precision_digits=8,
+                ) == 0
+                or float_compare(
+                    record.unit_price,
+                    source.unit_price,
+                    precision_digits=8,
+                ) == 0
+            ):
+                record.unit_price = record._source_price_for_uom(
+                    record.product_uom_id
+                )

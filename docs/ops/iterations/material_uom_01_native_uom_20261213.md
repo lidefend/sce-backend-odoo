@@ -63,7 +63,7 @@ acceptance are not claimed.
 | Python syntax for changed models/tests/tools | PASS, 18 files compiled in memory | command output retained in the batch session |
 | `make verify.init_data.fact_inventory.static` | PASS, 17 tests, 5,336 facts | `.runtime/agent-runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/init-data-static-r1.log` |
 | `make verify.agent.ledger.unit` | PASS | 18 tests; `.runtime/agent-runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/agent-ledger-final.log` |
-| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797163632799958288/odoo.log`; fresh template installation |
+| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797167862709812024/odoo.log`; fresh template installation |
 | `make verify.init_data.standard.orm` | module/readback PASS | record facts 4,771; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0 |
 | `make verify.init_data.demo.orm` | module/readback PASS; known Seed failure retained | record facts 5,336; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0; `seed=failed` |
 | `make verify.test.coverage.registry` | PASS, 21 tests | 252 tag groups all gated or dispositioned |
@@ -106,3 +106,24 @@ remains optional. Demo catalog source records now carry native UoM references, a
   category while `uom_id` remains the stock unit.
 - Material plan lines require the exact product linked by the material catalog, and
   `product_id` is protected after the plan leaves draft.
+
+### Review R2 remediation
+
+- Product binding now uses a private server-side method carrying a non-serializable
+  Python context token. A normal material user can create a catalog and have the
+  product identity bound, while specifying, replacing or clearing `product_id`
+  remains forbidden.
+- Inbound and return unit prices use an 8-decimal line price and round only after
+  quantity multiplication through the currency. The real acceptance-to-inbound
+  method verifies 2 t at 3,567.89/t received as 2,000 kg with amount 7,135.78.
+- Cumulative supplier returns convert current and historical quantities with native
+  `_compute_quantity(..., round=False)` and compare after aggregation. 501 kg plus
+  499 kg is accepted against a 1 t source without per-line upward-rounding.
+- Return source-price conversion uses native `_compute_price()` when the return unit
+  changes, while preserving a manually negotiated price.
+
+R2 changes runtime business methods and tests only. Per the owner validation rule,
+the standard and Demo initialization-installation audits were not rerun for this R2
+step; the sole current proof is the product-fact closure above. The initialization
+digest table remains the earlier initialization-data evidence, not evidence for
+these runtime business methods.
