@@ -6839,6 +6839,7 @@
     "smart_construction_core.field_sc_material_supplier_return_line__material_catalog_id",
     "smart_construction_core.field_sc_material_supplier_return_line__material_spec",
     "smart_construction_core.field_sc_material_supplier_return_line__note",
+    "smart_construction_core.field_sc_material_supplier_return_line__price_auto_generated",
     "smart_construction_core.field_sc_material_supplier_return_line__product_id",
     "smart_construction_core.field_sc_material_supplier_return_line__product_uom_id",
     "smart_construction_core.field_sc_material_supplier_return_line__project_id",
@@ -14252,11 +14253,11 @@
     {
       "abstract": false,
       "company_scoped": false,
-      "count": 36576,
+      "count": 36577,
       "installed": true,
       "model": "ir.model.data",
       "user_scoped": false,
-      "xmlidless_count": 36576
+      "xmlidless_count": 36577
     },
     {
       "abstract": false,
@@ -16049,7 +16050,7 @@
     "smart_construction_acceptance_fixture",
     "smart_construction_demo"
   ],
-  "installed_xmlids": 17812,
+  "installed_xmlids": 17813,
   "mechanism_generated_orphan_xmlids": [
     "sc_norm_engine.constraint_sc_norm_catalog_catalog_code_uniq",
     "sc_norm_engine.constraint_sc_norm_catalog_catalog_region_edition_version_uniq",
@@ -22848,6 +22849,7 @@
     "smart_construction_core.field_sc_material_supplier_return_line__material_catalog_id",
     "smart_construction_core.field_sc_material_supplier_return_line__material_spec",
     "smart_construction_core.field_sc_material_supplier_return_line__note",
+    "smart_construction_core.field_sc_material_supplier_return_line__price_auto_generated",
     "smart_construction_core.field_sc_material_supplier_return_line__product_id",
     "smart_construction_core.field_sc_material_supplier_return_line__product_uom_id",
     "smart_construction_core.field_sc_material_supplier_return_line__project_id",
@@ -30226,19 +30228,19 @@
     }
   },
   "record_facts_file": "installed_facts_standard.csv",
-  "record_facts_sha256": "7a82274c7e3dc30edca0fdfd74bbcf4cc50a3b16d4e0a83f7f5b52955aec374b",
+  "record_facts_sha256": "fb22a322fc8f805642f784f459d18678b0b00a0cb97493337dfd8c83fdab3f4a",
   "schema": "sce.init_data_runtime_reconciliation.v1",
   "seed_status": "not_applicable",
-  "source_digest": "5b04097b5677d429d735fa7edcf6ea647b7903d1d593a50619e8afcb78ceb9b1",
-  "source_head": "d405b10da01650088d1c61088064c684367209d0",
+  "source_digest": "fc90f8327834969fc9e15fb53388cff8b595df844ebd1327a780ce45922e7dca",
+  "source_head": "eb597c1a181085472059fc2f4b1a833a9e74767f",
   "source_xmlids": 3771,
   "summary": {
     "audit_complete": true,
-    "database_orphan_xmlid_count": 14088,
+    "database_orphan_xmlid_count": 14089,
     "explained_dynamic_orphan_xmlid_count": 0,
     "forbidden_installed_module_count": 0,
     "forbidden_installed_xmlid_count": 0,
-    "mechanism_generated_orphan_xmlid_count": 14088,
+    "mechanism_generated_orphan_xmlid_count": 14089,
     "missing_module_count": 0,
     "missing_source_xmlid_count": 7,
     "model_mismatch_count": 0,

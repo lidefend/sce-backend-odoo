@@ -262,6 +262,202 @@ class TestScenarioDirectInitialization(TransactionCase):
                 True,
             )
 
+        Job = self.env['hr.job'].sudo().with_context(active_test=False)
+        self.assertFalse(Job.search([]))
+        job_template_path = (
+            Path(__file__).resolve().parents[1]
+            / 'data/import_templates/sc_job_reference_template.csv'
+        )
+        with job_template_path.open(encoding='utf-8', newline='') as handle:
+            job_template_rows = list(csv.DictReader(handle))
+        self.assertEqual(len(job_template_rows), 32)
+        self.assertEqual(list(job_template_rows[0]), [
+            'sc_job_code',
+            'name',
+            'sc_responsibility',
+            'sc_qualification',
+        ])
+        self.assertEqual(
+            len({row['sc_job_code'] for row in job_template_rows}),
+            32,
+        )
+        self.assertEqual(
+            {row['sc_job_code'].split('-', 1)[0] for row in job_template_rows},
+            {'GOV', 'OPS', 'PM', 'ENG', 'QAS', 'COM', 'SUP', 'FIN', 'HR'},
+        )
+        for row in job_template_rows:
+            self.assertTrue(row['sc_job_code'])
+            self.assertTrue(row['name'])
+            self.assertGreater(len(row['sc_responsibility']), 50, row['sc_job_code'])
+            self.assertGreater(len(row['sc_qualification']), 40, row['sc_job_code'])
+            self.assertIn('建议具备', row['sc_qualification'])
+
+        job_menu = self.env.ref(
+            'smart_construction_core.menu_sc_product_job_management_v1'
+        )
+        job_action = self.env.ref(
+            'smart_construction_core.action_sc_product_job_management_v1'
+        )
+        job_form = self.env.ref(
+            'smart_construction_core.view_sc_product_job_form_v1'
+        )
+        self.assertTrue(job_menu.active)
+        self.assertEqual(job_menu.action, job_action)
+        self.assertEqual(job_action.res_model, 'hr.job')
+        self.assertIn('tree', job_action.view_mode)
+        self.assertIn('form', job_action.view_mode)
+        self.assertEqual(job_form.model, 'hr.job')
+        for field_name in (
+            'sc_job_code',
+            'name',
+            'sc_responsibility',
+            'sc_qualification',
+            'department_id',
+            'company_id',
+        ):
+            self.assertIn('name="%s"' % field_name, job_form.arch_db)
+        job_contract_result = UiContractV2Handler(
+            self.env,
+            su_env=self.env['ir.model'].sudo().env,
+        ).handle({
+            'op': 'action_open',
+            'model': 'hr.job',
+            'action_id': job_action.id,
+            'menu_id': job_menu.id,
+            'scene_key': (
+                'entry.smart_construction_core.'
+                'menu_sc_product_job_management_v1'
+            ),
+            'view_type': 'form',
+            'render_profile': 'create',
+            'client_type': 'web_pc',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(
+                WEB_CLIENT_CONTRACT_CAPABILITIES
+            ),
+            'delivery_profile': 'full',
+            'context': {'company_id': self.env.company.id},
+        })
+        job_contract_result = (
+            job_contract_result.to_legacy_dict()
+            if hasattr(job_contract_result, 'to_legacy_dict')
+            else job_contract_result
+        )
+        self.assertTrue(
+            job_contract_result.get('ok', True),
+            job_contract_result.get('error'),
+        )
+        job_contract_fields = set()
+        pending_nodes = list(
+            job_contract_result['data']['layoutContract']['containerTree']
+        )
+        while pending_nodes:
+            node = pending_nodes.pop()
+            if node.get('type') == 'field':
+                job_contract_fields.add(node.get('name'))
+            pending_nodes.extend(node.get('children') or [])
+        self.assertTrue({
+            'sc_job_code',
+            'name',
+            'sc_responsibility',
+            'sc_qualification',
+            'department_id',
+            'company_id',
+        }.issubset(job_contract_fields))
+
+        from odoo.addons.smart_core.handlers.api_data_import import (
+            ApiDataImportHandler,
+        )
+        job_template_headers = list(job_template_rows[0])
+        job_import_content = job_template_path.read_bytes()
+        protected_models = (
+            'hr.department',
+            'hr.employee',
+            'res.users',
+            'res.groups',
+            'sc.business.role',
+            'sc.user.role.assignment',
+        )
+        protected_counts = {
+            model_name: self.env[model_name].sudo().search_count([])
+            for model_name in protected_models
+        }
+        self.env.flush_all()
+
+        def import_jobs(idempotency_key):
+            result = ApiDataImportHandler(
+                env=Job.env,
+                su_env=self.env,
+                context={'allowed_company_ids': self.env.company.ids},
+                payload={'params': {
+                    'model': 'hr.job',
+                    'phase': 'execute',
+                    'file_name': job_template_path.name,
+                    'file_type': 'text/csv',
+                    'file': base64.b64encode(job_import_content).decode(),
+                    'fields': job_template_headers,
+                    'columns': job_template_headers,
+                    'has_headers': True,
+                    'idempotency_key': idempotency_key,
+                    'request_id': idempotency_key,
+                }},
+            ).handle()
+            self.assertTrue(result.get('ok'), result)
+            return result
+
+        imported_jobs_result = import_jobs(
+            'import:v2:init-data-04a-job-template-1'
+        )
+        self.assertTrue(
+            imported_jobs_result['data']['valid'],
+            imported_jobs_result['data']['messages'],
+        )
+        self.assertEqual(
+            imported_jobs_result['data']['imported_count'],
+            32,
+        )
+        imported_jobs = Job.browse(imported_jobs_result['data']['ids'])
+        self.assertEqual(
+            set(imported_jobs.mapped('sc_job_code')),
+            {row['sc_job_code'] for row in job_template_rows},
+        )
+        self.assertEqual(
+            set(imported_jobs.mapped('company_id')),
+            {self.env.company},
+        )
+        self.assertFalse(imported_jobs.mapped('department_id'))
+        for row in job_template_rows:
+            job = imported_jobs.filtered(
+                lambda item: item.sc_job_code == row['sc_job_code']
+            )
+            self.assertEqual(job.name, row['name'])
+            self.assertEqual(
+                job.sc_responsibility,
+                row['sc_responsibility'],
+            )
+            self.assertEqual(
+                job.sc_qualification,
+                row['sc_qualification'],
+            )
+        replay_jobs_result = import_jobs(
+            'import:v2:init-data-04a-job-template-1'
+        )
+        self.assertTrue(replay_jobs_result['data']['idempotent_replay'])
+        self.assertEqual(Job.search_count([]), 32)
+        duplicate_jobs_result = import_jobs(
+            'import:v2:init-data-04a-job-template-2'
+        )
+        self.assertFalse(duplicate_jobs_result['data']['valid'])
+        self.assertEqual(duplicate_jobs_result['data']['imported_count'], 0)
+        self.assertGreater(duplicate_jobs_result['data']['error_count'], 0)
+        self.assertEqual(Job.search_count([]), 32)
+        for model_name, expected_count in protected_counts.items():
+            self.assertEqual(
+                self.env[model_name].sudo().search_count([]),
+                expected_count,
+                model_name,
+            )
+
         material_categories = {
             'material_category_steel': '钢材',
             'material_category_concrete': '商品混凝土',

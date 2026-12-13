@@ -3,7 +3,7 @@
   "goal": {
     "id": "INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214",
     "title": "Audit enterprise organization, job and business-role initialization facts",
-    "status": "active",
+    "status": "completed",
     "formal_product_layer": "P1 construction industry organization and role initialization facts",
     "layer_target": "Standard department, job, business-role, project-member, account and approval-reference initialization facts",
     "module": [

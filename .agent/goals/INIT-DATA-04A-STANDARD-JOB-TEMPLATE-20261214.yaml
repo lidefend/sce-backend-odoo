@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214",
+    "title": "Deliver an optional construction-industry job reference template",
+    "status": "active",
+    "formal_product_layer": "P1 construction industry organization facts",
+    "layer_target": "Optional hr.job reference template and native job maintenance contract",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "standard product reference template; enterprise jobs, employees, departments, users and authorizations remain tenant-owned",
+    "objective": "Deliver 32 construction-industry reference jobs through the existing native import capability, with stable codes, professional responsibilities and qualifications, without auto-writing jobs or authority into standard companies.",
+    "why_here": "Job names, responsibilities and qualifications are construction-industry P1 master-data semantics. Native Odoo hr.job remains the sole job model and native base_import remains the import executor.",
+    "why_not_elsewhere": [
+      "No new job model or dictionary is introduced.",
+      "No department, employee, user, business role or approval person is fabricated.",
+      "No job-to-permission or job-to-role mapping is introduced.",
+      "No frontend runtime or generic import engine is changed.",
+      "No historical migration or persistent Practice database write is performed."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/data/import_templates/sc_job_reference_template.csv",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/models/support/product_job.py",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_construction_core/data/product_job_contract.xml",
+        "docs/product/product_job_capability_v1.md",
+        "docs/ops/iterations/init_data_04a_standard_job_template_20261214.md",
+        "docs/audit/init_data_01/init_data_fact_inventory.csv",
+        "docs/audit/init_data_01/init_data_fact_inventory.json",
+        "docs/audit/init_data_01/init_data_fact_inventory.md",
+        "docs/audit/init_data_01/installed_facts_standard.csv",
+        "docs/audit/init_data_01/runtime_reconciliation_standard.json",
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214.yaml",
+        ".agent/runs/INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214/run.json",
+        ".agent/goals/INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214.yaml",
+        ".agent/runs/INIT-DATA-04-ORG-JOB-ROLE-BASELINE-20261214/run.json"
+      ],
+      "product_behavior": "Standard installation still creates zero enterprise jobs. An authorized user can import a complete optional reference table through the existing native import handler into the current company."
+    },
+    "acceptance": [
+      "The optional template contains exactly 32 unique construction-industry jobs.",
+      "Every row has a stable code, Chinese name, professional responsibility and qualification statement.",
+      "The existing native import handler imports all 32 rows into the current company with no departments, employees, users, roles or assignments created.",
+      "Same-key replay is idempotent; a different-key duplicate import is rejected by the company-scoped job-code uniqueness rule.",
+      "The native hr.job menu, action, form and Contract V2 expose code, responsibility, qualification, department and company fields.",
+      "Standard installation continues to contain zero enterprise jobs.",
+      "Affected static and Standard installation evidence is refreshed; Demo evidence is reused because the optional template is not loaded during Demo installation.",
+      "The sole product-fact closure installs the module and reconciles installed facts with generated contracts."
+    ],
+    "exclusions": [
+      "Business role catalog changes",
+      "Permission or ACL changes",
+      "Approval policy changes",
+      "Department, employee, user or project creation",
+      "Frontend runtime changes",
+      "Historical migration",
+      "Persistent Practice database mutation",
+      "Deployment or user acceptance"
+    ],
+    "rollback": "Revert the optional CSV, verification and documentation candidate; standard databases contain no jobs to migrate or clean up.",
+    "run": ".agent/runs/INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214/run.json"
+  }
+}
