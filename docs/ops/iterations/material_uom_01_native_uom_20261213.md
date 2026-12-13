@@ -69,6 +69,21 @@ acceptance are not claimed.
 | `make verify.test.coverage.registry` | PASS, 21 tests | 252 tag groups all gated or dispositioned |
 | `make verify.product_view_structure.contract.unit` | PASS, 26 tests | changed material plan/catalog views |
 
+### PR CI remediation
+
+The first exact-head `public_guard` run reported `RH018/BANK_ACCOUNT_PATTERN` on
+the two modified synthetic Demo XML blobs. The values are pre-existing demo
+placeholders, but changing those files changed their immutable blob IDs, so the
+prior exact exemptions no longer matched. The registry now adds only:
+
+- `s70_daily_business_surface/10_daily_business_records.xml`
+  blob `14fe322138f67cb5d953758dcf8c6d5c52e8d1a7`;
+- `s86_tender_rental_finance_surface/10_tender_rental_finance_records.xml`
+  blob `853c2ce4b859ec239845de934bc72d6e2e0f86fc`.
+
+Both are `PD003/BANK_ACCOUNT_PATTERN` synthetic Demo fixture exemptions. No
+scanner rule, directory, wildcard or real-data exemption was added.
+
 Static, standard and Demo evidence share source digest
 `2f596a39193e5c90108fcd543c6c87ad51e2bf98685fcf1d172776225c9c1b8e`.
 The standard database contains no forced company material catalog; the 23-row template
