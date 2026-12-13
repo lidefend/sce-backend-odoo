@@ -870,17 +870,17 @@ def run(env):
 
     contract_category = _get_dictionary(
         env,
-        "smart_construction_seed.seed_dict_contract_category_build",
+        "smart_construction_core.seed_dict_contract_category_build",
         [("type", "=", "contract_category")],
     )
     contract_type_out = _get_dictionary(
         env,
-        "smart_construction_seed.seed_dict_contract_type_out",
+        "smart_construction_core.seed_dict_contract_type_out",
         [("type", "=", "contract_type")],
     )
     contract_type_in = _get_dictionary(
         env,
-        "smart_construction_seed.seed_dict_contract_type_in",
+        "smart_construction_core.seed_dict_contract_type_in",
         [("type", "=", "contract_type")],
     )
 

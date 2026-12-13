@@ -3,6 +3,11 @@
 This directory contains the read-only initialization-data fact audit started on
 2026-12-13.
 
+The machine inventory and installed-fact files were regenerated after
+INIT-DATA-02. The INIT-DATA-01 report's remediation findings remain the historical
+pre-remediation baseline; current installed facts are in the CSV and runtime
+reconciliation files below.
+
 - [Fact audit report](INIT_DATA_01_FACT_AUDIT_REPORT.md)
 - [Static inventory JSON](init_data_fact_inventory.json)
 - [Record-level CSV](init_data_fact_inventory.csv)

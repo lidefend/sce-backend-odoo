@@ -355,12 +355,12 @@ def run(env):
 
     project_type = _get_dictionary(
         env,
-        "smart_construction_seed.seed_dict_project_type_base",
+        "smart_construction_core.dict_project_type_build",
         [("type", "=", "project_type")],
     )
     project_category = _get_dictionary(
         env,
-        "smart_construction_seed.seed_dict_project_category_base",
+        "smart_construction_core.dict_project_category_direct",
         [("type", "=", "project_category")],
     )
 

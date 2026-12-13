@@ -1,5 +1,12 @@
 # INIT-DATA-01 Full Initialization-Data Fact Audit
 
+> Remediation note (INIT-DATA-02, 2026-12-13): the static inventory,
+> standard installed facts and demo installed facts were regenerated after the
+> first B-group remediation. Sections in this report that describe the Seed
+> placeholders, mixed project dimensions and English 60-day payment term remain
+> the pre-remediation audit baseline retained as historical evidence; the
+> machine-readable files in this directory reflect the current candidate.
+
 > Revision 2: corrects the independently reviewed S1 CSV, contamination,
 > source-identity and record-level evidence defects, plus the payment-term layer
 > classification. Independent re-review remains required.

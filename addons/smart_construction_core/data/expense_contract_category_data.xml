@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<odoo>
+<odoo noupdate="1">
     <record id="dict_expense_contract_category_material" model="sc.dictionary">
         <field name="name">材料</field>
         <field name="code">material</field>

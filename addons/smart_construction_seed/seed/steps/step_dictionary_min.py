@@ -25,17 +25,6 @@ def _ensure_dict(env, *, dict_type, name, code=None, sequence=10):
 
 def _run(env):
     items = [
-        ("project_type", "施工项目", "PT01", 10),
-        ("project_type", "设计项目", "PT02", 20),
-        ("project_type", "运维项目", "PT03", 30),
-        ("project_category", "房建", "PC01", 10),
-        ("project_category", "市政", "PC02", 20),
-        ("project_category", "机电", "PC03", 30),
-        ("contract_category", "主合同", "CC01", 10),
-        ("contract_category", "分包合同", "CC02", 20),
-        ("contract_category", "采购合同", "CC03", 30),
-        ("contract_type", "收入合同", "CT_OUT", 10),
-        ("contract_type", "支出合同", "CT_IN", 20),
         ("doc_type", "立项资料", "DT01", 10),
         ("doc_type", "合同资料", "DT02", 20),
         ("doc_type", "签证资料", "DT03", 30),

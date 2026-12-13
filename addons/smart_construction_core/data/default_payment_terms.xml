@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo noupdate="1">
     <record id="account_payment_term_60days" model="account.payment.term">
-        <field name="name">60 Days</field>
-        <field name="note">Payment terms: 60 Days</field>
+        <field name="name">60 天内全额付款</field>
+        <field name="note">按单据计算基准日加 60 天，全额到期。</field>
         <field name="line_ids" eval="[(0, 0, {'value': 'percent', 'value_amount': 100.0, 'nb_days': 60})]"/>
     </record>
 </odoo>

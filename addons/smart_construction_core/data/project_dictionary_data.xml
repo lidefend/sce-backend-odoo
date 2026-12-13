@@ -1,5 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
-<odoo>
+<odoo noupdate="1">
+    <record id="dict_project_type_build" model="sc.dictionary">
+        <field name="name">房屋建筑工程</field>
+        <field name="code">PT_BUILD</field>
+        <field name="type">project_type</field>
+        <field name="sequence">10</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="dict_project_type_municipal" model="sc.dictionary">
+        <field name="name">市政公用工程</field>
+        <field name="code">PT_MUNICIPAL</field>
+        <field name="type">project_type</field>
+        <field name="sequence">20</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="dict_project_type_road" model="sc.dictionary">
+        <field name="name">公路工程</field>
+        <field name="code">PT_ROAD</field>
+        <field name="type">project_type</field>
+        <field name="sequence">30</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="dict_project_type_water" model="sc.dictionary">
+        <field name="name">水利水电工程</field>
+        <field name="code">PT_WATER</field>
+        <field name="type">project_type</field>
+        <field name="sequence">40</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="dict_project_type_power" model="sc.dictionary">
+        <field name="name">电力工程</field>
+        <field name="code">PT_POWER</field>
+        <field name="type">project_type</field>
+        <field name="sequence">50</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="dict_project_type_mep" model="sc.dictionary">
+        <field name="name">机电安装工程</field>
+        <field name="code">PT_MEP</field>
+        <field name="type">project_type</field>
+        <field name="sequence">60</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="dict_project_type_fitout" model="sc.dictionary">
+        <field name="name">装饰装修工程</field>
+        <field name="code">PT_FITOUT</field>
+        <field name="type">project_type</field>
+        <field name="sequence">70</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="dict_project_type_landscape" model="sc.dictionary">
+        <field name="name">园林绿化工程</field>
+        <field name="code">PT_LANDSCAPE</field>
+        <field name="type">project_type</field>
+        <field name="sequence">80</field>
+        <field name="active">1</field>
+    </record>
+
+    <record id="dict_project_type_other" model="sc.dictionary">
+        <field name="name">其他工程</field>
+        <field name="code">PT_OTHER</field>
+        <field name="type">project_type</field>
+        <field name="sequence">90</field>
+        <field name="active">1</field>
+    </record>
+
     <record id="dict_project_category_direct" model="sc.dictionary">
         <field name="name">公司直营</field>
         <field name="code">PROJECT_CATEGORY_DIRECT</field>
