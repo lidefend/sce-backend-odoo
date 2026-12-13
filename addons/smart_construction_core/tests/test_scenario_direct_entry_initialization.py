@@ -299,6 +299,16 @@ class TestScenarioDirectInitialization(TransactionCase):
                 for xmlid in material_categories
             },
         )
+        self.assertEqual(
+            {row['uom_id/id'] for row in template_rows},
+            {
+                'uom.product_uom_meter',
+                'uom.uom_square_meter',
+                'uom.product_uom_cubic_meter',
+                'uom.product_uom_kgm',
+                'uom.product_uom_ton',
+            },
+        )
         forbidden_template_fields = {
             'planned_price',
             'internal_price',
@@ -313,7 +323,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'name': '热轧带肋钢筋',
             'category_id/id': 'smart_construction_core.material_category_steel',
             'spec_model': 'HRB400E Φ16',
-            'uom_text': 't',
+            'uom_id/id': 'uom.product_uom_ton',
         }.items():
             self.assertEqual(template_rows[0][field_name], expected)
 
@@ -337,7 +347,8 @@ class TestScenarioDirectInitialization(TransactionCase):
             'spec_model',
             'category_id',
             'company_id',
-            'uom_text',
+            'uom_id',
+            'product_id',
             'active',
         ):
             self.assertIn('name="%s"' % field_name, material_form.arch_db)
@@ -399,7 +410,8 @@ class TestScenarioDirectInitialization(TransactionCase):
             'spec_model',
             'category_id',
             'company_id',
-            'uom_text',
+            'uom_id',
+            'product_id',
         }.issubset(contract_fields))
 
         from odoo.addons.smart_core.handlers.api_data_import import ApiDataImportHandler
@@ -444,24 +456,39 @@ class TestScenarioDirectInitialization(TransactionCase):
             material = imported_rows.filtered(lambda item: item.code == row['code'])
             self.assertEqual(material.name, row['name'])
             self.assertEqual(material.spec_model, row['spec_model'])
-            self.assertEqual(material.uom_text, row['uom_text'])
+            self.assertEqual(material.uom_id, self.env.ref(row['uom_id/id']))
             self.assertEqual(
                 material.category_id,
                 self.env.ref(row['category_id/id']),
             )
+            self.assertTrue(material.product_id)
+            self.assertEqual(material.product_id.default_code, row['code'])
+            self.assertEqual(material.product_id.company_id, self.env.company)
+            self.assertEqual(material.product_id.categ_id, material.category_id)
+            self.assertEqual(material.product_id.uom_id, material.uom_id)
+            self.assertEqual(material.product_id.uom_po_id, material.uom_id)
+            self.assertEqual(material.product_id.qty_available, 0.0)
+            self.assertEqual(material.product_id.standard_price, 0.0)
         replay = import_materials('import:v2:init-data-03-material-template-1')
         self.assertTrue(replay['data']['idempotent_replay'])
         self.assertEqual(MaterialCatalog.search_count([]), 23)
         import_materials('import:v2:init-data-03-material-template-2')
         self.assertEqual(MaterialCatalog.search_count([]), 46)
+        self.assertEqual(
+            len(MaterialCatalog.search([]).mapped('product_id')),
+            46,
+        )
 
+        cubic_meter = self.env.ref('uom.product_uom_cubic_meter')
+        ton = self.env.ref('uom.product_uom_ton')
+        kilogram = self.env.ref('uom.product_uom_kgm')
         first_material = MaterialCatalog.create({
             'code': 'TEST-MAT-C30',
             'name': '预拌混凝土',
             'category_id': categories['material_category_concrete'].id,
             'company_id': self.env.company.id,
             'spec_model': 'C30',
-            'uom_text': 'm³',
+            'uom_id': cubic_meter.id,
         })
         second_material = MaterialCatalog.create({
             'code': 'TEST-MAT-C35',
@@ -469,11 +496,14 @@ class TestScenarioDirectInitialization(TransactionCase):
             'category_id': categories['material_category_concrete'].id,
             'company_id': self.env.company.id,
             'spec_model': 'C35',
-            'uom_text': 'm³',
+            'uom_id': cubic_meter.id,
         })
         self.assertIn('C30', first_material.display_name)
         self.assertIn('C35', second_material.display_name)
         self.assertNotEqual(first_material.display_name, second_material.display_name)
+        self.assertNotEqual(first_material.product_id, second_material.product_id)
+        self.assertEqual(first_material.product_id.uom_id, cubic_meter)
+        self.assertEqual(first_material.product_id.uom_po_id, cubic_meter)
         material_project = self.env['project.project'].sudo().create({
             'name': 'Material plan unit propagation project',
         })
@@ -487,30 +517,80 @@ class TestScenarioDirectInitialization(TransactionCase):
         })
         self.assertEqual(material_line.material_catalog_id, first_material)
         self.assertEqual(material_line.spec_model, 'C30')
-        self.assertEqual(material_line.material_uom_text, 'm³')
+        self.assertEqual(material_line.product_id, first_material.product_id)
+        self.assertEqual(material_line.uom_id, cubic_meter)
         rebar = MaterialCatalog.create({
             'code': 'TEST-MAT-REBAR16',
             'name': '热轧带肋钢筋',
             'category_id': categories['material_category_steel'].id,
             'company_id': self.env.company.id,
             'spec_model': 'HRB400E Φ16',
-            'uom_text': 't',
+            'uom_id': ton.id,
         })
         material_line.write({
             'material_catalog_id': rebar.id,
             'spec': 'C30',
-            'material_uom_text': 'm³',
+            'uom_id': cubic_meter.id,
         })
         self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
-        self.assertEqual(material_line.material_uom_text, 't')
+        self.assertEqual(material_line.product_id, rebar.product_id)
+        self.assertEqual(material_line.uom_id, ton)
         material_line.invalidate_recordset()
         self.assertEqual(material_line.material_catalog_id, rebar)
         self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
+        self.assertEqual(material_line.uom_id, ton)
         material_line.write({'quantity': 2.0})
         self.assertEqual(material_line.spec_model, 'HRB400E Φ16')
-        self.assertEqual(material_line.material_uom_text, 't')
+        self.assertEqual(material_line.uom_id, ton)
         material_line.write({'spec': '企业自定义规格'})
         self.assertEqual(material_line.spec_model, '企业自定义规格')
+        with self.assertRaises(ValidationError):
+            material_line.write({'uom_id': cubic_meter.id})
+
+        concrete_plan = self.env['project.material.plan'].sudo().create({
+            'project_id': material_project.id,
+            'line_ids': [(0, 0, {
+                'material_catalog_id': first_material.id,
+                'quantity': 12.0,
+            })],
+        })
+        concrete_line = concrete_plan.line_ids
+        self.assertEqual(concrete_line.product_id, first_material.product_id)
+        self.assertEqual(concrete_line.uom_id, cubic_meter)
+        purchase_request = self.env['sc.material.purchase.request'].sudo().create(
+            concrete_plan._prepare_purchase_request_vals()
+        )
+        self.assertEqual(purchase_request.line_ids.qty, 12.0)
+        self.assertEqual(purchase_request.line_ids.product_id, first_material.product_id)
+        self.assertEqual(purchase_request.line_ids.product_uom_id, cubic_meter)
+
+        inbound = self.env['sc.material.inbound'].sudo().create({
+            'project_id': material_project.id,
+        })
+        inbound_line = self.env['sc.material.inbound.line'].sudo().create({
+            'inbound_id': inbound.id,
+            'material_catalog_id': rebar.id,
+            'product_uom_id': kilogram.id,
+            'qty': 2000.0,
+            'unit_price': 3.5,
+        })
+        self.assertEqual(inbound_line.product_id, rebar.product_id)
+        self.assertEqual(inbound_line.product_uom_id, kilogram)
+        self.assertAlmostEqual(
+            kilogram._compute_quantity(2000.0, rebar.product_id.uom_id),
+            2.0,
+        )
+        self.assertEqual(inbound_line.amount, 7000.0)
+
+        rebar20 = MaterialCatalog.create({
+            'code': 'TEST-MAT-REBAR20',
+            'name': '热轧带肋钢筋',
+            'category_id': categories['material_category_steel'].id,
+            'company_id': self.env.company.id,
+            'spec_model': 'HRB400E Φ20',
+            'uom_id': ton.id,
+        })
+        self.assertNotEqual(rebar.product_id, rebar20.product_id)
         Scenario = self.env['sc.product.scenario'].sudo().with_context(active_test=False)
         records = Scenario.search([])
         self.assertTrue(records, 'installation produced no scenario facts')

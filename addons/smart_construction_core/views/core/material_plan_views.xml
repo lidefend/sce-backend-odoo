@@ -111,7 +111,6 @@
                                     <field name="bill_qty"/>
                                     <field name="unplanned_qty"/>
                                     <field name="uom_id"/>
-                                    <field name="material_uom_text"/>
                                     <field name="vendor_id"/>
                                     <field name="note"/>
                                     <field name="attachment_ids" widget="many2many_binary"/>
@@ -127,7 +126,6 @@
                                         <field name="bill_qty"/>
                                         <field name="unplanned_qty" readonly="1"/>
                                         <field name="uom_id"/>
-                                        <field name="material_uom_text"/>
                                         <field name="vendor_id"/>
                                         <field name="note"/>
                                         <field name="attachment_ids" widget="many2many_binary"/>

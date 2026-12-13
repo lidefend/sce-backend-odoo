@@ -328,7 +328,7 @@
       <field name="company_id" ref="base.main_company"/>
       <field name="project_id" ref="smart_construction_demo.sc_demo_project_001"/>
       <field name="spec_model">48 系列</field>
-      <field name="uom_text">吨</field>
+      <field name="uom_id" ref="uom.product_uom_ton"/>
       <field name="planned_price">18.0</field>
       <field name="internal_price">16.0</field>
       <field name="depth">周转材料租赁</field>

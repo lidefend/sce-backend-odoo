@@ -263,12 +263,10 @@ SOURCE_COMPLETENESS_FIELD_EXCLUDES = {
     },
     ("sc.material.catalog", "source_origin", "legacy_stock_projection"): {
         "spec_model",
-        "aux_uom_text",
         "short_pinyin",
     },
     ("sc.material.catalog", "source_origin", "legacy"): {
         "spec_model",
-        "aux_uom_text",
         "short_pinyin",
     },
     ("sc.material.inbound", "legacy_fact_model", "sc.legacy.material.stock.fact"): {

@@ -238,7 +238,7 @@ def _material(project):
             "company_id": env.company.id,  # noqa: F821
             "project_id": project.id,
             "spec_model": "MSPET-SPEC",
-            "uom_text": "件",
+            "uom_id": env.ref("uom.product_uom_unit").id,  # noqa: F821
         }
     )
 
@@ -284,6 +284,7 @@ try:
         "product": _product(),
     }
     shared["material"] = _material(shared["project"])
+    shared["product"] = shared["material"].product_id
     settlement = _create_settlement(shared)
     request = settlement.payment_request_id
     _expect(bool(request), "payment_request: expected material settlement payment request", failures)

@@ -2,23 +2,23 @@
 
 Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_REPORT.md)
 
-- Source digest: `23449a67a5e17f640c357f4f15f08efd12dc0f33873be5a3d9db44b080b02846`
+- Source digest: `2f596a39193e5c90108fcd543c6c87ad51e2bf98685fcf1d172776225c9c1b8e`
 - Initialization source files: `1408`
-- Fact rows: `5335`
+- Fact rows: `5336`
 - XML records/functions: `3833`
 - CSV records: `918`
 - Hook producers: `8`
 - Seed producers: `133`
 - Migration producers: `15`
-- Model default/init sites: `192`
-- Dynamic producers with unknown final count: `410`
+- Model default/init sites: `193`
+- Dynamic producers with unknown final count: `411`
 
 ## Layers
 
 | Layer | Rows |
 | --- | ---: |
 | L0 | 4073 |
-| L1 | 497 |
+| L1 | 498 |
 | L2 | 171 |
 | L3 | 6 |
 | L4 | 23 |
@@ -30,7 +30,7 @@ Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_R
 | --- | ---: |
 | COMPLETE | 53 |
 | ISOLATE | 565 |
-| KEEP | 3112 |
+| KEEP | 3113 |
 | MERGE | 1289 |
 | NORMALIZE | 155 |
 | TEMPLATE | 161 |

@@ -149,11 +149,13 @@ class ScMaterialSystemDefaultMixin(models.AbstractModel):
             vals["supplier_id"] = self._sc_default_supplier_id()
             defaulted_fields.append("supplier_id")
         catalog = self.env["sc.material.catalog"].browse(vals.get("material_catalog_id")) if vals.get("material_catalog_id") else False
+        catalog_product = catalog._ensure_native_product() if catalog else False
         if catalog:
             if not vals.get("material_spec"):
                 vals["material_spec"] = catalog.spec_model or ""
                 defaulted_fields.append("material_spec")
-        if not vals.get("product_id"):
+            vals["product_id"] = catalog_product.id
+        elif not vals.get("product_id"):
             vals["product_id"] = self._sc_default_product_id()
             defaulted_fields.append("product_id")
         if not vals.get("qty"):
@@ -165,12 +167,39 @@ class ScMaterialSystemDefaultMixin(models.AbstractModel):
         product = self.env["product.product"].browse(vals.get("product_id"))
         if product:
             if not vals.get("product_uom_id"):
-                vals["product_uom_id"] = product.uom_id.id
+                vals["product_uom_id"] = (
+                    catalog.uom_id.id if catalog else product.uom_id.id
+                )
                 defaulted_fields.append("product_uom_id")
             if not vals.get("material_spec") and not catalog:
                 vals["material_spec"] = product.default_code or product.display_name
                 defaulted_fields.append("material_spec")
+        if catalog and vals.get("product_uom_id"):
+            uom = self.env["uom.uom"].browse(vals["product_uom_id"])
+            if uom.category_id != catalog.uom_id.category_id:
+                raise ValidationError(_("材料单位必须与材料档案单位同类别。"))
         self._sc_mark_system_defaults(vals, defaulted_fields)
+
+    def _sc_apply_catalog_to_record(self, record, catalog):
+        if not catalog:
+            return
+        record.product_id = catalog._ensure_native_product()
+        record.product_uom_id = catalog.uom_id
+        record.material_spec = catalog.spec_model or record.material_spec
+
+    def _sc_validate_material_uom(self):
+        for record in self:
+            catalog = record.material_catalog_id
+            if not catalog:
+                continue
+            if record.product_id != catalog.product_id:
+                raise ValidationError(_("材料明细必须使用材料档案对应的原生产品。"))
+            if (
+                record.product_uom_id
+                and record.product_uom_id.category_id
+                != catalog.uom_id.category_id
+            ):
+                raise ValidationError(_("材料单位必须与材料档案单位同类别。"))
 
     def _sc_warn_system_defaults_on_action(self, action_label):
         for record in self:
@@ -771,10 +800,17 @@ class ScMaterialPurchaseRequestLine(models.Model):
             catalog = record.material_catalog_id
             if not catalog:
                 continue
-            record.material_spec = catalog.spec_model or record.material_spec
+            record._sc_apply_catalog_to_record(record, catalog)
 
-    @api.constrains("qty", "estimated_unit_price")
+    @api.constrains(
+        "qty",
+        "estimated_unit_price",
+        "material_catalog_id",
+        "product_id",
+        "product_uom_id",
+    )
     def _check_qty(self):
+        self._sc_validate_material_uom()
         for record in self:
             if record.qty <= 0:
                 raise ValidationError(_("申请数量必须大于0。"))
@@ -1140,10 +1176,20 @@ class ScMaterialAcceptanceLine(models.Model):
             catalog = record.material_catalog_id
             if not catalog:
                 continue
-            record.material_spec = catalog.spec_model or record.material_spec
+            record._sc_apply_catalog_to_record(record, catalog)
 
-    @api.constrains("received_qty", "accepted_qty", "rejected_qty", "sampled_qty", "returned_qty")
+    @api.constrains(
+        "received_qty",
+        "accepted_qty",
+        "rejected_qty",
+        "sampled_qty",
+        "returned_qty",
+        "material_catalog_id",
+        "product_id",
+        "product_uom_id",
+    )
     def _check_quantities(self):
+        self._sc_validate_material_uom()
         for record in self:
             if record.received_qty < 0 or record.accepted_qty < 0 or record.rejected_qty < 0 or record.sampled_qty < 0 or record.returned_qty < 0:
                 raise ValidationError(_("材料验收数量不能为负数。"))
@@ -1652,10 +1698,11 @@ class ScMaterialInboundLine(models.Model):
             catalog = record.material_catalog_id
             if not catalog:
                 continue
-            record.material_spec = catalog.spec_model or record.material_spec
+            record._sc_apply_catalog_to_record(record, catalog)
 
-    @api.constrains("qty")
+    @api.constrains("qty", "material_catalog_id", "product_id", "product_uom_id")
     def _check_qty(self):
+        self._sc_validate_material_uom()
         for record in self:
             if record.qty <= 0:
                 raise ValidationError(_("入库数量必须大于0。"))
@@ -2191,10 +2238,11 @@ class ScMaterialOutboundLine(models.Model):
             catalog = record.material_catalog_id
             if not catalog:
                 continue
-            record.material_spec = catalog.spec_model or record.material_spec
+            record._sc_apply_catalog_to_record(record, catalog)
 
-    @api.constrains("qty")
+    @api.constrains("qty", "material_catalog_id", "product_id", "product_uom_id")
     def _check_qty(self):
+        self._sc_validate_material_uom()
         for record in self:
             if record.qty <= 0:
                 raise ValidationError(_("出库数量必须大于0。"))
@@ -2519,8 +2567,9 @@ class ScMaterialRfqLine(models.Model):
     def _onchange_material_catalog_id(self):
         for record in self:
             catalog = record.material_catalog_id
-            if catalog and not record.material_spec:
-                record.material_spec = catalog.spec_model or ""
+            if not catalog:
+                continue
+            record._sc_apply_catalog_to_record(record, catalog)
 
     @api.onchange("supplier_id")
     def _onchange_supplier_id(self):
@@ -2531,8 +2580,16 @@ class ScMaterialRfqLine(models.Model):
                 if not record.supplier_contact_phone:
                     record.supplier_contact_phone = record.supplier_id.mobile or record.supplier_id.phone
 
-    @api.constrains("qty", "unit_price", "tax_rate")
+    @api.constrains(
+        "qty",
+        "unit_price",
+        "tax_rate",
+        "material_catalog_id",
+        "product_id",
+        "product_uom_id",
+    )
     def _check_values(self):
+        self._sc_validate_material_uom()
         for record in self:
             if record.qty <= 0:
                 raise ValidationError(_("询价数量必须大于0。"))
@@ -3106,10 +3163,18 @@ class ScMaterialSettlementLine(models.Model):
             catalog = record.material_catalog_id
             if not catalog:
                 continue
-            record.material_spec = catalog.spec_model or record.material_spec
+            record._sc_apply_catalog_to_record(record, catalog)
 
-    @api.constrains("qty", "unit_price", "tax_rate")
+    @api.constrains(
+        "qty",
+        "unit_price",
+        "tax_rate",
+        "material_catalog_id",
+        "product_id",
+        "product_uom_id",
+    )
     def _check_values(self):
+        self._sc_validate_material_uom()
         for record in self:
             if record.qty <= 0:
                 raise ValidationError(_("结算数量必须大于0。"))

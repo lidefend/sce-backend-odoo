@@ -1,0 +1,134 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c4f034ebe65f3544be59e66b289363d392b949e8",
+  "scope": [
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/data/import_templates/sc_material_catalog_reference_template.csv",
+    "addons/smart_construction_core/models/core/material_catalog.py",
+    "addons/smart_construction_core/models/core/material_plan.py",
+    "addons/smart_construction_core/models/core/material_acceptance.py",
+    "addons/smart_construction_core/models/core/material_rental.py",
+    "addons/smart_construction_core/models/core/material_supplier_return.py",
+    "addons/smart_construction_core/wizard/material_plan_to_rfq.py",
+    "addons/smart_construction_core/views/support/product_extend_views.xml",
+    "addons/smart_construction_core/views/core/material_plan_views.xml",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_p0_state_closure.py",
+    "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+    "demo_addons/smart_construction_demo/data/scenario/s70_daily_business_surface/10_daily_business_records.xml",
+    "demo_addons/smart_construction_demo/data/scenario/s80_execution_management_surface/10_execution_management_records.xml",
+    "demo_addons/smart_construction_demo/data/scenario/s86_tender_rental_finance_surface/10_tender_rental_finance_records.xml",
+    "scripts/audit/smoke_business_full.sh",
+    "scripts/verify/material_plan_purchase_request_traceability_audit.py",
+    "scripts/verify/material_outbound_derivative_strategy_audit.py",
+    "scripts/verify/material_settlement_payment_execution_traceability_audit.py",
+    "scripts/verify/material_handling_evidence_audit.py",
+    "scripts/verify/material_cross_document_traceability_audit.py",
+    "scripts/verify/material_purchase_request_downstream_strategy_audit.py",
+    "scripts/verify/material_downstream_traceability_audit.py",
+    "scripts/verify/material_loss_approval_policy_audit.py",
+    "scripts/verify/visible_data_usability_matrix_probe.py",
+    "docs/architecture/backend_business_model_overlap_analysis_v1.md",
+    "docs/ops/iterations/init_data_03_cost_material_baseline_20261213.md",
+    "docs/ops/iterations/material_uom_fact_unification_gap_20261213.md",
+    "docs/ops/iterations/material_uom_01_native_uom_20261213.md",
+    "docs/audit/init_data_01/README.md",
+    "docs/audit/init_data_01/INIT_DATA_01_FACT_AUDIT_REPORT.md",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/audit/init_data_01/runtime_reconciliation_standard.json",
+    "docs/audit/init_data_01/runtime_reconciliation_demo.json",
+    "docs/audit/init_data_01/installed_facts_standard.csv",
+    "docs/audit/init_data_01/installed_facts_demo.csv",
+    "docs/engineering_convergence",
+    ".agent/active-runs.json",
+    ".agent/goals/MATERIAL-UOM-01-NATIVE-UOM-20261213.yaml",
+    ".agent/runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/run.json"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing worktree-scoped local.test carrier and explicit disposable INIT-DATA audit databases only; no persistent Practice, development, sample, acceptance, customer or production database is modified."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "Material model fields, product identity and business-chain propagation change, so the sole product closure proof must install the modules and reconcile installed facts with generated contracts."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact candidate must pass the current target mainline integration checks before protected merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or explicit exact-main full audit",
+      "reason": "This batch does not select, deploy or qualify a product release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The changed catalog/plan fields are projected by Contract V2; frontend runtime source is unchanged and must consume the generated relation and field semantics."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/data/import_templates/sc_material_catalog_reference_template.csv",
+        "addons/smart_construction_core/models/core/material_catalog.py",
+        "addons/smart_construction_core/models/core/material_plan.py",
+        "addons/smart_construction_core/models/core/material_acceptance.py",
+        "addons/smart_construction_core/models/core/material_rental.py",
+        "addons/smart_construction_core/models/core/material_supplier_return.py",
+        "addons/smart_construction_core/wizard/material_plan_to_rfq.py",
+        "addons/smart_construction_core/views/support/product_extend_views.xml",
+        "addons/smart_construction_core/views/core/material_plan_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "make/ci.mk"
+      ],
+      "kind": "runtime"
+    },
+    "init_data_static": {
+      "target": "verify.init_data.fact_inventory.static",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "config/tenant/module_sets.v1.json",
+        "addons",
+        "demo_addons",
+        "make/init_data_audit.mk",
+        "Makefile"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/MATERIAL-UOM-01-NATIVE-UOM-20261213.yaml",
+        ".agent/runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/run.json",
+        "docs/ops/iterations/material_uom_01_native_uom_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run final agent-ledger and documentation checks, commit the MATERIAL-UOM-01 candidate, publish its independent PR and wait for exact-head required CI.",
+  "id": "MATERIAL-UOM-01-NATIVE-UOM-20261213",
+  "branch": "feature/material-uom-native-facts-20261213",
+  "status": "active",
+  "goal": ".agent/goals/MATERIAL-UOM-01-NATIVE-UOM-20261213.yaml",
+  "record": "docs/ops/iterations/material_uom_01_native_uom_20261213.md"
+}

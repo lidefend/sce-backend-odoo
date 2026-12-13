@@ -70,6 +70,9 @@ is included.
   and is not expanded into a cost/inventory mechanism refactor in this batch.
 - The independent next-priority record is
   [material_uom_fact_unification_gap_20261213.md](material_uom_fact_unification_gap_20261213.md).
+  The follow-up was implemented by MATERIAL-UOM-01 in
+  [material_uom_01_native_uom_20261213.md](material_uom_01_native_uom_20261213.md)
+  after this batch merged.
 
 ## Validation evidence
 

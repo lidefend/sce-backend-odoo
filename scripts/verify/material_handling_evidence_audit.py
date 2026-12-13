@@ -120,7 +120,7 @@ def _material_catalog(project):
             "company_id": env.company.id,  # noqa: F821
             "project_id": project.id,
             "spec_model": "MHE-SPEC",
-            "uom_text": "件",
+            "uom_id": env.ref("uom.product_uom_unit").id,  # noqa: F821
         }
     )
 
@@ -140,11 +140,12 @@ def _warehouse():
 
 def _shared():
     project = _project()
+    material = _material_catalog(project)
     return {
         "project": project,
         "supplier": _supplier(),
-        "product": _product(),
-        "material": _material_catalog(project),
+        "product": material.product_id,
+        "material": material,
         "warehouse": _warehouse(),
     }
 
@@ -177,7 +178,6 @@ def _plan(shared):
                         "quantity": 2.0,
                         "bill_qty": 2.0,
                         "uom_id": shared["product"].uom_id.id,
-                        "material_uom_text": "件",
                         "vendor_id": shared["supplier"].id,
                     },
                 )

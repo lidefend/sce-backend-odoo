@@ -1,0 +1,76 @@
+# MATERIAL-UOM-01 Native UoM and Material Product Identity
+
+## Identity and boundary
+
+- Baseline: `c4f034ebe65f3544be59e66b289363d392b949e8`
+- Branch: `feature/material-uom-native-facts-20261213`
+- Formal Product Layer: P1 construction industry material facts
+- Module: `smart_construction_core`
+- Standard vs User-Specific: shared native UoM references and optional company material catalogs
+- State: active, implementation and targeted runtime proof passed; publication pending
+
+The batch reuses native `uom.uom`, `product.product`, product categories and native
+conversion behavior. It does not introduce a custom UoM dictionary or conversion
+engine, does not redesign stock valuation or cost formulas, and does not migrate
+historical or persistent databases.
+
+## Current facts
+
+- `sc.material.catalog.uom_text` is free text and cannot participate in conversion.
+- Material catalog records have no active product identity; legacy promoted-product
+  fields are unused.
+- `project.material.plan.line` can allocate the shared
+  `SC-SYSTEM-DEFAULT-MATERIAL` product after a catalog has been selected.
+- The plan-line UoM category constraint explicitly skips records that have a catalog.
+- Procurement, acceptance, inbound/outbound and settlement lines carry native
+  product/UoM relations, but their catalog onchange/default paths do not consistently
+  bind them to the selected catalog product and UoM.
+
+## Acceptance
+
+- 23 template rows import native unit XMLIDs and create distinct company-scoped
+  products.
+- C30 concrete remains `12 m3` through plan and purchase-request preparation.
+- Switching C30/m3 to HRB400E Phi16/t replaces specification, product and UoM.
+- A 2,000 kg steel line resolves to 2 t through native weight-category conversion
+  and preserves a 7,000 amount at 3.5 per kg.
+- Cross-category unit changes are rejected.
+- Phi16 and Phi20 reference distinct product identities.
+- Static, installed and generated-contract facts reconcile through the sole product
+  closure proof.
+
+## Validation responsibility
+
+| Gate | State | Entry | Reason |
+| --- | --- | --- | --- |
+| exact base/head identity | required | Git preflight | Always |
+| product facts | required | `make verify.product.fact_closure.orm` | Sole product iteration proof |
+| initialization audit | required | static, standard and demo audit entries | Template and initialization facts change |
+| remote integration | required | exact-head PR CI | Publication and merge gate |
+| scheduled release | excluded | none | No release or deployment selected |
+
+## Status
+
+Implementation is complete for the declared surface. The clean-install product fact
+closure passed `database_installation` and
+`installed_facts_to_generated_contract`; mainline integration, deployment and user
+acceptance are not claimed.
+
+## Validation evidence
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Python syntax for changed models/tests/tools | PASS, 18 files compiled in memory | command output retained in the batch session |
+| `make verify.init_data.fact_inventory.static` | PASS, 17 tests, 5,336 facts | source digest `2f596a39193e5c90108fcd543c6c87ad51e2bf98685fcf1d172776225c9c1b8e` |
+| `make verify.agent.ledger.unit` | PASS | 18 tests; `.runtime/agent-runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/agent-ledger-final.log` |
+| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797161445142520425/odoo.log`; fresh template installation |
+| `make verify.init_data.standard.orm` | module/readback PASS | record facts 4,771; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0 |
+| `make verify.init_data.demo.orm` | module/readback PASS; known Seed failure retained | record facts 5,336; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0; `seed=failed` |
+| `make verify.test.coverage.registry` | PASS, 21 tests | 252 tag groups all gated or dispositioned |
+| `make verify.product_view_structure.contract.unit` | PASS, 26 tests | changed material plan/catalog views |
+
+Static, standard and Demo evidence share source digest
+`2f596a39193e5c90108fcd543c6c87ad51e2bf98685fcf1d172776225c9c1b8e`.
+The standard database contains no forced company material catalog; the 23-row template
+remains optional. Demo catalog source records now carry native UoM references, and the
+080 steel catalog reuses its existing native product identity.

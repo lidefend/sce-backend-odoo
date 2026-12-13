@@ -102,7 +102,7 @@
       <field name="company_id" ref="base.main_company"/>
       <field name="project_id" ref="smart_construction_demo.sc_demo_project_001"/>
       <field name="spec_model">HRB400E Φ18</field>
-      <field name="uom_text">吨</field>
+      <field name="uom_id" ref="uom.product_uom_ton"/>
       <field name="planned_price">3980.0</field>
       <field name="internal_price">3920.0</field>
       <field name="depth">项目常用材料</field>

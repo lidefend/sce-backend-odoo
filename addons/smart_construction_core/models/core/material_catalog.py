@@ -22,8 +22,23 @@ class ScMaterialCatalog(models.Model):
     )
     project_id = fields.Many2one("project.project", string="项目", index=True, ondelete="set null")
     spec_model = fields.Char(string="规格型号", index=True)
-    uom_text = fields.Char(string="单位", index=True)
-    aux_uom_text = fields.Char(string="辅助单位")
+    uom_id = fields.Many2one(
+        "uom.uom",
+        string="计量单位",
+        required=True,
+        index=True,
+        tracking=True,
+        ondelete="restrict",
+    )
+    product_id = fields.Many2one(
+        "product.product",
+        string="库存产品",
+        index=True,
+        readonly=True,
+        copy=False,
+        ondelete="restrict",
+        help="由材料档案自动维护的原生产品身份；材料规格变化时保持一一对应。",
+    )
     planned_price = fields.Float(string="计划价")
     internal_price = fields.Float(string="内部价")
     depth = fields.Char(string="层级", index=True)
@@ -44,27 +59,100 @@ class ScMaterialCatalog(models.Model):
         "attachment_id",
         string="附件",
     )
-    promoted_product_tmpl_id = fields.Many2one(
-        "product.template",
-        string="历史技术产品模板",
-        index=True,
-        readonly=True,
-        ondelete="set null",
-    )
-    promoted_product_id = fields.Many2one(
-        "product.product",
-        string="历史技术产品",
-        index=True,
-        readonly=True,
-        ondelete="set null",
-    )
     active = fields.Boolean(string="有效", default=True, index=True)
+
+    _sql_constraints = [
+        (
+            "unique_material_catalog_product",
+            "unique(product_id)",
+            "每个原生产品只能关联一个材料档案。",
+        ),
+    ]
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        records._ensure_native_product()
+        return records
+
+    def write(self, vals):
+        sync_product = bool(
+            {
+                "name",
+                "code",
+                "category_id",
+                "company_id",
+                "spec_model",
+                "uom_id",
+                "active",
+            }
+            & set(vals)
+        )
+        result = super().write(vals)
+        if sync_product:
+            self._ensure_native_product()
+        return result
+
+    def _native_product_name(self):
+        self.ensure_one()
+        return " / ".join(
+            value for value in (self.name, self.spec_model) if value
+        ) or self.code or _("材料")
+
+    def _native_product_code(self):
+        self.ensure_one()
+        return self.code or "SC-MAT-%s" % self.id
+
+    def _native_product_vals(self):
+        self.ensure_one()
+        vals = {
+            "name": self._native_product_name(),
+            "default_code": self._native_product_code(),
+            "type": "product",
+            "uom_id": self.uom_id.id,
+            "uom_po_id": self.uom_id.id,
+            "company_id": self.company_id.id,
+            "purchase_ok": True,
+            "sale_ok": False,
+            "active": self.active,
+        }
+        if self.category_id:
+            vals["categ_id"] = self.category_id.id
+        return vals
+
+    def _ensure_native_product(self):
+        Product = self.env["product.product"].sudo()
+        for record in self:
+            if not record.uom_id:
+                raise ValidationError(_("材料档案必须维护原生计量单位。"))
+            vals = record._native_product_vals()
+            product = record.product_id.sudo()
+            if product:
+                product.write(vals)
+            else:
+                product = Product.with_company(record.company_id).create(vals)
+                record.product_id = product.id
+        return self.product_id
 
     @api.constrains("company_id", "project_id")
     def _check_project_company(self):
         for record in self:
             if record.project_id and record.project_id.company_id != record.company_id:
                 raise ValidationError(_("材料档案所属项目必须属于同一公司。"))
+
+    @api.constrains("company_id", "product_id", "uom_id")
+    def _check_native_product_identity(self):
+        for record in self:
+            product = record.product_id
+            if not product:
+                continue
+            if product.company_id != record.company_id:
+                raise ValidationError(_("材料档案的原生产品必须属于同一公司。"))
+            if (
+                product.uom_id != record.uom_id
+                or product.uom_po_id != record.uom_id
+            ):
+                raise ValidationError(_("材料档案与原生产品的库存单位和采购单位必须一致。"))
 
     @api.depends("name", "code", "spec_model")
     def _compute_display_name(self):
@@ -103,7 +191,14 @@ class ScMaterialPrice(models.Model):
         tracking=True,
     )
     spec_model = fields.Char(string="规格型号", related="material_catalog_id.spec_model", store=True, index=True)
-    uom_text = fields.Char(string="单位", related="material_catalog_id.uom_text", store=True, index=True)
+    uom_id = fields.Many2one(
+        "uom.uom",
+        string="单位",
+        related="material_catalog_id.uom_id",
+        store=True,
+        readonly=True,
+        index=True,
+    )
     currency_id = fields.Many2one(
         "res.currency",
         string="币种",

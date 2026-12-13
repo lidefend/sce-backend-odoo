@@ -292,8 +292,9 @@ class ScMaterialSupplierReturnLine(models.Model):
         for record in self:
             record.amount = record.qty * record.unit_price
 
-    @api.constrains("qty")
+    @api.constrains("qty", "material_catalog_id", "product_id", "product_uom_id")
     def _check_qty(self):
+        self._sc_validate_material_uom()
         for record in self:
             if record.qty <= 0:
                 raise ValidationError(_("退货数量必须大于 0。"))

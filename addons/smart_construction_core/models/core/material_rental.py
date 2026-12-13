@@ -173,7 +173,8 @@ class ScMaterialRentalPlanLine(models.Model):
             return vals
         vals.setdefault("material_name", catalog.display_name)
         vals.setdefault("material_spec", catalog.spec_model or False)
-        vals.setdefault("unit_name", catalog.uom_text or False)
+        vals["product_id"] = catalog._ensure_native_product().id
+        vals.setdefault("unit_name", catalog.uom_id.name or False)
         return vals
 
     @api.onchange("material_catalog_id")
@@ -184,7 +185,8 @@ class ScMaterialRentalPlanLine(models.Model):
                 continue
             line.material_name = catalog.display_name
             line.material_spec = catalog.spec_model or line.material_spec
-            line.unit_name = catalog.uom_text or line.unit_name
+            line.product_id = catalog._ensure_native_product()
+            line.unit_name = catalog.uom_id.name or line.unit_name
 
     @api.onchange("product_id")
     def _onchange_product_id(self):
@@ -420,7 +422,8 @@ class ScMaterialRentalOrderLine(models.Model):
             return vals
         vals.setdefault("material_name", catalog.display_name)
         vals.setdefault("material_spec", catalog.spec_model or False)
-        vals.setdefault("unit_name", catalog.uom_text or False)
+        vals["product_id"] = catalog._ensure_native_product().id
+        vals.setdefault("unit_name", catalog.uom_id.name or False)
         return vals
 
     @api.onchange("material_catalog_id")
@@ -431,7 +434,8 @@ class ScMaterialRentalOrderLine(models.Model):
                 continue
             line.material_name = catalog.display_name
             line.material_spec = catalog.spec_model or line.material_spec
-            line.unit_name = catalog.uom_text or line.unit_name
+            line.product_id = catalog._ensure_native_product()
+            line.unit_name = catalog.uom_id.name or line.unit_name
 
     @api.onchange("product_id")
     def _onchange_product_id(self):
@@ -785,7 +789,8 @@ class ScMaterialRentalSettlementLine(models.Model):
             return vals
         vals.setdefault("material_name", catalog.display_name)
         vals.setdefault("material_spec", catalog.spec_model or False)
-        vals.setdefault("unit_name", catalog.uom_text or False)
+        vals["product_id"] = catalog._ensure_native_product().id
+        vals.setdefault("unit_name", catalog.uom_id.name or False)
         return vals
 
     @api.onchange("material_catalog_id")
@@ -796,7 +801,8 @@ class ScMaterialRentalSettlementLine(models.Model):
                 continue
             line.material_name = catalog.display_name
             line.material_spec = catalog.spec_model or line.material_spec
-            line.unit_name = catalog.uom_text or line.unit_name
+            line.product_id = catalog._ensure_native_product()
+            line.unit_name = catalog.uom_id.name or line.unit_name
 
     @api.onchange("product_id")
     def _onchange_product_id(self):

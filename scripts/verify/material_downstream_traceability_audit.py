@@ -84,7 +84,7 @@ def _material(project):
             "company_id": env.company.id,  # noqa: F821
             "project_id": project.id,
             "spec_model": "MDT-SPEC",
-            "uom_text": "件",
+            "uom_id": env.ref("uom.product_uom_unit").id,  # noqa: F821
         }
     )
 
@@ -104,12 +104,13 @@ def _line_vals(shared, qty, price=False):
 
 def _shared():
     project = _project()
+    material = _material(project)
     return {
         "project": project,
         "supplier": _supplier(),
-        "product": _product(),
+        "product": material.product_id,
         "warehouse": _warehouse(),
-        "material": _material(project),
+        "material": material,
     }
 
 

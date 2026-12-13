@@ -92,19 +92,19 @@ Models checked:
 Current code shape:
 
 - Native product/category remains the identity and integration root.
-- `sc.material.catalog` carries construction-visible material name/code/category/company/project/spec/unit/prices and legacy material anchors.
-- `sc.material.catalog` has `promoted_product_tmpl_id` and `promoted_product_id`, explicitly indicating that some legacy material rows are promoted into native product identity.
-- `sc.material.price` points to `sc.material.catalog`, optionally to `product.product`, and carries supplier/project/type/unit price/tax/effective date.
+- `sc.material.catalog` carries construction-visible material name/code/category/company/project/spec/prices and one native `uom_id`.
+- `sc.material.catalog.product_id` is the system-maintained, company-scoped native product identity for that material specification.
+- `sc.material.price` points to `sc.material.catalog`, optionally to `product.product`, and carries supplier/project/type/unit price/tax/effective date; its unit is projected from the catalog's native UoM.
 
 Boundary verdict:
 
 - Reasonable: product identity stays native while construction catalog provides industry search and legacy surface.
-- Risk: `promoted_product_tmpl_id`, `promoted_product_id`, and `sc.material.price.product_id` can create ambiguity if future code treats catalog as an independent product master.
+- Risk: material code must not become a second stock or conversion authority; stock identity and conversion remain owned by native product/UoM facts.
 
 Consolidation rule:
 
-- Native `product.template` remains identity root.
-- `sc.material.catalog` is construction-visible catalog and replay bridge.
+- Native `product.template` / `product.product` remains identity and stock root.
+- `sc.material.catalog` is the construction-visible catalog and maintains the one-to-one native product link.
 - Material operational documents should reference catalog for construction semantics and native product when stock/purchase integration requires it.
 - New material identity fields must state whether they belong to native product, catalog surface, or historical mapping.
 
