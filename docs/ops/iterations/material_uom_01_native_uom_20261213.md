@@ -63,7 +63,7 @@ acceptance are not claimed.
 | Python syntax for changed models/tests/tools | PASS, 18 files compiled in memory | command output retained in the batch session |
 | `make verify.init_data.fact_inventory.static` | PASS, 17 tests, 5,336 facts | `.runtime/agent-runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/init-data-static-r1.log` |
 | `make verify.agent.ledger.unit` | PASS | 18 tests; `.runtime/agent-runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/agent-ledger-final.log` |
-| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797167862709812024/odoo.log`; fresh template installation |
+| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797172493158308397/odoo.log`; fresh template installation |
 | `make verify.init_data.standard.orm` | module/readback PASS | record facts 4,771; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0 |
 | `make verify.init_data.demo.orm` | module/readback PASS; known Seed failure retained | record facts 5,336; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0; `seed=failed` |
 | `make verify.test.coverage.registry` | PASS, 21 tests | 252 tag groups all gated or dispositioned |
@@ -127,3 +127,20 @@ the standard and Demo initialization-installation audits were not rerun for this
 step; the sole current proof is the product-fact closure above. The initialization
 digest table remains the earlier initialization-data evidence, not evidence for
 these runtime business methods.
+
+### Review R3 remediation
+
+- Supplier-return line `create()` now fills a missing unit price directly from the
+  source inbound price using the same native conversion helper as onchange.
+- `write()` recalculates an automatically generated price when source or target unit
+  changes, while an explicitly negotiated price remains untouched.
+- Return price persistence is verified without manually invoking onchange: direct
+  creation of 501 kg from 3,567.89/t stores 3.56789/kg and 1,787.51 amount, then
+  survives readback.
+- Batch return validation aggregates all source quantities across the complete
+  confirmation recordset before comparing with already returned quantities. Two
+  600 kg pending returns against a 1,000 kg source are rejected together.
+
+R3 also changes runtime business methods and tests only. Standard and Demo
+initialization-installation audits were not rerun; the current proof remains the
+sole product-fact closure.

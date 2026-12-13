@@ -680,11 +680,9 @@ class TestScenarioDirectInitialization(TransactionCase):
             })],
         })
         first_return_line = first_return.line_ids
-        first_return_line._onchange_source_inbound_line_id()
-        first_return_line.product_uom_id = kilogram
-        first_return_line._onchange_product_uom_id()
         self.assertAlmostEqual(first_return_line.unit_price, 3.56789, places=5)
         self.assertAlmostEqual(first_return_line.amount, 1787.51)
+        self.assertTrue(first_return_line.price_auto_generated)
         first_return.state = 'returned'
         second_return = self.env['sc.material.supplier.return'].sudo().create({
             'project_id': material_project.id,
@@ -736,6 +734,57 @@ class TestScenarioDirectInitialization(TransactionCase):
         })
         with self.assertRaises(ValidationError):
             grouped_return._check_returnable_quantities()
+
+        negotiated_return = self.env['sc.material.supplier.return'].sudo().create({
+            'project_id': material_project.id,
+            'source_inbound_id': inbound.id,
+            'supplier_id': supplier.id,
+            'line_ids': [(0, 0, {
+                'source_inbound_line_id': source_line.id,
+                'material_catalog_id': rebar.id,
+                'product_uom_id': kilogram.id,
+                'qty': 1.0,
+                'unit_price': 4.0,
+            })],
+        })
+        negotiated_line = negotiated_return.line_ids
+        self.assertFalse(negotiated_line.price_auto_generated)
+        negotiated_line.write({
+            'product_uom_id': ton.id,
+        })
+        self.assertEqual(negotiated_line.unit_price, 4.0)
+
+        batch_source_line = self.env['sc.material.inbound.line'].sudo().create({
+            'inbound_id': inbound.id,
+            'material_catalog_id': rebar.id,
+            'product_uom_id': kilogram.id,
+            'qty': 1000.0,
+            'unit_price': 3.56789,
+        })
+        batch_return_a = self.env['sc.material.supplier.return'].sudo().create({
+            'project_id': material_project.id,
+            'source_inbound_id': inbound.id,
+            'supplier_id': supplier.id,
+            'line_ids': [(0, 0, {
+                'source_inbound_line_id': batch_source_line.id,
+                'material_catalog_id': rebar.id,
+                'product_uom_id': kilogram.id,
+                'qty': 600.0,
+            })],
+        })
+        batch_return_b = self.env['sc.material.supplier.return'].sudo().create({
+            'project_id': material_project.id,
+            'source_inbound_id': inbound.id,
+            'supplier_id': supplier.id,
+            'line_ids': [(0, 0, {
+                'source_inbound_line_id': batch_source_line.id,
+                'material_catalog_id': rebar.id,
+                'product_uom_id': kilogram.id,
+                'qty': 600.0,
+            })],
+        })
+        with self.assertRaises(ValidationError):
+            (batch_return_a | batch_return_b)._check_returnable_quantities()
 
         business_company = self.env[
             'sc.tenant.company.registration'
