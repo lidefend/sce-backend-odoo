@@ -139,6 +139,35 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'other': ('其他', 90),
             },
         )
+        Data = self.env['ir.model.data'].sudo()
+
+        def assert_xmlid_noupdate(xmlid, expected):
+            module, name = xmlid.split('.', 1)
+            row = Data.search([
+                ('module', '=', module),
+                ('name', '=', name),
+            ], limit=1)
+            self.assertTrue(row, xmlid)
+            self.assertEqual(row.noupdate, expected, xmlid)
+
+        assert_xmlid_noupdate(
+            'smart_construction_core.dict_expense_contract_category_material',
+            True,
+        )
+        settlement_stage_xmlids = (
+            'dict_settlement_stage_plan',
+            'dict_settlement_stage_declared',
+            'dict_settlement_stage_preliminary',
+            'dict_settlement_stage_first_review',
+            'dict_settlement_stage_second_review',
+            'dict_settlement_stage_final',
+            'dict_settlement_stage_spot_check',
+        )
+        for name in settlement_stage_xmlids:
+            assert_xmlid_noupdate(
+                'smart_construction_core.%s' % name,
+                False,
+            )
         payment_term = self.env.ref(
             'smart_construction_core.account_payment_term_60days'
         )

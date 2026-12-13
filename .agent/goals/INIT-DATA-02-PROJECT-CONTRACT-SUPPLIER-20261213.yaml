@@ -28,7 +28,6 @@
         "addons/smart_construction_core/data/expense_contract_category_data.xml",
         "addons/smart_construction_core/data/supplier_type_data.xml",
         "addons/smart_construction_core/data/default_payment_terms.xml",
-        "addons/smart_construction_core/migrations/17.0.0.192/pre-migrate.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_seed/__manifest__.py",
         "addons/smart_construction_seed/data/sc_seed_dictionary_contract.xml",
@@ -55,6 +54,7 @@
       "The six supplier types remain unique and unchanged.",
       "The 60-day payment term displays Chinese name and note and retains 100 percent due after 60 days.",
       "The optional seed layer does not independently create overlapping project or contract dictionary facts.",
+      "The six expense-contract categories remain noupdate while the seven settlement stages retain their original update semantics.",
       "The sole product fact closure entry installs the modules and reconciles installed facts with the generated contract.",
       "Affected initialization-audit evidence is regenerated for standard and demo isolation."
     ],
@@ -64,9 +64,10 @@
       "Project, supplier or contract model expansion",
       "Practice or persistent business data mutation",
       "Frontend runtime, platform architecture and Contract V2 changes",
-      "Bulk MERGE cleanup"
+      "Bulk MERGE cleanup",
+      "Historical XMLID migration and upgrade compatibility for pre-release databases"
     ],
-    "rollback": "Revert this single candidate and reinstall or upgrade the affected modules from the restored XML; no persistent business database is changed by local validation.",
+    "rollback": "Revert this single candidate and rebuild a clean disposable product database from the restored source; pre-release historical databases are not upgrade targets.",
     "run": ".agent/runs/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213/run.json"
   }
 }

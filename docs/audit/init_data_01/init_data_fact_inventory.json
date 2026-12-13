@@ -13,11 +13,11 @@
     "smart_construction_demo.sc_demo_exec_receipt_treasury_ledger",
     "smart_construction_demo.sc_demo_treasury_ledger_070_daily"
   ],
-  "fact_record_count": 5306,
+  "fact_record_count": 5305,
   "fact_record_file": "init_data_fact_inventory.csv",
-  "fact_record_sha256": "8affc288527673709b1d9d746d0c8fb8d20ea9493c1121ceb5935ff9b8165dee",
+  "fact_record_sha256": "2ffd2dde542d7425440fe41d1191003aac693684cc0035080034ff2b3eff1703",
   "identity": {
-    "source_digest": "f2a393ede1b2403b80865e8d7e4360979cfc6295ac48d4a24caa7addf7f1fa09"
+    "source_digest": "d3473a97d01bb491d237f77d2c8f8fe9505a851c064c088370aedda57009f923"
   },
   "initialization_source_files": [
     "addons/sc_norm_engine/__init__.py",
@@ -244,7 +244,6 @@
     "addons/smart_construction_core/migrations/17.0.0.183/post-migrate.py",
     "addons/smart_construction_core/migrations/17.0.0.184/post-migrate.py",
     "addons/smart_construction_core/migrations/17.0.0.189/post-migrate.py",
-    "addons/smart_construction_core/migrations/17.0.0.192/pre-migrate.py",
     "addons/smart_construction_core/models/__init__.py",
     "addons/smart_construction_core/models/core/__init__.py",
     "addons/smart_construction_core/models/core/boq.py",
@@ -1849,7 +1848,7 @@
   "summary": {
     "by_layer": {
       "L0": 4073,
-      "L1": 459,
+      "L1": 458,
       "L2": 171,
       "L3": 6,
       "L4": 23,
@@ -1859,7 +1858,7 @@
       "sc_norm_engine": 40,
       "smart_construction_bootstrap": 8,
       "smart_construction_bundle": 8,
-      "smart_construction_core": 4390,
+      "smart_construction_core": 4389,
       "smart_construction_demo": 574,
       "smart_construction_portal": 6,
       "smart_construction_scene": 70,
@@ -1871,20 +1870,20 @@
       "COMPLETE": 53,
       "ISOLATE": 574,
       "KEEP": 3073,
-      "MERGE": 1290,
+      "MERGE": 1289,
       "NORMALIZE": 155,
       "TEMPLATE": 161
     },
     "csv_records": 918,
-    "dynamic_unknown_count": 413,
-    "fact_rows": 5306,
+    "dynamic_unknown_count": 412,
+    "fact_rows": 5305,
     "hook_producers": 8,
-    "initialization_source_files": 1406,
+    "initialization_source_files": 1405,
     "issue_counts": {
       "action_target": 569,
       "ascii_only_user_label": 205,
       "duplicate_model_code": 20,
-      "duplicate_model_name": 49,
+      "duplicate_model_name": 48,
       "missing_user_visible_name": 185,
       "not_registered_in_declared_profile": 35,
       "profiles": 100,
@@ -1893,7 +1892,7 @@
       "technical_base_name": 2,
       "technical_base_xmlid": 6
     },
-    "migration_producers": 16,
+    "migration_producers": 15,
     "model_logic_producers": 192,
     "seed_producers": 135,
     "xml_records": 3801

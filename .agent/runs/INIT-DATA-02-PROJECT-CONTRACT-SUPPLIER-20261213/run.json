@@ -77,7 +77,6 @@
         "addons/smart_construction_core/data/expense_contract_category_data.xml",
         "addons/smart_construction_core/data/supplier_type_data.xml",
         "addons/smart_construction_core/data/default_payment_terms.xml",
-        "addons/smart_construction_core/migrations/17.0.0.192/pre-migrate.py",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_seed/__manifest__.py",
         "addons/smart_construction_seed/seed/steps/step_dictionary_min.py",
@@ -113,7 +112,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run the final agent-ledger check, review the complete diff and generated audit evidence, then commit and publish one exact-head PR for review.",
+  "next_exact_step": "Regenerate static, standard and demo audit evidence from the final source, confirm all three share one source digest, run the sole product fact closure entry, and update PR #1259.",
   "id": "INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213",
   "branch": "feature/init-data-02-project-contract-supplier-20261213",
   "status": "active",

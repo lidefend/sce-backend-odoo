@@ -35,11 +35,8 @@ business record. Cost, material, approval and numbering design remain outside th
 - The 60-day payment term becomes Chinese-labelled while retaining 100 percent due
   after 60 days.
 - Seed no longer independently creates overlapping project or contract direction facts.
-- A Core pre-migration transfers the three retained contract XMLIDs from Seed to Core,
-  preserving the existing dictionary rows and the local XMLID names on upgrade.
-- The same migration normalizes the original English 60-day payment term on upgrade
-  only while its name and note still match the shipped English values, so enterprise
-  edits remain authoritative.
+- Core owns the contract dictionary facts on a clean install. No pre-release XMLID
+  migration is shipped and no `.191 -> .192` database upgrade is treated as a supported path.
 
 ## Product facts
 
@@ -54,20 +51,33 @@ business record. Cost, material, approval and numbering design remain outside th
 | Placeholder project dimensions | 0 installed records |
 | 60-day payment term | Chinese name and note; one 100-percent line due after 60 days |
 
-## New-install and upgrade behavior
+## New-install behavior and pre-release handling
 
-| Fact | Original identity | New install | Existing installation |
+| Fact | Original identity | New install | Pre-release historical database |
 | --- | --- | --- | --- |
-| Project types | No product records | Create the nine Core records | Create the nine new Core records; never map unknown historical types |
-| Direct/joint categories | `smart_construction_core.dict_project_category_*` | Keep names, codes and mapping | Keep XMLIDs; `noupdate` preserves enterprise edits |
-| Contract directions/categories | Three Seed XMLIDs and one category | Core creates all ten records | Pre-migration transfers the three retained XMLIDs from Seed to Core before data load |
-| Placeholder project type/category | `BASE_PROJECT_TYPE`, `BASE_PROJECT_CATEGORY` | Do not create | Leave historical rows readable; do not bulk-map or delete them |
-| Expense-contract categories | Six Core XMLIDs | Keep codes and sequence | `noupdate` preserves enterprise edits |
-| Supplier types | Six Core XMLIDs | Keep codes, names and sequence | `noupdate` preserves enterprise edits |
-| 60-day term | `smart_construction_core.account_payment_term_60days` | Chinese product content | Rewrite only the original English name/note; calculation lines and enterprise edits are preserved |
+| Project types | No product records | Create the nine Core records | Not a supported upgrade target; rebuild a clean product database |
+| Direct/joint categories | `smart_construction_core.dict_project_category_*` | Keep names, codes and mapping | Not a supported upgrade target; rebuild a clean product database |
+| Contract directions/categories | Three Seed XMLIDs and one category | Core creates all ten records | Not a supported upgrade target; rebuild a clean product database |
+| Placeholder project type/category | `BASE_PROJECT_TYPE`, `BASE_PROJECT_CATEGORY` | Do not create | Not carried into clean product databases; no historical mapping |
+| Expense-contract categories | Six Core XMLIDs | Keep codes and sequence | Not a supported upgrade target; rebuild a clean product database |
+| Supplier types | Six Core XMLIDs | Keep codes, names and sequence | Not a supported upgrade target; rebuild a clean product database |
+| 60-day term | `smart_construction_core.account_payment_term_60days` | Chinese product content | Not migrated from pre-release English data; rebuild the clean database |
 
-The upgrade migration was not executed against a persistent database, which is outside
-this task's one-time test authority. The fresh-install product proof passed locally.
+This pre-release batch deliberately carries no migration code. Practice and pre-release
+databases remain unchanged; using the new initialization facts requires a clean database.
+The seven settlement-stage XMLIDs remain updateable while the six expense-contract
+categories alone retain `noupdate`.
+
+## Pre-release data policy
+
+| Stage | Initialization-data policy |
+| --- | --- |
+| Current product-development stage | Initialization facts may be reorganized and obsolete compatibility code removed; isolate or rebuild databases |
+| First-release freeze | Freeze the formal initialization baseline and validate a clean installation |
+| After the first customer goes live | Own data protection, incremental upgrade, historical compatibility and migration |
+
+No historical XMLID ownership transfer, duplicate-code reconciliation or `.191 -> .192`
+upgrade validation belongs to this batch.
 
 ## Evidence
 
@@ -85,17 +95,22 @@ calculation checks.
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797147228229688380/odoo.log`; obligations `database_installation` and `installed_facts_to_generated_contract` |
-| `make verify.init_data.fact_inventory.static` | PASS, 17 unit tests; 5,306 facts | `.runtime/agent-runs/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213/init-data-static-final2.log` |
-| `make verify.init_data.standard.orm` | PASS | 10 modules; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0 |
-| `make verify.init_data.demo.orm` | command PASS; known seed failure retained | Demo XML facts install with forbidden modules 0 and unexplained orphans 0; existing `seed=failed` remains out of this standard-product batch |
+| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797148912957015080/odoo.log`; obligations `database_installation` and `installed_facts_to_generated_contract` |
+| `make verify.init_data.fact_inventory.static` | PASS, 17 unit tests; 5,305 facts | `.runtime/agent-runs/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213/init-data-static-r1-revision.log` |
+| `make verify.init_data.standard.orm` | PASS | `.runtime/agent-runs/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213/init-data-standard-r1-revision.log`; 10 modules; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0 |
+| `make verify.init_data.demo.orm` | command PASS; known seed failure retained | `.runtime/agent-runs/INIT-DATA-02-PROJECT-CONTRACT-SUPPLIER-20261213/init-data-demo-r1-revision.log`; Demo XML facts install with forbidden modules 0 and unexplained orphans 0; existing `seed=failed` remains out of this standard-product batch |
 
 The standard installed-fact CSV independently reports exactly 9 project types,
 2 project categories, 2 contract directions, 8 contract categories and no
 `BASE_PROJECT_TYPE` or `BASE_PROJECT_CATEGORY` placeholder rows.
 
+The static, standard and demo evidence all bind the same source digest
+`d3473a97d01bb491d237f77d2c8f8fe9505a851c064c088370aedda57009f923`.
+The standard reconciliation records the six expense-contract categories with
+`noupdate=True` and all seven settlement stages with `noupdate=False`.
+
 ## Status
 
-Implementation and local validation are complete. Batch review, commit, single-PR
-publication, exact-head remote CI and protected merge remain pending. Mainline,
-deployment and user acceptance are not claimed.
+The R1 revision is implemented and locally validated. Updating PR #1259 and its
+exact-head remote CI remains pending; the prior CI result belongs to the superseded
+pre-revision head. Mainline, deployment and user acceptance are not claimed.

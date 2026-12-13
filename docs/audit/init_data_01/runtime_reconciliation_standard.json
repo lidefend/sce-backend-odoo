@@ -30201,11 +30201,11 @@
     }
   },
   "record_facts_file": "installed_facts_standard.csv",
-  "record_facts_sha256": "34ef7b9f228d6c0e9a5029d3d9031287036b32a8c3abfc1054ffdbc99464a533",
+  "record_facts_sha256": "3924a894b0916cd032795bfc417694a1692b4a9283166470de4cac2b81607522",
   "schema": "sce.init_data_runtime_reconciliation.v1",
   "seed_status": "not_applicable",
-  "source_digest": "8c05e5c80f65be14171b2a83e5f921b6743db967540a30603e861ff3d96b4f77",
-  "source_head": "2974681329e2b37333155110596a696dd16d12b5",
+  "source_digest": "d3473a97d01bb491d237f77d2c8f8fe9505a851c064c088370aedda57009f923",
+  "source_head": "5f19bddaa2dfa4bfb9de72a3c0d4baf1ba1e03c3",
   "source_xmlids": 3732,
   "summary": {
     "audit_complete": true,
@@ -30219,7 +30219,7 @@
     "model_mismatch_count": 0,
     "probed_forbidden_module_count": 2,
     "reconciliation_clean": false,
-    "record_fact_count": 4732,
+    "record_fact_count": 4731,
     "seed_failed": false,
     "unexplained_database_orphan_xmlid_count": 0
   },
