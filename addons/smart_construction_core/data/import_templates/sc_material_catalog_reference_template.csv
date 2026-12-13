@@ -1,0 +1,24 @@
+code,name,category_id/.id,spec_model,uom_text,aux_uom_text,remark
+CL-01-001,热轧带肋钢筋,smart_construction_core.material_category_steel,HRB400E Φ16,t,,行业参考模板；采购前补齐执行标准和技术参数
+CL-01-002,热轧带肋钢筋,smart_construction_core.material_category_steel,HRB400E Φ20,t,,行业参考模板；采购前补齐执行标准和技术参数
+CL-01-003,热轧光圆钢筋,smart_construction_core.material_category_steel,HPB300 Φ8,t,,行业参考模板；采购前补齐执行标准和技术参数
+CL-02-001,预拌混凝土,smart_construction_core.material_category_concrete,C25,m³,,行业参考模板；采购前补齐坍落度和技术要求
+CL-02-002,预拌混凝土,smart_construction_core.material_category_concrete,C30,m³,,行业参考模板；采购前补齐坍落度和技术要求
+CL-02-003,预拌混凝土,smart_construction_core.material_category_concrete,C35,m³,,行业参考模板；采购前补齐坍落度和技术要求
+CL-03-001,普通硅酸盐水泥,smart_construction_core.material_category_aggregate,P·O 42.5,t,,行业参考模板；采购前补齐包装和执行标准
+CL-03-002,机制砂,smart_construction_core.material_category_aggregate,中砂,t,,行业参考模板；采购前补齐级配和含泥量要求
+CL-03-003,碎石,smart_construction_core.material_category_aggregate,5～25 mm,t,,行业参考模板；采购前补齐级配和压碎指标
+CL-04-001,蒸压加气混凝土砌块,smart_construction_core.material_category_masonry,600×200×200 mm,m³,,行业参考模板；采购前补齐强度等级
+CL-04-002,预拌干混砌筑砂浆,smart_construction_core.material_category_masonry,M5,t,,行业参考模板；采购前补齐执行标准
+CL-05-001,改性沥青防水卷材,smart_construction_core.material_category_waterproof,SBS 4 mm,m²,,行业参考模板；采购前补齐型号和耐热指标
+CL-05-002,聚合物水泥防水涂料,smart_construction_core.material_category_waterproof,Ⅱ型,kg,,行业参考模板；采购前补齐执行标准
+CL-06-001,硬聚氯乙烯排水管,smart_construction_core.material_category_plumbing,DN110,m,,行业参考模板；采购前补齐压力等级
+CL-06-002,聚丙烯给水管,smart_construction_core.material_category_plumbing,De25,m,,行业参考模板；采购前补齐压力等级
+CL-07-001,铜芯绝缘导线,smart_construction_core.material_category_electrical,BV 2.5 mm²,m,,行业参考模板；采购前补齐电压等级和执行标准
+CL-07-002,铜芯电力电缆,smart_construction_core.material_category_electrical,YJV 4×35 mm²,m,,行业参考模板；采购前补齐电压等级和芯数要求
+CL-08-001,陶瓷地砖,smart_construction_core.material_category_finish,800×800 mm,m²,,行业参考模板；采购前补齐吸水率和防滑要求
+CL-08-002,纸面石膏板,smart_construction_core.material_category_finish,厚 12 mm,m²,,行业参考模板；采购前补齐耐火和防潮要求
+CL-09-001,覆膜木模板,smart_construction_core.material_category_turnover,厚 15 mm,m²,,行业参考模板；按周转材料使用要求维护
+CL-09-002,钢管,smart_construction_core.material_category_turnover,Φ48.3×3.6 mm,m,,行业参考模板；按周转材料使用要求维护
+CL-10-001,铁丝,smart_construction_core.material_category_sundry,22号,kg,,行业参考模板；采购前补齐材质要求
+CL-10-002,电焊条,smart_construction_core.material_category_sundry,Φ3.2 mm,kg,,行业参考模板；采购前补齐焊条型号

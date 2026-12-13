@@ -575,8 +575,7 @@ class ProjectMaterialPlanLine(models.Model):
             catalog = line.material_catalog_id
             if not catalog:
                 continue
-            if not line.spec:
-                line.spec = catalog.spec_model
+            line.spec = catalog.spec_model or False
             line.material_uom_text = catalog.uom_text
             line._ensure_technical_product()
 
@@ -604,6 +603,15 @@ class ProjectMaterialPlanLine(models.Model):
 
     # 硬约束：非草稿状态禁止修改/删除明细
     def write(self, vals):
+        vals = dict(vals or {})
+        if "material_catalog_id" in vals:
+            catalog = (
+                self.env["sc.material.catalog"].browse(vals["material_catalog_id"])
+                if vals.get("material_catalog_id")
+                else self.env["sc.material.catalog"]
+            )
+            vals.setdefault("spec", catalog.spec_model or False)
+            vals.setdefault("material_uom_text", catalog.uom_text or False)
         lock_fields = {"material_catalog_id", "spec", "quantity", "uom_id", "material_uom_text", "vendor_id", "note"}
         for line in self:
             if line.plan_id and line.plan_id.state != "draft" and lock_fields.intersection(vals):

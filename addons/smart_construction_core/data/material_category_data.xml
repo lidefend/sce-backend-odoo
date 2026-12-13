@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="material_category_steel" model="product.category">
+        <field name="name">钢材</field>
+    </record>
+    <record id="material_category_concrete" model="product.category">
+        <field name="name">商品混凝土</field>
+    </record>
+    <record id="material_category_aggregate" model="product.category">
+        <field name="name">砂石及胶凝材料</field>
+    </record>
+    <record id="material_category_masonry" model="product.category">
+        <field name="name">砌筑材料</field>
+    </record>
+    <record id="material_category_waterproof" model="product.category">
+        <field name="name">防水材料</field>
+    </record>
+    <record id="material_category_plumbing" model="product.category">
+        <field name="name">给排水材料</field>
+    </record>
+    <record id="material_category_electrical" model="product.category">
+        <field name="name">电气材料</field>
+    </record>
+    <record id="material_category_finish" model="product.category">
+        <field name="name">装饰材料</field>
+    </record>
+    <record id="material_category_turnover" model="product.category">
+        <field name="name">周转材料</field>
+    </record>
+    <record id="material_category_sundry" model="product.category">
+        <field name="name">零星辅材</field>
+    </record>
+</odoo>

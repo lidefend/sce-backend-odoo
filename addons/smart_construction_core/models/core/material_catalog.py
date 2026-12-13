@@ -66,6 +66,15 @@ class ScMaterialCatalog(models.Model):
             if record.project_id and record.project_id.company_id != record.company_id:
                 raise ValidationError(_("材料档案所属项目必须属于同一公司。"))
 
+    @api.depends("name", "code", "spec_model")
+    def _compute_display_name(self):
+        for record in self:
+            label = record.name or record.code or _("材料档案")
+            details = [value for value in (record.spec_model, record.code) if value]
+            if details:
+                label = "%s（%s）" % (label, " / ".join(details))
+            record.display_name = label
+
 
 class ScMaterialPrice(models.Model):
     _name = "sc.material.price"
