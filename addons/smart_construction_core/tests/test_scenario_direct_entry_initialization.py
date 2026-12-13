@@ -668,6 +668,38 @@ class TestScenarioDirectInitialization(TransactionCase):
             'qty': 1.0,
             'unit_price': 3567.89,
         })
+        load_inbound = self.env['sc.material.inbound'].sudo().create({
+            'project_id': material_project.id,
+            'supplier_id': supplier.id,
+            'line_ids': [(0, 0, {
+                'material_catalog_id': rebar.id,
+                'product_uom_id': ton.id,
+                'qty': 1.0,
+                'unit_price': 3567.89,
+            })],
+        })
+        loaded_return = self.env['sc.material.supplier.return'].sudo().create({
+            'project_id': material_project.id,
+            'source_inbound_id': load_inbound.id,
+            'supplier_id': supplier.id,
+        })
+        loaded_return.action_load_inbound_lines()
+        loaded_line = loaded_return.line_ids
+        self.assertTrue(loaded_line.price_auto_generated)
+        self.assertAlmostEqual(loaded_line.unit_price, 3567.89, places=5)
+        loaded_line.write({'unit_price': loaded_line.unit_price})
+        loaded_line.invalidate_recordset()
+        self.assertTrue(loaded_line.price_auto_generated)
+        loaded_line.write({
+            'product_uom_id': kilogram.id,
+            'qty': 501.0,
+            'unit_price': 3567.89,
+        })
+        loaded_line.invalidate_recordset()
+        self.assertTrue(loaded_line.price_auto_generated)
+        self.assertAlmostEqual(loaded_line.unit_price, 3.56789, places=5)
+        self.assertAlmostEqual(loaded_line.amount, 1787.51)
+
         first_return = self.env['sc.material.supplier.return'].sudo().create({
             'project_id': material_project.id,
             'source_inbound_id': inbound.id,
@@ -752,7 +784,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         negotiated_line.write({
             'product_uom_id': ton.id,
         })
-        self.assertEqual(negotiated_line.unit_price, 4.0)
+        self.assertAlmostEqual(negotiated_line.unit_price, 4000.0)
+        self.assertFalse(negotiated_line.price_auto_generated)
 
         batch_source_line = self.env['sc.material.inbound.line'].sudo().create({
             'inbound_id': inbound.id,

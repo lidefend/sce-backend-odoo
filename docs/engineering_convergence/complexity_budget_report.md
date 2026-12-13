@@ -29,7 +29,7 @@ Generated from repository source files. This report is informational during the 
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3619 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
-| 3519 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 3552 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 3510 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3409 | Python source | `addons/smart_core/delivery/menu_service.py` |
@@ -317,7 +317,7 @@ Generated from repository source files. This report is informational during the 
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3619 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
-| 3519 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
+| 3552 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 3510 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3409 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |

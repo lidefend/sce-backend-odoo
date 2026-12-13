@@ -162,7 +162,6 @@ class ScMaterialSupplierReturn(models.Model):
                         "material_spec": line.material_spec,
                         "product_uom_id": line.product_uom_id.id,
                         "qty": line.qty,
-                        "unit_price": line.unit_price,
                         "note": line.note,
                     },
                 )
@@ -334,11 +333,21 @@ class ScMaterialSupplierReturnLine(models.Model):
                 target_uom = self.env["uom.uom"].browse(
                     values.get("product_uom_id")
                 ) if values.get("product_uom_id") else source.product_uom_id
+                source_price = self._source_price_for_source_uom(
+                    source,
+                    target_uom,
+                )
                 if not explicit_price:
-                    values["unit_price"] = self._source_price_for_source_uom(
-                        source,
-                        target_uom,
+                    values["unit_price"] = source_price
+                    values["price_auto_generated"] = True
+                elif (
+                    self._prices_equal(values.get("unit_price"), source_price)
+                    or self._prices_equal(
+                        values.get("unit_price"),
+                        source.unit_price,
                     )
+                ):
+                    values["unit_price"] = source_price
                     values["price_auto_generated"] = True
                 else:
                     values["price_auto_generated"] = False
@@ -354,21 +363,48 @@ class ScMaterialSupplierReturnLine(models.Model):
             target_uom = self.env["uom.uom"].browse(
                 vals.get("product_uom_id")
             ) if vals.get("product_uom_id") else record.product_uom_id
-            if "unit_price" in vals:
-                line_vals["price_auto_generated"] = False
-            elif (
-                source
-                and (
-                    "source_inbound_line_id" in vals
-                    or "product_uom_id" in vals
-                )
-                and (record.price_auto_generated or not record.unit_price)
-            ):
-                line_vals["unit_price"] = self._source_price_for_source_uom(
+            source_changed = "source_inbound_line_id" in vals
+            uom_changed = "product_uom_id" in vals
+            price_supplied = "unit_price" in vals
+            incoming_price = vals.get("unit_price")
+            auto_source_price = (
+                self._source_price_for_source_uom(
                     source,
                     target_uom or source.product_uom_id,
                 )
+                if source
+                else 0.0
+            )
+            unchanged_auto_price = bool(
+                record.price_auto_generated
+                and source
+                and (
+                    not price_supplied
+                    or self._prices_equal(incoming_price, record.unit_price)
+                    or self._prices_equal(incoming_price, source.unit_price)
+                    or self._prices_equal(incoming_price, auto_source_price)
+                )
+            )
+            if unchanged_auto_price:
+                line_vals["unit_price"] = auto_source_price
                 line_vals["price_auto_generated"] = True
+            elif (
+                not record.price_auto_generated
+                and uom_changed
+                and record.product_uom_id
+                and target_uom
+                and (
+                    not price_supplied
+                    or self._prices_equal(incoming_price, record.unit_price)
+                )
+            ):
+                line_vals["unit_price"] = record.product_uom_id._compute_price(
+                    record.unit_price,
+                    target_uom,
+                )
+                line_vals["price_auto_generated"] = False
+            elif price_supplied:
+                line_vals["price_auto_generated"] = False
             result = (
                 super(ScMaterialSupplierReturnLine, record).write(line_vals)
                 and result
@@ -395,6 +431,14 @@ class ScMaterialSupplierReturnLine(models.Model):
         if source_uom == target_uom:
             return source.unit_price
         return source_uom._compute_price(source.unit_price, target_uom)
+
+    @api.model
+    def _prices_equal(self, first, second):
+        return float_compare(
+            first or 0.0,
+            second or 0.0,
+            precision_digits=8,
+        ) == 0
 
     def _source_price_for_uom(self, target_uom):
         self.ensure_one()

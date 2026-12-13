@@ -63,7 +63,7 @@ acceptance are not claimed.
 | Python syntax for changed models/tests/tools | PASS, 18 files compiled in memory | command output retained in the batch session |
 | `make verify.init_data.fact_inventory.static` | PASS, 17 tests, 5,336 facts | `.runtime/agent-runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/init-data-static-r1.log` |
 | `make verify.agent.ledger.unit` | PASS | 18 tests; `.runtime/agent-runs/MATERIAL-UOM-01-NATIVE-UOM-20261213/agent-ledger-final.log` |
-| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797172493158308397/odoo.log`; fresh template installation |
+| `make verify.product.fact_closure.orm` | PASS, 1 test, 0 failed | `.runtime/test-baseline/1797175347494643798/odoo.log`; fresh template installation |
 | `make verify.init_data.standard.orm` | module/readback PASS | record facts 4,771; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0 |
 | `make verify.init_data.demo.orm` | module/readback PASS; known Seed failure retained | record facts 5,336; forbidden modules 0; forbidden XMLIDs 0; model mismatches 0; unexplained orphans 0; `seed=failed` |
 | `make verify.test.coverage.registry` | PASS, 21 tests | 252 tag groups all gated or dispositioned |
@@ -144,3 +144,16 @@ these runtime business methods.
 R3 also changes runtime business methods and tests only. Standard and Demo
 initialization-installation audits were not rerun; the current proof remains the
 sole product-fact closure.
+
+### Review R4 remediation
+
+- `action_load_inbound_lines()` no longer submits a client-derived unit price; the
+  server calculates and persists the source price as an automatic price.
+- Create/write detect an unchanged auto price by comparing the submitted value with
+  the current automatic value, source price, or target-unit source conversion.
+  Echoing an auto price therefore does not turn it into manual negotiation.
+- An explicit price different from the auto result is stored as manual. When a
+  manual price changes unit without a new explicit price, its economic value is
+  converted with native `_compute_price()`.
+- The sole product-fact closure now covers the real load path, readback, a 1 t to
+  501 kg unit change, unchanged front-end echo, and manual price unit conversion.
