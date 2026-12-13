@@ -7,7 +7,13 @@
       </div>
       <ScStatusBadge :label="presentation.statusLabel" :semantic="presentation.statusSemantic" />
     </div>
-    <p class="muted" :class="{ 'status error': presentation.kind === 'failed' }">{{ presentation.description }}</p>
+    <ScInlineState v-if="presentation.kind === 'loading'" state="loading" :label="presentation.description" />
+    <ScErrorState v-else-if="presentation.kind === 'failed'" title="待发布变更不可用" :description="presentation.description">
+      <template v-if="presentation.canRetryLoad" #actions>
+        <ScButton variant="secondary" :disabled="busy" @click="$emit('retry')">重试读取</ScButton>
+      </template>
+    </ScErrorState>
+    <p v-else class="muted">{{ presentation.description }}</p>
     <ul v-if="presentation.showItems" class="change-set-items">
       <li v-for="item in changeSet.items" :key="item.id">
         <strong>{{ typeLabel(item.config_type) }}</strong>
@@ -20,7 +26,6 @@
       </li>
     </ul>
     <div v-if="hasActions" class="change-set-actions">
-      <ScButton v-if="presentation.canRetryLoad" variant="secondary" :disabled="busy" @click="$emit('retry')">重试读取</ScButton>
       <ScButton v-if="presentation.canValidate" variant="ghost" :disabled="busy" @click="$emit('validate')">检查全部变化</ScButton>
       <ScButton v-if="presentation.canPreview" variant="secondary" :disabled="busy" @click="$emit('preview')">预览当前草稿</ScButton>
       <ScButton v-if="presentation.canPublish" :disabled="busy" @click="$emit('publish')">{{ publishing ? '发布中…' : '发布全部可逆配置' }}</ScButton>
@@ -38,6 +43,8 @@
 import { computed } from 'vue';
 import ScButton from '../../components/design-system/ScButton.vue';
 import ScDisclosure from '../../components/design-system/ScDisclosure.vue';
+import ScErrorState from '../../components/design-system/ScErrorState.vue';
+import ScInlineState from '../../components/design-system/ScInlineState.vue';
 import ScPanel from '../../components/design-system/ScPanel.vue';
 import ScStatusBadge from '../../components/design-system/ScStatusBadge.vue';
 import BusinessConfigDraftPreview from './BusinessConfigDraftPreview.vue';
@@ -52,7 +59,7 @@ const presentation = computed(() => resolveBusinessConfigChangeSetPresentation(p
   publishing: props.publishing,
   requestError: props.error,
 }));
-const hasActions = computed(() => presentation.value.canRetryLoad || presentation.value.canValidate || presentation.value.canPreview
+const hasActions = computed(() => presentation.value.canValidate || presentation.value.canPreview
   || presentation.value.canPublish || presentation.value.canRollback || presentation.value.canDiscard);
 function typeLabel(value: string) { return ({ form: '表单', list: '列表', search: '搜索', analysis: '分析', menu: '菜单' } as Record<string, string>)[value] || '配置'; }
 function summary(item: BusinessConfigChangeSetItem) {

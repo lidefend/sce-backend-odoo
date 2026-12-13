@@ -17,10 +17,10 @@
     </header>
 
     <StatusPanel v-if="headerActionDefect" title="页头动作契约错误" :contract-defect="headerActionDefect" variant="error" />
-    <StatusPanel
+    <ScInlineState
       v-if="pageSectionEnabled('status_loading', true) && pageSectionTagIs('status_loading', 'section') && busy && !packages.length"
-      :title="pageText('loading_title', 'Loading packages...')"
-      variant="info"
+      state="loading"
+      :label="pageText('loading_title', 'Loading packages...')"
       :style="pageSectionStyle('status_loading')"
     />
     <StatusPanel
@@ -111,6 +111,7 @@ import { useRouter } from 'vue-router';
 import StatusPanel from '../components/StatusPanel.vue';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScInput from '../components/design-system/ScInput.vue';
+import ScInlineState from '../components/design-system/ScInlineState.vue';
 import ScSelect from '../components/design-system/ScSelect.vue';
 import ScTextarea from '../components/design-system/ScTextarea.vue';
 import IntentConfirmationDialog from '../components/business/IntentConfirmationDialog.vue';

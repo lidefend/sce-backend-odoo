@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "1afc6f69459b72bf54ba9df2217a45e04dcddb5165cabf190d7ea2569ed463d7",
-  "generatorDigest": "a1e5db3ce74d412718be2bcd3a1cfd7323f51811f48bc042b5887e98bee67130",
+  "sourceIdentity": "d465306894693118aae9b1bd7dda6c4bc28a2b8f7f15f7ee47270cdc7fef01df",
+  "generatorDigest": "ef8888879cfa245bea84ba73463547389dd8cc7854779f2b6b942bfbdcb2e631",
   "ownershipDigest": "2039f36285be168d8f3df059cff457c207a35b2334327f5a24ab816a7cac7f39",
-  "inputDigest": "fb64fb3ccb2a5e11717cd9318457e30c45f04e35ab44df213810f1715d3fe30d",
+  "inputDigest": "a0aa551ce783b9def6e8ea763fb2f39070389a92fb309dbc8e3a14e12d732d9a",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -2553,7 +2553,9 @@
         "disabled"
       ],
       "rawControls": {},
-      "governedStatePrimitives": [],
+      "governedStatePrimitives": [
+        "ScInlineState"
+      ],
       "targetBatch": null
     },
     {
@@ -2567,7 +2569,9 @@
         "disabled"
       ],
       "rawControls": {},
-      "governedStatePrimitives": [],
+      "governedStatePrimitives": [
+        "ScInlineState"
+      ],
       "targetBatch": null
     },
     {
@@ -2582,7 +2586,9 @@
         "disabled"
       ],
       "rawControls": {},
-      "governedStatePrimitives": [],
+      "governedStatePrimitives": [
+        "ScInlineState"
+      ],
       "targetBatch": null
     },
     {
@@ -2640,7 +2646,10 @@
         "disabled"
       ],
       "rawControls": {},
-      "governedStatePrimitives": [],
+      "governedStatePrimitives": [
+        "ScInlineState",
+        "ScErrorState"
+      ],
       "targetBatch": null
     },
     {
@@ -2811,7 +2820,7 @@
       "frontend/apps/web/src/views/businessConfigSurface/LowCodeFieldChipEditor.vue"
     ],
     "stateBandOwnershipRule": "a surface is listed under stateBandOwned only with the exact primitive:state pairs it renders; every claim is re-verified against the resolved source and the register fails closed when a claim stops being rendered",
-    "stateBandOwnedCount": 8,
+    "stateBandOwnedCount": 12,
     "stateBandOwned": [
       {
         "source": "frontend/apps/web/src/pages/contractForm/CurrentFormFieldSettingsPanel.vue",
@@ -2841,9 +2850,34 @@
         ]
       },
       {
+        "source": "frontend/apps/web/src/views/SceneHealthView.vue",
+        "stateBands": [
+          "ScInlineState:loading"
+        ]
+      },
+      {
+        "source": "frontend/apps/web/src/views/ScenePackagesView.vue",
+        "stateBands": [
+          "ScInlineState:loading"
+        ]
+      },
+      {
+        "source": "frontend/apps/web/src/views/UsageAnalyticsView.vue",
+        "stateBands": [
+          "ScInlineState:loading"
+        ]
+      },
+      {
         "source": "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigApprovalPanel.vue",
         "stateBands": [
           "ScEmptyState:empty"
+        ]
+      },
+      {
+        "source": "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigChangeSetPanel.vue",
+        "stateBands": [
+          "ScErrorState:error",
+          "ScInlineState:loading"
         ]
       },
       {

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "LC-PRO-03-P3-STATE-BANDS-20261213",
+    "title": "Adopt governed state bands across P3 operations and configuration surfaces",
+    "status": "active",
+    "formal_product_layer": "P3",
+    "layer_target": "P3 loading and error state ownership",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic_admin",
+    "objective": "Replace remaining local loading/error presentation in selected P3 administration surfaces with governed state primitives and record exact ownership in the rendering inventory.",
+    "why_here": "These surfaces already consume declared page/data facts; only their transient state presentation remains locally assembled.",
+    "why_not_elsewhere": [
+      "No backend, contract, permission or data-source change is required.",
+      "The existing design-system state primitives already define the visual and accessibility contract.",
+      "The rendering inventory already declares P3 as a separate professionalization scope."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigChangeSetPanel.vue",
+        "frontend/apps/web/src/views/SceneHealthView.vue",
+        "frontend/apps/web/src/views/ScenePackagesView.vue",
+        "frontend/apps/web/src/views/UsageAnalyticsView.vue",
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json"
+      ],
+      "product_behavior": "The change-set panel uses shared loading/error bands; scene health, scene packages and usage analytics use the shared inline loading band while retaining their existing rich error panels and page-contract section placement."
+    },
+    "exclusions": [
+      "Backend or contract changes",
+      "Business logic, permissions, actions or data",
+      "Full P3 visual redesign",
+      "ORM, database, deployment or user acceptance"
+    ],
+    "run": ".agent/runs/LC-PRO-03-P3-STATE-BANDS-20261213/run.json"
+  }
+}

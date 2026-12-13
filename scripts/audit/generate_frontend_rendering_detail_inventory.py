@@ -73,6 +73,13 @@ P3_STATE_BAND_OWNERSHIP: dict[str, tuple[str, ...]] = {
         "ScInlineState:loading",
         "ScInlineState:success",
     ),
+    "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigChangeSetPanel.vue": (
+        "ScErrorState:error",
+        "ScInlineState:loading",
+    ),
+    "frontend/apps/web/src/views/SceneHealthView.vue": ("ScInlineState:loading",),
+    "frontend/apps/web/src/views/ScenePackagesView.vue": ("ScInlineState:loading",),
+    "frontend/apps/web/src/views/UsageAnalyticsView.vue": ("ScInlineState:loading",),
 }
 DEDICATED_STATE_PRIMITIVE = {
     "ScLoading": "loading",

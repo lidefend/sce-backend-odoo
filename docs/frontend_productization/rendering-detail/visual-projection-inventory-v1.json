@@ -2204,7 +2204,7 @@
     },
     {
       "category": "relations-x2many",
-      "digest": "caa561f8e59487e8a3efdc64a8af64c3b9f67025c7418f39923027c7d46900a6",
+      "digest": "f5000a64bc96a4553d1fcae4ac099ef8a86abdc965efc77a23138475178f2892",
       "nativeStyleSelectors": [],
       "path": "components/template/X2ManyRelationRenderer.vue",
       "referenceNativeStyleSelectors": [
@@ -2307,7 +2307,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "6536d937bc45cdbb62cb34bc1f2c47f372c3107ba9d9cda51fd4569f79005055",
+      "digest": "3db583202eb603a31685f179d28ff89b48256104d22963f10ecfe8ec14935a92",
       "nativeStyleSelectors": [],
       "path": "pages/ContractFormPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -2460,7 +2460,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "02cf656a748cc15e1201279b99df7a05b898ee278fd47f63e778f380e332fdd4",
+      "digest": "66d1996857baedfaed1fefb2136678cbb2a739a159133dc909e6a6720a9b3e4a",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ContractFormDriverHost.vue",
       "referenceNativeStyleSelectors": [
@@ -2497,7 +2497,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "1349ee45c9dfdbb4c281f7a900334fd8b5dd7d388ab79d3b84a3515543d2cf26",
+      "digest": "0076b9d22f0ea7de4b8a3b72dd15ffd71f16ea5b513e0ab8c5cb5f73307cf63d",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ContractFormProductHeader.vue",
       "referenceNativeStyleSelectors": [],
@@ -2607,7 +2607,7 @@
     },
     {
       "category": "form-fields",
-      "digest": "0c2b423c334b99e4961584abfcc41c37b745fbd80d6f2c2676cdd527452933e2",
+      "digest": "d7ee811a30817eb3db64ef42eabafbc10821dfc6b747744d313a372091540f75",
       "nativeStyleSelectors": [],
       "path": "pages/contractForm/ObjectTaskPage.vue",
       "referenceNativeStyleSelectors": [],
@@ -3066,7 +3066,7 @@
     },
     {
       "category": "other",
-      "digest": "0813ba9a99827eb0cd2e8b342a1f72974b80b923073c083c06239006b498cde9",
+      "digest": "c65a463024772b2323596307894312207219145a141301d66351074399ed0305",
       "nativeStyleSelectors": [
         ".actions select"
       ],
@@ -3080,13 +3080,14 @@
         "ScButton",
         "ScCard",
         "ScDisclosure",
+        "ScInlineState",
         "ScInput",
         "ScSelect"
       ]
     },
     {
       "category": "other",
-      "digest": "05ef07af9a2e905cf804bcce8455ac93cfdade0690567abca69cafbfe50783a6",
+      "digest": "1078727b4da83a7e12bf2323170629caaaec040c6f4a5ecee3ce80da90c6fc04",
       "nativeStyleSelectors": [
         "button",
         "button.danger",
@@ -3104,6 +3105,7 @@
       "referenceScComponents": [],
       "scComponents": [
         "ScButton",
+        "ScInlineState",
         "ScInput",
         "ScSelect",
         "ScTextarea"
@@ -3111,7 +3113,7 @@
     },
     {
       "category": "other",
-      "digest": "08f61f8c7875d1f7764187137c47dc6b141e152e985244d57ac12c44cc26b738",
+      "digest": "f0661c021ebefd9478b33f76189a8588653af7d14528b0e40ac91e438afb101f",
       "nativeStyleSelectors": [],
       "path": "views/UsageAnalyticsView.vue",
       "referenceNativeStyleSelectors": [],
@@ -3123,6 +3125,7 @@
         "ScButton",
         "ScCard",
         "ScCheckbox",
+        "ScInlineState",
         "ScInput",
         "ScSelect",
         "ScTable"
@@ -3178,7 +3181,7 @@
     },
     {
       "category": "other",
-      "digest": "917bc3cc3c8ed57391ff911cacdcb1be55b3670e7a53b1bf2d2587c0d91417fa",
+      "digest": "0289f75909ed7d9c2b6461745ad17d53d21c75e4216f2afe863f9f82192e9944",
       "nativeStyleSelectors": [],
       "path": "views/businessConfigSurface/BusinessConfigChangeSetPanel.vue",
       "referenceNativeStyleSelectors": [],
@@ -3191,6 +3194,8 @@
       "scComponents": [
         "ScButton",
         "ScDisclosure",
+        "ScErrorState",
+        "ScInlineState",
         "ScPanel",
         "ScStatusBadge"
       ]
@@ -3269,6 +3274,22 @@
       "scComponents": [
         "ScButton",
         "ScCard"
+      ]
+    },
+    {
+      "category": "overlay",
+      "digest": "343e25c58713444fc7ee9207673b7d62dcc98dab621211a4db6e2f37c016b797",
+      "nativeStyleSelectors": [],
+      "path": "views/businessConfigSurface/BusinessConfigImpactDialog.vue",
+      "referenceNativeStyleSelectors": [],
+      "referencePresent": true,
+      "referenceScComponents": [
+        "ScButton",
+        "ScDialog"
+      ],
+      "scComponents": [
+        "ScButton",
+        "ScDialog"
       ]
     },
     {
@@ -3351,7 +3372,7 @@
     }
   ],
   "consumerPrimitiveVisualChrome": [],
-  "currentInputDigest": "67ddb871be0f35e3ab5cfd53a05cdff5f0a5cadd4efce7398846b78a6572b8bc",
+  "currentInputDigest": "ab74f7ded69856c61b815e9e124e94fbc1da4531faf669d4e0139c73ee4dacef",
   "evidenceSemantics": "tracked inventory proves deterministic evidence binding only; exact-head runtime artifacts decide candidate verification and this report never asserts runtime closure",
   "excludedScopes": [
     "runtime permissions",
@@ -3564,7 +3585,7 @@
     },
     {
       "category": "other",
-      "digest": "0813ba9a99827eb0cd2e8b342a1f72974b80b923073c083c06239006b498cde9",
+      "digest": "c65a463024772b2323596307894312207219145a141301d66351074399ed0305",
       "nativeStyleSelectors": [
         ".actions select"
       ],
@@ -3573,13 +3594,14 @@
         "ScButton",
         "ScCard",
         "ScDisclosure",
+        "ScInlineState",
         "ScInput",
         "ScSelect"
       ]
     },
     {
       "category": "other",
-      "digest": "05ef07af9a2e905cf804bcce8455ac93cfdade0690567abca69cafbfe50783a6",
+      "digest": "1078727b4da83a7e12bf2323170629caaaec040c6f4a5ecee3ce80da90c6fc04",
       "nativeStyleSelectors": [
         "button",
         "button.danger",
@@ -3589,6 +3611,7 @@
       "path": "views/ScenePackagesView.vue",
       "scComponents": [
         "ScButton",
+        "ScInlineState",
         "ScInput",
         "ScSelect",
         "ScTextarea"
@@ -3599,7 +3622,7 @@
   "scope": "repository formal P0/P1 frontend source projection",
   "summary": {
     "adapterCount": 18,
-    "changedSourceCount": 231,
+    "changedSourceCount": 232,
     "consumerPrimitiveVisualChromeCount": 0,
     "currentSourceCount": 243,
     "invalidFormalVisualEvidenceBindingCount": 0,
