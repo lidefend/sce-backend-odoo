@@ -28,6 +28,16 @@ class FrontendSharedSurfaceSemanticBoundaryGuardTest(unittest.TestCase):
                 findings = guard.findings_for_text("frontend/apps/web/src/shared.ts", text)
                 self.assertTrue(any(rule_id == "model-branch" for rule_id, *_ in findings))
 
+    def test_field_name_literal_branch_fails_closed(self):
+        for text in (
+            "if (field.name === 'attachment_ids') return linked;",
+            "if (props.field.name !== 'name') return fallback;",
+            "if (descriptor.name == 'title') return title;",
+        ):
+            with self.subTest(text=text):
+                findings = guard.findings_for_text("frontend/apps/web/src/shared-form.ts", text)
+                self.assertTrue(any(rule_id == "field-name-literal-branch" for rule_id, *_ in findings))
+
 
 if __name__ == "__main__":
     unittest.main()

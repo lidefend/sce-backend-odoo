@@ -55,6 +55,10 @@ class RelationalActionPrimitivesGuardTest(unittest.TestCase):
         altered = self.x2many.replace('              v-if="adapter.one2manyCanUnlink(field.name)"\n', '', 1)
         self.assertTrue(any("o2m-row-remove" in error for error in validate(altered, self.one2many_cell)))
 
+    def test_attachment_confirmation_requires_declared_field_identity(self):
+        altered = self.x2many.replace('attachmentUpload.ownsParentLink(field.name)', 'true', 1)
+        self.assertTrue(any("ownsParentLink" in error for error in validate(altered, self.one2many_cell)))
+
     def test_legacy_css_cannot_override_button_variant(self):
         altered = f"{self.x2many}\n.chip-btn {{ background: red; }}"
         self.assertIn("relational surface overrides governed ScButton variant presentation", validate(altered, self.one2many_cell))

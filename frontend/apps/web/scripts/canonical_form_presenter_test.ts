@@ -2053,6 +2053,24 @@ assert.deepEqual(
   'a field name alone cannot become favorite behavior without the declared boolean_favorite widget',
 );
 assert.deepEqual(
+  decorateFormFavoriteField([
+    {
+      key: 'field.is_favorite', name: 'is_favorite', label: 'Favorite', type: 'boolean', widget: 'boolean_favorite',
+      required: false, readonly: false, inputValue: false,
+    },
+    {
+      key: 'field.title', name: 'title', label: 'Title', type: 'char', required: true, readonly: true,
+      inputValue: 'Declared title',
+    },
+    {
+      key: 'field.name', name: 'name', label: 'Name', type: 'char', required: true, readonly: true,
+      inputValue: 'Secondary name',
+    },
+  ]).map((field) => [field.name, Boolean(field.favoriteToggle)]),
+  [['title', true], ['name', false]],
+  'favorite state must follow the first declared textual title instead of the literal field name name',
+);
+assert.deepEqual(
   nativeBridge.subordinateNodes.map((node) => node.type),
   ['container'],
   'canonical native bridge must keep the declared attachment structure while collaboration stays in its governed panel',

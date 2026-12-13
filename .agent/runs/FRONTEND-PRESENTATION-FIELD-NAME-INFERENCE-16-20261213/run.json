@@ -1,0 +1,181 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "05191b7c49227736fc0c4e652c1025e4e23c9ca5",
+  "scope": [
+    "frontend/packages/schema/src/attachmentUploadWire.ts",
+    "frontend/apps/web/src/pages/contractForm/nativeAttachmentUpload.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+    "frontend/apps/web/src/components/template/formSection.adapter.ts",
+    "frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs",
+    "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+    "frontend/apps/web/scripts/contract_form_dirty_semantics_test.ts",
+    "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+    "scripts/verify/frontend_shared_surface_semantic_boundary_guard.py",
+    "scripts/verify/test_frontend_shared_surface_semantic_boundary_guard.py",
+    "scripts/verify/frontend_relational_action_primitives_guard.py",
+    "scripts/verify/test_frontend_relational_action_primitives_guard.py",
+    "docs/ops/iterations/frontend_presentation_field_name_inference_16_20261213.md",
+    ".agent/goals/FRONTEND-PRESENTATION-FIELD-NAME-INFERENCE-16-20261213.yaml",
+    ".agent/runs/FRONTEND-PRESENTATION-FIELD-NAME-INFERENCE-16-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing shared-surface boundary, attachment upload, contract-form dirty semantics, relation primitive, typecheck, lint, incremental-selection and agent ledger checks only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.shared_surface_semantic_boundary.guard verify.frontend.relational_action_primitives.unit verify.frontend.professional_relation_field.unit verify.frontend.canonical_form_presenter.unit verify.frontend.contract_form_dirty_semantics.unit verify.frontend.create_record_user_journey.unit verify.frontend.contract_basis.unit verify.frontend.no_new_any_guard verify.frontend.dev.incremental.unit verify.frontend.typecheck.strict verify.frontend.lint.src verify.agent.ledger.unit",
+      "reason": "The batch changes shared attachment confirmation, favorite title decoration, their behavioral tests and the shared-surface guard."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The final shared form presentation behavior and generated evidence must be validated against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused P0 cleanup."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Attachment upload effect, target field and receipt semantics remain backend contract facts."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "shared_surface_guard": {
+      "target": "verify.frontend.shared_surface_semantic_boundary.guard",
+      "inputs": [
+        "scripts/verify/frontend_shared_surface_semantic_boundary_guard.py",
+        "scripts/verify/test_frontend_shared_surface_semantic_boundary_guard.py",
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/components/template/formSection.adapter.ts"
+      ],
+      "kind": "offline"
+    },
+    "relational_action_primitives": {
+      "target": "verify.frontend.relational_action_primitives.unit",
+      "inputs": [
+        "scripts/verify/frontend_relational_action_primitives_guard.py",
+        "scripts/verify/test_frontend_relational_action_primitives_guard.py",
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/components/template/One2ManyCellEditor.vue"
+      ],
+      "kind": "offline"
+    },
+    "professional_relation_field": {
+      "target": "verify.frontend.professional_relation_field.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "canonical_form_presenter": {
+      "target": "verify.frontend.canonical_form_presenter.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/template/formSection.adapter.ts",
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "contract_form_dirty_semantics": {
+      "target": "verify.frontend.contract_form_dirty_semantics.unit",
+      "inputs": [
+        "frontend/apps/web/src/components/template/formSection.adapter.ts",
+        "frontend/apps/web/scripts/contract_form_dirty_semantics_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "native_attachment_runtime": {
+      "target": "verify.frontend.create_record_user_journey.unit",
+      "inputs": [
+        "frontend/packages/schema/src/attachmentUploadWire.ts",
+        "frontend/apps/web/src/pages/contractForm/nativeAttachmentUpload.ts",
+        "frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "contract_basis": {
+      "target": "verify.frontend.contract_basis.unit",
+      "inputs": [
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py",
+        "docs/architecture/frontend_contract_basis_ledger.json"
+      ],
+      "kind": "offline"
+    },
+    "no_new_any": {
+      "target": "verify.frontend.no_new_any_guard",
+      "inputs": [
+        "scripts/verify/no_new_any_guard.py",
+        "scripts/verify/baselines/frontend_no_new_any.json"
+      ],
+      "kind": "offline"
+    },
+    "dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/packages/schema/src/attachmentUploadWire.ts",
+        "frontend/apps/web/src/pages/contractForm/nativeAttachmentUpload.ts",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/components/template/formSection.adapter.ts",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/components/template/formSection.adapter.ts",
+        "frontend/apps/web/package.json"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PRESENTATION-FIELD-NAME-INFERENCE-16-20261213.yaml",
+        ".agent/runs/FRONTEND-PRESENTATION-FIELD-NAME-INFERENCE-16-20261213/run.json",
+        "docs/ops/iterations/frontend_presentation_field_name_inference_16_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the exact FE-PRESENTATION-16 candidate, then run one precise-head PR CI and protected merge.",
+  "id": "FRONTEND-PRESENTATION-FIELD-NAME-INFERENCE-16-20261213",
+  "branch": "feature/frontend-presentation-field-name-inference-16-20261213",
+  "status": "active",
+  "goal": ".agent/goals/FRONTEND-PRESENTATION-FIELD-NAME-INFERENCE-16-20261213.yaml",
+  "record": "docs/ops/iterations/frontend_presentation_field_name_inference_16_20261213.md"
+}

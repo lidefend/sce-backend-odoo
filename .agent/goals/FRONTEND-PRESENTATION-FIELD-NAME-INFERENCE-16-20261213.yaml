@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-FIELD-NAME-INFERENCE-16-20261213",
+    "title": "Remove field-name inference from shared form presentation",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Shared form attachment upload and favorite-title presentation",
+    "module": [
+      "frontend/apps/web",
+      "frontend/packages/schema"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Remove the remaining attachment_ids and name field-name inferences from shared form presentation, consume the declared upload field identity, bind favorite state to the first declared textual title, and guard both rules with positive and negative tests.",
+    "why_here": "Field identity and title order are declared by the contract or native node order; shared renderers may only consume those declarations.",
+    "why_not_elsewhere": [
+      "No backend behavior, Contract V2 schema, permission or workflow change is required.",
+      "The active attachment upload wire already declares the target field and effect.",
+      "The active form field list already preserves declared order and type."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/packages/schema/src/attachmentUploadWire.ts",
+        "frontend/apps/web/src/pages/contractForm/nativeAttachmentUpload.ts",
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/components/template/formSection.adapter.ts",
+        "frontend/apps/web/scripts/native_attachment_partial_failure_test.mjs",
+        "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+        "frontend/apps/web/scripts/contract_form_dirty_semantics_test.ts",
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+        "scripts/verify/frontend_shared_surface_semantic_boundary_guard.py",
+        "scripts/verify/test_frontend_shared_surface_semantic_boundary_guard.py",
+        "scripts/verify/frontend_relational_action_primitives_guard.py",
+        "scripts/verify/test_frontend_relational_action_primitives_guard.py"
+      ],
+      "product_behavior": "Attachment upload confirmation follows the declared target field; favorite state decorates the first declared textual title regardless of whether that field is named name."
+    },
+    "exclusions": [
+      "Backend attachment ownership, ACL, upload execution or receipt semantics",
+      "Contract V2 schema or model changes",
+      "Favorite persistence and title text changes",
+      "ORM, database, browser matrix, deployment or user acceptance"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-FIELD-NAME-INFERENCE-16-20261213/run.json"
+  }
+}

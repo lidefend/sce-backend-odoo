@@ -74,6 +74,7 @@ def validate(
         '<template #_action="{ row }">',
         "colKey: '_action'",
         'adapter.openOne2manyRow(field.name, row)',
+        'attachmentUpload.ownsParentLink(field.name)',
     )
     for marker in x2many_actions:
         if marker not in x2m:

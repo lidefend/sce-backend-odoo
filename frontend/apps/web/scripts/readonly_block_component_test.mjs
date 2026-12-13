@@ -270,6 +270,7 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFo
   if (kind === 'attachment') {
     app.provide(nativeFormAttachmentUpload, {
       canUpload: () => true,
+      ownsParentLink: fieldName => fieldName === 'attachment_ids',
       upload: createNativeAttachmentUpload({
         declaration: () => ({ intent: 'file.upload', receipt_field: 'parent_record', effect: 'parent_link', field: 'attachment_ids' }),
         recordPolicy: () => null,
