@@ -3003,6 +3003,10 @@ assert.deepEqual(
 );
 
 const unresolvedCreateIdentitySnapshot = structuredClone(createFloorplanSnapshot);
+unresolvedCreateIdentitySnapshot.dataContract.dataMeta.recordIdentity = {
+  source: 'native_model_rec_name',
+  titleField: 'name',
+};
 unresolvedCreateIdentitySnapshot.dataContract.mainData.name = 'New';
 unresolvedCreateIdentitySnapshot.statusContract.widgetStatus = unresolvedCreateIdentitySnapshot.statusContract.widgetStatus
   .map((status) => status.widgetId === 'field.name' ? { ...status, readonly: true, required: false } : status);
@@ -3013,6 +3017,19 @@ assert.equal(
   )).taskNodes).some((field) => field.fieldCode === 'name'),
   false,
   'create floorplan must not expose an unresolved platform identity placeholder',
+);
+const nonTitleFieldSnapshot = structuredClone(unresolvedCreateIdentitySnapshot);
+nonTitleFieldSnapshot.dataContract.dataMeta.recordIdentity = {
+  source: 'native_model_rec_name',
+  titleField: 'code',
+};
+assert.equal(
+  collectFields(composeCanonicalFormFloorplan(presentContractV2Form(
+    createContractV2Store(nonTitleFieldSnapshot),
+    'create',
+  )).taskNodes).some((field) => field.fieldCode === 'name'),
+  true,
+  'a field named name must remain visible when the contract declares a different record-title field',
 );
 
 const createBackendPrimarySnapshot = structuredClone(createFloorplanSnapshot);
