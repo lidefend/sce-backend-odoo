@@ -1,0 +1,161 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "973a9d8497bbf69ec7fe6caac934c294e5b5974e",
+  "scope": [
+    "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigChangeSetPanel.vue",
+    "frontend/apps/web/src/views/SceneHealthView.vue",
+    "frontend/apps/web/src/views/ScenePackagesView.vue",
+    "frontend/apps/web/src/views/UsageAnalyticsView.vue",
+    "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+    "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/ops/iterations/lc_pro_03_p3_state_bands_20261213.md",
+    ".agent/goals/LC-PRO-03-P3-STATE-BANDS-20261213.yaml",
+    ".agent/runs/LC-PRO-03-P3-STATE-BANDS-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing rendering-detail, business-config, page-contract consumption, scene-governance, contract-basis, typecheck, lint, incremental-selection and agent ledger checks only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.rendering_detail_state.unit verify.business_config.unit verify.frontend.page_contract.orchestration_consumption.guard verify.frontend.scene_governance_consumption.guard verify.frontend.product.contract_consumption.guard verify.frontend.contract_basis.unit verify.frontend.dev.incremental.unit verify.frontend.typecheck.strict verify.frontend.lint.src verify.agent.ledger.unit",
+      "reason": "The batch changes four P3 state surfaces plus their machine ownership inventory."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI, including frontend_release_gate build and integration checks",
+      "reason": "The exact candidate must be validated against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "No deployable product version is selected by this focused P3 cleanup."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Existing page contracts remain the source of section placement and status copy."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "rendering_detail": {
+      "target": "verify.frontend.rendering_detail_state.unit",
+      "inputs": [
+        "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+        "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+        "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+        "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigChangeSetPanel.vue",
+        "frontend/apps/web/src/views/SceneHealthView.vue",
+        "frontend/apps/web/src/views/ScenePackagesView.vue",
+        "frontend/apps/web/src/views/UsageAnalyticsView.vue"
+      ],
+      "kind": "offline"
+    },
+    "business_config_unit": {
+      "target": "verify.business_config.unit",
+      "inputs": [
+        "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigChangeSetPanel.vue",
+        "make/runtime_ops.mk"
+      ],
+      "kind": "offline"
+    },
+    "page_contract_orchestration": {
+      "target": "verify.frontend.page_contract.orchestration_consumption.guard",
+      "inputs": [
+        "scripts/verify/frontend_page_contract_orchestration_consumption_guard.py",
+        "frontend/apps/web/src/views/SceneHealthView.vue",
+        "frontend/apps/web/src/views/ScenePackagesView.vue",
+        "frontend/apps/web/src/views/UsageAnalyticsView.vue"
+      ],
+      "kind": "offline"
+    },
+    "scene_governance": {
+      "target": "verify.frontend.scene_governance_consumption.guard",
+      "inputs": [
+        "scripts/verify/frontend_scene_governance_consumption_guard.py",
+        "frontend/apps/web/src/views/SceneHealthView.vue"
+      ],
+      "kind": "offline"
+    },
+    "product_contract_consumption": {
+      "target": "verify.frontend.product.contract_consumption.guard",
+      "inputs": [
+        "scripts/verify/frontend_product_contract_consumption_guard.py",
+        "frontend/apps/web/src/views/SceneHealthView.vue",
+        "frontend/apps/web/src/views/ScenePackagesView.vue",
+        "frontend/apps/web/src/views/UsageAnalyticsView.vue"
+      ],
+      "kind": "offline"
+    },
+    "contract_basis": {
+      "target": "verify.frontend.contract_basis.unit",
+      "inputs": [
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py",
+        "docs/architecture/frontend_contract_basis_ledger.json"
+      ],
+      "kind": "offline"
+    },
+    "dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigChangeSetPanel.vue",
+        "frontend/apps/web/src/views/SceneHealthView.vue",
+        "frontend/apps/web/src/views/ScenePackagesView.vue",
+        "frontend/apps/web/src/views/UsageAnalyticsView.vue",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigChangeSetPanel.vue",
+        "frontend/apps/web/src/views/SceneHealthView.vue",
+        "frontend/apps/web/src/views/ScenePackagesView.vue",
+        "frontend/apps/web/src/views/UsageAnalyticsView.vue",
+        "frontend/apps/web/package.json"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/LC-PRO-03-P3-STATE-BANDS-20261213.yaml",
+        ".agent/runs/LC-PRO-03-P3-STATE-BANDS-20261213/run.json",
+        "docs/ops/iterations/lc_pro_03_p3_state_bands_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit LC-PRO-03, publish its exact clean HEAD as one PR with the ten registered local checks, wait for exact-head required CI, then merge through the protected PR flow.",
+  "id": "LC-PRO-03-P3-STATE-BANDS-20261213",
+  "branch": "feature/lc-pro-03-p3-state-bands-20261213",
+  "status": "active",
+  "goal": ".agent/goals/LC-PRO-03-P3-STATE-BANDS-20261213.yaml",
+  "record": "docs/ops/iterations/lc_pro_03_p3_state_bands_20261213.md"
+}

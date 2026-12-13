@@ -302,7 +302,7 @@
       "literal": "api.data",
       "path": "frontend/apps/web/src/views/SceneHealthView.vue",
       "lines": [
-        302
+        303
       ],
       "occurrences": 1,
       "classification": "contract-derived",

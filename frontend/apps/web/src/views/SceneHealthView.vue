@@ -23,10 +23,10 @@
     </header>
 
     <StatusPanel v-if="headerActionDefect" title="页头动作契约错误" :contract-defect="headerActionDefect" variant="error" />
-    <StatusPanel
+    <ScInlineState
       v-if="pageSectionEnabled('status_loading', true) && pageSectionTagIs('status_loading', 'section') && loading"
-      :title="pageText('loading_title', 'Loading scene health...')"
-      variant="info"
+      state="loading"
+      :label="pageText('loading_title', 'Loading scene health...')"
       :style="pageSectionStyle('status_loading')"
     />
     <StatusPanel
@@ -156,6 +156,7 @@ import ScButton from '../components/design-system/ScButton.vue';
 import ScInput from '../components/design-system/ScInput.vue';
 import ScSelect from '../components/design-system/ScSelect.vue';
 import ScDisclosure from '../components/design-system/ScDisclosure.vue';
+import ScInlineState from '../components/design-system/ScInlineState.vue';
 import IntentConfirmationDialog from '../components/business/IntentConfirmationDialog.vue';
 import { intentRequest } from '../api/intents';
 import { buildStatusError, resolveErrorCopy, type StatusError } from '../composables/useStatus';

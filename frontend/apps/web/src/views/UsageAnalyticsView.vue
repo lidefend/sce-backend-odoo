@@ -75,10 +75,10 @@
     </header>
 
     <StatusPanel v-if="headerActionDefect" title="页头动作契约错误" :contract-defect="headerActionDefect" variant="error" />
-    <StatusPanel
+    <ScInlineState
       v-if="pageSectionEnabled('status_loading', true) && pageSectionTagIs('status_loading', 'section') && loading"
-      :title="pageText('loading_title', 'Loading usage report...')"
-      variant="info"
+      state="loading"
+      :label="pageText('loading_title', 'Loading usage report...')"
       :style="pageSectionStyle('status_loading')"
     />
     <StatusPanel
@@ -211,6 +211,7 @@ import ScCard from '../components/design-system/ScCard.vue';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScCheckbox from '../components/design-system/ScCheckbox.vue';
 import ScInput from '../components/design-system/ScInput.vue';
+import ScInlineState from '../components/design-system/ScInlineState.vue';
 import ScSelect from '../components/design-system/ScSelect.vue';
 import ScTable from '../components/design-system/ScTable.vue';
 import { buildStatusError, resolveErrorCopy, type StatusError } from '../composables/useStatus';
