@@ -18,6 +18,7 @@ import {
   presentContractV2Form,
 } from '../src/app/presentation/contractFormPresenter';
 import {
+  authoritativeSectionTitle,
   composeCanonicalFormFloorplan,
   projectRelationNode,
   suppressRepeatedTitles,
@@ -2579,6 +2580,16 @@ semanticEditNameNode.fields.push({
 });
 const semanticEditFloorplan = composeCanonicalFormFloorplan(semanticEditModel);
 assert.equal(semanticEditFloorplan.decisionMode, true, 'semantic create/edit forms must enter the Product Floorplan');
+assert.equal(
+  authoritativeSectionTitle([{ title: 'Declared identity region' } as never]),
+  'Declared identity region',
+  'task region titles must reuse a single authoritative node title',
+);
+assert.equal(
+  authoritativeSectionTitle([{ title: 'First declared region' }, { title: 'Second declared region' }] as never),
+  '',
+  'task region titles must remain empty when the region contains conflicting declarations',
+);
 const nativeAuthoritySnapshot = snapshot();
 nativeAuthoritySnapshot.formStructureContract = governedFormStructure('context');
 nativeAuthoritySnapshot.formStructureContract!.mode = 'native_structured_form';

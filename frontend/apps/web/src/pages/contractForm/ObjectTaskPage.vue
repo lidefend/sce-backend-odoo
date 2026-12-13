@@ -17,12 +17,12 @@
     <ScCard
       v-if="summaryNodes.length"
       class="object-task-page__summary"
-      aria-label="关键业务摘要"
+      :aria-label="regionTitle('summary') || undefined"
       data-floorplan-region="summary"
       data-form-section-target="floorplan:summary"
       data-section-content-kind="semantic-section"
       data-section-source-identity="floorplan:summary"
-      data-section-title="概览"
+      :data-section-title="regionTitle('summary') || undefined"
       data-canonical-zone="primary"
       :bordered="true"
       appearance="summary"
@@ -42,13 +42,13 @@
     <ScCard
       v-if="decisionInputNodes.length"
       class="object-task-page__decision-input"
-      aria-label="关键办理金额"
+      :aria-label="regionTitle('decisionInput') || undefined"
       data-floorplan-region="decision-input"
       data-form-section-target="floorplan:decision-input"
       data-section-content-kind="semantic-section"
       data-section-source-identity="floorplan:decision-input"
-      data-section-title="关键金额"
-      title="关键金额"
+      :data-section-title="regionTitle('decisionInput') || undefined"
+      :title="regionTitle('decisionInput')"
       data-canonical-zone="primary"
       :bordered="true"
       appearance="task-section"
@@ -93,13 +93,13 @@
     <ScCard
       v-if="coreInputNodes.length"
       class="object-task-page__core-input"
-      aria-label="基本信息"
+      :aria-label="regionTitle('coreInput') || undefined"
       data-floorplan-region="core-input"
       data-form-section-target="floorplan:core-input"
       data-section-content-kind="semantic-section"
       data-section-source-identity="floorplan:core-input"
-      data-section-title="基本信息"
-      title="基本信息"
+      :data-section-title="regionTitle('coreInput') || undefined"
+      :title="regionTitle('coreInput')"
       data-canonical-zone="primary"
       :bordered="true"
       appearance="task-section"
@@ -118,11 +118,11 @@
     <ScCard
       v-if="conditionInputNodes.length"
       class="object-task-page__condition-input"
-      aria-label="当前办理条件"
+      :aria-label="regionTitle('conditionInput') || undefined"
       data-floorplan-region="condition-input"
-      data-section-title="办理条件"
+      :data-section-title="regionTitle('conditionInput') || undefined"
       data-canonical-zone="primary"
-      title="当前办理条件"
+      :title="regionTitle('conditionInput')"
       :bordered="true"
       appearance="task-section"
     >
@@ -161,7 +161,7 @@
     <section
       v-if="!decisionMode && riskNodes.length"
       class="object-task-page__risk"
-      aria-label="风险与阻断"
+      :aria-label="regionTitle('risk') || undefined"
       data-floorplan-region="risk"
       data-canonical-zone="primary"
     >
@@ -192,13 +192,13 @@
       <ScCard
         v-if="contextNodes.length"
         class="object-task-page__context"
-        aria-label="业务上下文"
+        :aria-label="regionTitle('context') || undefined"
         data-floorplan-region="business-context"
         :data-form-section-target="contextSectionLinks.length ? undefined : 'floorplan:business-context'"
         :data-section-content-kind="contextSectionLinks.length ? undefined : 'semantic-section'"
         :data-section-source-identity="contextSectionLinks.length ? undefined : 'floorplan:business-context'"
-        :data-section-title="contextSectionLinks.length ? undefined : '基本资料'"
-        :title="contextSectionLinks.length ? '' : '基本资料'"
+        :data-section-title="contextSectionLinks.length ? undefined : (regionTitle('context') || undefined)"
+        :title="contextSectionLinks.length ? '' : regionTitle('context')"
         :data-contract-classification-gap="contextHasUnclassifiedFields ? 'unclassified-readonly-fields' : undefined"
         data-canonical-zone="primary"
         :bordered="true"
@@ -252,9 +252,9 @@
       v-if="presentableRelationNodes.length"
       class="object-task-page__relation"
       role="region"
-      aria-label="关系明细"
+      :aria-label="regionTitle('relation') || undefined"
       data-floorplan-region="relation"
-      data-section-title="关系明细"
+      :data-section-title="regionTitle('relation') || undefined"
       data-canonical-zone="primary"
     >
       <CanonicalFormNodeRenderer
@@ -270,7 +270,7 @@
     <ScCard
       v-if="postRelationInputNodes.length"
       class="object-task-page__post-relation-input"
-      :aria-label="postRelationInputTitle || '未分类业务信息'"
+      :aria-label="postRelationInputTitle || undefined"
       data-floorplan-region="post-relation-input"
       :data-form-section-target="postRelationSectionLinks.length ? undefined : (postRelationInputTitle ? 'floorplan:post-relation-input' : undefined)"
       :data-section-content-kind="postRelationSectionLinks.length || !postRelationInputTitle ? undefined : 'semantic-section'"
@@ -310,12 +310,12 @@
     <section
       v-if="subordinateNodes.length"
       class="object-task-page__subordinate"
-      aria-label="附件与从属信息"
+      :aria-label="regionTitle('subordinate') || undefined"
       data-floorplan-region="subordinate"
       data-form-section-target="floorplan:subordinate"
       data-section-content-kind="semantic-section"
       data-section-source-identity="floorplan:subordinate"
-      data-section-title="附件与辅助信息"
+      :data-section-title="regionTitle('subordinate') || undefined"
       data-canonical-zone="subordinate"
     >
       <CanonicalFormNodeRenderer
@@ -331,7 +331,7 @@
     <section
       v-if="hasCollaboration"
       class="object-task-page__activity"
-      aria-label="活动"
+      :aria-label="activityTitle || undefined"
       data-floorplan-region="activity"
       data-form-section-target="surface:activity"
       data-section-content-kind="collaboration-panel"
@@ -364,6 +364,7 @@
 import { useOptionalStandardDetailComposition } from './standardDetailCompositionRuntime';
 import { computed } from 'vue';
 import type { CanonicalAuditEvent, CanonicalFormNode } from '../../app/presentation/canonicalFormRenderModel';
+import type { CanonicalFormRegionTitles } from '../../app/presentation/canonicalFormFloorplan';
 import type { FormSectionFieldActionPayload, FormSectionFieldChange } from '../../components/template/formSection.types';
 import type { RelationFieldAdapter } from '../../components/template/relationField.types';
 import CanonicalFormNodeRenderer from './CanonicalFormNodeRenderer.vue';
@@ -412,6 +413,7 @@ const props = defineProps<{
   auditAuthorized?: boolean;
   collaborationTitle?: string;
   decisionMode?: boolean;
+  regionTitles?: CanonicalFormRegionTitles;
 }>();
 const emit = defineEmits<{ 'field-change': [payload: FormSectionFieldChange]; 'field-action': [payload: FormSectionFieldActionPayload] }>();
 const presentableRelationNodes = computed(() => props.relationNodes.filter((node) => (
@@ -432,6 +434,7 @@ const postRelationSectionLinks = computed(() => governedFormStructureSectionNavi
 // data (a non-empty audit timeline) never decides visibility.
 const auditRegionVisible = computed(() => props.auditAuthorized === true);
 const activityTitle = computed(() => props.collaborationTitle || '');
+const regionTitle = (key: keyof CanonicalFormRegionTitles) => props.regionTitles?.[key] || '';
 const surfaceSectionLinks = computed<WorkspaceSectionNavigationItem[]>(() => (
   contractSurfaceNavigationItems(props.sectionSurfaces || [])
 ));
@@ -470,12 +473,16 @@ function floorplanSection(
   };
 }
 const sectionLinks = computed(() => uniqueSectionLinks([
-  props.summaryNodes.length ? floorplanSection('summary', '概览', 'summary') : null,
-  props.decisionInputNodes.length ? floorplanSection('decision-input', '关键金额', 'summary') : null,
+  props.summaryNodes.length && regionTitle('summary')
+    ? floorplanSection('summary', regionTitle('summary'), 'summary') : null,
+  props.decisionInputNodes.length && regionTitle('decisionInput')
+    ? floorplanSection('decision-input', regionTitle('decisionInput'), 'summary') : null,
   ...coreSectionLinks.value,
-  props.coreInputNodes.length && !coreSectionLinks.value.length ? floorplanSection('core-input', '基本信息', 'task') : null,
+  props.coreInputNodes.length && !coreSectionLinks.value.length && regionTitle('coreInput')
+    ? floorplanSection('core-input', regionTitle('coreInput'), 'task') : null,
   ...contextSectionLinks.value,
-  props.contextNodes.length && !contextSectionLinks.value.length ? floorplanSection('business-context', '基本资料', 'context') : null,
+  props.contextNodes.length && !contextSectionLinks.value.length && regionTitle('context')
+    ? floorplanSection('business-context', regionTitle('context'), 'context') : null,
   ...supplementarySectionLinks.value,
   ...businessSectionLinks.value,
   ...relationSectionLinks.value,
@@ -487,7 +494,8 @@ const sectionLinks = computed(() => uniqueSectionLinks([
   props.postRelationInputNodes.length && !postRelationSectionLinks.value.length && props.postRelationInputTitle
     ? floorplanSection('post-relation-input', props.postRelationInputTitle || '补充信息', 'context')
     : null,
-  props.subordinateNodes.length ? floorplanSection('subordinate', '附件与辅助信息', 'context') : null,
+  props.subordinateNodes.length && regionTitle('subordinate')
+    ? floorplanSection('subordinate', regionTitle('subordinate'), 'context') : null,
   ...surfaceSectionLinks.value,
 ].filter((item): item is WorkspaceSectionNavigationItem => Boolean(item))));
 

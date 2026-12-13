@@ -71,6 +71,18 @@ class ProductPagePatternGuardTest(unittest.TestCase):
         with patch("pathlib.Path.read_text", altered):
             self.assertTrue(any("after relation details" in item for item in validate()))
 
+    def test_task_floorplan_region_titles_must_come_from_floorplan(self):
+        real = Path.read_text
+
+        def altered(path, *args, **kwargs):
+            value = real(path, *args, **kwargs)
+            if path.name in {"ObjectTaskPage.vue", "ContractFormDriverHost.vue"}:
+                return value.replace(":region-titles=\"floorplan.regionTitles\"", ":region-titles=\"{}\"", 1)
+            return value
+
+        with patch("pathlib.Path.read_text", altered):
+            self.assertTrue(any("region-titles" in item for item in validate()))
+
 
 if __name__ == "__main__":
     unittest.main()
