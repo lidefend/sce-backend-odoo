@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "LC-PRO-02-CHANGE-SET-IMPACT-20261213",
+    "title": "Close unified change-set impact confirmation for publish and rollback",
+    "status": "active",
+    "formal_product_layer": "P3",
+    "layer_target": "Business configuration change-set impact confirmation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic_admin",
+    "objective": "Derive publish and rollback impact from the declared change-set items and require confirmation before applying either operation.",
+    "why_here": "Impact confirmation is an administrator presentation responsibility over an already authoritative change-set payload; no new configuration semantics are required.",
+    "why_not_elsewhere": [
+      "The backend already returns the item identity, role, model, action, view, risk and company facts.",
+      "The existing stage, validate, preview, publish and rollback lifecycle already owns execution.",
+      "Only the frontend confirmation surface is missing item-level impact disclosure."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/views/businessConfigSurface/changeSetImpact.ts",
+        "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigImpactDialog.vue",
+        "frontend/apps/web/src/views/businessConfigSurface/template.html",
+        "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigImpactDialog.ts",
+        "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigPublishLifecycle.ts",
+        "frontend/apps/web/scripts/business_config_change_set_presentation_test.ts",
+        "frontend/apps/web/scripts/business_config_context_race_test.mjs",
+        "scripts/verify/low_code_publish_boundary_guard.mjs"
+      ],
+      "product_behavior": "Publish and rollback confirmations list every declared affected page, role and configuration type, highlight high-risk items, and show the current company before execution."
+    },
+    "exclusions": [
+      "Backend change-set schema, lifecycle or write semantics",
+      "Business configuration payload generation",
+      "Permission, workflow or approval decisions",
+      "ORM, database migration, deployment or user acceptance"
+    ],
+    "run": ".agent/runs/LC-PRO-02-CHANGE-SET-IMPACT-20261213/run.json"
+  }
+}
