@@ -181,7 +181,7 @@ _PROJECT_DASHBOARD_ROW_ACTION = {
     "name": "open_project_dashboard",
     "label": "进入项目驾驶舱",
     "intent": "open",
-    "target": {"view_type": "form", "entry_intent": "explicit_readonly"},
+    "target": {"view_type": "form"},
     "trigger": "row_click",
     "level": "row",
     "target_scope": "row",

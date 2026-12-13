@@ -168,7 +168,7 @@ def _is_native_row_open(contract: dict[str, Any], row: dict[str, Any], model: st
         and identity.get("actionType") == "ir.actions.act_window"
         and identity.get("model") == target.get("model") == entry.get("model") == model
         and action_id == target.get("action_id") == entry.get("action_id")
-        and entry.get("record_id") == "${id}" and entry.get("entry_intent") in {"open", "explicit_readonly"}
+        and entry.get("record_id") == "${id}" and entry.get("entry_intent") == "open"
         and _dict(native.get("projectionAvailability")).get("status") == "available"
         and page_status.get("pageVisible") is not False and page_status.get("pageAuth") in {"read", "edit", "admin"}
     )

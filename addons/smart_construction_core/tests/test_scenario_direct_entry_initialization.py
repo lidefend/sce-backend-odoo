@@ -520,6 +520,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         action = menu.action
         form = action.view_ids.filtered(lambda row: row.view_mode == "form").view_id
         self.assertEqual(form, self.env.ref("smart_construction_core.view_project_dashboard_readonly_form"))
+        self.assertIs(ast.literal_eval(action.context).get("edit"), False)
         actor = self.env["res.users"].with_context(no_reset_password=True).create({
             "name": "Project dashboard contract fact",
             "login": "project-dashboard-contract-fact",
@@ -565,16 +566,19 @@ class TestScenarioDirectInitialization(TransactionCase):
         target = card["target"]
         entry = target["record_entry"]
         self.assertEqual(entry["record_id"], "${id}")
-        self.assertEqual(entry["entry_intent"], "explicit_readonly")
+        self.assertEqual(entry["entry_intent"], "open")
+        self.assertIs(entry["model_write_authority"], False)
         self.assertEqual((entry["model"], entry["menu_id"], entry["action_id"]),
                          (action.res_model, menu.id, action.id))
         detail = read(
             scene_key=target.get("scene_key") or board["sceneEnvelope"]["identity"]["key"],
-            record_id=project.id, render_profile="readonly",
+            record_id=project.id,
         )
         self.assertEqual(detail["pageInfo"]["viewType"], "form")
         self.assertEqual(detail["dataContract"]["mainData"]["id"], project.id)
         self.assertEqual(detail["dataContract"]["dataMeta"]["sourceContext"]["formViewId"], form.id)
+        self.assertEqual(detail["statusContract"]["globalStatus"]["pageAuth"], "read")
+        self.assertIs(detail["statusContract"]["globalStatus"]["effectiveRecordCapabilities"]["write"], False)
 
     def _assert_installed_project_intake_scene(self):
         import logging

@@ -7698,10 +7698,9 @@ def _complete_native_row_record_entry(
         0,
     )
     global_status = _dict(_dict(contract.get("statusContract")).get("globalStatus"))
-    model_rights = _dict(global_status.get("modelRights"))
-    write_authority = model_rights.get("write")
+    write_authority = _dict(global_status.get("effectiveRecordCapabilities")).get("write")
     if not isinstance(write_authority, bool):
-        write_authority = _dict(global_status.get("effectiveRecordCapabilities")).get("write")
+        write_authority = _dict(global_status.get("modelRights")).get("write")
     if not model or not action_id or not isinstance(write_authority, bool):
         return
 
@@ -7731,9 +7730,7 @@ def _complete_native_row_record_entry(
     target["record_entry"] = {
         "model": model,
         "record_id": "${id}",
-        "entry_intent": (
-            "explicit_readonly" if target.get("entry_intent") == "explicit_readonly" else "open"
-        ),
+        "entry_intent": "open",
         "model_write_authority": write_authority,
         "action_id": action_id,
         **({"menu_id": menu_id} if menu_id else {}),
@@ -7933,8 +7930,6 @@ def _append_ui_contract_row_actions(
                 "route": payload.get("route") or row.get("route"),
                 "target": payload.get("target"),
             }
-            if form_open and declared_target.get("entry_intent") == "explicit_readonly":
-                target["entry_intent"] = "explicit_readonly"
             button = {}
             _complete_native_row_record_entry(contract, ui, row, target, source=source)
         else:

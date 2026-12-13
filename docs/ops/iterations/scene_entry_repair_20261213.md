@@ -4,7 +4,7 @@ Baseline `6474dcd00a5d632ea4452592ed53ed39c6383ed4`. Scope covers P0 route and a
 
 Practice RC 109 reproduced both failures through menu clicks. The published workspace route was rewritten to a native page route. The project card retained the retired `project.management` identity and the browser ignored its explicit denial. PIT-027 applies to both paths.
 
-The workspace uses its authorized route. The project card projects a read-only record entry from the originating native menu and action. The collection runtime checks the final action and button status before opening the record. The existing dashboard Action continues to select the installed read-only Form View. This source change needs no data migration.
+The workspace uses its authorized route. The project card projects a record entry from the originating native menu and action. Effective record rights carry the Action's edit denial through to the row entry. PR #476 introduced the dashboard Form View. PR #574 moved the edit restriction to the dashboard Action and restored neutral View attributes. The collection runtime checks the final action and button status before opening the record. This source change needs no data migration.
 
 - `verify.product.fact_closure.orm` covers the installed kanban Action, its final allowed row action, the materialized clicked record, and the exact installed dashboard Form View.
 - `verify.nav.pro01r.route_authority.unit` and `verify.frontend.collection_row_action_identity.unit` cover workspace admission and denied row non-execution.
