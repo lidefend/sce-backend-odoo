@@ -1,0 +1,127 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6474dcd00a5d632ea4452592ed53ed39c6383ed4",
+  "scope": [
+    "scripts/audit/init_data_fact_inventory.py",
+    "scripts/audit/test_init_data_fact_inventory.py",
+    "docs/audit/init_data_01/INIT_DATA_01_FACT_AUDIT_REPORT.md",
+    "docs/audit/init_data_01/README.md",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/audit/init_data_01/runtime_reconciliation_demo.json",
+    "docs/audit/init_data_01/runtime_reconciliation_standard.json",
+    "docs/audit/init_data_01/installed_facts_demo.csv",
+    "docs/audit/init_data_01/installed_facts_standard.csv",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/init_data_01_s1_remediation_20261213.md",
+    ".agent/goals/INIT-DATA-01-S1-REMEDIATION-20261213.yaml",
+    ".agent/runs/INIT-DATA-01-S1-REMEDIATION-20261213/run.json",
+    ".agent/active-runs.json"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing worktree-scoped local.clean PostgreSQL/odoo carrier and uniquely named disposable standard/demo audit databases only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.init_data.fact_inventory.unit verify.init_data.fact_inventory.static verify.init_data.standard.orm verify.init_data.demo.orm verify.agent.ledger.unit",
+      "reason": "Targeted parser and fail-closed tests plus fresh standard/demo installation reconciliation are required."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI for a separate correction PR",
+      "reason": "The merged baseline PR cannot carry follow-up commits; the owner directed this remediation to use a separate PR."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "No deployment or release candidate is selected."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend or shared contract consumer changes are in scope."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "inventory_unit": {
+      "target": "verify.init_data.fact_inventory.unit",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "make/init_data_audit.mk"
+      ],
+      "kind": "offline"
+    },
+    "static_inventory": {
+      "target": "verify.init_data.fact_inventory.static",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "config/tenant/module_sets.v1.json",
+        "addons",
+        "demo_addons"
+      ],
+      "kind": "offline"
+    },
+    "standard_installation": {
+      "target": "verify.init_data.standard.orm",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "config/tenant/module_sets.v1.json",
+        "addons",
+        "make/init_data_audit.mk",
+        "docker-compose.yml",
+        ".env.local.clean"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/init-data-audit/standard/readback.json"
+      }
+    },
+    "demo_installation": {
+      "target": "verify.init_data.demo.orm",
+      "inputs": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "config/tenant/module_sets.v1.json",
+        "addons",
+        "demo_addons",
+        "make/init_data_audit.mk",
+        "docker-compose.yml",
+        ".env.local.clean"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/init-data-audit/demo/readback.json"
+      }
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-01-S1-REMEDIATION-20261213.yaml",
+        ".agent/runs/INIT-DATA-01-S1-REMEDIATION-20261213/run.json",
+        "docs/ops/iterations/init_data_01_s1_remediation_20261213.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Review the corrected facts and generated evidence, commit one clean candidate, publish it as a separate PR, and wait for exact-head required checks.",
+  "id": "INIT-DATA-01-S1-REMEDIATION-20261213",
+  "branch": "fix/init-data-fact-audit-integrity-v2-20261213",
+  "status": "active",
+  "goal": ".agent/goals/INIT-DATA-01-S1-REMEDIATION-20261213.yaml",
+  "record": "docs/ops/iterations/init_data_01_s1_remediation_20261213.md"
+}

@@ -8,6 +8,8 @@ This directory contains the read-only initialization-data fact audit started on
 - [Record-level CSV](init_data_fact_inventory.csv)
 - [Standard installation reconciliation](runtime_reconciliation_standard.json)
 - [Demo installation reconciliation](runtime_reconciliation_demo.json)
+- [Standard record-level installed facts](installed_facts_standard.csv)
+- [Demo record-level installed facts](installed_facts_demo.csv)
 
 The inventory is evidence for later INIT-02 through INIT-12 design and cleanup.
 It is not a cleanup result, a new CI gate or a product-delivery claim.
