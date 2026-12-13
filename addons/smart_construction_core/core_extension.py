@@ -179,7 +179,7 @@ for _scene_semantic_profile in (
 _PROJECT_DASHBOARD_ROW_ACTION = {
     "key": "open_project_dashboard",
     "name": "open_project_dashboard",
-    "label": "进入项目驾驶舱",
+    "label": "进入项目驾驶仓",
     "intent": "open",
     "target": {"view_type": "form"},
     "trigger": "row_click",

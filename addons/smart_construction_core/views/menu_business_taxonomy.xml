@@ -611,7 +611,7 @@
         <field name="sequence">10</field>
     </record>
     <record id="menu_sc_project_dashboard" model="ir.ui.menu">
-        <field name="name">项目驾驶舱</field>
+        <field name="name">项目驾驶仓</field>
         <field name="parent_id" ref="smart_construction_core.menu_sc_projection_root" />
         <field name="sequence">20</field>
     </record>
@@ -657,7 +657,7 @@
         <field name="parent_id" ref="smart_construction_core.menu_sc_project_management_group" />
         <field name="sequence">25</field>
     </record>
-    <menuitem id="menu_sc_project_kanban" name="项目看板" parent="smart_construction_core.menu_sc_project_management_group" action="smart_construction_core.action_project_dashboard" sequence="30" groups="smart_construction_core.group_sc_cap_project_read" />
+    <menuitem id="menu_sc_project_kanban" name="项目驾驶仓" parent="smart_construction_core.menu_sc_project_management_group" action="smart_construction_core.action_project_dashboard" sequence="30" groups="smart_construction_core.group_sc_cap_project_read" />
     <record id="menu_sc_project_management_scene" model="ir.ui.menu">
         <field name="parent_id" ref="smart_construction_core.menu_sc_project_management_group" />
         <field name="action" eval="False" />

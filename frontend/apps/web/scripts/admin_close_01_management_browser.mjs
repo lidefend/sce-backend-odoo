@@ -438,7 +438,8 @@ try {
     await businessPage.goto(`${BASE_URL}/t/${ENTRY_NAMESPACE}/`, { waitUntil: 'domcontentloaded' });
   }
   const ledgerMenu = businessPage.getByText('项目台账', { exact: true }).first();
-  const dashboardMenu = businessPage.getByText('项目看板', { exact: true }).first();
+  const dashboardLabel = '项目驾驶仓';
+  const dashboardMenu = businessPage.getByText(dashboardLabel, { exact: true }).first();
   if (ledgerMenuId > 0) {
     // The resolved formal navigation identity is the authoritative route.
   } else if (await ledgerMenu.count()) {
@@ -467,7 +468,7 @@ try {
     }
   } else {
     check(
-      businessText.includes('项目台账') || businessText.includes('项目看板') || businessText.includes('访问被拒绝') || businessText.includes('权限'),
+      businessText.includes('项目台账') || businessText.includes(dashboardLabel) || businessText.includes('访问被拒绝') || businessText.includes('权限'),
       'ordinary business user receives an explicit formal project result',
     );
   }
@@ -476,7 +477,7 @@ try {
     route: businessPage.url(),
     outcome: businessText.includes('项目台账')
       ? 'project_ledger_available'
-      : businessText.includes('项目看板')
+      : businessText.includes(dashboardLabel)
         ? 'project_dashboard_available'
         : 'explicit_denial',
   };

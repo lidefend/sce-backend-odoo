@@ -12,7 +12,7 @@ MANIFEST = ROOT / "addons/smart_construction_core/__manifest__.py"
 PARENT = "smart_construction_core.menu_sc_workspace_center"
 EXPECTED = {
     "menu_sc_operating_metrics_project": ("数据总览", "10"),
-    "menu_sc_project_kanban": ("项目看板", "20"),
+    "menu_sc_project_kanban": ("项目驾驶仓", "20"),
     "menu_sc_workbench_my_todo_fact": ("待办事项", "30"),
 }
 
