@@ -4,8 +4,8 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5486`
-- Files requiring split plan: `96`
+- Scanned files: `5488`
+- Files requiring split plan: `97`
 - Files above warning threshold: `181`
 
 ## Split Plan Required
@@ -62,6 +62,7 @@ Generated from repository source files. This report is informational during the 
 | 2034 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2022 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
+| 1988 | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 1980 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1967 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
@@ -349,6 +350,7 @@ Generated from repository source files. This report is informational during the 
 | 2034 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2022 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
+| 1988 | split_plan_required | Python source | `scripts/audit/init_data_fact_inventory.py` |
 | 1980 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1967 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
@@ -378,7 +380,6 @@ Generated from repository source files. This report is informational during the 
 | 1652 | split_plan_required | Python source | `scripts/release/release_publication.py` |
 | 1645 | split_plan_required | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1626 | split_plan_required | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
-| 1618 | split_plan_required | Python source | `scripts/ops/registry_audit_environment.py` |
 
 ## Interpretation
 

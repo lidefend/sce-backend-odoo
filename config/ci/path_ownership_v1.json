@@ -2,6 +2,47 @@
   "schema_version": "ci-path-ownership/v1",
   "categories": [
     {
+      "id": "init_data_fact_audit",
+      "patterns": [
+        "Makefile",
+        "make/init_data_audit.mk",
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "scripts/audit/verification_lane_baseline.json",
+        "scripts/audit/verification_lane_dispositions.json",
+        "docs/audit/init_data_01/**",
+        "docs/ops/iterations/init_data_01_fact_audit_20261213.md"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.init_data.fact_inventory.unit",
+        "verify.init_data.fact_inventory.static",
+        "verify.agent.ledger.unit",
+        "verify.ci.path_ownership.unit"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "init_data_path_ownership_registry",
+      "patterns": [
+        "config/ci/path_ownership_v1.json"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.ci.path_ownership.unit",
+        "verify.ci.workflow.contract"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "contract_v2_render_authority_tooling",
       "patterns": [
         "scripts/verify/contract_v2_render_authority_matrix.py",

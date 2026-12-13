@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "INIT-DATA-01-FACT-AUDIT-20261213",
+    "title": "Audit every product initialization-data producer and installed fact",
+    "status": "active",
+    "formal_product_layer": "P4 initialization-data audit over P0/P1 product facts",
+    "layer_target": "Standard product, demo and acceptance initialization-data provenance",
+    "module": [
+      "sc_norm_engine",
+      "smart_construction_bootstrap",
+      "smart_core",
+      "smart_scene",
+      "smart_construction_core",
+      "smart_construction_portal",
+      "smart_construction_scene",
+      "smart_license_core",
+      "smart_construction_bundle",
+      "smart_construction_seed",
+      "smart_construction_demo",
+      "smart_construction_acceptance_fixture"
+    ],
+    "standard_vs_user_specific": "audit_only_no_product_semantic_change",
+    "objective": "Build a record-level, source-to-installed-database inventory of initialization data and classify every fact for later KEEP/NORMALIZE/COMPLETE/MERGE/TEMPLATE/ISOLATE/REMOVE remediation without changing product data.",
+    "why_here": "Initialization facts cross manifests, XML, CSV, hooks, seed profiles, model defaults and explicit demo carriers; only a cross-layer audit can distinguish intended product facts from isolated demo/test data.",
+    "why_not_elsewhere": [
+      "Product XML, hooks, models and seed profiles are read-only in this audit.",
+      "The audit must not infer product classifications that belong to INIT-02 through INIT-12 design work.",
+      "Runtime evidence must use disposable standard and demo identities, never a persistent development or customer database.",
+      "The audit output is not a CI gate and does not establish product delivery."
+    ],
+    "blast_radius": {
+      "paths": [
+        "Makefile",
+        "make/init_data_audit.mk",
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "docs/audit/init_data_01",
+        "docs/ops/iterations/init_data_01_fact_audit_20261213.md"
+      ],
+      "product_behavior": "No product source or persistent database behavior changes; only read-only audit tooling, reports and execution records are added."
+    },
+    "acceptance": [
+      "Every standard, demo and acceptance producer path in the declared module sets is inventoried.",
+      "Manifest XML/CSV records, hooks, seed profiles, model defaults, enterprise creation and explicit demo/test carriers are distinguishable.",
+      "Fresh standard and demo installations reconcile declared XMLIDs with installed records without using a persistent database.",
+      "Installed records without source XMLIDs are captured from declared dynamic producer models.",
+      "Every inventory row has L0-L6 layering, an explicit remediation class and unknown facts fail closed instead of being inferred.",
+      "A single audit report and machine-readable inventory expose duplicate sources, placeholder labels, English/technical labels, coverage gaps, user-maintenance and upgrade-risk facts."
+    ],
+    "exclusions": [
+      "Product XML, CSV, Python hook, model, seed or demo modifications",
+      "Industry classification or management-template design",
+      "Contract V2, permissions, module architecture or model ownership changes",
+      "Persistent development, sample, acceptance, customer or production database writes",
+      "Practice business-data modification",
+      "New regular CI gates",
+      "Deployment or user acceptance claims"
+    ],
+    "rollback": "Discard this audit-only branch and delete its disposable standard/demo audit databases; no product fact or persistent business data is changed.",
+    "run": ".agent/runs/INIT-DATA-01-FACT-AUDIT-20261213/run.json"
+  }
+}

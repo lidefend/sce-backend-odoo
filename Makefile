@@ -274,3 +274,4 @@ include make/frontend.mk
 include make/codex.mk
 include make/dev_test.mk
 include make/ci.mk make/registry_audit.mk make/role_authority.mk
+include make/init_data_audit.mk
