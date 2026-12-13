@@ -64,7 +64,7 @@ INIT-DATA-04 审计 PR #1262 已通过产品评审和受保护合并：
 | Local targeted | `make verify.init_data.demo.orm` | not_run，可选模板不参与 Demo 安装，复用既有安装事实 |
 | Local targeted | `make verify.agent.ledger.unit` | PASS，18 tests |
 | Local targeted | `make verify.docs.links` | PASS，5 tests |
-| Remote integration | exact-head required PR CI | pending |
+| Remote integration | exact-head required PR CI | PASS，13 成功、4 跳过、0 失败 |
 | Scheduled release | excluded | 本批不选择发布版本 |
 
 ## 当前状态
@@ -76,4 +76,5 @@ Demo 重建在模块安装完成前已由受管审计入口清理其隔离数据
 导入链路进入当前公司。静态事实来源摘要为
 `fc90f8327834969fc9e15fb53388cff8b595df844ebd1327a780ce45922e7dca`。
 
-本批本地验证已完成，待提交并发布独立 PR。未合并、未部署，不宣称用户验收。
+本批已通过 PR #1263 合并为 `8ee4d4c46c811e9dba22a807c9144f1c45cbbfec`。Daily main 已同步，
+批次台账关闭；未部署，不宣称用户验收。

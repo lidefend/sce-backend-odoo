@@ -1,0 +1,1396 @@
+#!/usr/bin/env python3
+"""Build a source-derived enterprise role authority matrix without Odoo imports."""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import csv
+import hashlib
+import io
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+from xml.etree import ElementTree
+
+
+ROOT = Path(__file__).resolve().parents[2]
+CORE = ROOT / "addons/smart_construction_core"
+PRODUCT_POLICY = CORE / "data/formal_business_product_menu_policy_v1.json"
+ACL_PATH = CORE / "security/ir.model.access.csv"
+APPROVAL_PATH = CORE / "models/support/approval_policy.py"
+MANIFEST_PATH = CORE / "__manifest__.py"
+OUTPUT_ROOT = ROOT / "docs/audit/init_data_04b"
+
+REF_RE = re.compile(r"ref\(['\"]([^'\"]+)['\"]\)")
+GROUP_RESET_RE = re.compile(r"\(6\s*,\s*0\s*,\s*\[(.*?)\]\)", re.S)
+GROUP_ADD_RE = re.compile(r"\(4\s*,\s*ref\(['\"]([^'\"]+)['\"]\)\)")
+GROUP_REMOVE_RE = re.compile(r"\(3\s*,\s*ref\(['\"]([^'\"]+)['\"]\)\)")
+
+
+def module_for_path(path: Path) -> str:
+    parts = path.relative_to(ROOT).parts
+    if len(parts) >= 2 and parts[0] in {"addons", "demo_addons", "customer_addons"}:
+        return parts[1]
+    return ""
+
+
+def xmlid_for(path: Path, record_id: str) -> str:
+    module = module_for_path(path)
+    return f"{module}.{record_id}" if module else record_id
+
+
+def refs(text: str) -> list[str]:
+    return [value for value in REF_RE.findall(text or "") if value]
+
+
+def qualify_ref(value: str, path: Path) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    return text if "." in text else f"{module_for_path(path)}.{text}"
+
+
+def refs_for_path(text: str, path: Path) -> list[str]:
+    return [qualify_ref(value, path) for value in refs(text)]
+
+
+def load_manifest_data() -> list[Path]:
+    tree = ast.parse(MANIFEST_PATH.read_text(encoding="utf-8"))
+    manifest = next(
+        (
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "__manifest__" for target in node.targets)
+        ),
+        {},
+    )
+    return [CORE / value for value in manifest.get("data", []) if value.endswith(".xml")]
+
+
+def ordered_xml_files() -> list[Path]:
+    ordered = load_manifest_data()
+    seen = {path.resolve() for path in ordered}
+    for path in sorted((ROOT / "addons").rglob("*.xml")):
+        if path.resolve() not in seen:
+            ordered.append(path)
+            seen.add(path.resolve())
+    return ordered
+
+
+def apply_group_commands(current: set[str], eval_text: str, path: Path) -> set[str]:
+    text = eval_text or ""
+    reset_match = GROUP_RESET_RE.search(text)
+    if reset_match:
+        current = set(refs_for_path(reset_match.group(1), path))
+    for value in GROUP_ADD_RE.findall(text):
+        current.add(qualify_ref(value, path))
+    for value in GROUP_REMOVE_RE.findall(text):
+        current.discard(qualify_ref(value, path))
+    return current
+
+
+def parse_group_graph(xml_files: list[Path]) -> dict[str, dict]:
+    graph: dict[str, dict] = {}
+    for path in xml_files:
+        try:
+            tree = ElementTree.parse(path)
+        except (ElementTree.ParseError, OSError):
+            continue
+        for record in tree.findall(".//record"):
+            if record.get("model") != "res.groups" or not record.get("id"):
+                continue
+            xmlid = xmlid_for(path, record.get("id"))
+            row = graph.setdefault(
+                xmlid,
+                {
+                    "xmlid": xmlid,
+                    "name": "",
+                    "implied_ids": set(),
+                    "capability_code": "",
+                    "capability_label": "",
+                    "capability_description": "",
+                    "capability_surface": "",
+                    "sources": [],
+                    "external": False,
+                },
+            )
+            row["sources"].append(str(path.relative_to(ROOT)))
+            for field in record.findall("field"):
+                field_name = field.get("name")
+                if field_name == "name" and (field.text or "").strip():
+                    row["name"] = (field.text or "").strip()
+                elif field_name == "implied_ids":
+                    row["implied_ids"] = apply_group_commands(
+                        row["implied_ids"],
+                        field.get("eval") or "",
+                        path,
+                    )
+                elif field_name == "sc_business_capability_code":
+                    row["capability_code"] = (field.text or "").strip()
+                elif field_name == "sc_business_capability_label":
+                    row["capability_label"] = (field.text or "").strip()
+                elif field_name == "sc_business_capability_description":
+                    row["capability_description"] = (field.text or "").strip()
+                elif field_name == "sc_business_capability_surface":
+                    row["capability_surface"] = (field.text or "").strip()
+    return graph
+
+
+def closure(
+    roots: set[str],
+    graph: dict[str, dict],
+    blocked_edges: set[tuple[str, str]] | None = None,
+) -> set[str]:
+    blocked = blocked_edges or set()
+    found: set[str] = set()
+    pending = list(roots)
+    while pending:
+        xmlid = pending.pop()
+        if xmlid in found:
+            continue
+        found.add(xmlid)
+        for child in graph.get(xmlid, {}).get("implied_ids", set()):
+            if (xmlid, child) not in blocked:
+                pending.append(child)
+    return found
+
+
+def capability_rows(closure_ids: set[str], graph: dict[str, dict]) -> list[dict]:
+    rows = []
+    for xmlid in sorted(closure_ids):
+        row = graph.get(xmlid, {})
+        if row.get("capability_code"):
+            rows.append(
+                {
+                    "code": row["capability_code"],
+                    "label": row.get("capability_label") or row.get("name") or "",
+                    "surface": row.get("capability_surface") or "",
+                    "group_xmlid": xmlid,
+                }
+            )
+    return rows
+
+
+def model_from_xmlid(value: str) -> str:
+    text = str(value or "").strip()
+    if "." in text:
+        text = text.rsplit(".", 1)[-1]
+    if text.startswith("model_"):
+        text = text[len("model_"):]
+    return text.replace("_", ".")
+
+
+def load_acl() -> list[dict]:
+    rows = []
+    with ACL_PATH.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            rows.append(
+                {
+                    "acl_id": row.get("id") or "",
+                    "name": row.get("name") or "",
+                    "model": model_from_xmlid(row.get("model_id:id") or ""),
+                    "group_xmlid": (row.get("group_id:id") or "").strip(),
+                    "read": row.get("perm_read") == "1",
+                    "write": row.get("perm_write") == "1",
+                    "create": row.get("perm_create") == "1",
+                    "unlink": row.get("perm_unlink") == "1",
+                    "source": str(ACL_PATH.relative_to(ROOT)),
+                }
+            )
+    return rows
+
+
+def load_rules(xml_files: list[Path]) -> list[dict]:
+    rows = []
+    for path in xml_files:
+        try:
+            tree = ElementTree.parse(path)
+        except (ElementTree.ParseError, OSError):
+            continue
+        for record in tree.findall(".//record"):
+            if record.get("model") != "ir.rule" or not record.get("id"):
+                continue
+            row = {
+                "xmlid": xmlid_for(path, record.get("id")),
+                "name": "",
+                "model": "",
+                "groups": set(),
+                "domain": "",
+                "source": str(path.relative_to(ROOT)),
+            }
+            for field in record.findall("field"):
+                field_name = field.get("name")
+                if field_name == "name":
+                    row["name"] = (field.text or "").strip()
+                elif field_name == "model_id":
+                    row["model"] = model_from_xmlid(field.get("ref") or "")
+                elif field_name == "groups":
+                    row["groups"] = set(refs_for_path(field.get("eval") or "", path))
+                elif field_name == "domain_force":
+                    row["domain"] = (field.text or "").strip()
+            rows.append(row)
+    return rows
+
+
+def parse_xml_ref_list(value: str, path: Path) -> set[str]:
+    return {
+        qualify_ref(item, path)
+        for item in str(value or "").split(",")
+        if item.strip()
+    }
+
+
+def load_menu_and_action_facts(xml_files: list[Path]) -> tuple[dict, dict]:
+    menus: dict[str, dict] = {}
+    actions: dict[str, dict] = {}
+    for path in xml_files:
+        try:
+            tree = ElementTree.parse(path)
+        except (ElementTree.ParseError, OSError):
+            continue
+        for node in tree.findall(".//menuitem"):
+            if not node.get("id"):
+                continue
+            xmlid = xmlid_for(path, node.get("id"))
+            menus[xmlid] = {
+                "xmlid": xmlid,
+                "name": node.get("name") or "",
+                "parent": qualify_ref(node.get("parent") or "", path),
+                "action": qualify_ref(node.get("action") or "", path),
+                "groups": parse_xml_ref_list(node.get("groups") or "", path),
+                "source": str(path.relative_to(ROOT)),
+            }
+        for record in tree.findall(".//record"):
+            model = record.get("model") or ""
+            if model not in {"ir.ui.menu", "ir.actions.act_window"} or not record.get("id"):
+                continue
+            xmlid = xmlid_for(path, record.get("id"))
+            target = menus if model == "ir.ui.menu" else actions
+            row = target.setdefault(
+                xmlid,
+                {
+                    "xmlid": xmlid,
+                    "name": "",
+                    "parent": "",
+                    "action": "",
+                    "groups": set(),
+                    "source": str(path.relative_to(ROOT)),
+                },
+            )
+            for field in record.findall("field"):
+                name = field.get("name")
+                if name == "name":
+                    row["name"] = (field.text or "").strip()
+                elif name == "parent_id":
+                    row["parent"] = qualify_ref(field.get("ref") or "", path)
+                elif name == "action":
+                    row["action"] = qualify_ref(field.get("ref") or "", path)
+                elif name == "groups_id":
+                    row["groups"] = set(refs_for_path(field.get("eval") or "", path))
+    return menus, actions
+
+
+def menu_visible(
+    menu_xmlid: str,
+    role_closure: set[str],
+    menus: dict[str, dict],
+    actions: dict[str, dict],
+) -> tuple[bool, list[str]]:
+    if not menu_xmlid:
+        return True, []
+    unresolved = []
+    current = menu_xmlid
+    seen = set()
+    action_xmlid = ""
+    while current and current not in seen:
+        seen.add(current)
+        menu = menus.get(current)
+        if not menu:
+            unresolved.append(f"menu:{current}")
+            break
+        if menu.get("groups") and not (menu["groups"] & role_closure):
+            return False, unresolved
+        action_xmlid = action_xmlid or menu.get("action") or ""
+        current = menu.get("parent") or ""
+    if action_xmlid:
+        action = actions.get(action_xmlid)
+        if not action:
+            unresolved.append(f"action:{action_xmlid}")
+        elif action.get("groups") and not (action["groups"] & role_closure):
+            return False, unresolved
+    return True, unresolved
+
+
+def parse_approval_constants() -> tuple[dict, dict]:
+    tree = ast.parse(APPROVAL_PATH.read_text(encoding="utf-8"))
+    values = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef) or node.name != "ScApprovalPolicy":
+            continue
+        for item in node.body:
+            if not isinstance(item, ast.Assign) or len(item.targets) != 1:
+                continue
+            target = item.targets[0]
+            if isinstance(target, ast.Name) and target.id in {
+                "APPROVAL_SCOPE_GROUP_XMLIDS",
+                "APPROVAL_SCOPE_LABELS",
+                "USER_VISIBLE_APPROVAL_TEMPLATES",
+            }:
+                values[target.id] = ast.literal_eval(item.value)
+    return (
+        values.get("APPROVAL_SCOPE_GROUP_XMLIDS", {}),
+        values.get("USER_VISIBLE_APPROVAL_TEMPLATES", {}),
+    )
+
+
+def scope_facts(role_closure: set[str], scope_groups: dict, templates: dict) -> dict:
+    scopes = sorted(
+        key for key, group_xmlid in scope_groups.items() if group_xmlid in role_closure
+    )
+    visible_templates = []
+    scope_set = set(scopes)
+    for template_code, template in templates.items():
+        template_scopes = [
+            scope_key
+            for _name, scope_key in template.get("steps", [])
+            if scope_key in scope_set
+        ]
+        if template_scopes:
+            visible_templates.append(
+                {
+                    "template_code": template_code,
+                    "executable_scope_keys": sorted(set(template_scopes)),
+                }
+            )
+    return {"scope_keys": scopes, "templates": visible_templates}
+
+
+def acl_facts(role_closure: set[str], acl_rows: list[dict]) -> dict:
+    by_model: dict[str, dict] = {}
+    for row in acl_rows:
+        if row["group_xmlid"] not in role_closure:
+            continue
+        target = by_model.setdefault(
+            row["model"],
+            {
+                "model": row["model"],
+                "read": False,
+                "write": False,
+                "create": False,
+                "unlink": False,
+                "grants": [],
+            },
+        )
+        for permission in ("read", "write", "create", "unlink"):
+            target[permission] = target[permission] or row[permission]
+        target["grants"].append(
+            {
+                "acl_id": row["acl_id"],
+                "group_xmlid": row["group_xmlid"],
+                "source": row["source"],
+            }
+        )
+    rows = [by_model[key] for key in sorted(by_model)]
+    return {
+        "model_count": len(rows),
+        "read_model_count": sum(row["read"] for row in rows),
+        "write_model_count": sum(row["write"] for row in rows),
+        "create_model_count": sum(row["create"] for row in rows),
+        "delete_model_count": sum(row["unlink"] for row in rows),
+        "models": rows,
+    }
+
+
+def rule_tag(row: dict) -> str:
+    text = f"{row.get('name', '')} {row.get('domain', '')}".lower()
+    tags = []
+    if "company" in text:
+        tags.append("company")
+    if "project" in text:
+        tags.append("project")
+    if "user" in text or "uid" in text or "create_uid" in text:
+        tags.append("user")
+    return ",".join(tags) or "other"
+
+
+def data_scope_facts(role_closure: set[str], rules: list[dict]) -> dict:
+    matched = []
+    for row in rules:
+        groups = row["groups"]
+        if groups and not (groups & role_closure):
+            continue
+        matched.append(
+            {
+                "xmlid": row["xmlid"],
+                "name": row["name"],
+                "model": row["model"],
+                "domain": row["domain"],
+                "groups": sorted(groups),
+                "scope_tags": rule_tag(row),
+                "source": row["source"],
+            }
+        )
+    counts = defaultdict(int)
+    for row in matched:
+        for tag in row["scope_tags"].split(","):
+            counts[tag] += 1
+    return {
+        "rule_count": len(matched),
+        "scope_tag_counts": dict(sorted(counts.items())),
+        "rules": matched,
+    }
+
+
+def visible_surface_facts(
+    role_closure: set[str],
+    product: dict,
+    menus: dict,
+    actions: dict,
+) -> dict:
+    entries = []
+    unresolved = set()
+    for group in product.get("menu_groups", []):
+        for menu in group.get("menus", []):
+            visible, unknown = menu_visible(
+                menu.get("menu_xmlid") or "",
+                role_closure,
+                menus,
+                actions,
+            )
+            unresolved.update(unknown)
+            if visible:
+                entries.append(
+                    {
+                        "menu_xmlid": menu.get("menu_xmlid") or "",
+                        "label": menu.get("label") or menu.get("name") or "",
+                        "center_key": menu.get("center_key") or group.get("center_key") or "",
+                        "center_label": group.get("group_label") or group.get("label") or "",
+                        "target_scene_key": menu.get("target_scene_key") or "",
+                        "model": menu.get("model") or "",
+                    }
+                )
+    return {
+        "menu_count": len(entries),
+        "centers": sorted({row["center_key"] for row in entries if row["center_key"]}),
+        "center_labels": sorted(
+            {row["center_label"] for row in entries if row["center_label"]}
+        ),
+        "scenes": sorted(
+            {row["target_scene_key"] for row in entries if row["target_scene_key"]}
+        ),
+        "entries": entries,
+        "unresolved_definitions": sorted(unresolved),
+    }
+
+
+CONFIG_MODELS = {
+    "hr.department": "部门",
+    "hr.job": "岗位",
+    "hr.employee": "员工",
+    "res.users": "用户账号",
+    "sc.business.role": "企业业务角色",
+    "sc.business.role.version": "角色权限方案",
+    "sc.user.role.assignment": "用户角色分配",
+    "sc.project.member.assignment": "项目数据范围",
+    "sc.approval.policy": "审批策略",
+    "sc.approval.scope": "审批岗位",
+}
+
+
+def config_access(acl: dict) -> dict:
+    by_model = {row["model"]: row for row in acl["models"]}
+    result = {}
+    for model, label in CONFIG_MODELS.items():
+        row = by_model.get(model)
+        result[model] = {
+            "label": label,
+            "read": bool(row and row["read"]),
+            "write": bool(row and row["write"]),
+            "create": bool(row and row["create"]),
+            "unlink": bool(row and row["unlink"]),
+        }
+    return result
+
+
+def role_fact(
+    role_code: str,
+    label: str,
+    roots: set[str],
+    graph: dict,
+    product: dict,
+    acl_rows: list[dict],
+    rules: list[dict],
+    menus: dict,
+    actions: dict,
+    scope_groups: dict,
+    templates: dict,
+    declared_capabilities: list[str] | None = None,
+    sources: list[str] | None = None,
+) -> dict:
+    role_closure = closure(roots, graph)
+    return role_fact_from_closure(
+        role_code,
+        label,
+        role_closure,
+        graph,
+        product,
+        acl_rows,
+        rules,
+        menus,
+        actions,
+        scope_groups,
+        templates,
+        roots=roots,
+        declared_capabilities=declared_capabilities,
+        sources=sources,
+    )
+
+
+def role_fact_from_closure(
+    role_code: str,
+    label: str,
+    role_closure: set[str],
+    graph: dict,
+    product: dict,
+    acl_rows: list[dict],
+    rules: list[dict],
+    menus: dict,
+    actions: dict,
+    scope_groups: dict,
+    templates: dict,
+    roots: set[str] | None = None,
+    declared_capabilities: list[str] | None = None,
+    sources: list[str] | None = None,
+) -> dict:
+    caps = capability_rows(role_closure, graph)
+    observed_capabilities = sorted({row["code"] for row in caps})
+    acl = acl_facts(role_closure, acl_rows)
+    scopes = scope_facts(role_closure, scope_groups, templates)
+    surface = visible_surface_facts(role_closure, product, menus, actions)
+    return {
+        "role_code": role_code,
+        "label": label,
+        "roots": sorted(roots or role_closure),
+        "declared_business_capabilities": sorted(declared_capabilities or []),
+        "observed_business_capabilities": observed_capabilities,
+        "capability_count": len(observed_capabilities),
+        "capability_rows": caps,
+        "closure_groups": [
+            {
+                "xmlid": xmlid,
+                "name": graph.get(xmlid, {}).get("name") or "",
+                "external": xmlid not in graph,
+            }
+            for xmlid in sorted(role_closure)
+        ],
+        "closure_group_count": len(role_closure),
+        "acl": acl,
+        "data_scope": data_scope_facts(role_closure, rules),
+        "visible_surface": surface,
+        "approval": scopes,
+        "configuration_access": config_access(acl),
+        "sources": sorted(set(sources or [])),
+    }
+
+
+def signature(fact: dict) -> tuple:
+    return (
+        fact["capability_count"],
+        fact["acl"]["model_count"],
+        fact["visible_surface"]["menu_count"],
+        tuple(fact["approval"]["scope_keys"]),
+    )
+
+
+def compare_fact_against_closure(
+    base_fact: dict,
+    role_closure: set[str],
+    graph: dict,
+    acl_rows: list[dict],
+    rules: list[dict],
+    menus: dict,
+    actions: dict,
+    product: dict,
+    scope_groups: dict,
+    templates: dict,
+) -> dict:
+    candidate = role_fact_from_closure(
+        base_fact["role_code"],
+        base_fact["label"],
+        role_closure,
+        graph,
+        product,
+        acl_rows,
+        rules,
+        menus,
+        actions,
+        scope_groups,
+        templates,
+        roots=set(base_fact["roots"]),
+        declared_capabilities=base_fact["declared_business_capabilities"],
+        sources=base_fact["sources"],
+    )
+    base_models = {row["model"] for row in base_fact["acl"]["models"]}
+    candidate_models = {row["model"] for row in candidate["acl"]["models"]}
+    return {
+        "group_count": candidate["closure_group_count"],
+        "capability_count": candidate["capability_count"],
+        "model_permission_count": candidate["acl"]["model_count"],
+        "remaining_centers": candidate["visible_surface"]["centers"],
+        "remaining_scenes": candidate["visible_surface"]["scenes"],
+        "remaining_approval_scopes": candidate["approval"]["scope_keys"],
+        "removed_groups": sorted(set(base_fact["closure_groups"] and [
+            row["xmlid"] for row in base_fact["closure_groups"]
+        ]) - role_closure),
+        "removed_capabilities": sorted(
+            set(base_fact["observed_business_capabilities"])
+            - set(candidate["observed_business_capabilities"])
+        ),
+        "lost_models": sorted(base_models - candidate_models),
+        "lost_centers": sorted(
+            set(base_fact["visible_surface"]["centers"])
+            - set(candidate["visible_surface"]["centers"])
+        ),
+        "lost_scenes": sorted(
+            set(base_fact["visible_surface"]["scenes"])
+            - set(candidate["visible_surface"]["scenes"])
+        ),
+        "lost_approval_scopes": sorted(
+            set(base_fact["approval"]["scope_keys"])
+            - set(candidate["approval"]["scope_keys"])
+        ),
+        "configuration_access": candidate["configuration_access"],
+    }
+
+
+def build_business_config_assessment(
+    config_fact: dict,
+    roots: set[str],
+    graph: dict,
+    acl_rows: list[dict],
+    rules: list[dict],
+    menus: dict,
+    actions: dict,
+    product: dict,
+    scope_groups: dict,
+    templates: dict,
+) -> dict:
+    role_full_edge = ("smart_construction_core.group_sc_role_business_admin", "smart_construction_core.group_sc_business_full")
+    config_full_edge = ("smart_construction_core.group_sc_cap_business_config_admin", "smart_construction_core.group_sc_cap_business_full")
+    scenarios = {}
+    for key, blocked in {
+        "remove_role_full_wrapper": {role_full_edge},
+        "remove_config_full_package": {config_full_edge},
+        "remove_both_full_paths": {role_full_edge, config_full_edge},
+    }.items():
+        scenario_closure = closure(roots, graph, blocked)
+        scenarios[key] = compare_fact_against_closure(
+            config_fact,
+            scenario_closure,
+            graph,
+            acl_rows,
+            rules,
+            menus,
+            actions,
+            product,
+            scope_groups,
+            templates,
+        )
+    return {
+        "current_group_count": config_fact["closure_group_count"],
+        "current_capability_count": config_fact["capability_count"],
+        "current_model_permission_count": config_fact["acl"]["model_count"],
+        "scenarios": scenarios,
+        "self_escalation_source_finding": {
+            "severity": "S1-CANDIDATE",
+            "status": "requires_product_and_security_decision",
+            "fact": "UserRoleAssignment.create requires business-config management and checks the target user's runtime maintainability, but source review found no role-authority ceiling and no explicit target != current-user rule.",
+            "source": "addons/smart_construction_core/models/support/business_role.py:UserRoleAssignment.create/_check_target/_apply_activation",
+        },
+        "initial_config_admin_provisioning": {
+            "mode": "external_controlled_provisioning",
+            "fact": "The managed tenant bootstrap explicitly sets the initial administrator's desired group roots from its provisioning contract; product role import itself does not assign personnel.",
+            "source": "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        },
+        "minimum_capability_recommendation": {
+            "keep_configuration_permissions": [
+                "hr.department",
+                "hr.job",
+                "hr.employee:write",
+                "res.users:create_write",
+                "sc.business.role",
+                "sc.business.role.version",
+                "sc.user.role.assignment",
+                "sc.project.member.assignment",
+                "sc.approval.policy",
+                "sc.approval.scope",
+            ],
+            "remove_operational_full_paths": [
+                "group_sc_role_business_admin -> group_sc_business_full",
+                "group_sc_cap_business_config_admin -> group_sc_cap_business_full",
+            ],
+            "remaining_decision": "Decide whether group_sc_cap_data_read remains a configuration-facing read scope or must be narrowed before D03 can be treated as complete.",
+            "required_guardrail": "Add an authority ceiling preventing a configuration administrator from granting a role or group above their own assignable authority, including to self.",
+        },
+        "role_change_dependencies": [
+            {
+                "artifact": "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+                "impact": "Product default role labels, declared capabilities, identity and capability roots change.",
+            },
+            {
+                "artifact": "addons/smart_construction_core/security/sc_role_entry_groups.xml",
+                "impact": "The compatibility role wrapper and business-config capability group determine the two full-package inheritance paths.",
+            },
+            {
+                "artifact": "addons/smart_construction_core/security/sc_role_groups.xml",
+                "impact": "SC role groups determine direct identity groups and configuration-facing direct reads.",
+            },
+            {
+                "artifact": "addons/smart_construction_core/security/sc_capability_groups.xml",
+                "impact": "Capability package inheritance controls ACL, record-rule, menu and approval execution closure.",
+            },
+            {
+                "artifact": "addons/smart_construction_core/models/support/business_role.py",
+                "impact": "Role assignment authorization, target range and self-elevation guardrails.",
+            },
+            {
+                "artifact": "addons/smart_construction_core/models/support/approval_policy.py",
+                "impact": "Approval scope to group mapping must remain resolvable after role separation.",
+            },
+        ],
+    }
+
+
+def build_candidates(
+    product_roles: list[dict],
+    role_groups: list[dict],
+    graph: dict,
+    product: dict,
+    acl_rows: list[dict],
+    rules: list[dict],
+    menus: dict,
+    actions: dict,
+    scope_groups: dict,
+    templates: dict,
+) -> tuple[list[dict], list[dict]]:
+    product_by_code = {row["role_code"]: row for row in product_roles}
+    group_by_xmlid = {row["role_code"]: row for row in role_groups}
+    candidates = [
+        ("enterprise_owner", "企业负责人", "企业治理", ["smart_construction_core.group_sc_role_owner"]),
+        ("executive", "管理层", "企业治理", ["smart_construction_core.group_sc_role_executive"]),
+        ("business_config_admin", "业务配置管理员", "企业配置", product_by_code["business_config_admin"]["roots"]),
+        ("operation_user", "经营经办", "经营管理", ["smart_construction_core.group_sc_role_operation_user"]),
+        ("operation_manager", "经营主管", "经营管理", ["smart_construction_core.group_sc_role_operation_user", "smart_construction_core.group_sc_cap_contract_manager"]),
+        ("pm", "项目经理", "项目管理", product_by_code["pm"]["roots"]),
+        ("project_member", "项目成员", "项目管理", product_by_code["project_member"]["roots"]),
+        ("contract_manager", "合同管理员", "合同管理", ["smart_construction_core.group_sc_role_contract_admin"]),
+        ("cost", "成本管理", "成本管理", product_by_code["cost"]["roots"]),
+        ("purchase_user", "采购经办", "采购管理", ["smart_construction_core.group_sc_role_purchase_user"]),
+        ("material_user", "物资经办", "物资管理", ["smart_construction_core.group_sc_role_material_user"]),
+        ("material_manager", "物资主管", "物资管理", ["smart_construction_core.group_sc_role_material_manager"]),
+        ("settlement_user", "结算经办", "结算管理", ["smart_construction_core.group_sc_role_settlement_user"]),
+        ("settlement_manager", "结算主管", "结算管理", ["smart_construction_core.group_sc_role_settlement_manager"]),
+        ("finance_user", "财务经办", "财务管理", ["smart_construction_core.group_sc_role_finance_user"]),
+        ("finance_manager", "财务主管", "财务管理", ["smart_construction_core.group_sc_role_finance_manager"]),
+        ("accounting", "会计账务", "会计管理", product_by_code["accounting"]["roots"]),
+        ("partner_manager", "客商资料管理员", "基础资料", ["smart_construction_core.group_sc_role_partner_manager"]),
+    ]
+    product_root_sets = {
+        tuple(sorted(row["roots"])) for row in product_roles
+    }
+    rows = []
+    seen_signatures = {}
+    for code, label, domain, roots in candidates:
+        missing = [value for value in roots if value not in graph]
+        fact = role_fact(
+            code,
+            label,
+            set(roots) - set(missing),
+            graph,
+            product,
+            acl_rows,
+            rules,
+            menus,
+            actions,
+            scope_groups,
+            templates,
+        )
+        sig = signature(fact)
+        duplicate_of = seen_signatures.get(sig)
+        seen_signatures.setdefault(sig, code)
+        if missing:
+            classification = "缺少明确的行业能力"
+        elif not fact["visible_surface"]["scenes"]:
+            classification = "暂无实际业务办理面支撑"
+        elif duplicate_of:
+            classification = f"与其他角色职责重复:{duplicate_of}"
+        elif tuple(sorted(roots)) in product_root_sets:
+            classification = "现有能力完整，可直接交付"
+        else:
+            classification = "现有能力可以组合"
+        rows.append(
+            {
+                "candidate_code": code,
+                "label": label,
+                "domain": domain,
+                "roots": roots,
+                "missing_roots": missing,
+                "classification": classification,
+                "capability_count": fact["capability_count"],
+                "model_permission_count": fact["acl"]["model_count"],
+                "menu_count": fact["visible_surface"]["menu_count"],
+                "center_count": len(fact["visible_surface"]["centers"]),
+                "scene_count": len(fact["visible_surface"]["scenes"]),
+                "approval_scopes": fact["approval"]["scope_keys"],
+                "centers": fact["visible_surface"]["centers"],
+                "scenes": fact["visible_surface"]["scenes"],
+            }
+        )
+    special = []
+    for code, label, disposition in [
+        ("system_admin", "系统管理员", "平台管理身份，不进入企业业务角色默认目录"),
+        ("experience", "体验用户", "Demo 与体验身份，不进入企业业务角色默认目录"),
+        ("business_full", "业务全功能", "受控全业务授权，不自动叠加给配置管理员"),
+        ("temporary_finance", "受限财务", "专项受限授权组合，暂不默认交付"),
+    ]:
+        special.append({"identity": code, "label": label, "disposition": disposition})
+    return rows, special
+
+
+def digest_inputs(paths: list[Path]) -> str:
+    digest = hashlib.sha256()
+    for path in sorted(paths):
+        digest.update(path.relative_to(ROOT).as_posix().encode())
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def compact_role_matrix(payload: dict) -> dict:
+    acl_catalog = {}
+    rule_catalog = {}
+    for group_key in ("product_roles", "sc_role_groups"):
+        for role in payload[group_key]:
+            acl = role["acl"]
+            model_permissions = {}
+            acl_ids = []
+            for row in acl["models"]:
+                model_permissions[row["model"]] = "".join(
+                    letter
+                    for permission, letter in (
+                        ("read", "R"),
+                        ("write", "W"),
+                        ("create", "C"),
+                        ("unlink", "D"),
+                    )
+                    if row[permission]
+                )
+                for grant in row["grants"]:
+                    acl_catalog[grant["acl_id"]] = {
+                        "model": row["model"],
+                        "group_xmlid": grant["group_xmlid"],
+                        "permissions": "".join(
+                            letter
+                            for permission, letter in (
+                                ("read", "R"),
+                                ("write", "W"),
+                                ("create", "C"),
+                                ("unlink", "D"),
+                            )
+                            if row[permission]
+                        ),
+                        "source": grant["source"],
+                    }
+                    acl_ids.append(grant["acl_id"])
+            role["acl"] = {
+                key: value
+                for key, value in acl.items()
+                if key != "models"
+            }
+            role["acl"]["model_permissions"] = model_permissions
+            role["acl"]["source_acl_ids"] = sorted(set(acl_ids))
+
+            rule_ids = []
+            for rule in role["data_scope"]["rules"]:
+                rule_catalog[rule["xmlid"]] = rule
+                rule_ids.append(rule["xmlid"])
+            role["data_scope"] = {
+                "rule_count": role["data_scope"]["rule_count"],
+                "scope_tag_counts": role["data_scope"]["scope_tag_counts"],
+                "rule_ids": sorted(set(rule_ids)),
+            }
+
+            surface = role["visible_surface"]
+            surface["menu_xmlids"] = sorted(
+                {row["menu_xmlid"] for row in surface.pop("entries", [])}
+            )
+    payload["acl_catalog"] = acl_catalog
+    payload["record_rule_catalog"] = rule_catalog
+    return payload
+
+
+def validate_payload(payload: dict) -> None:
+    errors = []
+    product_roles = payload.get("product_roles") or []
+    role_groups = payload.get("sc_role_groups") or []
+    candidates = payload.get("candidate_roles") or []
+    if len(product_roles) != 12:
+        errors.append(f"product role count={len(product_roles)}")
+    if len(role_groups) != 22:
+        errors.append(f"SC role group count={len(role_groups)}")
+    if len(candidates) != 18:
+        errors.append(f"candidate role count={len(candidates)}")
+    for row in product_roles:
+        if row["declared_business_capabilities"] != row["observed_business_capabilities"]:
+            errors.append(f"capability mismatch:{row['role_code']}")
+        if len(row["acl"]["model_permissions"]) != row["acl"]["model_count"]:
+            errors.append(f"ACL model count mismatch:{row['role_code']}")
+    scenario = payload["business_config_admin_assessment"]["scenarios"]
+    for key in ("remove_role_full_wrapper", "remove_config_full_package"):
+        if scenario[key]["removed_capabilities"] or scenario[key]["lost_models"]:
+            errors.append(f"single full path unexpectedly loses authority:{key}")
+    both = scenario["remove_both_full_paths"]
+    if not both["removed_capabilities"] or not both["lost_models"]:
+        errors.append("both full paths did not reduce operational authority")
+    required_access = {
+        "hr.department": ("read", "write", "create"),
+        "hr.job": ("read", "write", "create"),
+        "hr.employee": ("read", "write"),
+        "res.users": ("read", "write", "create"),
+        "sc.business.role": ("read", "write", "create", "unlink"),
+        "sc.user.role.assignment": ("read", "write", "create"),
+        "sc.project.member.assignment": ("read", "write", "create"),
+        "sc.approval.policy": ("read", "write", "create", "unlink"),
+        "sc.approval.scope": ("read", "write", "create"),
+    }
+    for model, permissions in required_access.items():
+        row = both["configuration_access"].get(model) or {}
+        if not all(row.get(permission) for permission in permissions):
+            errors.append(f"minimal config access missing:{model}")
+    if errors:
+        raise RuntimeError("role authority matrix validation failed: " + "; ".join(errors))
+
+
+def render_markdown(payload: dict) -> str:
+    lines = [
+        "# INIT-DATA-04B 企业角色授权事实报告",
+        "",
+        "本报告由源码与配置静态提取，不修改 Odoo 运行时授权，也不把浏览器可达性当作证明。",
+        "",
+        f"- source_digest: `{payload['source_digest']}`",
+        f"- product_role_count: {len(payload['product_roles'])}",
+        f"- sc_role_group_count: {len(payload['sc_role_groups'])}",
+        f"- candidate_role_count: {len(payload['candidate_roles'])}",
+        "",
+        "## 产品默认角色",
+        "",
+        "| 角色 | 声明能力 | 闭包能力 | 闭包组 | 模型权限 | 可见中心 | 可见场景 | 审批岗位 |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for row in payload["product_roles"]:
+        lines.append(
+            f"| {row['label']} (`{row['role_code']}`) | "
+            f"{len(row['declared_business_capabilities'])} | {row['capability_count']} | "
+            f"{row['closure_group_count']} | {row['acl']['model_count']} | "
+            f"{len(row['visible_surface']['centers'])} | "
+            f"{len(row['visible_surface']['scenes'])} | "
+            f"{len(row['approval']['scope_keys'])} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## SC 角色组",
+            "",
+            "| 角色组 | 闭包能力 | 闭包组 | 模型权限 | 可见中心 | 可见场景 | 审批岗位 |",
+            "|---|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for row in payload["sc_role_groups"]:
+        lines.append(
+            f"| {row['label']} (`{row['role_code']}`) | {row['capability_count']} | "
+            f"{row['closure_group_count']} | {row['acl']['model_count']} | "
+            f"{len(row['visible_surface']['centers'])} | "
+            f"{len(row['visible_surface']['scenes'])} | "
+            f"{len(row['approval']['scope_keys'])} |"
+        )
+    assessment = payload["business_config_admin_assessment"]
+    lines.extend(
+        [
+            "",
+            "## 业务配置管理员专项核查",
+            "",
+            f"当前闭包：{assessment['current_group_count']} 个组、"
+            f"{assessment['current_capability_count']} 项业务能力、"
+            f"{assessment['current_model_permission_count']} 个模型权限。",
+            "",
+            "| 场景 | 丢失能力 | 丢失模型 | 丢失中心 | 丢失场景 | 丢失审批岗位 |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for key, scenario in assessment["scenarios"].items():
+        lines.append(
+            f"| {key} | {len(scenario['removed_capabilities'])} | "
+            f"{len(scenario['lost_models'])} | {len(scenario['lost_centers'])} | "
+            f"{len(scenario['lost_scenes'])} | {len(scenario['lost_approval_scopes'])} |"
+        )
+    lines.extend(
+        [
+            "",
+            "同时移除两条全业务继承路径后，闭包降至 "
+            f"{assessment['scenarios']['remove_both_full_paths']['group_count']} 个组、"
+            f"{assessment['scenarios']['remove_both_full_paths']['capability_count']} 项业务能力、"
+            f"{assessment['scenarios']['remove_both_full_paths']['model_permission_count']} 个模型权限；"
+            "配置中心仍保留，项目、合同、成本、财务和税务经营中心退出配置管理员默认可见面。",
+            "",
+            "仍需裁定：`group_sc_cap_data_read` 当前仍留在最小配置闭包内，可能与本轮 D03"
+            "“不默认授予全企业经营数据查看”的目标冲突。",
+        ]
+    )
+    lines.extend(
+        [
+            "",
+            "关键事实：",
+            "",
+            "- 只移除 `group_sc_role_business_admin -> group_sc_business_full` 不会削减全业务权限，"
+            "因为 `group_sc_cap_business_config_admin` 仍继承全业务能力包。",
+            "- 只移除 `group_sc_cap_business_config_admin -> group_sc_cap_business_full` 也不会削减全业务权限，"
+            "因为角色组仍通过 `group_sc_business_full` 获得全业务能力包。",
+            "- 必须同时处理两条继承路径，才能真正把配置治理与经营办理分离。",
+            "",
+            "### 最小配置能力现状",
+            "",
+            "| 模型 | 读 | 写 | 创建 | 删除 |",
+            "|---|---|---|---|---|",
+        ]
+    )
+    minimal = assessment["scenarios"]["remove_both_full_paths"]["configuration_access"]
+    for model, row in minimal.items():
+        lines.append(
+            f"| {row['label']} (`{model}`) | {int(row['read'])} | {int(row['write'])} | "
+            f"{int(row['create'])} | {int(row['unlink'])} |"
+        )
+    lines.extend(
+        [
+            "",
+            "### 配置管理员专项回答",
+            "",
+            "1. 移除 `group_sc_business_full` 后实际不损失配置能力，也不损失全业务能力；另一条继承路径仍生效。",
+            "2. 配置入口本身可由配置能力包支撑；但全业务包同时提供了经营办理能力，不能据此把两项职责视为同一职责。",
+            "3. 部门、岗位、员工、用户和角色配置均有对应模型权限；员工创建通过用户档案受控服务完成，"
+            "原生员工 ACL 只授予更新权限。",
+            "4. 项目成员范围和审批策略均有配置权限；审批岗位删除权限保持关闭。",
+            "5. **高风险发现**：当前分配服务只检查业务配置管理权限、目标用户可维护范围和角色分配审批，"
+            "未发现“授予角色不得超过操作者自身有效授权”的上限规则，也未发现禁止向本人授权。"
+            "源码层面存在配置管理员向自己分配更高权限角色的路径，实施 04B 时必须优先关闭。",
+            "6. 第一个配置管理员由受管企业开通流程写入明确的初始组根，产品默认角色导入本身不分配真实人员。",
+            "",
+            "## 18 个候选角色",
+            "",
+            "| 候选角色 | 分类 | 能力 | 模型权限 | 中心 | 场景 |",
+            "|---|---|---:|---:|---:|---:|",
+        ]
+    )
+    for row in payload["candidate_roles"]:
+        lines.append(
+            f"| {row['label']} (`{row['candidate_code']}`) | {row['classification']} | "
+            f"{row['capability_count']} | {row['model_permission_count']} | "
+            f"{row['center_count']} | {row['scene_count']} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## 特殊身份",
+            "",
+            "| 身份 | 产品定位 |",
+            "|---|---|",
+        ]
+    )
+    for row in payload["special_identities"]:
+        lines.append(f"| {row['label']} (`{row['identity']}`) | {row['disposition']} |")
+    lines.extend(
+        [
+            "",
+            "## 整改依赖",
+            "",
+            "- `formal_business_product_menu_policy_v1.json`：产品默认角色目录与角色落地候选。",
+            "- `sc_role_groups.xml`、`sc_role_entry_groups.xml`：SC 角色组的直接身份和能力组合。",
+            "- `sc_capability_groups.xml`：完整继承闭包和能力组职责。",
+            "- `ir.model.access.csv`、`ir.rule`：模型权限和数据范围投影。",
+            "- `approval_policy.py`：审批岗位执行组映射。",
+            "- `business_role.py`：角色分配权限、目标范围和自提权边界。",
+            "",
+            "## 验证边界",
+            "",
+            "矩阵来自源码、XML、CSV、JSON 和 Python 常量的静态提取。"
+            "未创建用户、未重放登录、未执行浏览器导航，也未修改任何授权事实。"
+            "导航结果表示声明层面的候选可见面，不是浏览器实测结论。",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="fail when committed generated outputs differ from source facts",
+    )
+    args = parser.parse_args(argv)
+    xml_files = ordered_xml_files()
+    graph = parse_group_graph(xml_files)
+    product_policy = json.loads(PRODUCT_POLICY.read_text(encoding="utf-8"))
+    product = next(
+        row for row in product_policy["products"] if row.get("product_key") == "construction.standard"
+    )
+    acl_rows = load_acl()
+    rules = load_rules(xml_files)
+    menus, actions = load_menu_and_action_facts(xml_files)
+    scope_groups, templates = parse_approval_constants()
+
+    product_roles = []
+    for definition in product_policy["role_catalog"]["default_roles"]:
+        roots = set(definition.get("group_xmlids") or []) | set(
+            definition.get("capability_group_xmlids") or []
+        )
+        product_roles.append(
+            role_fact(
+                definition["role_code"],
+                definition["label"],
+                roots,
+                graph,
+                product,
+                acl_rows,
+                rules,
+                menus,
+                actions,
+                scope_groups,
+                templates,
+                declared_capabilities=definition.get("business_capabilities") or [],
+                sources=[
+                    str(PRODUCT_POLICY.relative_to(ROOT)),
+                    *[
+                        source
+                        for root in roots
+                        for source in graph.get(root, {}).get("sources", [])
+                    ],
+                ],
+            )
+        )
+
+    role_groups = []
+    for xmlid, row in sorted(graph.items()):
+        if not xmlid.startswith("smart_construction_core.group_sc_role_"):
+            continue
+        role_groups.append(
+            role_fact(
+                xmlid,
+                row.get("name") or xmlid,
+                {xmlid},
+                graph,
+                product,
+                acl_rows,
+                rules,
+                menus,
+                actions,
+                scope_groups,
+                templates,
+                sources=row.get("sources") or [],
+            )
+        )
+
+    candidate_roles, special_identities = build_candidates(
+        product_roles,
+        role_groups,
+        graph,
+        product,
+        acl_rows,
+        rules,
+        menus,
+        actions,
+        scope_groups,
+        templates,
+    )
+    config_fact = next(
+        row for row in product_roles if row["role_code"] == "business_config_admin"
+    )
+    config_definition = next(
+        row
+        for row in product_policy["role_catalog"]["default_roles"]
+        if row["role_code"] == "business_config_admin"
+    )
+    config_roots = set(config_definition.get("group_xmlids") or []) | set(
+        config_definition.get("capability_group_xmlids") or []
+    )
+    config_assessment = build_business_config_assessment(
+        config_fact,
+        config_roots,
+        graph,
+        acl_rows,
+        rules,
+        menus,
+        actions,
+        product,
+        scope_groups,
+        templates,
+    )
+
+    input_paths = [
+        PRODUCT_POLICY,
+        ACL_PATH,
+        APPROVAL_PATH,
+        MANIFEST_PATH,
+        *xml_files,
+    ]
+    payload = compact_role_matrix({
+        "schema": "sce.init_data_04b.role_authority_matrix.v1",
+        "source_digest": digest_inputs(input_paths),
+        "extraction_mode": "static_source_facts",
+        "permission_code_legend": {
+            "R": "read",
+            "W": "write",
+            "C": "create",
+            "D": "delete/unlink",
+        },
+        "product_roles": product_roles,
+        "sc_role_groups": role_groups,
+        "candidate_roles": candidate_roles,
+        "special_identities": special_identities,
+        "business_config_admin_assessment": config_assessment,
+        "unresolved_group_refs": sorted(
+            {
+                implied
+                for row in graph.values()
+                for implied in row["implied_ids"]
+                if implied not in graph and not implied.startswith(("base.", "account.", "project.", "uom.", "hr."))
+            }
+        ),
+        "limitations": [
+            "No login, user, group assignment or browser session was created.",
+            "Visible centers and scenes are static declarations derived from menu/action group constraints.",
+            "Record-rule domains are reported verbatim and summarized by text heuristics.",
+        ],
+    })
+    validate_payload(payload)
+
+    matrix_path = OUTPUT_ROOT / "role_authority_matrix.json"
+    summary_path = OUTPUT_ROOT / "role_authority_matrix_summary.csv"
+    candidate_path = OUTPUT_ROOT / "candidate_role_feasibility.csv"
+    report_path = OUTPUT_ROOT / "role_authority_audit.md"
+
+    matrix_content = (
+        json.dumps(
+            payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        + "\n"
+    )
+    summary_buffer = io.StringIO(newline="")
+    writer = csv.writer(summary_buffer, lineterminator="\n")
+    writer.writerow(
+        [
+            "role_scope",
+            "role_code",
+            "label",
+            "capability_count",
+            "closure_group_count",
+            "model_permission_count",
+            "visible_center_count",
+            "visible_scene_count",
+            "approval_scope_count",
+        ]
+    )
+    for scope, rows in (("product_role", product_roles), ("sc_role_group", role_groups)):
+        for row in rows:
+            writer.writerow(
+                [
+                    scope,
+                    row["role_code"],
+                    row["label"],
+                    row["capability_count"],
+                    row["closure_group_count"],
+                    row["acl"]["model_count"],
+                    len(row["visible_surface"]["centers"]),
+                    len(row["visible_surface"]["scenes"]),
+                    len(row["approval"]["scope_keys"]),
+                ]
+            )
+    candidate_buffer = io.StringIO(newline="")
+    writer = csv.writer(candidate_buffer, lineterminator="\n")
+    writer.writerow(
+        [
+            "candidate_code",
+            "label",
+            "domain",
+            "classification",
+            "roots",
+            "missing_roots",
+            "capability_count",
+            "model_permission_count",
+            "center_count",
+            "scene_count",
+            "approval_scopes",
+        ]
+    )
+    for row in candidate_roles:
+        writer.writerow(
+            [
+                row["candidate_code"],
+                row["label"],
+                row["domain"],
+                row["classification"],
+                ";".join(row["roots"]),
+                ";".join(row["missing_roots"]),
+                row["capability_count"],
+                row["model_permission_count"],
+                row["center_count"],
+                row["scene_count"],
+                ";".join(row["approval_scopes"]),
+            ]
+        )
+    report_content = render_markdown(payload)
+    outputs = {
+        matrix_path: matrix_content,
+        summary_path: summary_buffer.getvalue(),
+        candidate_path: candidate_buffer.getvalue(),
+        report_path: report_content,
+    }
+    if args.check:
+        mismatches = [
+            str(path.relative_to(ROOT))
+            for path, content in outputs.items()
+            if not path.is_file() or path.read_text(encoding="utf-8") != content
+        ]
+        if mismatches:
+            print("[role_authority_matrix] generated output is stale:")
+            for path in mismatches:
+                print(f"- {path}")
+            return 1
+    else:
+        OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
+        for path, content in outputs.items():
+            path.write_text(content, encoding="utf-8")
+    action = "checked" if args.check else "generated"
+    print(
+        f"[role_authority_matrix] {action} "
+        f"product_roles={len(product_roles)} role_groups={len(role_groups)} "
+        f"candidates={len(candidate_roles)} "
+        f"unresolved_group_refs={len(payload['unresolved_group_refs'])}"
+    )
+    if not args.check:
+        print(str(report_path.relative_to(ROOT)))
+        print(str(matrix_path.relative_to(ROOT)))
+        print(str(summary_path.relative_to(ROOT)))
+        print(str(candidate_path.relative_to(ROOT)))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

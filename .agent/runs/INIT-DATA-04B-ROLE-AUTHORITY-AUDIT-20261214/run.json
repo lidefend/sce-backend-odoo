@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8ee4d4c46c811e9dba22a807c9144f1c45cbbfec",
+  "scope": [
+    "scripts/audit/build_role_authority_matrix.py",
+    "make/init_data_audit.mk",
+    "config/ci/path_ownership_v1.json",
+    "docs/audit/init_data_04b/role_authority_audit.md",
+    "docs/audit/init_data_04b/role_authority_matrix.json",
+    "docs/audit/init_data_04b/role_authority_matrix_summary.csv",
+    "docs/audit/init_data_04b/candidate_role_feasibility.csv",
+    "docs/ops/iterations/init_data_04b_role_authority_audit_20261214.md",
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214.yaml",
+    ".agent/runs/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214/run.json",
+    ".agent/goals/INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214.yaml",
+    ".agent/runs/INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214/run.json",
+    "docs/ops/iterations/init_data_04a_standard_job_template_20261214.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing repository source, XML, CSV and JSON declarations only; no database, user, login or browser session is created."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.init_data.role_authority_matrix.audit verify.agent.ledger.unit verify.docs.links",
+      "reason": "The generated matrix must be deterministic and internally consistent, while the audit documentation and ledger closeout must remain readable and coherent."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact audit candidate must pass current target mainline integration checks before review or merge eligibility."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or explicit exact-main full audit",
+      "reason": "This read-only audit does not select, deploy or qualify a product release."
+    }
+  },
+  "checks": {
+    "role_authority_matrix": {
+      "target": "verify.init_data.role_authority_matrix.audit",
+      "inputs": [
+        "scripts/audit/build_role_authority_matrix.py",
+        "make/init_data_audit.mk",
+        "addons",
+        "docs/audit/init_data_04b"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214/run.json",
+        ".agent/goals/INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214.yaml",
+        ".agent/runs/INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214/run.json",
+        "docs/ops/iterations/init_data_04a_standard_job_template_20261214.md",
+        "docs/ops/iterations/init_data_04b_role_authority_audit_20261214.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "docs_links": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "docs/audit/init_data_04b/role_authority_audit.md",
+        "docs/ops/iterations/init_data_04b_role_authority_audit_20261214.md",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Validate matrix determinism, run ledger and documentation checks, publish the audit-only PR and wait for product adjudication.",
+  "id": "INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214",
+  "branch": "audit/init-data-04b-role-authority-20261214",
+  "status": "active",
+  "goal": ".agent/goals/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214.yaml",
+  "record": "docs/ops/iterations/init_data_04b_role_authority_audit_20261214.md"
+}

@@ -3,7 +3,7 @@
   "goal": {
     "id": "INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214",
     "title": "Deliver an optional construction-industry job reference template",
-    "status": "active",
+    "status": "completed",
     "formal_product_layer": "P1 construction industry organization facts",
     "layer_target": "Optional hr.job reference template and native job maintenance contract",
     "module": [

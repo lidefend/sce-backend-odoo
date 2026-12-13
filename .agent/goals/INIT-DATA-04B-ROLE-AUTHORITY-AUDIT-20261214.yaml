@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214",
+    "title": "Audit enterprise role authority facts and candidate-role feasibility",
+    "status": "active",
+    "formal_product_layer": "P1 construction industry role configuration facts",
+    "layer_target": "Product default roles, SC role groups, ACL, record rules, navigation declarations, approval scopes and business-configuration authority",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "standard product role catalog and capability composition; tenant role assignments and effective user authority remain tenant-owned",
+    "objective": "Build a source-derived authorization matrix for the current 12 product roles and 22 SC role groups, assess the business-configuration administrator's full-business inheritance paths, and classify 18 candidate enterprise roles before any role implementation.",
+    "why_here": "Enterprise role labels, role capability composition and business-configuration responsibilities are construction-industry P1 product semantics. Odoo ACL and record rules remain the underlying authority carrier.",
+    "why_not_elsewhere": [
+      "No product role, group, ACL, record rule or approval fact is changed in this audit.",
+      "No frontend permission inference or second authorization engine is introduced.",
+      "The matrix is generated from existing product and security sources.",
+      "No tenant assignments, persistent database or Practice data are changed."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/audit/build_role_authority_matrix.py",
+        "make/init_data_audit.mk",
+        "config/ci/path_ownership_v1.json",
+        "docs/audit/init_data_04b/role_authority_audit.md",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
+        "docs/audit/init_data_04b/role_authority_matrix_summary.csv",
+        "docs/audit/init_data_04b/candidate_role_feasibility.csv",
+        "docs/ops/iterations/init_data_04b_role_authority_audit_20261214.md",
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214/run.json",
+        ".agent/goals/INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214.yaml",
+        ".agent/runs/INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214/run.json",
+        "docs/ops/iterations/init_data_04a_standard_job_template_20261214.md"
+      ],
+      "product_behavior": "No product behavior changes. The deliverable is generated audit evidence and product decision material."
+    },
+    "acceptance": [
+      "The matrix contains all 12 product default roles and all 22 SC role groups.",
+      "Each role reports capability facts, closure groups, ACL model permissions, data-scope rule identities, static navigation centers/scenes, approval scopes, configuration access and source files.",
+      "The business-configuration assessment distinguishes the two full-business inheritance paths and their combined effect.",
+      "The 18 candidate enterprise roles are classified against existing roots and handling surfaces.",
+      "Source limitations and unresolved external menu definitions are explicit.",
+      "No authorization, approval or tenant fact is modified."
+    ],
+    "exclusions": [
+      "Product role implementation",
+      "Group inheritance edits",
+      "ACL or record-rule edits",
+      "Approval mechanism changes",
+      "Tenant role assignment changes",
+      "Practice database access",
+      "Deployment or user acceptance"
+    ],
+    "rollback": "Revert the audit generator, generated matrices and ledger closeout; no runtime authorization requires restoration.",
+    "run": ".agent/runs/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214/run.json"
+  }
+}

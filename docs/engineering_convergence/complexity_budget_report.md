@@ -4,9 +4,9 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5490`
+- Scanned files: `5491`
 - Files requiring split plan: `97`
-- Files above warning threshold: `181`
+- Files above warning threshold: `182`
 
 ## Split Plan Required
 
@@ -123,6 +123,7 @@ Generated from repository source files. This report is informational during the 
 | 1418 | Python source | `scripts/ops/change_impact_planner.py` |
 | 1410 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
+| 1396 | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
 | 1381 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1374 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
