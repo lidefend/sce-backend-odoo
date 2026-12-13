@@ -37,6 +37,7 @@
         "demo_addons/smart_construction_demo/seed/steps/step_20_projects_demo.py",
         "demo_addons/smart_construction_demo/tests/test_demo_action_roles.py",
         "scripts/audit/build_scenario_product_organization.py",
+        "scripts/audit/test_build_scenario_product_organization.py",
         "config/product_scenario_organization_v1.json",
         "docs/product/product_scenario_organization_v1.md",
         "config/product_menu_contract_v1.json",

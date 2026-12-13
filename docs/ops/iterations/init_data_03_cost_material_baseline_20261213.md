@@ -101,6 +101,28 @@ categories. No company material catalog is installed by the standard product its
   absent from the scenario product source was removed. The atomic capability remains
   positively verified, while the scenario gap remains separately recorded.
 
+### R2 CI status alignment
+
+- The scenario organization unit test now expects `GAP-01` to remain
+  `deferred_scene_responsibility`, matching the generator, generated payload and
+  material-catalog responsibility record.
+- The generated organization document now defines that status explicitly: the atomic
+  capability exists, while scenario ownership, order and product-navigation publication
+  are still owned by the separate scene responsibility topic.
+- The other four gap statuses retain their strict assertions.
+- `make verify.product.scenario.organization.unit` passed 16 tests.
+- `make ci.local.iteration` first failed closed because the changed audit-test path was
+  not yet registered in this run. The run scope was updated to include that exact P4 test
+  path before retrying; no product source or initialization evidence was changed.
+- The retry passed `verify.agent.ledger.unit` with 18 tests, then stopped on the existing
+  `descriptor_conformance` failure in the reused `smart_construction_bundle` template:
+  three `SCENE_NATIVE_TARGET_NOT_AUTHORIZED` cases. Its original log is
+  `.runtime/frontend-dev-validation/executions/20261213T104148Z-2137269-527682299/verify.p0_contract_producer.p0a.descriptor_conformance.log`.
+  This is a separately attributed local mechanism/template failure, not an R2 product
+  failure and not a passed check. The planner expansion is associated with `PIT-134`
+  and requires a separate P4 selector-policy correction if reproduced independently.
+- `make verify.docs.links` passed 5 tests.
+
 ## Evidence
 
 Logs are kept under `.runtime/` and excluded from Git. Final generated initialization
@@ -108,5 +130,6 @@ evidence is stored under `docs/audit/init_data_01/`.
 
 ## Status
 
-R1 remediation implementation and local validation are complete. Updating PR #1260 and
-its exact-head CI remains pending. Mainline, deployment and user acceptance are not claimed.
+R2 status alignment is implemented and its targeted local checks have passed. Updating
+PR #1260 and waiting for exact-head required CI remain pending. Mainline, deployment and
+user acceptance are not claimed.

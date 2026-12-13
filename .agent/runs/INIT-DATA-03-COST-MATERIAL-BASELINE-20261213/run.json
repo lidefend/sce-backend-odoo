@@ -17,6 +17,7 @@
     "demo_addons/smart_construction_demo/seed/steps/step_20_projects_demo.py",
     "demo_addons/smart_construction_demo/tests/test_demo_action_roles.py",
     "scripts/audit/build_scenario_product_organization.py",
+    "scripts/audit/test_build_scenario_product_organization.py",
     "config/product_scenario_organization_v1.json",
     "docs/product/product_scenario_organization_v1.md",
     "config/product_menu_contract_v1.json",
@@ -120,8 +121,10 @@
       "kind": "offline"
     }
   },
-  "blockers": [],
-  "next_exact_step": "Commit the R1 import and material-switch remediation, update PR #1260, and wait for exact-head review and CI.",
+  "blockers": [
+    "PIT-134: local ci.local.iteration expanded this P4 audit-test delta into descriptor_conformance and remained blocked by the pre-existing SCENE_NATIVE_TARGET_NOT_AUTHORIZED failure in the reused smart_construction_bundle test template. The R2 audit-target change does not modify that mechanism; exact targeted checks and exact-head remote CI remain the governing evidence."
+  ],
+  "next_exact_step": "Commit the R2 scenario gap-status alignment, update PR #1260, and wait for exact-head review and required CI.",
   "id": "INIT-DATA-03-COST-MATERIAL-BASELINE-20261213",
   "branch": "feature/init-data-03-cost-material-baseline-20261213",
   "status": "active",

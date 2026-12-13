@@ -491,6 +491,7 @@
 
 - `resolved_reuse_existing_page`：已由现有办理面承接，不需要新增同名页面。
 - `connection_fix_required`：页面存在，但只有对象上下文、目标动作和返回链补齐后才能标记为完整可运行。
+- `deferred_scene_responsibility`：原子能力已存在，但场景归属、顺序和产品导航发布尚未闭合；该缺口保留，不由当前组织批次关闭。
 - `release_scope_change_required` / `release_scope_or_connection_required`：当前已发布办理面不能独立闭合，受影响路径保持待实现，不计入组织定稿后的已运行结果。
 
 ## 定稿与实施门禁
