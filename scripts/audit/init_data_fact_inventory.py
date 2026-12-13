@@ -81,12 +81,24 @@ AUTO_METADATA_MODELS = {
 }
 MECHANISM_GENERATED_MODELS = {"mail.alias"}
 INDUSTRY_REFERENCE_MODELS = {
+    "account.payment.term",
     "product.category",
     "project.category",
     "res.partner.category",
     "sc.dictionary.item",
     "uom.category",
     "uom.uom",
+}
+CSV_MODEL_ID_FIELD = "model_id:id"
+INITIALIZATION_SOURCE_SUFFIXES = {
+    ".csv",
+    ".json",
+    ".po",
+    ".pot",
+    ".py",
+    ".xml",
+    ".yaml",
+    ".yml",
 }
 TEMPLATE_MODELS = {
     "approval.policy",
@@ -386,15 +398,19 @@ def parse_csv_file(root: Path, module: str, source: Path) -> list[SourceFact]:
     facts: list[SourceFact] = []
     with source.open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
-        if not reader.fieldnames or "id" not in reader.fieldnames or "model" not in reader.fieldnames:
+        if not reader.fieldnames or "id" not in reader.fieldnames:
             return facts
         for index, raw in enumerate(reader, start=1):
-            model = str(raw.get("model") or "").strip()
             record_id = str(raw.get("id") or "").strip()
-            if not model or not record_id:
+            target_model = csv_target_model(raw)
+            if not target_model or not record_id:
+                continue
+            model = "ir.model.access" if CSV_MODEL_ID_FIELD in reader.fieldnames else str(raw.get("model") or "").strip()
+            if not model:
                 continue
             name = _pick_name({key: str(value or "") for key, value in raw.items()})
             code = _pick_code({key: str(value or "") for key, value in raw.items()})
+            issues = [f"target_model={target_model}"] if model == "ir.model.access" else []
             facts.append(
                 SourceFact(
                     fact_id=f"csv:{source.relative_to(root)}:{index}",
@@ -416,9 +432,59 @@ def parse_csv_file(root: Path, module: str, source: Path) -> list[SourceFact]:
                     upgrade_strategy="module_owned_update_on_upgrade",
                     data_layer="",
                     recommendation="",
+                    issues=issues,
                 )
             )
     return facts
+
+
+def csv_target_model(raw: dict[str, Any]) -> str:
+    explicit = str(raw.get("model") or "").strip()
+    if explicit:
+        return explicit
+    reference = str(raw.get(CSV_MODEL_ID_FIELD) or "").strip()
+    if not reference:
+        return ""
+    external_id = reference.rsplit(".", 1)[-1]
+    if external_id.startswith("model_"):
+        external_id = external_id[len("model_"):]
+    return external_id.replace("_", ".")
+
+
+def initialization_source_files(
+    root: Path,
+    manifests: dict[str, ModuleManifest],
+    modules: Iterable[str],
+) -> list[str]:
+    files: set[str] = set()
+    for module in sorted(set(modules)):
+        manifest = manifests[module]
+        files.add(str(manifest.path.relative_to(root)))
+        module_root = manifest.path.parent
+        for path in module_root.rglob("*"):
+            if not path.is_file() or path.is_symlink():
+                continue
+            relative = path.relative_to(module_root)
+            if "__pycache__" in relative.parts:
+                continue
+            if "tests" in relative.parts or "static" in relative.parts:
+                continue
+            if path.suffix.lower() not in INITIALIZATION_SOURCE_SUFFIXES:
+                continue
+            files.add(str(path.relative_to(root)))
+    files.add(str((root / "config/tenant/module_sets.v1.json").relative_to(root)))
+    return sorted(files)
+
+
+def initialization_source_digest(root: Path, files: Iterable[str]) -> str:
+    digest = hashlib.sha256()
+    for relative in sorted(set(files)):
+        path = root / relative
+        digest.update(relative.encode())
+        digest.update(b"\0")
+        digest.update(path.read_bytes() if path.is_file() else b"missing")
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 def _python_files(module_root: Path, *, include_tests: bool = False) -> list[Path]:
@@ -1004,21 +1070,24 @@ def collect_static_facts(root: Path = ROOT) -> tuple[list[SourceFact], dict[str,
             fact.issues.append(f"action_target={target}")
     apply_classification(facts)
     facts.sort(key=lambda item: (item.module, item.model, item.xmlid, item.fact_id))
+    source_input_files = initialization_source_files(root, manifests, selected)
     return facts, {
         "module_sets": module_sets,
         "module_closure": sorted(selected),
         "scanned_files": sorted(set(scanned_files)),
         "action_targets": action_targets,
         "expected_generated_xmlids": sorted(generated_xmlids),
+        "initialization_source_files": source_input_files,
     }
 
 
 def _source_identity(root: Path, facts: list[SourceFact], generated: dict[str, Any]) -> dict[str, Any]:
-    digest = hashlib.sha256()
-    for path in generated["scanned_files"]:
-        digest.update(path.encode())
-        digest.update((root / path).read_bytes())
-    return {"source_digest": digest.hexdigest()}
+    return {
+        "source_digest": initialization_source_digest(
+            root,
+            generated["initialization_source_files"],
+        )
+    }
 
 
 def static_payload(root: Path = ROOT) -> dict[str, Any]:
@@ -1037,6 +1106,7 @@ def static_payload(root: Path = ROOT) -> dict[str, Any]:
             for fact in facts
         ),
         "dynamic_unknown_count": sum(fact.declared_count is None for fact in facts),
+        "initialization_source_files": len(generated["initialization_source_files"]),
         "by_layer": {},
         "by_recommendation": {},
         "by_module": {},
@@ -1058,6 +1128,7 @@ def static_payload(root: Path = ROOT) -> dict[str, Any]:
         "module_sets": generated["module_sets"],
         "module_closure": generated["module_closure"],
         "scanned_files": generated["scanned_files"],
+        "initialization_source_files": generated["initialization_source_files"],
         "expected_generated_xmlids": generated["expected_generated_xmlids"],
         "summary": summary,
         "facts": [fact.to_row() for fact in facts],
@@ -1114,6 +1185,7 @@ def write_static_outputs(root: Path = ROOT) -> dict[str, Any]:
         "Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_REPORT.md)",
         "",
         f"- Source digest: `{payload['identity']['source_digest']}`",
+        f"- Initialization source files: `{summary['initialization_source_files']}`",
         f"- Fact rows: `{summary['fact_rows']}`",
         f"- XML records/functions: `{summary['xml_records']}`",
         f"- CSV records: `{summary['csv_records']}`",
@@ -1353,6 +1425,14 @@ def _module_list(mode: str, module_sets: dict[str, list[str]]) -> list[str]:
     raise ValueError(f"unsupported runtime mode: {mode}")
 
 
+def forbidden_modules_for_mode(mode: str) -> list[str]:
+    if mode == "standard":
+        return ["smart_construction_acceptance_fixture", "smart_construction_demo"]
+    if mode == "demo":
+        return ["smart_construction_acceptance_fixture"]
+    raise ValueError(f"unsupported runtime mode: {mode}")
+
+
 def _database_name(mode: str) -> str:
     token = secrets.token_hex(6)
     return f"sc_init_std_{token}" if mode == "standard" else f"sc_demo_init_audit_{token}"
@@ -1366,16 +1446,18 @@ from pathlib import Path
 
 plan = json.loads({plan_json!r})
 modules = plan["expected_modules"]
+forbidden_modules = plan["forbidden_modules"]
+query_modules = plan["query_modules"]
 source_xmlids = set(plan["source_xmlids"])
 Data = env["ir.model.data"].sudo().with_context(active_test=False)
 Module = env["ir.module.module"].sudo().with_context(active_test=False)
 module_rows = Module.search_read(
-    [("name", "in", modules)],
+    [("name", "in", query_modules)],
     ["name", "state", "installed_version", "latest_version"],
 )
 module_state = {{row["name"]: row for row in module_rows}}
 xmlid_rows = Data.search_read(
-    [("module", "in", modules)],
+    [("module", "in", query_modules)],
     ["module", "name", "model", "res_id", "noupdate"],
     order="module,name",
 )
@@ -1428,6 +1510,8 @@ payload = {{
     "source_head": plan["source_head"],
     "source_digest": plan["source_digest"],
     "expected_modules": modules,
+    "forbidden_modules": forbidden_modules,
+    "query_modules": query_modules,
     "module_state": module_state,
     "xmlids": records,
     "model_facts": model_facts,
@@ -1617,9 +1701,14 @@ def _reconcile(
         for name, state in module_states.items()
         if state.get("state") != "installed"
     ]
-    runtime_xmlids = {
+    all_runtime_xmlids = {
         f"{row['module']}.{row['name']}": row
         for row in runtime["xmlids"]
+    }
+    runtime_xmlids = {
+        xmlid: row
+        for xmlid, row in all_runtime_xmlids.items()
+        if row["module"] in expected_modules
     }
     source_rows = [
         fact
@@ -1681,10 +1770,13 @@ def _reconcile(
                     "installed_model": runtime_row["model"],
                 }
             )
-    forbidden_modules = {
-        "standard": {"smart_construction_demo", "smart_construction_acceptance_fixture"},
-        "demo": {"smart_construction_acceptance_fixture"},
-    }[mode]
+    forbidden_modules = set(
+        runtime.get("forbidden_modules") or forbidden_modules_for_mode(mode)
+    )
+    forbidden_module_states = {
+        name: runtime.get("module_state", {}).get(name, {})
+        for name in sorted(forbidden_modules)
+    }
     forbidden_installed = sorted(
         name
         for name in forbidden_modules
@@ -1692,7 +1784,7 @@ def _reconcile(
     )
     forbidden_xmlids = sorted(
         xmlid
-        for xmlid in runtime_xmlids
+        for xmlid in all_runtime_xmlids
         if xmlid.split(".", 1)[0] in forbidden_modules
     )
     model_counts = {
@@ -1701,14 +1793,33 @@ def _reconcile(
     }
     for fact in source_rows:
         if fact["xmlid"]:
+            owner_module = fact["xmlid"].split(".", 1)[0]
+            if owner_module not in expected_modules:
+                fact["installed_count"] = None
+                fact["installed_model"] = ""
+                fact["reconciliation_status"] = "cross_module_overlay"
+                fact["runtime_model_count"] = model_counts.get(fact["model"], {}).get("count")
+                continue
             fact["installed_count"] = 1 if fact["xmlid"] in runtime_xmlids else 0
+            fact["reconciliation_status"] = "missing" if fact["xmlid"] not in runtime_xmlids else "installed"
             if fact["xmlid"] in runtime_xmlids:
                 fact["record_name"] = runtime_xmlids[fact["xmlid"]].get("record_name", "")
+                fact["installed_model"] = runtime_xmlids[fact["xmlid"]]["model"]
                 if runtime_xmlids[fact["xmlid"]]["model"] != fact["model"]:
                     fact["installed_model_mismatch"] = runtime_xmlids[fact["xmlid"]]["model"]
+                    fact["reconciliation_status"] = "model_mismatch"
+            else:
+                fact["installed_model"] = ""
         else:
             model_fact = model_counts.get(fact["model"], {})
             fact["installed_count"] = model_fact.get("count")
+            fact["installed_model"] = ""
+            fact["reconciliation_status"] = (
+                "dynamic_model_observed"
+                if model_fact.get("installed")
+                else "dynamic_model_unavailable"
+            )
+        fact["runtime_model_count"] = model_counts.get(fact["model"], {}).get("count")
     return {
         "schema": "sce.init_data_runtime_reconciliation.v1",
         "mode": mode,
@@ -1717,6 +1828,8 @@ def _reconcile(
         "seed_status": runtime.get("seed_status", "not_applicable"),
         "expected_modules": expected_modules,
         "module_states": module_states,
+        "forbidden_modules": sorted(forbidden_modules),
+        "forbidden_module_states": forbidden_module_states,
         "missing_modules": missing_modules,
         "forbidden_installed_modules": forbidden_installed,
         "forbidden_installed_xmlids": forbidden_xmlids,
@@ -1731,6 +1844,7 @@ def _reconcile(
         "unexplained_database_orphan_xmlids": unexplained_orphans,
         "model_mismatches": mismatches,
         "dynamic_model_facts": runtime.get("model_facts", []),
+        "record_facts": source_rows,
         "summary": {
             "missing_module_count": len(missing_modules),
             "missing_source_xmlid_count": len(missing_source),
@@ -1741,7 +1855,9 @@ def _reconcile(
             "model_mismatch_count": len(mismatches),
             "forbidden_installed_module_count": len(forbidden_installed),
             "forbidden_installed_xmlid_count": len(forbidden_xmlids),
+            "probed_forbidden_module_count": len(forbidden_modules),
             "seed_failed": runtime.get("seed_status") == "failed",
+            "record_fact_count": len(source_rows),
             "audit_complete": not (
                 missing_modules
                 or mismatches
@@ -1780,6 +1896,18 @@ def _publish_reconciliation(
         json.dumps(reconciliation, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
+    csv_path = ROOT / (OUTPUT_DIR.relative_to(ROOT)) / f"installed_facts_{mode}.csv"
+    records = reconciliation["record_facts"]
+    if records:
+        fieldnames = sorted({key for record in records for key in record})
+        with csv_path.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(
+                handle,
+                fieldnames=fieldnames,
+                lineterminator="\n",
+            )
+            writer.writeheader()
+            writer.writerows(records)
     summary = reconciliation["summary"]
     print(
         f"[init_data_audit:{mode}] modules={len(reconciliation['expected_modules'])} "
@@ -1854,6 +1982,8 @@ def runtime_audit(mode: str) -> int:
         ).stdout.strip(),
         "source_digest": static["identity"]["source_digest"],
         "expected_modules": modules,
+        "forbidden_modules": forbidden_modules_for_mode(mode),
+        "query_modules": sorted(set(modules + forbidden_modules_for_mode(mode))),
         "target_models": target_models,
         "source_xmlids": source_xmlids,
     }

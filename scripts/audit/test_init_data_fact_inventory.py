@@ -70,6 +70,25 @@ class InitDataFactInventoryTests(unittest.TestCase):
         self.assertEqual(facts[0].xmlid, "mod.access_one")
         self.assertEqual(facts[0].model, "project.project")
 
+    def test_odoo_acl_csv_model_id_reference_is_inventoried(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "addons/mod/security/ir.model.access.csv"
+            path.parent.mkdir(parents=True)
+            path.write_text(
+                'id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink\n'
+                "access_sc_product_config,sc.product.config,"
+                "model_sc_product_config,base.group_user,1,0,0,0\n"
+                "access_ir_sequence,ir.sequence.read,base.model_ir_sequence,"
+                "base.group_user,1,0,0,0\n",
+                encoding="utf-8",
+            )
+            facts = audit.parse_csv_file(root, "mod", path)
+        self.assertEqual(len(facts), 2)
+        self.assertEqual({fact.model for fact in facts}, {"ir.model.access"})
+        self.assertIn("target_model=sc.product.config", facts[0].issues)
+        self.assertIn("target_model=ir.sequence", facts[1].issues)
+
     def test_seed_profile_and_step_are_discovered_without_importing_odoo(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -185,10 +204,14 @@ class InitDataFactInventoryTests(unittest.TestCase):
             "facts": [
                 {"module": "product", "model": "x.item", "xmlid": "product.one"},
                 {"module": "product", "model": "x.missing", "xmlid": "product.missing"},
+                {"module": "product", "model": "res.company", "xmlid": "base.main_company"},
             ],
         }
         runtime = {
-            "module_state": {"product": {"state": "installed"}},
+            "module_state": {
+                "product": {"state": "installed"},
+                "smart_construction_demo": {"state": "installed"},
+            },
             "xmlids": [
                 {"module": "product", "name": "one", "model": "x.item"},
                 {"module": "smart_construction_demo", "name": "foreign", "model": "x.item"},
@@ -202,6 +225,60 @@ class InitDataFactInventoryTests(unittest.TestCase):
         self.assertEqual(
             result["forbidden_installed_xmlids"],
             ["smart_construction_demo.foreign"],
+        )
+        self.assertEqual(
+            result["forbidden_installed_modules"],
+            ["smart_construction_demo"],
+        )
+        status_by_xmlid = {
+            row["xmlid"]: row["reconciliation_status"]
+            for row in result["record_facts"]
+        }
+        self.assertEqual(status_by_xmlid["product.one"], "installed")
+        self.assertEqual(status_by_xmlid["product.missing"], "missing")
+        self.assertEqual(status_by_xmlid["base.main_company"], "cross_module_overlay")
+
+    def test_initialization_source_digest_includes_python_hook_values(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            module_root = root / "addons/mod"
+            (module_root / "models").mkdir(parents=True)
+            (root / "config/tenant").mkdir(parents=True)
+            manifest_path = module_root / "__manifest__.py"
+            manifest_path.write_text(
+                "{'name': 'm', 'data': []}\n",
+                encoding="utf-8",
+            )
+            hook = module_root / "hooks.py"
+            hook.write_text("INITIAL_VALUE = 1\n", encoding="utf-8")
+            (root / "config/tenant/module_sets.v1.json").write_text(
+                '{"product_modules":["mod"],"demo_modules":["mod"],'
+                '"acceptance_modules":["mod"]}',
+                encoding="utf-8",
+            )
+            manifest = audit.read_manifest(root, "mod")
+            files = audit.initialization_source_files(root, {"mod": manifest}, ["mod"])
+            first = audit.initialization_source_digest(root, files)
+            hook.write_text("INITIAL_VALUE = 2\n", encoding="utf-8")
+            second = audit.initialization_source_digest(root, files)
+        self.assertIn("addons/mod/hooks.py", files)
+        self.assertNotEqual(first, second)
+
+    def test_payment_terms_are_reference_configuration(self) -> None:
+        fact = self.fact("payment_60", "60天")
+        fact.model = "account.payment.term"
+        fact.source_file = "addons/smart_construction_core/data/default_payment_terms.xml"
+        audit.apply_classification([fact])
+        self.assertEqual(fact.data_layer, "L1")
+
+    def test_forbidden_module_query_covers_pollution_surfaces(self) -> None:
+        self.assertEqual(
+            audit.forbidden_modules_for_mode("standard"),
+            ["smart_construction_acceptance_fixture", "smart_construction_demo"],
+        )
+        self.assertEqual(
+            audit.forbidden_modules_for_mode("demo"),
+            ["smart_construction_acceptance_fixture"],
         )
 
     def test_runtime_readback_reuse_binds_source_data_not_commit_sha(self) -> None:

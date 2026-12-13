@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "INIT-DATA-01-S1-REMEDIATION-20261213",
+    "title": "Repair initialization-data audit completeness and evidence identity",
+    "status": "active",
+    "formal_product_layer": "P4 initialization-data audit integrity",
+    "layer_target": "CSV facts, contamination detection, initialization-source identity and record-level reconciliation",
+    "module": [
+      "sc_norm_engine",
+      "smart_core",
+      "smart_construction_scene",
+      "smart_construction_core",
+      "smart_construction_seed",
+      "smart_construction_demo"
+    ],
+    "standard_vs_user_specific": "audit_only_no_product_semantic_change",
+    "objective": "Correct the independently reviewed S1 and S2 defects in INIT-DATA-01 without changing product initialization data, then publish the correction as a separate PR.",
+    "why_here": "The audit tool owns fact parsing, runtime capture, source-input identity and record-level reconciliation; product data must remain untouched until the corrected baseline is reviewed.",
+    "why_not_elsewhere": [
+      "Product XML, CSV, Hook, Seed and Demo behavior are read-only in this batch.",
+      "CSV facts must use Odoo's real model_id:id convention rather than inferred model codes.",
+      "Forbidden-module probing belongs in the runtime capture query, not in a later summary assumption.",
+      "Runtime evidence validity must bind all initialization producers, including Python logic."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/audit/init_data_fact_inventory.py",
+        "scripts/audit/test_init_data_fact_inventory.py",
+        "docs/audit/init_data_01",
+        "docs/ops/iterations/init_data_01_s1_remediation_20261213.md"
+      ],
+      "product_behavior": "No product runtime or initialization behavior changes; only the audit tool, its evidence and reports change."
+    },
+    "acceptance": [
+      "All 918 Odoo ACL CSV records are inventoried with model ir.model.access and resolved target model facts.",
+      "Runtime capture queries expected and forbidden modules, and contamination cannot be hidden by filtering.",
+      "Initialization source digest changes when manifest data or Python initialization logic changes.",
+      "Standard and Demo reconciliation expose record-level installed facts.",
+      "Payment-term defaults are classified as L1 reference configuration.",
+      "Fresh isolated standard and demo installations are reconciled after the corrections."
+    ],
+    "exclusions": [
+      "Product data cleanup or taxonomy design",
+      "Business classification deletion or merge",
+      "New regular CI gate",
+      "Deployment or user acceptance"
+    ],
+    "rollback": "Discard this local correction branch; the merged INIT-DATA-01 baseline remains unchanged.",
+    "run": ".agent/runs/INIT-DATA-01-S1-REMEDIATION-20261213/run.json"
+  }
+}
