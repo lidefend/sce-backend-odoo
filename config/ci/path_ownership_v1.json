@@ -43,6 +43,26 @@
       "local_targeted": true
     },
     {
+      "id": "init_data_role_authority_audit",
+      "patterns": [
+        "scripts/audit/build_role_authority_matrix.py",
+        "docs/audit/init_data_04b/**",
+        "docs/ops/iterations/init_data_04b_role_authority_audit_20261214.md"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.init_data.role_authority_matrix.audit",
+        "verify.agent.ledger.unit",
+        "verify.docs.links",
+        "verify.ci.path_ownership.unit"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "contract_v2_render_authority_tooling",
       "patterns": [
         "scripts/verify/contract_v2_render_authority_matrix.py",

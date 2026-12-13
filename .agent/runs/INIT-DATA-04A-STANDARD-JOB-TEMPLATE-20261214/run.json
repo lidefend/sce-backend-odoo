@@ -113,11 +113,35 @@
       "kind": "offline"
     }
   },
+  "results": [
+    {
+      "check": "product_fact_closure",
+      "status": "passed",
+      "test_count": 1,
+      "evidence": ".runtime/test-baseline/1797179901890627311/odoo.log"
+    },
+    {
+      "check": "remote_integration",
+      "status": "passed",
+      "pr": 1263,
+      "source_head": "c229b09ac38d847d36df3993b45cf8e218734259",
+      "base_sha": "eb597c1a181085472059fc2f4b1a833a9e74767f",
+      "successful_checks": 13,
+      "skipped_checks": 4,
+      "failed_checks": 0
+    },
+    {
+      "check": "mainline_integration",
+      "status": "passed",
+      "merge_commit": "8ee4d4c46c811e9dba22a807c9144f1c45cbbfec",
+      "main_sha": "8ee4d4c46c811e9dba22a807c9144f1c45cbbfec"
+    }
+  ],
   "blockers": [],
-  "next_exact_step": "Generate the affected initialization evidence, run the sole product fact closure, update the batch record and publish the independent INIT-DATA-04A PR.",
+  "next_exact_step": "Completed. PR #1263 merged as 8ee4d4c46c811e9dba22a807c9144f1c45cbbfec; INIT-DATA-04A is closed and 04B role authority audit has started.",
   "id": "INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214",
   "branch": "feature/init-data-04a-standard-job-template-20261214",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/INIT-DATA-04A-STANDARD-JOB-TEMPLATE-20261214.yaml",
   "record": "docs/ops/iterations/init_data_04a_standard_job_template_20261214.md"
 }
