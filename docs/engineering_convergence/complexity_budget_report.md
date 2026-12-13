@@ -24,9 +24,9 @@ Generated from repository source files. This report is informational during the 
 | 4841 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4565 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
+| 4166 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 4104 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 3811 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
-| 3748 | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3619 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
@@ -117,11 +117,11 @@ Generated from repository source files. This report is informational during the 
 | 1491 | Python source | `scripts/verify/local_dev_runtime_contract_request_probe.py` |
 | 1487 | Python source | `addons/smart_construction_core/tests/test_workflow_contract_backend.py` |
 | 1469 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
+| 1455 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1448 | Python source | `addons/smart_core/utils/contract_governance.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1426 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
 | 1418 | Python source | `scripts/ops/change_impact_planner.py` |
-| 1410 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1396 | Python source | `scripts/audit/build_role_authority_matrix.py` |
 | 1388 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
@@ -313,9 +313,9 @@ Generated from repository source files. This report is informational during the 
 | 4841 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4565 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4557 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
+| 4166 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 4104 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 3811 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
-| 3748 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py` |
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3667 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3619 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |

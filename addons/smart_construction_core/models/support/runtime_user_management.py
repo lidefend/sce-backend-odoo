@@ -34,6 +34,16 @@ class ResGroups(models.Model):
 class ResUsers(models.Model):
     _inherit = "res.users"
 
+    @api.model
+    def get_import_templates(self):
+        return [{
+            "label": _("建筑企业用户批量导入模板"),
+            "template": (
+                "/smart_construction_core/static/csv/"
+                "sc_user_import_template.csv"
+            ),
+        }]
+
     login = fields.Char(string="登录账号")
     name = fields.Char(string="姓名")
     phone = fields.Char(string="手机号")

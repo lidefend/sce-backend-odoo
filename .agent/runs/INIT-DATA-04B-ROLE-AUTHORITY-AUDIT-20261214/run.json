@@ -76,10 +76,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Validate matrix determinism, run ledger and documentation checks, publish the audit-only PR and wait for product adjudication.",
+  "next_exact_step": "Closed after audit PR #1264 merged as 5da481e0b58cd823bd8d2e6480bd0099a86105f9; implementation continues in INIT-DATA-04B-02.",
   "id": "INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214",
   "branch": "audit/init-data-04b-role-authority-20261214",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214.yaml",
   "record": "docs/ops/iterations/init_data_04b_role_authority_audit_20261214.md"
 }

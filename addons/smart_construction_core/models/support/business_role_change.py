@@ -209,6 +209,19 @@ class BusinessRoleChange(models.Model):
                     - set([] if self.operation == 'grant' else before_capability_keys)
                 ),
             })
+            if user == self.env.user:
+                if self.operation == 'grant':
+                    raise AccessError(
+                        _('不能通过普通企业角色分配向本人增加业务授权。')
+                    )
+                added_permissions = any(
+                    delta_row.get('added')
+                    for delta_row in delta
+                )
+                if added_permissions or result[-1]['added_capabilities']:
+                    raise AccessError(
+                        _('角色调整会使本人获得新增权限，必须由其他授权人独立办理。')
+                    )
         return {'role_id': self.role_id.id, 'operation': self.operation, 'target': target.id or False,
                 'mapping': deepcopy(target.sudo().authority_snapshot) if target else None,
                 'users': result}
@@ -298,7 +311,7 @@ class BusinessRoleChange(models.Model):
                 batch.action_execute()
                 if batch.state == 'failed':
                     super(BusinessRoleChange, self.sudo()).write({'queue_state': 'failed'})
-        except (UserError, GroupAuthorityGap) as error:
+        except (UserError, AccessError, GroupAuthorityGap) as error:
             super(BusinessRoleChange, self.sudo().with_context(skip_validation_check=True)).write({
                 'state': 'failed', 'queue_state': 'failed', 'executed_count': 0,
                 'failed_count': self.affected_count, 'completed_at': fields.Datetime.now(),
@@ -404,7 +417,7 @@ class BusinessRoleChange(models.Model):
                     self.with_user(self.preview_by).with_context(
                         allowed_company_ids=self.company_id.ids,
                     )._execute_confirmed()
-            except UserError as error:
+            except (UserError, AccessError) as error:
                 super(BusinessRoleChange, self.sudo().with_context(skip_validation_check=True)).write({
                     'state': 'failed', 'executed_count': 0, 'failed_count': self.affected_count,
                     'completed_at': fields.Datetime.now(), 'result_text': str(error),
