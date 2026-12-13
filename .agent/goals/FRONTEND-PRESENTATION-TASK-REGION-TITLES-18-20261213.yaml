@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-PRESENTATION-TASK-REGION-TITLES-18-20261213",
+    "title": "Drive task-page region titles from authoritative floorplan declarations",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "Task-page region headings and section navigation",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic",
+    "objective": "Replace platform-authored task-page business labels with titles derived from a single authoritative floorplan title per region, leaving titles empty when declarations are absent or conflicting.",
+    "why_here": "Region headings identify business sections and must reuse declared node titles; the frontend may organize their placement but must not invent their labels.",
+    "why_not_elsewhere": [
+      "No backend or Contract V2 schema change is required.",
+      "Section and group titles already exist on canonical nodes.",
+      "Task-page layout and navigation are P0 frontend presentation concerns."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/app/presentation/canonicalFormFloorplan.ts",
+        "frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue",
+        "frontend/apps/web/src/pages/contractForm/ContractFormDriverHost.vue",
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+        "scripts/verify/frontend_product_page_pattern_guard.py",
+        "scripts/verify/test_frontend_product_page_pattern_guard.py"
+      ],
+      "product_behavior": "Task-page summary, decision, core, condition, context, risk, relation and subordinate regions use one declared title or no business title; no Chinese platform fallback heading is rendered."
+    },
+    "exclusions": [
+      "Field/action identity, permissions and values",
+      "Backend section title projection or Contract V2 schema",
+      "Visual redesign of task-page cards",
+      "ORM, database, browser matrix, deployment or user acceptance"
+    ],
+    "run": ".agent/runs/FRONTEND-PRESENTATION-TASK-REGION-TITLES-18-20261213/run.json"
+  }
+}

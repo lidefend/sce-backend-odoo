@@ -43,6 +43,7 @@
         :business-section-nodes="embeddedBusinessSectionNodes"
         :subordinate-nodes="floorplanSubordinateNodes"
         :decision-mode="true"
+        :region-titles="floorplan.regionTitles"
         :relation-adapter="relationAdapter"
         :has-collaboration="hasCollaboration"
         :audit-authorized="auditAuthorized"
@@ -230,6 +231,10 @@ const emptyFloorplan: CanonicalFormFloorplan = {
     contextNodes: [], overflowContextNodes: [], riskNodes: [], auditNodes: [], auditDeclared: false,
   relationNodes: [], subordinateNodes: [], blockedActions: [], directActions: [], overflowActions: [],
   effectivePrimaryKey: '', decisionMode: false,
+  regionTitles: {
+    summary: '', decisionInput: '', coreInput: '', conditionInput: '',
+    context: '', risk: '', relation: '', subordinate: '',
+  },
 };
 function containsExplicitNode(nodes: CanonicalFormNode[]): boolean {
   return nodes.some((node) => Boolean(node.nativePresentation.nodeComponent) || containsExplicitNode(node.children));

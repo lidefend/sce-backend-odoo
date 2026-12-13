@@ -28,6 +28,18 @@ export type CanonicalFormFloorplan = {
   overflowActions: CanonicalFormAction[];
   effectivePrimaryKey: string;
   decisionMode: boolean;
+  regionTitles: CanonicalFormRegionTitles;
+};
+
+export type CanonicalFormRegionTitles = {
+  summary: string;
+  decisionInput: string;
+  coreInput: string;
+  conditionInput: string;
+  context: string;
+  risk: string;
+  relation: string;
+  subordinate: string;
 };
 
 export type CanonicalFormFloorplanOptions = {
@@ -381,7 +393,7 @@ export function suppressRepeatedTitles(nodes: CanonicalFormNode[], seen: Set<str
   return nodes.map(project);
 }
 
-function authoritativeSectionTitle(nodes: CanonicalFormNode[]): string {
+export function authoritativeSectionTitle(nodes: CanonicalFormNode[]): string {
   const titles = [...new Set(nodes.map((node) => node.title.trim()).filter(Boolean))];
   return titles.length === 1 ? titles[0] : '';
 }
@@ -514,6 +526,10 @@ export function composeCanonicalFormFloorplan(
       blockedActions, directActions,
       overflowActions: visibleActions.filter((action) => action.enabled && !directActions.includes(action)),
       effectivePrimaryKey: effectivePrimary?.key || '', decisionMode: false,
+      regionTitles: {
+        summary: '', decisionInput: '', coreInput: '', conditionInput: '',
+        context: '', risk: '', relation: '', subordinate: '',
+      },
     };
   }
   const visiblePrimaryNodes = visibleNodes(
@@ -675,5 +691,15 @@ export function composeCanonicalFormFloorplan(
     )),
     effectivePrimaryKey: effectivePrimary?.key || '',
     decisionMode: semanticProductMode,
+    regionTitles: {
+      summary: authoritativeSectionTitle(summaryNodes),
+      decisionInput: authoritativeSectionTitle(decisionInputNodes),
+      coreInput: authoritativeSectionTitle(coreInputNodes),
+      conditionInput: authoritativeSectionTitle(conditionInputNodes),
+      context: authoritativeSectionTitle(contextPartition.direct),
+      risk: authoritativeSectionTitle(riskNodes),
+      relation: authoritativeSectionTitle(relationNodes),
+      subordinate: authoritativeSectionTitle(subordinateNodes),
+    },
   };
 }

@@ -50,6 +50,22 @@ def validate() -> list[str]:
         failures.append("task floorplan exposes page feedback as a business section target")
     if "floorplanSection('current-task'" in task_page:
         failures.append("task floorplan exposes page feedback in section navigation")
+    for marker in (
+        ":region-titles=\"floorplan.regionTitles\"",
+        "regionTitle('summary')",
+        "regionTitle('decisionInput')",
+        "regionTitle('coreInput')",
+        "regionTitle('conditionInput')",
+        "regionTitle('context')",
+        "regionTitle('risk')",
+        "regionTitle('relation')",
+        "regionTitle('subordinate')",
+    ):
+        if marker not in driver and marker not in task_page:
+            failures.append(f"task floorplan invents a business region title instead of consuming declaration: {marker}")
+    for forbidden_title in ('data-section-title="概览"', 'data-section-title="关键金额"', 'data-section-title="基本信息"', 'data-section-title="办理条件"', 'data-section-title="关系明细"', 'data-section-title="附件与辅助信息"'):
+        if forbidden_title in task_page:
+            failures.append(f"task floorplan retains a platform-authored business title: {forbidden_title}")
     supplementary_block = task_page.split('data-floorplan-region="supplementary-input"', 1)[0].rsplit("<", 1)[-1]
     if supplementary_block.startswith("ScDisclosure"):
         failures.append("task floorplan hides editable supplementary inputs in a disclosure")
