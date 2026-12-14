@@ -219,7 +219,6 @@
         "business_capabilities": [
           "contract.operate",
           "contract.view",
-          "cost.view",
           "data.view",
           "partner.manage",
           "project.view",
@@ -300,15 +299,8 @@
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
         "business_capabilities": [
-          "contract.view",
-          "cost.operate",
-          "cost.view",
-          "data.view",
-          "material.view",
           "project.operate",
-          "project.view",
-          "settlement.operate",
-          "settlement.view"
+          "project.view"
         ],
         "group_xmlids": [
           "smart_construction_core.group_sc_role_project_user"

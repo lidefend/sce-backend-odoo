@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214",
+    "title": "Separate project information, operating amount and cost-profit permissions",
+    "status": "active",
+    "formal_product_layer": "P1 construction-industry project role authority",
+    "layer_target": "Project basic and delivery information, project operating amounts, funding amounts and cost-profit fields",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "The product owns the standard information categories and default role combinations. Each enterprise owns the real project membership, company scope and project operation-strategy scope.",
+    "objective": "Remove the implicit grant of every project monetary field from ordinary project information access while preserving explicit project-manager and financial responsibility access.",
+    "why_here": "Project information categories and default business-role composition are construction-industry product semantics. Odoo field groups, role groups and record rules remain the implementation mechanisms.",
+    "why_not_elsewhere": [
+      "No frontend permission logic or fallback is introduced.",
+      "No new authorization engine is introduced.",
+      "No standard 18-role catalog is added in this batch.",
+      "No approval, project workflow or data-scope mechanism is redesigned.",
+      "No historical migration or persistent database write is introduced."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/models/core/project_core.py",
+        "addons/smart_construction_core/models/support/contract_center.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/tests/test_role_surface_project_member.py",
+        "scripts/release/test_locked_menu_policy_contract.py",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
+        "docs/audit/init_data_04b/role_authority_matrix_summary.csv",
+        "docs/audit/init_data_04b/role_authority_audit.md",
+        "docs/audit/init_data_04b/candidate_role_feasibility.csv",
+        "docs/audit/init_data_04b/project_information_scope_20261214.md",
+        "docs/ops/iterations/init_data_04b_03_business_config_admin_downscope_20261214.md",
+        "docs/ops/iterations/init_data_04b_04a_project_information_scope_20261214.md",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04B-03-BUSINESS-CONFIG-ADMIN-DOWNSCOPE-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-03-BUSINESS-CONFIG-ADMIN-DOWNSCOPE-20261214/run.json",
+        ".agent/goals/INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214/run.json"
+      ],
+      "product_behavior": "A project member can use project basic and delivery information but cannot read project operating, funding or cost-profit amounts by default. A project manager and explicitly authorized financial or cost roles receive the category combinations required by their duties."
+    },
+    "acceptance": [
+      "Project basic access no longer implies project monetary-field access.",
+      "All 30 installed project Monetary fields are classified into operating, funding or cost-profit categories.",
+      "A project member can read basic project information and create a project task but cannot read any of the 30 monetary fields.",
+      "A project manager can read the project operating, funding and cost-profit fields for an accessible project.",
+      "The business configuration administrator can maintain project membership while remaining denied every project monetary field.",
+      "Role-surface and Contract V2 projections omit restricted project fields for a project member and preserve permitted fields.",
+      "The aggregated role authority matrix records the resulting native group closure and role capability differences.",
+      "The sole product fact closure installs maintained XML facts and reconciles installed facts with generated contracts."
+    ],
+    "exclusions": [
+      "Adding the 18-role standard catalog",
+      "Changing approval rules or approval execution",
+      "Changing company or project record-rule semantics",
+      "Frontend runtime changes",
+      "Database migration",
+      "Practice modification or deployment"
+    ],
+    "rollback": "Revert the 04A candidate. Existing tenant role assignments and project records remain untouched; no migration is introduced.",
+    "run": ".agent/runs/INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214/run.json"
+  }
+}

@@ -1661,6 +1661,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         finance_target = make_user('b02_finance_target', [base_group])
         project_target = make_user('b02_project_target', [base_group])
         amount_reader = make_user('b03_amount_reader', [base_group])
+        member_user = make_user('b04a_project_member', [base_group])
         scope_target = make_user('b02_scope_target', [base_group])
         shrink_target = make_user('b02_shrink_target', [base_group])
         project = self.env['project.project'].sudo().create({
@@ -1715,6 +1716,30 @@ class TestScenarioDirectInitialization(TransactionCase):
             'dashboard_payment_in',
             'dashboard_payment_out',
         )
+        project_operation_fields = {
+            'pay_contract_total',
+            'pay_settlement_total',
+            'contract_amount',
+            'subcontract_amount',
+            'contract_income_total',
+            'contract_expense_total',
+            'dashboard_revenue_actual',
+            'dashboard_invoice_amount',
+        }
+        project_funding_fields = {
+            'pay_paid_total',
+            'pay_unpaid_total',
+            'funding_cap_amount',
+            'funding_reserved_amount',
+            'funding_remaining_amount',
+            'dashboard_payment_in',
+            'dashboard_payment_out',
+        }
+        project_cost_profit_fields = (
+            set(project_financial_fields)
+            - project_operation_fields
+            - project_funding_fields
+        )
         self.assertEqual(
             {
                 name
@@ -1722,6 +1747,19 @@ class TestScenarioDirectInitialization(TransactionCase):
                 if field.type == 'monetary'
             },
             set(project_financial_fields),
+        )
+        self.assertEqual(
+            set(project_financial_fields),
+            (
+                project_operation_fields
+                | project_funding_fields
+                | project_cost_profit_fields
+            ),
+        )
+        self.assertFalse(
+            project_operation_fields & project_funding_fields
+            or project_operation_fields & project_cost_profit_fields
+            or project_funding_fields & project_cost_profit_fields
         )
         self.assertFalse(
             set(project_financial_fields)
@@ -1778,6 +1816,10 @@ class TestScenarioDirectInitialization(TransactionCase):
             product_roles['finance'],
             finance_target,
         )
+        member_assignment = assign_and_activate(
+            product_roles['project_member'],
+            member_user,
+        )
         self.assertIn(
             project_assignment._source(),
             project_target.sudo().sc_group_authority_state['sources'],
@@ -1787,6 +1829,123 @@ class TestScenarioDirectInitialization(TransactionCase):
             finance_target.sudo().sc_group_authority_state['sources'],
         )
 
+        # A project member keeps basic project information and delivery
+        # handling, but no monetary field follows from project-read access.
+        project.sudo().write({'user_id': member_user.id})
+        member_project = project.with_user(member_user).with_context(
+            allowed_company_ids=company.ids,
+        )
+        self.assertEqual(
+            member_project.read([
+                'name',
+                'project_code',
+                'company_id',
+                'lifecycle_state',
+            ])[0]['name'],
+            'B03 project scope selection',
+        )
+        member_task = self.env['project.task'].with_user(
+            member_user
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            'name': 'B04A project member task',
+            'project_id': project.id,
+        })
+        self.assertEqual(member_task.project_id, project)
+        for field_name in project_financial_fields:
+            with self.subTest(member_field=field_name):
+                with self.assertRaises(AccessError):
+                    member_project.read([field_name])
+        for group_xmlid in (
+            'smart_construction_core.'
+            'group_sc_cap_project_operation_read',
+            'smart_construction_core.'
+            'group_sc_cap_project_funding_read',
+            'smart_construction_core.'
+            'group_sc_cap_project_cost_profit_read',
+        ):
+            self.assertFalse(member_user.has_group(group_xmlid), group_xmlid)
+
+        project_menu = self.env.ref(
+            'smart_construction_core.menu_sc_project_project'
+        )
+        project_action = self.env.ref(
+            'smart_construction_core.action_sc_project_list'
+        )
+        member_contract_result = UiContractV2Handler(
+            self.env(user=member_user.id),
+            su_env=self.env['ir.model'].sudo().env,
+        ).handle({
+            'op': 'action_open',
+            'model': 'project.project',
+            'action_id': project_action.id,
+            'menu_id': project_menu.id,
+            'scene_key': (
+                'entry.smart_construction_core.menu_sc_project_project'
+            ),
+            'view_type': 'form',
+            'render_profile': 'readonly',
+            'client_type': 'web_pc',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(
+                WEB_CLIENT_CONTRACT_CAPABILITIES
+            ),
+            'delivery_profile': 'full',
+            'context': {
+                'company_id': company.id,
+                'active_id': project.id,
+            },
+        })
+        member_contract_result = (
+            member_contract_result.to_legacy_dict()
+            if hasattr(member_contract_result, 'to_legacy_dict')
+            else member_contract_result
+        )
+        self.assertTrue(
+            member_contract_result.get('ok', True),
+            member_contract_result.get('error'),
+        )
+        member_contract_fields = set()
+        pending_contract_nodes = list(
+            member_contract_result['data']['layoutContract']['containerTree']
+        )
+        while pending_contract_nodes:
+            node = pending_contract_nodes.pop()
+            if node.get('type') == 'field':
+                member_contract_fields.add(node.get('name'))
+            pending_contract_nodes.extend(node.get('children') or [])
+        self.assertFalse(
+            member_contract_fields & set(project_financial_fields)
+        )
+
+        # Directly granting one financial category affects only that category
+        # and is reversible without changing project membership.
+        cost_profit_group = self.env.ref(
+            'smart_construction_core.'
+            'group_sc_cap_project_cost_profit_read'
+        )
+        member_user.sudo().write({
+            'groups_id': [(4, cost_profit_group.id)],
+        })
+        member_user.invalidate_recordset()
+        member_project.invalidate_recordset()
+        self.assertEqual(
+            member_project.read(['budget_total'])[0]['budget_total'],
+            1250000.0,
+        )
+        with self.assertRaises(AccessError):
+            member_project.read(['contract_amount'])
+        with self.assertRaises(AccessError):
+            member_project.read(['funding_cap_amount'])
+        member_user.sudo().write({
+            'groups_id': [(3, cost_profit_group.id)],
+        })
+        member_user.invalidate_recordset()
+        member_project.invalidate_recordset()
+        with self.assertRaises(AccessError):
+            member_project.read(['budget_total'])
+
         # A real project-operating role can read stored financial facts after
         # its project financial capability is granted. Revoking that role
         # removes the field access again without changing the project record.
@@ -1794,6 +1953,15 @@ class TestScenarioDirectInitialization(TransactionCase):
             product_roles['pm'],
             amount_reader,
         )
+        for group_xmlid in (
+            'smart_construction_core.'
+            'group_sc_cap_project_operation_read',
+            'smart_construction_core.'
+            'group_sc_cap_project_funding_read',
+            'smart_construction_core.'
+            'group_sc_cap_project_cost_profit_read',
+        ):
+            self.assertTrue(amount_reader.has_group(group_xmlid), group_xmlid)
         project.sudo().write({'user_id': amount_reader.id})
         amount_reader_project = project.with_user(amount_reader).with_context(
             allowed_company_ids=company.ids,
@@ -1803,6 +1971,8 @@ class TestScenarioDirectInitialization(TransactionCase):
             'cost_committed',
             'cost_actual',
             'cost_variance',
+            'pay_contract_total',
+            'pay_paid_total',
             'boq_amount_total',
             'boq_amount_building',
             'boq_amount_installation',
@@ -1817,6 +1987,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         ))
         with self.assertRaises(AccessError):
             amount_reader_project.read(['budget_total'])
+        member_assignment.action_revoke()
+        member_assignment.invalidate_recordset()
 
         authorizing_config_admin = make_user(
             'b03_authorizing_config_admin',

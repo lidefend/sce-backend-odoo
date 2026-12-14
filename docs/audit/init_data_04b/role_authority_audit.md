@@ -2,7 +2,7 @@
 
 本报告由源码与配置静态提取，不修改 Odoo 运行时授权，也不把浏览器可达性当作证明。
 
-- source_digest: `99542602419c6e2e24211d252b09aefc8f003b5ca56b33703e1949d5d41a81d5`
+- source_digest: `5a60946a679d93fefc34524b88efd3c7bd0be41e71a90fafe3adaf5351b1ab8e`
 - product_role_count: 12
 - sc_role_group_count: 22
 - candidate_role_count: 18
@@ -13,43 +13,43 @@
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 系统管理员 (`system_admin`) | 0 | 0 | 3 | 62 | 1 | 2 | 0 |
 | 体验用户 (`experience`) | 0 | 0 | 3 | 13 | 1 | 2 | 0 |
-| 业务全功能 (`business_full`) | 41 | 41 | 64 | 237 | 9 | 117 | 15 |
+| 业务全功能 (`business_full`) | 41 | 41 | 67 | 237 | 9 | 117 | 15 |
 | 业务配置管理员 (`business_config_admin`) | 0 | 0 | 8 | 71 | 1 | 2 | 0 |
-| 管理层 (`executive`) | 9 | 9 | 19 | 176 | 8 | 56 | 2 |
-| 企业负责人 (`owner`) | 5 | 5 | 14 | 91 | 5 | 26 | 1 |
-| 项目经理 (`pm`) | 13 | 13 | 27 | 184 | 9 | 74 | 6 |
-| 经营经办 (`operation_user`) | 8 | 8 | 18 | 111 | 6 | 30 | 4 |
-| 财务主管 (`finance`) | 7 | 7 | 18 | 175 | 7 | 55 | 3 |
-| 成本管理 (`cost`) | 5 | 5 | 14 | 99 | 5 | 25 | 2 |
-| 会计账务 (`accounting`) | 4 | 4 | 19 | 73 | 3 | 19 | 0 |
-| 项目成员 (`project_member`) | 9 | 9 | 20 | 148 | 7 | 52 | 3 |
+| 管理层 (`executive`) | 9 | 9 | 22 | 176 | 8 | 56 | 2 |
+| 企业负责人 (`owner`) | 5 | 5 | 17 | 91 | 5 | 26 | 1 |
+| 项目经理 (`pm`) | 13 | 13 | 30 | 184 | 9 | 74 | 6 |
+| 经营经办 (`operation_user`) | 7 | 7 | 17 | 92 | 6 | 30 | 4 |
+| 财务主管 (`finance`) | 7 | 7 | 21 | 175 | 7 | 55 | 3 |
+| 成本管理 (`cost`) | 5 | 5 | 15 | 99 | 5 | 25 | 2 |
+| 会计账务 (`accounting`) | 4 | 4 | 22 | 73 | 3 | 19 | 0 |
+| 项目成员 (`project_member`) | 2 | 2 | 12 | 82 | 3 | 23 | 1 |
 
 ## SC 角色组
 
 | 角色组 | 闭包能力 | 闭包组 | 模型权限 | 可见中心 | 可见场景 | 审批岗位 |
 |---|---:|---:|---:|---:|---:|---:|
-| SC 角色 - 会计账务负责人 (`smart_construction_core.group_sc_role_accounting_manager`) | 4 | 17 | 73 | 3 | 19 | 0 |
-| SC 角色 - 会计账务只读 (`smart_construction_core.group_sc_role_accounting_read`) | 2 | 12 | 73 | 3 | 19 | 0 |
-| SC 角色 - 会计账务经办 (`smart_construction_core.group_sc_role_accounting_user`) | 3 | 15 | 73 | 3 | 19 | 0 |
+| SC 角色 - 会计账务负责人 (`smart_construction_core.group_sc_role_accounting_manager`) | 4 | 20 | 73 | 3 | 19 | 0 |
+| SC 角色 - 会计账务只读 (`smart_construction_core.group_sc_role_accounting_read`) | 2 | 15 | 73 | 3 | 19 | 0 |
+| SC 角色 - 会计账务经办 (`smart_construction_core.group_sc_role_accounting_user`) | 3 | 18 | 73 | 3 | 19 | 0 |
 | SC 角色 - 企业业务配置管理员 (`smart_construction_core.group_sc_role_business_admin`) | 0 | 8 | 71 | 1 | 2 | 0 |
 | SC 角色 - 合同管理员 (`smart_construction_core.group_sc_role_contract_admin`) | 5 | 14 | 89 | 4 | 23 | 3 |
-| SC 角色 - 成本员 (`smart_construction_core.group_sc_role_cost_user`) | 4 | 13 | 98 | 5 | 25 | 1 |
-| SC 角色 - 管理层/总经理 (`smart_construction_core.group_sc_role_executive`) | 9 | 19 | 176 | 8 | 56 | 2 |
+| SC 角色 - 成本员 (`smart_construction_core.group_sc_role_cost_user`) | 4 | 14 | 98 | 5 | 25 | 1 |
+| SC 角色 - 管理层/总经理 (`smart_construction_core.group_sc_role_executive`) | 9 | 22 | 176 | 8 | 56 | 2 |
 | SC 角色 - 体验用户 (`smart_construction_core.group_sc_role_experience`) | 0 | 3 | 13 | 1 | 2 | 0 |
-| SC 角色 - 财务经理 (`smart_construction_core.group_sc_role_finance_manager`) | 7 | 17 | 175 | 7 | 55 | 3 |
+| SC 角色 - 财务经理 (`smart_construction_core.group_sc_role_finance_manager`) | 7 | 20 | 175 | 7 | 55 | 3 |
 | SC 角色 - 财务助理/经办 (`smart_construction_core.group_sc_role_finance_user`) | 5 | 15 | 158 | 7 | 54 | 2 |
-| SC 角色 - 通用角色 (`smart_construction_core.group_sc_role_general_user`) | 2 | 11 | 76 | 4 | 18 | 0 |
-| SC 角色 - 物资主管 (`smart_construction_core.group_sc_role_material_manager`) | 4 | 15 | 103 | 4 | 28 | 1 |
-| SC 角色 - 物资员 (`smart_construction_core.group_sc_role_material_user`) | 3 | 13 | 103 | 4 | 28 | 0 |
-| SC 角色 - 经营经办 (`smart_construction_core.group_sc_role_operation_user`) | 8 | 18 | 111 | 6 | 30 | 4 |
-| SC 角色 - 企业负责人 (`smart_construction_core.group_sc_role_owner`) | 5 | 14 | 91 | 5 | 26 | 1 |
+| SC 角色 - 通用角色 (`smart_construction_core.group_sc_role_general_user`) | 2 | 10 | 76 | 4 | 18 | 0 |
+| SC 角色 - 物资主管 (`smart_construction_core.group_sc_role_material_manager`) | 4 | 14 | 103 | 4 | 28 | 1 |
+| SC 角色 - 物资员 (`smart_construction_core.group_sc_role_material_user`) | 3 | 12 | 103 | 4 | 28 | 0 |
+| SC 角色 - 经营经办 (`smart_construction_core.group_sc_role_operation_user`) | 7 | 17 | 92 | 6 | 30 | 4 |
+| SC 角色 - 企业负责人 (`smart_construction_core.group_sc_role_owner`) | 5 | 17 | 91 | 5 | 26 | 1 |
 | SC 角色 - 客商资料管理员 (`smart_construction_core.group_sc_role_partner_manager`) | 2 | 7 | 37 | 4 | 7 | 1 |
-| SC 角色 - 项目负责人 (`smart_construction_core.group_sc_role_project_manager`) | 13 | 27 | 184 | 9 | 74 | 6 |
-| SC 角色 - 项目部/工程部经办 (`smart_construction_core.group_sc_role_project_user`) | 9 | 20 | 148 | 7 | 52 | 3 |
-| SC 角色 - 采购员 (`smart_construction_core.group_sc_role_purchase_user`) | 4 | 14 | 102 | 4 | 28 | 0 |
-| SC 角色 - 结算主管 (`smart_construction_core.group_sc_role_settlement_manager`) | 7 | 17 | 94 | 5 | 23 | 2 |
-| SC 角色 - 结算经办 (`smart_construction_core.group_sc_role_settlement_user`) | 5 | 14 | 94 | 5 | 23 | 1 |
-| SC 角色 - 受限财务 (`smart_construction_core.group_sc_role_temporary_finance`) | 2 | 11 | 126 | 6 | 34 | 1 |
+| SC 角色 - 项目负责人 (`smart_construction_core.group_sc_role_project_manager`) | 13 | 30 | 184 | 9 | 74 | 6 |
+| SC 角色 - 项目部/工程部经办 (`smart_construction_core.group_sc_role_project_user`) | 2 | 12 | 82 | 3 | 23 | 1 |
+| SC 角色 - 采购员 (`smart_construction_core.group_sc_role_purchase_user`) | 4 | 13 | 102 | 4 | 28 | 0 |
+| SC 角色 - 结算主管 (`smart_construction_core.group_sc_role_settlement_manager`) | 7 | 18 | 94 | 5 | 23 | 2 |
+| SC 角色 - 结算经办 (`smart_construction_core.group_sc_role_settlement_user`) | 5 | 15 | 94 | 5 | 23 | 1 |
+| SC 角色 - 受限财务 (`smart_construction_core.group_sc_role_temporary_finance`) | 2 | 14 | 126 | 6 | 34 | 1 |
 
 ## 业务配置管理员专项核查
 
@@ -96,10 +96,10 @@
 | 企业负责人 (`enterprise_owner`) | 现有能力完整，可直接交付 | 5 | 91 | 5 | 26 |
 | 管理层 (`executive`) | 现有能力完整，可直接交付 | 9 | 176 | 8 | 56 |
 | 业务配置管理员 (`business_config_admin`) | 现有能力完整，可直接交付 | 0 | 71 | 1 | 2 |
-| 经营经办 (`operation_user`) | 现有能力完整，可直接交付 | 8 | 111 | 6 | 30 |
-| 经营主管 (`operation_manager`) | 现有能力可以组合 | 10 | 111 | 6 | 30 |
+| 经营经办 (`operation_user`) | 现有能力完整，可直接交付 | 7 | 92 | 6 | 30 |
+| 经营主管 (`operation_manager`) | 现有能力可以组合 | 9 | 92 | 6 | 30 |
 | 项目经理 (`pm`) | 现有能力完整，可直接交付 | 13 | 184 | 9 | 74 |
-| 项目成员 (`project_member`) | 现有能力完整，可直接交付 | 9 | 148 | 7 | 52 |
+| 项目成员 (`project_member`) | 现有能力完整，可直接交付 | 2 | 82 | 3 | 23 |
 | 合同管理员 (`contract_manager`) | 现有能力可以组合 | 5 | 89 | 4 | 23 |
 | 成本管理 (`cost`) | 现有能力完整，可直接交付 | 5 | 99 | 5 | 25 |
 | 采购经办 (`purchase_user`) | 现有能力可以组合 | 4 | 102 | 4 | 28 |

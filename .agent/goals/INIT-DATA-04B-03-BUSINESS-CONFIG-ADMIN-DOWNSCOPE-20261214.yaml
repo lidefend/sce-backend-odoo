@@ -3,7 +3,7 @@
   "goal": {
     "id": "INIT-DATA-04B-03-BUSINESS-CONFIG-ADMIN-DOWNSCOPE-20261214",
     "title": "Downscope the business configuration administrator to configuration responsibilities",
-    "status": "active",
+    "status": "completed",
     "formal_product_layer": "P1 construction-industry enterprise configuration and role authority",
     "layer_target": "Default business configuration administrator capability closure, configuration access, approval eligibility and installed product-role facts",
     "module": [

@@ -249,10 +249,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the R2 project-financial field boundary change, publish the clean exact HEAD, and wait for exact-head required CI without auto-merging.",
+  "next_exact_step": "Closed: PR #1266 merged as dd1d251ba2eaa948bca4306a333710000edf2b75; continue with INIT-DATA-04B-04A.",
   "id": "INIT-DATA-04B-03-BUSINESS-CONFIG-ADMIN-DOWNSCOPE-20261214",
   "branch": "feature/init-data-04b-03-business-config-admin-downscope-20261214",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/INIT-DATA-04B-03-BUSINESS-CONFIG-ADMIN-DOWNSCOPE-20261214.yaml",
   "record": "docs/ops/iterations/init_data_04b_03_business_config_admin_downscope_20261214.md"
 }

@@ -145,3 +145,15 @@ make verify.product.fact_closure.orm
 角色边界观察登记到后续 `INIT-DATA-04B-04`：当前 `pm` 与 `project_member` 通过项目只读
 能力间接获得项目经营金额查看能力。本批不调整默认角色组合，后续角色产品化时再区分
 项目基本信息查看、项目经营金额查看和项目成本利润查看。
+
+## 主线收口
+
+PR #1266 精确 HEAD `e43742472d3086de08c2f3391e2a81271b2f3bf5` 的四项必需远端检查
+全部成功，已通过受保护流程 squash 合并为 main：
+
+```text
+dd1d251ba2eaa948bca4306a333710000edf2b75
+```
+
+合并后已回读 PR 为 `MERGED`、远端 main 与本地 daily main worktree 均为同一提交且
+工作树 clean。04B-03 批次与 run 标记为完成。本次合并不触发部署，也不构成用户验收。
