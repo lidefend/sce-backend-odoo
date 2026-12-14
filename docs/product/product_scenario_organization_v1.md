@@ -1,11 +1,11 @@
-# 142 个办理面业务组织整合
+# 143 个办理面业务组织整合
 
 - 状态：`APPROVED_FOR_IMPLEMENTATION`
 - 批准日期：`2026-11-20`
-- 已发布办理面：`142`
-- 已组织办理面：`142`
+- 已发布办理面：`143`
+- 已组织办理面：`143`
 - 业务办理分组（已定稿场景）：`49`
-- 去重覆盖：`142/142`
+- 去重覆盖：`143/143`
 - 运行时场景种子：`addons/smart_construction_core/data/scenario_product_surface.json`
 
 ## 组织口径
@@ -58,13 +58,13 @@
 | 会计账务中心 | 凭证编制与记账<br>`accounting.entry_posting` | 编制和复核会计凭证，查询分录并完成记账结果核对。 | accounting | 会计基础配置；有效会计期间；业务或手工记账依据 | account.move, account.move.line | 会计分录供会计报表和经营分析使用 |
 | 报表中心 | 项目经营态势查看<br>`reporting.project_portfolio` | 从工作台快速识别项目阶段、关键指标和异常项目。 | pm, executive, owner, business_full | 已授权项目范围；项目及经营指标事实 | sc.operating.metrics.project, project.project | 点击项目后进入项目台账或对应业务办理面；返回工作台 |
 | 报表中心 | 跨业务经营分析<br>`reporting.operating_review` | 从项目、成本、资金、税务和劳务分包报表完成综合经营分析。 | executive, owner, pm, cost, finance, accounting | 已发布的经营事实；当前公司/项目授权范围；口径已声明 | sc.operating.metrics.project, sc.comprehensive.cost.summary, sc.fund.daily.summary, sc.tax.filing, sc.labor.subcontract.report | 报表异常按来源返回项目、成本、资金、税务或资源办理面 |
-| 行政中心 | 组织、岗位与人员<br>`admin.organization` | 建立企业部门、岗位和人员档案，为账号、权限和业务责任提供组织基础。 | business_config_admin | 当前企业；合法上级部门；岗位和人员资料 | hr.department, hr.job, hr.employee, res.users | 人员进入：config.enterprise_access 配置角色和公司范围 |
+| 行政中心 | 组织、岗位与人员<br>`admin.organization` | 建立企业部门、岗位和员工档案，并为员工配置独立登录账号。 | business_config_admin | 当前企业；合法上级部门；岗位和员工资料 | hr.department, hr.job, hr.employee, res.users | 人员进入：config.enterprise_access 配置角色和公司范围 |
 | 行政中心 | 薪酬社保办理<br>`admin.payroll` | 办理社保、工资核算和项目薪资发放。 | business_config_admin, finance, pm | 人员与岗位档案；薪酬规则和期间；项目薪资归属 | sc.hr.payroll.document, sc.hr.salary.payment | 薪资发放进入资金台账、成本归集和会计记账 |
 | 行政中心 | 证照与制度文件<br>`admin.documents` | 维护企业证照和制度文件的有效性与留存。 | business_config_admin | 企业主体；文件原件或扫描件；有效期限和责任人 | sc.document.admin.document | 形成证照和制度文件记录。 |
 | 行政中心 | 行政资产管理<br>`admin.assets` | 登记企业内部办公资产及使用状态。 | business_config_admin | 企业/部门范围；资产基础资料；使用责任人 | sc.office.asset | 形成办公资产和责任人记录。 |
 | 产品配置 | 企业初始化<br>`config.enterprise_initialization` | 企业初始化 | business_config_admin | 当前企业；配置管理员权限 | res.company | 配置已保存并可回读。 |
 | 产品配置 | 业务基础配置<br>`config.business_foundation` | 业务基础配置 | business_config_admin | 当前企业；配置管理员权限 | sc.dictionary, project.cost.code, sc.project.stage.requirement.item | 配置已保存并可回读。 |
-| 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | 为已建立人员分配业务角色和允许公司范围，并完成目标用户回读。 | business_config_admin | 企业管理员权限；已建立用户、员工、部门和岗位；可分配角色和允许公司 | res.users, res.groups, res.company | 用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 |
+| 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | 为已建立人员分配业务角色和允许公司范围，并完成目标用户回读。 | business_config_admin | 企业管理员权限；已建立员工档案、用户账号、部门和岗位；可分配角色和允许公司 | res.users, res.groups, res.company | 用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 |
 | 产品配置 | 审批策略配置<br>`config.approval` | 为业务单据配置适用审批层级和角色，使提交后产生真实审批步骤。 | business_config_admin | 目标业务模型或业务类别；审批角色；企业审批规则 | sc.approval.policy | 审批策略被付款、结算、采购、合同和资源场景消费 |
 | 产品配置 | 场景与页面配置<br>`config.presentation` | 调整业务办理页面的字段、表单和菜单呈现，不改变业务事实和权限。 | business_config_admin | 已发布产品入口；字段/表单/菜单契约；管理员权限 | ui.business.config.contract, ui.form.field.policy, ui.menu.config.policy | 重新进入目标业务页面，以同一业务身份回读呈现结果 |
 | 产品配置 | 系统参数与编码规则<br>`config.system_governance` | 维护企业级系统参数和业务单据编码规则。 | business_config_admin | 当前企业；允许维护的参数/序号；变更影响范围 | sc.product.system.settings, ir.sequence | 配置被后续新建业务单据消费 |
@@ -190,9 +190,10 @@
 | 报表中心 | 跨业务经营分析<br>`reporting.operating_review` | `smart_construction_core.menu_sc_fund_daily_summary`<br>资金报表 | 查看：查看资金日报和收支执行；本页产出：返回资金日报查询结果 | 启动依据：已发布的经营事实；当前公司/项目授权范围；口径已声明 | 以当前页面显示查询或回读结果；报表异常按来源返回项目、成本、资金、税务或资源办理面 | 必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.fund.daily.summary ID 和筛选上下文；结果展示：返回资金日报查询结果后到报表中心/资金报表回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 报表中心 | 跨业务经营分析<br>`reporting.operating_review` | `smart_construction_core.menu_sc_product_tax_report_v1`<br>税务报表 | 查看：查看税务台账和申报结果；本页产出：返回税务申报查询结果 | 启动依据：已发布的经营事实；当前公司/项目授权范围；口径已声明 | 以当前页面显示查询或回读结果；报表异常按来源返回项目、成本、资金、税务或资源办理面 | 必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.tax.filing ID 和筛选上下文；结果展示：返回税务申报查询结果后到报表中心/税务报表回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 报表中心 | 跨业务经营分析<br>`reporting.operating_review` | `smart_construction_core.menu_sc_product_labor_subcontract_report_v1`<br>劳务分包报表 | 查看：查看劳务和分包执行结果；本页产出：返回劳务分包分析结果 | 启动依据：已发布的经营事实；当前公司/项目授权范围；口径已声明 | 以当前页面显示查询或回读结果；报表异常按来源返回项目、成本、资金、税务或资源办理面 | 必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.labor.subcontract.report ID 和筛选上下文；结果展示：返回劳务分包分析结果后到报表中心/劳务分包报表回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 行政中心 | 组织、岗位与人员<br>`admin.organization` | `smart_construction_core.menu_sc_organization_department`<br>部门管理 | 先办：维护部门和上下级关系；本页产出：产生或更新 hr.department 业务记录（部门管理） | 启动依据：当前企业；合法上级部门；岗位和人员资料 | 同组后续：人员档案；人员进入：config.enterprise_access 配置角色和公司范围 | 必须/可选事实：必须已有：当前企业；合法上级部门；岗位和人员资料；可选择或新建：可新建或选择部门管理对应的业务记录；续办时携带 hr.department ID；结果展示：产生或更新 hr.department 业务记录（部门管理）后到行政中心/部门管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 行政中心 | 组织、岗位与人员<br>`admin.organization` | `smart_construction_core.menu_sc_product_job_management_v1`<br>岗位管理 | 并列：维护岗位并关联所属部门；本页产出：产生或更新 hr.job 业务记录（岗位管理） | 依赖：目标部门；岗位登记后供人员维护选择 | 同组后续：人员档案；人员进入：config.enterprise_access 配置角色和公司范围 | 必须/可选事实：必须已有：当前企业；依赖：目标部门；岗位登记后供人员维护选择；可选择或新建：可新建或选择岗位管理对应的业务记录；续办时携带 hr.job ID；结果展示：产生或更新 hr.job 业务记录（岗位管理）后到行政中心/岗位管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 行政中心 | 组织、岗位与人员<br>`admin.organization` | `smart_construction_core.menu_sc_runtime_user_management`<br>人员档案 | 办理：维护人员、账号、部门和岗位关系；本页产出：产生或更新 res.users 业务记录（人员档案） | 同组前序：部门管理 | 人员进入：config.enterprise_access 配置角色和公司范围 | 必须/可选事实：必须已有：当前企业；前置办理：部门管理；可选择或新建：可新建或选择人员档案对应的业务记录；续办时携带 res.users ID；结果展示：产生或更新 res.users 业务记录（人员档案）后到行政中心/人员档案回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 行政中心 | 组织、岗位与人员<br>`admin.organization` | `smart_construction_core.menu_sc_organization_department`<br>部门管理 | 先办：维护部门和上下级关系；本页产出：产生或更新 hr.department 业务记录（部门管理） | 启动依据：当前企业；合法上级部门；岗位和员工资料 | 同组后续：员工档案；人员进入：config.enterprise_access 配置角色和公司范围 | 必须/可选事实：必须已有：当前企业；合法上级部门；岗位和员工资料；可选择或新建：可新建或选择部门管理对应的业务记录；续办时携带 hr.department ID；结果展示：产生或更新 hr.department 业务记录（部门管理）后到行政中心/部门管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 行政中心 | 组织、岗位与人员<br>`admin.organization` | `smart_construction_core.menu_sc_product_job_management_v1`<br>岗位管理 | 并列：维护岗位并关联所属部门；本页产出：产生或更新 hr.job 业务记录（岗位管理） | 依赖：目标部门；岗位登记后供人员维护选择 | 同组后续：员工档案；人员进入：config.enterprise_access 配置角色和公司范围 | 必须/可选事实：必须已有：当前企业；依赖：目标部门；岗位登记后供人员维护选择；可选择或新建：可新建或选择岗位管理对应的业务记录；续办时携带 hr.job ID；结果展示：产生或更新 hr.job 业务记录（岗位管理）后到行政中心/岗位管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 行政中心 | 组织、岗位与人员<br>`admin.organization` | `smart_construction_core.menu_sc_employee_management`<br>员工档案 | 办理：维护员工关联、部门、岗位、在职状态和人员档案附件；本页产出：产生或更新 res.users 业务记录（员工档案） | 同组前序：部门管理 | 同组后续：用户账号；人员进入：config.enterprise_access 配置角色和公司范围 | 必须/可选事实：必须已有：当前企业；前置办理：部门管理；可选择或新建：可新建或选择员工档案对应的业务记录；续办时携带 res.users ID；结果展示：产生或更新 res.users 业务记录（员工档案）后到行政中心/员工档案回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 行政中心 | 组织、岗位与人员<br>`admin.organization` | `smart_construction_core.menu_sc_runtime_user_management`<br>用户账号 | 办理：维护登录账号、联系方式、启用状态和归属公司；本页产出：产生或更新 res.users 业务记录（用户账号） | 同组前序：员工档案 | 人员进入：config.enterprise_access 配置角色和公司范围 | 必须/可选事实：必须已有：当前企业；前置办理：员工档案；可选择或新建：可新建或选择用户账号对应的业务记录；续办时携带 res.users ID；结果展示：产生或更新 res.users 业务记录（用户账号）后到行政中心/用户账号回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 行政中心 | 薪酬社保办理<br>`admin.payroll` | `smart_construction_core.menu_sc_product_social_fund_v1`<br>社保公积 | 办理：登记社保和公积金基础与缴纳事实；本页产出：产生或更新社保公积金业务记录 | 启动依据：人员与岗位档案；薪酬规则和期间；项目薪资归属 | 同组后续：工资薪酬；薪资发放进入资金台账、成本归集和会计记账 | 必须/可选事实：必须已有：人员与岗位档案；薪酬规则和期间；项目薪资归属；可选择或新建：可新建或选择社保公积对应的业务记录；续办时携带 sc.hr.payroll.document ID；结果展示：产生或更新社保公积金业务记录后到行政中心/社保公积回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 行政中心 | 薪酬社保办理<br>`admin.payroll` | `smart_construction_core.menu_sc_payroll_management`<br>工资薪酬 | 先办：核算企业工资薪酬并形成发放依据；本页产出：产生或更新 sc.hr.payroll.document 业务记录（工资薪酬） | 同组前序：社保公积 | 同组后续：薪资发放登记；薪资发放进入资金台账、成本归集和会计记账 | 必须/可选事实：必须已有：当前公司＋项目/人员；前置办理：社保公积；可选择或新建：可新建或选择工资薪酬对应的业务记录；续办时携带 sc.hr.payroll.document ID；结果展示：产生或更新 sc.hr.payroll.document 业务记录（工资薪酬）后到行政中心/工资薪酬回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 行政中心 | 证照与制度文件<br>`admin.documents` | `smart_construction_core.menu_sc_certificate_registration`<br>证书管理 | 独立：登记企业证照、有效期和附件；本页产出：产生或更新 sc.document.admin.document 业务记录（证书管理） | 本组独立维护项，无同组前置 | 无已发布后续办理面；完成后在本页或默认列表回读本页结果 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择证书管理对应的业务记录；续办时携带 sc.document.admin.document ID；结果展示：产生或更新 sc.document.admin.document 业务记录（证书管理）后到行政中心/证书管理回读；执行返回：有来源则回原来源，无来源则回该列表 |
@@ -202,7 +203,7 @@
 | 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_dictionary`<br>数据字典 | 办理：查阅与维护现有授权范围内的业务字典；本页产出：产生或更新 sc.dictionary 业务记录（数据字典） | 启动依据：当前企业；配置管理员权限 | 同组后续：预算类型 | 必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择数据字典对应的业务记录；续办时携带 sc.dictionary ID；结果展示：产生或更新 sc.dictionary 业务记录（数据字典）后到产品配置/数据字典回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_project_cost_code`<br>预算类型 | 办理：维护预算类型；本页产出：产生或更新 project.cost.code 业务记录（预算类型） | 同组前序：数据字典 | 同组后续：阶段要求配置 | 必须/可选事实：必须已有：当前企业；前置办理：数据字典；可选择或新建：可新建或选择预算类型对应的业务记录；续办时携带 project.cost.code ID；结果展示：产生或更新 project.cost.code 业务记录（预算类型）后到产品配置/预算类型回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_project_stage_requirement_items`<br>阶段要求配置 | 办理：维护项目阶段要求；本页产出：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置） | 同组前序：预算类型 | 无已发布后续办理面；完成后在本页或默认列表回读本页结果 | 必须/可选事实：必须已有：当前企业；前置办理：预算类型；可选择或新建：可新建或选择阶段要求配置对应的业务记录；续办时携带 sc.project.stage.requirement.item ID；结果展示：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置）后到产品配置/阶段要求配置回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | `smart_construction_core.menu_business_role`<br>企业业务角色 | 先办：定义企业业务角色与能力组合，发布后保留原有授权事实；本页产出：产生或更新 sc.business.role 业务记录（企业业务角色） | 启动依据：企业管理员权限；已建立用户、员工、部门和岗位；可分配角色和允许公司 | 同组后续：企业角色分配；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 | 必须/可选事实：必须已有：企业管理员权限；已建立用户、员工、部门和岗位；可分配角色和允许公司；可选择或新建：可新建或选择企业业务角色对应的业务记录；续办时携带 sc.business.role ID；结果展示：产生或更新 sc.business.role 业务记录（企业业务角色）后到产品配置/企业业务角色回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | `smart_construction_core.menu_business_role`<br>企业业务角色 | 先办：定义企业业务角色与能力组合，发布后保留原有授权事实；本页产出：产生或更新 sc.business.role 业务记录（企业业务角色） | 启动依据：企业管理员权限；已建立员工档案、用户账号、部门和岗位；可分配角色和允许公司 | 同组后续：企业角色分配；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 | 必须/可选事实：必须已有：企业管理员权限；已建立员工档案、用户账号、部门和岗位；可分配角色和允许公司；可选择或新建：可新建或选择企业业务角色对应的业务记录；续办时携带 sc.business.role ID；结果展示：产生或更新 sc.business.role 业务记录（企业业务角色）后到产品配置/企业业务角色回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | `smart_construction_core.menu_user_role_assignment`<br>企业角色分配 | 办理：导入或选择人员分配企业角色，按企业审批规则生效；本页产出：产生或更新 sc.user.role.assignment 业务记录（企业角色分配） | 同组前序：企业业务角色 | 同组后续：数据权限；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 | 必须/可选事实：必须已有：当前企业；前置办理：企业业务角色；可选择或新建：可新建或选择企业角色分配对应的业务记录；续办时携带 sc.user.role.assignment ID；结果展示：产生或更新 sc.user.role.assignment 业务记录（企业角色分配）后到产品配置/企业角色分配回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | `smart_construction_core.menu_sc_product_data_permission_v1`<br>数据权限 | 办理：选择目标用户，分配允许角色和公司范围并回读；本页产出：更新目标用户的业务角色和允许公司范围 | 同组前序：企业角色分配 | 同组后续：角色授权调整；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 | 必须/可选事实：必须已有：目标用户及其当前角色、公司范围；只能选择已有 res.users，不在权限页新建用户；续办时携带 user_id；结果展示：更新目标用户的业务角色和允许公司范围后到产品配置/数据权限回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | `smart_construction_core.menu_business_role_change`<br>角色授权调整 | 办理：预览有效权限变化，明确提交选中用户的批量调整并回读结果；本页产出：产生或更新 sc.business.role.change 业务记录（角色授权调整） | 同组前序：数据权限 | 用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 | 必须/可选事实：必须已有：当前企业；前置办理：数据权限；可选择或新建：可新建或选择角色授权调整对应的业务记录；续办时携带 sc.business.role.change ID；结果展示：产生或更新 sc.business.role.change 业务记录（角色授权调整）后到产品配置/角色授权调整回读；执行返回：有来源则回原来源，无来源则回该列表 |
@@ -401,10 +402,11 @@
 
 ### 行政中心
 
-- **组织、岗位与人员** (`admin.organization`)：建立企业部门、岗位和人员档案，为账号、权限和业务责任提供组织基础。
-  - 部门管理（`smart_construction_core.menu_sc_organization_department`，先办；主归属；本页产出：产生或更新 hr.department 业务记录（部门管理））；后续：同组后续：人员档案；人员进入：config.enterprise_access 配置角色和公司范围
-  - 岗位管理（`smart_construction_core.menu_sc_product_job_management_v1`，并列；主归属；本页产出：产生或更新 hr.job 业务记录（岗位管理））；后续：同组后续：人员档案；人员进入：config.enterprise_access 配置角色和公司范围
-  - 人员档案（`smart_construction_core.menu_sc_runtime_user_management`，办理；主归属；本页产出：产生或更新 res.users 业务记录（人员档案））；后续：人员进入：config.enterprise_access 配置角色和公司范围
+- **组织、岗位与人员** (`admin.organization`)：建立企业部门、岗位和员工档案，并为员工配置独立登录账号。
+  - 部门管理（`smart_construction_core.menu_sc_organization_department`，先办；主归属；本页产出：产生或更新 hr.department 业务记录（部门管理））；后续：同组后续：员工档案；人员进入：config.enterprise_access 配置角色和公司范围
+  - 岗位管理（`smart_construction_core.menu_sc_product_job_management_v1`，并列；主归属；本页产出：产生或更新 hr.job 业务记录（岗位管理））；后续：同组后续：员工档案；人员进入：config.enterprise_access 配置角色和公司范围
+  - 员工档案（`smart_construction_core.menu_sc_employee_management`，办理；主归属；本页产出：产生或更新 res.users 业务记录（员工档案））；后续：同组后续：用户账号；人员进入：config.enterprise_access 配置角色和公司范围
+  - 用户账号（`smart_construction_core.menu_sc_runtime_user_management`，办理；主归属；本页产出：产生或更新 res.users 业务记录（用户账号））；后续：人员进入：config.enterprise_access 配置角色和公司范围
 - **薪酬社保办理** (`admin.payroll`)：办理社保、工资核算和项目薪资发放。
   - 社保公积（`smart_construction_core.menu_sc_product_social_fund_v1`，办理；主归属；本页产出：产生或更新社保公积金业务记录）；后续：同组后续：工资薪酬；薪资发放进入资金台账、成本归集和会计记账
   - 工资薪酬（`smart_construction_core.menu_sc_payroll_management`，先办；主归属；本页产出：产生或更新 sc.hr.payroll.document 业务记录（工资薪酬））；后续：同组后续：薪资发放登记；薪资发放进入资金台账、成本归集和会计记账
@@ -475,7 +477,7 @@
 | 收款登记<br>`smart_construction_core.menu_sc_receipt_income` | 收款已确认并形成资金事实 | sc.receipt.income / receipt_id | account.menu_action_move_journal_line_form | 会计账务中心／凭证编制与记账／日记账分录 | cash_fact_id、company_id、金额、业务来源模型与来源 ID | 会计凭证及分录 | 返回收款登记并回读会计凭证 |
 | 销项开票<br>`smart_construction_core.menu_sc_invoice_registration_user` | 销项发票已登记 | sc.invoice.registration / invoice_registration_id | account.menu_action_move_journal_line_form | 会计账务中心／凭证编制与记账／日记账分录 | invoice_id、tax_fact_id、company_id、金额与税额 | 会计凭证及分录 | 返回销项发票并回读会计凭证 |
 | 进项发票<br>`smart_construction_core.menu_sc_invoice_input` | 进项发票已登记 | sc.invoice.registration / invoice_registration_id | account.menu_action_move_journal_line_form | 会计账务中心／凭证编制与记账／日记账分录 | invoice_id、tax_fact_id、company_id、金额与税额 | 会计凭证及分录 | 返回进项发票并回读会计凭证 |
-| 人员档案<br>`smart_construction_core.menu_sc_runtime_user_management` | 目标用户及其员工、部门、岗位关系已建立 | res.users / user_id | smart_construction_core.menu_sc_product_data_permission_v1 | 产品配置／企业人员权限配置／数据权限 | user_id、company_id、employee_id、department_id、job_id | 目标用户角色与允许公司范围 | 返回原人员记录并回读角色和公司范围 |
+| 员工档案<br>`smart_construction_core.menu_sc_employee_management` | 目标员工及其部门、岗位关系已建立，并已关联登录账号 | res.users / user_id | smart_construction_core.menu_sc_product_data_permission_v1 | 产品配置／企业人员权限配置／数据权限 | user_id、company_id、employee_id、department_id、job_id | 目标用户角色与允许公司范围 | 返回原员工档案并回读账号、角色和公司范围 |
 
 ## 五、组织缺口清单
 
@@ -484,7 +486,7 @@
 | GAP-01<br>`deferred_scene_responsibility` | 原生菜单树存在 menu_sc_material_catalog，但 product_menu_source 未发布该入口；project.material.plan 在提交前强制要求 material_catalog_id。 | 已发布办理面缺少“材料档案”。 | 材料计划提交要求 material_catalog_id，但当前用户没有已发布的材料档案维护入口。 | 转场景职责专题：原子能力链已存在，但场景产品导航尚未纳入材料档案；由场景职责同步专题决定场景归属、顺序和发布口径，本 INIT 批次不关闭该场景缺口。 | supply.procurement → supply.inventory → material.settlement |
 | GAP-02<br>`resolved_reuse_existing_page` | 原生 XML 存在 menu_sc_subcontract_register 和 action_sc_subcontract_register，但产品菜单源未发布该入口。 | 专业分包办理面缺少独立的“分包登记”发布菜单。 | 已发布“分包成本登记”实际绑定 action_sc_subcontract_register，与原生“分包登记”使用同一动作和模型。 | 不新增页面。将已发布“分包成本登记”在本组织目录中命名为“分包登记与成本确认”，承接分包登记职责，再进入分包结算。 | resource.subcontract → contract.change → finance.payment_approval |
 | GAP-03<br>`connection_fix_required` | sc.workbench.item 保存 source_model/source_res_id，但模型没有来源打开动作，发布列表也没有目标动作。 | 工作台待办保存了来源对象，却没有声明统一的“打开来源办理”动作。 | 用户能从待办知道存在业务，但当前页面无法按来源模型和记录 ID 稳定进入具体办理面。 | 在待办契约中声明 source_model → target scene/menu/action 映射及返回参数，不新增业务页面；七类工作台路径中仅此直达动作可以基于对象身份接通。 | work.my_queue → 项目、合同、结算、付款、发票和资源办理面 |
-| GAP-04<br>`connection_fix_required` | menu_sc_runtime_user_management 与 menu_sc_product_data_permission_v1 都作用于 res.users，但属于两个独立原生动作面。 | 人员档案与业务权限配置使用同一 res.users 身份，但位于不同原生维护面。 | 管理员可能把账号维护、员工关联、角色授权和公司范围误认为四个独立用户；当前没有声明双向对象上下文。 | 保留原生两个入口，固定同一 user_id；从人员档案带入用户到数据权限，返回时定位原用户并回读角色与公司范围。 | admin.organization → config.enterprise_access |
+| GAP-04<br>`connection_fix_required` | menu_sc_employee_management、menu_sc_runtime_user_management 与 menu_sc_product_data_permission_v1 都作用于 res.users，但属于三个独立原生动作面。 | 员工档案、登录账号与业务权限配置使用同一 res.users 身份，但产品面职责不同。 | 管理员可能把账号维护、员工关联、角色授权和公司范围误认为四个独立用户；当前没有声明双向对象上下文。 | 保留同一 res.users 模型的三个独立入口，固定同一用户身份；员工档案与用户账号分离维护，从员工档案带入用户到数据权限并回读角色与公司范围。 | admin.organization → config.enterprise_access |
 | GAP-05<br>`release_scope_or_connection_required` | 项目中心已发布 tender.guarantee；财务保证金收退动作存在于原生 XML，但 已发布办理面中没有对应入口。 | 投标保证金的项目登记与财务收退没有在已发布产品面接通。 | 用户可以在项目中心登记保证金，却无法从 已发布办理面进入对应的保证金收退和资金结果。 | 优先核对现有费用报销页能否通过业务类别安全承接；不能承接时发布既有投标保证金缴纳/退回动作，并保留 tender.guarantee 来源 ID。未裁定前保证金收退路径不得标记为可运行。 | project.tender → finance.cash_ledger / accounting.entry_posting |
 
 缺口裁定状态：

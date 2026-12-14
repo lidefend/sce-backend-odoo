@@ -169,16 +169,16 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
         scenarios = surface["scenarios"]
         self.assertEqual(len(scenarios), 49)
         direct_pages = surface["direct_platform_pages"]
-        self.assertEqual(len(direct_pages), 24)
+        self.assertEqual(len(direct_pages), 25)
         self.assertEqual(
             len({row["menu_xmlid"] for row in direct_pages}),
-            24,
+            25,
         )
         self.assertEqual(
             {row["kind"] for row in direct_pages},
             {"workbench_direct", "configuration", "platform_initialization"},
         )
-        self.assertEqual(surface["validation"]["direct_platform_count"], 24)
+        self.assertEqual(surface["validation"]["direct_platform_count"], 25)
         self.assertEqual(
             [row["key"] for row in scenarios],
             [row["key"] for row in self.payload["scenarios"]],
@@ -192,8 +192,8 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
             for scenario in scenarios
             for binding in scenario["bindings"]
         ]
-        self.assertEqual(len(bindings), 142)
-        self.assertEqual(len({row["menu_key"] for row in bindings}), 142)
+        self.assertEqual(len(bindings), 143)
+        self.assertEqual(len({row["menu_key"] for row in bindings}), 143)
         self.assertEqual(
             {row["menu_key"] for row in bindings},
             set(self.product_pages),
@@ -360,7 +360,7 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
         user_link = next(
             row for row in self.payload["cross_center_links"]
             if row["source_menu_xmlid"]
-            == "smart_construction_core.menu_sc_runtime_user_management"
+            == "smart_construction_core.menu_sc_employee_management"
         )
         self.assertEqual(user_link["source_record_id"], "user_id")
         self.assertIn("user_id", user_link["carried_object"])

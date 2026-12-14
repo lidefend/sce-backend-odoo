@@ -813,7 +813,12 @@
           "release_state": "released"
         },
         {
-          "name": "人员档案",
+          "name": "员工档案",
+          "delivery": "RELEASED_FOUNDATION",
+          "release_state": "released"
+        },
+        {
+          "name": "用户账号",
           "delivery": "RELEASED_FOUNDATION",
           "release_state": "released"
         },

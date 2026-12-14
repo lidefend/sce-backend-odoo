@@ -69,7 +69,7 @@ class ScApprovalPolicy(models.Model):
     ]
     APPROVAL_SCOPE_GROUP_XMLIDS = {
         "executive": "smart_construction_core.group_sc_cap_executive_approver",
-        "business_admin": "smart_construction_core.group_sc_cap_business_config_admin",
+        "business_admin": "smart_construction_core.group_sc_cap_configuration_approver",
         "operation_user": "smart_construction_core.group_sc_cap_contract_user",
         "partner_manager": "smart_construction_core.group_sc_cap_contact_manager",
         "project_user": "smart_construction_core.group_sc_cap_project_user",

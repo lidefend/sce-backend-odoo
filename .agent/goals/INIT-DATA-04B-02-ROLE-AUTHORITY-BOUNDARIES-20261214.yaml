@@ -3,7 +3,7 @@
   "goal": {
     "id": "INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214",
     "title": "Enforce enterprise role assignment boundaries and user import template delivery",
-    "status": "active",
+    "status": "completed",
     "formal_product_layer": "P1 construction industry enterprise role authority and user-maintenance facts",
     "layer_target": "Enterprise role assignment, controlled-role rejection, self-escalation prevention, approval completion authority recheck, and native res.users import template exposure",
     "module": [

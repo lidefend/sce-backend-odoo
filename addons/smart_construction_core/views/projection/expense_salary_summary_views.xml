@@ -208,7 +208,6 @@
         <field name="context">{'create': False, 'edit': False, 'delete': False, 'search_default_group_year': 1, 'search_default_group_month': 1}</field>
         <field name="groups_id" eval="[(6, 0, [
             ref('smart_construction_core.group_sc_cap_business_initiator'),
-            ref('smart_construction_core.group_sc_cap_business_config_admin'),
             ref('smart_construction_core.group_sc_cap_finance_read'),
             ref('smart_construction_core.group_sc_cap_finance_user'),
             ref('smart_construction_core.group_sc_cap_finance_manager')

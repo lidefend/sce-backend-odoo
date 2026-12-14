@@ -111,9 +111,9 @@ class TestDataPermissionSurface(TransactionCase):
             self.env.ref("smart_construction_core.view_sc_runtime_user_search").arch_db.encode()
         )
 
-        self.assertEqual(action.name, "人员档案")
-        self.assertTrue(arch.xpath("//form[@string='人员档案']"))
-        self.assertTrue(arch.xpath("//group[@name='sc_personnel_profile']//field[@name='name']"))
+        self.assertEqual(action.name, "用户账号")
+        self.assertTrue(arch.xpath("//form[@string='用户账号']"))
+        self.assertTrue(arch.xpath("//group[@name='sc_account_identity']//field[@name='name']"))
         self.assertTrue(arch.xpath("//group[@name='sc_account_management']//field[@name='password']"))
         self.assertTrue(arch.xpath("//group[@name='sc_account_management']//field[@name='active']"))
         account_company = arch.xpath("//group[@name='sc_account_company']")[0]
@@ -129,6 +129,15 @@ class TestDataPermissionSurface(TransactionCase):
                 self.assertFalse(arch.xpath("//field[@name='%s']" % field_name))
                 self.assertFalse(tree_arch.xpath("//field[@name='%s']" % field_name))
                 self.assertFalse(search_arch.xpath("//field[@name='%s']" % field_name))
+        for field_name in (
+            "employee_id",
+            "sc_personnel_department_id",
+            "sc_personnel_job_id",
+            "sc_personnel_active",
+            "sc_profile_document_ids",
+        ):
+            with self.subTest(field=field_name):
+                self.assertFalse(arch.xpath("//field[@name='%s']" % field_name))
         self.assertTrue(tree_arch.xpath("//field[@name='company_id']"))
         self.assertTrue(search_arch.xpath("//field[@name='company_id']"))
 

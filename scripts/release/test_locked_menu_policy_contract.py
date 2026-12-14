@@ -181,7 +181,7 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
         main = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main")
         delegated = [node for node in ast.walk(main) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "synchronize_locked_formal_menu_policy"]
         self.assertEqual(len(delegated), 1)
-        self.assertIn("load_locked_menu_policy_contract()", source)
+        self.assertIn("Policy.sync_construction_menu_product_policies()", source)
         self.assertNotIn("FORMAL_MASTER_DATA_MENU_CONFIG", source)
         self.assertNotIn("def _hydrate_menu_row", source)
         self.assertNotIn("def _resolve_runtime_target", source)
@@ -207,8 +207,10 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
         klass = next(node for node in tree.body if isinstance(node, ast.ClassDef))
         method = next(node for node in klass.body if isinstance(node, ast.FunctionDef) and node.name == "synchronize_locked_formal_menu_policy")
         normalize = next(node for node in klass.body if isinstance(node, ast.FunctionDef) and node.name == "_normalize_locked_menu_row")
+        values_method = next(node for node in klass.body if isinstance(node, ast.FunctionDef) and node.name == "_policy_values_from_product")
         method.decorator_list = []
         normalize.decorator_list = []
+        values_method.decorator_list = []
         namespace = {"_text": lambda value: str(value or "").strip(),
                      "load_locked_menu_policy_contract": lambda **kw: {"products": {"test": {"menu_groups": [{"menus": [{"menu_xmlid": "test.menu", "action_xmlid": "test.action"}]}]}}},
                      "canonical_group_label": lambda value: value,
@@ -216,7 +218,7 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
                      "FORMAL_ACTION_ONLY_MENU_TARGETS": {},
                      "FORMAL_BUSINESS_DECISION_REQUIRED_TARGETS": {},
                      "LockedMenuPolicyContractError": CONTRACT.LockedMenuPolicyContractError}
-        exec(compile(ast.Module(body=[normalize, method], type_ignores=[]), "sync_under_test", "exec"), namespace)
+        exec(compile(ast.Module(body=[values_method, normalize, method], type_ignores=[]), "sync_under_test", "exec"), namespace)
         reads = []
         class MissingNativeEnvironment:
             def ref(self, key, **kwargs):
@@ -230,6 +232,10 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
         policy._normalize_locked_menu_row = types.MethodType(
             namespace["_normalize_locked_menu_row"], policy
         )
+        policy._policy_values_from_product = types.MethodType(
+            namespace["_policy_values_from_product"], policy
+        )
+        policy._capabilities_from_user_confirmed_menu_groups = lambda groups: []
         with self.assertRaisesRegex(CONTRACT.LockedMenuPolicyContractError, "unresolved action"):
             namespace[method.name](policy, "test", installation_contract={
                 "products": {"test": {"menu_groups": [{"menus": [{
@@ -435,19 +441,19 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
         for role in resolution["synthetic_role_codes"]:
             self.assertNotIn(role, resolution["bindings"], f"{role} is synthetic and cannot be a delivered role")
 
-    def test_business_config_admin_keeps_inherited_full_role_group(self):
+    def test_business_config_admin_is_composable_without_full_role_group(self):
         contract = CONTRACT.load_locked_menu_policy_contract(self.baseline, self.checksum)
         resolution = CONTRACT.role_catalog_resolution(contract)
         resolver = self._contract_resolver(resolution)
         groups = (
             set(resolution["bindings"]["business_config_admin"])
-            | set(resolution["bindings"]["business_full"])
+            | set(resolution["bindings"]["finance"])
         )
 
         role_codes, evidence = resolver.resolve_role_codes_with_evidence(groups)
 
-        self.assertEqual(role_codes, ["business_config_admin", "business_full"])
-        self.assertEqual(evidence["surface_roles"], ["business_config_admin"])
+        self.assertEqual(role_codes, ["business_config_admin", "finance"])
+        self.assertEqual(evidence["surface_roles"], ["business_config_admin", "finance"])
 
     def test_role_groups_only_compose_capability_authorization(self):
         if str(ROOT) not in sys.path:
@@ -470,10 +476,10 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
         config_role = "smart_construction_core.group_sc_role_business_admin"
         full_capability = "smart_construction_core.group_sc_cap_business_full"
         config_capability = "smart_construction_core.group_sc_cap_business_config_admin"
-        self.assertIn(full_role, closure(config_role))
+        self.assertNotIn(full_role, closure(config_role))
         self.assertIn(config_capability, closure(config_role))
         self.assertIn(full_capability, closure(full_role))
-        self.assertIn(full_capability, closure(config_capability))
+        self.assertNotIn(full_capability, closure(config_capability))
         self.assertNotIn(full_role, closure(config_capability))
 
         permission_sources = (
@@ -715,7 +721,15 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
             self.assertIn(
                 (
                     "行政中心",
-                    "人员档案",
+                    "员工档案",
+                    "smart_construction_core.menu_sc_employee_management",
+                ),
+                rows,
+            )
+            self.assertIn(
+                (
+                    "行政中心",
+                    "用户账号",
                     "smart_construction_core.menu_sc_runtime_user_management",
                 ),
                 rows,
@@ -869,16 +883,17 @@ class SceneEntryIdentityContractTests(unittest.TestCase):
         return [
             (product_key, menu)
             for product_key, menu in self._menus()
-            if str(menu.get("target_scene_key") or "").strip()
+            if menu.get("entry_target_policy") == "scene_entry"
         ]
 
     def test_scene_declaration_fields_are_mutually_consistent(self):
         """契约内 scene 身份声明必须三处一致，不能只声明一半。"""
         for _product_key, menu in self._menus():
             with self.subTest(menu=menu.get("menu_xmlid")):
-                declared = bool(str(menu.get("target_scene_key") or "").strip())
-                self.assertEqual(declared, menu.get("entry_target_policy") == "scene_entry")
+                declared = menu.get("entry_target_policy") == "scene_entry"
                 self.assertEqual(declared, menu.get("disposition_policy") == "scene_entry")
+                if declared:
+                    self.assertTrue(str(menu.get("target_scene_key") or "").strip())
 
     def test_declared_scene_route_consumes_the_declared_identity(self):
         """路由必须是契约声明的 scene 身份的投影，而不是另算一套。"""

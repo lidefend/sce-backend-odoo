@@ -90,10 +90,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Refresh affected checks, commit the R2 company-operation scope candidate, update original PR #1265 and wait for exact-head review and CI.",
   "id": "INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214",
   "branch": "feature/init-data-04b-02-role-authority-boundaries-20261214",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214.yaml",
-  "record": "docs/ops/iterations/init_data_04b_02_role_authority_boundaries_20261214.md"
+  "record": "docs/ops/iterations/init_data_04b_02_role_authority_boundaries_20261214.md",
+  "next_exact_step": "Start INIT-DATA-04B-03 from the merged mainline and narrow the default business configuration administrator to configuration responsibilities only."
 }

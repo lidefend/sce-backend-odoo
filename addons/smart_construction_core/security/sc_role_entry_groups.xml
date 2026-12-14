@@ -11,7 +11,7 @@
         <record id="group_sc_cap_business_config_admin" model="res.groups">
             <field name="implied_ids" eval="[(6, 0, [
                 ref('base.group_allow_export'),
-                ref('smart_construction_core.group_sc_cap_business_full'),
+                ref('hr.group_hr_user'),
                 ref('smart_construction_core.group_sc_internal_user'),
                 ref('smart_core.group_smart_core_business_config_admin')
             ])]"/>

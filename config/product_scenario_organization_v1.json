@@ -14,10 +14,10 @@
   "validation": {
     "ok": true,
     "errors": [],
-    "released_page_count": 142,
-    "organized_page_count": 142,
+    "released_page_count": 143,
+    "organized_page_count": 143,
     "scenario_count": 49,
-    "unique_page_count": 142,
+    "unique_page_count": 143,
     "duplicate_page_count": 0,
     "unassigned_page_count": 0,
     "unknown_page_count": 0
@@ -3443,14 +3443,14 @@
       "key": "admin.organization",
       "name": "组织、岗位与人员",
       "owner_center": "construction.center.administration",
-      "objective": "建立企业部门、岗位和人员档案，为账号、权限和业务责任提供组织基础。",
+      "objective": "建立企业部门、岗位和员工档案，并为员工配置独立登录账号。",
       "roles": [
         "business_config_admin"
       ],
       "prerequisites": [
         "当前企业",
         "合法上级部门",
-        "岗位和人员资料"
+        "岗位和员工资料"
       ],
       "result_objects": [
         "hr.department",
@@ -3458,7 +3458,7 @@
         "hr.employee",
         "res.users"
       ],
-      "result": "形成部门、岗位和人员/账号关联。",
+      "result": "形成部门、岗位、员工档案及员工账号关联。",
       "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_organization_department",
@@ -3471,9 +3471,9 @@
           "native_group_name": "",
           "alternative_group": "",
           "page_output": "产生或更新 hr.department 业务记录（部门管理）",
-          "preceding_or_related": "启动依据：当前企业；合法上级部门；岗位和人员资料",
-          "following": "同组后续：人员档案；人员进入：config.enterprise_access 配置角色和公司范围",
-          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；合法上级部门；岗位和人员资料；可选择或新建：可新建或选择部门管理对应的业务记录；续办时携带 hr.department ID；结果展示：产生或更新 hr.department 业务记录（部门管理）后到行政中心/部门管理回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "preceding_or_related": "启动依据：当前企业；合法上级部门；岗位和员工资料",
+          "following": "同组后续：员工档案；人员进入：config.enterprise_access 配置角色和公司范围",
+          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；合法上级部门；岗位和员工资料；可选择或新建：可新建或选择部门管理对应的业务记录；续办时携带 hr.department ID；结果展示：产生或更新 hr.department 业务记录（部门管理）后到行政中心/部门管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 39,
           "page_sequence": 0
@@ -3490,29 +3490,47 @@
           "alternative_group": "",
           "page_output": "产生或更新 hr.job 业务记录（岗位管理）",
           "preceding_or_related": "依赖：目标部门；岗位登记后供人员维护选择",
-          "following": "同组后续：人员档案；人员进入：config.enterprise_access 配置角色和公司范围",
+          "following": "同组后续：员工档案；人员进入：config.enterprise_access 配置角色和公司范围",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；依赖：目标部门；岗位登记后供人员维护选择；可选择或新建：可新建或选择岗位管理对应的业务记录；续办时携带 hr.job ID；结果展示：产生或更新 hr.job 业务记录（岗位管理）后到行政中心/岗位管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 39,
           "page_sequence": 1
         },
         {
-          "menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
-          "purpose": "维护人员、账号、部门和岗位关系。",
+          "menu_xmlid": "smart_construction_core.menu_sc_employee_management",
+          "purpose": "维护员工关联、部门、岗位、在职状态和人员档案附件。",
           "mode": "办理",
-          "source_menu_name": "人员档案",
-          "menu_name": "人员档案",
+          "source_menu_name": "员工档案",
+          "menu_name": "员工档案",
           "center_key": "construction.center.administration",
           "center_name": "行政中心",
           "native_group_name": "",
           "alternative_group": "",
-          "page_output": "产生或更新 res.users 业务记录（人员档案）",
+          "page_output": "产生或更新 res.users 业务记录（员工档案）",
           "preceding_or_related": "同组前序：部门管理",
-          "following": "人员进入：config.enterprise_access 配置角色和公司范围",
-          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：部门管理；可选择或新建：可新建或选择人员档案对应的业务记录；续办时携带 res.users ID；结果展示：产生或更新 res.users 业务记录（人员档案）后到行政中心/人员档案回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "following": "同组后续：用户账号；人员进入：config.enterprise_access 配置角色和公司范围",
+          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：部门管理；可选择或新建：可新建或选择员工档案对应的业务记录；续办时携带 res.users ID；结果展示：产生或更新 res.users 业务记录（员工档案）后到行政中心/员工档案回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 39,
           "page_sequence": 2
+        },
+        {
+          "menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
+          "purpose": "维护登录账号、联系方式、启用状态和归属公司。",
+          "mode": "办理",
+          "source_menu_name": "用户账号",
+          "menu_name": "用户账号",
+          "center_key": "construction.center.administration",
+          "center_name": "行政中心",
+          "native_group_name": "",
+          "alternative_group": "",
+          "page_output": "产生或更新 res.users 业务记录（用户账号）",
+          "preceding_or_related": "同组前序：员工档案",
+          "following": "人员进入：config.enterprise_access 配置角色和公司范围",
+          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：员工档案；可选择或新建：可新建或选择用户账号对应的业务记录；续办时携带 res.users ID；结果展示：产生或更新 res.users 业务记录（用户账号）后到行政中心/用户账号回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "shared_reference": "",
+          "scenario_sequence": 39,
+          "page_sequence": 3
         }
       ],
       "dependencies": [],
@@ -3879,7 +3897,7 @@
       ],
       "prerequisites": [
         "企业管理员权限",
-        "已建立用户、员工、部门和岗位",
+        "已建立员工档案、用户账号、部门和岗位",
         "可分配角色和允许公司"
       ],
       "result_objects": [
@@ -3902,9 +3920,9 @@
           "native_group_name": "",
           "alternative_group": "",
           "page_output": "产生或更新 sc.business.role 业务记录（企业业务角色）",
-          "preceding_or_related": "启动依据：企业管理员权限；已建立用户、员工、部门和岗位；可分配角色和允许公司",
+          "preceding_or_related": "启动依据：企业管理员权限；已建立员工档案、用户账号、部门和岗位；可分配角色和允许公司",
           "following": "同组后续：企业角色分配；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断",
-          "entry_context_and_return": "必须/可选事实：必须已有：企业管理员权限；已建立用户、员工、部门和岗位；可分配角色和允许公司；可选择或新建：可新建或选择企业业务角色对应的业务记录；续办时携带 sc.business.role ID；结果展示：产生或更新 sc.business.role 业务记录（企业业务角色）后到产品配置/企业业务角色回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "entry_context_and_return": "必须/可选事实：必须已有：企业管理员权限；已建立员工档案、用户账号、部门和岗位；可分配角色和允许公司；可选择或新建：可新建或选择企业业务角色对应的业务记录；续办时携带 sc.business.role ID；结果展示：产生或更新 sc.business.role 业务记录（企业业务角色）后到产品配置/企业业务角色回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 45,
           "page_sequence": 0
@@ -3999,7 +4017,7 @@
       "exclusions": [],
       "context": "当前企业；从产品配置或企业初始化进入，完成后返回原用户列表",
       "references": [
-        "与 admin.organization 的人员维护使用同一 res.users 身份。"
+        "员工档案、用户账号与业务权限配置共享同一 res.users 身份，但分别由独立产品和动作面维护。"
       ],
       "surface_type": "COMPOSITE",
       "enablement_scope": "configuration"
@@ -4539,16 +4557,16 @@
       "availability": "目标设计；需按发票类型声明税务事实到凭证的映射"
     },
     {
-      "source_entry": "人员档案",
-      "source_menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
-      "condition": "目标用户及其员工、部门、岗位关系已建立",
+      "source_entry": "员工档案",
+      "source_menu_xmlid": "smart_construction_core.menu_sc_employee_management",
+      "condition": "目标员工及其部门、岗位关系已建立，并已关联登录账号",
       "source_model": "res.users",
       "source_record_id": "user_id",
       "target_menu_xmlid": "smart_construction_core.menu_sc_product_data_permission_v1",
       "target_location": "产品配置／企业人员权限配置／数据权限",
       "carried_object": "user_id、company_id、employee_id、department_id、job_id",
       "result_location": "目标用户角色与允许公司范围",
-      "return": "返回原人员记录并回读角色和公司范围",
+      "return": "返回原员工档案并回读账号、角色和公司范围",
       "availability": "两个办理面均为 res.users；需接通目标用户上下文"
     }
   ],
@@ -4583,10 +4601,10 @@
     {
       "id": "GAP-04",
       "status": "connection_fix_required",
-      "evidence": "menu_sc_runtime_user_management 与 menu_sc_product_data_permission_v1 都作用于 res.users，但属于两个独立原生动作面。",
-      "issue": "人员档案与业务权限配置使用同一 res.users 身份，但位于不同原生维护面。",
+      "evidence": "menu_sc_employee_management、menu_sc_runtime_user_management 与 menu_sc_product_data_permission_v1 都作用于 res.users，但属于三个独立原生动作面。",
+      "issue": "员工档案、登录账号与业务权限配置使用同一 res.users 身份，但产品面职责不同。",
       "impact": "管理员可能把账号维护、员工关联、角色授权和公司范围误认为四个独立用户；当前没有声明双向对象上下文。",
-      "recommendation": "保留原生两个入口，固定同一 user_id；从人员档案带入用户到数据权限，返回时定位原用户并回读角色与公司范围。",
+      "recommendation": "保留同一 res.users 模型的三个独立入口，固定同一用户身份；员工档案与用户账号分离维护，从员工档案带入用户到数据权限并回读角色与公司范围。",
       "affected_paths": "admin.organization → config.enterprise_access"
     },
     {

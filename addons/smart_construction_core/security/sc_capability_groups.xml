@@ -517,12 +517,22 @@
              - 不继承 Odoo base.group_system，也不继承平台管理员组
         ========================== -->
         <record id="group_sc_cap_business_config_admin" model="res.groups">
-            <field name="name">SC 能力 - 业务配置管理</field>
+            <field name="name">SC 能力 - 企业业务配置管理</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="comment">
-                全功能业务能力，并负责业务主数据、规则和配置入口
+                负责企业组织、人员、业务角色、数据范围、审批规则、基础字典和产品呈现配置；
+                不默认承担项目、合同、采购、物资、成本、结算、财务、会计、税务、报表或经营审批。
             </field>
 
+        </record>
+
+        <record id="group_sc_cap_configuration_approver" model="res.groups">
+            <field name="name">SC 能力 - 配置审批执行</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+            <field name="comment">
+                独立的配置及主数据规则审批责任。业务配置管理员可以配置此审批岗位，
+                但不会因配置身份自动获得审批执行资格。
+            </field>
         </record>
 
         <!-- =========================

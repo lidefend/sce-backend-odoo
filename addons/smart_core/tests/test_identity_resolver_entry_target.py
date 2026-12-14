@@ -66,10 +66,10 @@ class TestIdentityResolverEntryTarget(unittest.TestCase):
         self.assertEqual(surface["role_code"], "business_config_admin")
         self.assertEqual(surface["primary_role_code"], "business_config_admin")
         self.assertEqual(surface["role_codes"], ["business_config_admin", "finance"])
-        self.assertEqual(surface["role_labels"], ["业务配置管理员（全功能）", "财务主管"])
-        self.assertEqual(surface["role_label"], "业务配置管理员（全功能） / 财务主管")
+        self.assertEqual(surface["role_labels"], ["业务配置管理员", "财务主管"])
+        self.assertEqual(surface["role_label"], "业务配置管理员 / 财务主管")
         self.assertTrue(surface["multi_role"])
-        self.assertEqual(surface["surface_role_codes"], ["business_config_admin"])
+        self.assertEqual(surface["surface_role_codes"], ["business_config_admin", "finance"])
 
     def test_multi_role_denials_only_apply_when_every_effective_role_denies(self):
         resolver = self._construction_resolver()

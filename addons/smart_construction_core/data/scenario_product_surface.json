@@ -87,6 +87,10 @@
       "kind": "configuration"
     },
     {
+      "menu_xmlid": "smart_construction_core.menu_sc_employee_management",
+      "kind": "platform_initialization"
+    },
+    {
       "menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
       "kind": "platform_initialization"
     },
@@ -1764,6 +1768,7 @@
         "master_data": [
           "smart_construction_core.menu_sc_organization_department",
           "smart_construction_core.menu_sc_product_job_management_v1",
+          "smart_construction_core.menu_sc_employee_management",
           "smart_construction_core.menu_sc_runtime_user_management"
         ]
       },
@@ -1785,9 +1790,17 @@
           "center_sequence": 100
         },
         {
-          "menu_key": "smart_construction_core.menu_sc_runtime_user_management",
+          "menu_key": "smart_construction_core.menu_sc_employee_management",
           "intent": "master_data",
           "sequence": 3,
+          "center_key": "construction.center.administration",
+          "center_name": "行政中心",
+          "center_sequence": 100
+        },
+        {
+          "menu_key": "smart_construction_core.menu_sc_runtime_user_management",
+          "intent": "master_data",
+          "sequence": 4,
           "center_key": "construction.center.administration",
           "center_name": "行政中心",
           "center_sequence": 100
@@ -2158,8 +2171,8 @@
   ],
   "validation": {
     "scenario_count": 49,
-    "binding_count": 142,
-    "unique_menu_count": 142,
-    "direct_platform_count": 24
+    "binding_count": 143,
+    "unique_menu_count": 143,
+    "direct_platform_count": 25
   }
 }

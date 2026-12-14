@@ -14,13 +14,13 @@ ADMIN_PARENT = "smart_construction_core.menu_sc_hr_admin_center"
 PAYROLL_ACTION_GROUPS = frozenset(
     {
         "smart_construction_core.group_sc_cap_business_initiator",
-        "smart_construction_core.group_sc_cap_business_config_admin",
         "smart_construction_core.group_sc_business_full",
     }
 )
 EXPECTED_RECORD_MENUS = {
     "menu_sc_organization_department": ("部门管理", "10"),
-    "menu_sc_runtime_user_management": ("人员档案", "30"),
+    "menu_sc_employee_management": ("员工档案", "20"),
+    "menu_sc_runtime_user_management": ("用户账号", "30"),
     "menu_sc_certificate_registration": ("证书管理", "40"),
 }
 UNPUBLISHED = {
@@ -51,7 +51,7 @@ def validate_payroll_action_groups(node: ET.Element | None) -> list[str]:
     if not missing:
         return []
     return [
-        "工资薪酬 action must authorize business-full, initiator and business-configuration principals; "
+        "工资薪酬 action must authorize business-full and initiator principals; "
         f"missing={missing}"
     ]
 

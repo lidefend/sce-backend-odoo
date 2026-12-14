@@ -1,0 +1,246 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c6d75e54fc566cf1d8ed6789a861d53b6d4d95eb",
+  "scope": [
+    "addons/smart_construction_core/security/sc_role_groups.xml",
+    "addons/smart_construction_core/security/sc_role_entry_groups.xml",
+    "addons/smart_construction_core/security/sc_capability_groups.xml",
+    "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "addons/smart_construction_core/security/action_groups_patch.xml",
+    "addons/smart_construction_core/data/approval_scope_seed.xml",
+    "addons/smart_construction_core/views/core/document_admin_document_views.xml",
+    "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
+    "addons/smart_construction_core/views/core/office_admin_document_views.xml",
+    "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+    "addons/smart_construction_core/views/projection/expense_salary_summary_views.xml",
+    "addons/smart_construction_core/views/projection/p1_relationship_review_queue_views.xml",
+    "addons/smart_construction_core/views/projection/p1_relationship_suggestion_views.xml",
+    "addons/smart_construction_core/views/support/partner_business_fact_line_views.xml",
+    "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+    "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+    "addons/smart_construction_core/views/core/workflow_views.xml",
+    "addons/smart_construction_core/views/menu.xml",
+    "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+    "addons/smart_construction_core/views/menu_root.xml",
+    "addons/smart_construction_core/models/support/approval_policy.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_core/core_extension_system_init_rows.py",
+    "addons/smart_construction_core/core_extension_hook_facts.py",
+    "addons/smart_construction_core/data/data_permission_contract.xml",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_scenario_seed.xml",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_core/static/csv/sc_user_import_template.csv",
+    "config/product_menu_contract_v1.json",
+    "config/product_scenario_organization_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/tests/test_identity_resolver_entry_target.py",
+    "scripts/release/test_locked_menu_policy_contract.py",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/audit/test_build_scenario_product_organization.py",
+    "scripts/audit/build_role_authority_matrix.py",
+    "scripts/verify/product_administration_center_wave1_guard.py",
+    "scripts/verify/scenario_center_projection_guard.py",
+    "addons/smart_construction_core/tests/test_data_permission_surface.py",
+    "addons/smart_construction_core/tests/test_data_permission_native_lowcode.py",
+    "docs/audit/init_data_04b/role_authority_matrix.json",
+    "docs/audit/init_data_04b/role_authority_matrix_summary.csv",
+    "docs/audit/init_data_04b/role_authority_audit.md",
+    "docs/audit/init_data_04b/candidate_role_feasibility.csv",
+    "docs/audit/init_data_04b/business_config_admin_downscope_20261214.md",
+    "docs/ops/iterations/init_data_04b_03_business_config_admin_downscope_20261214.md",
+    "docs/product/product_scenario_organization_v1.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214.yaml",
+    ".agent/runs/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214/run.json",
+    ".agent/goals/INIT-DATA-04B-03-BUSINESS-CONFIG-ADMIN-DOWNSCOPE-20261214.yaml",
+    ".agent/runs/INIT-DATA-04B-03-BUSINESS-CONFIG-ADMIN-DOWNSCOPE-20261214/run.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Offline repository checks plus the existing governed local.test template and one disposable sc_test worktree attempt for the sole product fact closure."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "The installed product-role closure, configuration surfaces, denied operational access and generated role/menu contracts must reconcile through the sole product fact closure."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact B03 candidate must pass the current target-base integration checks before merge eligibility."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or explicit exact-main full audit",
+      "reason": "B03 does not select, deploy or qualify a product release."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/security/sc_role_entry_groups.xml",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "addons/smart_construction_core/data/approval_scope_seed.xml",
+        "addons/smart_construction_core/views/core/document_admin_document_views.xml",
+        "addons/smart_construction_core/views/core/hr_payroll_document_views.xml",
+        "addons/smart_construction_core/views/core/office_admin_document_views.xml",
+        "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_construction_core/views/projection/expense_salary_summary_views.xml",
+        "addons/smart_construction_core/views/projection/p1_relationship_review_queue_views.xml",
+        "addons/smart_construction_core/views/projection/p1_relationship_suggestion_views.xml",
+        "addons/smart_construction_core/views/support/partner_business_fact_line_views.xml",
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+        "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+        "addons/smart_construction_core/views/core/workflow_views.xml",
+        "addons/smart_construction_core/views/menu.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "addons/smart_construction_core/views/menu_root.xml",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/core_extension_system_init_rows.py",
+        "addons/smart_construction_core/core_extension_hook_facts.py",
+        "addons/smart_construction_core/data/data_permission_contract.xml",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/static/csv/sc_user_import_template.csv",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "make/ci.mk"
+      ],
+      "readback": {
+        "artifact": ".runtime/init-data-04b-03/product-fact-closure.log"
+      },
+      "kind": "runtime"
+    },
+    "role_authority_matrix": {
+      "target": "verify.init_data.role_authority_matrix.audit",
+      "inputs": [
+        "scripts/audit/build_role_authority_matrix.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/__manifest__.py",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
+        "docs/audit/init_data_04b/role_authority_matrix_summary.csv",
+        "docs/audit/init_data_04b/role_authority_audit.md",
+        "docs/audit/init_data_04b/candidate_role_feasibility.csv",
+        "make/init_data_audit.mk"
+      ],
+      "kind": "offline"
+    },
+    "role_capability_authority": {
+      "target": "verify.role_capability_group_authority.unit",
+      "inputs": [
+        "scripts/verify/role_capability_group_authority_guard.py",
+        "scripts/verify/test_role_capability_group_authority_guard.py",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/security/sc_role_entry_groups.xml",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "addons/smart_construction_core/data/menu_action_group_parity.xml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "role_surface_contract": {
+      "target": "verify.role_surface.landing.contract.unit",
+      "inputs": [
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "scripts/release/test_locked_menu_policy_contract.py",
+        "addons/smart_core/tests/test_identity_resolver_entry_target.py",
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "scripts/verify/baseline_policy_integrity_guard.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "product_menu_generation": {
+      "target": "verify.product.menu.release_manifest_v2.guard",
+      "inputs": [
+        "scripts/ops/promote_product_ten_center_policy.py",
+        "scripts/ops/test_promote_product_ten_center_policy.py",
+        "scripts/verify/product_menu_release_manifest_v2_guard.py",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+        "addons/smart_construction_core/views/menu_product_administration_wave1.xml",
+        "scripts/audit/build_scenario_product_organization.py",
+        "config/product_scenario_organization_v1.json",
+        "config/product_menu_contract_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    },
+    "identity_resolver_landing": {
+      "target": "verify.identity_resolver.landing.unit",
+      "inputs": [
+        "addons/smart_core/identity/identity_resolver.py",
+        "addons/smart_core/tests/test_identity_resolver_entry_target.py",
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "docs_links": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "docs/ops/iterations/init_data_04b_03_business_config_admin_downscope_20261214.md",
+        "docs/audit/init_data_04b/business_config_admin_downscope_20261214.md",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214/run.json",
+        ".agent/goals/INIT-DATA-04B-03-BUSINESS-CONFIG-ADMIN-DOWNSCOPE-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-03-BUSINESS-CONFIG-ADMIN-DOWNSCOPE-20261214/run.json",
+        "docs/ops/iterations/init_data_04b_03_business_config_admin_downscope_20261214.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the clean B03 candidate through make pr.push, then wait for exact-head required CI without auto-merging.",
+  "id": "INIT-DATA-04B-03-BUSINESS-CONFIG-ADMIN-DOWNSCOPE-20261214",
+  "branch": "feature/init-data-04b-03-business-config-admin-downscope-20261214",
+  "status": "active",
+  "goal": ".agent/goals/INIT-DATA-04B-03-BUSINESS-CONFIG-ADMIN-DOWNSCOPE-20261214.yaml",
+  "record": "docs/ops/iterations/init_data_04b_03_business_config_admin_downscope_20261214.md"
+}
