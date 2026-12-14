@@ -90,7 +90,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Refresh affected checks, commit the R1 candidate, update original PR #1265 and wait for exact-head review and CI.",
+  "next_exact_step": "Refresh affected checks, commit the R2 company-operation scope candidate, update original PR #1265 and wait for exact-head review and CI.",
   "id": "INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214",
   "branch": "feature/init-data-04b-02-role-authority-boundaries-20261214",
   "status": "active",

@@ -168,6 +168,8 @@ class BusinessRoleChange(models.Model):
             scope_overrides = {assignment.id: target}
             before_scope = user._sc_business_role_effective_scope()
             after_scope = user._sc_business_role_effective_scope(scope_overrides)
+            before_company_strategies = before_scope['company_operation_strategies']
+            after_company_strategies = after_scope['company_operation_strategies']
             scope_delta = {
                 'company_ids_added': sorted(
                     set(after_scope['company_ids'])
@@ -185,6 +187,21 @@ class BusinessRoleChange(models.Model):
                     set(before_scope['operation_strategies'])
                     - set(after_scope['operation_strategies'])
                 ),
+                'company_operation_strategies_added': {
+                    company_id: sorted(
+                        set(after_company_strategies.get(company_id, []))
+                        - set(before_company_strategies.get(company_id, []))
+                    )
+                    for company_id in sorted(
+                        set(before_company_strategies)
+                        | set(after_company_strategies),
+                        key=int,
+                    )
+                    if (
+                        set(after_company_strategies.get(company_id, []))
+                        - set(before_company_strategies.get(company_id, []))
+                    )
+                },
             }
             target_snapshot = deepcopy(target.sudo().authority_snapshot) if target else {}
             target_capability_facts = (
@@ -247,6 +264,7 @@ class BusinessRoleChange(models.Model):
                 scope_added = (
                     scope_delta['company_ids_added']
                     or scope_delta['operation_strategies_added']
+                    or scope_delta['company_operation_strategies_added']
                 )
                 if (
                     added_permissions
@@ -290,6 +308,22 @@ class BusinessRoleChange(models.Model):
                         [],
                     )
                 ) or _('无')
+            ))
+            company_scope_changes = [
+                '%s（%s）' % (
+                    company_labels.get(int(company_id), company_id),
+                    '、'.join(
+                        strategy_labels.get(strategy, strategy)
+                        for strategy in strategies
+                    ),
+                )
+                for company_id, strategies in scope_delta.get(
+                    'company_operation_strategies_added',
+                    {},
+                ).items()
+            ]
+            lines.append(_('  公司经营方式范围新增：%s') % (
+                '；'.join(company_scope_changes) or _('无')
             ))
             if not row['model_permission_delta']:
                 lines.append(_('  最终业务数据操作权限无增减；仅变更授权依据。'))

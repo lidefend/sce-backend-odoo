@@ -178,13 +178,21 @@ class ResUsers(models.Model):
 
     def _sc_business_role_effective_scope(self, version_overrides=None):
         self.ensure_one()
+        company_ids = self._sc_business_role_company_ids(
+            version_overrides=version_overrides,
+        )
         return {
-            "company_ids": self._sc_business_role_company_ids(
-                version_overrides=version_overrides,
-            ),
+            "company_ids": company_ids,
             "operation_strategies": self._sc_business_role_operation_strategies(
                 version_overrides=version_overrides,
             ),
+            "company_operation_strategies": {
+                str(company_id): self._sc_business_role_operation_strategies(
+                    company_id=company_id,
+                    version_overrides=version_overrides,
+                )
+                for company_id in company_ids
+            },
         }
 
     @api.model

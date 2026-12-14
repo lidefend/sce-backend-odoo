@@ -38,6 +38,7 @@
       "A business configuration administrator can assign normal roles to another managed user without personally holding those operational capabilities.",
       "Self-granting and self-expanding version changes are rejected while mixed batches remain atomic.",
       "Self role-version changes reject effective company or operation-strategy data-scope expansion.",
+      "Company-operation strategy combinations are compared per company so aggregate sets cannot hide a local expansion.",
       "Platform, experience, controlled full-business, foreign-company and privileged group sources are rejected.",
       "Preview and execution apply the same enterprise assignment boundary to the actual target version.",
       "An approval that completes after the initiator loses configuration authority does not apply the assignment and records the batch as failed.",

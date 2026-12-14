@@ -40,6 +40,7 @@
 
 - 企业角色分配创建、激活和本人变更边界。
 - 本人角色版本调整中的有效公司范围与经营模式范围扩权裁决。
+- 按公司比较有效经营范围，避免公司集合与经营模式集合分别未变时漏掉局部扩权。
 - 目标版本在预览和最终生效阶段的企业可分配边界一致性。
 - 审批完成后由发起人上下文执行授权的失败回读。
 - `res.users` 原生导入模板入口及标准 CSV 字段结构。
@@ -81,3 +82,12 @@ R1 复审整改已在原候选继续完成：
 - 首个业务配置管理员继续由现有声明化租户开通用例覆盖，不新增重复 ORM 矩阵。
   既有受管运行回读 `.runtime/final-acceptance/daily-deployed/tenant-customer-bootstrap-practice-final-readback.json`
   显示首个管理员有效组包含 `group_sc_cap_business_config_admin`，且账号与客户企业回读通过。
+
+R2 复审整改继续保留现有汇总字段，并新增
+`company_operation_strategies` 组合事实：
+
+- 按公司调用现有 `_sc_business_role_operation_strategies(company_id=...)`。
+- 任一公司新增经营模式均纳入本人扩权判断。
+- 预览说明列出发生变化的公司及新增经营模式。
+- 定向闭环覆盖：A 直营/B 联营调整为 A 全部/B 联营时本人拒绝、他人允许；
+  组合不变不误判；合法缩小允许且其他授权来源保留。
