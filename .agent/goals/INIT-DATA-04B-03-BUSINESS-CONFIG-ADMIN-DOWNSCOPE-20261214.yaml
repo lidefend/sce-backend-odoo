@@ -74,6 +74,8 @@
         "scripts/verify/product_administration_center_wave1_guard.py",
         "scripts/verify/scenario_center_projection_guard.py",
         "scripts/verify/project_scope_contract_matrix_audit.py",
+        "scripts/ci/personal_data_false_positives.json",
+        "scripts/ci/test_personal_data_scan.py",
         "docs/audit/init_data_04b/role_authority_matrix.json",
         "docs/audit/init_data_04b/role_authority_matrix_summary.csv",
         "docs/audit/init_data_04b/role_authority_audit.md",

@@ -55,6 +55,8 @@
     "addons/smart_construction_core/tests/test_data_permission_native_lowcode.py",
     "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
     "scripts/verify/project_scope_contract_matrix_audit.py",
+    "scripts/ci/personal_data_false_positives.json",
+    "scripts/ci/test_personal_data_scan.py",
     "docs/audit/init_data_04b/role_authority_matrix.json",
     "docs/audit/init_data_04b/role_authority_matrix_summary.csv",
     "docs/audit/init_data_04b/role_authority_audit.md",

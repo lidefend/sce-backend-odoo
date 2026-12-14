@@ -52,6 +52,13 @@
     },
     {
       "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "2f5e9a08b1cdfbafff011418275a75da3489ff3a",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_replaced_by_non_personal_placeholder"
+    },
+    {
+      "rule_id": "PD002",
       "path": "addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
       "blob_id": "7f9dcb7a1a3300a0399628722487b1a8e2257aeb",
       "classification": "MOBILE_PHONE_PATTERN",
