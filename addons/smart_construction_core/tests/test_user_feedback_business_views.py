@@ -2454,7 +2454,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
             carrier = menus["smart_construction_core.menu_sc_product_team_loan_deduction_v1"]
             self.assertEqual(carrier["integration_target"], "sc.team.loan.deduction.workspace 班组借/扣款登记")
             self.assertTrue(carrier["menu_id"])
-        bindings = ROLE_SURFACE_OVERRIDES["project_member"]["contextual_action_authorities"]
+        bindings = ROLE_SURFACE_OVERRIDES["pm"]["contextual_action_authorities"]
         self.assertTrue(any(row["action_xmlid"] == "smart_construction_core.action_sc_expense_claim_deduction_bill"
                             and row["menu_xmlid"] == "smart_construction_core.menu_sc_product_team_loan_deduction_v1"
                             for row in bindings))

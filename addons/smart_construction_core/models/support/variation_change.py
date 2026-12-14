@@ -74,7 +74,10 @@ class ScSiteVariation(models.Model):
     description = fields.Text("事实描述")
     quantity_impact = fields.Text("工程量影响")
     estimated_amount_delta = fields.Monetary(
-        "预计价款影响", currency_field="currency_id", tracking=True
+        "预计价款影响",
+        currency_field="currency_id",
+        tracking=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     estimated_duration_days = fields.Integer("预计工期影响（天）")
     currency_id = fields.Many2one(

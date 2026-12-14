@@ -218,11 +218,19 @@ class ProjectBoqLine(models.Model):
     )
     allocated_quantity = fields.Float("已分配工程量", compute="_compute_allocation_totals", store=True)
     allocated_amount = fields.Monetary(
-        "已分配金额", compute="_compute_allocation_totals", store=True, currency_field="currency_id"
+        "已分配金额",
+        compute="_compute_allocation_totals",
+        store=True,
+        currency_field="currency_id",
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
     )
     unallocated_quantity = fields.Float("未分配工程量", compute="_compute_allocation_totals", store=True)
     unallocated_amount = fields.Monetary(
-        "未分配金额", compute="_compute_allocation_totals", store=True, currency_field="currency_id"
+        "未分配金额",
+        compute="_compute_allocation_totals",
+        store=True,
+        currency_field="currency_id",
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
     )
     allocation_balanced = fields.Boolean("分配守恒", compute="_compute_allocation_totals", store=True)
 
@@ -326,12 +334,18 @@ class ProjectBoqLine(models.Model):
         store=True,
         readonly=True,
     )
-    price = fields.Monetary("单价", currency_field="currency_id", group_operator=False)
+    price = fields.Monetary(
+        "单价",
+        currency_field="currency_id",
+        group_operator=False,
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
+    )
     imported_amount = fields.Monetary(
         "来源合价",
         currency_field="currency_id",
         group_operator=False,
         readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
         help="导入文件明确给出的权威合价；缺失时才按工程量乘单价计算。",
     )
     has_imported_amount = fields.Boolean("存在来源合价", readonly=True)
@@ -349,7 +363,11 @@ class ProjectBoqLine(models.Model):
         readonly=True,
     )
     calculated_amount = fields.Monetary(
-        "系统计算合价", currency_field="currency_id", readonly=True, group_operator=False
+        "系统计算合价",
+        currency_field="currency_id",
+        readonly=True,
+        group_operator=False,
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
     )
     amount_variance = fields.Monetary(
         "源值差异",
@@ -357,13 +375,20 @@ class ProjectBoqLine(models.Model):
         compute="_compute_amount_variance",
         store=True,
         group_operator=False,
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
     )
     source_calc_base = fields.Char(
         "来源计算基础",
         readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
         help="总价措施、规费和税金在源文件中声明的计算基础表达式。",
     )
-    source_rate = fields.Float("来源费率(%)", readonly=True, digits=(16, 6))
+    source_rate = fields.Float(
+        "来源费率(%)",
+        readonly=True,
+        digits=(16, 6),
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
+    )
     has_source_rate = fields.Boolean("存在来源费率", readonly=True)
     is_calculation_detail = fields.Boolean(
         "计算明细行",
@@ -381,6 +406,7 @@ class ProjectBoqLine(models.Model):
         store=True,
         recursive=True,
         group_operator=False,
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
         help="树形展示口径：清单项=工程量*单价，父项=子项合价之和；不参与统计汇总。",
     )
     amount_leaf = fields.Monetary(
@@ -389,6 +415,7 @@ class ProjectBoqLine(models.Model):
         compute="_compute_amount_leaf",
         store=True,
         group_operator="sum",
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
         help="仅清单项计入汇总，章节/父项不计入，避免分组/透视重复统计。",
     )
 
@@ -401,8 +428,14 @@ class ProjectBoqLine(models.Model):
                 else 0.0
             )
     # 单价分析表基价（人工/机械），导入时回写，便于对账和分析
-    base_labor_unit = fields.Float("人工基价")
-    base_machine_unit = fields.Float("机械基价")
+    base_labor_unit = fields.Float(
+        "人工基价",
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
+    )
+    base_machine_unit = fields.Float(
+        "机械基价",
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
+    )
     has_warning = fields.Boolean("有警告", readonly=True)
     warning_message = fields.Char("警告信息", readonly=True)
 

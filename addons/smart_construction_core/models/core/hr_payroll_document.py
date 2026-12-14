@@ -358,6 +358,8 @@ class ScHrPayrollDocument(models.Model):
             if record.fact_type == "salary_registration" and record.project_id:
                 allowed = self.env.su or self.env.user.has_group(
                     "smart_construction_core.group_sc_cap_project_user"
+                ) or self.env.user.has_group(
+                    "smart_construction_core.group_sc_cap_project_manager"
                 ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin")
             else:
                 allowed = self.env.su or self.env.user.has_group(

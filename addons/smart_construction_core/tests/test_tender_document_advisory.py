@@ -19,7 +19,7 @@ class TestTenderDocumentAdvisory(BusinessTransactionCase):
                         [
                             self.env.ref("base.group_user").id,
                             self.env.ref(
-                                "smart_construction_core.group_sc_cap_project_user"
+                                "smart_construction_core.group_sc_cap_project_manager"
                             ).id,
                         ],
                     )
@@ -48,7 +48,7 @@ class TestTenderDocumentAdvisory(BusinessTransactionCase):
             }
         )
 
-    def test_project_reader_can_open_tender_workspace_but_cannot_mutate(self):
+    def test_project_workspace_reader_cannot_open_tender_data(self):
         project = self.env["project.project"].create({"name": "只读招投标测试项目"})
         bid = self.env["tender.bid"].create(
             {"project_id": project.id, "tender_name": "只读招投标测试"}
@@ -57,12 +57,10 @@ class TestTenderDocumentAdvisory(BusinessTransactionCase):
         reader = self._project_reader()
 
         reader_bid = bid.with_user(reader)
-        self.assertEqual(reader_bid.read(["tender_name"])[0]["tender_name"], "只读招投标测试")
-        self.assertEqual(
-            application.with_user(reader).read(["bid_id"])[0]["bid_id"][0], bid.id
-        )
         with self.assertRaises(AccessError):
-            reader_bid.write({"note": "不允许只读用户修改"})
+            reader_bid.read(["tender_name"])
+        with self.assertRaises(AccessError):
+            application.with_user(reader).read(["bid_id"])
 
     def test_incomplete_document_submits_with_non_blocking_advisory(self):
         project = self.env["project.project"].create({"name": "投标办理建议测试项目"})

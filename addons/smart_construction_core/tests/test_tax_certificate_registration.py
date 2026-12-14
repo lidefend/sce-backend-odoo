@@ -91,20 +91,18 @@ class TestTaxCertificateRegistration(BusinessTransactionCase):
 
     def test_acl_is_role_explicit_and_not_public(self):
         model = self.env["sc.tax.certificate.registration"]
-        self.assertTrue(model.with_user(self.project_member).check_access_rights("read", raise_exception=False))
+        self.assertFalse(model.with_user(self.project_member).check_access_rights("read", raise_exception=False))
         self.assertFalse(model.with_user(self.project_member).check_access_rights("write", raise_exception=False))
         self.assertTrue(model.with_user(self.finance_user).check_access_rights("create", raise_exception=False))
         self.assertFalse(model.with_user(self.finance_read).check_access_rights("write", raise_exception=False))
         with self.assertRaises(AccessError):
             model.with_user(self.regular_user).check_access_rights("read")
 
-    def test_project_member_and_multicompany_record_rules(self):
-        member_ids = set(
-            self.env["sc.tax.certificate.registration"].with_user(self.project_member).search([]).ids
-        )
-        self.assertIn(self.record_member_a.id, member_ids)
-        self.assertNotIn(self.record_other_a.id, member_ids)
-        self.assertNotIn(self.record_b.id, member_ids)
+    def test_finance_and_multicompany_record_rules(self):
+        with self.assertRaises(AccessError):
+            self.env["sc.tax.certificate.registration"].with_user(
+                self.project_member
+            ).search([])
 
         finance_ids = set(
             self.env["sc.tax.certificate.registration"].with_user(self.finance_user).search([]).ids

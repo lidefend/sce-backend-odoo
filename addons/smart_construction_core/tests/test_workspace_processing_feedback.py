@@ -19,7 +19,7 @@ class TestWorkspaceProcessingFeedback(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         groups = cls.env.ref("base.group_user") | cls.env.ref(
-            "smart_construction_core.group_sc_cap_project_user"
+            "smart_construction_core.group_sc_cap_project_manager"
         ) | cls.env.ref("smart_construction_core.group_sc_cap_finance_user")
         cls.operator = cls.env["res.users"].with_context(no_reset_password=True).create({
             "name": "Workspace feedback regression operator",

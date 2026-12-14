@@ -562,6 +562,7 @@ class ProjectProject(models.Model):
     analytic_account_balance = fields.Monetary(
         related='analytic_account_id.balance',
         groups=PROJECT_COST_PROFIT_READ_GROUP,
+        compute_sudo=True,
     )
     budget_total = fields.Monetary(
         '目标成本(预算)', currency_field='company_currency_id',

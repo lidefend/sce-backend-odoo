@@ -98,7 +98,7 @@
         <field name="search_view_id" ref="smart_construction_core.view_tender_bid_search" />
         <field name="domain">[('state', 'in', ['prepare', 'estimating', 'submitted'])]</field>
         <field name="context">{'default_state': 'prepare'}</field>
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_manager')])]" />
     </record>
     <record id="action_sc_tender_opening" model="ir.actions.act_window">
         <field name="name">开标记录</field>
@@ -106,7 +106,7 @@
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_tender_opening_search" />
         <field name="context">{'search_default_group_project': 1}</field>
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_manager')])]" />
     </record>
     <record id="action_sc_tender_won" model="ir.actions.act_window">
         <field name="name">中标记录</field>
@@ -114,7 +114,7 @@
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_tender_bid_search" />
         <field name="domain">[('state', '=', 'won')]</field>
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_manager')])]" />
     </record>
     <record id="action_sc_tender_guarantee" model="ir.actions.act_window">
         <field name="name">投标保证金</field>
@@ -122,7 +122,7 @@
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_tender_guarantee_search" />
         <field name="context">{'search_default_group_project': 1}</field>
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_manager')])]" />
     </record>
     <record id="action_construction_contract_income_execution" model="ir.actions.act_window">
         <field name="name">收入合同执行</field>
@@ -338,7 +338,7 @@
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_deduction_search" />
         <field name="domain">[('handling_kind', '=', 'deduction_bill')]</field>
         <field name="context">{'default_claim_type': 'expense', 'default_expense_type': '扣款登记', 'default_summary': '扣款登记', 'search_default_active_rows': 1, 'search_default_deduction_bill': 1, 'search_default_group_project': 1}</field>
-        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager'),             ref('smart_construction_core.group_sc_cap_project_user'),             ref('smart_construction_core.group_sc_cap_project_manager')         ])]" />
+        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager'),             ref('smart_construction_core.group_sc_cap_project_manager')         ])]" />
     </record>
     <record id="action_sc_expense_claim_deduction_paid" model="ir.actions.act_window">
         <field name="name">扣款实缴登记</field>
@@ -401,7 +401,7 @@
         <field name="search_view_id" ref="smart_construction_core.view_sc_financing_loan_search" />
         <field name="domain">[('loan_type', '=', 'borrowing_request'), ('direction', '=', 'borrowed_fund'), ('purpose', 'ilike', '承包人借项目款')]</field>
         <field name="context">{'default_loan_type': 'borrowing_request', 'default_direction': 'borrowed_fund', 'default_purpose': '承包人借项目款', 'search_default_group_project': 1}</field>
-        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager'),             ref('smart_construction_core.group_sc_cap_project_user'),             ref('smart_construction_core.group_sc_cap_project_manager')         ])]" />
+        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager'),             ref('smart_construction_core.group_sc_cap_project_manager')         ])]" />
     </record>
     <record id="action_sc_financing_loan_project_borrow_company" model="ir.actions.act_window">
         <field name="name">项目借公司款登记</field>
@@ -632,9 +632,9 @@
         <field name="res_model">sc.operating.metrics.project</field>
         <field name="view_mode">tree,form,pivot</field>
         <field name="context">{'create': False, 'edit': False, 'delete': False}</field>
-        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_project_read'),             ref('smart_construction_core.group_sc_cap_cost_read'),             ref('smart_construction_core.group_sc_cap_finance_read')         ])]" />
+        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_cost_read'),             ref('smart_construction_core.group_sc_cap_finance_read')         ])]" />
     </record>
-    <menuitem id="menu_sc_operation_big_screen_delivery" name="经营大屏" parent="smart_construction_core.menu_sc_projection_root" action="smart_construction_core.action_sc_operation_big_screen_delivery" sequence="60" groups="smart_construction_core.group_sc_cap_project_read,smart_construction_core.group_sc_cap_cost_read,smart_construction_core.group_sc_cap_finance_read" />
+    <menuitem id="menu_sc_operation_big_screen_delivery" name="经营大屏" parent="smart_construction_core.menu_sc_projection_root" action="smart_construction_core.action_sc_operation_big_screen_delivery" sequence="60" groups="smart_construction_core.group_sc_cap_cost_read,smart_construction_core.group_sc_cap_finance_read" />
     <delete model="ir.ui.menu" search="[('name', 'in', ['资金驾驶舱', '成本驾驶舱']), ('parent_id', '=', ref('smart_construction_core.menu_sc_projection_root')), ('id', 'not in', [ref('smart_construction_core.menu_sc_dashboard_fund_cockpit_fact'), ref('smart_construction_core.menu_sc_dashboard_cost_cockpit_fact')])]" />
     <menuitem id="menu_sc_workspace_my_project" name="我的项目" parent="smart_construction_core.menu_sc_workspace_center" action="smart_construction_core.action_sc_project_my_list" sequence="20" groups="smart_construction_core.group_sc_cap_project_read" />
     <menuitem id="menu_sc_workbench_my_todo_fact" name="我的待办" parent="smart_construction_core.menu_sc_workspace_center" action="smart_construction_core.action_sc_workbench_my_todo_fact" sequence="30" groups="smart_construction_core.group_sc_internal_user" />
@@ -681,13 +681,14 @@
         <field name="name">投标项目</field>
         <field name="parent_id" ref="smart_construction_core.menu_sc_tender_management_group" />
         <field name="sequence">10</field>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_manager')])]" />
     </record>
-    <menuitem id="menu_sc_tender_prepare" name="投标准备" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_prepare" sequence="20" groups="smart_construction_core.group_sc_cap_project_read" />
-    <menuitem id="menu_sc_tender_registration" name="投标报名管理" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_registration" sequence="25" groups="smart_construction_core.group_sc_cap_project_read" />
-    <menuitem id="menu_sc_tender_registration_fee" name="投标报名费申请" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_registration_fee" sequence="27" groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager" />
-    <menuitem id="menu_sc_tender_opening" name="开标记录" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_opening" sequence="30" groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager" />
-    <menuitem id="menu_sc_tender_won" name="中标记录" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_won" sequence="40" groups="smart_construction_core.group_sc_cap_project_read" />
-    <menuitem id="menu_sc_tender_guarantee" name="投标保证金" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_guarantee" sequence="50" groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager" />
+    <menuitem id="menu_sc_tender_prepare" name="投标准备" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_prepare" sequence="20" groups="smart_construction_core.group_sc_cap_project_manager" />
+    <menuitem id="menu_sc_tender_registration" name="投标报名管理" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_registration" sequence="25" groups="smart_construction_core.group_sc_cap_project_manager" />
+    <menuitem id="menu_sc_tender_registration_fee" name="投标报名费申请" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_registration_fee" sequence="27" groups="smart_construction_core.group_sc_cap_project_manager" />
+    <menuitem id="menu_sc_tender_opening" name="开标记录" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_opening" sequence="30" groups="smart_construction_core.group_sc_cap_project_manager" />
+    <menuitem id="menu_sc_tender_won" name="中标记录" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_won" sequence="40" groups="smart_construction_core.group_sc_cap_project_manager" />
+    <menuitem id="menu_sc_tender_guarantee" name="投标保证金" parent="smart_construction_core.menu_sc_tender_management_group" action="smart_construction_core.action_sc_tender_guarantee" sequence="50" groups="smart_construction_core.group_sc_cap_project_manager" />
     <menuitem id="menu_sc_project_budget_group" name="项目预算" parent="smart_construction_core.menu_sc_project_center" sequence="30" />
     <record id="menu_sc_project_budget_center" model="ir.ui.menu">
         <field name="name">预算清单</field>
@@ -904,7 +905,7 @@
     <menuitem id="menu_sc_invoice_prepaid_tax_user" name="预缴税款" parent="smart_construction_core.menu_sc_invoice_tax_user_group" action="smart_construction_core.action_sc_invoice_prepaid_tax_user" sequence="30" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_finance_user,smart_construction_core.group_sc_cap_finance_manager" />
     <menuitem id="menu_sc_invoice_input_report_user" name="进项税额上报" parent="smart_construction_core.menu_sc_invoice_tax_user_group" action="smart_construction_core.action_sc_invoice_input_report_user" sequence="40" groups="smart_construction_core.group_sc_cap_finance_user,smart_construction_core.group_sc_cap_finance_manager" />
     <menuitem id="menu_sc_tax_deduction_registration_user" name="抵扣登记" parent="smart_construction_core.menu_sc_invoice_tax_user_group" action="smart_construction_core.action_sc_tax_deduction_registration_user" sequence="50" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_finance_user,smart_construction_core.group_sc_cap_finance_manager" />
-    <menuitem id="menu_sc_tax_certificate_registration_user" name="外经证登记" parent="smart_construction_core.menu_sc_invoice_tax_user_group" action="smart_construction_core.action_sc_tax_certificate_registration_user" sequence="60" groups="smart_construction_core.group_sc_cap_project_read,smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_finance_user,smart_construction_core.group_sc_cap_finance_manager" />
+    <menuitem id="menu_sc_tax_certificate_registration_user" name="外经证登记" parent="smart_construction_core.menu_sc_invoice_tax_user_group" action="smart_construction_core.action_sc_tax_certificate_registration_user" sequence="60" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_finance_user,smart_construction_core.group_sc_cap_finance_manager" />
     <menuitem id="menu_sc_funding_plan_group" name="资金计划" parent="smart_construction_core.menu_sc_finance_center" sequence="30" />
     <menuitem id="menu_sc_funding_plan_declaration" name="资金计划申报" parent="smart_construction_core.menu_sc_funding_plan_group" action="smart_construction_core.action_project_funding_baseline" sequence="10" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_finance_user,smart_construction_core.group_sc_cap_finance_manager" />
     <menuitem id="menu_sc_funding_plan_summary" name="资金计划汇总" parent="smart_construction_core.menu_sc_funding_plan_group" action="smart_construction_core.action_project_funding_baseline_summary" sequence="20" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_finance_user,smart_construction_core.group_sc_cap_finance_manager" />
@@ -1034,9 +1035,9 @@
         <field name="res_model">sc.operating.metrics.project</field>
         <field name="view_mode">tree,form,pivot</field>
         <field name="context">{'create': False, 'edit': False, 'delete': False}</field>
-        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_project_read'),             ref('smart_construction_core.group_sc_cap_cost_read'),             ref('smart_construction_core.group_sc_cap_finance_read')         ])]" />
+        <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_cost_read'),             ref('smart_construction_core.group_sc_cap_finance_read')         ])]" />
     </record>
-    <menuitem id="menu_sc_project_operation_statistics_report" name="项目经营统计表" parent="smart_construction_core.menu_sc_tax_finance_report_group" action="smart_construction_core.action_sc_project_operation_statistics_report" sequence="10" groups="smart_construction_core.group_sc_cap_project_read,smart_construction_core.group_sc_cap_cost_read,smart_construction_core.group_sc_cap_finance_read" />
+    <menuitem id="menu_sc_project_operation_statistics_report" name="项目经营统计表" parent="smart_construction_core.menu_sc_tax_finance_report_group" action="smart_construction_core.action_sc_project_operation_statistics_report" sequence="10" groups="smart_construction_core.group_sc_cap_cost_read,smart_construction_core.group_sc_cap_finance_read" />
     <menuitem id="menu_sc_company_operation_summary_report" name="公司经营情况表" parent="smart_construction_core.menu_sc_tax_finance_report_group" action="smart_construction_core.action_sc_company_operation_summary" sequence="15" groups="smart_construction_core.group_sc_cap_finance_read,smart_construction_core.group_sc_cap_finance_user,smart_construction_core.group_sc_cap_finance_manager,smart_construction_core.group_sc_cap_cost_read,smart_construction_core.group_sc_cap_cost_user,smart_construction_core.group_sc_cap_cost_manager" />
     <record id="menu_sc_ar_ap_finance_tax_report" model="ir.ui.menu">
         <field name="name">应收应付报表</field>
