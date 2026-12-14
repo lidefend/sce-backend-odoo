@@ -75,7 +75,7 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
                 declaration = _record(declarations, role.get("id"))
                 self.assertEqual(_field_text(declaration, "sc_assignable_user_permission"), "1")
 
-    def test_initialization_declares_all_five_native_entries(self):
+    def test_initialization_declares_all_six_native_entries(self):
         root = _root("views/support/enterprise_initialization_views.xml")
         view = _record(root, "view_sc_enterprise_initialization_form")
         group = _arch(view).find(".//group[@name='enterprise_bootstrap']")
@@ -91,7 +91,8 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             "企业信息": ("%(action_sc_enterprise_company)d", "enterprise.info"),
             "组织架构": ("%(action_sc_organization_department)d", "organization.department"),
             "岗位管理": ("%(action_sc_product_job_management_v1)d", "job.management"),
-            "人员与账号": ("%(action_sc_runtime_user_management)d", "user.management,personnel.record"),
+            "员工档案": ("%(action_sc_employee_management)d", "personnel.record"),
+            "用户账号": ("%(action_sc_runtime_user_management)d", "user.management"),
             "业务权限分配": ("%(action_sc_product_data_permission_v1)d", "data.permission,project.member.permission"),
         })
         action = _record(root, "action_sc_enterprise_initialization")
@@ -268,11 +269,44 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
         )
         form = _arch(_record(root, "view_sc_runtime_user_form"))
         for field_name in (
-            "name", "phone", "email", "employee_id", "sc_personnel_department_id",
-            "sc_personnel_job_id", "sc_personnel_active", "login", "active",
+            "name", "phone", "email", "login", "active",
             "password", "company_id",
         ):
             self.assertIsNotNone(form.find(".//field[@name='%s']" % field_name))
+        for field_name in (
+            "employee_id",
+            "sc_personnel_department_id",
+            "sc_personnel_job_id",
+            "sc_personnel_active",
+            "sc_profile_document_ids",
+        ):
+            self.assertIsNone(form.find(".//field[@name='%s']" % field_name))
+        employee_action = _record(root, "action_sc_employee_management")
+        self.assertEqual(_field_text(employee_action, "res_model"), "res.users")
+        self.assertIn(
+            "sc_runtime_user_management",
+            _field_text(employee_action, "context"),
+        )
+        employee_tree = _arch(_record(root, "view_sc_employee_tree"))
+        employee_form = _arch(_record(root, "view_sc_employee_form"))
+        self.assertEqual(
+            (employee_tree.get("create"), employee_tree.get("delete")),
+            ("0", "0"),
+        )
+        self.assertEqual(
+            (employee_form.get("create"), employee_form.get("delete")),
+            ("0", "0"),
+        )
+        for field_name in (
+            "employee_id",
+            "sc_personnel_department_id",
+            "sc_personnel_job_id",
+            "sc_personnel_active",
+            "sc_profile_document_ids",
+        ):
+            self.assertIsNotNone(
+                employee_form.find(".//field[@name='%s']" % field_name)
+            )
         for forbidden in (
             "company_ids",
             "sc_user_role_group_ids",

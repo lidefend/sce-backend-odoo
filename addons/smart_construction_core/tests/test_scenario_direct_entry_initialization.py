@@ -264,7 +264,26 @@ class TestScenarioDirectInitialization(TransactionCase):
                 True,
             )
 
-        Job = self.env['hr.job'].sudo().with_context(active_test=False)
+        base_group = self.env.ref('base.group_user')
+        config_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_business_config_admin'
+        )
+        job_import_user = self.env['res.users'].sudo().with_context(
+            no_reset_password=True,
+        ).create({
+            'name': 'INIT-DATA-04A job importer',
+            'login': 'init_data_04a_job_importer',
+            'email': 'init_data_04a_job_importer@example.invalid',
+            'password': 'init-data-04a-job-importer-password',
+            'company_id': self.env.company.id,
+            'company_ids': [(6, 0, self.env.company.ids)],
+            'groups_id': [(6, 0, [base_group.id, config_group.id])],
+            'sc_runtime_user_managed': True,
+        })
+        Job = self.env['hr.job'].with_user(job_import_user).with_context(
+            active_test=False,
+            allowed_company_ids=self.env.company.ids,
+        )
         self.assertFalse(Job.search([]))
         job_template_path = (
             Path(__file__).resolve().parents[1]
@@ -453,6 +472,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(duplicate_jobs_result['data']['imported_count'], 0)
         self.assertGreater(duplicate_jobs_result['data']['error_count'], 0)
         self.assertEqual(Job.search_count([]), 32)
+        with self.assertRaises(AccessError):
+            imported_jobs[0].unlink()
         for model_name, expected_count in protected_counts.items():
             self.assertEqual(
                 self.env[model_name].sudo().search_count([]),
@@ -1479,6 +1500,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         configuration_approver_group = self.env.ref(
             'smart_construction_core.group_sc_cap_configuration_approver'
         )
+        hr_user_group = self.env.ref('hr.group_hr_user')
         finance_manager_group = self.env.ref(
             'smart_construction_core.group_sc_cap_finance_manager'
         )
@@ -1503,6 +1525,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             data_read_group,
             contact_manager_group,
             configuration_approver_group,
+            hr_user_group,
         ):
             self.assertNotIn(removed_group, effective_config_groups)
         self.assertEqual(
@@ -1554,6 +1577,26 @@ class TestScenarioDirectInitialization(TransactionCase):
             'b02_config_admin',
             [base_group, config_group],
         )
+        managed_config_admin = make_user(
+            'b03_managed_config_admin',
+            [base_group, self.env.ref(
+                'smart_construction_core.group_sc_role_business_admin'
+            )],
+        )
+        managed_config_groups = (
+            managed_config_admin.groups_id
+            | managed_config_admin.groups_id.trans_implied_ids
+        )
+        self.assertIn(config_group, managed_config_groups)
+        for removed_group in (
+            full_role_group,
+            full_capability_group,
+            data_read_group,
+            contact_manager_group,
+            configuration_approver_group,
+            hr_user_group,
+        ):
+            self.assertNotIn(removed_group, managed_config_groups)
         for model_name, operation in (
             ('construction.contract', 'read'),
             ('payment.request', 'read'),
@@ -1619,6 +1662,39 @@ class TestScenarioDirectInitialization(TransactionCase):
         project_target = make_user('b02_project_target', [base_group])
         scope_target = make_user('b02_scope_target', [base_group])
         shrink_target = make_user('b02_shrink_target', [base_group])
+        project = self.env['project.project'].sudo().create({
+            'name': 'B03 project scope selection',
+            'project_code': 'B03-SCOPE-001',
+            'company_id': company.id,
+            'budget_total': 1250000.0,
+            'cost_committed': 320000.0,
+            'cost_actual': 210000.0,
+        })
+        config_project = project.with_user(config_admin).with_context(
+            allowed_company_ids=company.ids,
+        )
+        self.assertEqual(
+            config_project.read([
+                'name',
+                'project_code',
+                'company_id',
+                'lifecycle_state',
+            ])[0]['name'],
+            'B03 project scope selection',
+        )
+        with self.assertRaises(AccessError):
+            config_project.read(['budget_total'])
+        member_scope = self.env['sc.project.member.assignment'].with_user(
+            config_admin
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            'project_id': project.id,
+            'user_id': scope_target.id,
+            'source': 'manual',
+        })
+        self.assertEqual(member_scope.project_id, project)
+        self.assertEqual(member_scope.user_id, scope_target)
         reviewer = make_user(
             'b02_approval_reviewer',
             [base_group, finance_manager_group],
@@ -2120,7 +2196,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'b02_import_user_one',
                 'B02 Import User One',
                 'b02_import_user_one@example.invalid',
-                '13800000001',
+                'synthetic-phone-1',
                 '1',
                 'zh_CN',
                 'Asia/Shanghai',
@@ -2129,7 +2205,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'b02_import_user_two',
                 'B02 Import User Two',
                 'b02_import_user_two@example.invalid',
-                '13800000002',
+                'synthetic-phone-2',
                 '1',
                 'zh_CN',
                 'Asia/Shanghai',
@@ -2181,7 +2257,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         )
         self.assertEqual(
             set(imported_users.mapped('phone')),
-            {'13800000001', '13800000002'},
+            {'synthetic-phone-1', 'synthetic-phone-2'},
         )
         self.assertFalse(
             self.env['sc.user.role.assignment'].sudo().search([
@@ -2236,6 +2312,11 @@ class TestScenarioDirectInitialization(TransactionCase):
         employee_form = self.env.ref(
             'smart_construction_core.view_sc_employee_form'
         ).arch_db
+        employee_tree = self.env.ref(
+            'smart_construction_core.view_sc_employee_tree'
+        ).arch_db
+        self.assertIn('create="0"', employee_tree)
+        self.assertIn('create="0"', employee_form)
         for field_name in (
             'employee_id',
             'sc_personnel_department_id',
@@ -2245,6 +2326,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         ):
             self.assertNotIn('name="%s"' % field_name, account_form)
             self.assertIn('name="%s"' % field_name, employee_form)
+        with self.assertRaises(AccessError):
+            employee.with_user(config_admin).unlink()
         privileged = self.env['res.groups'].sudo().browse([
             self.env.ref('base.group_system').id,
             self.env.ref('smart_core.group_smart_core_admin').id,

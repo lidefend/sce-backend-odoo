@@ -94,7 +94,7 @@
         <record id="rule_sc_business_config_admin_project_project" model="ir.rule">
             <field name="name">SC Business Config Admin - project.project read for member scope</field>
             <field name="model_id" ref="project.model_project_project"/>
-            <field name="domain_force">[(1,'=',1)]</field>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
             <field name="perm_read" eval="True"/>
             <field name="perm_write" eval="False"/>
             <field name="perm_create" eval="False"/>

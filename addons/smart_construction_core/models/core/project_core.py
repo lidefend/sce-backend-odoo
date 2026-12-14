@@ -551,18 +551,22 @@ class ProjectProject(models.Model):
 
     budget_total = fields.Monetary(
         '目标成本(预算)', currency_field='company_currency_id',
+        groups='smart_construction_core.group_sc_cap_project_financial_read',
         help='项目立项时确定的目标成本总额。'
     )
     cost_committed = fields.Monetary(
         '已承诺成本', currency_field='company_currency_id',
+        groups='smart_construction_core.group_sc_cap_project_financial_read',
         help='已通过合同/订单等形式锁定的成本。'
     )
     cost_actual = fields.Monetary(
         '已发生成本', currency_field='company_currency_id',
+        groups='smart_construction_core.group_sc_cap_project_financial_read',
         help='已实际记账的成本。'
     )
     cost_variance = fields.Monetary(
         '成本差异', currency_field='company_currency_id',
+        groups='smart_construction_core.group_sc_cap_project_financial_read',
         compute='_compute_costs', store=True
     )
     settlement_ids = fields.One2many(
@@ -579,30 +583,37 @@ class ProjectProject(models.Model):
     )
     pay_contract_total = fields.Monetary(
         '已付款合同额', currency_field='company_currency_id',
+        groups='smart_construction_core.group_sc_cap_project_financial_read',
         compute='_compute_pay_overview', store=True,
     )
     pay_settlement_total = fields.Monetary(
         '已结算金额', currency_field='company_currency_id',
+        groups='smart_construction_core.group_sc_cap_project_financial_read',
         compute='_compute_pay_overview', store=True,
     )
     pay_paid_total = fields.Monetary(
         '已付款金额', currency_field='company_currency_id',
+        groups='smart_construction_core.group_sc_cap_project_financial_read',
         compute='_compute_pay_overview', store=True,
     )
     pay_unpaid_total = fields.Monetary(
         '未付款金额', currency_field='company_currency_id',
+        groups='smart_construction_core.group_sc_cap_project_financial_read',
         compute='_compute_pay_overview', store=True,
     )
     funding_cap_amount = fields.Monetary(
         '资金上限', currency_field='company_currency_id',
+        groups='smart_construction_core.group_sc_cap_project_financial_read',
         compute='_compute_funding_cap_amount', store=False,
     )
     funding_reserved_amount = fields.Monetary(
         '资金已占用', currency_field='company_currency_id',
+        groups='smart_construction_core.group_sc_cap_project_financial_read',
         compute='_compute_funding_remaining_amount', store=False,
     )
     funding_remaining_amount = fields.Monetary(
         '资金可用余额', currency_field='company_currency_id',
+        groups='smart_construction_core.group_sc_cap_project_financial_read',
         compute='_compute_funding_remaining_amount', store=False,
     )
 

@@ -18,7 +18,10 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parents[2]
 CORE = ROOT / "addons/smart_construction_core"
 PRODUCT_POLICY = CORE / "data/formal_business_product_menu_policy_v1.json"
-ACL_PATH = CORE / "security/ir.model.access.csv"
+ACL_PATHS = (
+    CORE / "security/ir.model.access.csv",
+    ROOT / "addons/smart_core/security/ir.model.access.csv",
+)
 APPROVAL_PATH = CORE / "models/support/approval_policy.py"
 MANIFEST_PATH = CORE / "__manifest__.py"
 OUTPUT_ROOT = ROOT / "docs/audit/init_data_04b"
@@ -185,21 +188,22 @@ def model_from_xmlid(value: str) -> str:
 
 def load_acl() -> list[dict]:
     rows = []
-    with ACL_PATH.open(encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            rows.append(
-                {
-                    "acl_id": row.get("id") or "",
-                    "name": row.get("name") or "",
-                    "model": model_from_xmlid(row.get("model_id:id") or ""),
-                    "group_xmlid": (row.get("group_id:id") or "").strip(),
-                    "read": row.get("perm_read") == "1",
-                    "write": row.get("perm_write") == "1",
-                    "create": row.get("perm_create") == "1",
-                    "unlink": row.get("perm_unlink") == "1",
-                    "source": str(ACL_PATH.relative_to(ROOT)),
-                }
-            )
+    for acl_path in ACL_PATHS:
+        with acl_path.open(encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                rows.append(
+                    {
+                        "acl_id": row.get("id") or "",
+                        "name": row.get("name") or "",
+                        "model": model_from_xmlid(row.get("model_id:id") or ""),
+                        "group_xmlid": (row.get("group_id:id") or "").strip(),
+                        "read": row.get("perm_read") == "1",
+                        "write": row.get("perm_write") == "1",
+                        "create": row.get("perm_create") == "1",
+                        "unlink": row.get("perm_unlink") == "1",
+                        "source": str(acl_path.relative_to(ROOT)),
+                    }
+                )
     return rows
 
 
@@ -1296,7 +1300,7 @@ def main(argv: list[str] | None = None) -> int:
 
     input_paths = [
         PRODUCT_POLICY,
-        ACL_PATH,
+        *ACL_PATHS,
         APPROVAL_PATH,
         MANIFEST_PATH,
         *xml_files,

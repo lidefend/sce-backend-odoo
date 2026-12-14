@@ -71,7 +71,7 @@
         <field name="name">res.users.sc.employee.tree</field>
         <field name="model">res.users</field>
         <field name="arch" type="xml">
-            <tree string="员工档案" create="1" edit="1" delete="0" default_order="active desc, name asc">
+            <tree string="员工档案" create="0" edit="1" delete="0" default_order="active desc, name asc">
                 <field name="name" string="姓名" />
                 <field name="employee_id" string="员工关联" optional="show" />
                 <field name="sc_personnel_department_id" string="部门" />
@@ -86,7 +86,7 @@
         <field name="name">res.users.sc.employee.form</field>
         <field name="model">res.users</field>
         <field name="arch" type="xml">
-            <form string="员工档案" create="1" edit="1" delete="0">
+            <form string="员工档案" create="0" edit="1" delete="0">
                 <sheet>
                     <group name="sc_employee_profile" string="员工资料">
                         <group name="sc_employee_identity" string="身份与任职">
