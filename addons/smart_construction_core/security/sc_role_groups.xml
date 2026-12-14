@@ -41,6 +41,7 @@
                 ref('smart_construction_core.group_sc_cap_finance_read'),
                 ref('smart_construction_core.group_sc_cap_material_read'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
                 ref('smart_construction_core.group_sc_cap_purchase_read'),
                 ref('smart_construction_core.group_sc_cap_settlement_read')
@@ -55,6 +56,7 @@
                 ref('smart_construction_core.group_sc_cap_contract_read'),
                 ref('smart_construction_core.group_sc_cap_data_read'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
                 ref('smart_construction_core.group_sc_cap_settlement_user')
             ])]"/>
@@ -81,6 +83,7 @@
                 ref('smart_construction_core.group_sc_cap_finance_read'),
                 ref('smart_construction_core.group_sc_cap_material_manager'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_manager'),
                 ref('smart_construction_core.group_sc_cap_settlement_user')
             ])]"/>
@@ -95,6 +98,7 @@
                 ref('smart_construction_core.group_sc_cap_contact_manager'),
                 ref('smart_construction_core.group_sc_cap_contract_user'),
                 ref('smart_construction_core.group_sc_cap_data_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
                 ref('smart_construction_core.group_sc_cap_settlement_user')
@@ -108,6 +112,7 @@
                 ref('smart_construction_core.group_sc_cap_contact_manager'),
                 ref('smart_construction_core.group_sc_cap_contract_manager'),
                 ref('smart_construction_core.group_sc_cap_data_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
@@ -118,6 +123,7 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_contact_manager'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_read')
             ])]"/>
         </record>
@@ -128,6 +134,7 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_material_user')
             ])]"/>
         </record>
@@ -137,6 +144,7 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_material_manager')
             ])]"/>
         </record>
@@ -147,6 +155,7 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_material_read'),
                 ref('smart_construction_core.group_sc_cap_purchase_user')
             ])]"/>
@@ -162,6 +171,7 @@
                 ref('smart_construction_core.group_sc_cap_finance_user'),
                 ref('smart_construction_core.group_sc_cap_material_read'),
                 ref('smart_construction_core.group_sc_cap_project_funding_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
         </record>
@@ -176,6 +186,7 @@
                 ref('smart_construction_core.group_sc_cap_finance_manager'),
                 ref('smart_construction_core.group_sc_cap_material_read'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
         </record>
@@ -198,6 +209,7 @@
         <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_accounting_read'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
         </record>
@@ -209,6 +221,7 @@
         <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_accounting_user'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
         </record>
@@ -220,6 +233,7 @@
         <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_accounting_manager'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
         </record>
@@ -230,6 +244,7 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
                 ref('smart_construction_core.group_sc_cap_contract_manager')
             ])]"/>
@@ -242,6 +257,7 @@
         <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_cost_user'),
                 ref('smart_construction_core.group_sc_cap_data_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
                 ref('smart_construction_core.group_sc_cap_project_cost_profit_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
@@ -254,6 +270,7 @@
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_funding_read'),
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
                 ref('smart_construction_core.group_sc_cap_settlement_user'),
                 ref('smart_construction_core.group_sc_cap_purchase_read')
@@ -266,6 +283,7 @@
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_funding_read'),
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
                 ref('smart_construction_core.group_sc_cap_settlement_manager'),
                 ref('smart_construction_core.group_sc_cap_purchase_user')

@@ -55,6 +55,10 @@
 - `role_scenario_visibility_matrix.csv`：角色到入口、中心和场景的静态可见面明细。
 - `project_amount_authorization_matrix.csv`：18 个角色对项目经营、资金和成本利润三类金额
   的声明值与闭包回读值。
+- `project_data_scope_alignment.csv`：产品项目范围声明、实际项目记录规则、同公司未参与
+  项目可见性和未授权公司拒绝结果。
+- `role_prohibited_responsibility_alignment.csv`：采购、物资等关键禁止职责与付款申请、
+  合同金额和材料结算付款字段的静态对账。
 
 所有标准企业角色的 `project_amount_authorization_matrix.csv` 声明列与回读列逐项一致。
 `business_config_admin` 和 `project_member` 三类金额均为 0；`finance_user` 只获得资金
@@ -64,6 +68,17 @@
 项目驾驶舱的成本衍生指标也纳入同一成本利润能力：`cost_actual_pct`、`cost_commit_pct`、
 `health_state` 和三条驾驶舱告警对普通项目成员及配置管理员隐藏，具有项目成本利润能力的
 角色仍可读取。
+
+## R1 角色边界收口
+
+- `group_sc_cap_project_company_read` 提供授权公司与经营模式内的项目只读范围，不携带项目
+  经办或项目金额能力。`project_member` 继续仅可见参与项目。
+- 物资只读能力组不再携带 `payment.request` 模型读取。合同金额、比例、结算和付款执行金额
+  统一由现有项目经营或资金能力组保护，采购与物资角色没有相应能力组。
+- 材料结算与周转材料租赁结算的付款关联及付款金额字段对无资金能力角色隐藏；受控内部计算
+  继续使用提权完成，不改变材料验收、出入库和采购履约办理。
+- 静态矩阵现在明确断言关键禁止职责，任一合同金额、付款申请或材料结算付款字段缺失权限
+  声明都会阻断生成。
 
 ## 默认初始化与身份隔离
 
@@ -94,15 +109,17 @@ make verify.product.fact_closure.orm
 - 唯一用例：
   `TestScenarioDirectInitialization.test_installed_database_facts_match_contract`
 - `ORM_RESULT_GUARD=PASS tests=1`
-- 数据库：worktree 隔离的 `sc_test_4281d1bdb2fb_c943b57357ed`
+- 数据库：worktree 隔离的 `sc_test_4281d1bdb2fb_8e026537990a`
 - 证据义务：`database_installation`、`installed_facts_to_generated_contract`
-- 原始日志：`.runtime/test-baseline/1797284708172414103/odoo.log`
-- 日志 SHA-256：`663a5a545a8e7e1605a414509ba77c53175aa10d33153dc4199fa08c7e2bc955`
-- 执行回执：`.runtime/test-baseline/1797284708172414103/receipt.json`
+- 原始日志：`.runtime/test-baseline/1797289451447918960/odoo.log`
+- 日志 SHA-256：`9c6ae6ca71d074369ef01c804e5334642a0f05033351aaf937558324938a7aab`
+- 执行回执：`.runtime/test-baseline/1797289451447918960/receipt.json`
 
 该用例从安装后的 `sc.product.policy`、`sc.business.role` 和角色版本快照回读 18 个企业
 角色及三个特殊身份的隔离结果，并与生成的产品契约逐项对账；同时验证配置管理员与普通
 项目成员不能读取项目金额及成本衍生指标，项目经理和具备成本能力后的读取边界正确。
+R1 还验证采购、物资三角色的公司项目范围、合同与材料结算金额拒绝、付款申请模型拒绝、
+必要采购和验收办理保持，以及撤销后的专业办理拒绝。
 
 静态与契约检查同时覆盖：
 
@@ -110,6 +127,7 @@ make verify.product.fact_closure.orm
 - `make verify.role_capability_group_authority.unit`
 - `make verify.role_surface.landing.contract.unit`
 - `make verify.frontend.role_surface_exposure_declaration.guard`
+- `make verify.docs.links`
 - `python3 scripts/ops/promote_product_ten_center_policy.py`
 - `python3 -m unittest scripts.ops.test_daily_runtime_tenant_customer_bootstrap`
 

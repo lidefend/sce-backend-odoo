@@ -12,8 +12,8 @@ from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[2]
 DOCS_ROOT = ROOT / "docs"
-OUT_JSON = ROOT / "artifacts/docs/docs_links_report.json"
-OUT_MD = ROOT / "artifacts/docs/docs_links_report.md"
+OUT_JSON = ROOT / ".runtime/docs-links/docs_links_report.json"
+OUT_MD = ROOT / ".runtime/docs-links/docs_links_report.md"
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 

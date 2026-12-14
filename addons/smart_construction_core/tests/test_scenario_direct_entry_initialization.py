@@ -1713,6 +1713,12 @@ class TestScenarioDirectInitialization(TransactionCase):
         finance_target = make_user('b02_finance_target', [base_group])
         project_target = make_user('b02_project_target', [base_group])
         member_user = make_user('b04a_project_member', [base_group])
+        purchase_target = make_user('b04b_purchase_target', [base_group])
+        material_target = make_user('b04b_material_target', [base_group])
+        material_manager_target = make_user(
+            'b04b_material_manager_target',
+            [base_group],
+        )
         scope_target = make_user('b02_scope_target', [base_group])
         shrink_target = make_user('b02_shrink_target', [base_group])
         project = self.env['project.project'].sudo().create({
@@ -1972,6 +1978,225 @@ class TestScenarioDirectInitialization(TransactionCase):
             finance_assignment._source(),
             finance_target.sudo().sc_group_authority_state['sources'],
         )
+
+        # Standard purchase and material roles receive the declared company
+        # project selection range, but their professional model access must
+        # not carry contract settlement or payment information.
+        purchase_assignment = assign_and_activate(
+            product_roles['purchase_user'],
+            purchase_target,
+        )
+        material_assignment = assign_and_activate(
+            product_roles['material_user'],
+            material_target,
+        )
+        material_manager_assignment = assign_and_activate(
+            product_roles['material_manager'],
+            material_manager_target,
+        )
+        purchase_material_targets = (
+            ('purchase_user', purchase_target, purchase_assignment),
+            ('material_user', material_target, material_assignment),
+            (
+                'material_manager',
+                material_manager_target,
+                material_manager_assignment,
+            ),
+        )
+        for role_code, target_user, _assignment in purchase_material_targets:
+            target_user.invalidate_recordset()
+            self.assertTrue(
+                target_user.has_group(
+                    'smart_construction_core.group_sc_cap_project_company_read'
+                ),
+                role_code,
+            )
+            scope = self.env[
+                'sc.project.member.assignment'
+            ].with_user(config_admin).with_context(
+                allowed_company_ids=company.ids,
+            ).create({
+                'project_id': project.id,
+                'user_id': target_user.id,
+                'source': 'manual',
+            })
+            self.assertTrue(scope._sc_is_follower(), role_code)
+
+        boundary_partner = self.env['res.partner'].sudo().create({
+            'name': 'B04B material and settlement counterparty',
+            'supplier_rank': 1,
+        })
+        boundary_contract = self.env['construction.contract'].sudo().create({
+            'subject': 'B04B restricted contract reference',
+            'type': 'in',
+            'project_id': project.id,
+            'partner_id': boundary_partner.id,
+        })
+        boundary_settlement = self.env['sc.material.settlement'].sudo().create({
+            'project_id': project.id,
+            'supplier_id': boundary_partner.id,
+        })
+        boundary_payment = self.env['payment.request'].sudo().create({
+            'name': 'B04B restricted payment reference',
+            'type': 'pay',
+            'project_id': project.id,
+            'partner_id': boundary_partner.id,
+            'contract_id': boundary_contract.id,
+            'material_settlement_id': boundary_settlement.id,
+            'amount': 2500.0,
+        })
+        self.assertTrue(boundary_payment)
+        unauthorized_company = self.env['res.company'].sudo().create({
+            'name': 'B04B unauthorized project company',
+        })
+        unauthorized_project = self.env['project.project'].sudo().create({
+            'name': 'B04B unauthorized company project',
+            'company_id': unauthorized_company.id,
+        })
+
+        for role_code, target_user, _assignment in purchase_material_targets:
+            target_context = {
+                'allowed_company_ids': company.ids,
+            }
+            target_project = project.with_user(target_user).with_context(
+                **target_context
+            )
+            self.assertEqual(
+                target_project.read(['name', 'project_code'])[0]['name'],
+                'B03 project scope selection',
+                role_code,
+            )
+            target_contract = boundary_contract.with_user(
+                target_user
+            ).with_context(**target_context)
+            contract_amount_fields = (
+                'amount_total',
+                'amount_final',
+                'settlement_amount',
+                'paid_amount',
+                'unpaid_amount',
+                'cash_balance',
+            )
+            self.assertFalse(
+                set(contract_amount_fields)
+                & set(
+                    self.env['construction.contract'].with_user(
+                        target_user
+                    ).with_context(**target_context).fields_get(
+                        contract_amount_fields
+                    )
+                ),
+                role_code,
+            )
+            for field_name in contract_amount_fields:
+                with self.subTest(
+                    role=role_code,
+                    contract_field=field_name,
+                ):
+                    with self.assertRaises(AccessError):
+                        target_contract.read([field_name])
+            self.assertFalse(
+                self.env['payment.request'].with_user(
+                    target_user
+                ).with_context(**target_context).check_access_rights(
+                    'read',
+                    raise_exception=False,
+                ),
+                role_code,
+            )
+            target_settlement = boundary_settlement.with_user(
+                target_user
+            ).with_context(**target_context)
+            for field_name in (
+                'payment_request_id',
+                'payment_request_count',
+                'payment_requested_amount',
+                'payment_paid_amount',
+                'payment_remaining_amount',
+            ):
+                with self.subTest(
+                    role=role_code,
+                    settlement_field=field_name,
+                ):
+                    with self.assertRaises(AccessError):
+                        target_settlement.read([field_name])
+            visible_project_ids = self.env['project.project'].with_user(
+                target_user
+            ).with_context(**target_context).search([
+                (
+                    'id',
+                    'in',
+                    [
+                        unjoined_project.id,
+                        unauthorized_project.id,
+                    ],
+                ),
+            ]).ids
+            self.assertIn(unjoined_project.id, visible_project_ids, role_code)
+            self.assertNotIn(
+                unauthorized_project.id,
+                visible_project_ids,
+                role_code,
+            )
+
+        purchase_order = self.env['purchase.order'].with_user(
+            purchase_target
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            'partner_id': boundary_partner.id,
+            'project_id': project.id,
+        })
+        self.assertEqual(purchase_order.project_id, project)
+        material_acceptance = self.env[
+            'sc.material.acceptance'
+        ].with_user(material_target).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            'project_id': project.id,
+            'supplier_id': boundary_partner.id,
+        })
+        self.assertEqual(material_acceptance.project_id, project)
+        self.assertEqual(
+            self.env['sc.material.acceptance'].with_user(
+                material_manager_target
+            ).with_context(
+                allowed_company_ids=company.ids,
+            ).search([
+                ('id', '=', material_acceptance.id),
+            ]).ids,
+            [material_acceptance.id],
+        )
+
+        for _role_code, target_user, assignment in purchase_material_targets:
+            assignment.action_revoke()
+            assignment.invalidate_recordset()
+            target_user.invalidate_recordset()
+            self.assertEqual(assignment.state, 'revoked')
+            self.assertFalse(
+                target_user.has_group(
+                    'smart_construction_core.group_sc_cap_project_company_read'
+                )
+            )
+            with self.assertRaises(AccessError):
+                if target_user == purchase_target:
+                    self.env['purchase.order'].with_user(
+                        target_user
+                    ).with_context(
+                        allowed_company_ids=company.ids,
+                    ).create({
+                        'partner_id': boundary_partner.id,
+                        'project_id': project.id,
+                    })
+                else:
+                    self.env['sc.material.acceptance'].with_user(
+                        target_user
+                    ).with_context(
+                        allowed_company_ids=company.ids,
+                    ).create({
+                        'project_id': project.id,
+                        'supplier_id': boundary_partner.id,
+                    })
 
         # A project member receives project access through the formal member
         # relation. The responsible project user is a different principal, so

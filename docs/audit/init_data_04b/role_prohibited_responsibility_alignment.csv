@@ -1,0 +1,13 @@
+role_code,label,prohibition,check,observed,result
+*,全部角色,专业经营金额不得因字段权限缺失而裸读,contract_financial_fields_declared,complete,aligned
+*,全部角色,专业经营金额不得因字段权限缺失而裸读,payment_request_amount_fields_declared,complete,aligned
+*,全部角色,专业经营金额不得因字段权限缺失而裸读,material_payment_fields_declared,complete,aligned
+purchase_user,采购经办,不默认读取项目成本利润、合同结算或资金信息,payment_request_model_denied,none,aligned
+purchase_user,采购经办,不默认读取项目成本利润、合同结算或资金信息,contract_amount_fields_denied,none,aligned
+purchase_user,采购经办,不默认读取项目成本利润、合同结算或资金信息,material_payment_fields_denied,none,aligned
+material_user,物资经办,不默认读取项目成本利润、合同结算、资金支付或工资数据,payment_request_model_denied,none,aligned
+material_user,物资经办,不默认读取项目成本利润、合同结算、资金支付或工资数据,contract_amount_fields_denied,none,aligned
+material_user,物资经办,不默认读取项目成本利润、合同结算、资金支付或工资数据,material_payment_fields_denied,none,aligned
+material_manager,物资主管,不默认读取项目成本利润、合同结算、资金支付或工资数据,payment_request_model_denied,none,aligned
+material_manager,物资主管,不默认读取项目成本利润、合同结算、资金支付或工资数据,contract_amount_fields_denied,none,aligned
+material_manager,物资主管,不默认读取项目成本利润、合同结算、资金支付或工资数据,material_payment_fields_denied,none,aligned

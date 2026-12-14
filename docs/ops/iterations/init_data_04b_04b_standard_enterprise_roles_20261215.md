@@ -23,6 +23,8 @@
 - 标准角色使用现有能力组表达专业办理范围，并明确项目经营、资金、成本利润三类金额访问。
 - 更新自动生成的角色授权、角色场景、项目金额三类矩阵以及角色职责缺口。
 - 在唯一产品事实闭环中证明安装结果与生成契约逐项一致。
+- 按 R1 复审收口采购、物资角色的合同金额与付款申请边界，并补齐项目数据范围及
+  禁止职责与实际权限事实的对账。
 
 ## 明确不做
 
@@ -80,6 +82,20 @@
 - 客商资料管理员的 `project.view` 只用于项目中心内客户档案入口的导航前提，不包含任何
   项目金额能力。
 
+### R1 职责与权限对账
+
+- 新增只读能力组 `group_sc_cap_project_company_read`，仅提供授权公司及经营模式范围内的
+  项目读取，不授予项目经办或项目金额权限。声明为 `authorized_company_projects` 的标准
+  角色通过该能力组落实范围，`project_member` 继续只读取参与项目。
+- `group_sc_cap_material_read` 不再携带 `payment.request` 模型读取；合同模型仅保留合同
+  身份读取，合同金额、比例和执行金额分别由项目经营或资金能力组保护。
+- 付款申请、付款申请明细及材料结算关联字段的金额权限沿用现有项目经营、资金能力组，
+  不新增第二套字段权限机制。材料结算和租赁结算中的付款关联与付款金额对无资金能力
+  角色隐藏，内部汇总使用受控提权，不阻断材料验收、出入库和采购关联。
+- 角色矩阵新增 `project_data_scope_alignment.csv` 与
+  `role_prohibited_responsibility_alignment.csv`，逐项对账产品声明、实际记录规则、
+  禁止职责和金额字段声明。
+
 ### 菜单与场景事实
 
 - 产品顶层菜单补入 `group_sc_cap_business_config_admin` 和
@@ -103,14 +119,16 @@ make verify.product.fact_closure.orm
 - 唯一执行用例：
   `smart_construction_core.tests.test_scenario_direct_entry_initialization:TestScenarioDirectInitialization.test_installed_database_facts_match_contract`
 - 证据义务：`database_installation`、`installed_facts_to_generated_contract`
-- 隔离执行数据库：`sc_test_4281d1bdb2fb_c943b57357ed`
-- 原始日志：`.runtime/test-baseline/1797284708172414103/odoo.log`
-- 日志 SHA-256：`663a5a545a8e7e1605a414509ba77c53175aa10d33153dc4199fa08c7e2bc955`
-- 执行回执：`.runtime/test-baseline/1797284708172414103/receipt.json`
+- 隔离执行数据库：`sc_test_4281d1bdb2fb_8e026537990a`
+- 原始日志：`.runtime/test-baseline/1797289451447918960/odoo.log`
+- 日志 SHA-256：`9c6ae6ca71d074369ef01c804e5334642a0f05033351aaf937558324938a7aab`
+- 执行回执：`.runtime/test-baseline/1797289451447918960/receipt.json`
 
 用例验证了 18 个企业角色及三个特殊身份的隔离、角色与版本快照的职责元数据、
 项目三类金额能力、配置管理员和普通项目成员的项目金额及成本衍生指标拒绝、撤销额外
-业务角色后的回退，以及项目经理和成本能力的正向读取。
+业务角色后的回退，以及项目经理和成本能力的正向读取。R1 进一步验证采购经办、物资经办、
+物资主管的公司项目范围、合同与材料结算金额拒绝、付款申请模型拒绝，以及采购单创建、
+材料验收创建和主管读取能力；撤销后专业办理能力恢复拒绝。
 
 ### 受影响静态与契约检查
 
@@ -125,12 +143,12 @@ make verify.product.fact_closure.orm
 | `make verify.workflow_action_semantics.guard` | 通过，20 个用例 |
 | `make verify.agent.ledger.unit` | 通过，18 个用例 |
 | `python3 scripts/ops/promote_product_ten_center_policy.py` | 通过，XML 与 7 个生成产物一致 |
-| `make verify.docs.links` | 未完成：共享工作区 `artifacts/` 为 root 所有，报告写入被拒绝；其 5 个文档检查单测通过 |
+| `make verify.docs.links` | 通过，报告写入工作树 `.runtime/docs-links/` |
 
 本批没有把 Odoo 原生权限机制或 `TestBusinessRole` 类级回归纳入本地验证计划。唯一的
 Odoo ORM 执行是上述产品事实闭环；浏览器和发布验收不适用于本批。
-`make verify.docs.links` 的输出目录权限是环境缺陷，不是产品事实失败，不影响本批产品
-结论；新增文档正文未以该脚本作为产品验收替代。
+文档链接报告改为使用工作树受管运行目录，避免共享 `artifacts/` 目录权限阻断；该工具
+检查只证明文档链接，不替代产品事实闭环。
 
 ## 仍待后续
 

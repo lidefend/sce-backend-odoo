@@ -99,6 +99,15 @@
             ])]"/>
         </record>
 
+        <record id="group_sc_cap_project_company_read" model="res.groups">
+            <field name="name">SC 能力 - 授权公司项目范围查看</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+            <field name="implied_ids" eval="[(6, 0, [
+                ref('smart_construction_core.group_sc_cap_project_read')
+            ])]"/>
+            <field name="comment">仅将项目读取范围限定到授权公司及经营模式，不授予项目经办、审批或项目金额能力。</field>
+        </record>
+
         <!-- Legacy project-workspace reading is an explicit aggregate, not the
              minimum project-information permission selected by enterprise roles. -->
         <record id="group_sc_cap_project_workspace_read" model="res.groups">

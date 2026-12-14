@@ -173,90 +173,130 @@ class ConstructionContract(models.Model):
         compute="_compute_amount_total",
         store=True,
         tracking=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     amount_tax = fields.Monetary(
         string="税额",
         compute="_compute_amount_total",
         store=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     amount_total = fields.Monetary(
         string="含税金额",
         compute="_compute_amount_total",
         store=True,
         tracking=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     line_amount_total = fields.Monetary(
         string="合同明细合计",
         compute="_compute_line_amount_total",
         currency_field="currency_id",
         store=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     amount_change = fields.Monetary(
         string="累计变更金额",
         compute="_compute_final_amount",
         currency_field="currency_id",
         store=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     amount_final = fields.Monetary(
         string="最终合同价",
         compute="_compute_final_amount",
         currency_field="currency_id",
         store=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     settlement_amount = fields.Monetary(
         string="结算金额",
         currency_field="currency_id",
         compute="_compute_execution_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     invoice_amount = fields.Monetary(
         string="开票金额",
         currency_field="currency_id",
         compute="_compute_execution_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     uninvoiced_amount = fields.Monetary(
         string="未开票金额",
         currency_field="currency_id",
         compute="_compute_execution_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     received_amount = fields.Monetary(
         string="收款金额",
         currency_field="currency_id",
         compute="_compute_execution_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     unreceived_amount = fields.Monetary(
         string="未收款金额",
         currency_field="currency_id",
         compute="_compute_execution_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     paid_amount = fields.Monetary(
         string="付款金额",
         currency_field="currency_id",
         compute="_compute_execution_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     unpaid_amount = fields.Monetary(
         string="未付款金额",
         currency_field="currency_id",
         compute="_compute_execution_amounts",
         compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     settlement_balance = fields.Monetary(
-        string="未结算金额", currency_field="currency_id", compute="_compute_execution_amounts", compute_sudo=True
+        string="未结算金额",
+        currency_field="currency_id",
+        compute="_compute_execution_amounts",
+        compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     cash_executed_amount = fields.Monetary(
-        string="现金执行金额", currency_field="currency_id", compute="_compute_execution_amounts", compute_sudo=True
+        string="现金执行金额",
+        currency_field="currency_id",
+        compute="_compute_execution_amounts",
+        compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     cash_balance = fields.Monetary(
-        string="现金未执行金额", currency_field="currency_id", compute="_compute_execution_amounts", compute_sudo=True
+        string="现金未执行金额",
+        currency_field="currency_id",
+        compute="_compute_execution_amounts",
+        compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
-    settlement_rate = fields.Float(string="结算比例(%)", compute="_compute_execution_amounts", compute_sudo=True)
-    invoice_rate = fields.Float(string="开票比例(%)", compute="_compute_execution_amounts", compute_sudo=True)
-    cash_execution_rate = fields.Float(string="现金执行比例(%)", compute="_compute_execution_amounts", compute_sudo=True)
+    settlement_rate = fields.Float(
+        string="结算比例(%)",
+        compute="_compute_execution_amounts",
+        compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
+    )
+    invoice_rate = fields.Float(
+        string="开票比例(%)",
+        compute="_compute_execution_amounts",
+        compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
+    )
+    cash_execution_rate = fields.Float(
+        string="现金执行比例(%)",
+        compute="_compute_execution_amounts",
+        compute_sudo=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
     execution_ratio_state = fields.Selection(
         [("defined", "比例有效"), ("undefined_zero_contract", "零合同额比例未定义")],
         string="执行比例状态",
@@ -1225,6 +1265,7 @@ class ConstructionContractLine(models.Model):
     price_contract = fields.Monetary(
         string="合同单价",
         currency_field="currency_id",
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     amount_contract = fields.Monetary(
         string="合同合价",
@@ -1233,6 +1274,7 @@ class ConstructionContractLine(models.Model):
         currency_field="currency_id",
         group_operator=False,
         help="展示口径：合同工程量 * 合同单价。为防止父项/标题行重复统计，统计场景请使用 amount_contract_leaf。",
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     amount_contract_leaf = fields.Monetary(
         string="合同合价(叶子)",
@@ -1241,6 +1283,7 @@ class ConstructionContractLine(models.Model):
         store=True,
         group_operator="sum",
         help="仅实际合同明细计入汇总，章节/父项不计入，用于分组/透视/看板统计。",
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     boq_amount_leaf = fields.Monetary(
         string="清单合价(基准)",
@@ -1250,6 +1293,7 @@ class ConstructionContractLine(models.Model):
         readonly=True,
         group_operator="sum",
         help="对应清单的叶子合价，用于合同对标基准；若目标字段缺失则退化为清单展示合价。",
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     delta_amount = fields.Monetary(
         string="差额(合同-清单)",
@@ -1258,6 +1302,7 @@ class ConstructionContractLine(models.Model):
         store=True,
         group_operator="sum",
         help="合同合价(叶子) 与 清单合价(叶子) 之差，便于快速查看溢价/节约。",
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     boq_amount_source = fields.Selection(
         [

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.verify.docs_links import resolve_link
+from scripts.verify.docs_links import OUT_JSON, OUT_MD, resolve_link
 
 
 class DocsLinksTest(unittest.TestCase):
@@ -35,6 +35,11 @@ class DocsLinksTest(unittest.TestCase):
 
     def test_fragment_only_link_requires_no_file(self) -> None:
         self.assertIsNone(resolve_link(self.source, "#section"))
+
+    def test_reports_use_worktree_runtime_storage(self) -> None:
+        self.assertEqual(OUT_JSON.parent.name, "docs-links")
+        self.assertEqual(OUT_MD.parent.name, "docs-links")
+        self.assertEqual(OUT_JSON.parent.parent.name, ".runtime")
 
 
 if __name__ == "__main__":

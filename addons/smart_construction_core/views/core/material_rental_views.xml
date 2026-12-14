@@ -297,7 +297,7 @@
                 <field name="rental_order_id"/>
                 <field name="contract_id"/>
                 <field name="supplier_id"/>
-                <field name="payment_request_id"/>
+                <field name="payment_request_id" groups="smart_construction_core.group_sc_cap_project_funding_read"/>
                 <field name="rent_amount" sum="租金金额合计"/>
                 <field name="damage_amount" sum="赔偿金额合计"/>
                 <field name="amount_total" sum="结算金额合计"/>
@@ -321,7 +321,7 @@
                     <button name="reject_tier" string="审批驳回" type="object" invisible="not can_review or validation_status not in ('waiting', 'pending')"/>
                     <button name="action_submit" string="提交" type="object" class="btn-primary" invisible="state not in ('draft', 'submitted') or validation_status in ('waiting', 'pending', 'validated')"/>
                     <button name="action_confirm" string="确认结算" type="object" class="btn-primary" invisible="state != 'approved'"/>
-                    <button name="action_paid" string="确认支付" type="object" class="btn-primary" invisible="state != 'confirmed'"/>
+                    <button name="action_paid" string="确认支付" type="object" class="btn-primary" invisible="state != 'confirmed'" groups="smart_construction_core.group_sc_cap_project_funding_read"/>
                     <button name="action_cancel" string="取消" type="object" invisible="state in ('paid', 'cancel')"/>
                     <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved,confirmed,paid"/>
                 </header>
@@ -332,7 +332,7 @@
                             <field name="project_id"/>
                             <field name="rental_order_id"/>
                             <field name="settlement_date"/>
-                            <field name="payment_request_id"/>
+                            <field name="payment_request_id" groups="smart_construction_core.group_sc_cap_project_funding_read"/>
                         </group>
                         <group>
                             <field name="supplier_id"/>
@@ -341,8 +341,8 @@
                             <field name="rent_amount" readonly="1"/>
                             <field name="damage_amount" readonly="1"/>
                             <field name="amount_total" readonly="1"/>
-                            <field name="payment_paid_amount" readonly="1"/>
-                            <field name="payment_remaining_amount" readonly="1"/>
+                            <field name="payment_paid_amount" readonly="1" groups="smart_construction_core.group_sc_cap_project_funding_read"/>
+                            <field name="payment_remaining_amount" readonly="1" groups="smart_construction_core.group_sc_cap_project_funding_read"/>
                             <field name="currency_id" invisible="1"/>
                         </group>
                     </group>

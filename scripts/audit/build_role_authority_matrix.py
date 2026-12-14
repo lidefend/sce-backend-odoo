@@ -25,6 +25,13 @@ ACL_PATHS = (
 APPROVAL_PATH = CORE / "models/support/approval_policy.py"
 MANIFEST_PATH = CORE / "__manifest__.py"
 OUTPUT_ROOT = ROOT / "docs/audit/init_data_04b"
+MODEL_FIELD_POLICY_PATHS = (
+    CORE / "models/support/contract_center.py",
+    CORE / "models/core/payment_request.py",
+    CORE / "models/core/payment_request_line.py",
+    CORE / "models/core/material_acceptance.py",
+    CORE / "models/core/material_rental.py",
+)
 
 PROJECT_AMOUNT_CAPABILITY_GROUPS = {
     "operating": "smart_construction_core.group_sc_cap_project_operation_read",
@@ -32,6 +39,53 @@ PROJECT_AMOUNT_CAPABILITY_GROUPS = {
     "cost_profit": "smart_construction_core.group_sc_cap_project_cost_profit_read",
 }
 PROJECT_AMOUNT_CATEGORY_ORDER = ("operating", "funding", "cost_profit")
+PROJECT_COMPANY_SCOPE_GROUPS = {
+    "smart_construction_core.group_sc_cap_project_company_read",
+    "smart_construction_core.group_sc_cap_project_manager",
+    "smart_construction_core.group_sc_cap_finance_read",
+    "smart_construction_core.group_sc_cap_business_config_admin",
+}
+PROJECT_MEMBER_RULE_IDS = {
+    "smart_construction_core.rule_sc_project_read_project_project",
+    "smart_construction_core.rule_sc_project_user_project_project",
+}
+PROJECT_COMPANY_RULE_IDS = {
+    "smart_construction_core.rule_sc_project_company_read_project_project",
+    "smart_construction_core.rule_sc_project_manager_project_project",
+    "smart_construction_core.rule_sc_finance_read_project_project",
+    "smart_construction_core.rule_sc_business_config_admin_project_project",
+}
+PROJECT_GLOBAL_RULE_ID = (
+    "smart_construction_core.rule_sc_business_role_project_scope"
+)
+CONTRACT_FINANCIAL_RATE_FIELDS = {
+    "construction.contract": {
+        "settlement_rate",
+        "invoice_rate",
+        "cash_execution_rate",
+    },
+}
+MATERIAL_PAYMENT_FIELD_NAMES = {
+    "sc.material.settlement": {
+        "payment_request_count",
+        "payment_request_id",
+        "payment_request_ids",
+        "payment_requested_amount",
+        "payment_paid_amount",
+        "payment_remaining_amount",
+    },
+    "sc.material.rental.settlement": {
+        "payment_request_id",
+        "payment_request_ids",
+        "payment_paid_amount",
+        "payment_remaining_amount",
+    },
+}
+PROHIBITED_RESPONSIBILITY_CHECKS = {
+    "purchase_user": "不默认读取项目成本利润、合同结算或资金信息",
+    "material_user": "不默认读取项目成本利润、合同结算、资金支付或工资数据",
+    "material_manager": "不默认读取项目成本利润、合同结算、资金支付或工资数据",
+}
 
 SPECIAL_IDENTITY_DISPOSITIONS = {
     "system_admin": "平台管理身份，不进入企业标准业务角色目录",
@@ -219,6 +273,74 @@ def load_acl() -> list[dict]:
                     }
                 )
     return rows
+
+
+def _field_group_values(node: ast.AST | None, path: Path) -> set[str] | None:
+    if node is None:
+        return set()
+    values = []
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        values = [value.strip() for value in node.value.split(",") if value.strip()]
+    elif isinstance(node, (ast.List, ast.Tuple)):
+        for item in node.elts:
+            if not (isinstance(item, ast.Constant) and isinstance(item.value, str)):
+                return None
+            if item.value.strip():
+                values.append(item.value.strip())
+    else:
+        return None
+    return {qualify_ref(value, path) for value in values}
+
+
+def load_model_field_facts() -> dict[str, dict[str, dict]]:
+    facts: dict[str, dict[str, dict]] = {}
+    for path in MODEL_FIELD_POLICY_PATHS:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            model = ""
+            fields: dict[str, dict] = {}
+            for statement in node.body:
+                if not isinstance(statement, ast.Assign):
+                    continue
+                names = [
+                    target.id
+                    for target in statement.targets
+                    if isinstance(target, ast.Name)
+                ]
+                if "_name" in names and isinstance(statement.value, ast.Constant):
+                    model = str(statement.value.value or "").strip()
+                call = statement.value
+                if not (
+                    isinstance(call, ast.Call)
+                    and isinstance(call.func, ast.Attribute)
+                    and isinstance(call.func.value, ast.Name)
+                    and call.func.value.id == "fields"
+                    and call.func.attr in {"Float", "Integer", "Many2one", "Monetary", "One2many"}
+                ):
+                    continue
+                group_node = next(
+                    (
+                        keyword.value
+                        for keyword in call.keywords
+                        if keyword.arg == "groups"
+                    ),
+                    None,
+                )
+                groups = _field_group_values(group_node, path)
+                for name in names:
+                    if name == "_name" or name.startswith("_"):
+                        continue
+                    fields[name] = {
+                        "type": call.func.attr,
+                        "groups": groups,
+                        "source": str(path.relative_to(ROOT)),
+                        "line": statement.lineno,
+                    }
+            if model and fields:
+                facts.setdefault(model, {}).update(fields)
+    return facts
 
 
 def load_rules(xml_files: list[Path]) -> list[dict]:
@@ -818,6 +940,199 @@ def observed_project_amount_access(fact: dict) -> list[str]:
     ]
 
 
+def build_project_data_scope_alignment(product_roles: list[dict]) -> list[dict]:
+    rows = []
+    scope_expectations = {
+        "authorized_company_projects": "company_read",
+        "project_identity_selection_only": "company_read",
+        "assigned_projects": "assigned_projects",
+        "not_applicable": "not_applicable",
+    }
+    for fact in product_roles:
+        if fact.get("enterprise_role") is not True:
+            continue
+        closure = {
+            row["xmlid"] for row in fact.get("closure_groups") or []
+        }
+        data_scope = fact.get("data_scope", {})
+        rule_ids = set(data_scope.get("rule_ids") or [])
+        rule_ids.update(
+            row["xmlid"] for row in data_scope.get("rules") or []
+        )
+        company_rule_ids = sorted(rule_ids & PROJECT_COMPANY_RULE_IDS)
+        member_rule_ids = sorted(rule_ids & PROJECT_MEMBER_RULE_IDS)
+        if company_rule_ids:
+            observed_scope = "company_read"
+        elif member_rule_ids:
+            observed_scope = "assigned_projects"
+        else:
+            observed_scope = "none"
+        declared_scope = fact.get("project_data_scope") or ""
+        expected_scope = scope_expectations.get(declared_scope, "unknown")
+        aligned = observed_scope == expected_scope
+        if declared_scope == "project_identity_selection_only":
+            aligned = (
+                aligned
+                and not fact.get("project_amount_access")
+                and not (
+                    closure
+                    & {
+                        "smart_construction_core.group_sc_cap_project_manager",
+                        "smart_construction_core.group_sc_cap_project_user",
+                    }
+                )
+            )
+        global_scope_enforced = PROJECT_GLOBAL_RULE_ID in rule_ids
+        aligned = aligned and global_scope_enforced
+        rows.append({
+            "role_code": fact["role_code"],
+            "label": fact["label"],
+            "declared_scope": declared_scope,
+            "observed_scope": observed_scope,
+            "assigned_project_readable": observed_scope
+            in {"assigned_projects", "company_read"},
+            "unassigned_company_project_readable": observed_scope == "company_read",
+            "unauthorized_company_project_denied": global_scope_enforced,
+            "company_scope_groups": sorted(closure & PROJECT_COMPANY_SCOPE_GROUPS),
+            "effective_project_rule_ids": sorted(
+                company_rule_ids
+                + member_rule_ids
+                + ([PROJECT_GLOBAL_RULE_ID] if global_scope_enforced else [])
+            ),
+            "result": "aligned" if aligned else "mismatch",
+        })
+    return rows
+
+
+def _financial_field_specs(field_facts: dict[str, dict[str, dict]]) -> dict[str, list[dict]]:
+    contract_fields = []
+    for model in ("construction.contract", "construction.contract.line"):
+        for name, info in sorted(field_facts.get(model, {}).items()):
+            if info["type"] == "Monetary" or name in CONTRACT_FINANCIAL_RATE_FIELDS.get(model, set()):
+                contract_fields.append({"model": model, "field": name, **info})
+    payment_fields = []
+    for model in ("payment.request", "payment.request.line"):
+        for name, info in sorted(field_facts.get(model, {}).items()):
+            if info["type"] == "Monetary":
+                payment_fields.append({"model": model, "field": name, **info})
+    material_fields = []
+    for model, names in MATERIAL_PAYMENT_FIELD_NAMES.items():
+        for name in sorted(names):
+            info = field_facts.get(model, {}).get(name)
+            material_fields.append({
+                "model": model,
+                "field": name,
+                **(
+                    info
+                    or {
+                        "type": "missing",
+                        "groups": None,
+                        "source": "",
+                        "line": 0,
+                    }
+                ),
+            })
+    return {
+        "contract": contract_fields,
+        "payment": payment_fields,
+        "material": material_fields,
+    }
+
+
+def _model_readable(fact: dict, model: str) -> bool:
+    acl = fact.get("acl", {})
+    model_permissions = acl.get("model_permissions")
+    if model_permissions is not None:
+        return "R" in model_permissions.get(model, "")
+    return any(
+        row.get("model") == model and row.get("read")
+        for row in acl.get("models") or []
+    )
+
+
+def _role_can_read_field(fact: dict, field: dict) -> bool:
+    if not _model_readable(fact, field["model"]):
+        return False
+    groups = field.get("groups")
+    if groups is None:
+        return True
+    if not groups:
+        return True
+    closure = {
+        row["xmlid"] for row in fact.get("closure_groups") or []
+    }
+    return bool(groups & closure)
+
+
+def build_prohibited_responsibility_alignment(
+    product_roles: list[dict],
+    field_facts: dict[str, dict[str, dict]],
+) -> list[dict]:
+    rows = []
+    specs = _financial_field_specs(field_facts)
+    for check_name, fields in (
+        ("contract_financial_fields_declared", specs["contract"]),
+        ("payment_request_amount_fields_declared", specs["payment"]),
+        ("material_payment_fields_declared", specs["material"]),
+    ):
+        missing = [
+            f"{field['model']}.{field['field']}"
+            for field in fields
+            if field.get("groups") is None or not field.get("groups")
+        ]
+        rows.append({
+            "role_code": "*",
+            "label": "全部角色",
+            "prohibition": "专业经营金额不得因字段权限缺失而裸读",
+            "check": check_name,
+            "observed": ";".join(missing) if missing else "complete",
+            "result": "aligned" if not missing else "mismatch",
+        })
+
+    roles = {fact["role_code"]: fact for fact in product_roles}
+    for role_code, prohibition in PROHIBITED_RESPONSIBILITY_CHECKS.items():
+        fact = roles.get(role_code)
+        if not fact:
+            rows.append({
+                "role_code": role_code,
+                "label": role_code,
+                "prohibition": prohibition,
+                "check": "role_present",
+                "observed": "missing",
+                "result": "mismatch",
+            })
+            continue
+        payment_readable_models = sorted(
+            model
+            for model in ("payment.request", "payment.request.line")
+            if _model_readable(fact, model)
+        )
+        contract_readable_fields = sorted(
+            f"{field['model']}.{field['field']}"
+            for field in specs["contract"]
+            if _role_can_read_field(fact, field)
+        )
+        material_readable_fields = sorted(
+            f"{field['model']}.{field['field']}"
+            for field in specs["material"]
+            if _role_can_read_field(fact, field)
+        )
+        for check_name, observed in (
+            ("payment_request_model_denied", payment_readable_models),
+            ("contract_amount_fields_denied", contract_readable_fields),
+            ("material_payment_fields_denied", material_readable_fields),
+        ):
+            rows.append({
+                "role_code": role_code,
+                "label": fact["label"],
+                "prohibition": prohibition,
+                "check": check_name,
+                "observed": ";".join(observed) if observed else "none",
+                "result": "aligned" if not observed else "mismatch",
+            })
+    return rows
+
+
 def build_candidates(product_roles: list[dict]) -> tuple[list[dict], list[dict]]:
     """Project the enterprise-role subset without maintaining a second catalog."""
     rows = []
@@ -1001,6 +1316,26 @@ def validate_payload(payload: dict) -> None:
                 errors.append(f"enterprise project scope missing:{row['role_code']}")
             if not row.get("approval_handling"):
                 errors.append(f"enterprise approval handling missing:{row['role_code']}")
+    for row in payload.get("project_data_scope_alignment") or []:
+        if row.get("result") != "aligned":
+            errors.append(
+                "project data scope mismatch:"
+                + row["role_code"]
+                + ":"
+                + row["declared_scope"]
+                + "!="
+                + row["observed_scope"]
+            )
+    for row in payload.get("prohibited_responsibility_alignment") or []:
+        if row.get("result") != "aligned":
+            errors.append(
+                "prohibited responsibility mismatch:"
+                + row["role_code"]
+                + ":"
+                + row["check"]
+                + ":"
+                + row["observed"]
+            )
     assessment = payload["business_config_admin_assessment"]
     if assessment["full_business_inheritance_paths"]:
         errors.append("business configuration administrator still inherits a full-business path")
@@ -1160,6 +1495,41 @@ def render_markdown(payload: dict) -> str:
     lines.extend(
         [
             "",
+            "## 项目数据范围对齐",
+            "",
+            "| 角色 | 产品声明 | 实际范围 | 已参与项目 | 未参与同公司项目 | 未授权公司项目 | 结果 |",
+            "|---|---|---|---|---|---|---|",
+        ]
+    )
+    for row in payload["project_data_scope_alignment"]:
+        lines.append(
+            f"| {row['label']} (`{row['role_code']}`) | "
+            f"`{row['declared_scope']}` | `{row['observed_scope']}` | "
+            f"{'允许' if row['assigned_project_readable'] else '拒绝'} | "
+            f"{'允许' if row['unassigned_company_project_readable'] else '拒绝'} | "
+            f"{'拒绝' if row['unauthorized_company_project_denied'] else '未约束'} | "
+            f"{row['result']} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## 禁止职责与权限事实",
+            "",
+            "| 角色 | 禁止职责 | 检查 | 实际 | 结果 |",
+            "|---|---|---|---|---|",
+        ]
+    )
+    for row in payload["prohibited_responsibility_alignment"]:
+        label = row["label"] if row["role_code"] == "*" else (
+            f"{row['label']} (`{row['role_code']}`)"
+        )
+        lines.append(
+            f"| {label} | {row['prohibition']} | `{row['check']}` | "
+            f"{row['observed']} | {row['result']} |"
+        )
+    lines.extend(
+        [
+            "",
             "## 特殊身份",
             "",
             "| 身份 | 产品定位 |",
@@ -1208,6 +1578,7 @@ def main(argv: list[str] | None = None) -> int:
         row for row in product_policy["products"] if row.get("product_key") == "construction.standard"
     )
     acl_rows = load_acl()
+    field_facts = load_model_field_facts()
     rules = load_rules(xml_files)
     menus, actions = load_menu_and_action_facts(xml_files)
     scope_groups, templates = parse_approval_constants()
@@ -1289,6 +1660,11 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     candidate_roles, special_identities = build_candidates(product_roles)
+    project_scope_rows = build_project_data_scope_alignment(product_roles)
+    prohibited_rows = build_prohibited_responsibility_alignment(
+        product_roles,
+        field_facts,
+    )
     candidate_visibility_rows = []
     for row in candidate_roles:
         for entry in row.pop("entries", []):
@@ -1327,6 +1703,7 @@ def main(argv: list[str] | None = None) -> int:
     input_paths = [
         PRODUCT_POLICY,
         *ACL_PATHS,
+        *MODEL_FIELD_POLICY_PATHS,
         APPROVAL_PATH,
         MANIFEST_PATH,
         *xml_files,
@@ -1346,6 +1723,8 @@ def main(argv: list[str] | None = None) -> int:
         "candidate_roles": candidate_roles,
         "special_identities": special_identities,
         "business_config_admin_assessment": config_assessment,
+        "project_data_scope_alignment": project_scope_rows,
+        "prohibited_responsibility_alignment": prohibited_rows,
         "unresolved_group_refs": sorted(
             {
                 implied
@@ -1368,6 +1747,8 @@ def main(argv: list[str] | None = None) -> int:
     standard_catalog_path = OUTPUT_ROOT / "standard_role_catalog.csv"
     visibility_path = OUTPUT_ROOT / "role_scenario_visibility_matrix.csv"
     project_amount_path = OUTPUT_ROOT / "project_amount_authorization_matrix.csv"
+    project_scope_path = OUTPUT_ROOT / "project_data_scope_alignment.csv"
+    prohibited_path = OUTPUT_ROOT / "role_prohibited_responsibility_alignment.csv"
     report_path = OUTPUT_ROOT / "role_authority_audit.md"
 
     matrix_content = (
@@ -1556,6 +1937,54 @@ def main(argv: list[str] | None = None) -> int:
             int("cost_profit" in row["observed_project_amount_access"]),
         ])
 
+    project_scope_buffer = io.StringIO(newline="")
+    writer = csv.writer(project_scope_buffer, lineterminator="\n")
+    writer.writerow([
+        "role_code",
+        "label",
+        "declared_scope",
+        "observed_scope",
+        "assigned_project_readable",
+        "unassigned_company_project_readable",
+        "unauthorized_company_project_denied",
+        "company_scope_groups",
+        "effective_project_rule_ids",
+        "result",
+    ])
+    for row in project_scope_rows:
+        writer.writerow([
+            row["role_code"],
+            row["label"],
+            row["declared_scope"],
+            row["observed_scope"],
+            int(row["assigned_project_readable"]),
+            int(row["unassigned_company_project_readable"]),
+            int(row["unauthorized_company_project_denied"]),
+            ";".join(row["company_scope_groups"]),
+            ";".join(row["effective_project_rule_ids"]),
+            row["result"],
+        ])
+
+    prohibited_buffer = io.StringIO(newline="")
+    writer = csv.writer(prohibited_buffer, lineterminator="\n")
+    writer.writerow([
+        "role_code",
+        "label",
+        "prohibition",
+        "check",
+        "observed",
+        "result",
+    ])
+    for row in prohibited_rows:
+        writer.writerow([
+            row["role_code"],
+            row["label"],
+            row["prohibition"],
+            row["check"],
+            row["observed"],
+            row["result"],
+        ])
+
     report_content = render_markdown(payload)
     outputs = {
         matrix_path: matrix_content,
@@ -1564,6 +1993,8 @@ def main(argv: list[str] | None = None) -> int:
         standard_catalog_path: standard_catalog_buffer.getvalue(),
         visibility_path: visibility_buffer.getvalue(),
         project_amount_path: project_amount_buffer.getvalue(),
+        project_scope_path: project_scope_buffer.getvalue(),
+        prohibited_path: prohibited_buffer.getvalue(),
         report_path: report_content,
     }
     if args.check:
@@ -1596,6 +2027,8 @@ def main(argv: list[str] | None = None) -> int:
         print(str(standard_catalog_path.relative_to(ROOT)))
         print(str(visibility_path.relative_to(ROOT)))
         print(str(project_amount_path.relative_to(ROOT)))
+        print(str(project_scope_path.relative_to(ROOT)))
+        print(str(prohibited_path.relative_to(ROOT)))
     return 0
 
 
