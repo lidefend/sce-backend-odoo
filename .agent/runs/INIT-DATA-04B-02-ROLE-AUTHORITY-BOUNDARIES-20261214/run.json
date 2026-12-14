@@ -77,10 +77,20 @@
         "scripts/verify/test_docs_links.py"
       ],
       "kind": "offline"
+    },
+    "customer_bootstrap_evidence": {
+      "target": "verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "config/ops/local_platform_control.v1.json",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Inspect the final diff, commit the exact candidate and publish one PR for independent review; do not merge or deploy in this turn.",
+  "next_exact_step": "Refresh affected checks, commit the R1 candidate, update original PR #1265 and wait for exact-head review and CI.",
   "id": "INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214",
   "branch": "feature/init-data-04b-02-role-authority-boundaries-20261214",
   "status": "active",

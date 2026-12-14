@@ -132,7 +132,6 @@ class BusinessRoleChange(models.Model):
         assignments._check_management()
         assignments.user_id._sc_lock_group_authority()
         target = self.role_id.current_version_id if self.operation == 'migrate' else self.env['sc.business.role.version']
-        target_roots = target._grant_roots() if target else []
         if self.operation == 'migrate' and not target:
             raise UserError(_('角色尚未发布可用的业务授权方案。'))
         result = []
@@ -142,7 +141,6 @@ class BusinessRoleChange(models.Model):
                     raise UserError(_('该用户已获得此角色授权。'))
                 assignment._check_target()
                 target = assignment.version_id
-                target_roots = target._grant_roots()
             elif assignment.state != 'active':
                 raise UserError(_('预览只接受当前有效的用户授权。'))
             user = assignment.user_id
@@ -150,6 +148,10 @@ class BusinessRoleChange(models.Model):
                 assignment._check_target()
                 if assignment.version_id == target:
                     raise UserError(_('所选用户已采用当前角色职责，无需重复调整。'))
+            target_roots = []
+            if target:
+                target._sc_enterprise_assignment_groups()
+                target_roots = target._grant_roots()
             try:
                 user._sc_recover_exact_recorded_sources(lock=False)
                 roots = user._sc_explicit_group_roots()
@@ -163,6 +165,27 @@ class BusinessRoleChange(models.Model):
             if target:
                 new_key = 'business_role_assignment:%s:version:%s' % (assignment.id, target.id)
                 new_sources = replace_source(new_sources, new_key, target_roots)
+            scope_overrides = {assignment.id: target}
+            before_scope = user._sc_business_role_effective_scope()
+            after_scope = user._sc_business_role_effective_scope(scope_overrides)
+            scope_delta = {
+                'company_ids_added': sorted(
+                    set(after_scope['company_ids'])
+                    - set(before_scope['company_ids'])
+                ),
+                'company_ids_removed': sorted(
+                    set(before_scope['company_ids'])
+                    - set(after_scope['company_ids'])
+                ),
+                'operation_strategies_added': sorted(
+                    set(after_scope['operation_strategies'])
+                    - set(before_scope['operation_strategies'])
+                ),
+                'operation_strategies_removed': sorted(
+                    set(before_scope['operation_strategies'])
+                    - set(after_scope['operation_strategies'])
+                ),
+            }
             target_snapshot = deepcopy(target.sudo().authority_snapshot) if target else {}
             target_capability_facts = (
                 target_snapshot.get('capability_group_facts') or {}
@@ -195,6 +218,9 @@ class BusinessRoleChange(models.Model):
                 'target_mapping': deepcopy(target.sudo().authority_snapshot) if target else None,
                 'before_model_permissions': before, 'after_model_permissions': after,
                 'model_permission_delta': delta,
+                'before_data_scope': before_scope,
+                'after_data_scope': after_scope,
+                'data_scope_delta': scope_delta,
                 'before_business_facts': (
                     {} if self.operation == 'grant'
                     else before_capability_facts
@@ -218,9 +244,17 @@ class BusinessRoleChange(models.Model):
                     delta_row.get('added')
                     for delta_row in delta
                 )
-                if added_permissions or result[-1]['added_capabilities']:
+                scope_added = (
+                    scope_delta['company_ids_added']
+                    or scope_delta['operation_strategies_added']
+                )
+                if (
+                    added_permissions
+                    or result[-1]['added_capabilities']
+                    or scope_added
+                ):
                     raise AccessError(
-                        _('角色调整会使本人获得新增权限，必须由其他授权人独立办理。')
+                        _('角色调整会使本人获得新增权限或数据范围，必须由其他授权人独立办理。')
                     )
         return {'role_id': self.role_id.id, 'operation': self.operation, 'target': target.id or False,
                 'mapping': deepcopy(target.sudo().authority_snapshot) if target else None,
@@ -228,14 +262,35 @@ class BusinessRoleChange(models.Model):
 
     def _impact_text(self, plan):
         labels = {'read': _('查看'), 'create': _('新建'), 'write': _('修改'), 'unlink': _('删除')}
+        strategy_labels = {'direct': _('仅公司直营'), 'joint': _('仅联营项目'), 'all': _('直营与联营')}
         model_labels = {m.model: m.name for m in self.env['ir.model'].sudo().search([])}
-        lines = [_('以下变化已合并该用户的其他角色及独立授权；公司和项目范围保持不变。'),
+        company_labels = {
+            company.id: company.name
+            for company in self.env['res.company'].sudo().search([])
+        }
+        lines = [_('以下变化已合并该用户的其他角色及独立授权。'),
                  _('可办理范围仍以公司、项目及业务约束为准。')]
         for row in plan['users']:
             user = self.env['res.users'].browse(row['user_id'])
             lines.append(user.name)
             lines.append(_('  角色职责新增：%s') % ('、'.join(row['after_business_facts'][key]['label'] for key in row['added_capabilities']) or _('无')))
             lines.append(_('  角色职责移除：%s') % ('、'.join(row['before_business_facts'][key]['label'] for key in row['removed_capabilities']) or _('无')))
+            scope_delta = row.get('data_scope_delta') or {}
+            lines.append(_('  公司数据范围新增：%s') % (
+                '、'.join(
+                    company_labels.get(company_id, str(company_id))
+                    for company_id in scope_delta.get('company_ids_added', [])
+                ) or _('无')
+            ))
+            lines.append(_('  经营方式范围新增：%s') % (
+                '、'.join(
+                    strategy_labels.get(strategy, strategy)
+                    for strategy in scope_delta.get(
+                        'operation_strategies_added',
+                        [],
+                    )
+                ) or _('无')
+            ))
             if not row['model_permission_delta']:
                 lines.append(_('  最终业务数据操作权限无增减；仅变更授权依据。'))
             for delta in row['model_permission_delta']:
@@ -432,6 +487,8 @@ class BusinessRoleChange(models.Model):
         if self.review_ids and self.validation_status != 'validated':
             raise UserError(_('审批未通过，不能应用授权。'))
         expected = deepcopy(self.sudo().preview_snapshot)
+        if self.operation == 'migrate':
+            self.target_version_id._sc_enterprise_assignment_groups()
         try:
             with self.env.cr.savepoint():
                 if self._plan() != expected:

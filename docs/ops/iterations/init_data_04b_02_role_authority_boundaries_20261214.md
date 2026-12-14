@@ -16,11 +16,12 @@
 ## 产品裁定
 
 1. 业务配置管理员可以为本企业其他人员分配正常企业业务角色，不要求其本人先拥有对应业务办理能力。
-2. 普通企业流程不得向本人新增业务角色，也不得通过角色版本调整向本人增加权限。
+2. 普通企业流程不得向本人新增业务角色，也不得通过角色版本调整向本人增加权限或有效数据范围。
 3. `system_admin`、`experience`、`business_full`、平台技术组、体验身份和受限专项身份不进入普通企业分配面。
 4. 审批完成后必须重新核验发起人的当前配置授权；发起人已失权时不得应用已批准的用户授权。
 5. 用户导入模板同时是标准字段事实和企业自有数据导入模板。模板不得包含虚构用户、密码或角色授权。
-6. `PM-001` 等标准岗位模板导入后，可作为用户导入的岗位参考值；企业仍按实际情况建立部门和选择岗位。
+6. `PM-001` 是标准岗位的稳定参考编码；当前原生用户导入按岗位显示名称匹配，因此用户 CSV
+   应填写岗位名称，不能据此宣称直接填写 `PM-001` 即可完成关联。
 
 ## 标准参考数据与用户导入模板
 
@@ -28,6 +29,7 @@
 
 - 标准参考数据提供可直接采用的字段结构、岗位编码、岗位名称、职责和任职要求。
 - 企业自有 CSV 使用同一用户模板导入真实账号、联系方式、部门、岗位和在职状态。
+- 岗位编码用于标准岗位身份识别；用户导入的 `sc_personnel_job_id` 当前使用岗位名称匹配。
 - 标准产品不预置虚构员工、用户、密码或企业授权，因为这些属于企业经营事实。
 - 模板不承载角色授权；账号建立后通过现有企业角色分配和审批链办理。
 - 初始密码只通过受控运行时上下文提供，不进入标准模板或导入文件。
@@ -37,6 +39,8 @@
 ## 变更范围
 
 - 企业角色分配创建、激活和本人变更边界。
+- 本人角色版本调整中的有效公司范围与经营模式范围扩权裁决。
+- 目标版本在预览和最终生效阶段的企业可分配边界一致性。
 - 审批完成后由发起人上下文执行授权的失败回读。
 - `res.users` 原生导入模板入口及标准 CSV 字段结构。
 - 现有唯一产品事实闭环中的角色授权、受控身份、用户导入和标准岗位复用验证。
@@ -56,7 +60,8 @@
 | Local L1-L2 | `make verify.product.fact_closure.orm` | PASS，1 test，0 failed |
 | Local L1 | `make verify.agent.ledger.unit` | PASS，18 tests |
 | Local L1 | `make verify.docs.links` | PASS，5 tests |
-| Local orchestration | `make ci.local.iteration` | PASS，3 个登记检查复用，静态选测规划无阻断 |
+| Existing managed bootstrap | `make verify.daily.runtime.tenant.customer_bootstrap.unit` | PASS，21 tests |
+| Local orchestration | `make ci.local.iteration` | PASS，4 个登记检查复用，静态选测规划无阻断 |
 | Generated evidence | `make ci.delivery.freeze.prepare` | PASS，生成证据预检一致 |
 | Remote integration | exact-head required PR CI | not_run |
 | Scheduled release | scheduled mainline CI | excluded |
@@ -68,3 +73,11 @@
 `.runtime/init-data-04b-02/product-fact-closure.log`。
 
 当前阶段为批次本地验证完成，主线尚未集成、目标环境未部署、用户交付未验收。
+
+R1 复审整改已在原候选继续完成：
+
+- 本人角色版本调整同时比较有效公司范围与经营模式范围。
+- 正常版本调整继续允许办理；受控目标版本在统一边界处被拒绝。
+- 首个业务配置管理员继续由现有声明化租户开通用例覆盖，不新增重复 ORM 矩阵。
+  既有受管运行回读 `.runtime/final-acceptance/daily-deployed/tenant-customer-bootstrap-practice-final-readback.json`
+  显示首个管理员有效组包含 `group_sc_cap_business_config_admin`，且账号与客户企业回读通过。

@@ -1486,6 +1486,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         )
         finance_target = make_user('b02_finance_target', [base_group])
         project_target = make_user('b02_project_target', [base_group])
+        scope_target = make_user('b02_scope_target', [base_group])
         reviewer = make_user(
             'b02_approval_reviewer',
             [base_group, finance_manager_group],
@@ -1610,6 +1611,120 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(invalid_batch.state, 'draft')
         self.assertEqual(valid_batch_assignment.state, 'draft')
         self.assertEqual(invalid_batch_assignment.state, 'draft')
+
+        # B02-04: a version-only change that expands the user's effective
+        # company or operation-strategy data scope is still a self-authority
+        # expansion and requires an independent authorizer.
+        second_company = self.env['res.company'].sudo().create({
+            'name': 'B02 secondary enterprise',
+        })
+        config_admin.sudo().write({
+            'company_ids': [(4, second_company.id)],
+        })
+        scope_role = Roles.create({
+            'name': 'B02 scoped contact role',
+            'code': 'b02_scoped_contact_role',
+            'company_id': company.id,
+        })
+        scope_version_v1 = Versions.create({
+            'role_id': scope_role.id,
+            'description': 'Direct projects in the role company',
+            'company_scope_mode': 'role_company',
+            'operation_strategy_scope': 'direct',
+            'capability_group_line_ids': [(0, 0, {
+                'group_xmlid': (
+                    'smart_construction_core.group_sc_cap_contact_manager'
+                ),
+            })],
+        })
+        scope_version_v1.action_publish()
+        self_scope_assignment = Assignments.with_user(config_admin).with_context(
+            allowed_company_ids=company.ids
+        ).create({
+            'role_id': scope_role.id,
+            'version_id': scope_version_v1.id,
+            'user_id': config_admin.id,
+        })
+        self_scope_assignment._apply_activation()
+        self.assertEqual(self_scope_assignment.state, 'active')
+        scope_version_v2 = Versions.create({
+            'role_id': scope_role.id,
+            'description': 'All authorized companies and operation strategies',
+            'company_scope_mode': 'authorized_companies',
+            'operation_strategy_scope': 'all',
+            'capability_group_line_ids': [(0, 0, {
+                'group_xmlid': (
+                    'smart_construction_core.group_sc_cap_contact_manager'
+                ),
+            })],
+        })
+        scope_version_v2.action_publish()
+        self.assertEqual(scope_role.current_version_id, scope_version_v2)
+        before_scope = config_admin.sudo()._sc_business_role_effective_scope()
+        after_scope = config_admin.sudo()._sc_business_role_effective_scope({
+            self_scope_assignment.id: scope_version_v2,
+        })
+        self.assertIn(
+            second_company.id,
+            set(after_scope['company_ids']) - set(before_scope['company_ids']),
+        )
+        self.assertIn(
+            'joint',
+            set(after_scope['operation_strategies'])
+            - set(before_scope['operation_strategies']),
+        )
+        self_scope_batch = self.env['sc.business.role.change'].with_user(
+            config_admin
+        ).with_context(allowed_company_ids=company.ids).create({
+            'name': 'B02 self data-scope expansion',
+            'role_id': scope_role.id,
+            'operation': 'migrate',
+            'assignment_ids': [(6, 0, self_scope_assignment.ids)],
+        })
+        with self.assertRaisesRegex(AccessError, '新增权限或数据范围'):
+            self_scope_batch.action_preview()
+        self.assertEqual(self_scope_batch.state, 'draft')
+        self.assertEqual(
+            self_scope_assignment.version_id,
+            scope_version_v1,
+        )
+
+        # A valid data-scope version adjustment remains available for another
+        # enterprise user and applies through the same batch path.
+        other_scope_assignment = Assignments.with_user(
+            config_admin
+        ).with_context(allowed_company_ids=company.ids).create({
+            'role_id': scope_role.id,
+            'version_id': scope_version_v1.id,
+            'user_id': scope_target.id,
+        })
+        other_scope_assignment.action_activate()
+        other_scope_assignment.invalidate_recordset()
+        self.assertEqual(other_scope_assignment.version_id, scope_version_v1)
+        other_scope_batch = self.env['sc.business.role.change'].with_user(
+            config_admin
+        ).with_context(allowed_company_ids=company.ids).create({
+            'name': 'B02 other-user data-scope adjustment',
+            'role_id': scope_role.id,
+            'operation': 'migrate',
+            'assignment_ids': [(6, 0, other_scope_assignment.ids)],
+        })
+        other_scope_batch.action_preview()
+        self.assertEqual(other_scope_batch.state, 'preview')
+        other_scope_batch.action_execute()
+        other_scope_assignment.invalidate_recordset()
+        self.assertEqual(other_scope_assignment.version_id, scope_version_v2)
+        self.assertEqual(
+            scope_target.sudo()._sc_business_role_operation_strategies(),
+            ['direct', 'joint'],
+        )
+
+        # The same target-version boundary rejects a controlled product
+        # version independently of its roots/snapshot resolution.
+        controlled_target_version = product_roles['business_full'].current_version_id
+        self.assertTrue(controlled_target_version)
+        with self.assertRaisesRegex(AccessError, '受控产品身份'):
+            controlled_target_version._sc_enterprise_assignment_groups()
 
         # B02-11: a valid custom business role can be published and assigned.
         custom_role = Roles.create({

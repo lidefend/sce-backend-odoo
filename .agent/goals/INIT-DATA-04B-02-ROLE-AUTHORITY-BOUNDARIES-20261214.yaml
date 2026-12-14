@@ -37,9 +37,12 @@
     "acceptance": [
       "A business configuration administrator can assign normal roles to another managed user without personally holding those operational capabilities.",
       "Self-granting and self-expanding version changes are rejected while mixed batches remain atomic.",
+      "Self role-version changes reject effective company or operation-strategy data-scope expansion.",
       "Platform, experience, controlled full-business, foreign-company and privileged group sources are rejected.",
+      "Preview and execution apply the same enterprise assignment boundary to the actual target version.",
       "An approval that completes after the initiator loses configuration authority does not apply the assignment and records the batch as failed.",
       "The res.users import template is returned by the native import contract and imports account, department and standard-job facts without roles or passwords.",
+      "The existing governed customer-tenant bootstrap proves the declared first business configuration administrator remains valid.",
       "The sole product fact closure entry installs maintained XML facts and reconciles installed facts with generated contracts."
     ],
     "exclusions": [

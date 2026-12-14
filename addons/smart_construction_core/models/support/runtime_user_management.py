@@ -101,21 +101,45 @@ class ResUsers(models.Model):
             ("state", "=", "active"),
         ])
 
-    def _sc_business_role_company_ids(self, company_id=0):
+    def _sc_business_role_scope_rows(self, version_overrides=None):
+        """Return active role assignments with optional version overrides."""
+        self.ensure_one()
+        overrides = version_overrides or {}
+        rows = []
+        seen_assignment_ids = set()
+        for assignment in self._sc_active_business_role_assignments():
+            seen_assignment_ids.add(assignment.id)
+            version = (
+                overrides.get(assignment.id, assignment.version_id)
+                if assignment.id in overrides
+                else assignment.version_id
+            )
+            if version:
+                rows.append((assignment, version))
+        Assignment = self.env["sc.user.role.assignment"].sudo()
+        for assignment_id, version in overrides.items():
+            if assignment_id in seen_assignment_ids or not version:
+                continue
+            assignment = Assignment.browse(assignment_id).exists()
+            if assignment.user_id == self:
+                rows.append((assignment, version))
+        return rows
+
+    def _sc_business_role_company_ids(self, company_id=0, version_overrides=None):
         """Return companies where this user has an active role scope."""
         self.ensure_one()
         user_companies = set(self.company_ids.ids)
-        assignments = self._sc_active_business_role_assignments()
-        if not assignments:
+        rows = self._sc_business_role_scope_rows(version_overrides)
+        if not rows:
             return sorted(user_companies)
         if any(
-            assignment.version_id.company_scope_mode == "authorized_companies"
-            for assignment in assignments
+            version.company_scope_mode == "authorized_companies"
+            for _assignment, version in rows
         ):
             return sorted(user_companies)
         assignment_companies = {
             assignment.company_id.id
-            for assignment in assignments
+            for assignment, _version in rows
             if assignment.company_id.id in user_companies
         }
         selected = int(company_id or 0)
@@ -123,28 +147,45 @@ class ResUsers(models.Model):
             return [selected] if selected in assignment_companies else []
         return sorted(assignment_companies)
 
-    def _sc_business_role_operation_strategies(self, company_id=0):
+    def _sc_business_role_operation_strategies(
+        self,
+        company_id=0,
+        version_overrides=None,
+    ):
         """Return project operation strategies authorized by active role scope."""
         self.ensure_one()
         all_strategies = ["direct", "joint"]
-        assignments = self._sc_active_business_role_assignments()
-        if not assignments:
+        rows = self._sc_business_role_scope_rows(version_overrides)
+        if not rows:
             return all_strategies
         selected = int(company_id or 0)
-        applicable = assignments.filtered(
-            lambda assignment: (
-                assignment.version_id.company_scope_mode
+        applicable = [
+            version
+            for assignment, version in rows
+            if (
+                version.company_scope_mode
                 == "authorized_companies"
                 or not selected
                 or assignment.company_id.id == selected
             )
-        )
+        ]
         if not applicable:
             return []
-        scopes = {assignment.version_id.operation_strategy_scope for assignment in applicable}
+        scopes = {version.operation_strategy_scope for version in applicable}
         if "all" in scopes:
             return all_strategies
         return [value for value in all_strategies if value in scopes]
+
+    def _sc_business_role_effective_scope(self, version_overrides=None):
+        self.ensure_one()
+        return {
+            "company_ids": self._sc_business_role_company_ids(
+                version_overrides=version_overrides,
+            ),
+            "operation_strategies": self._sc_business_role_operation_strategies(
+                version_overrides=version_overrides,
+            ),
+        }
 
     @api.model
     def _sc_initialize_account_defaults(self, defaults):
