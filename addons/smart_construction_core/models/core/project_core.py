@@ -13,6 +13,10 @@ from odoo.exceptions import UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
+PROJECT_FINANCIAL_READ_GROUP = (
+    "smart_construction_core.group_sc_cap_project_financial_read"
+)
+
 
 # =========================
 # 工程结构 / 清单
@@ -549,24 +553,28 @@ class ProjectProject(models.Model):
         store=True, readonly=True
     )
 
+    analytic_account_balance = fields.Monetary(
+        related='analytic_account_id.balance',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
+    )
     budget_total = fields.Monetary(
         '目标成本(预算)', currency_field='company_currency_id',
-        groups='smart_construction_core.group_sc_cap_project_financial_read',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         help='项目立项时确定的目标成本总额。'
     )
     cost_committed = fields.Monetary(
         '已承诺成本', currency_field='company_currency_id',
-        groups='smart_construction_core.group_sc_cap_project_financial_read',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         help='已通过合同/订单等形式锁定的成本。'
     )
     cost_actual = fields.Monetary(
         '已发生成本', currency_field='company_currency_id',
-        groups='smart_construction_core.group_sc_cap_project_financial_read',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         help='已实际记账的成本。'
     )
     cost_variance = fields.Monetary(
         '成本差异', currency_field='company_currency_id',
-        groups='smart_construction_core.group_sc_cap_project_financial_read',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_costs', store=True
     )
     settlement_ids = fields.One2many(
@@ -583,37 +591,37 @@ class ProjectProject(models.Model):
     )
     pay_contract_total = fields.Monetary(
         '已付款合同额', currency_field='company_currency_id',
-        groups='smart_construction_core.group_sc_cap_project_financial_read',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_pay_overview', store=True,
     )
     pay_settlement_total = fields.Monetary(
         '已结算金额', currency_field='company_currency_id',
-        groups='smart_construction_core.group_sc_cap_project_financial_read',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_pay_overview', store=True,
     )
     pay_paid_total = fields.Monetary(
         '已付款金额', currency_field='company_currency_id',
-        groups='smart_construction_core.group_sc_cap_project_financial_read',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_pay_overview', store=True,
     )
     pay_unpaid_total = fields.Monetary(
         '未付款金额', currency_field='company_currency_id',
-        groups='smart_construction_core.group_sc_cap_project_financial_read',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_pay_overview', store=True,
     )
     funding_cap_amount = fields.Monetary(
         '资金上限', currency_field='company_currency_id',
-        groups='smart_construction_core.group_sc_cap_project_financial_read',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_funding_cap_amount', store=False,
     )
     funding_reserved_amount = fields.Monetary(
         '资金已占用', currency_field='company_currency_id',
-        groups='smart_construction_core.group_sc_cap_project_financial_read',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_funding_remaining_amount', store=False,
     )
     funding_remaining_amount = fields.Monetary(
         '资金可用余额', currency_field='company_currency_id',
-        groups='smart_construction_core.group_sc_cap_project_financial_read',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_funding_remaining_amount', store=False,
     )
 
@@ -662,14 +670,17 @@ class ProjectProject(models.Model):
     )
     boq_amount_total = fields.Monetary(
         '清单总额', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_boq_stats', store=True
     )
     boq_amount_building = fields.Monetary(
         '建筑工程额', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_boq_stats', store=True
     )
     boq_amount_installation = fields.Monetary(
         '安装工程额', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_boq_stats', store=True
     )
     boq_line_count = fields.Integer(
@@ -719,6 +730,7 @@ class ProjectProject(models.Model):
     )
     boq_amount_leaf_total = fields.Monetary(
         '清单合价(叶子)', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_boq_status', store=True, compute_sudo=True
     )
 
@@ -729,10 +741,12 @@ class ProjectProject(models.Model):
     )
     budget_active_cost_target = fields.Monetary(
         '当前预算成本', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_cost_control_stats', readonly=True
     )
     budget_active_revenue_target = fields.Monetary(
         '当前预算收入', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_cost_control_stats', readonly=True
     )
     budget_count = fields.Integer(
@@ -740,6 +754,7 @@ class ProjectProject(models.Model):
     )
     cost_ledger_amount_actual = fields.Monetary(
         '台账实际成本', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_cost_control_stats', readonly=True
     )
     cost_ledger_entry_count = fields.Integer(
@@ -747,6 +762,7 @@ class ProjectProject(models.Model):
     )
     cost_budget_gap = fields.Monetary(
         '预算差异(台账)', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_cost_control_stats', readonly=True,
         help='当前预算成本与台账实际成本之间的差值。'
     )
@@ -786,34 +802,42 @@ class ProjectProject(models.Model):
     # ---------- 合同 & 驾驶舱指标 ----------
     contract_amount = fields.Monetary(
         '合同总额', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_contract_stats', readonly=True
     )
     subcontract_amount = fields.Monetary(
         '分包合同金额', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_contract_stats', readonly=True
     )
     dashboard_revenue_actual = fields.Monetary(
         '实际收入', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_dashboard_overview', readonly=True
     )
     dashboard_cost_actual = fields.Monetary(
         '实际成本', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_dashboard_overview', readonly=True
     )
     dashboard_profit_actual = fields.Monetary(
         '项目毛利', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_dashboard_overview', readonly=True
     )
     dashboard_invoice_amount = fields.Monetary(
         '已开票金额', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_dashboard_overview', readonly=True
     )
     dashboard_payment_in = fields.Monetary(
         '收款申请金额', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_dashboard_overview', readonly=True
     )
     dashboard_payment_out = fields.Monetary(
         '付款申请金额', currency_field='company_currency_id',
+        groups=PROJECT_FINANCIAL_READ_GROUP,
         compute='_compute_dashboard_overview', readonly=True
     )
     dashboard_document_completion = fields.Float(

@@ -1660,6 +1660,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(approval_probe.company_id, company)
         finance_target = make_user('b02_finance_target', [base_group])
         project_target = make_user('b02_project_target', [base_group])
+        amount_reader = make_user('b03_amount_reader', [base_group])
         scope_target = make_user('b02_scope_target', [base_group])
         shrink_target = make_user('b02_shrink_target', [base_group])
         project = self.env['project.project'].sudo().create({
@@ -1682,8 +1683,54 @@ class TestScenarioDirectInitialization(TransactionCase):
             ])[0]['name'],
             'B03 project scope selection',
         )
-        with self.assertRaises(AccessError):
-            config_project.read(['budget_total'])
+        project_financial_fields = (
+            'analytic_account_balance',
+            'budget_total',
+            'cost_committed',
+            'cost_actual',
+            'cost_variance',
+            'pay_contract_total',
+            'pay_settlement_total',
+            'pay_paid_total',
+            'pay_unpaid_total',
+            'funding_cap_amount',
+            'funding_reserved_amount',
+            'funding_remaining_amount',
+            'boq_amount_total',
+            'boq_amount_building',
+            'boq_amount_installation',
+            'boq_amount_leaf_total',
+            'budget_active_cost_target',
+            'budget_active_revenue_target',
+            'cost_ledger_amount_actual',
+            'cost_budget_gap',
+            'contract_amount',
+            'subcontract_amount',
+            'contract_income_total',
+            'contract_expense_total',
+            'dashboard_revenue_actual',
+            'dashboard_cost_actual',
+            'dashboard_profit_actual',
+            'dashboard_invoice_amount',
+            'dashboard_payment_in',
+            'dashboard_payment_out',
+        )
+        self.assertEqual(
+            {
+                name
+                for name, field in self.env['project.project']._fields.items()
+                if field.type == 'monetary'
+            },
+            set(project_financial_fields),
+        )
+        self.assertFalse(
+            set(project_financial_fields)
+            & set(config_project.fields_get(project_financial_fields))
+        )
+        for field_name in project_financial_fields:
+            with self.subTest(field=field_name):
+                with self.assertRaises(AccessError):
+                    config_project.read([field_name])
         member_scope = self.env['sc.project.member.assignment'].with_user(
             config_admin
         ).with_context(
@@ -1739,6 +1786,37 @@ class TestScenarioDirectInitialization(TransactionCase):
             finance_assignment._source(),
             finance_target.sudo().sc_group_authority_state['sources'],
         )
+
+        # A real project-operating role can read stored financial facts after
+        # its project financial capability is granted. Revoking that role
+        # removes the field access again without changing the project record.
+        amount_reader_assignment = assign_and_activate(
+            product_roles['pm'],
+            amount_reader,
+        )
+        project.sudo().write({'user_id': amount_reader.id})
+        amount_reader_project = project.with_user(amount_reader).with_context(
+            allowed_company_ids=company.ids,
+        )
+        allowed_amount_values = amount_reader_project.read([
+            'budget_total',
+            'cost_committed',
+            'cost_actual',
+            'cost_variance',
+            'boq_amount_total',
+            'boq_amount_building',
+            'boq_amount_installation',
+            'boq_amount_leaf_total',
+        ])[0]
+        self.assertEqual(allowed_amount_values['budget_total'], 1250000.0)
+        amount_reader_assignment.action_revoke()
+        amount_reader_assignment.invalidate_recordset()
+        amount_reader.invalidate_recordset()
+        self.assertFalse(amount_reader.has_group(
+            'smart_construction_core.group_sc_cap_project_financial_read'
+        ))
+        with self.assertRaises(AccessError):
+            amount_reader_project.read(['budget_total'])
 
         authorizing_config_admin = make_user(
             'b03_authorizing_config_admin',

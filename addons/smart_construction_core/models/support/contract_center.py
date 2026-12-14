@@ -1342,11 +1342,13 @@ class ProjectProject(models.Model):
         string="收入合同金额",
         compute="_compute_contract_stats",
         currency_field="company_currency_id",
+        groups="smart_construction_core.group_sc_cap_project_financial_read",
     )
     contract_expense_total = fields.Monetary(
         string="支出合同金额",
         compute="_compute_contract_stats",
         currency_field="company_currency_id",
+        groups="smart_construction_core.group_sc_cap_project_financial_read",
     )
 
     @api.depends(

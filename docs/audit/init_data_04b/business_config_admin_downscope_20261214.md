@@ -50,8 +50,29 @@
 | 项目选择 | `project.project` 只读 |
 
 项目经营金额字段由独立 `group_sc_cap_project_financial_read` 控制。配置管理员可以读取
-项目身份、名称、编码、公司和生命周期状态，但不能读取预算、承诺/实际成本、合同金额、
-结算金额、付款金额和资金余额字段。
+项目身份、名称、编码、公司和生命周期状态，但不能读取项目模型上的经营金额字段。
+
+### R2 项目金额字段覆盖
+
+`project.project` 当前共有 30 个经营金额字段，已全部设置统一的原生字段读取权限：
+
+| 业务范围 | 字段数 | 字段 |
+| --- | ---: | --- |
+| 预算、承诺成本、实际成本、成本差异 | 4 | `budget_total`、`cost_committed`、`cost_actual`、`cost_variance` |
+| 合同、结算、付款 | 4 | `pay_contract_total`、`pay_settlement_total`、`pay_paid_total`、`pay_unpaid_total` |
+| 资金范围 | 3 | `funding_cap_amount`、`funding_reserved_amount`、`funding_remaining_amount` |
+| 工程清单 | 4 | `boq_amount_total`、`boq_amount_building`、`boq_amount_installation`、`boq_amount_leaf_total` |
+| 当前预算与台账成本 | 4 | `budget_active_cost_target`、`budget_active_revenue_target`、`cost_ledger_amount_actual`、`cost_budget_gap` |
+| 合同汇总 | 4 | `contract_amount`、`subcontract_amount`、`contract_income_total`、`contract_expense_total` |
+| 驾驶舱 | 6 | `dashboard_revenue_actual`、`dashboard_cost_actual`、`dashboard_profit_actual`、`dashboard_invoice_amount`、`dashboard_payment_in`、`dashboard_payment_out` |
+| 原生分析科目 | 1 | `analytic_account_balance` |
+
+其中工程清单叶子合价虽由 `compute_sudo=True` 形成存储事实，仍通过原生字段权限控制读取。
+配置管理员可以配置项目成员范围，但读取上述任一字段均被拒绝。独立分配项目经理角色后，
+存储型经营金额可正常读取；撤销该角色后恢复拒绝。
+
+静态授权矩阵中的 71 项“模型权限”描述模型级 ACL，与这 30 项字段级读取权限是两个不同
+层级。字段权限不会新增模型 ACL，也不改变本轮降权矩阵的模型口径。
 
 ## 撤出的经营权限
 
@@ -93,7 +114,7 @@
 静态矩阵纳入 `smart_construction_core` 与 `smart_core` 两个仓库内模块的 ACL，并按角色组
 闭包计算。原生 Odoo 通用 `base.group_user` 自带的基础 ACL 不逐项镜像；本批不再继承
 `hr.group_hr_user`，员工建档改用明确的 `hr.employee` 与 `resource.resource` 行业配置 ACL。
-选定配置模型的真实读写、删除拒绝和项目经营字段拒绝由唯一产品事实闭环实测。
+选定配置模型的真实读写、删除拒绝和全部项目经营金额字段拒绝由唯一产品事实闭环实测。
 
 ## 验证边界
 
