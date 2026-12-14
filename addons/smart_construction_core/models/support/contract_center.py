@@ -1342,13 +1342,13 @@ class ProjectProject(models.Model):
         string="收入合同金额",
         compute="_compute_contract_stats",
         currency_field="company_currency_id",
-        groups="smart_construction_core.group_sc_cap_project_financial_read",
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
     contract_expense_total = fields.Monetary(
         string="支出合同金额",
         compute="_compute_contract_stats",
         currency_field="company_currency_id",
-        groups="smart_construction_core.group_sc_cap_project_financial_read",
+        groups="smart_construction_core.group_sc_cap_project_operation_read",
     )
 
     @api.depends(
@@ -1361,7 +1361,8 @@ class ProjectProject(models.Model):
             income = 0.0
             expense = 0.0
             company_currency = project.company_currency_id or project.company_id.currency_id
-            for contract in project.contract_ids:
+            contracts = project.sudo().contract_ids
+            for contract in contracts:
                 amount = contract.amount_final or 0.0
                 currency = contract.currency_id or company_currency
                 amount = currency._convert(amount, company_currency, contract.company_id, fields.Date.today())
@@ -1369,7 +1370,7 @@ class ProjectProject(models.Model):
                     income += amount
                 else:
                     expense += amount
-            project.contract_count = len(project.contract_ids)
+            project.contract_count = len(contracts)
             project.contract_income_total = income
             project.contract_expense_total = expense
             project.contract_amount = income

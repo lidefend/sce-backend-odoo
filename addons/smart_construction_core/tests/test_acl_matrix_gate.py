@@ -14,6 +14,7 @@ OPS = ("read", "create", "write", "unlink")
 ACL_ROLES = {
     "project_workspace_read": ["smart_construction_core.group_sc_cap_project_workspace_read"],
     "project_read": ["smart_construction_core.group_sc_cap_project_read"],
+    "project_user": ["smart_construction_core.group_sc_cap_project_user"],
     "project_manager": ["smart_construction_core.group_sc_cap_project_manager"],
     "cost_manager": ["smart_construction_core.group_sc_cap_cost_manager"],
     "contract_user": ["smart_construction_core.group_sc_cap_contract_user"],
@@ -61,8 +62,9 @@ ACL_EXPECTATIONS = [
     {"role": "project_workspace_read", "model": "project.risk", "rights": {"read": True, "create": False, "write": False, "unlink": False}},
     {"role": "project_read", "model": "project.risk", "rights": {"read": False, "create": False, "write": False, "unlink": False}},
     {"role": "project_manager", "model": "project.risk", "rights": {"read": True, "create": False, "write": False, "unlink": False}},
-    {"role": "project_workspace_read", "model": "project.boq.line", "rights": {"read": True, "create": False, "write": False, "unlink": False}},
+    {"role": "project_workspace_read", "model": "project.boq.line", "rights": {"read": False, "create": False, "write": False, "unlink": False}},
     {"role": "project_read", "model": "project.boq.line", "rights": {"read": False, "create": False, "write": False, "unlink": False}},
+    {"role": "project_user", "model": "project.boq.line", "rights": {"read": True, "create": False, "write": False, "unlink": False}},
     {"role": "cost_manager", "model": "project.boq.line", "rights": {"read": True, "create": True, "write": True, "unlink": True}},
     {"role": "project_workspace_read", "model": "sc.project.stage.requirement.item", "rights": {"read": True, "create": False, "write": False, "unlink": False}},
     {"role": "project_read", "model": "sc.project.stage.requirement.item", "rights": {"read": False, "create": False, "write": False, "unlink": False}},

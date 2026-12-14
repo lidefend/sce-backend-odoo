@@ -73,6 +73,8 @@ class TenderOpportunity(models.Model):
     def _check_operator(self):
         if self.env.su or self.env.user.has_group(
             "smart_construction_core.group_sc_cap_project_user"
+        ) or self.env.user.has_group(
+            "smart_construction_core.group_sc_cap_project_manager"
         ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
             return
         raise UserError(_("你没有权限办理招标信息。"))
@@ -193,6 +195,8 @@ class TenderDocument(models.Model):
     def _check_operator(self):
         if self.env.su or self.env.user.has_group(
             "smart_construction_core.group_sc_cap_project_user"
+        ) or self.env.user.has_group(
+            "smart_construction_core.group_sc_cap_project_manager"
         ) or self.env.user.has_group("smart_construction_core.group_sc_super_admin"):
             return
         raise UserError(_("你没有权限办理标书文件。"))

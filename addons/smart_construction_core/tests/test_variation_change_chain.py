@@ -28,6 +28,7 @@ class TestVariationChangeChain(TransactionCase):
         project_operator = self._user(
             "variation_project_operator",
             "smart_construction_core.group_sc_cap_project_user",
+            "smart_construction_core.group_sc_cap_project_operation_read",
         )
         project_manager = self._user(
             "variation_project_manager",

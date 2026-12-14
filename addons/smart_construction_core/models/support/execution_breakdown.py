@@ -163,7 +163,11 @@ class ConstructionExecutionScope(models.Model):
     boq_line_count = fields.Integer("清单项数", compute="_compute_totals", store=True)
     allocated_quantity = fields.Float("分配工程量", compute="_compute_totals", store=True)
     allocated_amount = fields.Monetary(
-        "分配金额", compute="_compute_totals", store=True, currency_field="currency_id"
+        "分配金额",
+        compute="_compute_totals",
+        store=True,
+        currency_field="currency_id",
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
     )
     currency_id = fields.Many2one(
         "res.currency", related="project_id.company_id.currency_id", store=True, readonly=True

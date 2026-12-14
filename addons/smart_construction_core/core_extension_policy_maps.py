@@ -37,31 +37,15 @@ ROLE_SURFACE_OVERRIDES = {
         "landing_scene_candidates": ["workspace.home", "projects.list", "projects.ledger"],
         "menu_xmlids": [
             "smart_construction_core.menu_sc_project_center",
-            "smart_construction_core.menu_sc_contract_center",
         ],
         "discover_installed_capabilities": True,
         "role_home_menu_xmlids": [
             "smart_construction_core.menu_sc_workspace_home",
         ],
         "contextual_menu_xmlids": [
-            # U-C4 G08：875 工作台三个派发目标单据的路由。这三张单据的创建/
-            # 读取权限本就授予项目中心经办/审批（见 sc.financing.loan /
-            # sc.expense.claim / sc.finance.project.counterparty.position 的
-            # ACL），但菜单挂在财务中心、此前既未声明进任何角色导航面，也没
-            # 生成 875 按钮所需的路由配对。此处按既有 contextual_menu_xmlids
-            # 机制补路由：只补路由、不新增导航菜单、不改 ACL。该字段同样以当前
-            # 用户原生菜单可见性生成路由（只读角色拿到的是 read 路由，写操作仍
-            # 由模型 ACL 把关），因此财务中心容器仍留在 project_member 的导航
-            # blocklist 中，不会被这条声明整块带出来。
-            "smart_construction_core.menu_sc_contractor_project_borrow",
-            "smart_construction_core.menu_sc_deduction_bill",
-            "smart_construction_core.menu_sc_finance_project_counterparty_position",
             "smart_construction_core.menu_sc_site_documents",
             "smart_construction_core.menu_sc_project_wbs",
             "smart_construction_core.menu_sc_project_kanban",
-            "smart_construction_core.menu_sc_contract_expense",
-            "smart_construction_core.menu_sc_contract_income",
-            "smart_construction_core.menu_sc_contract_event",
             "smart_construction_core.menu_sc_quality_issue",
             "smart_construction_core.menu_sc_quality_rectification",
             "smart_construction_core.menu_sc_quality_recheck",
@@ -100,29 +84,7 @@ ROLE_SURFACE_OVERRIDES = {
             "construction.税务中心",
             "construction.人事行政",
         ],
-        "contextual_action_authorities": [
-            {
-                "menu_xmlid": "smart_construction_core.menu_sc_product_team_loan_deduction_v1",
-                "action_xmlid": "smart_construction_core.action_sc_financing_loan_contractor_project_borrow",
-                "allowed_operation": "read",
-                "required_capability": "menu_action_read",
-                "source": "project.workspace_handling_route"
-            },
-            {
-                "menu_xmlid": "smart_construction_core.menu_sc_product_team_loan_deduction_v1",
-                "action_xmlid": "smart_construction_core.action_sc_expense_claim_deduction_bill",
-                "allowed_operation": "read",
-                "required_capability": "menu_action_read",
-                "source": "project.workspace_handling_route"
-            },
-            {
-                "menu_xmlid": "smart_construction_core.menu_sc_product_team_loan_deduction_v1",
-                "action_xmlid": "smart_construction_core.action_sc_finance_project_counterparty_position",
-                "allowed_operation": "read",
-                "required_capability": "menu_action_read",
-                "source": "project.workspace_handling_route"
-            },
-        ],
+        "contextual_action_authorities": [],
     },
     "business_full": {
         "label": "业务全功能",
@@ -400,6 +362,9 @@ ROLE_SURFACE_OVERRIDES = {
             "smart_construction_core.menu_sc_workspace_home",
         ],
         "contextual_menu_xmlids": [
+            "smart_construction_core.menu_sc_contractor_project_borrow",
+            "smart_construction_core.menu_sc_deduction_bill",
+            "smart_construction_core.menu_sc_finance_project_counterparty_position",
             "smart_construction_core.menu_sc_project_wbs",
             "smart_construction_core.menu_sc_project_kanban",
             "smart_construction_core.menu_sc_site_documents",
@@ -414,13 +379,7 @@ ROLE_SURFACE_OVERRIDES = {
             "smart_construction_core.menu_sc_expense_contract_execution",
             "smart_construction_core.menu_sc_contract_income",
         ],
-        "denied_menu_xmlids": [
-            "smart_construction_core.menu_sc_project_tender",
-            "smart_construction_core.menu_sc_tender_prepare",
-            "smart_construction_core.menu_sc_tender_opening",
-            "smart_construction_core.menu_sc_tender_won",
-            "smart_construction_core.menu_sc_tender_guarantee",
-        ],
+        "denied_menu_xmlids": [],
         "contextual_action_authorities": [
             {
                 "action_xmlid": "smart_construction_core.action_project_boq_import_wizard",

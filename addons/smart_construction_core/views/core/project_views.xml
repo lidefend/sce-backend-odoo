@@ -124,7 +124,7 @@
                 <field name="display_name" invisible="1" />
             </xpath>
             <xpath expr="//sheet/notebook/page[1]" position="before">
-                <page string="投标管理" name="sc_tender" data-tab="sc_tender" groups="smart_construction_core.group_sc_cap_project_user">
+                <page string="投标管理" name="sc_tender" data-tab="sc_tender" groups="smart_construction_core.group_sc_cap_project_manager">
                     <field name="tender_bid_ids" context="{'default_project_id': id, 'default_state': 'prepare'}">
                         <tree string="投标记录" editable="bottom">
                             <field name="tender_name" />

@@ -140,6 +140,7 @@ class ConstructionWorkBreakdown(models.Model):
         store=True,
         currency_field="currency_id",
         recursive=True,
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
     )
     boq_line_count = fields.Integer(
         "分配清单项数",

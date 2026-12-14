@@ -105,6 +105,7 @@ class ProjectTask(models.Model):
         compute="_compute_boq_totals",
         store=True,
         readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_cost_profit_read",
     )
     currency_id = fields.Many2one(
         "res.currency",

@@ -481,7 +481,7 @@
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="view_tender_bid_search"/>
         <field name="context">{'default_state': 'prepare'}</field>
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read'))]"/>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_manager')])]"/>
     </record>
     <record id="action_sc_tender_registration" model="ir.actions.act_window">
         <field name="name">投标报名管理</field>
@@ -490,7 +490,7 @@
         <field name="search_view_id" ref="view_tender_bid_search"/>
         <field name="domain">[]</field>
         <field name="context">{'default_state': 'prepare'}</field>
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read'))]"/>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_manager')])]"/>
     </record>
     <record id="action_sc_tender_registration_fee" model="ir.actions.act_window">
         <field name="name">投标报名费申请</field>
@@ -499,7 +499,7 @@
         <field name="search_view_id" ref="view_tender_doc_purchase_search"/>
         <field name="domain">[]</field>
         <field name="context">{'search_default_group_project': 1}</field>
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]"/>
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_manager')])]"/>
     </record>
     <!-- Project form: 投标页签 -->
     <record id="view_project_form_inherit_tender" model="ir.ui.view">
@@ -508,13 +508,13 @@
         <field name="inherit_id" ref="project.edit_project"/>
         <field name="arch" type="xml">
             <xpath expr="//div[@name='button_box']" position="inside">
-                <button name="%(smart_construction_core.action_tender_bid)d" type="action" class="oe_stat_button" icon="fa-gavel" groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager" context="{'search_default_project_id': id, 'default_project_id': id}" domain="[('project_id','=', id)]">
+                <button name="%(smart_construction_core.action_tender_bid)d" type="action" class="oe_stat_button" icon="fa-gavel" groups="smart_construction_core.group_sc_cap_project_manager" context="{'search_default_project_id': id, 'default_project_id': id}" domain="[('project_id','=', id)]">
                     <field name="tender_count" widget="statinfo" string="投标"/>
                 </button>
             </xpath>
             <!-- 若项目视图已定义 sc_tender 页签，则复用并替换其内容，避免重复新增投标管理页 -->
             <xpath expr="//sheet//notebook/page[@name='sc_tender']" position="replace">
-                <page string="投标管理" name="sc_tender" groups="smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager">
+                <page string="投标管理" name="sc_tender" groups="smart_construction_core.group_sc_cap_project_manager">
                     <field name="tender_bid_ids" context="{'default_project_id': id, 'default_state': 'prepare'}">
                         <tree string="投标记录" editable="bottom">
                             <field name="tender_name"/>

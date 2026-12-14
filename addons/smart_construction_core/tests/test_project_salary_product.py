@@ -8,7 +8,7 @@ from .business_case import BusinessTransactionCase
 
 @tagged("post_install", "-at_install", "sc_gate", "project_salary_product")
 class TestProjectSalaryProduct(BusinessTransactionCase):
-    def _user(self, login, group_xmlid):
+    def _user(self, login, *group_xmlids):
         return self.env["res.users"].with_context(no_reset_password=True).create(
             {
                 "name": login,
@@ -20,7 +20,10 @@ class TestProjectSalaryProduct(BusinessTransactionCase):
                         0,
                         [
                             self.env.ref("base.group_user").id,
-                            self.env.ref(group_xmlid).id,
+                            *[
+                                self.env.ref(group_xmlid).id
+                                for group_xmlid in group_xmlids
+                            ],
                         ],
                     )
                 ],
@@ -40,14 +43,21 @@ class TestProjectSalaryProduct(BusinessTransactionCase):
             {
                 "name": "项目薪资测试项目",
                 "company_id": self.env.company.id,
-                "user_id": project_user.id,
+                "user_id": project_manager.id,
                 "operation_strategy": "direct",
             }
         )
+        with self.assertRaises(AccessError):
+            self.env["sc.hr.payroll.document"].with_context(
+                default_fact_type="salary_registration"
+            ).with_user(project_user).create({
+                "project_id": project.id,
+                "employee_name": "无权项目成员",
+            })
         with self.assertRaises(UserError):
             self.env["sc.hr.payroll.document"].with_context(
                 default_fact_type="salary_registration"
-            ).with_user(project_user).create(
+            ).with_user(project_manager).create(
                 {
                     "project_id": project.id,
                     "employee_name": "绕过状态测试人员",
@@ -56,7 +66,7 @@ class TestProjectSalaryProduct(BusinessTransactionCase):
             )
         payroll = self.env["sc.hr.payroll.document"].with_context(
             default_fact_type="salary_registration"
-        ).with_user(project_user).create(
+        ).with_user(project_manager).create(
             {
                 "project_id": project.id,
                 "employee_name": "测试项目人员",
@@ -70,8 +80,6 @@ class TestProjectSalaryProduct(BusinessTransactionCase):
         self.assertIn("建议补充所属部门", payroll.processing_advisory)
         self.assertIn("建议上传薪资核算依据", payroll.processing_advisory)
         payroll.action_submit()
-        with self.assertRaises(UserError):
-            payroll.action_done()
         payroll.with_user(project_manager).action_done()
         self.assertEqual(payroll.state, "done")
 

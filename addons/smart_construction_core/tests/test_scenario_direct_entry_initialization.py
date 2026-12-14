@@ -1660,7 +1660,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(approval_probe.company_id, company)
         finance_target = make_user('b02_finance_target', [base_group])
         project_target = make_user('b02_project_target', [base_group])
-        amount_reader = make_user('b03_amount_reader', [base_group])
+        member_user = make_user('b04a_project_member', [base_group])
         scope_target = make_user('b02_scope_target', [base_group])
         shrink_target = make_user('b02_shrink_target', [base_group])
         project = self.env['project.project'].sudo().create({
@@ -1670,6 +1670,40 @@ class TestScenarioDirectInitialization(TransactionCase):
             'budget_total': 1250000.0,
             'cost_committed': 320000.0,
             'cost_actual': 210000.0,
+        })
+        unjoined_project = self.env['project.project'].sudo().create({
+            'name': 'B04A unjoined project',
+            'project_code': 'B04A-UNJOINED-001',
+            'company_id': company.id,
+        })
+        uom = self.env.ref('uom.product_uom_unit')
+        boq_version = self.env['project.boq.version'].sudo().create({
+            'name': 'B04A joined BOQ',
+            'code': 'B04A-JOINED-V1',
+            'project_id': project.id,
+        })
+        boq_line = self.env['project.boq.line'].sudo().create({
+            'project_id': project.id,
+            'version_id': boq_version.id,
+            'code': 'B04A-QUANTITY',
+            'name': 'B04A synthetic construction quantity',
+            'quantity': 12.0,
+            'price': 125.0,
+            'uom_id': uom.id,
+        })
+        unjoined_version = self.env['project.boq.version'].sudo().create({
+            'name': 'B04A unjoined BOQ',
+            'code': 'B04A-UNJOINED-V1',
+            'project_id': unjoined_project.id,
+        })
+        unjoined_boq_line = self.env['project.boq.line'].sudo().create({
+            'project_id': unjoined_project.id,
+            'version_id': unjoined_version.id,
+            'code': 'B04A-UNAUTHORIZED',
+            'name': 'B04A hidden quantity',
+            'quantity': 3.0,
+            'price': 50.0,
+            'uom_id': uom.id,
         })
         config_project = project.with_user(config_admin).with_context(
             allowed_company_ids=company.ids,
@@ -1715,6 +1749,30 @@ class TestScenarioDirectInitialization(TransactionCase):
             'dashboard_payment_in',
             'dashboard_payment_out',
         )
+        project_operation_fields = {
+            'pay_contract_total',
+            'pay_settlement_total',
+            'contract_amount',
+            'subcontract_amount',
+            'contract_income_total',
+            'contract_expense_total',
+            'dashboard_revenue_actual',
+            'dashboard_invoice_amount',
+        }
+        project_funding_fields = {
+            'pay_paid_total',
+            'pay_unpaid_total',
+            'funding_cap_amount',
+            'funding_reserved_amount',
+            'funding_remaining_amount',
+            'dashboard_payment_in',
+            'dashboard_payment_out',
+        }
+        project_cost_profit_fields = (
+            set(project_financial_fields)
+            - project_operation_fields
+            - project_funding_fields
+        )
         self.assertEqual(
             {
                 name
@@ -1722,6 +1780,19 @@ class TestScenarioDirectInitialization(TransactionCase):
                 if field.type == 'monetary'
             },
             set(project_financial_fields),
+        )
+        self.assertEqual(
+            set(project_financial_fields),
+            (
+                project_operation_fields
+                | project_funding_fields
+                | project_cost_profit_fields
+            ),
+        )
+        self.assertFalse(
+            project_operation_fields & project_funding_fields
+            or project_operation_fields & project_cost_profit_fields
+            or project_funding_fields & project_cost_profit_fields
         )
         self.assertFalse(
             set(project_financial_fields)
@@ -1778,6 +1849,10 @@ class TestScenarioDirectInitialization(TransactionCase):
             product_roles['finance'],
             finance_target,
         )
+        member_assignment = assign_and_activate(
+            product_roles['project_member'],
+            member_user,
+        )
         self.assertIn(
             project_assignment._source(),
             project_target.sudo().sc_group_authority_state['sources'],
@@ -1787,36 +1862,248 @@ class TestScenarioDirectInitialization(TransactionCase):
             finance_target.sudo().sc_group_authority_state['sources'],
         )
 
-        # A real project-operating role can read stored financial facts after
-        # its project financial capability is granted. Revoking that role
-        # removes the field access again without changing the project record.
-        amount_reader_assignment = assign_and_activate(
-            product_roles['pm'],
-            amount_reader,
-        )
-        project.sudo().write({'user_id': amount_reader.id})
-        amount_reader_project = project.with_user(amount_reader).with_context(
+        # A project member receives project access through the formal member
+        # relation. The responsible project user is a different principal, so
+        # this does not exercise the project-owner record-rule shortcut.
+        project.sudo().write({'user_id': project_target.id})
+        project_member_scope = self.env[
+            'sc.project.member.assignment'
+        ].with_user(config_admin).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            'project_id': project.id,
+            'user_id': member_user.id,
+            'source': 'manual',
+        })
+        self.assertTrue(project_member_scope._sc_is_follower())
+        self.assertNotEqual(project.user_id, project_member_scope.user_id)
+        member_project = project.with_user(member_user).with_context(
             allowed_company_ids=company.ids,
         )
-        allowed_amount_values = amount_reader_project.read([
-            'budget_total',
-            'cost_committed',
-            'cost_actual',
-            'cost_variance',
-            'boq_amount_total',
-            'boq_amount_building',
-            'boq_amount_installation',
-            'boq_amount_leaf_total',
-        ])[0]
-        self.assertEqual(allowed_amount_values['budget_total'], 1250000.0)
-        amount_reader_assignment.action_revoke()
-        amount_reader_assignment.invalidate_recordset()
-        amount_reader.invalidate_recordset()
-        self.assertFalse(amount_reader.has_group(
-            'smart_construction_core.group_sc_cap_project_financial_read'
-        ))
+        self.assertEqual(
+            member_project.read([
+                'name',
+                'project_code',
+                'company_id',
+                'lifecycle_state',
+            ])[0]['name'],
+            'B03 project scope selection',
+        )
+        member_task = self.env['project.task'].with_user(
+            member_user
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            'name': 'B04A project member task',
+            'project_id': project.id,
+        })
+        self.assertEqual(member_task.project_id, project)
         with self.assertRaises(AccessError):
-            amount_reader_project.read(['budget_total'])
+            member_task.read(['boq_amount_total'])
+        for field_name in project_financial_fields:
+            with self.subTest(member_field=field_name):
+                with self.assertRaises(AccessError):
+                    member_project.read([field_name])
+
+        member_boq_line = boq_line.with_user(member_user).with_context(
+            allowed_company_ids=company.ids,
+        )
+        self.assertEqual(
+            member_boq_line.read(['name', 'quantity'])[0]['quantity'],
+            12.0,
+        )
+        for field_name in (
+            'allocated_amount',
+            'unallocated_amount',
+            'price',
+            'imported_amount',
+            'calculated_amount',
+            'amount_variance',
+            'source_calc_base',
+            'source_rate',
+            'amount',
+            'amount_leaf',
+            'base_labor_unit',
+            'base_machine_unit',
+        ):
+            with self.subTest(boq_pricing_field=field_name):
+                with self.assertRaises(AccessError):
+                    member_boq_line.read([field_name])
+        with self.assertRaises(AccessError):
+            unjoined_boq_line.with_user(member_user).with_context(
+                allowed_company_ids=company.ids,
+            ).read(['quantity'])
+
+        work_breakdown = self.env[
+            'construction.work.breakdown'
+        ].sudo().create({
+            'name': 'B04A execution package',
+            'project_id': project.id,
+        })
+        execution_scope = self.env[
+            'construction.execution.scope'
+        ].sudo().create({
+            'project_id': project.id,
+            'wbs_id': work_breakdown.id,
+        })
+        site_variation = self.env['sc.site.variation'].sudo().create({
+            'name': 'B04A-SV-001',
+            'subject': 'B04A synthetic site variation',
+            'project_id': project.id,
+            'estimated_amount_delta': 750.0,
+        })
+        for record, field_name in (
+            (work_breakdown, 'boq_amount_total'),
+            (execution_scope, 'allocated_amount'),
+            (site_variation, 'estimated_amount_delta'),
+        ):
+            with self.subTest(
+                restricted_amount_model=record._name,
+                restricted_amount_field=field_name,
+            ):
+                with self.assertRaises(AccessError):
+                    record.with_user(member_user).with_context(
+                        allowed_company_ids=company.ids,
+                    ).read([field_name])
+
+        for model_name in (
+            'project.boq.version',
+            'project.boq.import.batch',
+            'project.boq.allocation',
+            'sc.settlement.order',
+            'sc.settlement.adjustment',
+            'sc.hr.payroll.document',
+            'sc.hr.salary.payment',
+            'sc.interfund.movement.fact',
+            'sc.finance.business.fact',
+            'sc.finance.project.counterparty.position',
+            'sc.expense.claim',
+            'sc.financing.loan',
+            'sc.team.loan.deduction.workspace',
+            'tender.bid',
+            'tender.doc.purchase',
+            'sc.operating.metrics.project',
+            'sc.tax.certificate.registration',
+            'sc.labor.subcontract.report',
+        ):
+            with self.subTest(restricted_professional_model=model_name):
+                with self.assertRaises(AccessError):
+                    self.env[model_name].with_user(member_user).with_context(
+                        allowed_company_ids=company.ids,
+                    ).search([])
+
+        project_menu = self.env.ref(
+            'smart_construction_core.menu_sc_project_project'
+        )
+        project_action = self.env.ref(
+            'smart_construction_core.action_sc_project_list'
+        )
+        member_contract_result = UiContractV2Handler(
+            self.env(user=member_user.id),
+            su_env=self.env['ir.model'].sudo().env,
+        ).handle({
+            'op': 'action_open',
+            'model': 'project.project',
+            'action_id': project_action.id,
+            'menu_id': project_menu.id,
+            'scene_key': (
+                'entry.smart_construction_core.menu_sc_project_project'
+            ),
+            'view_type': 'form',
+            'render_profile': 'readonly',
+            'client_type': 'web_pc',
+            'accepted_contract_versions': ['2.7.x'],
+            'client_contract_capabilities': list(
+                WEB_CLIENT_CONTRACT_CAPABILITIES
+            ),
+            'delivery_profile': 'full',
+            'context': {
+                'company_id': company.id,
+                'active_id': project.id,
+            },
+        })
+        member_contract_result = (
+            member_contract_result.to_legacy_dict()
+            if hasattr(member_contract_result, 'to_legacy_dict')
+            else member_contract_result
+        )
+        self.assertTrue(
+            member_contract_result.get('ok', True),
+            member_contract_result.get('error'),
+        )
+        member_contract_fields = set()
+        pending_contract_nodes = list(
+            member_contract_result['data']['layoutContract']['containerTree']
+        )
+        while pending_contract_nodes:
+            node = pending_contract_nodes.pop()
+            if node.get('type') == 'field':
+                member_contract_fields.add(node.get('name'))
+            pending_contract_nodes.extend(node.get('children') or [])
+        self.assertTrue({
+            'name',
+            'project_code',
+            'company_id',
+            'lifecycle_state',
+        }.issubset(member_contract_fields))
+        self.assertFalse(
+            member_contract_fields & set(project_financial_fields)
+        )
+
+        # A professional role adds only its own capability set. Revocation
+        # returns the user to the project-member boundary without changing the
+        # member relation or project ownership.
+        cost_member_assignment = assign_and_activate(
+            product_roles['cost'],
+            member_user,
+        )
+        member_user.invalidate_recordset()
+        member_project.invalidate_recordset()
+        member_boq_line.invalidate_recordset()
+        self.assertEqual(
+            member_project.read(['budget_total'])[0]['budget_total'],
+            1250000.0,
+        )
+        self.assertEqual(
+            member_boq_line.read(['price'])[0]['price'],
+            125.0,
+        )
+        self.assertEqual(
+            boq_version.with_user(member_user).with_context(
+                allowed_company_ids=company.ids,
+            ).read(['total_amount'])[0]['total_amount'],
+            1500.0,
+        )
+        self.assertIn(
+            'contract_amount',
+            member_project.read(['contract_amount'])[0],
+        )
+        with self.assertRaises(AccessError):
+            member_project.read(['funding_cap_amount'])
+        cost_member_assignment.action_revoke()
+        cost_member_assignment.invalidate_recordset()
+        member_user.invalidate_recordset()
+        member_project.invalidate_recordset()
+        member_boq_line.invalidate_recordset()
+        with self.assertRaises(AccessError):
+            member_project.read(['budget_total'])
+        with self.assertRaises(AccessError):
+            member_boq_line.read(['price'])
+        self.assertEqual(
+            member_boq_line.read(['quantity'])[0]['quantity'],
+            12.0,
+        )
+
+        # The project manager remains the project amount-reading role.
+        project_manager_project = project.with_user(project_target).with_context(
+            allowed_company_ids=company.ids,
+        )
+        allowed_amount_values = project_manager_project.read(
+            list(project_financial_fields)
+        )[0]
+        self.assertEqual(allowed_amount_values['budget_total'], 1250000.0)
+        member_assignment.action_revoke()
+        member_assignment.invalidate_recordset()
 
         authorizing_config_admin = make_user(
             'b03_authorizing_config_admin',

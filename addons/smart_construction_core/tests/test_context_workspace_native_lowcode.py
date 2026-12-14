@@ -223,7 +223,7 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
     # only be exercised by an operator of that center.
     WORKSPACE_OPERATOR_GROUP = {
         "action_sc_product_team_loan_deduction_v1":
-            "smart_construction_core.group_sc_cap_project_user",
+            "smart_construction_core.group_sc_cap_project_manager",
         "action_sc_product_current_account_v1":
             "smart_construction_core.group_sc_cap_finance_user",
         "action_sc_product_company_project_refund_v1":
@@ -702,10 +702,10 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
             workspace.unlink()
         self.assertEqual(closed, 14, "all three entries carry fourteen dispatch carriers")
 
-    def test_project_capability_dispatches_through_the_declared_native_entry(self):
+    def test_project_manager_capability_dispatches_through_the_declared_native_entry(self):
         _user, uenv, project = self.operator_env(
-            "action_sc_product_team_loan_deduction_v1", "Restricted project operator",
-            group_xmlid="smart_construction_core.group_sc_cap_project_user")
+            "action_sc_product_team_loan_deduction_v1", "Project manager operator",
+            group_xmlid="smart_construction_core.group_sc_role_project_manager")
         partner = self.env["res.partner"].create({"name": "Restricted workspace counterparty"})
         workspace = uenv["sc.team.loan.deduction.workspace"].create({
             "project_id": project.id, "partner_id": partner.id})
@@ -986,8 +986,8 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
         for action_xmlid in self.FINANCE_CARRIER_ACTIONS:
             self.assertIn(self.ref(action_xmlid).id, routes, action_xmlid)
 
-    def test_the_project_role_surface_grants_the_team_loan_workbench(self):
-        """Project operators reach the workspace and its declared contextual routes; readers do not."""
+    def test_the_project_manager_role_surface_grants_the_team_loan_workbench(self):
+        """Project managers reach the workspace and its declared contextual routes; readers do not."""
         from odoo.addons.smart_construction_core.core_extension_policy_maps import (
             ROLE_GROUPS_CAPABILITY_FALLBACK,
             ROLE_GROUPS_EXPLICIT,
@@ -997,11 +997,11 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
         from odoo.addons.smart_core.delivery.menu_service import MenuService
         from odoo.addons.smart_core.identity.identity_resolver import IdentityResolver
 
-        project_surface = ROLE_SURFACE_OVERRIDES["project_member"]
+        project_surface = ROLE_SURFACE_OVERRIDES["pm"]
         self.assertIn(
             "smart_construction_core.menu_sc_product_team_loan_deduction_v1",
             {row["menu_xmlid"] for row in project_surface["contextual_action_authorities"]},
-            "the 875 entry declares the project capability groups",
+            "the 875 entry belongs to the project manager surface",
         )
         for menu in ("menu_sc_contractor_project_borrow",
                      "menu_sc_deduction_bill",
@@ -1039,11 +1039,11 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
             return surface, routes
 
         surface, routes = build_routes("g08_project_route_surface", [
-            "smart_construction_core.group_sc_cap_project_user",
+            "smart_construction_core.group_sc_role_project_manager",
             "smart_construction_core.group_sc_cap_business_initiator",
             "smart_construction_core.group_sc_cap_finance_read",
         ])
-        self.assertEqual(surface.get("role_code"), "project_member")
+        self.assertEqual(surface.get("role_code"), "pm")
         carrier_menu = self.ref("menu_sc_product_team_loan_deduction_v1").id
         self.assertEqual(routes.get(self.ref("action_sc_product_team_loan_deduction_v1").id), carrier_menu)
         # Contextual authorities deliberately pair target actions with the workspace menu.
@@ -1055,8 +1055,11 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
         _read_surface, read_routes = build_routes("g08_project_read_surface", [
             "smart_construction_core.group_sc_cap_project_read",
         ])
-        self.assertNotIn(self.ref("action_sc_product_team_loan_deduction_v1").id, read_routes,
-                         "a read-only project principal must not be handed the entry")
+        self.assertNotIn(
+            self.ref("action_sc_product_team_loan_deduction_v1").id,
+            read_routes,
+            "a read-only project principal must not be handed the entry",
+        )
 
     # ------------------------------------------------------------------ #
     # 8. review round 3: auxiliary feedback, readable identity, boundaries
