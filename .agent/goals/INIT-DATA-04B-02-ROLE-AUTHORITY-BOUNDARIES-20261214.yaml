@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214",
+    "title": "Enforce enterprise role assignment boundaries and user import template delivery",
+    "status": "active",
+    "formal_product_layer": "P1 construction industry enterprise role authority and user-maintenance facts",
+    "layer_target": "Enterprise role assignment, controlled-role rejection, self-escalation prevention, approval completion authority recheck, and native res.users import template exposure",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "The product owns assignment boundaries and the shared user-import schema; each enterprise owns its real users, departments, job selections and role assignments.",
+    "objective": "Enforce the 04B-02 authority boundary for ordinary enterprise role assignment while exposing one governed user import template that also fixes the standard personnel/account field shape.",
+    "why_here": "Enterprise role delegation, controlled identity exclusion and personnel/account import are construction-industry P1 user-configuration semantics. Odoo ORM, groups, ACL and base_import remain the underlying mechanisms.",
+    "why_not_elsewhere": [
+      "No second authorization engine is introduced.",
+      "No frontend permission or template inference is introduced.",
+      "No platform or experience identity is made assignable to enterprises.",
+      "No fictitious enterprise users, passwords, departments or role assignments are preloaded."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/static/csv/sc_user_import_template.csv",
+        "docs/ops/iterations/init_data_04b_02_role_authority_boundaries_20261214.md",
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214/run.json",
+        ".agent/goals/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214/run.json"
+      ],
+      "product_behavior": "Ordinary enterprise role assignment rejects controlled identities, cross-company roles, unauthorized self-expansion and stale approval initiators. The user import template exposes personnel/account fields and never grants roles or passwords."
+    },
+    "acceptance": [
+      "A business configuration administrator can assign normal roles to another managed user without personally holding those operational capabilities.",
+      "Self-granting and self-expanding version changes are rejected while mixed batches remain atomic.",
+      "Self role-version changes reject effective company or operation-strategy data-scope expansion.",
+      "Company-operation strategy combinations are compared per company so aggregate sets cannot hide a local expansion.",
+      "Platform, experience, controlled full-business, foreign-company and privileged group sources are rejected.",
+      "Preview and execution apply the same enterprise assignment boundary to the actual target version.",
+      "An approval that completes after the initiator loses configuration authority does not apply the assignment and records the batch as failed.",
+      "The res.users import template is returned by the native import contract and imports account, department and standard-job facts without roles or passwords.",
+      "The existing governed customer-tenant bootstrap proves the declared first business configuration administrator remains valid.",
+      "The sole product fact closure entry installs maintained XML facts and reconciles installed facts with generated contracts."
+    ],
+    "exclusions": [
+      "Business configuration administrator downscoping",
+      "The 18-role default catalog implementation",
+      "ACL, record-rule or group-inheritance redesign",
+      "Approval-engine redesign",
+      "Frontend runtime changes",
+      "Historical data migration",
+      "Practice changes",
+      "Deployment or user acceptance"
+    ],
+    "rollback": "Revert the role-boundary and user-template commit; no schema or persistent business data migration is introduced.",
+    "run": ".agent/runs/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214/run.json"
+  }
+}

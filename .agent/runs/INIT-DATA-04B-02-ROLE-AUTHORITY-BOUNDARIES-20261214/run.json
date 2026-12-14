@@ -1,0 +1,99 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "5da481e0b58cd823bd8d2e6480bd0099a86105f9",
+  "scope": [
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/static/csv/sc_user_import_template.csv",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/init_data_04b_02_role_authority_boundaries_20261214.md",
+    "scripts/ci/personal_data_false_positives.json",
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214.yaml",
+    ".agent/runs/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214/run.json",
+    ".agent/goals/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214.yaml",
+    ".agent/runs/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214/run.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing governed local.test template and disposable sc_test_<worktree>_<attempt> database for product fact closure; all other checks are offline."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "The changed P1 role boundary and res.users template delivery must be proven through the sole installation plus installed-facts-to-generated-contract closure entry."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact implementation candidate must pass current target-base integration checks before review or merge eligibility."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or explicit exact-main full audit",
+      "reason": "This batch does not select, deploy or qualify a product release."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/support/business_role_change.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/static/csv/sc_user_import_template.csv",
+        "addons/smart_core/handlers/api_data_import.py",
+        "make/ci.mk"
+      ],
+      "readback": {
+        "artifact": ".runtime/init-data-04b-02/product-fact-closure.log"
+      },
+      "kind": "runtime"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214/run.json",
+        ".agent/goals/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214/run.json",
+        "docs/ops/iterations/init_data_04b_02_role_authority_boundaries_20261214.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "docs_links": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "docs/ops/iterations/init_data_04b_02_role_authority_boundaries_20261214.md",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py"
+      ],
+      "kind": "offline"
+    },
+    "customer_bootstrap_evidence": {
+      "target": "verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "config/ops/local_platform_control.v1.json",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Refresh affected checks, commit the R2 company-operation scope candidate, update original PR #1265 and wait for exact-head review and CI.",
+  "id": "INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214",
+  "branch": "feature/init-data-04b-02-role-authority-boundaries-20261214",
+  "status": "active",
+  "goal": ".agent/goals/INIT-DATA-04B-02-ROLE-AUTHORITY-BOUNDARIES-20261214.yaml",
+  "record": "docs/ops/iterations/init_data_04b_02_role_authority_boundaries_20261214.md"
+}

@@ -3,14 +3,16 @@ import runpy
 import ast
 import base64
 import csv
+import io
+import os
 from copy import deepcopy
 from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree
 
-from odoo import fields
-from odoo.exceptions import UserError, ValidationError
+from odoo import SUPERUSER_ID, fields
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase, tagged
 from odoo.tools import html2plaintext
 
@@ -1400,6 +1402,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self._assert_project_manager_payment_form_authority(business_company)
         self._assert_supplier_uses_native_payable_default(business_company)
         self._assert_practice_configuration_contracts()
+        self._assert_role_authority_and_user_import_boundaries()
         payment_method_projection = self._assert_payment_execution_without_method_does_not_block_submit()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
@@ -1427,6 +1430,679 @@ class TestScenarioDirectInitialization(TransactionCase):
             'mobile_row_entry_delivery': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
+
+    def _assert_role_authority_and_user_import_boundaries(self):
+        from odoo.addons.smart_core.handlers.api_data_import import (
+            ApiDataImportHandler,
+        )
+
+        company = self.env['res.company'].sudo().create({
+            'name': 'B02 registered enterprise',
+        })
+        maintenance_secret = 'd' * 64
+        with patch.dict(os.environ, {
+            'SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY': maintenance_secret,
+        }):
+            registration = self.env[
+                'sc.tenant.company.registration'
+            ].with_user(SUPERUSER_ID).with_context(
+                sc_tenant_payload_import=True,
+                sc_tenant_payload_maintenance_capability=maintenance_secret,
+            ).create({
+                'tenant_key': 'b02-role-authority-space',
+                'company_id': company.id,
+                'source_module': 'scenario_direct_entry_test',
+                'source_external_key': 'b02-role-authority-space',
+            })
+        self.assertEqual(registration.data_purpose, 'customer')
+        self.assertEqual(registration.company_id, company)
+        Users = self.env['res.users'].sudo().with_context(no_reset_password=True)
+        Roles = self.env['sc.business.role'].sudo()
+        Versions = self.env['sc.business.role.version'].sudo()
+        Assignments = self.env['sc.user.role.assignment']
+        base_group = self.env.ref('base.group_user')
+        config_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_business_config_admin'
+        )
+        finance_manager_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_finance_manager'
+        )
+
+        def make_user(login, groups, managed=True):
+            return Users.create({
+                'name': login,
+                'login': login,
+                'email': '%s@example.invalid' % login,
+                'password': 'B02-test-password-%s' % login,
+                'company_id': company.id,
+                'company_ids': [(6, 0, company.ids)],
+                'groups_id': [(6, 0, [group.id for group in groups])],
+                'sc_runtime_user_managed': managed,
+            })
+
+        config_admin = make_user(
+            'b02_config_admin',
+            [base_group, config_group],
+        )
+        finance_target = make_user('b02_finance_target', [base_group])
+        project_target = make_user('b02_project_target', [base_group])
+        scope_target = make_user('b02_scope_target', [base_group])
+        shrink_target = make_user('b02_shrink_target', [base_group])
+        reviewer = make_user(
+            'b02_approval_reviewer',
+            [base_group, finance_manager_group],
+        )
+        Roles.import_product_default_roles(company_ids=[company.id])
+        product_roles = {
+            role.code: role
+            for role in Roles.search([
+                ('company_id', '=', company.id),
+                ('source_kind', '=', 'product_default'),
+            ])
+        }
+
+        def assign_and_activate(role, user):
+            assignment = Assignments.with_user(config_admin).with_context(
+                allowed_company_ids=company.ids
+            ).create({
+                'role_id': role.id,
+                'user_id': user.id,
+            })
+            assignment.action_activate()
+            assignment.invalidate_recordset()
+            self.assertEqual(assignment.state, 'active', assignment.role_id.code)
+            return assignment
+
+        # B02-01/B02-02: a configuration administrator may assign normal
+        # business roles to other company users, including capabilities the
+        # administrator does not personally use for operational handling.
+        project_assignment = assign_and_activate(
+            product_roles['pm'],
+            project_target,
+        )
+        finance_assignment = assign_and_activate(
+            product_roles['finance'],
+            finance_target,
+        )
+        self.assertIn(
+            project_assignment._source(),
+            project_target.sudo().sc_group_authority_state['sources'],
+        )
+        self.assertIn(
+            finance_assignment._source(),
+            finance_target.sudo().sc_group_authority_state['sources'],
+        )
+
+        # B02-03: self-granting through the ordinary enterprise flow is denied.
+        config_admin.sc_runtime_user_managed = True
+        self_assignment = Assignments.with_user(config_admin).with_context(
+            allowed_company_ids=company.ids
+        ).create({
+            'role_id': product_roles['cost'].id,
+            'user_id': config_admin.id,
+        })
+        with self.assertRaisesRegex(AccessError, '本人增加业务授权'):
+            self_assignment.action_activate()
+        self.assertEqual(self_assignment.state, 'draft')
+
+        # B02-05/B02-06: platform, experience, and controlled full-business
+        # product roles are unavailable to the ordinary enterprise flow.
+        for role_code in ('system_admin', 'experience', 'business_full'):
+            with self.subTest(controlled_role=role_code):
+                with self.assertRaisesRegex(AccessError, '受控|平台'):
+                    Assignments.with_user(config_admin).with_context(
+                        allowed_company_ids=company.ids
+                    ).create({
+                        'role_id': product_roles[role_code].id,
+                        'user_id': project_target.id,
+                    })
+
+        # B02-07: a role owned by another enterprise cannot be assigned.
+        other_company = self.env['res.company'].sudo().create({
+            'name': 'B02 foreign enterprise',
+        })
+        foreign_role = Roles.with_company(other_company).create({
+            'name': 'Foreign role',
+            'code': 'b02_foreign_role',
+            'company_id': other_company.id,
+        })
+        foreign_version = Versions.with_company(other_company).create({
+            'role_id': foreign_role.id,
+            'capability_group_line_ids': [(0, 0, {
+                'group_xmlid': (
+                    'smart_construction_core.group_sc_cap_project_read'
+                ),
+            })],
+        })
+        foreign_version.action_publish()
+        with self.assertRaises(AccessError):
+            Assignments.with_user(config_admin).with_context(
+                allowed_company_ids=company.ids
+            ).create({
+                'role_id': foreign_role.id,
+                'user_id': finance_target.id,
+            })
+
+        # B02-08: one invalid self target rejects the entire batch.
+        batch_role = product_roles['accounting']
+        valid_batch_assignment = Assignments.with_user(config_admin).with_context(
+            allowed_company_ids=company.ids
+        ).create({
+            'role_id': batch_role.id,
+            'user_id': project_target.id,
+        })
+        invalid_batch_assignment = Assignments.with_user(config_admin).with_context(
+            allowed_company_ids=company.ids
+        ).create({
+            'role_id': batch_role.id,
+            'user_id': config_admin.id,
+        })
+        invalid_batch = self.env['sc.business.role.change'].with_user(
+            config_admin
+        ).with_context(allowed_company_ids=company.ids).create({
+            'name': 'B02 mixed invalid batch',
+            'role_id': batch_role.id,
+            'operation': 'grant',
+            'assignment_ids': [(6, 0, (
+                valid_batch_assignment | invalid_batch_assignment
+            ).ids)],
+        })
+        with self.assertRaisesRegex(AccessError, '本人增加业务授权'):
+            invalid_batch.action_preview()
+        self.assertEqual(invalid_batch.state, 'draft')
+        self.assertEqual(valid_batch_assignment.state, 'draft')
+        self.assertEqual(invalid_batch_assignment.state, 'draft')
+
+        # R2/B02-04: company scope and operation strategy must be compared as
+        # one combination. A user may already have direct work in A and joint
+        # work in B; adding joint work in A is an expansion even when both
+        # aggregate sets are unchanged.
+        from odoo.addons.smart_core.tests.platform_company_test_support import (
+            license_multi_company,
+        )
+
+        second_company = self.env['res.company'].sudo().create({
+            'name': 'B02 secondary enterprise',
+        })
+        maintenance_secret = 'e' * 64
+        with patch.dict(os.environ, {
+            'SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY': maintenance_secret,
+        }):
+            secondary_registration = self.env[
+                'sc.tenant.company.registration'
+            ].with_user(SUPERUSER_ID).with_context(
+                sc_tenant_payload_import=True,
+                sc_tenant_payload_maintenance_capability=maintenance_secret,
+            ).create({
+                'tenant_key': 'b02-secondary-enterprise',
+                'company_id': second_company.id,
+                'source_module': 'scenario_direct_entry_test',
+                'source_external_key': 'b02-secondary-enterprise',
+            })
+        self.assertEqual(
+            secondary_registration.data_purpose,
+            'customer',
+        )
+        license_multi_company(self.env, company | second_company)
+        config_admin.sudo().write({
+            'company_ids': [(4, second_company.id)],
+        })
+
+        def scoped_role(code, name, versions):
+            role = Roles.create({
+                'name': name,
+                'code': code,
+                'company_id': (
+                    second_company.id
+                    if code.endswith('_joint')
+                    else company.id
+                ),
+            })
+            published = []
+            for description, strategy in versions:
+                version = Versions.create({
+                    'role_id': role.id,
+                    'description': description,
+                    'company_scope_mode': 'role_company',
+                    'operation_strategy_scope': strategy,
+                    'capability_group_line_ids': [(0, 0, {
+                        'group_xmlid': (
+                            'smart_construction_core.'
+                            'group_sc_cap_contact_manager'
+                        ),
+                    })],
+                })
+                version.action_publish()
+                published.append(version)
+            return role, published
+
+        def activate_scope_assignment(user, role, version):
+            assignment = Assignments.with_user(config_admin).with_context(
+                allowed_company_ids=(company | second_company).ids
+            ).create({
+                'role_id': role.id,
+                'version_id': version.id,
+                'user_id': user.id,
+            })
+            assignment._apply_activation()
+            assignment.invalidate_recordset()
+            self.assertEqual(assignment.state, 'active')
+            return assignment
+
+        direct_role, direct_versions = scoped_role(
+            'b02_scoped_direct',
+            'B02 scoped direct role',
+            [
+                ('Direct projects in A', 'direct'),
+                ('All operation strategies in A', 'all'),
+            ],
+        )
+        joint_role, joint_versions = scoped_role(
+            'b02_scoped_joint',
+            'B02 scoped joint role',
+            [
+                ('Joint projects in B', 'joint'),
+                ('Joint projects in B unchanged', 'joint'),
+            ],
+        )
+        self_scope_assignment = activate_scope_assignment(
+            config_admin,
+            direct_role,
+            direct_versions[0],
+        )
+        self_joint_assignment = activate_scope_assignment(
+            config_admin,
+            joint_role,
+            joint_versions[0],
+        )
+        before_scope = config_admin.sudo()._sc_business_role_effective_scope()
+        self.assertEqual(
+            before_scope['company_operation_strategies'][str(company.id)],
+            ['direct'],
+        )
+        self.assertEqual(
+            before_scope['company_operation_strategies'][str(second_company.id)],
+            ['joint'],
+        )
+        after_scope = config_admin.sudo()._sc_business_role_effective_scope({
+            self_scope_assignment.id: direct_versions[1],
+        })
+        self.assertEqual(
+            set(after_scope['operation_strategies']),
+            set(before_scope['operation_strategies']),
+        )
+        self.assertEqual(
+            set(after_scope['company_operation_strategies'][str(company.id)])
+            - set(before_scope['company_operation_strategies'][str(company.id)]),
+            {'joint'},
+        )
+        self.assertEqual(
+            after_scope['company_operation_strategies'][str(second_company.id)],
+            ['joint'],
+        )
+        self_scope_batch = self.env['sc.business.role.change'].with_user(
+            config_admin
+        ).with_context(
+            allowed_company_ids=(company | second_company).ids
+        ).create({
+            'name': 'B02 self company-operation scope expansion',
+            'role_id': direct_role.id,
+            'operation': 'migrate',
+            'assignment_ids': [(6, 0, self_scope_assignment.ids)],
+        })
+        with self.assertRaisesRegex(AccessError, '新增权限或数据范围'):
+            self_scope_batch.action_preview()
+        self.assertEqual(self_scope_batch.state, 'draft')
+        self.assertEqual(
+            self_scope_assignment.version_id,
+            direct_versions[0],
+        )
+
+        # The same combined change is valid when another enterprise user makes
+        # the assignment adjustment for a different user.
+        for user in (scope_target, shrink_target):
+            user.sudo().write({
+                'company_ids': [(4, second_company.id)],
+            })
+        other_direct_assignment = activate_scope_assignment(
+            scope_target,
+            direct_role,
+            direct_versions[0],
+        )
+        other_joint_assignment = activate_scope_assignment(
+            scope_target,
+            joint_role,
+            joint_versions[0],
+        )
+        other_scope_batch = self.env['sc.business.role.change'].with_user(
+            config_admin
+        ).with_context(
+            allowed_company_ids=(company | second_company).ids
+        ).create({
+            'name': 'B02 other-user company-operation adjustment',
+            'role_id': direct_role.id,
+            'operation': 'migrate',
+            'assignment_ids': [(6, 0, other_direct_assignment.ids)],
+        })
+        other_scope_batch.action_preview()
+        self.assertEqual(other_scope_batch.state, 'preview')
+        other_scope_batch.action_execute()
+        other_direct_assignment.invalidate_recordset()
+        other_joint_assignment.invalidate_recordset()
+        self.assertEqual(
+            other_direct_assignment.version_id,
+            direct_versions[1],
+        )
+        self.assertEqual(other_joint_assignment.state, 'active')
+        self.assertEqual(
+            scope_target.sudo()._sc_business_role_effective_scope()[
+                'company_operation_strategies'
+            ],
+            {
+                str(company.id): ['direct', 'joint'],
+                str(second_company.id): ['joint'],
+            },
+        )
+
+        # A version change with the same company-operation mapping is not an
+        # expansion even when it creates a new published version.
+        same_scope_batch = self.env['sc.business.role.change'].with_user(
+            config_admin
+        ).with_context(
+            allowed_company_ids=(company | second_company).ids
+        ).create({
+            'name': 'B02 self unchanged company-operation adjustment',
+            'role_id': joint_role.id,
+            'operation': 'migrate',
+            'assignment_ids': [(6, 0, self_joint_assignment.ids)],
+        })
+        same_scope_batch.action_preview()
+        self.assertEqual(same_scope_batch.state, 'preview')
+        same_scope_batch.action_cancel()
+
+        # A legitimate shrink remains available and does not disturb another
+        # active role source.
+        shrink_role, shrink_versions = scoped_role(
+            'b02_scoped_shrink',
+            'B02 shrinkable scope role',
+            [
+                ('All operation strategies', 'all'),
+                ('Direct projects only', 'direct'),
+            ],
+        )
+        shrink_assignment = activate_scope_assignment(
+            shrink_target,
+            shrink_role,
+            shrink_versions[0],
+        )
+        retained_assignment = activate_scope_assignment(
+            shrink_target,
+            joint_role,
+            joint_versions[0],
+        )
+        shrink_batch = self.env['sc.business.role.change'].with_user(
+            config_admin
+        ).with_context(
+            allowed_company_ids=(company | second_company).ids
+        ).create({
+            'name': 'B02 legitimate company-operation shrink',
+            'role_id': shrink_role.id,
+            'operation': 'migrate',
+            'assignment_ids': [(6, 0, shrink_assignment.ids)],
+        })
+        shrink_batch.action_preview()
+        self.assertEqual(shrink_batch.state, 'preview')
+        shrink_batch.action_execute()
+        shrink_assignment.invalidate_recordset()
+        retained_assignment.invalidate_recordset()
+        self.assertEqual(shrink_assignment.version_id, shrink_versions[1])
+        self.assertEqual(retained_assignment.state, 'active')
+        self.assertIn(
+            retained_assignment._source(),
+            shrink_target.sudo().sc_group_authority_state['sources'],
+        )
+
+        # The same target-version boundary rejects a controlled product
+        # version independently of its roots/snapshot resolution.
+        controlled_target_version = product_roles['business_full'].current_version_id
+        self.assertTrue(controlled_target_version)
+        with self.assertRaisesRegex(AccessError, '受控产品身份'):
+            controlled_target_version._sc_enterprise_assignment_groups()
+
+        # B02-11: a valid custom business role can be published and assigned.
+        custom_role = Roles.create({
+            'name': 'B02 contact manager',
+            'code': 'b02_contact_manager',
+            'company_id': company.id,
+        })
+        custom_version = Versions.create({
+            'role_id': custom_role.id,
+            'capability_group_line_ids': [(0, 0, {
+                'group_xmlid': (
+                    'smart_construction_core.group_sc_cap_contact_manager'
+                ),
+            })],
+        })
+        custom_version.action_publish()
+        custom_assignment = assign_and_activate(custom_role, project_target)
+
+        # B02-10: revoking one source keeps the other role and base identity.
+        custom_assignment.action_revoke()
+        project_assignment.invalidate_recordset()
+        self.assertEqual(custom_assignment.state, 'revoked')
+        self.assertEqual(project_assignment.state, 'active')
+        self.assertTrue(
+            project_target.has_group(
+                'smart_construction_core.group_sc_cap_project_manager'
+            )
+        )
+        self.assertTrue(project_target.has_group('base.group_user'))
+        self.assertFalse(
+            project_target.has_group(
+                'smart_construction_core.group_sc_cap_contact_manager'
+            )
+        )
+
+        # The user import template reuses the governed native import path and
+        # never preloads identities, groups, roles, or passwords into product
+        # data. The rows below exist only inside this disposable test.
+        user_template_path = (
+            Path(__file__).resolve().parents[1]
+            / 'static/csv/sc_user_import_template.csv'
+        )
+        with user_template_path.open(encoding='utf-8', newline='') as handle:
+            user_template_rows = list(csv.reader(handle))
+        self.assertEqual(
+            user_template_rows,
+            [[
+                'login',
+                'name',
+                'email',
+                'phone',
+                'active',
+                'lang',
+                'tz',
+                'sc_personnel_department_id',
+                'sc_personnel_job_id',
+                'sc_personnel_active',
+            ]],
+        )
+        self.assertEqual(Users.get_import_templates(), [{
+            'label': '建筑企业用户批量导入模板',
+            'template': (
+                '/smart_construction_core/static/csv/'
+                'sc_user_import_template.csv'
+            ),
+        }])
+        department = self.env['hr.department'].sudo().create({
+            'name': 'B02 工程管理部',
+            'company_id': company.id,
+        })
+        job_template_path = (
+            Path(__file__).resolve().parents[1]
+            / 'data/import_templates/sc_job_reference_template.csv'
+        )
+        with job_template_path.open(encoding='utf-8', newline='') as handle:
+            standard_job_row = next(
+                row for row in csv.DictReader(handle)
+                if row['sc_job_code'] == 'PM-001'
+            )
+        standard_job = self.env['hr.job'].sudo().create({
+            'company_id': company.id,
+            'sc_job_code': standard_job_row['sc_job_code'],
+            'name': standard_job_row['name'],
+            'sc_responsibility': standard_job_row['sc_responsibility'],
+            'sc_qualification': standard_job_row['sc_qualification'],
+        })
+        import_rows = [
+            [
+                'b02_import_user_one',
+                'B02 Import User One',
+                'b02_import_user_one@example.invalid',
+                '13800000001',
+                '1',
+                'zh_CN',
+                'Asia/Shanghai',
+                department.name,
+                standard_job.name,
+                '1',
+            ],
+            [
+                'b02_import_user_two',
+                'B02 Import User Two',
+                'b02_import_user_two@example.invalid',
+                '13800000002',
+                '1',
+                'zh_CN',
+                'Asia/Shanghai',
+                department.name,
+                standard_job.name,
+                '1',
+            ],
+        ]
+        buffer = io.StringIO(newline='')
+        writer = csv.writer(buffer, lineterminator='\n')
+        writer.writerows([user_template_rows[0], *import_rows])
+        import_content = buffer.getvalue().encode('utf-8')
+        import_env = self.env['res.users'].with_user(
+            config_admin
+        ).with_context(
+            allowed_company_ids=company.ids,
+            sc_runtime_user_management=True,
+            sc_default_initial_password='B02-import-initial-password',
+        ).env
+
+        def import_users(key):
+            result = ApiDataImportHandler(
+                env=import_env,
+                su_env=self.env,
+                context={'allowed_company_ids': company.ids},
+                payload={'params': {
+                    'model': 'res.users',
+                    'phase': 'execute',
+                    'file_name': user_template_path.name,
+                    'file_type': 'text/csv',
+                    'file': base64.b64encode(import_content).decode(),
+                    'fields': user_template_rows[0],
+                    'columns': user_template_rows[0],
+                    'has_headers': True,
+                    'idempotency_key': key,
+                    'request_id': key,
+                }},
+            ).handle()
+            self.assertTrue(result.get('ok'), result)
+            return result
+
+        imported_users_result = import_users(
+            'import:v2:init-data-04b-02-user-template'
+        )
+        self.assertTrue(imported_users_result['data']['valid'])
+        self.assertEqual(imported_users_result['data']['imported_count'], 2)
+        imported_users = Users.browse(imported_users_result['data']['ids'])
+        self.assertEqual(set(imported_users.mapped('company_id')), {company})
+        self.assertEqual(
+            set(imported_users.mapped('login')),
+            {'b02_import_user_one', 'b02_import_user_two'},
+        )
+        self.assertEqual(
+            set(imported_users.mapped('sc_personnel_department_id')),
+            {department},
+        )
+        self.assertEqual(
+            set(imported_users.mapped('sc_personnel_job_id')),
+            {standard_job},
+        )
+        self.assertEqual(
+            set(imported_users.mapped('phone')),
+            {'13800000001', '13800000002'},
+        )
+        self.assertFalse(
+            imported_users.filtered(lambda user: not user.sc_personnel_active)
+        )
+        self.assertFalse(
+            self.env['sc.user.role.assignment'].sudo().search([
+                ('user_id', 'in', imported_users.ids),
+            ])
+        )
+        privileged = self.env['res.groups'].sudo().browse([
+            self.env.ref('base.group_system').id,
+            self.env.ref('smart_core.group_smart_core_admin').id,
+            config_group.id,
+        ])
+        self.assertFalse(imported_users.filtered(
+            lambda user: bool(user.groups_id & privileged)
+        ))
+        replay_users_result = import_users(
+            'import:v2:init-data-04b-02-user-template'
+        )
+        self.assertTrue(replay_users_result['data']['idempotent_replay'])
+        duplicate_users_result = import_users(
+            'import:v2:init-data-04b-02-user-template-duplicate'
+        )
+        self.assertFalse(duplicate_users_result['data']['valid'])
+        self.assertEqual(duplicate_users_result['data']['imported_count'], 0)
+        self.assertEqual(
+            Users.search_count([('login', '=like', 'b02_import_user_%')]),
+            2,
+        )
+
+        # B02-09: approval completion rechecks the initiator's authority.
+        self.env['sc.approval.policy'].sudo().create({
+            'name': 'B02 role assignment review',
+            'code': 'b02_role_assignment_review',
+            'target_model': 'sc.business.role.change',
+            'company_id': company.id,
+            'approval_required': True,
+            'mode': 'single',
+            'step_ids': [(0, 0, {
+                'name': 'Independent finance reviewer',
+                'sequence': 1,
+                'approval_scope_key': 'finance_manager',
+            })],
+        })
+        review_role = product_roles['accounting']
+        review_assignment = Assignments.with_user(config_admin).with_context(
+            allowed_company_ids=company.ids
+        ).create({
+            'role_id': review_role.id,
+            'user_id': finance_target.id,
+        })
+        activation = review_assignment.action_activate()
+        review_batch = self.env['sc.business.role.change'].browse(
+            activation['res_id']
+        ).with_user(config_admin).with_context(
+            allowed_company_ids=company.ids
+        )
+        self.assertTrue(review_batch.review_ids)
+        config_admin.sudo().write({'groups_id': [(3, config_group.id)]})
+        config_admin.invalidate_recordset()
+        review_batch.with_user(reviewer).with_context(
+            allowed_company_ids=company.ids
+        ).validate_tier()
+        review_batch.sudo().invalidate_recordset()
+        review_assignment.sudo().invalidate_recordset()
+        self.assertEqual(review_batch.sudo().state, 'failed')
+        self.assertEqual(review_assignment.sudo().state, 'draft')
 
     def _payment_execution_contract(self, env, execution, render_profile='edit'):
         result = UiContractV2Handler(

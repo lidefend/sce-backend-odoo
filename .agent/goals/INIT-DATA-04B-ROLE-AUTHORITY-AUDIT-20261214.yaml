@@ -3,7 +3,7 @@
   "goal": {
     "id": "INIT-DATA-04B-ROLE-AUTHORITY-AUDIT-20261214",
     "title": "Audit enterprise role authority facts and candidate-role feasibility",
-    "status": "active",
+    "status": "completed",
     "formal_product_layer": "P1 construction industry role configuration facts",
     "layer_target": "Product default roles, SC role groups, ACL, record rules, navigation declarations, approval scopes and business-configuration authority",
     "module": [

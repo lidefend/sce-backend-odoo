@@ -32,6 +32,23 @@ OPERATION_STRATEGY_SCOPES = [
     ("direct", "仅公司直营"),
     ("joint", "仅联营项目"),
 ]
+CONTROLLED_PRODUCT_ROLE_CODES = frozenset({
+    "system_admin",
+    "experience",
+    "business_full",
+})
+CONTROLLED_ASSIGNMENT_GROUP_XMLIDS = (
+    "base.group_erp_manager",
+    "base.group_system",
+    "smart_core.group_smart_core_admin",
+    "smart_core.group_smart_core_security_admin",
+    "smart_core.group_smart_core_scene_admin",
+    "smart_core.group_smart_core_user_activation_admin",
+    "smart_construction_core.group_sc_cap_config_admin",
+    "smart_construction_core.group_sc_super_admin",
+    "smart_construction_core.group_sc_role_experience",
+    "smart_construction_core.group_sc_role_temporary_finance",
+)
 
 
 def _admin(env):
@@ -49,6 +66,14 @@ def _company(env, company):
     company.ensure_one()
     if company.id not in env.user._sc_authorized_company_ids() and not env.su:
         raise AccessError(_('目标公司不在平台许可及当前管理员的授权范围内。'))
+
+
+def _controlled_assignment_groups(env):
+    return env['res.groups'].sudo().browse([
+        group.id
+        for xmlid in CONTROLLED_ASSIGNMENT_GROUP_XMLIDS
+        if (group := env.ref(xmlid, raise_if_not_found=False))
+    ])
 
 
 def _capability_group_choices(self):
@@ -925,6 +950,22 @@ class BusinessRoleVersion(models.Model):
             raise UserError(_('能力映射与发布快照不一致，禁止静默改变历史版本授权。'))
         return current['roots']
 
+    def _sc_enterprise_assignment_groups(self):
+        """Return groups an enterprise role assignment is allowed to grant."""
+        self.ensure_one()
+        role = self.role_id
+        if (
+            role.source_kind == PRODUCT_DEFAULT_SOURCE
+            and (role.source_key or role.code) in CONTROLLED_PRODUCT_ROLE_CODES
+        ):
+            raise AccessError(_('受控产品身份不能通过普通企业角色分配授予。'))
+        roots = self.env['res.groups'].sudo().browse(self._grant_roots()).exists()
+        groups = roots | roots.trans_implied_ids
+        controlled = _controlled_assignment_groups(self.env)
+        if groups & controlled:
+            raise AccessError(_('企业角色分配不能授予平台、技术或受控体验身份。'))
+        return groups
+
     def action_publish(self):
         self._check_edit()
         # Atomic even when invoked by another server action which catches errors.
@@ -1181,6 +1222,7 @@ class UserRoleAssignment(models.Model):
             version = self.env['sc.business.role.version'].browse(vals.get('version_id') or role.current_version_id.id).exists()
             if not version or version.role_id != role or version.state != 'published':
                 raise ValidationError(_('请选择本角色的已发布版本。'))
+            version._sc_enterprise_assignment_groups()
             version.check_access_rights('read')
             version.check_access_rule('read')
             self.env['res.users'].browse(vals.get('user_id'))._sc_check_runtime_user_management_targets()
@@ -1208,6 +1250,9 @@ class UserRoleAssignment(models.Model):
         self.user_id._sc_check_runtime_user_management_targets()
         if self.role_id.state != 'enabled':
             raise UserError(_('停用角色不能授权。'))
+        if self.version_id.role_id != self.role_id or self.version_id.state != 'published':
+            raise UserError(_('角色授权版本无效或尚未发布。'))
+        self.version_id._sc_enterprise_assignment_groups()
         if self.company_id.id not in self.user_id._sc_authorized_company_ids():
             raise AccessError(_('用户没有该公司的平台许可及原生成员授权。'))
 
