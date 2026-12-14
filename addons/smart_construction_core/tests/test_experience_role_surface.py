@@ -121,15 +121,16 @@ class TestExperienceCapabilityAuthority(TransactionCase):
         from ..services.capability_registry import _resolve_role_codes_for_user, _capability_access
         user = self._actor(['smart_construction_core.group_sc_role_finance_user'])
         before = _resolve_role_codes_for_user(user)
-        self.assertIn('finance', before)
+        self.assertIn('finance_user', before)
+        self.assertNotIn('finance', before)
         self.assertNotIn('owner', before)
         user.groups_id = [(4, self.env.ref('smart_construction_core.group_sc_role_experience').id)]
         after = _resolve_role_codes_for_user(user)
         self.assertEqual(after, before | {'experience'})
         self.assertEqual(IdentityResolver(self.env).resolve(user.with_user(user).env)['role_code'], 'experience')
-        self.assertEqual(_capability_access({'required_roles': ['finance']}, after, user)[:2], (True, True))
+        self.assertEqual(_capability_access({'required_roles': ['finance_user']}, after, user)[:2], (True, True))
         self.assertEqual(_capability_access({'required_roles': ['owner']}, after, user)[:2], (False, False))
-        self.assertEqual(_capability_access({'required_roles': ['finance'], 'required_groups': ['smart_core.group_smart_core_admin']}, after, user)[:2], (True, False))
+        self.assertEqual(_capability_access({'required_roles': ['finance_user'], 'required_groups': ['smart_core.group_smart_core_admin']}, after, user)[:2], (True, False))
 
     def test_group_names_never_create_roles(self):
         from ..services.capability_registry import _resolve_role_codes_for_user

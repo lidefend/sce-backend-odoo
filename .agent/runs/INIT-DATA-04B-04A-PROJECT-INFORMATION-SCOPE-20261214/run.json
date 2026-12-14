@@ -174,10 +174,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Refresh generated evidence, commit the clean 04A candidate, publish its single review PR, and wait for exact-head required CI without auto-merging.",
+  "next_exact_step": "Closed: PR #1267 merged as 3baa88da53680a3ea7f671e103272996804d2e9b; continue with INIT-DATA-04B-04B.",
   "id": "INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214",
   "branch": "feature/init-data-04b-04a-project-information-scope-20261214",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214.yaml",
   "record": "docs/ops/iterations/init_data_04b_04a_project_information_scope_20261214.md"
 }

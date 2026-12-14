@@ -241,7 +241,10 @@ class AuthorizationAuthorityTest(unittest.TestCase):
 
     def test_group_hint_map_does_not_infer_unknown_role_suffixes(self):
         groups = declared_group_roles(ROLE_CATALOG)
-        self.assertEqual(groups['smart_construction_core.group_sc_cap_finance_user'], 'finance')
+        self.assertEqual(
+            groups['smart_construction_core.group_sc_cap_finance_user'],
+            'finance_user',
+        )
         self.assertNotIn('smart_construction_core.group_sc_role_invented', groups)
         self.assertNotIn('smart_construction_core.group_sc_cap_contract_user', groups)
 

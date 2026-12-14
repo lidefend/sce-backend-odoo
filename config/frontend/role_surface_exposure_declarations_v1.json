@@ -169,6 +169,87 @@
       ],
       "identity_evidence": "显式会计只读、经办、审批角色组；回滚 ORM 分别验证，专属 demo 浏览器身份尚未验收。",
       "rationale": "能力发现模式（capability_discover）：原生 Entry Group 派生入口，可达即交付；不再维护声明白名单窄化。"
+    },
+    "operation_manager": {
+      "label": "经营主管",
+      "delivery_mode": "capability_discover",
+      "identity_groups": [
+        "smart_construction_core.group_sc_role_operation_manager"
+      ],
+      "identity_evidence": "标准企业角色 operation_manager，由产品默认角色版本绑定 smart_construction_core.group_sc_role_operation_manager 身份组。",
+      "rationale": "标准企业角色采用能力发现模式；可达入口由角色能力闭包、字段权限、记录规则和契约准入共同裁决。"
+    },
+    "contract_manager": {
+      "label": "合同管理员",
+      "delivery_mode": "capability_discover",
+      "identity_groups": [
+        "smart_construction_core.group_sc_role_contract_admin"
+      ],
+      "identity_evidence": "标准企业角色 contract_manager，由产品默认角色版本绑定 smart_construction_core.group_sc_role_contract_admin 身份组。",
+      "rationale": "标准企业角色采用能力发现模式；可达入口由角色能力闭包、字段权限、记录规则和契约准入共同裁决。"
+    },
+    "purchase_user": {
+      "label": "采购经办",
+      "delivery_mode": "capability_discover",
+      "identity_groups": [
+        "smart_construction_core.group_sc_role_purchase_user"
+      ],
+      "identity_evidence": "标准企业角色 purchase_user，由产品默认角色版本绑定 smart_construction_core.group_sc_role_purchase_user 身份组。",
+      "rationale": "标准企业角色采用能力发现模式；可达入口由角色能力闭包、字段权限、记录规则和契约准入共同裁决。"
+    },
+    "material_user": {
+      "label": "物资经办",
+      "delivery_mode": "capability_discover",
+      "identity_groups": [
+        "smart_construction_core.group_sc_role_material_user"
+      ],
+      "identity_evidence": "标准企业角色 material_user，由产品默认角色版本绑定 smart_construction_core.group_sc_role_material_user 身份组。",
+      "rationale": "标准企业角色采用能力发现模式；可达入口由角色能力闭包、字段权限、记录规则和契约准入共同裁决。"
+    },
+    "material_manager": {
+      "label": "物资主管",
+      "delivery_mode": "capability_discover",
+      "identity_groups": [
+        "smart_construction_core.group_sc_role_material_manager"
+      ],
+      "identity_evidence": "标准企业角色 material_manager，由产品默认角色版本绑定 smart_construction_core.group_sc_role_material_manager 身份组。",
+      "rationale": "标准企业角色采用能力发现模式；可达入口由角色能力闭包、字段权限、记录规则和契约准入共同裁决。"
+    },
+    "settlement_user": {
+      "label": "结算经办",
+      "delivery_mode": "capability_discover",
+      "identity_groups": [
+        "smart_construction_core.group_sc_role_settlement_user"
+      ],
+      "identity_evidence": "标准企业角色 settlement_user，由产品默认角色版本绑定 smart_construction_core.group_sc_role_settlement_user 身份组。",
+      "rationale": "标准企业角色采用能力发现模式；可达入口由角色能力闭包、字段权限、记录规则和契约准入共同裁决。"
+    },
+    "settlement_manager": {
+      "label": "结算主管",
+      "delivery_mode": "capability_discover",
+      "identity_groups": [
+        "smart_construction_core.group_sc_role_settlement_manager"
+      ],
+      "identity_evidence": "标准企业角色 settlement_manager，由产品默认角色版本绑定 smart_construction_core.group_sc_role_settlement_manager 身份组。",
+      "rationale": "标准企业角色采用能力发现模式；可达入口由角色能力闭包、字段权限、记录规则和契约准入共同裁决。"
+    },
+    "finance_user": {
+      "label": "财务经办",
+      "delivery_mode": "capability_discover",
+      "identity_groups": [
+        "smart_construction_core.group_sc_role_finance_user"
+      ],
+      "identity_evidence": "标准企业角色 finance_user，由产品默认角色版本绑定 smart_construction_core.group_sc_role_finance_user 身份组。",
+      "rationale": "标准企业角色采用能力发现模式；可达入口由角色能力闭包、字段权限、记录规则和契约准入共同裁决。"
+    },
+    "partner_manager": {
+      "label": "客商资料管理员",
+      "delivery_mode": "capability_discover",
+      "identity_groups": [
+        "smart_construction_core.group_sc_role_partner_manager"
+      ],
+      "identity_evidence": "标准企业角色 partner_manager，由产品默认角色版本绑定 smart_construction_core.group_sc_role_partner_manager 身份组。",
+      "rationale": "标准企业角色采用能力发现模式；可达入口由角色能力闭包、字段权限、记录规则和契约准入共同裁决。"
     }
   },
   "capability_reachable_by_no_role": [],

@@ -1011,8 +1011,8 @@
     "role_catalog": {
       "catalog_version": "v1",
       "source_authority": "formal_business_product_menu_policy.v1",
-      "basis": "product default role set, delivered as contract data",
-      "delivery_rule": "default_roles is the shipped product baseline and is extendable: a runtime may add roles that bind to real res.groups. A role is never an authorization in itself - the delivered authority is always the intersection of the declaration with the principal's real group/record-rule visibility, so a role declaration can never widen access. Every non-synthetic role must bind at least one group xmlid, otherwise it cannot be delivered. Every role also declares its company isolation scope and allowed project operation strategies.",
+      "basis": "18 standard enterprise business roles plus independent platform, experience and controlled compatibility identities",
+      "delivery_rule": "default_roles is the identity catalog carried by the product contract. Rows marked enterprise_role=true are the 18 standard enterprise roles materialized by product-default initialization; rows marked enterprise_role=false remain independent platform, experience or controlled identities and are never imported into the enterprise role catalog. A role declaration never grants access by itself: delivered authority remains the intersection with the principal's real group, field and record-rule facts. Each enterprise role declares its responsibility, prohibited duties, capability combination, project amount categories, data scope and enterprise-rule approval handling.",
       "synthetic_role_codes": [
         "restricted"
       ],
@@ -1021,6 +1021,7 @@
         "business_config_admin",
         "pm",
         "finance",
+        "finance_user",
         "cost",
         "project_member"
       ],
@@ -1029,8 +1030,17 @@
           "role_code": "system_admin",
           "label": "系统管理员",
           "precedence": 10,
+          "enterprise_role": false,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "负责平台安装、发布、租户生命周期和平台治理。",
+          "prohibited_responsibilities": [
+            "不进入企业标准业务角色目录",
+            "不替代企业业务配置管理员维护企业经营配置"
+          ],
+          "project_amount_access": [],
+          "project_data_scope": "not_applicable",
+          "approval_handling": "platform_governance",
           "business_capabilities": [],
           "exclusive_surface": true,
           "group_xmlids": [
@@ -1041,8 +1051,17 @@
           "role_code": "experience",
           "label": "体验用户",
           "precedence": 15,
+          "enterprise_role": false,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "用于体验与演示的独立身份，不承担企业实际业务办理。",
+          "prohibited_responsibilities": [
+            "不进入企业标准业务角色目录",
+            "不承担真实企业的经营办理或审批职责"
+          ],
+          "project_amount_access": [],
+          "project_data_scope": "not_applicable",
+          "approval_handling": "experience_only",
           "business_capabilities": [],
           "exclusive_surface": true,
           "group_xmlids": [
@@ -1053,8 +1072,22 @@
           "role_code": "business_full",
           "label": "业务全功能",
           "precedence": 30,
+          "enterprise_role": false,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "受控兼容的全业务能力身份，仅由明确授权用于特殊全业务场景。",
+          "prohibited_responsibilities": [
+            "不进入企业标准业务角色目录",
+            "不自动叠加给企业业务配置管理员",
+            "不通过普通企业角色分配流程授予"
+          ],
+          "project_amount_access": [
+            "operating",
+            "funding",
+            "cost_profit"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "accounting.manage",
             "accounting.operate",
@@ -1107,8 +1140,18 @@
           "role_code": "business_config_admin",
           "label": "业务配置管理员",
           "precedence": 20,
+          "enterprise_role": true,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "维护企业组织、人员账号、业务角色、人员授权、数据范围、审批规则、基础字典、系统参数和产品呈现配置。",
+          "prohibited_responsibilities": [
+            "不默认办理项目、合同、采购、物资、成本、结算、财务、会计或税务业务",
+            "不默认执行经营业务审批",
+            "不维护平台、租户生命周期或平台发布"
+          ],
+          "project_amount_access": [],
+          "project_data_scope": "project_identity_selection_only",
+          "approval_handling": "enterprise_rules",
           "business_capabilities": [],
           "exclusive_surface": false,
           "group_xmlids": [
@@ -1122,8 +1165,22 @@
           "role_code": "executive",
           "label": "管理层",
           "precedence": 40,
+          "enterprise_role": true,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "查看跨专业经营信息、经营分析和管理监督结果，并承担企业审批规则指定的管理审批。",
+          "prohibited_responsibilities": [
+            "不默认代替专业经办创建、修改或删除业务单据",
+            "不替代企业业务配置管理员维护角色和授权",
+            "不维护平台"
+          ],
+          "project_amount_access": [
+            "operating",
+            "funding",
+            "cost_profit"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "business.executive_approve",
             "contract.view",
@@ -1143,8 +1200,22 @@
           "role_code": "owner",
           "label": "企业负责人",
           "precedence": 50,
+          "enterprise_role": true,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "查看企业经营结果、合同及结算信息，处理企业审批规则指定的重大经营事项。",
+          "prohibited_responsibilities": [
+            "不默认执行全部专业经办业务",
+            "不替代企业业务配置管理员维护系统配置和角色授权",
+            "不维护平台"
+          ],
+          "project_amount_access": [
+            "operating",
+            "funding",
+            "cost_profit"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "contract.view",
             "data.view",
@@ -1160,8 +1231,22 @@
           "role_code": "pm",
           "label": "项目经理",
           "precedence": 60,
+          "enterprise_role": true,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "统筹授权项目的履约、进度、物资、成本与经营协同，并对项目业务承担经规则指定的审批。",
+          "prohibited_responsibilities": [
+            "不默认办理资金支付、会计记账和税务申报",
+            "不默认维护企业角色、人员授权或系统配置",
+            "不跨授权公司、经营模式或项目范围读取数据"
+          ],
+          "project_amount_access": [
+            "operating",
+            "funding",
+            "cost_profit"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "contract.view",
             "cost.operate",
@@ -1188,8 +1273,20 @@
           "role_code": "operation_user",
           "label": "经营经办",
           "precedence": 65,
+          "enterprise_role": true,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "负责市场经营、客户接洽、合同经办、结算资料及经营台账办理。",
+          "prohibited_responsibilities": [
+            "不默认办理采购、物资、成本核算、资金支付、会计记账或税务申报",
+            "不默认执行经营审批",
+            "不维护企业角色、人员授权或系统配置"
+          ],
+          "project_amount_access": [
+            "operating"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "contract.operate",
             "contract.view",
@@ -1204,11 +1301,59 @@
           ]
         },
         {
+          "role_code": "operation_manager",
+          "label": "经营主管",
+          "precedence": 67,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "统筹经营信息、客商、合同和结算办理，并承担企业审批规则指定的经营审核。",
+          "prohibited_responsibilities": [
+            "不默认办理成本核算、资金支付、会计记账、税务申报或物资采购",
+            "不默认审批项目履约、质量、安全或物资业务",
+            "不维护平台或企业系统配置"
+          ],
+          "project_amount_access": [
+            "operating"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "contract.approve",
+            "contract.operate",
+            "contract.view",
+            "data.view",
+            "partner.manage",
+            "project.view",
+            "settlement.approve",
+            "settlement.operate",
+            "settlement.view"
+          ],
+          "exclusive_surface": false,
+          "group_xmlids": [
+            "smart_construction_core.group_sc_role_operation_manager"
+          ]
+        },
+        {
           "role_code": "finance",
           "label": "财务主管",
           "precedence": 70,
+          "enterprise_role": true,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "统筹资金、收付款和财务监督，查看授权项目的经营、资金与成本利润结果。",
+          "prohibited_responsibilities": [
+            "不默认办理合同签订、采购、物资、成本归集或项目履约",
+            "不默认办理会计核算和税务申报",
+            "不替代企业业务配置管理员维护角色和系统配置"
+          ],
+          "project_amount_access": [
+            "operating",
+            "funding",
+            "cost_profit"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "cost.view",
             "data.view",
@@ -1219,20 +1364,207 @@
             "project.view"
           ],
           "group_xmlids": [
-            "smart_construction_core.group_sc_role_finance_manager",
+            "smart_construction_core.group_sc_role_finance_manager"
+          ],
+          "capability_group_xmlids": [
+            "smart_construction_core.group_sc_cap_finance_manager"
+          ]
+        },
+        {
+          "role_code": "finance_user",
+          "label": "财务经办",
+          "precedence": 72,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "办理收付款、资金账户和财务相关业务单据。",
+          "prohibited_responsibilities": [
+            "不默认读取项目成本利润",
+            "不默认办理合同、采购、物资、成本归集、会计核算或税务申报",
+            "不默认执行财务审批"
+          ],
+          "project_amount_access": [
+            "funding"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "data.view",
+            "finance.operate",
+            "finance.view",
+            "material.view",
+            "project.view"
+          ],
+          "exclusive_surface": false,
+          "group_xmlids": [
             "smart_construction_core.group_sc_role_finance_user"
           ],
           "capability_group_xmlids": [
-            "smart_construction_core.group_sc_cap_finance_user",
-            "smart_construction_core.group_sc_cap_finance_manager"
+            "smart_construction_core.group_sc_cap_finance_user"
+          ]
+        },
+        {
+          "role_code": "contract_manager",
+          "label": "合同管理员",
+          "precedence": 75,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "维护合同主数据、合同变更、履约及结算关联，并承担企业审批规则指定的合同审核。",
+          "prohibited_responsibilities": [
+            "不默认办理采购、物资、成本归集、资金支付、会计记账或税务申报",
+            "不默认审批项目履约、质量、安全或物资业务",
+            "不维护企业角色、人员授权或系统配置"
+          ],
+          "project_amount_access": [
+            "operating"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "contract.approve",
+            "contract.operate",
+            "contract.view",
+            "project.view",
+            "settlement.approve",
+            "settlement.operate",
+            "settlement.view"
+          ],
+          "exclusive_surface": false,
+          "group_xmlids": [
+            "smart_construction_core.group_sc_role_contract_admin"
+          ]
+        },
+        {
+          "role_code": "purchase_user",
+          "label": "采购经办",
+          "precedence": 76,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "办理询价、采购订单、到货和采购履约跟踪。",
+          "prohibited_responsibilities": [
+            "不默认办理物资出入库和库存业务",
+            "不默认读取项目成本利润、合同结算或资金信息",
+            "不默认执行采购审批或会计记账"
+          ],
+          "project_amount_access": [],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "material.view",
+            "project.view",
+            "purchase.operate",
+            "purchase.view"
+          ],
+          "exclusive_surface": false,
+          "group_xmlids": [
+            "smart_construction_core.group_sc_role_purchase_user"
+          ]
+        },
+        {
+          "role_code": "material_user",
+          "label": "物资经办",
+          "precedence": 77,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "办理项目材料计划、到场验收、入库出库、退库和现场收发。",
+          "prohibited_responsibilities": [
+            "不默认审批采购或物资业务",
+            "不默认读取项目成本利润、合同结算、资金支付或工资数据",
+            "不维护企业角色、人员授权或系统配置"
+          ],
+          "project_amount_access": [],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "material.operate",
+            "material.view",
+            "project.view"
+          ],
+          "exclusive_surface": false,
+          "group_xmlids": [
+            "smart_construction_core.group_sc_role_material_user"
+          ]
+        },
+        {
+          "role_code": "material_manager",
+          "label": "物资主管",
+          "precedence": 78,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "统筹物资计划、收发存和现场物资业务，并承担企业审批规则指定的物资审核。",
+          "prohibited_responsibilities": [
+            "不默认读取项目成本利润、合同结算、资金支付或工资数据",
+            "不默认办理采购寻源、会计核算或税务申报",
+            "不替代企业业务配置管理员维护角色和系统配置"
+          ],
+          "project_amount_access": [],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "material.approve",
+            "material.operate",
+            "material.view",
+            "project.view"
+          ],
+          "exclusive_surface": false,
+          "group_xmlids": [
+            "smart_construction_core.group_sc_role_material_manager"
+          ]
+        },
+        {
+          "role_code": "settlement_user",
+          "label": "结算经办",
+          "precedence": 79,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "办理工程量计量、结算编制、结算调整和收付款关联资料。",
+          "prohibited_responsibilities": [
+            "不默认审批结算",
+            "不默认办理资金支付、会计记账、成本归集或合同签署",
+            "不默认读取项目成本利润"
+          ],
+          "project_amount_access": [
+            "operating",
+            "funding"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "contract.view",
+            "project.view",
+            "purchase.view",
+            "settlement.operate",
+            "settlement.view"
+          ],
+          "exclusive_surface": false,
+          "group_xmlids": [
+            "smart_construction_core.group_sc_role_settlement_user"
           ]
         },
         {
           "role_code": "cost",
           "label": "成本管理",
           "precedence": 80,
+          "enterprise_role": true,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "维护目标成本、预算、工程清单计价、成本归集和成本利润分析。",
+          "prohibited_responsibilities": [
+            "不默认办理合同签署、采购付款、物资出入库、资金支付或会计核算",
+            "不默认办理税务申报、项目履约审批或企业角色配置",
+            "不跨公司、经营模式或授权项目范围读取数据"
+          ],
+          "project_amount_access": [
+            "operating",
+            "cost_profit"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "cost.approve",
             "cost.operate",
@@ -1249,11 +1581,58 @@
           ]
         },
         {
+          "role_code": "settlement_manager",
+          "label": "结算主管",
+          "precedence": 82,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "统筹计量、结算及结算调整业务，并承担企业审批规则指定的结算审核。",
+          "prohibited_responsibilities": [
+            "不默认办理资金支付、会计记账、成本归集或合同签署",
+            "不默认读取项目成本利润",
+            "不默认审批项目履约、质量、安全或物资业务"
+          ],
+          "project_amount_access": [
+            "operating",
+            "funding"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "contract.view",
+            "project.view",
+            "purchase.operate",
+            "purchase.view",
+            "settlement.approve",
+            "settlement.operate",
+            "settlement.view"
+          ],
+          "exclusive_surface": false,
+          "group_xmlids": [
+            "smart_construction_core.group_sc_role_settlement_manager"
+          ]
+        },
+        {
           "role_code": "accounting",
           "label": "会计账务",
           "precedence": 85,
+          "enterprise_role": true,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "负责会计核算、凭证和账务管理，并按核算需要查看项目经营及资金结果。",
+          "prohibited_responsibilities": [
+            "不默认办理项目履约、合同签订、采购、物资、资金支付或经营审批",
+            "不替代企业业务配置管理员维护角色和系统配置",
+            "不维护平台或租户生命周期"
+          ],
+          "project_amount_access": [
+            "operating",
+            "funding",
+            "cost_profit"
+          ],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "accounting.manage",
             "accounting.operate",
@@ -1270,8 +1649,18 @@
           "role_code": "project_member",
           "label": "项目成员",
           "precedence": 90,
+          "enterprise_role": true,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
+          "description": "在参与项目中开展施工任务、进度、质量、安全和项目资料协同。",
+          "prohibited_responsibilities": [
+            "不默认读取清单计价、合同结算、工资发放、资金往来或项目成本利润",
+            "不默认读取未参与项目的业务数据",
+            "不默认维护企业角色、人员授权或系统配置"
+          ],
+          "project_amount_access": [],
+          "project_data_scope": "assigned_projects",
+          "approval_handling": "enterprise_rules",
           "business_capabilities": [
             "project.operate",
             "project.view"
@@ -1282,6 +1671,31 @@
           "capability_group_xmlids": [
             "smart_construction_core.group_sc_cap_project_read",
             "smart_construction_core.group_sc_cap_project_user"
+          ]
+        },
+        {
+          "role_code": "partner_manager",
+          "label": "客商资料管理员",
+          "precedence": 95,
+          "enterprise_role": true,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "description": "维护客户、供应商、客商基础资料和黑名单信息。",
+          "prohibited_responsibilities": [
+            "不默认办理合同、经营、采购、物资、成本、结算、财务、会计或税务业务",
+            "不默认读取项目经营、资金或成本利润金额",
+            "不维护企业角色、人员授权或系统配置"
+          ],
+          "project_amount_access": [],
+          "project_data_scope": "authorized_company_projects",
+          "approval_handling": "enterprise_rules",
+          "business_capabilities": [
+            "partner.manage",
+            "project.view"
+          ],
+          "exclusive_surface": false,
+          "group_xmlids": [
+            "smart_construction_core.group_sc_role_partner_manager"
           ]
         }
       ]
@@ -1392,6 +1806,64 @@
               ]
             },
             "accounting": {
+              "landing_scene_candidates": [
+                "workspace.home"
+              ]
+            },
+            "operation_manager": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list",
+                "projects.ledger"
+              ]
+            },
+            "contract_manager": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list",
+                "projects.ledger"
+              ]
+            },
+            "purchase_user": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list"
+              ]
+            },
+            "material_user": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list"
+              ]
+            },
+            "material_manager": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list"
+              ]
+            },
+            "settlement_user": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list",
+                "projects.ledger"
+              ]
+            },
+            "settlement_manager": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list",
+                "projects.ledger"
+              ]
+            },
+            "finance_user": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "finance.payment_requests",
+                "projects.list"
+              ]
+            },
+            "partner_manager": {
               "landing_scene_candidates": [
                 "workspace.home"
               ]
@@ -1512,6 +1984,64 @@
               ]
             },
             "accounting": {
+              "landing_scene_candidates": [
+                "workspace.home"
+              ]
+            },
+            "operation_manager": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list",
+                "projects.ledger"
+              ]
+            },
+            "contract_manager": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list",
+                "projects.ledger"
+              ]
+            },
+            "purchase_user": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list"
+              ]
+            },
+            "material_user": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list"
+              ]
+            },
+            "material_manager": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list"
+              ]
+            },
+            "settlement_user": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list",
+                "projects.ledger"
+              ]
+            },
+            "settlement_manager": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "projects.list",
+                "projects.ledger"
+              ]
+            },
+            "finance_user": {
+              "landing_scene_candidates": [
+                "workspace.home",
+                "finance.payment_requests",
+                "projects.list"
+              ]
+            },
+            "partner_manager": {
               "landing_scene_candidates": [
                 "workspace.home"
               ]

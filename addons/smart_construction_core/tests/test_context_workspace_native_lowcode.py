@@ -960,7 +960,7 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
             "company_ids": [(6, 0, self.env.company.ids)],
             "groups_id": [(6, 0, [
                 self.env.ref("base.group_user").id,
-                self.env.ref("smart_construction_core.group_sc_role_finance_user").id,
+                self.env.ref("smart_construction_core.group_sc_role_finance_manager").id,
             ])],
         })
         resolver = IdentityResolver(self.env(user=user))

@@ -1,0 +1,214 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "3baa88da53680a3ea7f671e103272996804d2e9b",
+  "scope": [
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/security/sc_role_groups.xml",
+    "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+    "addons/smart_construction_core/views/menu_root.xml",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_core/services/product_default_roles.py",
+    "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/core/project_dashboard.py",
+    "config/frontend/role_surface_exposure_declarations_v1.json",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_capability_registry_service.py",
+    "addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_experience_role_surface.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "scripts/audit/build_role_authority_matrix.py",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/test_workflow_action_semantics_completeness_guard.py",
+    "docs/audit/init_data_04b/role_authority_matrix.json",
+    "docs/audit/init_data_04b/role_authority_matrix_summary.csv",
+    "docs/audit/init_data_04b/role_authority_audit.md",
+    "docs/audit/init_data_04b/candidate_role_feasibility.csv",
+    "docs/audit/init_data_04b/standard_role_catalog.csv",
+    "docs/audit/init_data_04b/role_scenario_visibility_matrix.csv",
+    "docs/audit/init_data_04b/project_amount_authorization_matrix.csv",
+    "docs/audit/init_data_04b/standard_role_delivery_20261215.md",
+    "docs/ops/iterations/init_data_04b_04b_standard_enterprise_roles_20261215.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/init_data_04b_04a_project_information_scope_20261214.md",
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214.yaml",
+    ".agent/runs/INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214/run.json",
+    ".agent/goals/INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215.yaml",
+    ".agent/runs/INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215/run.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Static source and generated-artifact checks plus the existing governed disposable product fact closure; no persistent database or service mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "The maintained XML facts must install and the installed database role facts must match the generated contract through the sole product fact closure."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The single 04B-04B candidate must pass current target-base integration checks before merge eligibility."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or explicit exact-main full audit",
+      "reason": "This batch neither selects nor deploys a product release; mainline release qualification remains a separate stage."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+        "addons/smart_construction_core/views/menu_root.xml",
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/core/project_dashboard.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "make/ci.mk"
+      ],
+      "readback": {
+        "artifact": ".runtime/test-baseline/1797284708172414103/odoo.log"
+      },
+      "kind": "runtime"
+    },
+    "role_authority_matrix": {
+      "target": "verify.init_data.role_authority_matrix.audit",
+      "inputs": [
+        "scripts/audit/build_role_authority_matrix.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
+        "docs/audit/init_data_04b/role_authority_matrix_summary.csv",
+        "docs/audit/init_data_04b/role_authority_audit.md",
+        "docs/audit/init_data_04b/candidate_role_feasibility.csv",
+        "docs/audit/init_data_04b/standard_role_catalog.csv",
+        "docs/audit/init_data_04b/role_scenario_visibility_matrix.csv",
+        "docs/audit/init_data_04b/project_amount_authorization_matrix.csv",
+        "make/init_data_audit.mk"
+      ],
+      "kind": "offline"
+    },
+    "role_surface_landing_contract": {
+      "target": "verify.role_surface.landing.contract.unit",
+      "inputs": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/services/role_surface_contract.py",
+        "scripts/release/test_locked_menu_policy_contract.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "role_surface_exposure_declaration": {
+      "target": "verify.frontend.role_surface_exposure_declaration.guard",
+      "inputs": [
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/views/menu_root.xml",
+        "config/frontend/role_surface_exposure_declarations_v1.json",
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "scripts/verify/role_surface_exposure_declaration_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "role_capability_authority": {
+      "target": "verify.role_capability_group_authority.unit",
+      "inputs": [
+        "scripts/verify/role_capability_group_authority_guard.py",
+        "scripts/verify/test_role_capability_group_authority_guard.py",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "tenant_customer_bootstrap": {
+      "target": "verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    },
+    "construction_policy_maps": {
+      "target": "verify.construction.policy_maps.unit",
+      "inputs": [
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/construction_core_extension_policy_accessors_split_guard.py",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    },
+    "workflow_action_semantics": {
+      "target": "verify.workflow_action_semantics.guard",
+      "inputs": [
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/workflow_action_semantics_completeness_guard.py",
+        "scripts/verify/test_workflow_action_semantics_completeness_guard.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "docs_links": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "docs/audit/init_data_04b/standard_role_delivery_20261215.md",
+        "docs/ops/iterations/init_data_04b_04b_standard_enterprise_roles_20261215.md",
+        "scripts/verify/docs_links.py",
+        "scripts/verify/test_docs_links.py"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214/run.json",
+        ".agent/goals/INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215.yaml",
+        ".agent/runs/INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215/run.json",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified 04B-04B candidate, publish one PR, and wait for exact-head required CI without automatic merge.",
+  "id": "INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215",
+  "branch": "feature/init-data-04b-04b-standard-roles-20261215",
+  "status": "verification_pending",
+  "goal": ".agent/goals/INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215.yaml",
+  "record": "docs/ops/iterations/init_data_04b_04b_standard_enterprise_roles_20261215.md"
+}

@@ -1054,7 +1054,7 @@ class TestFormalRoleHint(TransactionCase):
             declared = resolver.assigned_role_codes({group})
             self.assertTrue(declared)
             self.assertEqual(capability_registry.role_code_for_group(group, env=self.env), declared[0])
-        self.assertEqual(capability_registry.role_code_for_group(groups[0], env=self.env), 'finance')
+        self.assertEqual(capability_registry.role_code_for_group(groups[0], env=self.env), 'finance_user')
 
     def test_undeclared_groups_never_gain_role_hint_from_spelling(self):
         for group in ('smart_construction_core.group_sc_role_invented',

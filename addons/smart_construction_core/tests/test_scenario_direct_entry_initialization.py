@@ -1511,6 +1511,58 @@ class TestScenarioDirectInitialization(TransactionCase):
             self.env,
             published=False,
         )['payload']['role_catalog']
+        standard_enterprise_role_codes = {
+            'owner',
+            'executive',
+            'business_config_admin',
+            'operation_user',
+            'operation_manager',
+            'pm',
+            'project_member',
+            'contract_manager',
+            'cost',
+            'purchase_user',
+            'material_user',
+            'material_manager',
+            'settlement_user',
+            'settlement_manager',
+            'finance_user',
+            'finance',
+            'accounting',
+            'partner_manager',
+        }
+        enterprise_role_contracts = {
+            row['role_code']: row
+            for row in role_catalog['default_roles']
+            if row.get('enterprise_role') is True
+        }
+        special_identity_contracts = {
+            row['role_code']: row
+            for row in role_catalog['default_roles']
+            if row.get('enterprise_role') is not True
+        }
+        self.assertEqual(
+            set(enterprise_role_contracts),
+            standard_enterprise_role_codes,
+        )
+        self.assertEqual(len(enterprise_role_contracts), 18)
+        self.assertEqual(
+            set(special_identity_contracts),
+            {'system_admin', 'experience', 'business_full'},
+        )
+        for role_code, definition in enterprise_role_contracts.items():
+            with self.subTest(enterprise_role=role_code):
+                self.assertTrue(definition['description'].strip())
+                self.assertTrue(definition['prohibited_responsibilities'])
+                self.assertTrue(definition['project_data_scope'].strip())
+                self.assertEqual(
+                    definition['approval_handling'],
+                    'enterprise_rules',
+                )
+                self.assertTrue(
+                    set(definition['project_amount_access'])
+                    <= {'operating', 'funding', 'cost_profit'}
+                )
         config_role_contract = next(
             row for row in role_catalog['default_roles']
             if row['role_code'] == 'business_config_admin'
@@ -1773,6 +1825,14 @@ class TestScenarioDirectInitialization(TransactionCase):
             - project_operation_fields
             - project_funding_fields
         )
+        project_derived_financial_fields = {
+            'cost_actual_pct',
+            'cost_commit_pct',
+            'health_state',
+            'dashboard_alert_1',
+            'dashboard_alert_2',
+            'dashboard_alert_3',
+        }
         self.assertEqual(
             {
                 name
@@ -1802,6 +1862,14 @@ class TestScenarioDirectInitialization(TransactionCase):
             with self.subTest(field=field_name):
                 with self.assertRaises(AccessError):
                     config_project.read([field_name])
+        self.assertFalse(
+            set(project_derived_financial_fields)
+            & set(config_project.fields_get(project_derived_financial_fields))
+        )
+        for field_name in project_derived_financial_fields:
+            with self.subTest(derived_field=field_name):
+                with self.assertRaises(AccessError):
+                    config_project.read([field_name])
         member_scope = self.env['sc.project.member.assignment'].with_user(
             config_admin
         ).with_context(
@@ -1825,6 +1893,49 @@ class TestScenarioDirectInitialization(TransactionCase):
                 ('source_kind', '=', 'product_default'),
             ])
         }
+        self.assertEqual(
+            set(product_roles),
+            standard_enterprise_role_codes,
+        )
+        for role_code, role in product_roles.items():
+            definition = enterprise_role_contracts[role_code]
+            version = role.current_version_id
+            snapshot = version.sudo().authority_snapshot
+            with self.subTest(installed_role=role_code):
+                self.assertEqual(role.name, definition['label'])
+                self.assertEqual(
+                    role.description,
+                    definition['description'],
+                )
+                self.assertEqual(
+                    version.company_scope_mode,
+                    definition['company_scope_mode'],
+                )
+                self.assertEqual(
+                    version.operation_strategy_scope,
+                    definition['operation_strategy_scope'],
+                )
+                self.assertTrue(snapshot['enterprise_role'])
+                self.assertEqual(
+                    snapshot['description'],
+                    definition['description'],
+                )
+                self.assertEqual(
+                    snapshot['prohibited_responsibilities'],
+                    definition['prohibited_responsibilities'],
+                )
+                self.assertEqual(
+                    snapshot['project_amount_access'],
+                    definition['project_amount_access'],
+                )
+                self.assertEqual(
+                    snapshot['project_data_scope'],
+                    definition['project_data_scope'],
+                )
+                self.assertEqual(
+                    snapshot['approval_handling'],
+                    definition['approval_handling'],
+                )
 
         def assign_and_activate(role, user):
             assignment = Assignments.with_user(config_admin).with_context(
@@ -1902,6 +2013,10 @@ class TestScenarioDirectInitialization(TransactionCase):
             member_task.read(['boq_amount_total'])
         for field_name in project_financial_fields:
             with self.subTest(member_field=field_name):
+                with self.assertRaises(AccessError):
+                    member_project.read([field_name])
+        for field_name in project_derived_financial_fields:
+            with self.subTest(member_derived_field=field_name):
                 with self.assertRaises(AccessError):
                     member_project.read([field_name])
 
@@ -2047,7 +2162,11 @@ class TestScenarioDirectInitialization(TransactionCase):
             'lifecycle_state',
         }.issubset(member_contract_fields))
         self.assertFalse(
-            member_contract_fields & set(project_financial_fields)
+            member_contract_fields
+            & (
+                set(project_financial_fields)
+                | project_derived_financial_fields
+            )
         )
 
         # A professional role adds only its own capability set. Revocation
@@ -2063,6 +2182,10 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(
             member_project.read(['budget_total'])[0]['budget_total'],
             1250000.0,
+        )
+        self.assertIn(
+            'cost_actual_pct',
+            member_project.read(['cost_actual_pct'])[0],
         )
         self.assertEqual(
             member_boq_line.read(['price'])[0]['price'],
@@ -2088,6 +2211,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         with self.assertRaises(AccessError):
             member_project.read(['budget_total'])
         with self.assertRaises(AccessError):
+            member_project.read(['cost_actual_pct'])
+        with self.assertRaises(AccessError):
             member_boq_line.read(['price'])
         self.assertEqual(
             member_boq_line.read(['quantity'])[0]['quantity'],
@@ -2100,6 +2225,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         )
         allowed_amount_values = project_manager_project.read(
             list(project_financial_fields)
+            + sorted(project_derived_financial_fields)
         )[0]
         self.assertEqual(allowed_amount_values['budget_total'], 1250000.0)
         member_assignment.action_revoke()
@@ -2150,16 +2276,23 @@ class TestScenarioDirectInitialization(TransactionCase):
             self_assignment.action_activate()
         self.assertEqual(self_assignment.state, 'draft')
 
-        # B02-05/B02-06: platform, experience, and controlled full-business
-        # product roles are unavailable to the ordinary enterprise flow.
-        for role_code in ('system_admin', 'experience', 'business_full'):
+        # Platform, experience, controlled compatibility and temporary
+        # finance identities stay outside the enterprise product-role list.
+        for role_code in (
+            'system_admin',
+            'experience',
+            'business_full',
+            'temporary_finance',
+        ):
             with self.subTest(controlled_role=role_code):
-                with self.assertRaisesRegex(AccessError, '受控|平台'):
-                    Assignments.with_user(config_admin).with_context(
-                        allowed_company_ids=company.ids
-                    ).create({
-                        'role_id': product_roles[role_code].id,
-                        'user_id': project_target.id,
+                self.assertNotIn(role_code, product_roles)
+        for role_code in ('system_admin', 'experience', 'business_full'):
+            with self.subTest(reserved_role=role_code):
+                with self.assertRaisesRegex(ValidationError, '产品默认角色'):
+                    Roles.create({
+                        'name': 'Controlled identity probe',
+                        'code': role_code,
+                        'company_id': company.id,
                     })
 
         # B02-07: a role owned by another enterprise cannot be assigned.
@@ -2466,13 +2599,6 @@ class TestScenarioDirectInitialization(TransactionCase):
             retained_assignment._source(),
             shrink_target.sudo().sc_group_authority_state['sources'],
         )
-
-        # The same target-version boundary rejects a controlled product
-        # version independently of its roots/snapshot resolution.
-        controlled_target_version = product_roles['business_full'].current_version_id
-        self.assertTrue(controlled_target_version)
-        with self.assertRaisesRegex(AccessError, '受控产品身份'):
-            controlled_target_version._sc_enterprise_assignment_groups()
 
         # B02-11: a valid custom business role can be published and assigned.
         custom_role = Roles.create({

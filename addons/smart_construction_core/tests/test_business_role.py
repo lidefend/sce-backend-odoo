@@ -604,11 +604,24 @@ class TestBusinessRole(BusinessTransactionCase):
 
     def test_product_default_roles_are_materialized_as_tenant_copies(self):
         catalog = load_product_default_roles(self.env)
+        enterprise_definitions = [
+            row for row in catalog["roles"]
+            if row.get("enterprise_role") is True
+        ]
+        special_codes = {
+            row["role_code"] for row in catalog["roles"]
+            if row.get("enterprise_role") is not True
+        }
+        self.assertEqual(len(enterprise_definitions), 18)
+        self.assertEqual(
+            special_codes,
+            {"system_admin", "experience", "business_full"},
+        )
         result = self.env['sc.business.role'].import_product_default_roles(
             company_ids=[self.company.id, self.other.id],
         )
         self.assertEqual(result["company_count"], 2)
-        self.assertEqual(result["role_count"], len(catalog["roles"]))
+        self.assertEqual(result["role_count"], 18)
         Replay = self.env['sc.business.role'].import_product_default_roles(
             company_ids=[self.company.id, self.other.id],
         )
@@ -620,11 +633,12 @@ class TestBusinessRole(BusinessTransactionCase):
                 ("source_kind", "=", PRODUCT_DEFAULT_SOURCE),
             ])
             self.assertEqual(set(roles.mapped("code")), {
-                row["role_code"] for row in catalog["roles"]
+                row["role_code"] for row in enterprise_definitions
             })
             for role in roles:
                 definition = product_default_role(role.code, self.env)
                 self.assertEqual(role.name, definition["label"])
+                self.assertEqual(role.description, definition["description"])
                 self.assertEqual(role.source_key, role.code)
                 self.assertTrue(role.current_version_id)
                 self.assertEqual(role.current_version_id.state, "published")
@@ -664,6 +678,23 @@ class TestBusinessRole(BusinessTransactionCase):
                 self.assertEqual(
                     snapshot["operation_strategy_scope"],
                     definition["operation_strategy_scope"],
+                )
+                self.assertTrue(snapshot["enterprise_role"])
+                self.assertEqual(
+                    snapshot["prohibited_responsibilities"],
+                    definition["prohibited_responsibilities"],
+                )
+                self.assertEqual(
+                    snapshot["project_amount_access"],
+                    definition["project_amount_access"],
+                )
+                self.assertEqual(
+                    snapshot["project_data_scope"],
+                    definition["project_data_scope"],
+                )
+                self.assertEqual(
+                    snapshot["approval_handling"],
+                    definition["approval_handling"],
                 )
                 self.assertEqual(
                     set(role.current_version_id._grant_roots()),
@@ -766,7 +797,7 @@ class TestBusinessRole(BusinessTransactionCase):
 
         role.with_user(self.admin).action_reset_product_default()
         self.assertEqual(role.name, definition["label"])
-        self.assertEqual(role.description, "产品默认角色，来源：%s" % load_product_default_roles(self.env)["authority"])
+        self.assertEqual(role.description, definition["description"])
         self.assertEqual(role.current_version_id, product_version)
         self.assertEqual(custom_version.state, "published")
         self.assertEqual(other_role.name, definition["label"])

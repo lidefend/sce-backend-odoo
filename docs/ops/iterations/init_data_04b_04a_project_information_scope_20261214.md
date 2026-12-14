@@ -118,3 +118,16 @@
 也未借本批改动放宽或重写其声明。
 
 本批未执行历史迁移、Practice 修改、部署或用户验收。
+
+## 主线收口
+
+PR #1267 精确 HEAD `ee53e4a44e33ab7300a1ec181eb9aa0a5a45a3bb` 的
+`public_guard`、`professional_quality_gate`、`frontend_release_gate` 和
+`merge_policy_gate` 全部成功，已通过受保护流程 squash 合并为 main：
+
+```text
+3baa88da53680a3ea7f671e103272996804d2e9b
+```
+
+合并后已回读 PR 为 `MERGED`，daily main worktree 与该提交一致且 clean。
+04B-04A 批次、goal 与 run 已标记完成。本次合并不触发部署，也不构成用户验收。

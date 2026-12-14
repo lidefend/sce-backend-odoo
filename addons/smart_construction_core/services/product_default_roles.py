@@ -19,6 +19,17 @@ from .handling_capability_catalog import (
 SOURCE_KIND = "product_default"
 SOURCE_AUTHORITY = "sc.product.policy:role_catalog"
 AUTHORITY_SNAPSHOT_SCHEMA_VERSION = 2
+PROJECT_AMOUNT_CAPABILITY_GROUPS = {
+    "operating": (
+        "smart_construction_core.group_sc_cap_project_operation_read"
+    ),
+    "funding": "smart_construction_core.group_sc_cap_project_funding_read",
+    "cost_profit": (
+        "smart_construction_core.group_sc_cap_project_cost_profit_read"
+    ),
+}
+PROJECT_AMOUNT_CATEGORY_ORDER = ("operating", "funding", "cost_profit")
+PROJECT_AMOUNT_CATEGORIES = frozenset(PROJECT_AMOUNT_CAPABILITY_GROUPS)
 
 
 def _text(value: Any) -> str:
@@ -55,7 +66,7 @@ def _group_authority(
     env,
     group_xmlids: list[str],
     declared_capability_codes: list[str],
-) -> tuple[list[str], list[str], dict[str, dict[str, Any]]]:
+) -> tuple[list[str], list[str], dict[str, dict[str, Any]], set[str]]:
     groups = env["res.groups"].sudo()
     for xmlid in group_xmlids:
         group = env.ref(xmlid, raise_if_not_found=False)
@@ -113,7 +124,17 @@ def _group_authority(
         }
         for code, group in sorted(actual_codes.items())
     }
-    return identity_group_xmlids, capability_group_xmlids, capability_facts
+    closure_xmlids = {
+        xmlid
+        for group_id, xmlid in external.items()
+        if xmlid and group_id in closure.ids
+    }
+    return (
+        identity_group_xmlids,
+        capability_group_xmlids,
+        capability_facts,
+        closure_xmlids,
+    )
 
 
 def load_product_default_roles(env=None) -> dict[str, Any]:
@@ -156,6 +177,7 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
             identity_group_xmlids,
             capability_group_xmlids,
             capability_facts,
+            closure_xmlids,
         ) = _group_authority(
             env,
             group_xmlids,
@@ -169,12 +191,65 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
             "group_xmlids": group_xmlids,
         })
         role_meta = metadata.get(code) if isinstance(metadata.get(code), dict) else {}
+        enterprise_role = row.get("enterprise_role", True) is not False
+        prohibited_responsibilities = _unique(
+            row.get("prohibited_responsibilities") or []
+        )
+        project_amount_access = _unique(
+            row.get("project_amount_access") or []
+        )
+        invalid_project_amounts = sorted(
+            set(project_amount_access) - PROJECT_AMOUNT_CATEGORIES
+        )
+        if invalid_project_amounts:
+            raise ValueError(
+                "PRODUCT_DEFAULT_ROLE_PROJECT_AMOUNT_INVALID:"
+                "%s:%s"
+                % (code, ",".join(invalid_project_amounts))
+            )
+        observed_project_amount_access = [
+            category
+            for category in PROJECT_AMOUNT_CATEGORY_ORDER
+            if PROJECT_AMOUNT_CAPABILITY_GROUPS[category] in closure_xmlids
+        ]
+        if set(observed_project_amount_access) != set(project_amount_access):
+            raise ValueError(
+                "PRODUCT_DEFAULT_ROLE_PROJECT_AMOUNT_MISMATCH:"
+                "%s:declared=%s:observed=%s"
+                % (
+                    code,
+                    ",".join(sorted(project_amount_access)),
+                    ",".join(observed_project_amount_access),
+                )
+            )
+        if enterprise_role and not _text(row.get("description")):
+            raise ValueError(
+                "PRODUCT_DEFAULT_ENTERPRISE_ROLE_DESCRIPTION_MISSING: %s" % code
+            )
+        if enterprise_role and not prohibited_responsibilities:
+            raise ValueError(
+                "PRODUCT_DEFAULT_ENTERPRISE_ROLE_PROHIBITIONS_MISSING: %s" % code
+            )
+        if enterprise_role and not _text(row.get("project_data_scope")):
+            raise ValueError(
+                "PRODUCT_DEFAULT_ENTERPRISE_ROLE_PROJECT_SCOPE_MISSING: %s" % code
+            )
+        if enterprise_role and not _text(row.get("approval_handling")):
+            raise ValueError(
+                "PRODUCT_DEFAULT_ENTERPRISE_ROLE_APPROVAL_HANDLING_MISSING: %s" % code
+            )
         payload = {
             "role_code": code,
             "label": _text(row.get("label")) or _text(role_meta.get("label")) or code,
             "precedence": _int(row.get("precedence"), 10),
+            "enterprise_role": enterprise_role,
             "identity_role": row.get("identity_role", True) is not False,
             "exclusive_surface": row.get("exclusive_surface") is True,
+            "description": _text(row.get("description")),
+            "prohibited_responsibilities": prohibited_responsibilities,
+            "project_amount_access": project_amount_access,
+            "project_data_scope": _text(row.get("project_data_scope")),
+            "approval_handling": _text(row.get("approval_handling")),
             "group_xmlids": group_xmlids,
             "identity_group_xmlids": identity_group_xmlids,
             "capability_group_xmlids": capability_group_xmlids,
@@ -253,6 +328,14 @@ def product_default_authority_snapshot(env, role: dict[str, Any]) -> dict[str, A
         "source_digest": role["source_digest"],
         "catalog_version": catalog["catalog_version"],
         "contract_sha256": catalog["contract_sha256"],
+        "enterprise_role": role.get("enterprise_role") is True,
+        "description": role.get("description") or "",
+        "prohibited_responsibilities": list(
+            role.get("prohibited_responsibilities") or []
+        ),
+        "project_amount_access": list(role.get("project_amount_access") or []),
+        "project_data_scope": role.get("project_data_scope") or "",
+        "approval_handling": role.get("approval_handling") or "",
         "group_xmlids": list(role["group_xmlids"]),
         "identity_group_xmlids": list(role.get("identity_group_xmlids") or []),
         "capability_group_xmlids": list(role.get("capability_group_xmlids") or []),

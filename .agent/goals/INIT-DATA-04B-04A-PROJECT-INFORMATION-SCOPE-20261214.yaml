@@ -3,7 +3,7 @@
   "goal": {
     "id": "INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214",
     "title": "Separate project information, operating amount and cost-profit permissions",
-    "status": "active",
+    "status": "completed",
     "formal_product_layer": "P1 construction-industry project role authority",
     "layer_target": "Project basic and delivery information, project operating amounts, funding amounts and cost-profit fields",
     "module": [

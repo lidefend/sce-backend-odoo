@@ -477,7 +477,9 @@ role_import = None
 if operation == "apply":
     role_import = BusinessRole.import_product_default_roles(company_ids=[company.id])
 expected_role_codes = sorted(
-    str(row["role_code"]) for row in load_product_default_roles(env)["roles"]
+    str(row["role_code"])
+    for row in load_product_default_roles(env)["roles"]
+    if row.get("enterprise_role") is True
 )
 role_rows = BusinessRole.search([
     ("company_id", "=", company.id),
