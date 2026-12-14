@@ -175,12 +175,17 @@ class ScProjectMemberAssignment(models.Model):
         self.ensure_one()
         if not self.active or self._sc_is_follower():
             return False
-        self.project_id.message_subscribe(partner_ids=self.user_id.partner_id.ids)
+        # The assignment model already enforces configuration authority and
+        # project/user company scope. Follower maintenance is a bounded
+        # side-effect and must not require project write authority.
+        self.project_id.sudo().message_subscribe(
+            partner_ids=self.user_id.partner_id.ids
+        )
         return True
 
     def _sc_release_owned_follower(self, project, user, owned):
         if owned and project and user:
-            project.message_unsubscribe(partner_ids=user.partner_id.ids)
+            project.sudo().message_unsubscribe(partner_ids=user.partner_id.ids)
 
     @api.model_create_multi
     def create(self, vals_list):

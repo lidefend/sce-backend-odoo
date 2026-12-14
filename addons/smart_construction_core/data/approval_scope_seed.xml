@@ -9,9 +9,9 @@
         </record>
         <record id="approval_scope_business_admin" model="sc.approval.scope">
             <field name="sequence">2</field>
-            <field name="name">业务配置管理员</field>
+            <field name="name">配置审批执行人</field>
             <field name="scope_key">business_admin</field>
-            <field name="note">用于业务配置、主数据规则类审批。</field>
+            <field name="note">用于配置及主数据规则类审批；需要独立任命，不等同于业务配置管理员身份，也不授予经营业务审批资格。</field>
         </record>
         <record id="approval_scope_operation_user" model="sc.approval.scope">
             <field name="sequence">3</field>

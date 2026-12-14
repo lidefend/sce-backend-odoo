@@ -23,7 +23,7 @@
       <field name="search_view_id" ref="smart_construction_core.view_sc_document_admin_document_search"/>
       <field name="domain">[('fact_type', '=', 'policy_document')]</field>
       <field name="context">{'default_fact_type': 'policy_document', 'search_default_policy_document': 1}</field>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_config_admin')])]"/>
     </record>
     <record id="action_sc_product_project_lifecycle_v1" model="ir.actions.act_window">
       <field name="name">项目启停管理</field><field name="res_model">project.project</field><field name="view_mode">tree,form</field>
@@ -182,11 +182,11 @@
       <field name="name">社保公积</field><field name="res_model">sc.hr.payroll.document</field><field name="view_mode">tree,form</field>
       <field name="search_view_id" ref="smart_construction_core.view_sc_hr_payroll_document_search"/>
       <field name="domain">[('fact_type', 'in', ['social_person_registration', 'social_registration', 'provident_fund_registration'])]</field>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_config_admin')])]"/>
     </record>
     <record id="action_sc_product_office_asset_v1" model="ir.actions.act_window">
       <field name="name">办公资产</field><field name="res_model">sc.office.asset</field><field name="view_mode">tree,form</field><field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_office_asset_tree')}), (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_office_asset_form')})]"/><field name="search_view_id" ref="smart_construction_core.view_sc_office_asset_search"/>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_config_admin')])]"/>
     </record>
     <record id="action_sc_product_data_permission_v1" model="ir.actions.act_window">
       <field name="name">数据权限</field><field name="res_model">res.users</field><field name="view_mode">tree,form</field>
@@ -492,9 +492,10 @@
     <menuitem id="menu_sc_product_tax_report_v1" name="税务报表" parent="smart_construction_core.menu_sc_data_center" action="smart_construction_core.action_sc_product_tax_report_v1" sequence="40" groups="smart_construction_core.group_sc_cap_data_read"/>
     <menuitem id="menu_sc_product_labor_subcontract_report_v1" name="劳务分包报表" parent="smart_construction_core.menu_sc_data_center" action="smart_construction_core.action_sc_product_labor_subcontract_report_v1" sequence="50" groups="smart_construction_core.group_sc_cap_data_read"/>
     <menuitem id="menu_sc_product_job_management_v1" name="岗位管理" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_product_job_management_v1" sequence="20" groups="smart_construction_core.group_sc_cap_business_config_admin"/>
-    <menuitem id="menu_sc_product_social_fund_v1" name="社保公积" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_product_social_fund_v1" sequence="50" groups="smart_construction_core.group_sc_cap_business_config_admin"/>
-    <menuitem id="menu_sc_product_office_asset_v1" name="办公资产" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_product_office_asset_v1" sequence="70" groups="smart_construction_core.group_sc_cap_business_config_admin"/>
-    <menuitem id="menu_sc_product_policy_document_v1" name="制度文件" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_product_policy_document_v1" sequence="80" groups="smart_construction_core.group_sc_cap_business_config_admin"/>
+    <menuitem id="menu_sc_product_scenario_business_config" name="业务场景" parent="smart_construction_core.menu_sc_business_config_center" action="smart_construction_core.action_sc_product_scenario" sequence="30" groups="smart_construction_core.group_sc_cap_business_config_admin"/>
+    <menuitem id="menu_sc_product_social_fund_v1" name="社保公积" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_product_social_fund_v1" sequence="50" groups="smart_construction_core.group_sc_cap_config_admin"/>
+    <menuitem id="menu_sc_product_office_asset_v1" name="办公资产" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_product_office_asset_v1" sequence="70" groups="smart_construction_core.group_sc_cap_config_admin"/>
+    <menuitem id="menu_sc_product_policy_document_v1" name="制度文件" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_product_policy_document_v1" sequence="80" groups="smart_construction_core.group_sc_cap_config_admin"/>
     <menuitem id="menu_sc_product_data_permission_v1" name="数据权限" parent="smart_construction_core.menu_sc_business_config_center" action="smart_construction_core.action_sc_product_data_permission_v1" sequence="40" groups="smart_construction_core.group_sc_cap_config_admin,smart_construction_core.group_sc_cap_business_config_admin"/>
     <menuitem id="menu_sc_product_system_parameter_v1" name="系统参数" parent="smart_construction_core.menu_sc_business_config_center" action="smart_construction_core.action_sc_product_system_parameter_v1" sequence="50" groups="smart_construction_core.group_sc_cap_config_admin,smart_construction_core.group_sc_cap_business_config_admin"/>
     <menuitem id="menu_sc_product_numbering_rule_v1" name="编码规则" parent="smart_construction_core.menu_sc_business_config_center" action="smart_construction_core.action_sc_product_numbering_rule_v1" sequence="60" groups="smart_construction_core.group_sc_cap_config_admin,smart_construction_core.group_sc_cap_business_config_admin"/>

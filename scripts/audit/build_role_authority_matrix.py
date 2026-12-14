@@ -18,7 +18,10 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parents[2]
 CORE = ROOT / "addons/smart_construction_core"
 PRODUCT_POLICY = CORE / "data/formal_business_product_menu_policy_v1.json"
-ACL_PATH = CORE / "security/ir.model.access.csv"
+ACL_PATHS = (
+    CORE / "security/ir.model.access.csv",
+    ROOT / "addons/smart_core/security/ir.model.access.csv",
+)
 APPROVAL_PATH = CORE / "models/support/approval_policy.py"
 MANIFEST_PATH = CORE / "__manifest__.py"
 OUTPUT_ROOT = ROOT / "docs/audit/init_data_04b"
@@ -185,21 +188,22 @@ def model_from_xmlid(value: str) -> str:
 
 def load_acl() -> list[dict]:
     rows = []
-    with ACL_PATH.open(encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            rows.append(
-                {
-                    "acl_id": row.get("id") or "",
-                    "name": row.get("name") or "",
-                    "model": model_from_xmlid(row.get("model_id:id") or ""),
-                    "group_xmlid": (row.get("group_id:id") or "").strip(),
-                    "read": row.get("perm_read") == "1",
-                    "write": row.get("perm_write") == "1",
-                    "create": row.get("perm_create") == "1",
-                    "unlink": row.get("perm_unlink") == "1",
-                    "source": str(ACL_PATH.relative_to(ROOT)),
-                }
-            )
+    for acl_path in ACL_PATHS:
+        with acl_path.open(encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                rows.append(
+                    {
+                        "acl_id": row.get("id") or "",
+                        "name": row.get("name") or "",
+                        "model": model_from_xmlid(row.get("model_id:id") or ""),
+                        "group_xmlid": (row.get("group_id:id") or "").strip(),
+                        "read": row.get("perm_read") == "1",
+                        "write": row.get("perm_write") == "1",
+                        "create": row.get("perm_create") == "1",
+                        "unlink": row.get("perm_unlink") == "1",
+                        "source": str(acl_path.relative_to(ROOT)),
+                    }
+                )
     return rows
 
 
@@ -487,6 +491,7 @@ def visible_surface_facts(
 
 
 CONFIG_MODELS = {
+    "sc.dictionary": "业务字典",
     "hr.department": "部门",
     "hr.job": "岗位",
     "hr.employee": "员工",
@@ -497,6 +502,38 @@ CONFIG_MODELS = {
     "sc.project.member.assignment": "项目数据范围",
     "sc.approval.policy": "审批策略",
     "sc.approval.scope": "审批岗位",
+}
+
+OPERATIONAL_MODELS = {
+    "construction.contract",
+    "construction.contract.income",
+    "construction.contract.expense",
+    "payment.request",
+    "payment.request.line",
+    "project.material.plan",
+    "project.material.plan.line",
+    "purchase.order",
+    "sc.material.outbound",
+    "sc.material.outbound.line",
+    "sc.material.price",
+    "sc.material.rental.order",
+    "sc.material.rental.order.line",
+    "sc.material.rental.settlement",
+    "sc.material.rental.settlement.line",
+    "sc.labor.settlement",
+    "sc.labor.settlement.line",
+    "sc.equipment.plan",
+    "sc.equipment.plan.line",
+    "sc.equipment.usage",
+    "sc.equipment.settlement",
+    "sc.equipment.settlement.line",
+    "sc.settlement.order",
+    "sc.settlement.order.line",
+    "sc.hr.payroll.document",
+    "sc.office.admin.document",
+    "sc.document.admin.document",
+    "sc.tax.filing",
+    "sc.labor.subcontract.report",
 }
 
 
@@ -680,6 +717,11 @@ def build_business_config_assessment(
 ) -> dict:
     role_full_edge = ("smart_construction_core.group_sc_role_business_admin", "smart_construction_core.group_sc_business_full")
     config_full_edge = ("smart_construction_core.group_sc_cap_business_config_admin", "smart_construction_core.group_sc_cap_business_full")
+    full_business_inheritance_paths = [
+        {"source": source, "target": target}
+        for source, target in (role_full_edge, config_full_edge)
+        if target in graph.get(source, {}).get("implied_ids", set())
+    ]
     scenarios = {}
     for key, blocked in {
         "remove_role_full_wrapper": {role_full_edge},
@@ -703,6 +745,18 @@ def build_business_config_assessment(
         "current_group_count": config_fact["closure_group_count"],
         "current_capability_count": config_fact["capability_count"],
         "current_model_permission_count": config_fact["acl"]["model_count"],
+        "current_visible_center_count": len(config_fact["visible_surface"]["centers"]),
+        "current_visible_scene_count": len(config_fact["visible_surface"]["scenes"]),
+        "current_approval_scope_count": len(config_fact["approval"]["scope_keys"]),
+        "full_business_inheritance_paths": full_business_inheritance_paths,
+        "full_business_inheritance_path_count": len(full_business_inheritance_paths),
+        "configuration_access": config_fact["configuration_access"],
+        "operational_model_permissions": sorted(
+            row["model"]
+            for row in config_fact["acl"]["models"]
+            if row["model"] in OPERATIONAL_MODELS
+        ),
+        "approval_scope_keys": list(config_fact["approval"]["scope_keys"]),
         "scenarios": scenarios,
         "self_escalation_source_finding": {
             "severity": "S1-CANDIDATE",
@@ -949,26 +1003,40 @@ def validate_payload(payload: dict) -> None:
             errors.append(f"capability mismatch:{row['role_code']}")
         if len(row["acl"]["model_permissions"]) != row["acl"]["model_count"]:
             errors.append(f"ACL model count mismatch:{row['role_code']}")
-    scenario = payload["business_config_admin_assessment"]["scenarios"]
-    for key in ("remove_role_full_wrapper", "remove_config_full_package"):
-        if scenario[key]["removed_capabilities"] or scenario[key]["lost_models"]:
-            errors.append(f"single full path unexpectedly loses authority:{key}")
-    both = scenario["remove_both_full_paths"]
-    if not both["removed_capabilities"] or not both["lost_models"]:
-        errors.append("both full paths did not reduce operational authority")
+    assessment = payload["business_config_admin_assessment"]
+    if assessment["full_business_inheritance_paths"]:
+        errors.append("business configuration administrator still inherits a full-business path")
+    if assessment["operational_model_permissions"]:
+        errors.append(
+            "business configuration administrator retains operational model permissions:"
+            + ",".join(assessment["operational_model_permissions"])
+        )
+    forbidden_approval_scopes = {"business_admin", "partner_manager"}
+    if forbidden_approval_scopes.intersection(assessment["approval_scope_keys"]):
+        errors.append("business configuration administrator retains operational approval scope")
+    project_access = next(
+        (
+            row
+            for row in payload["product_roles"]
+            if row["role_code"] == "business_config_admin"
+        )
+    )["acl"]["model_permissions"].get("project.project", "")
+    if project_access != "R":
+        errors.append(f"business configuration administrator project access={project_access or '-'} expected=R")
     required_access = {
         "hr.department": ("read", "write", "create"),
         "hr.job": ("read", "write", "create"),
-        "hr.employee": ("read", "write"),
+        "hr.employee": ("read", "write", "create"),
         "res.users": ("read", "write", "create"),
         "sc.business.role": ("read", "write", "create", "unlink"),
         "sc.user.role.assignment": ("read", "write", "create"),
         "sc.project.member.assignment": ("read", "write", "create"),
         "sc.approval.policy": ("read", "write", "create", "unlink"),
         "sc.approval.scope": ("read", "write", "create"),
+        "sc.dictionary": ("read", "write", "create", "unlink"),
     }
     for model, permissions in required_access.items():
-        row = both["configuration_access"].get(model) or {}
+        row = assessment["configuration_access"].get(model) or {}
         if not all(row.get(permission) for permission in permissions):
             errors.append(f"minimal config access missing:{model}")
     if errors:
@@ -1025,41 +1093,31 @@ def render_markdown(payload: dict) -> str:
             "",
             f"当前闭包：{assessment['current_group_count']} 个组、"
             f"{assessment['current_capability_count']} 项业务能力、"
-            f"{assessment['current_model_permission_count']} 个模型权限。",
+            f"{assessment['current_model_permission_count']} 个模型权限、"
+            f"{assessment['current_visible_center_count']} 个静态可见中心、"
+            f"{assessment['current_visible_scene_count']} 个静态可见场景、"
+            f"{assessment['current_approval_scope_count']} 个审批岗位。",
             "",
-            "| 场景 | 丢失能力 | 丢失模型 | 丢失中心 | 丢失场景 | 丢失审批岗位 |",
-            "|---|---:|---:|---:|---:|---:|",
+            f"全业务继承路径：**{assessment['full_business_inheritance_path_count']}**。",
+            f"未授权经营模型权限：**{len(assessment['operational_model_permissions'])}**。",
+            "",
+            "| 全业务继承路径 |",
+            "|---|",
         ]
     )
-    for key, scenario in assessment["scenarios"].items():
+    for row in assessment["full_business_inheritance_paths"]:
         lines.append(
-            f"| {key} | {len(scenario['removed_capabilities'])} | "
-            f"{len(scenario['lost_models'])} | {len(scenario['lost_centers'])} | "
-            f"{len(scenario['lost_scenes'])} | {len(scenario['lost_approval_scopes'])} |"
+            f"| `{row['source']} -> {row['target']}` |"
         )
+    if not assessment["full_business_inheritance_paths"]:
+        lines.append("| 无 |")
     lines.extend(
         [
             "",
-            "同时移除两条全业务继承路径后，闭包降至 "
-            f"{assessment['scenarios']['remove_both_full_paths']['group_count']} 个组、"
-            f"{assessment['scenarios']['remove_both_full_paths']['capability_count']} 项业务能力、"
-            f"{assessment['scenarios']['remove_both_full_paths']['model_permission_count']} 个模型权限；"
-            "配置中心仍保留，项目、合同、成本、财务和税务经营中心退出配置管理员默认可见面。",
-            "",
-            "仍需裁定：`group_sc_cap_data_read` 当前仍留在最小配置闭包内，可能与本轮 D03"
-            "“不默认授予全企业经营数据查看”的目标冲突。",
-        ]
-    )
-    lines.extend(
-        [
-            "",
-            "关键事实：",
-            "",
-            "- 只移除 `group_sc_role_business_admin -> group_sc_business_full` 不会削减全业务权限，"
-            "因为 `group_sc_cap_business_config_admin` 仍继承全业务能力包。",
-            "- 只移除 `group_sc_cap_business_config_admin -> group_sc_cap_business_full` 也不会削减全业务权限，"
-            "因为角色组仍通过 `group_sc_business_full` 获得全业务能力包。",
-            "- 必须同时处理两条继承路径，才能真正把配置治理与经营办理分离。",
+            "整改前 68 个组、41 项业务能力、264 个模型权限、11 个静态候选中心、"
+            "142 个静态候选场景、16 个审批岗位和 2 条全业务继承路径的基线，"
+            "保存在 `.runtime/init-data-04b-03/pre-change-role-authority-matrix.json`；"
+            "本报告的整改后值全部由当前源码和配置重新提取。",
             "",
             "### 最小配置能力现状",
             "",
@@ -1067,7 +1125,7 @@ def render_markdown(payload: dict) -> str:
             "|---|---|---|---|---|",
         ]
     )
-    minimal = assessment["scenarios"]["remove_both_full_paths"]["configuration_access"]
+    minimal = assessment["configuration_access"]
     for model, row in minimal.items():
         lines.append(
             f"| {row['label']} (`{model}`) | {int(row['read'])} | {int(row['write'])} | "
@@ -1078,15 +1136,15 @@ def render_markdown(payload: dict) -> str:
             "",
             "### 配置管理员专项回答",
             "",
-            "1. 移除 `group_sc_business_full` 后实际不损失配置能力，也不损失全业务能力；另一条继承路径仍生效。",
-            "2. 配置入口本身可由配置能力包支撑；但全业务包同时提供了经营办理能力，不能据此把两项职责视为同一职责。",
-            "3. 部门、岗位、员工、用户和角色配置均有对应模型权限；员工创建通过用户档案受控服务完成，"
-            "原生员工 ACL 只授予更新权限。",
-            "4. 项目成员范围和审批策略均有配置权限；审批岗位删除权限保持关闭。",
-            "5. **高风险发现**：当前分配服务只检查业务配置管理权限、目标用户可维护范围和角色分配审批，"
-            "未发现“授予角色不得超过操作者自身有效授权”的上限规则，也未发现禁止向本人授权。"
-            "源码层面存在配置管理员向自己分配更高权限角色的路径，实施 04B 时必须优先关闭。",
-            "6. 第一个配置管理员由受管企业开通流程写入明确的初始组根，产品默认角色导入本身不分配真实人员。",
+            "1. 两条全业务继承路径均已移除，配置身份不再获得任何经营能力包或运营数据读取包。",
+            "2. 配置入口保留部门、岗位、员工、用户、企业角色、角色版本、人员授权、项目成员范围、"
+            "审批规则、业务字典、场景、系统参数和编码规则。",
+            "3. 项目只保留成员范围配置所需的选择性只读权限，创建和经营办理均关闭。",
+            "4. 合同、采购、物资、设备、劳务、成本、结算、财务、会计、税务和报表经营权限"
+            "不进入配置管理员默认模型权限。",
+            "5. `business_admin` 审批岗位映射到独立的配置审批执行组；配置管理员身份本身"
+            "不再自动取得该审批资格。`partner_manager` 审批岗位也不再进入配置闭包。",
+            "6. 第一个配置管理员由受管企业开通流程写入明确的初始组根，因此继承同一已降权能力闭包。",
             "",
             "## 18 个候选角色",
             "",
@@ -1242,7 +1300,7 @@ def main(argv: list[str] | None = None) -> int:
 
     input_paths = [
         PRODUCT_POLICY,
-        ACL_PATH,
+        *ACL_PATHS,
         APPROVAL_PATH,
         MANIFEST_PATH,
         *xml_files,

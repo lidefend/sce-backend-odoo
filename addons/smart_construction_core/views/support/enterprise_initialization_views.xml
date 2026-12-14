@@ -51,7 +51,8 @@
                         <button name="%(action_sc_enterprise_company)d" type="action" string="企业信息" data-sc-remediation="enterprise.info"/>
                         <button name="%(action_sc_organization_department)d" type="action" string="组织架构" data-sc-remediation="organization.department"/>
                         <button name="%(action_sc_product_job_management_v1)d" type="action" string="岗位管理" data-sc-remediation="job.management"/>
-                        <button name="%(action_sc_runtime_user_management)d" type="action" string="人员与账号" data-sc-remediation="user.management,personnel.record"/>
+                        <button name="%(action_sc_employee_management)d" type="action" string="员工档案" data-sc-remediation="personnel.record"/>
+                        <button name="%(action_sc_runtime_user_management)d" type="action" string="用户账号" data-sc-remediation="user.management"/>
                     </group>
                     <group name="enterprise_business_foundation" string="业务基础配置">
                         <div class="text-muted" colspan="2">

@@ -205,7 +205,7 @@ class _Env:
             40: product_configuration,
             101: _Menu(101, finance, "付款申请", "smart_construction_core.menu_sc_user_payment_apply"),
             201: _Menu(201, project, "未配置入口", "smart_construction_core.menu_sc_unconfigured"),
-            301: _Menu(301, administration, "人员档案", "smart_construction_core.menu_sc_runtime_user_management"),
+            301: _Menu(301, administration, "用户账号", "smart_construction_core.menu_sc_runtime_user_management"),
             401: _Menu(401, product_configuration, "表单配置", "smart_construction_core.menu_sc_business_config_workbench"),
         }
         payment = _Scenario("payment.capital", "付款与资金办理")
@@ -653,7 +653,7 @@ class ScenarioCenterProjectionGuard(unittest.TestCase):
             _leaf(
                 301,
                 3011,
-                "人员档案",
+                "用户账号",
                 env.menus[301].xmlid,
                 policy_group_key="catalog.行政中心",
                 policy_group_label="行政中心",

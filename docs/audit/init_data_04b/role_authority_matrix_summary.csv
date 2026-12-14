@@ -1,35 +1,35 @@
 role_scope,role_code,label,capability_count,closure_group_count,model_permission_count,visible_center_count,visible_scene_count,approval_scope_count
-product_role,system_admin,系统管理员,0,3,12,1,2,0
-product_role,experience,体验用户,0,3,4,1,2,0
-product_role,business_full,业务全功能,41,63,228,9,117,15
-product_role,business_config_admin,业务配置管理员（全功能）,41,68,264,11,142,16
-product_role,executive,管理层,9,18,167,8,56,2
-product_role,owner,企业负责人,5,13,82,5,26,1
-product_role,pm,项目经理,13,26,175,9,74,6
-product_role,operation_user,经营经办,8,17,102,6,30,4
-product_role,finance,财务主管,7,17,166,7,55,3
-product_role,cost,成本管理,5,13,90,5,25,2
-product_role,accounting,会计账务,4,18,64,3,19,0
-product_role,project_member,项目成员,9,19,139,7,52,3
-sc_role_group,smart_construction_core.group_sc_role_accounting_manager,SC 角色 - 会计账务负责人,4,16,64,3,19,0
-sc_role_group,smart_construction_core.group_sc_role_accounting_read,SC 角色 - 会计账务只读,2,11,64,3,19,0
-sc_role_group,smart_construction_core.group_sc_role_accounting_user,SC 角色 - 会计账务经办,3,14,64,3,19,0
-sc_role_group,smart_construction_core.group_sc_role_business_admin,SC 角色 - 租户业务管理员,41,68,264,11,142,16
-sc_role_group,smart_construction_core.group_sc_role_contract_admin,SC 角色 - 合同管理员,5,13,80,4,23,3
-sc_role_group,smart_construction_core.group_sc_role_cost_user,SC 角色 - 成本员,4,12,89,5,25,1
-sc_role_group,smart_construction_core.group_sc_role_executive,SC 角色 - 管理层/总经理,9,18,167,8,56,2
-sc_role_group,smart_construction_core.group_sc_role_experience,SC 角色 - 体验用户,0,3,4,1,2,0
-sc_role_group,smart_construction_core.group_sc_role_finance_manager,SC 角色 - 财务经理,7,16,166,7,55,3
-sc_role_group,smart_construction_core.group_sc_role_finance_user,SC 角色 - 财务助理/经办,5,14,149,7,54,2
-sc_role_group,smart_construction_core.group_sc_role_general_user,SC 角色 - 通用角色,2,10,67,4,18,0
-sc_role_group,smart_construction_core.group_sc_role_material_manager,SC 角色 - 物资主管,4,14,94,4,28,1
-sc_role_group,smart_construction_core.group_sc_role_material_user,SC 角色 - 物资员,3,12,94,4,28,0
-sc_role_group,smart_construction_core.group_sc_role_operation_user,SC 角色 - 经营经办,8,17,102,6,30,4
-sc_role_group,smart_construction_core.group_sc_role_owner,SC 角色 - 企业负责人,5,13,82,5,26,1
-sc_role_group,smart_construction_core.group_sc_role_partner_manager,SC 角色 - 客商资料管理员,2,7,28,4,7,1
-sc_role_group,smart_construction_core.group_sc_role_project_manager,SC 角色 - 项目负责人,13,26,175,9,74,6
-sc_role_group,smart_construction_core.group_sc_role_project_user,SC 角色 - 项目部/工程部经办,9,19,139,7,52,3
-sc_role_group,smart_construction_core.group_sc_role_purchase_user,SC 角色 - 采购员,4,13,93,4,28,0
-sc_role_group,smart_construction_core.group_sc_role_settlement_manager,SC 角色 - 结算主管,7,16,85,5,23,2
-sc_role_group,smart_construction_core.group_sc_role_settlement_user,SC 角色 - 结算经办,5,13,85,5,23,1
-sc_role_group,smart_construction_core.group_sc_role_temporary_finance,SC 角色 - 受限财务,2,10,117,6,34,1
+product_role,system_admin,系统管理员,0,3,62,1,2,0
+product_role,experience,体验用户,0,3,13,1,2,0
+product_role,business_full,业务全功能,41,64,237,9,117,15
+product_role,business_config_admin,业务配置管理员,0,8,71,1,2,0
+product_role,executive,管理层,9,19,176,8,56,2
+product_role,owner,企业负责人,5,14,91,5,26,1
+product_role,pm,项目经理,13,27,184,9,74,6
+product_role,operation_user,经营经办,8,18,111,6,30,4
+product_role,finance,财务主管,7,18,175,7,55,3
+product_role,cost,成本管理,5,14,99,5,25,2
+product_role,accounting,会计账务,4,19,73,3,19,0
+product_role,project_member,项目成员,9,20,148,7,52,3
+sc_role_group,smart_construction_core.group_sc_role_accounting_manager,SC 角色 - 会计账务负责人,4,17,73,3,19,0
+sc_role_group,smart_construction_core.group_sc_role_accounting_read,SC 角色 - 会计账务只读,2,12,73,3,19,0
+sc_role_group,smart_construction_core.group_sc_role_accounting_user,SC 角色 - 会计账务经办,3,15,73,3,19,0
+sc_role_group,smart_construction_core.group_sc_role_business_admin,SC 角色 - 企业业务配置管理员,0,8,71,1,2,0
+sc_role_group,smart_construction_core.group_sc_role_contract_admin,SC 角色 - 合同管理员,5,14,89,4,23,3
+sc_role_group,smart_construction_core.group_sc_role_cost_user,SC 角色 - 成本员,4,13,98,5,25,1
+sc_role_group,smart_construction_core.group_sc_role_executive,SC 角色 - 管理层/总经理,9,19,176,8,56,2
+sc_role_group,smart_construction_core.group_sc_role_experience,SC 角色 - 体验用户,0,3,13,1,2,0
+sc_role_group,smart_construction_core.group_sc_role_finance_manager,SC 角色 - 财务经理,7,17,175,7,55,3
+sc_role_group,smart_construction_core.group_sc_role_finance_user,SC 角色 - 财务助理/经办,5,15,158,7,54,2
+sc_role_group,smart_construction_core.group_sc_role_general_user,SC 角色 - 通用角色,2,11,76,4,18,0
+sc_role_group,smart_construction_core.group_sc_role_material_manager,SC 角色 - 物资主管,4,15,103,4,28,1
+sc_role_group,smart_construction_core.group_sc_role_material_user,SC 角色 - 物资员,3,13,103,4,28,0
+sc_role_group,smart_construction_core.group_sc_role_operation_user,SC 角色 - 经营经办,8,18,111,6,30,4
+sc_role_group,smart_construction_core.group_sc_role_owner,SC 角色 - 企业负责人,5,14,91,5,26,1
+sc_role_group,smart_construction_core.group_sc_role_partner_manager,SC 角色 - 客商资料管理员,2,7,37,4,7,1
+sc_role_group,smart_construction_core.group_sc_role_project_manager,SC 角色 - 项目负责人,13,27,184,9,74,6
+sc_role_group,smart_construction_core.group_sc_role_project_user,SC 角色 - 项目部/工程部经办,9,20,148,7,52,3
+sc_role_group,smart_construction_core.group_sc_role_purchase_user,SC 角色 - 采购员,4,14,102,4,28,0
+sc_role_group,smart_construction_core.group_sc_role_settlement_manager,SC 角色 - 结算主管,7,17,94,5,23,2
+sc_role_group,smart_construction_core.group_sc_role_settlement_user,SC 角色 - 结算经办,5,14,94,5,23,1
+sc_role_group,smart_construction_core.group_sc_role_temporary_finance,SC 角色 - 受限财务,2,11,126,6,34,1

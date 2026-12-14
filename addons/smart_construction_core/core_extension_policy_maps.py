@@ -245,14 +245,11 @@ ROLE_SURFACE_OVERRIDES = {
         ],
     },
     "business_config_admin": {
-        "label": "业务配置管理员（全功能）",
-        "exclusive_surface": True,
-        "landing_scene_candidates": ["workspace.home", "enterprise.setup", "projects.list", "projects.ledger"],
-        # The primary role owns the landing surface, while the released
-        # construction catalogue is still intersected with the user's native
-        # Odoo ACL-visible menu facts.  This composes existing business
-        # capabilities without granting platform administration or exposing
-        # raw native menus outside the formal product policy.
+        "label": "业务配置管理员",
+        "exclusive_surface": False,
+        "landing_scene_candidates": ["workspace.home", "enterprise.setup"],
+        # Configuration administration is a composable role. Operational
+        # handling comes only from independently assigned business roles.
         "discover_installed_capabilities": True,
         "menu_xmlids": [
             "smart_construction_core.menu_sc_root",
@@ -263,15 +260,7 @@ ROLE_SURFACE_OVERRIDES = {
             "smart_construction_core.menu_sc_workspace_home",
         ],
         "contextual_menu_xmlids": [],
-        "contextual_action_authorities": [
-            {
-                "menu_xmlid": "smart_construction_core.menu_sc_invoice_input_report_user",
-                "action_xmlid": "smart_construction_core.action_sc_invoice_input_report_user",
-                "allowed_operation": "read",
-                "required_capability": "menu_action_read",
-                "source": "business_config.invoice_input_report_acceptance_route",
-            },
-        ],
+        "contextual_action_authorities": [],
         "admin_menu_xmlids": [
             "smart_construction_core.menu_sc_dictionary",
             "smart_construction_core.menu_sc_project_cost_code",
@@ -282,6 +271,7 @@ ROLE_SURFACE_OVERRIDES = {
             "smart_construction_core.menu_business_role_change",
             "smart_construction_core.menu_business_role_event",
             "smart_construction_core.menu_sc_product_scenario_business_config",
+            "smart_construction_core.menu_sc_employee_management",
             "smart_construction_core.menu_sc_runtime_user_management",
             "smart_construction_core.menu_sc_business_config_workbench",
             "smart_construction_core.menu_ui_menu_config_policy_business_config",
@@ -311,6 +301,14 @@ ROLE_SURFACE_OVERRIDES = {
                 "context_requirements": {},
                 "source": "nav_policy_01.business_config_admin",
             },
+            {
+                "action_xmlid": "smart_construction_core.action_sc_employee_management",
+                "menu_xmlid": "smart_construction_core.menu_sc_employee_management",
+                "allowed_operation": "write",
+                "required_capability": "business_config_admin",
+                "context_requirements": {},
+                "source": "nav_policy_01.business_config_admin.personnel",
+            },
         ],
     },
     "system_admin": {
@@ -336,6 +334,13 @@ ROLE_SURFACE_OVERRIDES = {
                 "required_capability": "platform_admin",
                 "context_requirements": {},
                 "source": "nav_policy_01.system_admin",
+            },
+            {
+                "action_xmlid": "smart_construction_core.action_sc_employee_management",
+                "allowed_operation": "read",
+                "required_capability": "platform_admin",
+                "context_requirements": {},
+                "source": "nav_policy_01.system_admin.personnel",
             },
         ],
     },

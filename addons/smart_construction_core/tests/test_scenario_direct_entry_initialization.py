@@ -264,7 +264,26 @@ class TestScenarioDirectInitialization(TransactionCase):
                 True,
             )
 
-        Job = self.env['hr.job'].sudo().with_context(active_test=False)
+        base_group = self.env.ref('base.group_user')
+        config_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_business_config_admin'
+        )
+        job_import_user = self.env['res.users'].sudo().with_context(
+            no_reset_password=True,
+        ).create({
+            'name': 'INIT-DATA-04A job importer',
+            'login': 'init_data_04a_job_importer',
+            'email': 'init_data_04a_job_importer@example.invalid',
+            'password': 'init-data-04a-job-importer-password',
+            'company_id': self.env.company.id,
+            'company_ids': [(6, 0, self.env.company.ids)],
+            'groups_id': [(6, 0, [base_group.id, config_group.id])],
+            'sc_runtime_user_managed': True,
+        })
+        Job = self.env['hr.job'].with_user(job_import_user).with_context(
+            active_test=False,
+            allowed_company_ids=self.env.company.ids,
+        )
         self.assertFalse(Job.search([]))
         job_template_path = (
             Path(__file__).resolve().parents[1]
@@ -453,6 +472,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(duplicate_jobs_result['data']['imported_count'], 0)
         self.assertGreater(duplicate_jobs_result['data']['error_count'], 0)
         self.assertEqual(Job.search_count([]), 32)
+        with self.assertRaises(AccessError):
+            imported_jobs[0].unlink()
         for model_name, expected_count in protected_counts.items():
             self.assertEqual(
                 self.env[model_name].sudo().search_count([]),
@@ -1464,9 +1485,81 @@ class TestScenarioDirectInitialization(TransactionCase):
         config_group = self.env.ref(
             'smart_construction_core.group_sc_cap_business_config_admin'
         )
+        full_role_group = self.env.ref(
+            'smart_construction_core.group_sc_business_full'
+        )
+        full_capability_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_business_full'
+        )
+        data_read_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_data_read'
+        )
+        contact_manager_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_contact_manager'
+        )
+        configuration_approver_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_configuration_approver'
+        )
+        hr_user_group = self.env.ref('hr.group_hr_user')
         finance_manager_group = self.env.ref(
             'smart_construction_core.group_sc_cap_finance_manager'
         )
+        from ..services.role_catalog_contract import (
+            load_database_role_contract,
+        )
+        role_catalog = load_database_role_contract(
+            self.env,
+            published=False,
+        )['payload']['role_catalog']
+        config_role_contract = next(
+            row for row in role_catalog['default_roles']
+            if row['role_code'] == 'business_config_admin'
+        )
+        self.assertEqual(config_role_contract['label'], '业务配置管理员')
+        self.assertEqual(config_role_contract['business_capabilities'], [])
+        self.assertFalse(config_role_contract['exclusive_surface'])
+        effective_config_groups = config_group | config_group.trans_implied_ids
+        for removed_group in (
+            full_role_group,
+            full_capability_group,
+            data_read_group,
+            contact_manager_group,
+            configuration_approver_group,
+            hr_user_group,
+        ):
+            self.assertNotIn(removed_group, effective_config_groups)
+        self.assertEqual(
+            self.env['sc.approval.policy']._group_for_approval_scope(
+                'business_admin'
+            ),
+            configuration_approver_group,
+        )
+        for action_xmlid in (
+            'smart_construction_core.action_sc_workflow_instance',
+            'smart_construction_core.action_sc_payroll_management',
+            'smart_construction_core.action_sc_salary_summary',
+            'smart_construction_core.action_sc_product_office_asset_v1',
+            'smart_construction_core.action_sc_product_social_fund_v1',
+            'smart_construction_core.action_sc_partner_business_fact_line',
+        ):
+            self.assertNotIn(
+                config_group,
+                self.env.ref(action_xmlid).groups_id,
+                action_xmlid,
+            )
+        for action_xmlid in (
+            'smart_construction_core.action_sc_organization_department',
+            'smart_construction_core.action_sc_product_job_management_v1',
+            'smart_construction_core.action_sc_approval_policy',
+            'smart_construction_core.action_business_role',
+            'smart_construction_core.action_sc_product_data_permission_v1',
+            'smart_construction_core.action_sc_product_system_parameter_v1',
+        ):
+            self.assertIn(
+                config_group,
+                self.env.ref(action_xmlid).groups_id,
+                action_xmlid,
+            )
 
         def make_user(login, groups, managed=True):
             return Users.create({
@@ -1484,10 +1577,171 @@ class TestScenarioDirectInitialization(TransactionCase):
             'b02_config_admin',
             [base_group, config_group],
         )
+        managed_config_admin = make_user(
+            'b03_managed_config_admin',
+            [base_group, self.env.ref(
+                'smart_construction_core.group_sc_role_business_admin'
+            )],
+        )
+        managed_config_groups = (
+            managed_config_admin.groups_id
+            | managed_config_admin.groups_id.trans_implied_ids
+        )
+        self.assertIn(config_group, managed_config_groups)
+        for removed_group in (
+            full_role_group,
+            full_capability_group,
+            data_read_group,
+            contact_manager_group,
+            configuration_approver_group,
+            hr_user_group,
+        ):
+            self.assertNotIn(removed_group, managed_config_groups)
+        for model_name, operation in (
+            ('construction.contract', 'read'),
+            ('payment.request', 'read'),
+            ('sc.material.outbound', 'read'),
+            ('sc.equipment.plan', 'read'),
+            ('sc.settlement.order', 'read'),
+            ('sc.tax.filing', 'read'),
+            ('sc.labor.subcontract.report', 'read'),
+        ):
+            self.assertFalse(
+                self.env[model_name].with_user(config_admin).check_access_rights(
+                    operation,
+                    raise_exception=False,
+                ),
+                model_name,
+            )
+        self.assertTrue(
+            self.env['project.project'].with_user(config_admin).check_access_rights(
+                'read',
+                raise_exception=False,
+            )
+        )
+        self.assertFalse(
+            self.env['project.project'].with_user(config_admin).check_access_rights(
+                'create',
+                raise_exception=False,
+            )
+        )
+        self.assertTrue(
+            self.env['sc.dictionary'].with_user(config_admin).check_access_rights(
+                'create',
+                raise_exception=False,
+            )
+        )
+        self.assertTrue(
+            self.env['hr.employee'].with_user(config_admin).check_access_rights(
+                'create',
+                raise_exception=False,
+            )
+        )
+        department = self.env['hr.department'].with_user(config_admin).create({
+            'name': 'B03 企业配置部',
+            'company_id': company.id,
+        })
+        self.assertEqual(department.company_id, company)
+        dictionary = self.env['sc.dictionary'].with_user(config_admin).create({
+            'type': 'fee_type',
+            'code': 'B03_PROBE',
+            'name': 'B03 配置字典',
+        })
+        self.assertEqual(dictionary.code, 'B03_PROBE')
+        approval_probe = self.env['sc.approval.policy'].with_user(
+            config_admin
+        ).with_context(allowed_company_ids=company.ids).create({
+            'name': 'B03 configuration administrator approval probe',
+            'company_id': company.id,
+            'target_model': 'project.project',
+            'approval_required': False,
+            'mode': 'none',
+        })
+        self.assertEqual(approval_probe.company_id, company)
         finance_target = make_user('b02_finance_target', [base_group])
         project_target = make_user('b02_project_target', [base_group])
+        amount_reader = make_user('b03_amount_reader', [base_group])
         scope_target = make_user('b02_scope_target', [base_group])
         shrink_target = make_user('b02_shrink_target', [base_group])
+        project = self.env['project.project'].sudo().create({
+            'name': 'B03 project scope selection',
+            'project_code': 'B03-SCOPE-001',
+            'company_id': company.id,
+            'budget_total': 1250000.0,
+            'cost_committed': 320000.0,
+            'cost_actual': 210000.0,
+        })
+        config_project = project.with_user(config_admin).with_context(
+            allowed_company_ids=company.ids,
+        )
+        self.assertEqual(
+            config_project.read([
+                'name',
+                'project_code',
+                'company_id',
+                'lifecycle_state',
+            ])[0]['name'],
+            'B03 project scope selection',
+        )
+        project_financial_fields = (
+            'analytic_account_balance',
+            'budget_total',
+            'cost_committed',
+            'cost_actual',
+            'cost_variance',
+            'pay_contract_total',
+            'pay_settlement_total',
+            'pay_paid_total',
+            'pay_unpaid_total',
+            'funding_cap_amount',
+            'funding_reserved_amount',
+            'funding_remaining_amount',
+            'boq_amount_total',
+            'boq_amount_building',
+            'boq_amount_installation',
+            'boq_amount_leaf_total',
+            'budget_active_cost_target',
+            'budget_active_revenue_target',
+            'cost_ledger_amount_actual',
+            'cost_budget_gap',
+            'contract_amount',
+            'subcontract_amount',
+            'contract_income_total',
+            'contract_expense_total',
+            'dashboard_revenue_actual',
+            'dashboard_cost_actual',
+            'dashboard_profit_actual',
+            'dashboard_invoice_amount',
+            'dashboard_payment_in',
+            'dashboard_payment_out',
+        )
+        self.assertEqual(
+            {
+                name
+                for name, field in self.env['project.project']._fields.items()
+                if field.type == 'monetary'
+            },
+            set(project_financial_fields),
+        )
+        self.assertFalse(
+            set(project_financial_fields)
+            & set(config_project.fields_get(project_financial_fields))
+        )
+        for field_name in project_financial_fields:
+            with self.subTest(field=field_name):
+                with self.assertRaises(AccessError):
+                    config_project.read([field_name])
+        member_scope = self.env['sc.project.member.assignment'].with_user(
+            config_admin
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            'project_id': project.id,
+            'user_id': scope_target.id,
+            'source': 'manual',
+        })
+        self.assertEqual(member_scope.project_id, project)
+        self.assertEqual(member_scope.user_id, scope_target)
         reviewer = make_user(
             'b02_approval_reviewer',
             [base_group, finance_manager_group],
@@ -1532,6 +1786,70 @@ class TestScenarioDirectInitialization(TransactionCase):
             finance_assignment._source(),
             finance_target.sudo().sc_group_authority_state['sources'],
         )
+
+        # A real project-operating role can read stored financial facts after
+        # its project financial capability is granted. Revoking that role
+        # removes the field access again without changing the project record.
+        amount_reader_assignment = assign_and_activate(
+            product_roles['pm'],
+            amount_reader,
+        )
+        project.sudo().write({'user_id': amount_reader.id})
+        amount_reader_project = project.with_user(amount_reader).with_context(
+            allowed_company_ids=company.ids,
+        )
+        allowed_amount_values = amount_reader_project.read([
+            'budget_total',
+            'cost_committed',
+            'cost_actual',
+            'cost_variance',
+            'boq_amount_total',
+            'boq_amount_building',
+            'boq_amount_installation',
+            'boq_amount_leaf_total',
+        ])[0]
+        self.assertEqual(allowed_amount_values['budget_total'], 1250000.0)
+        amount_reader_assignment.action_revoke()
+        amount_reader_assignment.invalidate_recordset()
+        amount_reader.invalidate_recordset()
+        self.assertFalse(amount_reader.has_group(
+            'smart_construction_core.group_sc_cap_project_financial_read'
+        ))
+        with self.assertRaises(AccessError):
+            amount_reader_project.read(['budget_total'])
+
+        authorizing_config_admin = make_user(
+            'b03_authorizing_config_admin',
+            [base_group, config_group],
+        )
+        independent_pm_assignment = Assignments.with_user(
+            authorizing_config_admin
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            'role_id': product_roles['pm'].id,
+            'user_id': config_admin.id,
+        })
+        independent_pm_assignment.action_activate()
+        independent_pm_assignment.invalidate_recordset()
+        self.assertEqual(independent_pm_assignment.state, 'active')
+        self.assertTrue(
+            config_admin.has_group(
+                'smart_construction_core.group_sc_cap_project_manager'
+            )
+        )
+        independent_pm_assignment.action_revoke()
+        independent_pm_assignment.invalidate_recordset()
+        config_admin.invalidate_recordset()
+        self.assertEqual(independent_pm_assignment.state, 'revoked')
+        self.assertFalse(
+            config_admin.has_group(
+                'smart_construction_core.group_sc_cap_project_manager'
+            )
+        )
+        self.assertTrue(config_admin.has_group(
+            'smart_construction_core.group_sc_cap_business_config_admin'
+        ))
 
         # B02-03: self-granting through the ordinary enterprise flow is denied.
         config_admin.sc_runtime_user_managed = True
@@ -1922,19 +2240,16 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'active',
                 'lang',
                 'tz',
-                'sc_personnel_department_id',
-                'sc_personnel_job_id',
-                'sc_personnel_active',
             ]],
         )
         self.assertEqual(Users.get_import_templates(), [{
-            'label': '建筑企业用户批量导入模板',
+            'label': '建筑企业用户账号批量导入模板',
             'template': (
                 '/smart_construction_core/static/csv/'
                 'sc_user_import_template.csv'
             ),
         }])
-        department = self.env['hr.department'].sudo().create({
+        department = self.env['hr.department'].with_user(config_admin).create({
             'name': 'B02 工程管理部',
             'company_id': company.id,
         })
@@ -1947,7 +2262,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                 row for row in csv.DictReader(handle)
                 if row['sc_job_code'] == 'PM-001'
             )
-        standard_job = self.env['hr.job'].sudo().create({
+        standard_job = self.env['hr.job'].with_user(config_admin).create({
             'company_id': company.id,
             'sc_job_code': standard_job_row['sc_job_code'],
             'name': standard_job_row['name'],
@@ -1959,25 +2274,19 @@ class TestScenarioDirectInitialization(TransactionCase):
                 'b02_import_user_one',
                 'B02 Import User One',
                 'b02_import_user_one@example.invalid',
-                '13800000001',
+                'synthetic-phone-1',
                 '1',
                 'zh_CN',
                 'Asia/Shanghai',
-                department.name,
-                standard_job.name,
-                '1',
             ],
             [
                 'b02_import_user_two',
                 'B02 Import User Two',
                 'b02_import_user_two@example.invalid',
-                '13800000002',
+                'synthetic-phone-2',
                 '1',
                 'zh_CN',
                 'Asia/Shanghai',
-                department.name,
-                standard_job.name,
-                '1',
             ],
         ]
         buffer = io.StringIO(newline='')
@@ -2025,25 +2334,78 @@ class TestScenarioDirectInitialization(TransactionCase):
             {'b02_import_user_one', 'b02_import_user_two'},
         )
         self.assertEqual(
-            set(imported_users.mapped('sc_personnel_department_id')),
-            {department},
-        )
-        self.assertEqual(
-            set(imported_users.mapped('sc_personnel_job_id')),
-            {standard_job},
-        )
-        self.assertEqual(
             set(imported_users.mapped('phone')),
-            {'13800000001', '13800000002'},
-        )
-        self.assertFalse(
-            imported_users.filtered(lambda user: not user.sc_personnel_active)
+            {'synthetic-phone-1', 'synthetic-phone-2'},
         )
         self.assertFalse(
             self.env['sc.user.role.assignment'].sudo().search([
                 ('user_id', 'in', imported_users.ids),
             ])
         )
+        import_env.flush_all()
+        self.env.flush_all()
+        self.assertFalse(self.env['hr.employee'].sudo().with_context(
+            active_test=False
+        ).search([
+            ('user_id', 'in', imported_users.ids),
+            ('company_id', '=', company.id),
+        ]))
+        employee_user = imported_users[0].with_user(config_admin)
+        employee_user.action_sc_ensure_employee_profile()
+        employee_user.write({
+            'sc_personnel_department_id': department.id,
+            'sc_personnel_job_id': standard_job.id,
+            'sc_personnel_active': True,
+        })
+        import_env.flush_all()
+        self.env.flush_all()
+        employee = self.env['hr.employee'].sudo().with_context(
+            active_test=False,
+        ).search([
+            ('user_id', '=', imported_users[0].id),
+            ('company_id', '=', company.id),
+        ], limit=1)
+        self.assertTrue(employee)
+        self.assertEqual(employee.user_id, imported_users[0])
+        self.assertEqual(employee.company_id, company)
+        self.assertEqual(employee.department_id, department)
+        self.assertEqual(employee.job_id, standard_job)
+        account_action = self.env.ref(
+            'smart_construction_core.action_sc_runtime_user_management'
+        )
+        employee_action = self.env.ref(
+            'smart_construction_core.action_sc_employee_management'
+        )
+        self.assertEqual(account_action.name, '用户账号')
+        self.assertEqual(account_action.res_model, 'res.users')
+        self.assertNotEqual(
+            account_action.view_ids.mapped('view_id'),
+            employee_action.view_ids.mapped('view_id'),
+        )
+        self.assertEqual(employee_action.name, '员工档案')
+        self.assertEqual(employee_action.res_model, 'res.users')
+        account_form = self.env.ref(
+            'smart_construction_core.view_sc_runtime_user_form'
+        ).arch_db
+        employee_form = self.env.ref(
+            'smart_construction_core.view_sc_employee_form'
+        ).arch_db
+        employee_tree = self.env.ref(
+            'smart_construction_core.view_sc_employee_tree'
+        ).arch_db
+        self.assertIn('create="0"', employee_tree)
+        self.assertIn('create="0"', employee_form)
+        for field_name in (
+            'employee_id',
+            'sc_personnel_department_id',
+            'sc_personnel_job_id',
+            'sc_personnel_active',
+            'sc_profile_document_ids',
+        ):
+            self.assertNotIn('name="%s"' % field_name, account_form)
+            self.assertIn('name="%s"' % field_name, employee_form)
+        with self.assertRaises(AccessError):
+            employee.with_user(config_admin).unlink()
         privileged = self.env['res.groups'].sudo().browse([
             self.env.ref('base.group_system').id,
             self.env.ref('smart_core.group_smart_core_admin').id,
@@ -2826,12 +3188,18 @@ class TestScenarioDirectInitialization(TransactionCase):
                      if node.get('name') == 'property_account_payable_id')
         declared = ast.literal_eval(field.get('options'))['relation_entry']
         supplier_menu = self.env.ref('smart_construction_core.menu_sc_supplier_partner')
-        role = self.env.ref('smart_construction_core.group_sc_role_business_admin')
+        role = self.env.ref('smart_construction_core.group_sc_role_partner_manager')
         company = self.env.company
         user = self.env['res.users'].with_context(no_reset_password=True).create({
-            'name': 'Supplier account configuration administrator', 'login': 'supplier-account-config-admin',
+            'name': 'Supplier partner manager', 'login': 'supplier-partner-manager',
             'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
-            'groups_id': [(6, 0, [self.env.ref('base.group_user').id, role.id])],
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                role.id,
+                self.env.ref(
+                    'smart_construction_core.group_sc_cap_accounting_manager'
+                ).id,
+            ])],
         })
         scene_publisher = self.env.ref(
             'smart_construction_scene.action_sc_enterprise_scenario_activation',

@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 REQUIRED_SCOPE_FILES = {
     "addons/smart_core/handlers/api_data.py": ["apply_project_scope_domain", "selected_project_id_from_context"],
     "addons/smart_core/handlers/api_data_write.py": ["record_in_project_scope", "selected_project_id_from_context"],
-    "addons/smart_core/handlers/api_data_batch.py": ["apply_project_scope_domain", "selected_project_id_from_context"],
+    "addons/smart_core/handlers/api_data_batch.py": ["apply_business_scope_domain"],
     "addons/smart_core/handlers/api_data_unlink.py": ["apply_project_scope_domain", "selected_project_id_from_context"],
     "addons/smart_core/handlers/api_onchange.py": ["record_in_project_scope", "selected_project_id_from_context"],
     "addons/smart_core/handlers/chatter_post.py": ["record_in_project_scope", "selected_project_id_from_context"],

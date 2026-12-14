@@ -37,7 +37,7 @@ class ResUsers(models.Model):
     @api.model
     def get_import_templates(self):
         return [{
-            "label": _("建筑企业用户批量导入模板"),
+            "label": _("建筑企业用户账号批量导入模板"),
             "template": (
                 "/smart_construction_core/static/csv/"
                 "sc_user_import_template.csv"

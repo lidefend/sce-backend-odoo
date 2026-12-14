@@ -104,10 +104,10 @@
       <field name="arch" type="xml">
         <form string="人事薪酬办理">
           <header>
-            <button name="action_submit" type="object" string="提交" class="btn-primary" invisible="state != 'draft'" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_business_config_admin,smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager"/>
-            <button name="action_done" type="object" string="完成核算" class="btn-primary" invisible="state != 'in_progress'" groups="smart_construction_core.group_sc_cap_business_config_admin,smart_construction_core.group_sc_cap_project_manager"/>
-            <button name="action_cancel" type="object" string="取消" invisible="state not in ['draft', 'in_progress']" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_business_config_admin,smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager"/>
-            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state != 'cancel'" groups="smart_construction_core.group_sc_cap_business_config_admin,smart_construction_core.group_sc_cap_project_manager"/>
+            <button name="action_submit" type="object" string="提交" class="btn-primary" invisible="state != 'draft'" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager"/>
+            <button name="action_done" type="object" string="完成核算" class="btn-primary" invisible="state != 'in_progress'" groups="smart_construction_core.group_sc_cap_project_manager"/>
+            <button name="action_cancel" type="object" string="取消" invisible="state not in ['draft', 'in_progress']" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_project_user,smart_construction_core.group_sc_cap_project_manager"/>
+            <button name="action_reset_draft" type="object" string="重置草稿" invisible="state != 'cancel'" groups="smart_construction_core.group_sc_cap_project_manager"/>
             <field name="state" widget="statusbar" statusbar_visible="draft,in_progress,done,cancel"/>
           </header>
           <sheet>
@@ -237,7 +237,7 @@
       <field name="search_view_id" ref="smart_construction_core.view_sc_hr_payroll_document_search"/>
       <field name="domain">[('fact_type', '=', 'social_person_registration')]</field>
       <field name="context">{'default_fact_type': 'social_person_registration', 'search_default_social_person_registration': 1}</field>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator'), ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator')])]"/>
     </record>
 
     <record id="action_sc_social_registration" model="ir.actions.act_window">
@@ -247,7 +247,7 @@
       <field name="search_view_id" ref="smart_construction_core.view_sc_hr_payroll_document_search"/>
       <field name="domain">[('fact_type', '=', 'social_registration')]</field>
       <field name="context">{'default_fact_type': 'social_registration', 'search_default_social_registration': 1}</field>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator'), ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator')])]"/>
     </record>
 
     <record id="action_sc_subsidy" model="ir.actions.act_window">
@@ -257,7 +257,7 @@
       <field name="search_view_id" ref="smart_construction_core.view_sc_hr_payroll_document_search"/>
       <field name="domain">[('fact_type', '=', 'subsidy')]</field>
       <field name="context">{'default_fact_type': 'subsidy', 'search_default_subsidy': 1}</field>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator'), ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator')])]"/>
     </record>
 
     <record id="action_sc_salary_registration" model="ir.actions.act_window">
@@ -267,7 +267,7 @@
       <field name="search_view_id" ref="smart_construction_core.view_sc_hr_payroll_document_search"/>
       <field name="domain">[('fact_type', '=', 'salary_registration')]</field>
       <field name="context">{'default_fact_type': 'salary_registration', 'search_default_salary_registration': 1}</field>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator'), ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator')])]"/>
     </record>
 
     <record id="action_sc_bonus" model="ir.actions.act_window">
@@ -277,7 +277,7 @@
       <field name="search_view_id" ref="smart_construction_core.view_sc_hr_payroll_document_search"/>
       <field name="domain">[('fact_type', '=', 'bonus')]</field>
       <field name="context">{'default_fact_type': 'bonus', 'search_default_bonus': 1}</field>
-      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator'), ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+      <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator')])]"/>
     </record>
 
     <record id="view_sc_hr_salary_payment_search" model="ir.ui.view">
@@ -381,11 +381,11 @@
       <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_manager')])]"/>
     </record>
 
-    <menuitem id="menu_sc_social_person_registration" name="社保人员登记" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_social_person_registration" sequence="30" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_business_config_admin" />
-    <menuitem id="menu_sc_social_registration" name="社保登记" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_social_registration" sequence="40" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_business_config_admin" />
-    <menuitem id="menu_sc_salary_registration" name="项目管理人员工资登记" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_salary_registration" sequence="45" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_business_config_admin" />
-    <menuitem id="menu_sc_subsidy" name="补助" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_subsidy" sequence="50" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_business_config_admin" />
-    <menuitem id="menu_sc_bonus" name="奖金" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_bonus" sequence="60" groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_business_config_admin" />
+    <menuitem id="menu_sc_social_person_registration" name="社保人员登记" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_social_person_registration" sequence="30" groups="smart_construction_core.group_sc_cap_business_initiator" />
+    <menuitem id="menu_sc_social_registration" name="社保登记" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_social_registration" sequence="40" groups="smart_construction_core.group_sc_cap_business_initiator" />
+    <menuitem id="menu_sc_salary_registration" name="项目管理人员工资登记" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_salary_registration" sequence="45" groups="smart_construction_core.group_sc_cap_business_initiator" />
+    <menuitem id="menu_sc_subsidy" name="补助" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_subsidy" sequence="50" groups="smart_construction_core.group_sc_cap_business_initiator" />
+    <menuitem id="menu_sc_bonus" name="奖金" parent="smart_construction_core.menu_sc_hr_admin_center" action="smart_construction_core.action_sc_bonus" sequence="60" groups="smart_construction_core.group_sc_cap_business_initiator" />
 
   </data>
 </odoo>

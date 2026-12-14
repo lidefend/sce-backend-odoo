@@ -86,12 +86,12 @@ class TestDataPermissionNativeLowcode(TransactionCase):
         "sc_permission_project_scope",
     )
 
-    # Sibling entry on the same model: 人员档案 keeps its own route and its own
+    # Sibling entry on the same model: 用户账号 keeps its own route and its own
     # view, and owns no business config contract at all, so the retirement of
     # action 886 must not reach it.
     SIBLING = {
         "action_xmlid": "action_sc_runtime_user_management",
-        "action_name": "人员档案",
+        "action_name": "用户账号",
         "view_xmlid": "view_sc_runtime_user_form",
     }
 
@@ -348,7 +348,7 @@ class TestDataPermissionNativeLowcode(TransactionCase):
         )
 
     def test_the_retirement_does_not_leak_to_the_sibling_action(self):
-        """人员档案 (736) shares the model but owns its own route and view."""
+        """用户账号 shares the model but owns its own route and view."""
         for contract_xmlid, (_action, _model, _view, _title) in self.ENTRIES.items():
             entry_name = self._contract(contract_xmlid).name
             sibling = self.env.ref(
@@ -361,7 +361,7 @@ class TestDataPermissionNativeLowcode(TransactionCase):
                     sibling_views.get("form"),
                     self.env.ref("smart_construction_core.%s" % self.SIBLING["view_xmlid"]).id,
                 )
-                # 人员档案 owns no business config contract on this model, so the
+                # 用户账号 owns no business config contract on this model, so the
                 # retired entry must never be resolved as its structure writer.
                 configs = self._contracts()._effective_view_orchestration_contracts(
                     sibling.res_model, view_type="form",

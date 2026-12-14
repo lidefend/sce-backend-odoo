@@ -92,13 +92,13 @@
         </record>
 
         <record id="rule_sc_business_config_admin_project_project" model="ir.rule">
-            <field name="name">SC Business Config Admin - project.project ALL</field>
+            <field name="name">SC Business Config Admin - project.project read for member scope</field>
             <field name="model_id" ref="project.model_project_project"/>
-            <field name="domain_force">[(1,'=',1)]</field>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
             <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
         </record>
 
@@ -318,17 +318,6 @@
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_finance_read'))]"/>
         </record>
 
-        <record id="rule_sc_config_admin_construction_contract" model="ir.rule">
-            <field name="name">SC Config Admin - construction.contract ALL</field>
-            <field name="model_id" ref="model_construction_contract"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
         <record id="rule_sc_business_initiator_construction_contract_income" model="ir.rule">
             <field name="name">SC Business Initiator - construction.contract.income own or project member</field>
             <field name="model_id" ref="model_construction_contract_income"/>
@@ -384,17 +373,6 @@
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_finance_read'))]"/>
         </record>
 
-        <record id="rule_sc_config_admin_construction_contract_income" model="ir.rule">
-            <field name="name">SC Config Admin - construction.contract.income ALL</field>
-            <field name="model_id" ref="model_construction_contract_income"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
         <record id="rule_sc_business_initiator_construction_contract_expense" model="ir.rule">
             <field name="name">SC Business Initiator - construction.contract.expense own or project member</field>
             <field name="model_id" ref="model_construction_contract_expense"/>
@@ -448,17 +426,6 @@
             <field name="perm_create" eval="False"/>
             <field name="perm_unlink" eval="False"/>
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_finance_read'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_construction_contract_expense" model="ir.rule">
-            <field name="name">SC Config Admin - construction.contract.expense ALL</field>
-            <field name="model_id" ref="model_construction_contract_expense"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
         </record>
 
         <record id="rule_sc_business_initiator_general_contract" model="ir.rule">
@@ -753,17 +720,6 @@
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_executive_approver'))]"/>
         </record>
 
-        <record id="rule_sc_config_admin_payment_request" model="ir.rule">
-            <field name="name">SC Config Admin - payment.request ALL</field>
-            <field name="model_id" ref="model_payment_request"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
         <record id="rule_sc_business_initiator_payment_execution" model="ir.rule">
             <field name="name">SC Business Initiator - sc.payment.execution by project member</field>
             <field name="model_id" ref="model_sc_payment_execution"/>
@@ -852,17 +808,6 @@
             <field name="perm_create" eval="True"/>
             <field name="perm_unlink" eval="True"/>
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_finance_manager'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_payment_request_line" model="ir.rule">
-            <field name="name">SC Config Admin - payment.request.line ALL</field>
-            <field name="model_id" ref="model_payment_request_line"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
         </record>
 
         <!-- =========================================================
@@ -2380,208 +2325,6 @@
                                        (4, ref('smart_construction_core.group_sc_cap_finance_manager'))]"/>
         </record>
 
-        <!-- =========================================================
-             业务配置管理员：历史数据整理可见面
-             - 用于用户整理迁移后的业务数据；不改变普通经办/只读角色的项目边界
-        ========================================================== -->
-        <record id="rule_sc_config_admin_material_outbound_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.material.outbound ALL</field>
-            <field name="model_id" ref="model_sc_material_outbound"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_material_outbound_line_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.material.outbound.line ALL</field>
-            <field name="model_id" ref="model_sc_material_outbound_line"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_project_material_plan_all" model="ir.rule">
-            <field name="name">SC Config Admin - project.material.plan ALL</field>
-            <field name="model_id" ref="model_project_material_plan"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_project_material_plan_line_all" model="ir.rule">
-            <field name="name">SC Config Admin - project.material.plan.line ALL</field>
-            <field name="model_id" ref="model_project_material_plan_line"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_labor_settlement_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.labor.settlement ALL</field>
-            <field name="model_id" ref="model_sc_labor_settlement"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_labor_settlement_line_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.labor.settlement.line ALL</field>
-            <field name="model_id" ref="model_sc_labor_settlement_line"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_equipment_plan_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.equipment.plan ALL</field>
-            <field name="model_id" ref="model_sc_equipment_plan"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_equipment_plan_line_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.equipment.plan.line ALL</field>
-            <field name="model_id" ref="model_sc_equipment_plan_line"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_equipment_usage_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.equipment.usage ALL</field>
-            <field name="model_id" ref="model_sc_equipment_usage"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_equipment_settlement_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.equipment.settlement ALL</field>
-            <field name="model_id" ref="model_sc_equipment_settlement"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_equipment_settlement_line_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.equipment.settlement.line ALL</field>
-            <field name="model_id" ref="model_sc_equipment_settlement_line"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_material_price_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.material.price ALL</field>
-            <field name="model_id" ref="model_sc_material_price"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_material_rental_order_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.material.rental.order ALL</field>
-            <field name="model_id" ref="model_sc_material_rental_order"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_material_rental_order_line_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.material.rental.order.line ALL</field>
-            <field name="model_id" ref="model_sc_material_rental_order_line"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_material_rental_settlement_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.material.rental.settlement ALL</field>
-            <field name="model_id" ref="model_sc_material_rental_settlement"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_material_rental_settlement_line_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.material.rental.settlement.line ALL</field>
-            <field name="model_id" ref="model_sc_material_rental_settlement_line"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_settlement_order_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.settlement.order ALL</field>
-            <field name="model_id" ref="model_sc_settlement_order"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_config_admin_settlement_order_line_all" model="ir.rule">
-            <field name="name">SC Config Admin - sc.settlement.order.line ALL</field>
-            <field name="model_id" ref="model_sc_settlement_order_line"/>
-            <field name="domain_force">[(1,'=',1)]</field>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
         <record id="rule_sc_fund_account_operation_company" model="ir.rule">
             <field name="name">SC Fund Account Operation - allowed company</field>
             <field name="model_id" ref="model_sc_fund_account_operation"/>
@@ -2946,27 +2689,6 @@
             <field name="perm_unlink" eval="True"/>
         </record>
 
-        <record id="rule_sc_workflow_instance_tenant_business_admin_company" model="ir.rule">
-            <field name="name">Workflow instance: tenant business admin allowed company</field>
-            <field name="model_id" ref="model_sc_workflow_instance"/>
-            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_workflow_workitem_tenant_business_admin_company" model="ir.rule">
-            <field name="name">Workflow workitem: tenant business admin allowed company</field>
-            <field name="model_id" ref="model_sc_workflow_workitem"/>
-            <field name="domain_force">['|', ('instance_id.company_id', '=', False), ('instance_id.company_id', 'in', company_ids)]</field>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
-        <record id="rule_sc_workflow_log_tenant_business_admin_company" model="ir.rule">
-            <field name="name">Workflow log: tenant business admin allowed company</field>
-            <field name="model_id" ref="model_sc_workflow_log"/>
-            <field name="domain_force">['|', ('instance_id.company_id', '=', False), ('instance_id.company_id', 'in', company_ids)]</field>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
-
         <record id="rule_sc_boq_version_project_scope" model="ir.rule">
             <field name="name">BOQ version: project member scope</field>
             <field name="model_id" ref="model_project_boq_version"/>
@@ -3243,12 +2965,6 @@
             <field name="domain_force">[('requester_id', '=', user.id)]</field>
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_initiator'))]"/>
         </record>
-        <record id="rule_sc_business_config_hr_payroll_document" model="ir.rule">
-            <field name="name">SC Business Config - payroll ALL</field>
-            <field name="model_id" ref="model_sc_hr_payroll_document"/>
-            <field name="domain_force">[(1, '=', 1)]</field>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
-        </record>
         <record id="rule_sc_project_user_hr_payroll_document" model="ir.rule">
             <field name="name">SC Project User - project payroll own or project member</field>
             <field name="model_id" ref="model_sc_hr_payroll_document"/>
@@ -3314,11 +3030,6 @@
             <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
             <field name="perm_read" eval="True"/><field name="perm_write" eval="True"/><field name="perm_create" eval="True"/><field name="perm_unlink" eval="False"/>
-        </record>
-        <record id="rule_sc_office_asset_company" model="ir.rule">
-            <field name="name">办公资产仅限允许公司</field><field name="model_id" ref="model_sc_office_asset"/>
-            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
-            <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_cap_business_config_admin'))]"/>
         </record>
         <record id="rule_sc_product_mail_notification_recipient" model="ir.rule">
             <field name="name">消息通知仅限当前收件人</field><field name="model_id" ref="mail.model_mail_notification"/>

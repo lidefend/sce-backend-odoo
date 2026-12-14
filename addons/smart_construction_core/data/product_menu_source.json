@@ -600,6 +600,12 @@
       "release_state": "released"
     },
     {
+      "menu_xmlid": "smart_construction_core.menu_sc_employee_management",
+      "delivery": "RELEASED_FOUNDATION",
+      "source_kind": "p1_locked_menu_surface_projection",
+      "release_state": "released"
+    },
+    {
       "menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
       "delivery": "RELEASED_FOUNDATION",
       "source_kind": "p1_locked_menu_surface_projection",
@@ -1099,54 +1105,12 @@
         },
         {
           "role_code": "business_config_admin",
-          "label": "业务配置管理员（全功能）",
+          "label": "业务配置管理员",
           "precedence": 20,
           "company_scope_mode": "authorized_companies",
           "operation_strategy_scope": "all",
-          "business_capabilities": [
-            "accounting.manage",
-            "accounting.operate",
-            "accounting.view",
-            "contract.approve",
-            "contract.operate",
-            "contract.view",
-            "cost.approve",
-            "cost.operate",
-            "cost.view",
-            "data.view",
-            "equipment.approve",
-            "equipment.operate",
-            "equipment.view",
-            "finance.approve",
-            "finance.operate",
-            "finance.view",
-            "labor.approve",
-            "labor.operate",
-            "labor.view",
-            "material.approve",
-            "material.operate",
-            "material.view",
-            "partner.manage",
-            "project.approve",
-            "project.operate",
-            "project.view",
-            "purchase.approve",
-            "purchase.operate",
-            "purchase.view",
-            "quality.approve",
-            "quality.inspect",
-            "quality.rectify",
-            "safety.approve",
-            "safety.inspect",
-            "safety.rectify",
-            "settlement.approve",
-            "settlement.operate",
-            "settlement.view",
-            "subcontract.approve",
-            "subcontract.operate",
-            "subcontract.view"
-          ],
-          "exclusive_surface": true,
+          "business_capabilities": [],
+          "exclusive_surface": false,
           "group_xmlids": [
             "smart_construction_core.group_sc_role_business_admin"
           ],
@@ -1375,9 +1339,7 @@
             "business_config_admin": {
               "landing_scene_candidates": [
                 "workspace.home",
-                "enterprise.setup",
-                "projects.list",
-                "projects.ledger"
+                "enterprise.setup"
               ]
             },
             "system_admin": {
@@ -1497,9 +1459,7 @@
             "business_config_admin": {
               "landing_scene_candidates": [
                 "workspace.home",
-                "enterprise.setup",
-                "projects.list",
-                "projects.ledger"
+                "enterprise.setup"
               ]
             },
             "system_admin": {
@@ -1777,7 +1737,7 @@
       ],
       "prerequisites": [
         "企业管理员权限",
-        "已建立用户、员工、部门和岗位",
+        "已建立员工档案、用户账号、部门和岗位",
         "可分配角色和允许公司"
       ],
       "result_objects": [
@@ -1832,7 +1792,7 @@
       "exclusions": [],
       "context": "当前企业；从产品配置或企业初始化进入，完成后返回原用户列表",
       "references": [
-        "与 admin.organization 的人员维护使用同一 res.users 身份。"
+        "员工档案、用户账号与业务权限配置共享同一 res.users 身份，但分别由独立产品和动作面维护。"
       ]
     },
     {

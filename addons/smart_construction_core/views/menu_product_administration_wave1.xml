@@ -30,10 +30,20 @@
             <field name="active">True</field>
         </record>
         <record id="menu_sc_runtime_user_management" model="ir.ui.menu">
-            <field name="name">人员档案</field>
+            <field name="name">用户账号</field>
             <field name="parent_id" ref="smart_construction_core.menu_sc_hr_admin_center"/>
+            <field name="action" ref="smart_construction_core.action_sc_runtime_user_management"/>
             <field name="sequence">30</field>
             <field name="active">True</field>
+            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin'), ref('smart_core.group_smart_core_admin')])]"/>
+        </record>
+        <record id="menu_sc_employee_management" model="ir.ui.menu">
+            <field name="name">员工档案</field>
+            <field name="parent_id" ref="smart_construction_core.menu_sc_hr_admin_center"/>
+            <field name="action" ref="smart_construction_core.action_sc_employee_management"/>
+            <field name="sequence">20</field>
+            <field name="active">True</field>
+            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin'), ref('smart_core.group_smart_core_admin')])]"/>
         </record>
         <record id="menu_sc_certificate_registration" model="ir.ui.menu">
             <field name="name">证书管理</field>
@@ -51,13 +61,13 @@
             <field name="search_view_id" ref="smart_construction_core.view_sc_hr_payroll_document_search"/>
             <field name="domain">[('fact_type', 'in', ['salary_registration', 'subsidy', 'bonus'])]</field>
             <field name="context">{}</field>
-            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator'), ref('smart_construction_core.group_sc_cap_business_config_admin'), ref('smart_construction_core.group_sc_business_full')])]"/>
+            <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_initiator'), ref('smart_construction_core.group_sc_business_full')])]"/>
         </record>
         <menuitem id="menu_sc_payroll_management"
                   name="工资薪酬"
                   parent="smart_construction_core.menu_sc_hr_admin_center"
                   action="smart_construction_core.action_sc_payroll_management"
                   sequence="60"
-                  groups="smart_construction_core.group_sc_cap_business_initiator,smart_construction_core.group_sc_cap_business_config_admin"/>
+                  groups="smart_construction_core.group_sc_cap_business_initiator"/>
     </data>
 </odoo>
