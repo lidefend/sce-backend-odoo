@@ -57,6 +57,8 @@ PERMISSIONS_MODULE = "unified_page_contract_v2_permissions"
 ACTION_LOADER = "loadActionContractV2"
 MODEL_LOADER = "loadModelContractV2"
 SHARED_LOADER = "loadContractV2"
+ETAG_RELAY = "loadEtagContractV2"
+FULL_LOAD_RELAY = "requireContractV2Load"
 SINGLE_FETCH = "intentRequestRaw"
 SINGLE_DECODE = "decodeContractV2Snapshot"
 ENTRY_BRANCH_FN = "_dispatch_native_surface_source"
@@ -209,13 +211,22 @@ def _check_frontend(source: str, errors: list[str]) -> None:
         for required in (SINGLE_FETCH, SINGLE_DECODE):
             if required not in shared:
                 errors.append(f"{label}: {SHARED_LOADER} must own the {required} step")
-    for name in (ACTION_LOADER, MODEL_LOADER):
+    # Action entry revalidates authorized cached projections through the shared
+    # fetch and decoder. Check the relay itself, so a reference to its name is
+    # insufficient when it stops reaching the authoritative loader.
+    for name, required_loaders in (
+        (ACTION_LOADER, (ETAG_RELAY,)),
+        (MODEL_LOADER, (SHARED_LOADER, FULL_LOAD_RELAY)),
+        (ETAG_RELAY, (SHARED_LOADER,)),
+        (FULL_LOAD_RELAY, (SHARED_LOADER,)),
+    ):
         body = _ts_function_body(source, name)
         if not body:
             errors.append(f"{label}: {name} not found")
             continue
-        if f"{SHARED_LOADER}(" not in body:
-            errors.append(f"{label}: {name} must reach the contract only through {SHARED_LOADER}")
+        for loader in required_loaders:
+            if f"{loader}(" not in body:
+                errors.append(f"{label}: {name} must reach the contract through {loader}")
         for forbidden in (SINGLE_FETCH, SINGLE_DECODE):
             if forbidden in body:
                 errors.append(f"{label}: {name} must not own a private {forbidden} path")

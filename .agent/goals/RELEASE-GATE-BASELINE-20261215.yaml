@@ -33,7 +33,9 @@
         "scripts/verify/frontend_scene_component_bridge_guard.py",
         "scripts/verify/frontend_v2_policy_projection_guard.py",
         "scripts/verify/frontend_action_view_page_actions_guard.py",
-        "scripts/verify/test_frontend_action_view_page_actions_guard.py"
+        "scripts/verify/test_frontend_action_view_page_actions_guard.py",
+        "scripts/verify/contract_v2_entry_equivalence_guard.py",
+        "scripts/verify/test_contract_v2_entry_equivalence_guard.py"
       ],
       "product_behavior": "Payment-read authority governs settlement compliance fields."
     },

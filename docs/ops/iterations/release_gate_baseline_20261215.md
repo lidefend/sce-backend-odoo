@@ -29,3 +29,7 @@
 - ActionView 的行级动作槽位由已发布的行操作声明提供。守卫纳入这个位置和行身份调用，保留精确计数，并验证移除行级裁决时能够拒绝。
 
 首轮输出见 `.runtime/release-gate-baseline/frontend-release-unit.log`，复跑见 `.runtime/release-gate-baseline/frontend-release-unit-fixed.log`。
+
+### 同一契约加载链守卫
+
+专业质量门禁在入口等价性检查发现，快速路径增加 ETag 复用后，Action 入口经缓存重验证转发到统一加载器。旧守卫只识别入口函数直接调用。守卫现逐段验证 Action 的 ETag 转发和 Model 的完整加载分支，保持单一远程请求及单一解码约束。定向反例覆盖绕开 ETag 转发、转发器失去统一加载器和入口私自发请求。 [专业质量门禁](https://github.com/lidefend/sce-backend-odoo/actions/runs/49540872658)

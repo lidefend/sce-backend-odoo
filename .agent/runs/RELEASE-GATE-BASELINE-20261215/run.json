@@ -25,7 +25,9 @@
     "scripts/verify/frontend_scene_component_bridge_guard.py",
     "scripts/verify/frontend_v2_policy_projection_guard.py",
     "scripts/verify/frontend_action_view_page_actions_guard.py",
-    "scripts/verify/test_frontend_action_view_page_actions_guard.py"
+    "scripts/verify/test_frontend_action_view_page_actions_guard.py",
+    "scripts/verify/contract_v2_entry_equivalence_guard.py",
+    "scripts/verify/test_contract_v2_entry_equivalence_guard.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -126,16 +128,28 @@
         "frontend/apps/web/src/views/ActionView.vue",
         "frontend/pnpm-lock.yaml"
       ]
+    },
+    "entry_equivalence": {
+      "target": "verify.contract.entry_equivalence.guard",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/contract_v2_entry_equivalence_guard.py",
+        "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "addons/smart_core/handlers/ui_contract_v2.py"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Read the full local frontend release unit receipt and exact PR #1274 integration checks.",
+  "next_exact_step": "Re-read frontend and professional quality gates for the updated baseline repair.",
   "verification_results": {
     "initial_product_facts": ".runtime/test-baseline/1797336470692821814/receipt.json",
     "settlement_effective_view": ".runtime/release-gate-baseline/installed-settlement-view.json",
     "initial_release_l3_failure": ".runtime/test-baseline/1797337106743328610/odoo.log",
     "release_l3_fixed": ".runtime/release-gate-baseline/l3-fixed/release-business-completion.json",
     "initial_remote_frontend": ".runtime/release-gate-baseline/remote-frontend-initial.log",
-    "frontend_broad_baseline": ".runtime/release-gate-baseline/frontend-release-unit.log"
+    "frontend_broad_baseline": ".runtime/release-gate-baseline/frontend-release-unit.log",
+    "remote_l3_verified": ".runtime/release-gate-baseline/l3-remote/verified.json",
+    "remote_entry_equivalence_failure": ".runtime/release-gate-baseline/remote-professional-final.log"
   }
 }
