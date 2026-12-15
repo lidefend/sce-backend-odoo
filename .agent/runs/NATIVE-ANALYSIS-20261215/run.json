@@ -67,7 +67,11 @@
     "frontend/apps/web/src/app/contracts/analysisFieldMetadata.ts",
     "addons/smart_construction_core/views/projection/product_tax_labor_report_views.xml",
     "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
-    "addons/smart_construction_core/tests/test_approval_contract_closure.py"
+    "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256"
   ],
   "environment": {
     "kind": "runtime",
@@ -127,7 +131,8 @@
         "addons/smart_core/core/native_analysis_search_panel.py",
         "addons/smart_core/utils/load_contract_response_cache.py",
         "addons/smart_core/core/native_analysis_metadata.py",
-        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml"
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json"
       ]
     },
     "native_analysis_assembler": {

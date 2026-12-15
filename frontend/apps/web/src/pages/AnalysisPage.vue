@@ -166,10 +166,14 @@
         </ul>
       </template>
       <div v-if="drilldown && (drilldown.previousOffset !== null || drilldown.nextOffset !== null)" class="analysis-pagination">
-        <ScButton v-if="drilldown.previousOffset !== null" type="button" size="small" variant="secondary" :disabled="drilling"
-          @click="emit('drilldownPage', drilldown.previousOffset)">{{ labels.previous }}</ScButton>
-        <ScButton v-if="drilldown.nextOffset !== null" type="button" size="small" variant="secondary" :disabled="drilling"
-          @click="emit('drilldownPage', drilldown.nextOffset)">{{ labels.next }}</ScButton>
+        <ScButton
+          v-if="drilldown.previousOffset !== null" type="button" size="small" variant="secondary" :disabled="drilling"
+          @click="emit('drilldownPage', drilldown.previousOffset)"
+        >{{ labels.previousRecords }}</ScButton>
+        <ScButton
+          v-if="drilldown.nextOffset !== null" type="button" size="small" variant="secondary" :disabled="drilling"
+          @click="emit('drilldownPage', drilldown.nextOffset)"
+        >{{ labels.nextRecords }}</ScButton>
       </div>
     </section>
     </template>
@@ -222,6 +226,7 @@ const props = defineProps<{
     columnGroup: string; transpose: string; collapse: string; expand: string;
     expandBranch: string; closeBranch: string; loadingBranch: string;
     chartUnavailable: string; previous: string; next: string; record: string; loading: string; close: string;
+    previousRecords: string; nextRecords: string;
   };
 }>();
 const pivotAxes = ['row', 'column'] as const;

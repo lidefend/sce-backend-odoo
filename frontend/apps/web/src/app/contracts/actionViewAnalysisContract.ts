@@ -286,15 +286,15 @@ function decodeAnalysisPanelSection(item: unknown): AnalysisPanelSection {
     const append = (parentId: AnalysisPanelValue | null, depth: number) => {
       const siblings = children.get(parentId) ?? [];
       children.delete(parentId);
-      for (const { parentId: _parentId, ...option } of siblings) {
-        ordered.push({ ...option, depth });
-        append(option.id, depth + 1);
+      for (const { id, label, count } of siblings) {
+        ordered.push({ id, label, count, depth });
+        append(id, depth + 1);
       }
     };
     append(null, 0);
     if (ordered.length !== values.length) throw new Error('ANALYSIS_RESULT_INVALID');
   } else {
-    for (const { parentId: _parentId, ...option } of values) ordered.push({ ...option, depth: 0 });
+    for (const { id, label, count } of values) ordered.push({ id, label, count, depth: 0 });
   }
   return { id: requiredText(row.id), label: requiredText(row.label), select: row.select,
     status: row.status, activeValues: row.activeValues, values: ordered, hierarchical, reasonCode: String(row.reason_code ?? '') };

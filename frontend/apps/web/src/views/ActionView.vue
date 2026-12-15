@@ -580,6 +580,8 @@
           axisPage: t('analysis_axis_page', '分组分页'),
           previous: t('analysis_previous_groups', '上一组结果'),
           next: t('analysis_next_groups', '下一组结果'),
+          previousRecords: t('pagination_prev', '上一页'),
+          nextRecords: t('pagination_next', '下一页'),
           record: t('analysis_record', '记录'),
           loading: t('analysis_drilldown_loading', '正在读取分组记录'),
           close: t('analysis_close_drilldown', '关闭明细'),

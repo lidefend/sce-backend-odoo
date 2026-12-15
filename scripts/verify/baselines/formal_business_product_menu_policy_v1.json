@@ -6801,7 +6801,8 @@
               "view_modes": [
                 "pivot",
                 "graph",
-                "tree"
+                "tree",
+                "form"
               ],
               "visible_menu_path": "智慧施工管理平台 / 报表中心 / 税务报表",
               "sequence": 40
@@ -18978,7 +18979,8 @@
               "view_modes": [
                 "pivot",
                 "graph",
-                "tree"
+                "tree",
+                "form"
               ],
               "visible_menu_path": "智慧施工管理平台 / 报表中心 / 税务报表",
               "sequence": 40
