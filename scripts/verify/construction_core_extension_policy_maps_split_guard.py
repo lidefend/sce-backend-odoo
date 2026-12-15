@@ -170,10 +170,19 @@ def main() -> int:
             "owner",
             "pm",
             "operation_user",
+            "operation_manager",
             "finance",
+            "finance_user",
+            "contract_manager",
+            "purchase_user",
+            "material_user",
+            "material_manager",
+            "settlement_user",
             "cost",
+            "settlement_manager",
             "accounting",
             "project_member",
+            "partner_manager",
         ):
             errors.append("policy maps must preserve role precedence")
         if not policy_maps.ROLE_SURFACE_OVERRIDES.get("business_config_admin", {}).get("discover_installed_capabilities"):

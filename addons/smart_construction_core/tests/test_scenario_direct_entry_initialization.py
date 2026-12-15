@@ -1511,6 +1511,58 @@ class TestScenarioDirectInitialization(TransactionCase):
             self.env,
             published=False,
         )['payload']['role_catalog']
+        standard_enterprise_role_codes = {
+            'owner',
+            'executive',
+            'business_config_admin',
+            'operation_user',
+            'operation_manager',
+            'pm',
+            'project_member',
+            'contract_manager',
+            'cost',
+            'purchase_user',
+            'material_user',
+            'material_manager',
+            'settlement_user',
+            'settlement_manager',
+            'finance_user',
+            'finance',
+            'accounting',
+            'partner_manager',
+        }
+        enterprise_role_contracts = {
+            row['role_code']: row
+            for row in role_catalog['default_roles']
+            if row.get('enterprise_role') is True
+        }
+        special_identity_contracts = {
+            row['role_code']: row
+            for row in role_catalog['default_roles']
+            if row.get('enterprise_role') is not True
+        }
+        self.assertEqual(
+            set(enterprise_role_contracts),
+            standard_enterprise_role_codes,
+        )
+        self.assertEqual(len(enterprise_role_contracts), 18)
+        self.assertEqual(
+            set(special_identity_contracts),
+            {'system_admin', 'experience', 'business_full'},
+        )
+        for role_code, definition in enterprise_role_contracts.items():
+            with self.subTest(enterprise_role=role_code):
+                self.assertTrue(definition['description'].strip())
+                self.assertTrue(definition['prohibited_responsibilities'])
+                self.assertTrue(definition['project_data_scope'].strip())
+                self.assertEqual(
+                    definition['approval_handling'],
+                    'enterprise_rules',
+                )
+                self.assertTrue(
+                    set(definition['project_amount_access'])
+                    <= {'operating', 'funding', 'cost_profit'}
+                )
         config_role_contract = next(
             row for row in role_catalog['default_roles']
             if row['role_code'] == 'business_config_admin'
@@ -1661,6 +1713,12 @@ class TestScenarioDirectInitialization(TransactionCase):
         finance_target = make_user('b02_finance_target', [base_group])
         project_target = make_user('b02_project_target', [base_group])
         member_user = make_user('b04a_project_member', [base_group])
+        purchase_target = make_user('b04b_purchase_target', [base_group])
+        material_target = make_user('b04b_material_target', [base_group])
+        material_manager_target = make_user(
+            'b04b_material_manager_target',
+            [base_group],
+        )
         scope_target = make_user('b02_scope_target', [base_group])
         shrink_target = make_user('b02_shrink_target', [base_group])
         project = self.env['project.project'].sudo().create({
@@ -1773,6 +1831,14 @@ class TestScenarioDirectInitialization(TransactionCase):
             - project_operation_fields
             - project_funding_fields
         )
+        project_derived_financial_fields = {
+            'cost_actual_pct',
+            'cost_commit_pct',
+            'health_state',
+            'dashboard_alert_1',
+            'dashboard_alert_2',
+            'dashboard_alert_3',
+        }
         self.assertEqual(
             {
                 name
@@ -1802,6 +1868,14 @@ class TestScenarioDirectInitialization(TransactionCase):
             with self.subTest(field=field_name):
                 with self.assertRaises(AccessError):
                     config_project.read([field_name])
+        self.assertFalse(
+            set(project_derived_financial_fields)
+            & set(config_project.fields_get(project_derived_financial_fields))
+        )
+        for field_name in project_derived_financial_fields:
+            with self.subTest(derived_field=field_name):
+                with self.assertRaises(AccessError):
+                    config_project.read([field_name])
         member_scope = self.env['sc.project.member.assignment'].with_user(
             config_admin
         ).with_context(
@@ -1825,6 +1899,49 @@ class TestScenarioDirectInitialization(TransactionCase):
                 ('source_kind', '=', 'product_default'),
             ])
         }
+        self.assertEqual(
+            set(product_roles),
+            standard_enterprise_role_codes,
+        )
+        for role_code, role in product_roles.items():
+            definition = enterprise_role_contracts[role_code]
+            version = role.current_version_id
+            snapshot = version.sudo().authority_snapshot
+            with self.subTest(installed_role=role_code):
+                self.assertEqual(role.name, definition['label'])
+                self.assertEqual(
+                    role.description,
+                    definition['description'],
+                )
+                self.assertEqual(
+                    version.company_scope_mode,
+                    definition['company_scope_mode'],
+                )
+                self.assertEqual(
+                    version.operation_strategy_scope,
+                    definition['operation_strategy_scope'],
+                )
+                self.assertTrue(snapshot['enterprise_role'])
+                self.assertEqual(
+                    snapshot['description'],
+                    definition['description'],
+                )
+                self.assertEqual(
+                    snapshot['prohibited_responsibilities'],
+                    definition['prohibited_responsibilities'],
+                )
+                self.assertEqual(
+                    snapshot['project_amount_access'],
+                    definition['project_amount_access'],
+                )
+                self.assertEqual(
+                    snapshot['project_data_scope'],
+                    definition['project_data_scope'],
+                )
+                self.assertEqual(
+                    snapshot['approval_handling'],
+                    definition['approval_handling'],
+                )
 
         def assign_and_activate(role, user):
             assignment = Assignments.with_user(config_admin).with_context(
@@ -1861,6 +1978,445 @@ class TestScenarioDirectInitialization(TransactionCase):
             finance_assignment._source(),
             finance_target.sudo().sc_group_authority_state['sources'],
         )
+
+        # Standard purchase and material roles receive the declared company
+        # project selection range, but their professional model access must
+        # not carry contract settlement or payment information.
+        purchase_assignment = assign_and_activate(
+            product_roles['purchase_user'],
+            purchase_target,
+        )
+        material_assignment = assign_and_activate(
+            product_roles['material_user'],
+            material_target,
+        )
+        material_manager_assignment = assign_and_activate(
+            product_roles['material_manager'],
+            material_manager_target,
+        )
+        purchase_material_targets = (
+            ('purchase_user', purchase_target, purchase_assignment),
+            ('material_user', material_target, material_assignment),
+            (
+                'material_manager',
+                material_manager_target,
+                material_manager_assignment,
+            ),
+        )
+        for role_code, target_user, _assignment in purchase_material_targets:
+            target_user.invalidate_recordset()
+            self.assertTrue(
+                target_user.has_group(
+                    'smart_construction_core.group_sc_cap_project_company_read'
+                ),
+                role_code,
+            )
+            scope = self.env[
+                'sc.project.member.assignment'
+            ].with_user(config_admin).with_context(
+                allowed_company_ids=company.ids,
+            ).create({
+                'project_id': project.id,
+                'user_id': target_user.id,
+                'source': 'manual',
+            })
+            self.assertTrue(scope._sc_is_follower(), role_code)
+
+        boundary_partner = self.env['res.partner'].sudo().create({
+            'name': 'B04B material and settlement counterparty',
+            'supplier_rank': 1,
+        })
+        boundary_contract = self.env['construction.contract'].sudo().create({
+            'subject': 'B04B restricted contract reference',
+            'type': 'in',
+            'project_id': project.id,
+            'partner_id': boundary_partner.id,
+        })
+        boundary_settlement = self.env['sc.material.settlement'].sudo().create({
+            'project_id': project.id,
+            'supplier_id': boundary_partner.id,
+        })
+        boundary_payment = self.env['payment.request'].sudo().create({
+            'name': 'B04B restricted payment reference',
+            'type': 'pay',
+            'project_id': project.id,
+            'partner_id': boundary_partner.id,
+            'contract_id': boundary_contract.id,
+            'material_settlement_id': boundary_settlement.id,
+            'amount': 2500.0,
+        })
+        self.assertTrue(boundary_payment)
+        unauthorized_company = self.env['res.company'].sudo().create({
+            'name': 'B04B unauthorized project company',
+        })
+        unauthorized_project = self.env['project.project'].sudo().create({
+            'name': 'B04B unauthorized company project',
+            'company_id': unauthorized_company.id,
+        })
+
+        for role_code, target_user, _assignment in purchase_material_targets:
+            target_context = {
+                'allowed_company_ids': company.ids,
+            }
+            target_project = project.with_user(target_user).with_context(
+                **target_context
+            )
+            self.assertEqual(
+                target_project.read(['name', 'project_code'])[0]['name'],
+                'B03 project scope selection',
+                role_code,
+            )
+            target_contract = boundary_contract.with_user(
+                target_user
+            ).with_context(**target_context)
+            contract_amount_fields = (
+                'amount_total',
+                'amount_final',
+                'settlement_amount',
+                'paid_amount',
+                'unpaid_amount',
+                'cash_balance',
+            )
+            self.assertFalse(
+                set(contract_amount_fields)
+                & set(
+                    self.env['construction.contract'].with_user(
+                        target_user
+                    ).with_context(**target_context).fields_get(
+                        contract_amount_fields
+                    )
+                ),
+                role_code,
+            )
+            for field_name in contract_amount_fields:
+                with self.subTest(
+                    role=role_code,
+                    contract_field=field_name,
+                ):
+                    with self.assertRaises(AccessError):
+                        target_contract.read([field_name])
+            self.assertFalse(
+                self.env['payment.request'].with_user(
+                    target_user
+                ).with_context(**target_context).check_access_rights(
+                    'read',
+                    raise_exception=False,
+                ),
+                role_code,
+            )
+            target_settlement = boundary_settlement.with_user(
+                target_user
+            ).with_context(**target_context)
+            for field_name in (
+                'payment_request_id',
+                'payment_request_count',
+                'payment_requested_amount',
+                'payment_paid_amount',
+                'payment_remaining_amount',
+            ):
+                with self.subTest(
+                    role=role_code,
+                    settlement_field=field_name,
+                ):
+                    with self.assertRaises(AccessError):
+                        target_settlement.read([field_name])
+            visible_project_ids = self.env['project.project'].with_user(
+                target_user
+            ).with_context(**target_context).search([
+                (
+                    'id',
+                    'in',
+                    [
+                        unjoined_project.id,
+                        unauthorized_project.id,
+                    ],
+                ),
+            ]).ids
+            self.assertIn(unjoined_project.id, visible_project_ids, role_code)
+            self.assertNotIn(
+                unauthorized_project.id,
+                visible_project_ids,
+                role_code,
+            )
+
+        purchase_order = self.env['purchase.order'].with_user(
+            purchase_target
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            'partner_id': boundary_partner.id,
+            'project_id': project.id,
+        })
+        self.assertEqual(purchase_order.project_id, project)
+        material_acceptance = self.env[
+            'sc.material.acceptance'
+        ].with_user(material_target).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            'project_id': project.id,
+            'supplier_id': boundary_partner.id,
+        })
+        self.assertEqual(material_acceptance.project_id, project)
+        self.assertEqual(
+            self.env['sc.material.acceptance'].with_user(
+                material_manager_target
+            ).with_context(
+                allowed_company_ids=company.ids,
+            ).search([
+                ('id', '=', material_acceptance.id),
+            ]).ids,
+            [material_acceptance.id],
+        )
+
+        # Payment-request entry actions may use sudo only to identify related
+        # records. Every returned record identity must be re-read through the
+        # current user's ACL and record rules.
+        payment_scope_user = make_user(
+            'b04b_payment_scope_user',
+            [
+                base_group,
+                self.env.ref(
+                    'smart_construction_core.group_sc_cap_material_manager'
+                ),
+                self.env.ref(
+                    'smart_construction_core.group_sc_cap_project_manager'
+                ),
+            ],
+        )
+        self.assertTrue(
+            self.env['payment.request'].with_user(
+                payment_scope_user
+            ).check_access_rights('read', raise_exception=False)
+        )
+        settlement_product = self.env['product.product'].sudo().create({
+            'name': 'B04B material payment summary product',
+            'uom_id': uom.id,
+            'uom_po_id': uom.id,
+        })
+
+        def settlement_line(product, amount):
+            return [(0, 0, {
+                'product_id': product.id,
+                'product_uom_id': uom.id,
+                'qty': 1.0,
+                'unit_price': amount,
+                'tax_rate': 0.0,
+            })]
+
+        boundary_settlement.sudo().write({
+            'line_ids': settlement_line(settlement_product, 5000.0),
+        })
+        project.sudo().write({'user_id': payment_scope_user.id})
+        payment_user_context = {'allowed_company_ids': company.ids}
+        boundary_for_scope = boundary_settlement.with_user(
+            payment_scope_user
+        ).with_context(**payment_user_context)
+        single_payment_action = boundary_for_scope.action_open_payment_request()
+        self.assertEqual(single_payment_action['res_id'], boundary_payment.id)
+        self.assertEqual(
+            single_payment_action['domain'],
+            [('id', '=', boundary_payment.id)],
+        )
+
+        boundary_payment_two = self.env['payment.request'].sudo().create({
+            'name': 'B04B second readable payment reference',
+            'type': 'pay',
+            'project_id': project.id,
+            'partner_id': boundary_partner.id,
+            'contract_id': boundary_contract.id,
+            'material_settlement_id': boundary_settlement.id,
+            'amount': 1000.0,
+        })
+        multi_payment_action = boundary_for_scope.action_open_payment_request()
+        self.assertEqual(multi_payment_action['res_model'], 'payment.request')
+        self.assertEqual(
+            set(multi_payment_action['domain'][0][2]),
+            {boundary_payment.id, boundary_payment_two.id},
+        )
+
+        batch_settlement = self.env['sc.material.settlement'].sudo().create({
+            'project_id': project.id,
+            'supplier_id': boundary_partner.id,
+            'line_ids': settlement_line(settlement_product, 3000.0),
+        })
+        batch_payment = self.env['payment.request'].sudo().create({
+            'name': 'B04B batch summary payment reference',
+            'type': 'pay',
+            'project_id': project.id,
+            'partner_id': boundary_partner.id,
+            'material_settlement_id': batch_settlement.id,
+            'amount': 1500.0,
+        })
+        hidden_settlement = self.env['sc.material.settlement'].sudo().create({
+            'project_id': unjoined_project.id,
+            'supplier_id': boundary_partner.id,
+            'line_ids': settlement_line(settlement_product, 1000.0),
+        })
+        hidden_payment = self.env['payment.request'].sudo().create({
+            'name': 'B04B hidden payment reference',
+            'type': 'pay',
+            'project_id': unjoined_project.id,
+            'partner_id': boundary_partner.id,
+            'material_settlement_id': hidden_settlement.id,
+            'amount': 700.0,
+        })
+        self.assertEqual(
+            boundary_for_scope._sc_user_readable_payment_requests(
+                boundary_payment | hidden_payment
+            ).ids,
+            [boundary_payment.id],
+        )
+
+        hidden_payment_action = hidden_settlement.with_user(
+            payment_scope_user
+        ).with_context(**payment_user_context).action_open_payment_request()
+        self.assertEqual(
+            hidden_payment_action.get('tag'),
+            'display_notification',
+        )
+        self.assertNotIn('res_id', hidden_payment_action)
+        self.assertNotIn('domain', hidden_payment_action)
+
+        no_acl_payment_action = boundary_settlement.with_user(
+            material_manager_target
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).action_open_payment_request()
+        self.assertEqual(
+            no_acl_payment_action.get('tag'),
+            'display_notification',
+        )
+        self.assertNotIn('res_id', no_acl_payment_action)
+        self.assertNotIn('domain', no_acl_payment_action)
+
+        creation_settlement = self.env['sc.material.settlement'].sudo().create({
+            'project_id': project.id,
+            'supplier_id': boundary_partner.id,
+            'line_ids': settlement_line(settlement_product, 600.0),
+        })
+        creation_settlement._write_cost_source_state({'state': 'confirmed'})
+        creation_action = creation_settlement.with_user(
+            material_manager_target
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).action_create_remaining_payment_request()
+        self.assertEqual(
+            creation_action.get('tag'),
+            'display_notification',
+        )
+        self.assertNotIn('res_id', creation_action)
+        self.assertNotIn('domain', creation_action)
+        generated_request = self.env['payment.request'].sudo().search([
+            ('material_settlement_id', '=', creation_settlement.id),
+        ])
+        self.assertEqual(len(generated_request), 1)
+
+        summary_settlements = (
+            boundary_settlement | batch_settlement | hidden_settlement
+        ).sudo()
+        for settlement in summary_settlements:
+            settlement._write_cost_source_state({'state': 'confirmed'})
+        ledger_amounts = {
+            boundary_payment.id: 1200.0,
+            boundary_payment_two.id: 800.0,
+            batch_payment.id: 600.0,
+            hidden_payment.id: 200.0,
+        }
+        self.env.cr.execute(
+            "UPDATE payment_request SET state='approved', validation_status='validated' WHERE id IN %s",
+            [tuple(ledger_amounts)],
+        )
+        requests_for_summary = (
+            boundary_payment
+            | boundary_payment_two
+            | batch_payment
+            | hidden_payment
+        )
+        requests_for_summary.invalidate_recordset(
+            ['state', 'validation_status']
+        )
+        for request in requests_for_summary:
+            request.sudo()._ensure_payment_ledger(
+                amount=ledger_amounts[request.id],
+            )
+
+        payment_request_model = type(self.env['payment.request'])
+        original_paid_amount_map = (
+            payment_request_model._canonical_payment_paid_amount_map
+        )
+        paid_amount_map_calls = []
+
+        def tracked_paid_amount_map(requests):
+            paid_amount_map_calls.append(tuple(requests.ids))
+            return original_paid_amount_map(requests)
+
+        with patch.object(
+            payment_request_model,
+            '_canonical_payment_paid_amount_map',
+            new=tracked_paid_amount_map,
+        ):
+            summary_settlements._compute_payment_summary()
+            summary_values = {
+                record.id: (
+                    record.payment_request_count,
+                    record.payment_requested_amount,
+                    record.payment_paid_amount,
+                    record.payment_remaining_amount,
+                )
+                for record in summary_settlements
+            }
+        self.assertEqual(len(paid_amount_map_calls), 1)
+        self.assertEqual(
+            set(paid_amount_map_calls[0]),
+            {
+                boundary_payment.id,
+                boundary_payment_two.id,
+                batch_payment.id,
+                hidden_payment.id,
+            },
+        )
+        self.assertEqual(
+            summary_values[boundary_settlement.id],
+            (2, 3500.0, 2000.0, 3000.0),
+        )
+        self.assertEqual(
+            summary_values[batch_settlement.id],
+            (1, 1500.0, 600.0, 2400.0),
+        )
+        self.assertEqual(
+            summary_values[hidden_settlement.id],
+            (1, 700.0, 200.0, 800.0),
+        )
+
+        for _role_code, target_user, assignment in purchase_material_targets:
+            assignment.action_revoke()
+            assignment.invalidate_recordset()
+            target_user.invalidate_recordset()
+            self.assertEqual(assignment.state, 'revoked')
+            self.assertFalse(
+                target_user.has_group(
+                    'smart_construction_core.group_sc_cap_project_company_read'
+                )
+            )
+            with self.assertRaises(AccessError):
+                if target_user == purchase_target:
+                    self.env['purchase.order'].with_user(
+                        target_user
+                    ).with_context(
+                        allowed_company_ids=company.ids,
+                    ).create({
+                        'partner_id': boundary_partner.id,
+                        'project_id': project.id,
+                    })
+                else:
+                    self.env['sc.material.acceptance'].with_user(
+                        target_user
+                    ).with_context(
+                        allowed_company_ids=company.ids,
+                    ).create({
+                        'project_id': project.id,
+                        'supplier_id': boundary_partner.id,
+                    })
 
         # A project member receives project access through the formal member
         # relation. The responsible project user is a different principal, so
@@ -1902,6 +2458,10 @@ class TestScenarioDirectInitialization(TransactionCase):
             member_task.read(['boq_amount_total'])
         for field_name in project_financial_fields:
             with self.subTest(member_field=field_name):
+                with self.assertRaises(AccessError):
+                    member_project.read([field_name])
+        for field_name in project_derived_financial_fields:
+            with self.subTest(member_derived_field=field_name):
                 with self.assertRaises(AccessError):
                     member_project.read([field_name])
 
@@ -2047,7 +2607,11 @@ class TestScenarioDirectInitialization(TransactionCase):
             'lifecycle_state',
         }.issubset(member_contract_fields))
         self.assertFalse(
-            member_contract_fields & set(project_financial_fields)
+            member_contract_fields
+            & (
+                set(project_financial_fields)
+                | project_derived_financial_fields
+            )
         )
 
         # A professional role adds only its own capability set. Revocation
@@ -2063,6 +2627,10 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(
             member_project.read(['budget_total'])[0]['budget_total'],
             1250000.0,
+        )
+        self.assertIn(
+            'cost_actual_pct',
+            member_project.read(['cost_actual_pct'])[0],
         )
         self.assertEqual(
             member_boq_line.read(['price'])[0]['price'],
@@ -2088,6 +2656,8 @@ class TestScenarioDirectInitialization(TransactionCase):
         with self.assertRaises(AccessError):
             member_project.read(['budget_total'])
         with self.assertRaises(AccessError):
+            member_project.read(['cost_actual_pct'])
+        with self.assertRaises(AccessError):
             member_boq_line.read(['price'])
         self.assertEqual(
             member_boq_line.read(['quantity'])[0]['quantity'],
@@ -2100,6 +2670,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         )
         allowed_amount_values = project_manager_project.read(
             list(project_financial_fields)
+            + sorted(project_derived_financial_fields)
         )[0]
         self.assertEqual(allowed_amount_values['budget_total'], 1250000.0)
         member_assignment.action_revoke()
@@ -2150,16 +2721,23 @@ class TestScenarioDirectInitialization(TransactionCase):
             self_assignment.action_activate()
         self.assertEqual(self_assignment.state, 'draft')
 
-        # B02-05/B02-06: platform, experience, and controlled full-business
-        # product roles are unavailable to the ordinary enterprise flow.
-        for role_code in ('system_admin', 'experience', 'business_full'):
+        # Platform, experience, controlled compatibility and temporary
+        # finance identities stay outside the enterprise product-role list.
+        for role_code in (
+            'system_admin',
+            'experience',
+            'business_full',
+            'temporary_finance',
+        ):
             with self.subTest(controlled_role=role_code):
-                with self.assertRaisesRegex(AccessError, '受控|平台'):
-                    Assignments.with_user(config_admin).with_context(
-                        allowed_company_ids=company.ids
-                    ).create({
-                        'role_id': product_roles[role_code].id,
-                        'user_id': project_target.id,
+                self.assertNotIn(role_code, product_roles)
+        for role_code in ('system_admin', 'experience', 'business_full'):
+            with self.subTest(reserved_role=role_code):
+                with self.assertRaisesRegex(ValidationError, '产品默认角色'):
+                    Roles.create({
+                        'name': 'Controlled identity probe',
+                        'code': role_code,
+                        'company_id': company.id,
                     })
 
         # B02-07: a role owned by another enterprise cannot be assigned.
@@ -2466,13 +3044,6 @@ class TestScenarioDirectInitialization(TransactionCase):
             retained_assignment._source(),
             shrink_target.sudo().sc_group_authority_state['sources'],
         )
-
-        # The same target-version boundary rejects a controlled product
-        # version independently of its roots/snapshot resolution.
-        controlled_target_version = product_roles['business_full'].current_version_id
-        self.assertTrue(controlled_target_version)
-        with self.assertRaisesRegex(AccessError, '受控产品身份'):
-            controlled_target_version._sc_enterprise_assignment_groups()
 
         # B02-11: a valid custom business role can be published and assigned.
         custom_role = Roles.create({

@@ -2,6 +2,11 @@
 from odoo import api, fields, models
 
 
+PROJECT_COST_PROFIT_GROUP = (
+    "smart_construction_core.group_sc_cap_project_cost_profit_read"
+)
+
+
 class ProjectProject(models.Model):
     _inherit = "project.project"
 
@@ -9,11 +14,13 @@ class ProjectProject(models.Model):
         string="实际/预算%",
         compute="_compute_dashboard_metrics",
         store=True,
+        groups=PROJECT_COST_PROFIT_GROUP,
     )
     cost_commit_pct = fields.Float(
         string="承诺/预算%",
         compute="_compute_dashboard_metrics",
         store=True,
+        groups=PROJECT_COST_PROFIT_GROUP,
     )
     schedule_delta = fields.Float(
         string="进度偏差",
@@ -31,11 +38,27 @@ class ProjectProject(models.Model):
         compute="_compute_dashboard_metrics",
         store=True,
         index=True,
+        groups=PROJECT_COST_PROFIT_GROUP,
     )
 
-    dashboard_alert_1 = fields.Char(string="驾驶舱提示1", compute="_compute_dashboard_alerts", store=False)
-    dashboard_alert_2 = fields.Char(string="驾驶舱提示2", compute="_compute_dashboard_alerts", store=False)
-    dashboard_alert_3 = fields.Char(string="驾驶舱提示3", compute="_compute_dashboard_alerts", store=False)
+    dashboard_alert_1 = fields.Char(
+        string="驾驶舱提示1",
+        compute="_compute_dashboard_alerts",
+        store=False,
+        groups=PROJECT_COST_PROFIT_GROUP,
+    )
+    dashboard_alert_2 = fields.Char(
+        string="驾驶舱提示2",
+        compute="_compute_dashboard_alerts",
+        store=False,
+        groups=PROJECT_COST_PROFIT_GROUP,
+    )
+    dashboard_alert_3 = fields.Char(
+        string="驾驶舱提示3",
+        compute="_compute_dashboard_alerts",
+        store=False,
+        groups=PROJECT_COST_PROFIT_GROUP,
+    )
 
     @api.depends("budget_total", "cost_actual", "cost_committed", "plan_percent", "actual_percent")
     def _compute_dashboard_metrics(self):

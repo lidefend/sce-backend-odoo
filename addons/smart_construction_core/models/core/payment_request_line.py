@@ -68,10 +68,27 @@ class PaymentRequestLine(models.Model):
         store=True,
         readonly=True,
     )
-    amount = fields.Monetary(string="明细金额", currency_field="currency_id", required=True)
-    paid_before_amount = fields.Monetary(string="历史已付", currency_field="currency_id")
-    remaining_amount = fields.Monetary(string="历史未付", currency_field="currency_id")
-    current_pay_amount = fields.Monetary(string="本次申请", currency_field="currency_id")
+    amount = fields.Monetary(
+        string="明细金额",
+        currency_field="currency_id",
+        required=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
+    paid_before_amount = fields.Monetary(
+        string="历史已付",
+        currency_field="currency_id",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
+    remaining_amount = fields.Monetary(
+        string="历史未付",
+        currency_field="currency_id",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
+    current_pay_amount = fields.Monetary(
+        string="本次申请",
+        currency_field="currency_id",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
     note = fields.Text(string="备注")
     import_batch = fields.Char(string="导入批次", copy=False)
     active = fields.Boolean(default=True)

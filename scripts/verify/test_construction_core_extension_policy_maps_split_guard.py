@@ -49,10 +49,19 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
             "owner",
             "pm",
             "operation_user",
+            "operation_manager",
             "finance",
+            "finance_user",
+            "contract_manager",
+            "purchase_user",
+            "material_user",
+            "material_manager",
+            "settlement_user",
             "cost",
+            "settlement_manager",
             "accounting",
             "project_member",
+            "partner_manager",
         )
         self.assertEqual(expected, module.ROLE_PRECEDENCE)
 

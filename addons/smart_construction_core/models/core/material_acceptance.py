@@ -2667,21 +2667,25 @@ class ScMaterialSettlement(models.Model):
         readonly=True,
         copy=False,
         index=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     payment_request_ids = fields.One2many(
         "payment.request",
         "material_settlement_id",
         string="关联付款申请",
         readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     payment_request_count = fields.Integer(
         string="付款申请数",
         compute="_compute_payment_summary",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     payment_requested_amount = fields.Monetary(
         string="已申请付款",
         currency_field="currency_id",
         compute="_compute_payment_summary",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     attachment_ids = fields.Many2many(
         "ir.attachment",
@@ -2694,11 +2698,13 @@ class ScMaterialSettlement(models.Model):
         string="已付款",
         currency_field="currency_id",
         compute="_compute_payment_summary",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     payment_remaining_amount = fields.Monetary(
         string="未付款",
         currency_field="currency_id",
         compute="_compute_payment_summary",
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     state = fields.Selection(
         [("draft", "草稿"), ("submitted", "审批中"), ("approved", "已审批待确认"), ("confirmed", "已确认"), ("cancel", "已取消")],
@@ -2733,12 +2739,15 @@ class ScMaterialSettlement(models.Model):
         "payment_request_ids.ledger_line_ids.state",
     )
     def _compute_payment_summary(self):
-        all_requests = self.mapped("payment_request_ids").filtered(
+        secure_records = self.sudo()
+        all_requests = secure_records.mapped("payment_request_ids").filtered(
             lambda request: request.state != "cancel"
         )
         paid_map = all_requests._canonical_payment_paid_amount_map()
-        for record in self:
-            requests = record.payment_request_ids.filtered(lambda req: req.state != "cancel")
+        for record, secure_record in zip(self, secure_records):
+            requests = secure_record.payment_request_ids.filtered(
+                lambda request: request.state != "cancel"
+            )
             requested_amount = sum(requests.mapped("amount"))
             paid_amount = sum(paid_map.get(request.id, 0.0) for request in requests)
             remaining = (record.amount_total or 0.0) - (paid_amount or 0.0)
@@ -2965,6 +2974,7 @@ class ScMaterialSettlement(models.Model):
 
     def _sync_payment_request_after_confirm(self):
         self.ensure_one()
+        secure_record = self.sudo()
         PaymentRequest = self.env["payment.request"].sudo()
         vals = {
             "type": "pay",
@@ -2976,7 +2986,7 @@ class ScMaterialSettlement(models.Model):
             "material_settlement_id": self.id,
             "note": _("由材料结算 %(name)s 确认后自动生成。") % {"name": self.name},
         }
-        request = self.payment_request_id.sudo() if self.payment_request_id else PaymentRequest.search(
+        request = secure_record.payment_request_id if secure_record.payment_request_id else PaymentRequest.search(
             [("material_settlement_id", "=", self.id)],
             limit=1,
         )
@@ -2985,8 +2995,8 @@ class ScMaterialSettlement(models.Model):
                 request.write(vals)
         else:
             request = PaymentRequest.create(vals)
-        if request and self.payment_request_id != request:
-            self.write({"payment_request_id": request.id})
+        if request and secure_record.payment_request_id != request:
+            secure_record.write({"payment_request_id": request.id})
         return request
 
     def _material_payment_requested_amount(self, exclude_request=False):
@@ -3023,9 +3033,12 @@ class ScMaterialSettlement(models.Model):
         self._sc_require_material_manager(_("生成剩余付款申请"))
         self._sc_require_state({"confirmed"}, _("生成剩余付款申请"))
         self.env["sc.approval.policy"]._assert_submission_approved(self, ("confirmed",))
-        draft_request = self.payment_request_ids.filtered(lambda req: req.state == "draft")[:1]
+        secure_record = self.sudo()
+        draft_request = secure_record.payment_request_ids.filtered(
+            lambda request: request.state == "draft"
+        )[:1]
         if draft_request:
-            self.payment_request_id = draft_request.id
+            secure_record.payment_request_id = draft_request.id
             return self._action_open_payment_request(draft_request)
         remaining = self._material_payment_remaining_amount()
         rounding = self.currency_id.rounding if self.currency_id else 0.01
@@ -3034,7 +3047,7 @@ class ScMaterialSettlement(models.Model):
         request = self.env["payment.request"].sudo().create(
             self._prepare_material_payment_request_vals(remaining)
         )
-        self.payment_request_id = request.id
+        secure_record.payment_request_id = request.id
         return self._action_open_payment_request(request)
 
     def _sync_downstream_after_confirm(self):
@@ -3042,11 +3055,43 @@ class ScMaterialSettlement(models.Model):
             record._sync_cost_ledger_after_confirm()
             record._sync_payment_request_after_confirm()
 
+    def _sc_user_readable_payment_requests(self, requests):
+        """Return related payment requests readable by the current user."""
+        self.ensure_one()
+        PaymentRequest = self.env["payment.request"].with_user(self.env.user)
+        if not PaymentRequest.check_access_rights("read", raise_exception=False):
+            return PaymentRequest.browse()
+        candidate_ids = sorted(set(requests.ids))
+        if not candidate_ids:
+            return PaymentRequest.browse()
+        return PaymentRequest.search([
+            ("id", "in", candidate_ids),
+            ("state", "!=", "cancel"),
+        ], order="id")
+
+    def _sc_payment_request_unavailable_action(self):
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("付款申请"),
+                "message": _("付款申请已生成，由财务人员继续办理。"),
+                "type": "info",
+                "sticky": False,
+                "next": {"type": "ir.actions.client", "tag": "reload"},
+            },
+        }
+
     def action_open_payment_request(self):
         self.ensure_one()
-        requests = self.payment_request_ids.filtered(lambda req: req.state != "cancel")
-        if not requests:
+        secure_requests = self.sudo().payment_request_ids.filtered(
+            lambda request: request.state != "cancel"
+        )
+        if not secure_requests:
             raise ValidationError(_("当前材料结算尚未生成付款申请。"))
+        requests = self._sc_user_readable_payment_requests(secure_requests)
+        if not requests:
+            return self._sc_payment_request_unavailable_action()
         if len(requests) == 1:
             return self._action_open_payment_request(requests[0])
         action = self.env.ref("smart_construction_core.action_payment_request").sudo().read()[0]
@@ -3065,6 +3110,9 @@ class ScMaterialSettlement(models.Model):
 
     def _action_open_payment_request(self, request):
         self.ensure_one()
+        request = self._sc_user_readable_payment_requests(request)[:1]
+        if not request:
+            return self._sc_payment_request_unavailable_action()
         action = self.env.ref("smart_construction_core.action_payment_request").sudo().read()[0]
         action.update(
             {

@@ -461,12 +461,21 @@ class ScMaterialRentalSettlement(models.Model):
     rental_order_id = fields.Many2one("sc.material.rental.order", string="租赁单", index=True)
     contract_id = fields.Many2one("construction.contract", string="租赁合同", index=True)
     supplier_id = fields.Many2one("res.partner", string="供应商", required=True, index=True, tracking=True)
-    payment_request_id = fields.Many2one("payment.request", string="支付申请", index=True)
+    payment_request_id = fields.Many2one(
+        "payment.request",
+        string="支付申请",
+        index=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
+    )
     # The historical single link is not payment allocation authority. New
     # attribution lives on each request; a settlement can have many requests.
     payment_allocation_revision = fields.Integer(default=0, readonly=True, copy=False)
     payment_request_ids = fields.One2many(
-        "payment.request", "rental_settlement_id", string="归属付款申请", readonly=True,
+        "payment.request",
+        "rental_settlement_id",
+        string="归属付款申请",
+        readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     settlement_date = fields.Date(string="结算日期", required=True, default=fields.Date.context_today, index=True)
     owner_id = fields.Many2one("res.users", string="经办人", default=lambda self: self.env.user, index=True)
@@ -477,10 +486,12 @@ class ScMaterialRentalSettlement(models.Model):
     payment_paid_amount = fields.Monetary(
         string="实际已付金额", currency_field="currency_id",
         compute="_compute_payment_summary", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     payment_remaining_amount = fields.Monetary(
         string="实际未付金额", currency_field="currency_id",
         compute="_compute_payment_summary", readonly=True,
+        groups="smart_construction_core.group_sc_cap_project_funding_read",
     )
     line_ids = fields.One2many("sc.material.rental.settlement.line", "settlement_id", string="结算明细")
     state = fields.Selection(
@@ -650,7 +661,8 @@ class ScMaterialRentalSettlement(models.Model):
 
     def _payment_confirmation_blocker(self):
         self.ensure_one()
-        requests = self.sudo().with_context(active_test=False).payment_request_ids
+        secure_record = self.sudo()
+        requests = secure_record.with_context(active_test=False).payment_request_ids
         if not requests:
             return {
                 "reason_code": "RENTAL_PAYMENT_ATTRIBUTION_MISSING",
@@ -667,7 +679,11 @@ class ScMaterialRentalSettlement(models.Model):
                 "reason_code": "RENTAL_PAYMENT_HISTORY_AMBIGUOUS",
                 "message": _("归属付款申请存在身份不完整或不一致的有效台账，请先核对付款事实。"),
             }
-        if float_compare(self.payment_paid_amount, self.amount_total, precision_rounding=rounding) < 0:
+        if float_compare(
+            secure_record.payment_paid_amount,
+            self.amount_total,
+            precision_rounding=rounding,
+        ) < 0:
             return {
                 "reason_code": "RENTAL_PAYMENT_NOT_FULLY_PAID",
                 "message": _("本结算的有效付款台账尚未足额，不能确认已支付。"),
@@ -683,6 +699,13 @@ class ScMaterialRentalSettlement(models.Model):
                 record._write_approval_state({"state": "confirmed"})
 
     def action_paid(self):
+        if (
+            not self.env.su
+            and not self.env.user.has_group(
+                "smart_construction_core.group_sc_cap_project_funding_read"
+            )
+        ):
+            raise UserError(_("当前角色不具备确认租赁结算支付权限。"))
         self._lock_payment_basis()
         for record in self:
             if record.state != "confirmed":
@@ -704,6 +727,7 @@ class ScMaterialRentalSettlement(models.Model):
 
     def _check_business_anchor(self):
         for record in self:
+            secure_record = record.sudo()
             if not record.line_ids:
                 raise UserError(_("租赁结算必须填写结算明细。"))
             if record.rental_order_id:
@@ -718,10 +742,13 @@ class ScMaterialRentalSettlement(models.Model):
                     raise UserError(_("租赁结算合同必须属于当前项目。"))
                 if record.contract_id.partner_id and record.contract_id.partner_id != record.supplier_id:
                     raise UserError(_("租赁结算供应商必须与合同相对方一致。"))
-            if record.payment_request_id:
-                if record.payment_request_id.project_id != record.project_id:
+            if secure_record.payment_request_id:
+                if secure_record.payment_request_id.project_id != record.project_id:
                     raise UserError(_("租赁结算支付申请必须属于当前项目。"))
-                if record.payment_request_id.partner_id and record.payment_request_id.partner_id != record.supplier_id:
+                if (
+                    secure_record.payment_request_id.partner_id
+                    and secure_record.payment_request_id.partner_id != record.supplier_id
+                ):
                     raise UserError(_("租赁结算供应商必须与支付申请收款方一致。"))
             for line in record.line_ids:
                 if line.qty <= 0:

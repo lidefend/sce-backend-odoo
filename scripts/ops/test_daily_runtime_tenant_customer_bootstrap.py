@@ -228,6 +228,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         self.assertIn("env.cr.commit()\n    env.registry.signal_changes()", source)
         self.assertIn("import_product_default_roles(company_ids=[company.id])", source)
         self.assertIn("TCB_DEFAULT_ROLE_CATALOG_MISMATCH", source)
+        self.assertIn('row.get("enterprise_role") is True', source)
 
     def test_receipt_requires_company_registration_password_and_clean_counts(self):
         duty = bootstrap.resolve_duty(declaration(), "customer_tenant_practice")

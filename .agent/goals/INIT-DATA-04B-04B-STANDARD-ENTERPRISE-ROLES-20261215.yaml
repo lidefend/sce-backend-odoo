@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215",
+    "title": "Deliver the 18 standard enterprise business roles",
+    "status": "active",
+    "formal_product_layer": "P1 construction-industry standard enterprise role catalog",
+    "layer_target": "Standard enterprise role responsibilities, capability combinations, project amount access and enterprise role initialization",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "The product owns the 18 standard business roles, their responsibilities and default capability combinations. Each enterprise owns role publication, company/operation data scope and actual user assignments.",
+    "objective": "Make the 18 standard enterprise roles available after installation so a business configuration administrator can assign real duties without exposing platform identities or unrelated professional data.",
+    "why_here": "Construction-enterprise role responsibilities, target capability combinations and project amount access are P1 industry product facts. Existing Odoo groups, role versions, menus, actions, ACLs, record rules and the unified approval mechanism remain the execution carriers.",
+    "why_not_elsewhere": [
+      "No frontend permission logic, default or fallback is introduced.",
+      "No new authorization engine or permission model is introduced.",
+      "No approval engine semantics or workflow state transition is changed.",
+      "Platform, experience and controlled compatibility identities remain outside the enterprise role catalog.",
+      "No historical migration, Practice change, deployment or automatic merge is introduced."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+        "addons/smart_construction_core/views/menu_root.xml",
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/models/core/project_dashboard.py",
+        "config/frontend/role_surface_exposure_declarations_v1.json",
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/tests/test_capability_registry_service.py",
+        "addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py",
+        "addons/smart_construction_core/tests/test_experience_role_surface.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/audit/build_role_authority_matrix.py",
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/test_workflow_action_semantics_completeness_guard.py",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
+        "docs/audit/init_data_04b/role_authority_matrix_summary.csv",
+        "docs/audit/init_data_04b/role_authority_audit.md",
+        "docs/audit/init_data_04b/candidate_role_feasibility.csv",
+        "docs/audit/init_data_04b/standard_role_catalog.csv",
+        "docs/audit/init_data_04b/role_scenario_visibility_matrix.csv",
+        "docs/audit/init_data_04b/project_amount_authorization_matrix.csv",
+        "docs/audit/init_data_04b/standard_role_delivery_20261215.md",
+        "docs/ops/iterations/init_data_04b_04b_standard_enterprise_roles_20261215.md",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "docs/ops/iterations/init_data_04b_04a_project_information_scope_20261214.md",
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214.yaml",
+        ".agent/runs/INIT-DATA-04B-04A-PROJECT-INFORMATION-SCOPE-20261214/run.json",
+        ".agent/goals/INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215.yaml",
+        ".agent/runs/INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215/run.json"
+      ],
+      "product_behavior": "New installations materialize exactly the 18 standard enterprise roles. Each role exposes its professional purpose, prohibited duties, capability combination, project amount categories and data-scope expectations while retaining native enforcement and enterprise-configurable approval rules."
+    },
+    "acceptance": [
+      "The product role catalog contains exactly the approved 18 enterprise roles and marks platform, experience and controlled compatibility identities as non-enterprise.",
+      "The 9 retained role codes and 9 added role codes are materialized as product-default tenant role records with role versions.",
+      "Every role declares a professional description, prohibited responsibilities, company scope, operation-strategy scope, project data scope and unified approval handling.",
+      "Project operating, funding and cost-profit amount access is declared per role and agrees with the effective capability closure.",
+      "Role authority, project amount and role/scenario visibility matrices are generated from maintained source facts.",
+      "The sole product fact closure installs maintained XML facts and proves installed database facts match the generated contract, including the 18 enterprise roles."
+    ],
+    "exclusions": [
+      "Changing project, finance or other professional workflow behavior",
+      "Changing approval engine semantics",
+      "Frontend runtime changes",
+      "Historical database migration",
+      "Practice modification or deployment"
+    ],
+    "rollback": "Revert this candidate. No historical data migration is introduced; enterprise-owned role copies and assignments remain untouched by source rollback.",
+    "run": ".agent/runs/INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215/run.json"
+  }
+}

@@ -30,7 +30,7 @@
         </record>
 
         <record id="group_sc_role_executive" model="res.groups">
-            <field name="name">SC 角色 - 管理层/总经理</field>
+            <field name="name">SC 角色 - 管理层</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
 
         <field name="implied_ids" eval="[(6, 0, [
@@ -41,6 +41,7 @@
                 ref('smart_construction_core.group_sc_cap_finance_read'),
                 ref('smart_construction_core.group_sc_cap_material_read'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
                 ref('smart_construction_core.group_sc_cap_purchase_read'),
                 ref('smart_construction_core.group_sc_cap_settlement_read')
@@ -55,6 +56,7 @@
                 ref('smart_construction_core.group_sc_cap_contract_read'),
                 ref('smart_construction_core.group_sc_cap_data_read'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
                 ref('smart_construction_core.group_sc_cap_settlement_user')
             ])]"/>
@@ -62,7 +64,7 @@
 
         <!-- 项目角色 -->
         <record id="group_sc_role_project_user" model="res.groups">
-            <field name="name">SC 角色 - 项目部/工程部经办</field>
+            <field name="name">SC 角色 - 项目成员</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
 
         <field name="implied_ids" eval="[(6, 0, [
@@ -71,7 +73,7 @@
         </record>
 
         <record id="group_sc_role_project_manager" model="res.groups">
-            <field name="name">SC 角色 - 项目负责人</field>
+            <field name="name">SC 角色 - 项目经理</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
 
         <field name="implied_ids" eval="[(6, 0, [
@@ -81,6 +83,7 @@
                 ref('smart_construction_core.group_sc_cap_finance_read'),
                 ref('smart_construction_core.group_sc_cap_material_manager'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_manager'),
                 ref('smart_construction_core.group_sc_cap_settlement_user')
             ])]"/>
@@ -95,9 +98,23 @@
                 ref('smart_construction_core.group_sc_cap_contact_manager'),
                 ref('smart_construction_core.group_sc_cap_contract_user'),
                 ref('smart_construction_core.group_sc_cap_data_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
                 ref('smart_construction_core.group_sc_cap_settlement_user')
+            ])]"/>
+        </record>
+
+        <record id="group_sc_role_operation_manager" model="res.groups">
+            <field name="name">SC 角色 - 经营主管</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+            <field name="implied_ids" eval="[(6, 0, [
+                ref('smart_construction_core.group_sc_cap_contact_manager'),
+                ref('smart_construction_core.group_sc_cap_contract_manager'),
+                ref('smart_construction_core.group_sc_cap_data_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
+                ref('smart_construction_core.group_sc_cap_project_operation_read'),
+                ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
         </record>
 
@@ -106,16 +123,18 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_contact_manager'),
-                ref('smart_construction_core.group_sc_cap_data_read')
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
+                ref('smart_construction_core.group_sc_cap_project_read')
             ])]"/>
         </record>
 
         <!-- 物资角色 -->
         <record id="group_sc_role_material_user" model="res.groups">
-            <field name="name">SC 角色 - 物资员</field>
+            <field name="name">SC 角色 - 物资经办</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_material_user')
             ])]"/>
         </record>
@@ -125,16 +144,18 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_material_manager')
             ])]"/>
         </record>
 
         <!-- 采购角色 -->
         <record id="group_sc_role_purchase_user" model="res.groups">
-            <field name="name">SC 角色 - 采购员</field>
+            <field name="name">SC 角色 - 采购经办</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_material_read'),
                 ref('smart_construction_core.group_sc_cap_purchase_user')
             ])]"/>
@@ -142,7 +163,7 @@
 
         <!-- 财务角色 -->
         <record id="group_sc_role_finance_user" model="res.groups">
-            <field name="name">SC 角色 - 财务助理/经办</field>
+            <field name="name">SC 角色 - 财务经办</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
 
         <field name="implied_ids" eval="[(6, 0, [
@@ -150,12 +171,13 @@
                 ref('smart_construction_core.group_sc_cap_finance_user'),
                 ref('smart_construction_core.group_sc_cap_material_read'),
                 ref('smart_construction_core.group_sc_cap_project_funding_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
         </record>
 
         <record id="group_sc_role_finance_manager" model="res.groups">
-            <field name="name">SC 角色 - 财务经理</field>
+            <field name="name">SC 角色 - 财务主管</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
 
         <field name="implied_ids" eval="[(6, 0, [
@@ -164,6 +186,7 @@
                 ref('smart_construction_core.group_sc_cap_finance_manager'),
                 ref('smart_construction_core.group_sc_cap_material_read'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
         </record>
@@ -186,6 +209,7 @@
         <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_accounting_read'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
         </record>
@@ -197,6 +221,7 @@
         <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_accounting_user'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
         </record>
@@ -208,6 +233,7 @@
         <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_accounting_manager'),
                 ref('smart_construction_core.group_sc_cap_project_financial_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
             ])]"/>
         </record>
@@ -218,18 +244,20 @@
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
-                ref('smart_construction_core.group_sc_cap_contract_user')
+                ref('smart_construction_core.group_sc_cap_contract_manager')
             ])]"/>
         </record>
 
         <record id="group_sc_role_cost_user" model="res.groups">
-            <field name="name">SC 角色 - 成本员</field>
+            <field name="name">SC 角色 - 成本管理</field>
             <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
 
         <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_cost_user'),
                 ref('smart_construction_core.group_sc_cap_data_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
                 ref('smart_construction_core.group_sc_cap_project_cost_profit_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read')
@@ -242,6 +270,7 @@
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_funding_read'),
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
                 ref('smart_construction_core.group_sc_cap_settlement_user'),
                 ref('smart_construction_core.group_sc_cap_purchase_read')
@@ -254,6 +283,7 @@
             <field name="implied_ids" eval="[(6, 0, [
                 ref('smart_construction_core.group_sc_cap_project_funding_read'),
                 ref('smart_construction_core.group_sc_cap_project_operation_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
                 ref('smart_construction_core.group_sc_cap_project_workspace_read'),
                 ref('smart_construction_core.group_sc_cap_settlement_manager'),
                 ref('smart_construction_core.group_sc_cap_purchase_user')

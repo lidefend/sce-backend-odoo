@@ -437,7 +437,8 @@ class BusinessRole(models.Model):
         }
         definitions = [
             row for row in catalog["roles"]
-            if not selected_codes or row["role_code"] in selected_codes
+            if row.get("enterprise_role") is True
+            and (not selected_codes or row["role_code"] in selected_codes)
         ]
         Company = self.env["res.company"].sudo().with_context(active_test=False)
         companies = (
@@ -455,7 +456,10 @@ class BusinessRole(models.Model):
                     ("company_id", "=", company.id),
                     ("code", "=", definition["role_code"]),
                 ], limit=1)
-                description = _("产品默认角色，来源：%s") % catalog["authority"]
+                description = (
+                    definition.get("description")
+                    or _("产品默认角色，来源：%s") % catalog["authority"]
+                )
                 if not role:
                     role = super(BusinessRole, self.sudo().with_context(active_test=False)).create({
                         "name": definition["label"],

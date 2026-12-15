@@ -81,6 +81,11 @@ ROLE_CATALOG_CAPABILITY_GROUP_FIELD = "capability_group_xmlids"
 ROLE_CATALOG_BUSINESS_CAPABILITIES_FIELD = "business_capabilities"
 ROLE_CATALOG_COMPANY_SCOPE_MODES = {"role_company", "authorized_companies"}
 ROLE_CATALOG_OPERATION_SCOPES = {"all", "direct", "joint"}
+ROLE_CATALOG_PROJECT_AMOUNT_CATEGORIES = {
+    "operating",
+    "funding",
+    "cost_profit",
+}
 
 # Compatibility marker for historical audit consumers. Action definitions live
 # only in native module XML; runtime synchronization must never fabricate them.
@@ -324,6 +329,47 @@ def _validate_role_catalog(payload: dict, products: dict) -> None:
                 "LOCKED_MENU_ROLE_CATALOG_INVALID",
                 f"{ROLE_CATALOG_KEY}.{role_code} business_capabilities must be a string list",
             )
+        enterprise_role = row.get("enterprise_role")
+        if enterprise_role is not None and not isinstance(enterprise_role, bool):
+            raise LockedMenuPolicyContractError(
+                "LOCKED_MENU_ROLE_CATALOG_INVALID",
+                f"{ROLE_CATALOG_KEY}.{role_code} enterprise_role must be boolean",
+            )
+        if enterprise_role is True:
+            if not _text(row.get("description")):
+                raise LockedMenuPolicyContractError(
+                    "LOCKED_MENU_ROLE_CATALOG_INVALID",
+                    f"{ROLE_CATALOG_KEY}.{role_code} enterprise role requires description",
+                )
+            prohibited = row.get("prohibited_responsibilities")
+            if (
+                not isinstance(prohibited, list)
+                or not prohibited
+                or any(not isinstance(item, str) or not _text(item) for item in prohibited)
+            ):
+                raise LockedMenuPolicyContractError(
+                    "LOCKED_MENU_ROLE_CATALOG_INVALID",
+                    f"{ROLE_CATALOG_KEY}.{role_code} enterprise role requires prohibited_responsibilities",
+                )
+            project_amount_access = row.get("project_amount_access")
+            if (
+                not isinstance(project_amount_access, list)
+                or any(
+                    not isinstance(item, str)
+                    or _text(item) not in ROLE_CATALOG_PROJECT_AMOUNT_CATEGORIES
+                    for item in project_amount_access
+                )
+            ):
+                raise LockedMenuPolicyContractError(
+                    "LOCKED_MENU_ROLE_CATALOG_INVALID",
+                    f"{ROLE_CATALOG_KEY}.{role_code} project_amount_access is invalid",
+                )
+            for field in ("project_data_scope", "approval_handling"):
+                if not _text(row.get(field)):
+                    raise LockedMenuPolicyContractError(
+                        "LOCKED_MENU_ROLE_CATALOG_INVALID",
+                        f"{ROLE_CATALOG_KEY}.{role_code}.{field} is required",
+                    )
         capability_groups = row.get(ROLE_CATALOG_CAPABILITY_GROUP_FIELD)
         if capability_groups is not None:
             if not isinstance(capability_groups, list) or not capability_groups:
