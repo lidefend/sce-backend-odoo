@@ -52,13 +52,22 @@ this batch.
   plan and a payment request both advance to `approved` with no `tier.review`; the payment
   request creates no payment execution. Missing material lines and a missing payment basis
   still fail and leave draft records unchanged.
+- R2 temporarily assigns the exact prefabricated material-plan and payment-request policies
+  to the isolated company, resolves them through `get_active_policy()`, and asserts the
+  expected company, policy identity, single suggested step, closed state and `mode=none`
+  before executing those same submissions. The outer savepoint restores the original
+  shared/company ownership after the check.
 - R1 also reopens the same prefabricated payment policy and verifies the original Tier
   Definition identity through enabled/single, enabled/linear with a 1000 minimum, repeated
   sync, disabled, and enabled/linear again. Name, order, group, amount, and domain survive.
 - The approval audit resolves the same runtime readback without hardcoded pass counts,
   rejects missing XMLIDs or archived default policies, and records only G-006, G-011 and
   G-012 as closed. Its source scan is now path-sorted; the same generated outputs were
-  proven byte-identical under forward and reverse filesystem traversal.
+  proven byte-identical under forward and reverse filesystem traversal. R2 additionally
+  separates valid primary-model `_description` values from inherited-class fallbacks, so
+  an extension encountered first can no longer erase the original business name.
+  The regenerated evidence restores `资金账户操作单`, `质量问题`, `SC Scene Version`,
+  `SC 历史流程实例` and `投标管理`.
 - Approval-audit paths are registered against their existing unit/static checks so
   `ci.local.iteration` no longer rejects them as unmapped.
 
@@ -90,11 +99,11 @@ test savepoint and are rolled back. No persistent database migration was perform
 
 | Result | Tool / evidence | Status |
 | --- | --- | --- |
-| Product fact closure | `make verify.product.fact_closure.orm`, exactly 1 selector; database `sc_test_fb488017ee0f_2ae76dd25e89`; obligations `database_installation` and `installed_facts_to_generated_contract`; includes real submission and rule reactivation assertions | PASS |
+| Product fact closure | `make verify.product.fact_closure.orm`, exactly 1 selector; database `sc_test_fb488017ee0f_b6f62243d497`; obligations `database_installation` and `installed_facts_to_generated_contract`; includes company-owned closed-policy identity, real submission and rule reactivation assertions | PASS |
 | Initialization audit runtime | Fresh disposable standard DB `sc_init_std_194868d3707f`; identity matched and cleanup `removed`; source digest `90cadecc5c8019c17a903384daee56c6adb1ec8f41b7e87a6e1de22bc8384da7` (final evidence recomputed against the unchanged installed source) | PASS |
 | Approval audit unit | `make verify.init_data.approval_audit.unit`, including filesystem-order independence | 15 PASS |
 | Approval generated reconciliation | `make verify.init_data.approval_audit.static` | 15 PASS |
-| Audit generation determinism | Normal and reversed `rglob` traversal produced 9/9 identical outputs | PASS |
+| Audit generation determinism | Normal and reversed `rglob` traversal produced 9/9 identical outputs; all five prior business names restored from primary declarations | PASS |
 | Related approval flow unit checks | Expense, settlement, contract, material plan, purchase, payment, material settlement and payment execution methods | 8 PASS |
 | Role authority matrix | `make verify.init_data.role_authority_matrix.audit` | PASS |
 | Workflow semantics | `make verify.workflow_action_semantics.guard` | 20 PASS |

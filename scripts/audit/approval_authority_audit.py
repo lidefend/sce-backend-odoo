@@ -658,6 +658,8 @@ def _literal_calls(node: ast.AST) -> list[tuple[str, tuple[Any, ...], dict[str, 
 @functools.lru_cache(maxsize=1)
 def parse_model_facts() -> dict[str, ModelFact]:
     models: dict[str, ModelFact] = {}
+    primary_descriptions: dict[str, str] = {}
+    inherited_descriptions: dict[str, str] = {}
     for root_name in ("addons", "demo_addons"):
         root = ROOT / root_name
         if not root.is_dir():
@@ -744,12 +746,28 @@ def parse_model_facts() -> dict[str, ModelFact]:
                         r"[a-z][a-z0-9_.]+", name
                     ):
                         continue
+                    raw_description = class_values.get("_description")
+                    description = (
+                        raw_description.strip()
+                        if isinstance(raw_description, str)
+                        else ""
+                    )
+                    is_primary_definition = (
+                        isinstance(class_values.get("_name"), str)
+                        and name not in inherit
+                    )
+                    description_owner = (
+                        primary_descriptions
+                        if is_primary_definition
+                        else inherited_descriptions
+                    )
+                    if description:
+                        description_owner.setdefault(name, description)
                     fact = models.setdefault(
                         name,
                         ModelFact(
                             name=name,
                             module=module,
-                            description=str(class_values.get("_description") or ""),
                         ),
                     )
                     fact.paths.add(_relative(path))
@@ -780,6 +798,12 @@ def parse_model_facts() -> dict[str, ModelFact]:
                     )
                     for method in methods:
                         fact.add_method(method)
+    for name, fact in models.items():
+        fact.description = (
+            primary_descriptions.get(name)
+            or inherited_descriptions.get(name)
+            or ""
+        )
     return models
 
 

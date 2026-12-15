@@ -351,18 +351,24 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                 "{'name': 'order_probe'}\n",
                 encoding="utf-8",
             )
-            for filename, method_name in (
-                ("a_model.py", "alpha_method"),
-                ("z_model.py", "omega_method"),
-            ):
-                (models / filename).write_text(
-                    "from odoo import models\n"
-                    "class Probe(models.Model):\n"
-                    "    _name = 'order.probe'\n"
-                    f"    def {method_name}(self):\n"
-                    "        return True\n",
-                    encoding="utf-8",
-                )
+            (models / "a_extension.py").write_text(
+                "from odoo import models\n"
+                "class ProbeExtension(models.Model):\n"
+                "    _inherit = 'order.probe'\n"
+                "    _description = '扩展类描述'\n"
+                "    def extension_method(self):\n"
+                "        return True\n",
+                encoding="utf-8",
+            )
+            (models / "z_model.py").write_text(
+                "from odoo import models\n"
+                "class Probe(models.Model):\n"
+                "    _name = 'order.probe'\n"
+                "    _description = '原始业务名称'\n"
+                "    def primary_method(self):\n"
+                "        return True\n",
+                encoding="utf-8",
+            )
 
             original_rglob = Path.rglob
 
@@ -397,8 +403,13 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                 for method_list in reverse["order.probe"].methods.values()
                 for method in method_list
             ]
-            self.assertEqual(forward_methods, ["alpha_method", "omega_method"])
+            self.assertEqual(
+                forward_methods,
+                ["extension_method", "primary_method"],
+            )
             self.assertEqual(reverse_methods, forward_methods)
+            self.assertEqual(forward["order.probe"].description, "原始业务名称")
+            self.assertEqual(reverse["order.probe"].description, "原始业务名称")
 
     def test_runtime_capture_program_compiles(self):
         program = audit._runtime_capture_program(

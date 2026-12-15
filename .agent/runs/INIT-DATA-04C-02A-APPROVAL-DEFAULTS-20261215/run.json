@@ -85,7 +85,7 @@
         "installed_facts_to_generated_contract"
       ],
       "readback": {
-        "artifact": ".runtime/init-data-04c-02a-r1-product-fact-closure.log"
+        "artifact": ".runtime/init-data-04c-02a-r2b-product-fact-closure.log"
       }
     },
     "approval_audit_unit": {
@@ -127,7 +127,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the R1 validation and determinism repair, push the existing PR branch, then read the new exact HEAD and four required CI results for independent review; do not merge or deploy.",
+  "next_exact_step": "Commit the R2 description-merge and company-policy-targeting fixes, push the existing PR branch, then read the new exact HEAD and four required CI results for independent review; do not merge or deploy.",
   "id": "INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215",
   "branch": "feature/init-data-04c-02a-approval-defaults",
   "status": "active",

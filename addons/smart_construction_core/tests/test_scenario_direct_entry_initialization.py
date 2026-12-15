@@ -1713,14 +1713,52 @@ class TestScenarioDirectInitialization(TransactionCase):
 
         with self.env.cr.savepoint() as submission_fixture:
             approval_policy = self.env['sc.approval.policy'].sudo()
-            self.assertFalse(approval_policy.is_approval_required(
-                'project.material.plan',
-                company=company,
-            ))
-            self.assertFalse(approval_policy.is_approval_required(
-                'payment.request',
-                company=company,
-            ))
+            material_policy = self.env.ref(
+                'smart_construction_core.approval_policy_material_plan'
+            ).sudo()
+            payment_policy = self.env.ref(
+                'smart_construction_core.approval_policy_payment_request'
+            ).sudo()
+            original_material_company = material_policy.company_id
+            original_payment_company = payment_policy.company_id
+            material_policy.write({'company_id': company.id})
+            payment_policy.write({'company_id': company.id})
+
+            for model_name, policy, step_xmlid, scope_key in (
+                (
+                    'project.material.plan',
+                    material_policy,
+                    'smart_construction_core.approval_step_material_plan_10',
+                    'material_manager',
+                ),
+                (
+                    'payment.request',
+                    payment_policy,
+                    'smart_construction_core.approval_step_payment_request_10',
+                    'finance_manager',
+                ),
+            ):
+                resolved = approval_policy.get_active_policy(
+                    model_name,
+                    company=company,
+                )
+                self.assertEqual(resolved, policy)
+                self.assertEqual(resolved.company_id, company)
+                self.assertFalse(resolved.approval_required)
+                self.assertEqual(resolved.mode, 'none')
+                self.assertEqual(len(resolved.step_ids), 1)
+                self.assertEqual(
+                    resolved.step_ids,
+                    self.env.ref(step_xmlid).sudo(),
+                )
+                self.assertEqual(
+                    resolved.step_ids.approval_scope_key,
+                    scope_key,
+                )
+                self.assertFalse(approval_policy.is_approval_required(
+                    model_name,
+                    company=company,
+                ))
             material_project = self.env['project.project'].sudo().with_company(
                 company
             ).create({
@@ -1860,6 +1898,10 @@ class TestScenarioDirectInitialization(TransactionCase):
             )
             submission_fixture.rollback()
         flow_savepoint.rollback()
+        material_policy.invalidate_recordset()
+        payment_policy.invalidate_recordset()
+        self.assertEqual(material_policy.company_id, original_material_company)
+        self.assertEqual(payment_policy.company_id, original_payment_company)
 
     def _assert_role_authority_and_user_import_boundaries(self):
         from odoo.addons.smart_core.handlers.api_data_import import (
