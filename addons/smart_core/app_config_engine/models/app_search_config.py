@@ -2,6 +2,8 @@
 # models/app_search_config.py
 from odoo import models, fields, api, _
 from odoo.tools.safe_eval import safe_eval
+
+from ...core.native_action_search_view import native_search_items
 import json, hashlib, logging, re
 
 _logger = logging.getLogger(__name__)
@@ -610,9 +612,18 @@ class AppSearchConfig(models.Model):
         try:
             root = etree.fromstring(arch.encode('utf-8'))
             nodes = [root] if root.tag == 'search' else root.xpath('.//search')
-            for s in nodes:
+            for search_index, s in enumerate(nodes):
                 occurrence_nodes = [node for node in s.iter() if node is not s and node.tag in ('filter', 'field')]
                 source_positions = {id(node): index for index, node in enumerate(occurrence_nodes)}
+                contexts = {node: self._safe_eval_expr(node.get('context')) for node in occurrence_nodes if node.tag == 'filter'}
+                def is_group_by(node):
+                    ctx = contexts.get(node)
+                    return isinstance(ctx, dict) and bool(ctx.get("group_by"))
+
+                group_keys = {
+                    node: group for node, _, group in native_search_items(s, is_group_by, f"/search/{search_index}")
+                    if group is not None
+                }
                 for f in (node for node in occurrence_nodes if node.tag == 'filter'):
                     name = f.get('name') or ''
                     label = f.get('string') or name
@@ -628,7 +639,7 @@ class AppSearchConfig(models.Model):
 
                     # 安全求值
                     dom_val = self._safe_eval_expr(domain_raw)
-                    ctx_val = self._safe_eval_expr(context_raw)
+                    ctx_val = contexts[f]
 
                     # group_by 收集
                     gb = None
@@ -669,6 +680,7 @@ class AppSearchConfig(models.Model):
                         "sequence": len(filters),
                         "date": f.get('date'),
                         "type": f.get('type'),
+                        "combination_group": group_keys.get(f),
                         **occurrence,
                     })
 

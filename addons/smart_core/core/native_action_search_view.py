@@ -59,3 +59,24 @@ def build_search_native_identity(
         "authority": normalized_authority,
         "sourceLocator": source_locator,
     }
+
+
+def native_search_items(container, is_group_by, path="/search"):
+    """Resolve ordered native occurrences and the OR boundary of ordinary filters."""
+    group_start = None
+    for index, node in enumerate(child for child in container if isinstance(child.tag, str)):
+        occurrence = f"{path}/{index}"
+        if node.tag == "filter":
+            if is_group_by(node):
+                group_start = None
+                yield node, occurrence, None
+            else:
+                group_start = group_start or occurrence
+                yield node, occurrence, group_start
+        elif node.tag == "group":
+            group_start = None
+            yield from native_search_items(node, is_group_by, occurrence)
+        elif node.tag in ("field", "separator"):
+            group_start = None
+        elif node.tag == "searchpanel":
+            yield node, occurrence, None

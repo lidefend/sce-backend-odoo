@@ -598,9 +598,10 @@
         <template v-if="showTopActionToolbar" #toolbar>
           <ActionSurfaceToolbar
             v-bind="collectionQueryToolbarProps"
-            v-on="collectionQueryToolbarEvents"
+            v-on="analysisQueryToolbarEvents"
             :total-count="analysisModel?.recordCount ?? null"
             :show-filter="contractFilterChips.length > 0"
+            :active-filter-keys="analysisModel?.activeFilters ?? []"
             :filter-primary="contractPrimaryFilterChips"
             :filter-overflow="contractOverflowFilterChips"
             :show-saved-filter="contractSavedFilterChips.length > 0"
@@ -610,7 +611,7 @@
             :show-group="false"
             :custom-group-enabled="false"
             :favorite-save-enabled="false"
-            :active-condition-count="toolbarActiveConditionCount"
+            :active-condition-count="toolbarActiveConditionCount - Number(Boolean(activeContractFilterKey)) + (analysisModel?.activeFilters.length ?? 0)"
             @clear-all="clearAllListConditions"
           />
         </template>
@@ -2055,6 +2056,30 @@ const {
   applyRoutePatchAndReload,
 });
 
+function routeAnalysisFilters(query: Record<string, unknown>): string[] | undefined {
+  const raw = query.analysis_filters;
+  if (typeof raw === 'string' && raw) return [raw];
+  if (Array.isArray(raw) && raw.every((key) => typeof key === 'string' && key)) return raw as string[];
+  return query.analysis_filters_cleared === '1' ? [] : undefined;
+}
+
+function replaceAnalysisFilters(keys: string[]) {
+  void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, {
+    preset_filter: undefined, analysis_filters: keys.length ? keys : undefined,
+    analysis_filters_cleared: keys.length ? undefined : '1',
+  }));
+}
+
+function toggleAnalysisFilter(key: string) {
+  if (!contractFilterChips.value.some((chip) => chip.key === key)) return;
+  const previous = analysisModel.value?.activeFilters ?? [];
+  replaceAnalysisFilters(previous.includes(key) ? previous.filter((item) => item !== key) : [...previous, key]);
+}
+
+function removeAnalysisFilter(key?: string) {
+  replaceAnalysisFilters(key ? (analysisModel.value?.activeFilters ?? []).filter((item) => item !== key) : []);
+}
+
 function applyContractFilter(key: string) {
   if (!key.trim()) return;
   showMoreContractFilters.value = false;
@@ -2100,7 +2125,11 @@ function clearCustomFilter() {
 }
 
 function clearAllListConditions() {
-  void applyRoutePatchAndReload(buildActionViewClearListConditionsPatch(), () => {
+  const analysis = viewMode.value === 'pivot' || viewMode.value === 'graph';
+  void applyRoutePatchAndReload({
+    ...buildActionViewClearListConditionsPatch(),
+    ...(analysis ? { analysis_filters: undefined, analysis_filters_cleared: '1' } : {}),
+  }, () => {
     toolbarSearchComposing.value = false;
     toolbarSearchDraft.value = searchTerm.value;
     showMoreContractFilters.value = false;
@@ -2332,7 +2361,7 @@ function selectAnalysisInterval(field: string, interval: string) {
   if (!query || !analysisModel.value?.intervals.some(({ field: item, options }) =>
     item.name === field && options.includes(interval))) return;
   const previous = analysisIntervals[query.view_type];
-  const search = JSON.stringify([query.search_filter || '', query.favorite_filter || '', query.search_group]);
+  const search = JSON.stringify([query.search_filters ?? (query.search_filter || ''), query.favorite_filter || '', query.search_group]);
   const values = previous?.scene === query.scene_key && previous.revision === query.query_revision && previous.search === search
     ? previous.values : {};
   analysisIntervals[query.view_type] = {
@@ -2355,6 +2384,7 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
   try {
     const query = buildAnalysisRequest(contract, type, resolveEffectiveRequestContext(), {
       preset: activeContractFilterKey.value,
+      presets: routeAnalysisFilters(routeQueryMap.value),
       favorite: activeSavedFilterKey.value,
       term: searchTerm.value,
       measure: selectedAnalysisMeasure,
@@ -3320,6 +3350,12 @@ const collectionQueryToolbarEvents = {
   clearGroup: clearGroupBy,
   customFilter: applyCustomFilter,
   clearCustomFilter: clearCustomFilter,
+};
+
+const analysisQueryToolbarEvents = {
+  ...collectionQueryToolbarEvents,
+  filter: toggleAnalysisFilter,
+  clearFilter: removeAnalysisFilter,
 };
 
 watch(

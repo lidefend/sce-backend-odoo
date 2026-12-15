@@ -43,7 +43,12 @@
     "frontend/apps/web/scripts/route_query_normalization_test.ts",
     "frontend/apps/web/src/app/contracts/v2/types.ts",
     "scripts/verify/test_view_type_render_coverage_guard.py",
-    "scripts/verify/view_type_render_coverage_guard.py"
+    "scripts/verify/view_type_render_coverage_guard.py",
+    "addons/smart_core/app_config_engine/models/app_search_config.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers_Calendar_Gantt Activity.py",
+    "addons/smart_core/core/native_action_search_view.py",
+    "addons/smart_core/core/native_relation_search.py",
+    "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue"
   ],
   "environment": {
     "kind": "runtime",
@@ -94,7 +99,11 @@
         "frontend/apps/web/src/app/contracts/v2/schema.ts",
         "addons/smart_core/core/contract_lifecycle.py",
         "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
-        "addons/smart_core/core/project_context.py"
+        "addons/smart_core/core/project_context.py",
+        "addons/smart_core/app_config_engine/models/app_search_config.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers_Calendar_Gantt Activity.py",
+        "addons/smart_core/core/native_action_search_view.py",
+        "addons/smart_core/core/native_relation_search.py"
       ]
     },
     "native_analysis_assembler": {
@@ -105,7 +114,11 @@
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/delivery/runtime_route_authority.py",
         "make/ci.mk",
-        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py"
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/app_config_engine/models/app_search_config.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers_Calendar_Gantt Activity.py",
+        "addons/smart_core/core/native_action_search_view.py",
+        "addons/smart_core/core/native_relation_search.py"
       ]
     },
     "native_analysis_defaults": {
@@ -162,7 +175,8 @@
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
         "scripts/verify/view_type_render_coverage_guard.py",
         "frontend/apps/web/src/app/navigationContext.ts",
-        "frontend/apps/web/scripts/route_query_normalization_test.ts"
+        "frontend/apps/web/scripts/route_query_normalization_test.ts",
+        "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue"
       ]
     }
   },

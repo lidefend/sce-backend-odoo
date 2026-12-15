@@ -4632,6 +4632,13 @@ class TestScenarioDirectInitialization(TransactionCase):
         )
 
         self._ensure_published_scenario_fixture()
+        self.env["ir.ui.view"].create({
+            "name": "Native report search combination test", "model": "sc.labor.subcontract.report",
+            "inherit_id": self.env.ref("smart_construction_core.view_sc_labor_subcontract_report_search").id,
+            "arch_db": """<xpath expr="//search" position="inside"><separator/>
+                <filter name="after_mid_feb" string="二月中旬起" domain="[('fact_date','&gt;=','2026-02-15')]"/>
+            </xpath>""",
+        })
         registration = self.env["sc.tenant.company.registration"]
         company = registration._create_non_customer_space(
             tenant_key="native-analysis-facts", purpose="test", company_name="Native analysis fact test",
@@ -4873,7 +4880,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                           "ANALYSIS_DRILLDOWN_CHANGED")
                     query({**params, "search_group": "id"}, "ANALYSIS_SEARCH_GROUP_UNAVAILABLE")
                     native = env[menu.action.res_model].with_context(allowed_company_ids=[company.id])
-                    scope, search_fields, groups, default_groups, labels = _search_scope(
+                    scope, search_fields, groups, default_groups, labels, _active = _search_scope(
                         native, [("company_id", "=", company.id)], view["searchContract"],
                         {"search_default_group_project": 1, "search_default_labor": 1}, params,
                     )
@@ -4883,7 +4890,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                     report = run_native_analysis(native, scope, default_profile, execution, search_fields=search_fields)
                     self.assertEqual(report["totals"], selected["totals"])
                     self.assertEqual([item["name"] for item in report["dimensions"]], expected_dimensions)
-                    narrowed, _, _, _, field_labels = _search_scope(
+                    narrowed, _, _, _, field_labels, _active = _search_scope(
                         native, [("company_id", "=", company.id)], view["searchContract"],
                         {"search_default_project_id": projects[0].id}, params,
                     )
@@ -4911,6 +4918,45 @@ class TestScenarioDirectInitialization(TransactionCase):
                     query({**params, "measures": ["id"]}, "ANALYSIS_FIELD_DENIED")
                     query({**params, "model": menu.action.res_model}, "ANALYSIS_REQUEST_INVALID")
                     self.assertEqual(query({**params, "search_filter": "labor"})["totals"], result["totals"])
+                    search_rows = {item["key"]: item for item in view["searchContract"]["filters"]}
+                    self.assertTrue(search_rows["labor"].get("combination_group"), search_rows["labor"])
+                    self.assertEqual(search_rows["labor"]["combination_group"], search_rows["subcontract"]["combination_group"])
+                    self.assertNotEqual(search_rows["labor"]["combination_group"], search_rows["after_mid_feb"]["combination_group"])
+                    same_group = query({**params, "search_filters": ["labor", "subcontract"]})
+                    self.assertEqual(same_group["totals"], result["totals"])
+                    keys = ["labor", "subcontract", "after_mid_feb"]
+                    combined_request = {**params, "search_filters": keys}
+                    if view_type == "pivot":
+                        combined_request.update(pivot_axes={"row": [], "column": [dimension]},
+                                                pivot_window={"row": 0, "column": 0})
+                    combined = query(combined_request)
+                    self.assertEqual(combined["search"]["activeFilters"], keys)
+                    self.assertEqual(combined["totals"], {"recordCount": 2, "measures": {measure: 40}})
+                    self.assertEqual(query({**combined_request, "drilldown": combined["groups"][0]["key"]})["recordCount"], 2)
+                    query({**combined_request, "search_filters": ["labor"], "drilldown": combined["groups"][0]["key"]},
+                          "ANALYSIS_DRILLDOWN_CHANGED")
+                    default_scope, _, _, _, labels, active = _search_scope(
+                        native, [("company_id", "=", company.id)], view["searchContract"],
+                        {f"search_default_{key}": 1 for key in keys}, params,
+                    )
+                    self.assertEqual(active, keys)
+                    self.assertEqual(len(labels), 3)
+                    self.assertEqual(native.search_count(default_scope), 2)
+                    cleared, _, _, _, _, active = _search_scope(
+                        native, [("company_id", "=", company.id)], view["searchContract"],
+                        {f"search_default_{key}": 1 for key in keys}, {**params, "search_filters": []},
+                    )
+                    self.assertEqual(active, [])
+                    self.assertEqual(native.search_count(cleared), 23)
+                    if view_type == "pivot":
+                        workbook = query({**combined_request, "pivot_export": "xlsx"})
+                        with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:
+                            sheet = archive.read("xl/worksheets/sheet1.xml")
+                            self.assertIn(b"<v>40</v>", sheet)
+                            self.assertNotIn(b"<v>271</v>", sheet)
+                    query({**params, "search_filters": ["labor", "labor"]}, "ANALYSIS_FILTER_UNAVAILABLE")
+                    query({**params, "search_filters": ["labor", "id"]}, "ANALYSIS_FILTER_UNAVAILABLE")
+                    query({**params, "search_filter": "labor", "search_filters": []}, "ANALYSIS_FILTER_UNAVAILABLE")
                     excluded = query({**params, "search_filter": "subcontract"})
                     self.assertEqual(excluded["totals"]["recordCount"], 0)
                     query({**params, "search_filter": "missing-native-filter"}, "ANALYSIS_FILTER_UNAVAILABLE")

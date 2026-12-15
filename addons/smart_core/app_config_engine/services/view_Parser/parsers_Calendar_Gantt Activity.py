@@ -6,6 +6,7 @@ calendar / gantt / activity / search 解析与合并
 """
 from lxml import etree
 import logging
+from odoo.addons.smart_core.core.native_action_search_view import native_search_items
 from odoo.addons.smart_core.core.native_qweb_semantics import (
     project_qweb_semantics,
 )
@@ -340,9 +341,18 @@ class _CalendarGanttActivitySearchParserMixin:
             filters = []
             group_by_fields = []
             search_fields = []
-            for s in search_nodes:
+            for search_index, s in enumerate(search_nodes):
                 occurrence_nodes = [node for node in s.iter() if node is not s and node.tag in ('filter', 'field')]
                 source_positions = {id(node): index for index, node in enumerate(occurrence_nodes)}
+                contexts = {node: self._safe_eval_expr(node.get('context')) for node in occurrence_nodes if node.tag == 'filter'}
+                def is_group_by(node):
+                    ctx = contexts.get(node)
+                    return isinstance(ctx, dict) and bool(ctx.get("group_by"))
+
+                group_keys = {
+                    node: group for node, _, group in native_search_items(s, is_group_by, f"/search/{search_index}")
+                    if group is not None
+                }
 
                 def identity(element):
                     tag = str(element.tag or '')
@@ -414,7 +424,7 @@ class _CalendarGanttActivitySearchParserMixin:
                     domain_raw = f.get('domain')
                     context_raw = f.get('context')
                     domain_val = self._safe_eval_expr(domain_raw)
-                    context_val = self._safe_eval_expr(context_raw)
+                    context_val = contexts[f]
 
                     occurrence = identity(f)
                     filters.append({
@@ -427,6 +437,7 @@ class _CalendarGanttActivitySearchParserMixin:
                         "help": f.get('help') or '',
                         "date": f.get('date'),
                         "type": f.get('type'),
+                        "combination_group": group_keys.get(f),
                         **occurrence,
                     })
 

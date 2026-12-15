@@ -12,6 +12,7 @@ from odoo.osv.expression import AND, OR
 from odoo.tools.safe_eval import safe_eval
 
 from .contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+from .native_action_search_view import native_search_items
 from .native_relation_context import (
     RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
     SCOPE_KEYS, record_context, resolve_candidate_domain,
@@ -111,20 +112,12 @@ def compile_relation_search(target, view_id=None):
     scope = _search_scope(target)
     filters, grouping, facets = {}, {}, {}
 
-    def visit(container, path):
-        group_start = 0
-        for index, node in enumerate(container):
-            occurrence = f"{path}/{index}"
-            if node.tag != "filter":
-                group_start = index + 1
-            if node.tag == "group":
-                visit(node, occurrence)
-            elif node.tag == "filter":
-                if append_filter(node, occurrence, f"{path}/{group_start}"):
-                    group_start = index + 1
-            elif node.tag == "searchpanel":
-                for field_index, facet in enumerate(node.findall("field")):
-                    append_facet(facet, f"{occurrence}/{field_index}")
+    def is_group_by(node):
+        try:
+            context = _native_expression(node.get("context"), scope, {})
+        except (TypeError, NameError, ValueError, AttributeError):
+            return False
+        return isinstance(context, dict) and bool(context.get("group_by"))
 
     def append_filter(node, identity, group):
         label = node.get("string") or node.get("name")
@@ -132,7 +125,7 @@ def compile_relation_search(target, view_id=None):
             options = _native_expression(node.get("context"), scope, {})
             group_fields = options.get("group_by") if isinstance(options, dict) else None
             if _native_expression(node.get("invisible"), scope, False):
-                return bool(group_fields)
+                return
             domain = _native_expression(node.get("domain"), scope, [])
         except (TypeError, NameError, ValueError, AttributeError):
             filters[identity] = ({"id": identity, "label": label, "available": False, "reason_code": "RELATION_SEARCH_FILTER_UNRESOLVED"}, None)
@@ -141,7 +134,7 @@ def compile_relation_search(target, view_id=None):
         if group_fields and set(options) == {"group_by"} and not domain and not date_field:
             declared = [group_fields] if isinstance(group_fields, str) else group_fields
             if not isinstance(declared, (list, tuple)):
-                return True
+                return
             for position, grouping_field in enumerate(declared):
                 if not isinstance(grouping_field, str):
                     continue
@@ -155,7 +148,7 @@ def compile_relation_search(target, view_id=None):
                     grouping_field = f"{name}:month"
                 group_id = f"{identity}/{position}"
                 grouping[group_id] = {"id": group_id, "label": label, "field": grouping_field}
-            return True
+            return
         foreign_context = not isinstance(options, dict) or bool(options)
         readable_date = not date_field or metadata.get(date_field, {}).get("type") in {"date", "datetime"}
         if foreign_context or not isinstance(domain, (list, tuple)) or not readable_date:
@@ -203,7 +196,12 @@ def compile_relation_search(target, view_id=None):
             row["reason_code"] = "RELATION_SEARCH_FACET_UNSUPPORTED"
         facets[identity] = row
 
-    visit(root, "/search")
+    for node, occurrence, group in native_search_items(root, is_group_by):
+        if node.tag == "searchpanel":
+            for field_index, facet in enumerate(node.findall("field")):
+                append_facet(facet, f"{occurrence}/{field_index}")
+        else:
+            append_filter(node, occurrence, group or occurrence)
     view_id = view.get("id") or 0
     controls = [[item[0] for item in filters.values()], list(grouping.values()), list(facets.values())]
     identity_data = json.dumps([target._name, view_id, arch, controls], sort_keys=True, ensure_ascii=False)

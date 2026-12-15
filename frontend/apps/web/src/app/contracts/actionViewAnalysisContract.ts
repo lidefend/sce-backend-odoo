@@ -27,6 +27,7 @@ export type AnalysisRequest = {
   context: Dict;
   offset?: number;
   search_filter?: string;
+  search_filters?: string[];
   favorite_filter?: string;
   filters?: { field: unknown; operator: unknown; value: unknown }[];
   search_term?: string;
@@ -61,6 +62,7 @@ export type AnalysisSurfaceModel = {
   searchGroups: { key: string; label: string }[];
   selectedSearchGroups: string[];
   defaultFilters: string[];
+  activeFilters: string[];
   measureOptions: AnalysisField[];
   groups: AnalysisPoint[];
   totals: Record<string, Value>;
@@ -121,6 +123,7 @@ export function pivotLevelLimits(contract: unknown, layout: PivotLayout): Record
 export function buildAnalysisRequest(
   contract: unknown, viewType: AnalysisViewType, context: Dict, filter: {
     preset: string;
+    presets?: string[];
     favorite: string;
     term: string;
     domain: unknown[];
@@ -159,7 +162,7 @@ export function buildAnalysisRequest(
   if (new Set(dimensions).size !== dimensions.length) throw new Error('ANALYSIS_GROUPING_UNAVAILABLE');
   const selection = filter.intervals;
   const searchGroup = filter.searchGroup;
-  const searchKey = JSON.stringify([filter.preset || '', filter.favorite || '', searchGroup]);
+  const searchKey = JSON.stringify([filter.presets ?? (filter.preset || ''), filter.favorite || '', searchGroup]);
   const intervals = selection?.scene === scene && selection.revision === revision && selection.view === viewType
     && selection.search === searchKey ? selection.values : {};
   const defaultMeasure = viewType === 'graph' ? requiredText(defaults.measure) : '';
@@ -176,7 +179,8 @@ export function buildAnalysisRequest(
     ...(Object.keys(intervals).length ? { intervals } : {}),
     measures: viewType === 'pivot' ? pivot?.measures ?? names(defaults.measures) : [selected],
     context,
-    ...(filter.preset ? { search_filter: filter.preset } : {}),
+    ...(filter.presets !== undefined ? { search_filters: filter.presets }
+      : filter.preset ? { search_filter: filter.preset } : {}),
     ...(filter.favorite ? { favorite_filter: filter.favorite } : {}),
     ...(filter.term ? { search_term: filter.term } : {}),
     ...(searchGroup !== undefined ? { search_group: searchGroup } : {}),
@@ -226,6 +230,9 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
   const search = analysisDictionary(response.search);
   const selectedSearchGroups = search.selectedGroups === undefined ? [] : names(search.selectedGroups);
   const defaultFilters = search.defaultFilters === undefined ? [] : names(search.defaultFilters);
+  const activeFilters = search.activeFilters === undefined
+    ? request.search_filters ?? (request.search_filter ? [request.search_filter] : [])
+    : names(search.activeFilters);
   const searchGroups = Array.isArray(search.groups) ? search.groups.map((item) => {
     const row = analysisDictionary(item);
     return { key: requiredText(row.key), label: requiredText(row.label) };
@@ -354,7 +361,7 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
     throw new Error('ANALYSIS_GRAPH_TYPE_UNSUPPORTED');
   }
   return {
-    groups, measures, intervals, searchGroups, selectedSearchGroups, defaultFilters, viewType: request.view_type, totals: measureValues(totals.measures, measures),
+    groups, measures, intervals, searchGroups, selectedSearchGroups, defaultFilters, activeFilters, viewType: request.view_type, totals: measureValues(totals.measures, measures),
     measureOptions: request.view_type === 'graph'
       ? [...declaredMeasures.filter((item) => !item.invisible).map(decodeField), ...measures.filter((item) => item.name === '__count')]
       : [],

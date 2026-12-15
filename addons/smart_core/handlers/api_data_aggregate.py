@@ -32,7 +32,7 @@ REQUEST_KEYS = {
     # The standard Intent carrier also sends the selected business context.
     "context", "current_project_id", "company_id", "current_company_id",
     "operation_strategy", "operationStrategy", "lang", "tz",
-    "search_filter", "favorite_filter", "search_term", "search_group",
+    "search_filter", "search_filters", "favorite_filter", "search_term", "search_group",
 }
 
 
@@ -117,6 +117,33 @@ def _search_field_default(model, row, value):
     raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析无法应用原生字段默认值", 422)
 
 
+def _selected_search_filters(params, filters):
+    if "search_filters" in params:
+        selection = params["search_filters"]
+        if ("search_filter" in params or not isinstance(selection, list) or len(selection) > len(filters)
+                or any(not isinstance(key, str) or not key for key in selection)
+                or len(set(selection)) != len(selection)):
+            raise AnalysisQueryError("ANALYSIS_FILTER_UNAVAILABLE", "当前视图无法应用所选筛选", 422)
+        return selection
+    if "search_filter" in params:
+        key = params["search_filter"]
+        if not isinstance(key, str) or not key:
+            raise AnalysisQueryError("ANALYSIS_FILTER_UNAVAILABLE", "当前视图无法应用所选筛选", 422)
+        return [key]
+    return None
+
+
+def _native_filter_domain(items):
+    groups = {}
+    for row, domain in items:
+        group = row.get("combination_group")
+        if len(items) > 1 and (not isinstance(group, str) or not group):
+            raise AnalysisQueryError("ANALYSIS_FILTER_GROUP_UNAVAILABLE", "筛选组合未在当前搜索视图发布", 422)
+        groups.setdefault(group, []).append(domain)
+    # Each native group is a disjunction. An empty filter domain is an unrestricted alternative.
+    return AND([OR(domains) for domains in groups.values() if all(domains)])
+
+
 def _search_scope(model, scoped, search, action_context, params):
     domains = [scoped]
     filters = _projected_rows(search.get("filters"), "key")
@@ -125,7 +152,8 @@ def _search_scope(model, scoped, search, action_context, params):
     group_rows = _projected_rows(search.get("group_by"), "key")
     search_fields = _projected_rows(search.get("fields"), "name")
     selected_groups, active_defaults = [], []
-    default_domains, default_labels = [], []
+    default_items = []
+    selection = _selected_search_filters(params, filters)
     for name, value in action_context.items():
         if not value:
             continue
@@ -150,35 +178,39 @@ def _search_scope(model, scoped, search, action_context, params):
             if key not in groups or groups[key][1] != _group_specs(grouping):
                 raise AnalysisQueryError("ANALYSIS_SEARCH_GROUP_UNAVAILABLE", "原生默认分组不可用", 422)
             selected_groups.append((value if type(value) is int else 100, key))
-        if domain:
-            default_domains.append(domain)
-            default_labels.append(matches[0].get("label") or key)
+        if not grouping or domain:
+            default_items.append((matches[0], domain))
 
     selected_group_keys = [key for _, key in sorted(selected_groups, key=lambda item: item[0])]
     if not selected_group_keys and action_context.get("group_by"):
         selected_group_keys = [_search_group_key(groups, action_context["group_by"])]
-    explicit_filter = "search_filter" in params or "favorite_filter" in params
-    if not explicit_filter:
-        if len(default_domains) > 1:
-            # Search Contract does not carry the native OR group boundary between filters.
-            raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析暂不能组合多个原生默认筛选", 422)
-        domains.extend(default_domains)
-        active_defaults.extend(default_labels)
-    for param, candidates in (("search_filter", filters), ("favorite_filter", favorites)):
-        if param not in params:
-            continue
-        requested = params[param]
-        matches = candidates.get(requested, []) if isinstance(requested, str) and requested else []
+    native_items = []
+    if selection is None and "favorite_filter" not in params:
+        native_items = default_items
+        active_defaults.extend(row.get("label") or row["key"] for row, _ in native_items)
+    for key in selection or []:
+        matches = filters.get(key, [])
         if len(matches) != 1:
             raise AnalysisQueryError("ANALYSIS_FILTER_UNAVAILABLE", "当前视图无法应用所选筛选", 422)
-        domain, grouping = _published_search_item(model, matches[0], favorite=param == "favorite_filter")
+        row = matches[0]
+        domain, grouping = _published_search_item(model, row)
+        if grouping:
+            selected_group_keys = [key] if key in groups and groups[key][1] == _group_specs(grouping) else [
+                _search_group_key(groups, grouping),
+            ]
+        if not grouping or domain:
+            native_items.append((row, domain))
+    domains.append(_native_filter_domain(native_items))
+
+    if "favorite_filter" in params:
+        key = params["favorite_filter"]
+        matches = favorites.get(key, []) if isinstance(key, str) and key else []
+        if len(matches) != 1:
+            raise AnalysisQueryError("ANALYSIS_FILTER_UNAVAILABLE", "当前视图无法应用所选收藏", 422)
+        domain, grouping = _published_search_item(model, matches[0], favorite=True)
         domains.append(domain)
         if grouping:
-            specs = _group_specs(grouping)
-            if requested in groups and groups[requested][1] == specs:
-                selected_group_keys = [requested]
-            else:
-                selected_group_keys = [_search_group_key(groups, specs)]
+            selected_group_keys = [_search_group_key(groups, grouping)]
 
     if "search_group" in params:
         key = params["search_group"]
@@ -202,7 +234,7 @@ def _search_scope(model, scoped, search, action_context, params):
             raise AnalysisQueryError("ANALYSIS_SEARCH_UNAVAILABLE", "该分析视图缺少可用的原生文本搜索字段", 422)
         model.check_field_access_rights("read", searchable)
         domains.append(OR([[(name, "ilike", term.strip())] for name in searchable]))
-    return AND(domains), declared_fields, groups, selected_group_keys, active_defaults
+    return AND(domains), declared_fields, groups, selected_group_keys, active_defaults, [row["key"] for row, _ in native_items]
 
 
 def _search_analysis_layout(profile, params, search_groups, selected):
@@ -347,7 +379,7 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             "current_project_id": selected,
             "operation_strategy": next(iter(strategies), ""),
         }, context)
-        scoped, search_fields, groups, selected, defaults = _search_scope(
+        scoped, search_fields, groups, selected, defaults, active_filters = _search_scope(
             model, scoped, contract.get("searchContract") or {}, action_context, params,
         )
         execution = params
@@ -368,7 +400,7 @@ class ApiDataAggregateHandler(BaseIntentHandler):
         if "drilldown" not in params:
             result["search"] = {
                 "groups": [{"key": key, "label": item[0]} for key, item in groups.items()],
-                "selectedGroups": selected, "defaultFilters": defaults,
+                "selectedGroups": selected, "defaultFilters": defaults, "activeFilters": active_filters,
                 "pivotAxes": execution.get("pivot_axes"),
             }
         return result
