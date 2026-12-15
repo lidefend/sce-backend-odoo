@@ -48,7 +48,9 @@
     "addons/smart_core/app_config_engine/services/view_Parser/parsers_Calendar_Gantt Activity.py",
     "addons/smart_core/core/native_action_search_view.py",
     "addons/smart_core/core/native_relation_search.py",
-    "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue"
+    "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue",
+    "addons/smart_core/core/native_search_periods.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -103,7 +105,8 @@
         "addons/smart_core/app_config_engine/models/app_search_config.py",
         "addons/smart_core/app_config_engine/services/view_Parser/parsers_Calendar_Gantt Activity.py",
         "addons/smart_core/core/native_action_search_view.py",
-        "addons/smart_core/core/native_relation_search.py"
+        "addons/smart_core/core/native_relation_search.py",
+        "addons/smart_core/core/native_search_periods.py"
       ]
     },
     "native_analysis_assembler": {

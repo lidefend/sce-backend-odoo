@@ -2,6 +2,7 @@
 
 from ast import literal_eval
 
+from odoo import _
 from odoo.exceptions import AccessError, UserError
 from odoo.osv.expression import AND, OR
 
@@ -11,6 +12,9 @@ from ..core.intent_operation_policy import nested_params
 from ..core.native_analysis_export import export_pivot_window, xlsxwriter
 from ..core.native_analysis_query import (
     DATE_INTERVALS, AnalysisQueryError, pivot_layout_options, run_native_analysis, validate_pivot_layout,
+)
+from ..core.native_search_periods import (
+    NATIVE_SEARCH_PERIODS, native_default_periods, native_period_domain, valid_search_periods,
 )
 from ..core.project_context import (
     apply_business_scope_domain,
@@ -32,7 +36,7 @@ REQUEST_KEYS = {
     # The standard Intent carrier also sends the selected business context.
     "context", "current_project_id", "company_id", "current_company_id",
     "operation_strategy", "operationStrategy", "lang", "tz",
-    "search_filter", "search_filters", "favorite_filter", "search_term", "search_group",
+    "search_filter", "search_filters", "search_periods", "favorite_filter", "search_term", "search_group",
 }
 
 
@@ -44,19 +48,24 @@ def _projected_rows(rows, identity):
     return index
 
 
-def _published_search_item(model, row, *, favorite=False):
+def _published_search_item(model, row, *, favorite=False, date_filter=None, periods=None):
     raw_domain = row.get("domain_raw") or row.get("domain")
     raw_context = row.get("context_raw") or row.get("context")
     if favorite:
         raw_domain = literal_eval(raw_domain) if isinstance(raw_domain, str) else raw_domain
         raw_context = literal_eval(raw_context) if isinstance(raw_context, str) else raw_context
-    if row.get("date") or (row.get("attributes") or {}).get("invisible") not in (None, "", "False", "0"):
+    if (row.get("attributes") or {}).get("invisible") not in (None, "", "False", "0"):
         raise AnalysisQueryError("ANALYSIS_FILTER_UNAVAILABLE", "当前分析尚不能应用该原生筛选", 422)
     _, domain, context = evaluate_published_action_data_scope(model.env, {
         "model": model._name, "domain": raw_domain, "context": raw_context,
     })
     if context.keys() - {"group_by"}:
         raise AnalysisQueryError("ANALYSIS_FILTER_CONTEXT_UNAVAILABLE", "当前分析暂不支持该筛选上下文", 422)
+    if row.get("date"):
+        if not date_filter:
+            raise AnalysisQueryError("ANALYSIS_DATE_FILTER_UNAVAILABLE", "当前分析无法应用该原生日期筛选", 422)
+        field, defaults = date_filter
+        domain = AND([domain, native_period_domain(model, field, periods or defaults)])
     return domain, context.get("group_by")
 
 
@@ -144,6 +153,26 @@ def _native_filter_domain(items):
     return AND([OR(domains) for domains in groups.values() if all(domains)])
 
 
+def _search_date_filters(model, filters, selection, requested):
+    rows = {key: items[0] for key, items in filters.items() if len(items) == 1 and items[0].get("date")}
+    names = sorted({row["date"] for row in rows.values()})
+    readable = model.fields_get(names, attributes=["type"]) if names else {}
+    date_filters = {}
+    for key, row in rows.items():
+        name = row["date"]
+        attrs = row.get("attributes") or {}
+        periods = native_default_periods(attrs.get("default_period"))
+        if (readable.get(name, {}).get("type") in {"date", "datetime"} and model._fields[name].store
+                and attrs.get("invisible") in (None, "", "False", "0") and valid_search_periods(periods)):
+            date_filters[key] = (name, periods)
+    if not isinstance(requested, dict) or any(
+        key not in date_filters or key not in (selection or []) or not valid_search_periods(periods)
+        for key, periods in requested.items()
+    ):
+        raise AnalysisQueryError("ANALYSIS_DATE_FILTER_UNAVAILABLE", "当前分析视图无法应用所选日期周期", 422)
+    return date_filters
+
+
 def _search_scope(model, scoped, search, action_context, params):
     domains = [scoped]
     filters = _projected_rows(search.get("filters"), "key")
@@ -154,6 +183,9 @@ def _search_scope(model, scoped, search, action_context, params):
     selected_groups, active_defaults = [], []
     default_items = []
     selection = _selected_search_filters(params, filters)
+    requested_periods = params.get("search_periods", {})
+    date_filters = _search_date_filters(model, filters, selection, requested_periods)
+    use_default_filters = selection is None and "favorite_filter" not in params
     for name, value in action_context.items():
         if not value:
             continue
@@ -173,7 +205,9 @@ def _search_scope(model, scoped, search, action_context, params):
             continue
         if len(matches) != 1 or field_rows:
             raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析无法应用原生默认筛选", 422)
-        domain, grouping = _published_search_item(model, matches[0])
+        if matches[0].get("date") and not use_default_filters:
+            continue
+        domain, grouping = _published_search_item(model, matches[0], date_filter=date_filters.get(key))
         if grouping:
             if key not in groups or groups[key][1] != _group_specs(grouping):
                 raise AnalysisQueryError("ANALYSIS_SEARCH_GROUP_UNAVAILABLE", "原生默认分组不可用", 422)
@@ -185,7 +219,7 @@ def _search_scope(model, scoped, search, action_context, params):
     if not selected_group_keys and action_context.get("group_by"):
         selected_group_keys = [_search_group_key(groups, action_context["group_by"])]
     native_items = []
-    if selection is None and "favorite_filter" not in params:
+    if use_default_filters:
         native_items = default_items
         active_defaults.extend(row.get("label") or row["key"] for row, _ in native_items)
     for key in selection or []:
@@ -193,7 +227,9 @@ def _search_scope(model, scoped, search, action_context, params):
         if len(matches) != 1:
             raise AnalysisQueryError("ANALYSIS_FILTER_UNAVAILABLE", "当前视图无法应用所选筛选", 422)
         row = matches[0]
-        domain, grouping = _published_search_item(model, row)
+        domain, grouping = _published_search_item(
+            model, row, date_filter=date_filters.get(key), periods=requested_periods.get(key),
+        )
         if grouping:
             selected_group_keys = [key] if key in groups and groups[key][1] == _group_specs(grouping) else [
                 _search_group_key(groups, grouping),
@@ -234,7 +270,14 @@ def _search_scope(model, scoped, search, action_context, params):
             raise AnalysisQueryError("ANALYSIS_SEARCH_UNAVAILABLE", "该分析视图缺少可用的原生文本搜索字段", 422)
         model.check_field_access_rights("read", searchable)
         domains.append(OR([[(name, "ilike", term.strip())] for name in searchable]))
-    return AND(domains), declared_fields, groups, selected_group_keys, active_defaults, [row["key"] for row, _ in native_items]
+    active_filters = [row["key"] for row, _ in native_items]
+    options = [{"key": key, "label": _(label)} for key, label in NATIVE_SEARCH_PERIODS.items()] if date_filters else []
+    date_controls = [
+        {"key": key, "label": filters[key][0].get("label") or key, "options": options,
+         "activePeriods": requested_periods.get(key, defaults) if key in active_filters else []}
+        for key, (_, defaults) in date_filters.items()
+    ]
+    return AND(domains), declared_fields, groups, selected_group_keys, active_defaults, active_filters, date_controls
 
 
 def _search_analysis_layout(profile, params, search_groups, selected):
@@ -379,7 +422,7 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             "current_project_id": selected,
             "operation_strategy": next(iter(strategies), ""),
         }, context)
-        scoped, search_fields, groups, selected, defaults, active_filters = _search_scope(
+        scoped, search_fields, groups, selected, defaults, active_filters, date_controls = _search_scope(
             model, scoped, contract.get("searchContract") or {}, action_context, params,
         )
         execution = params
@@ -401,6 +444,6 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             result["search"] = {
                 "groups": [{"key": key, "label": item[0]} for key, item in groups.items()],
                 "selectedGroups": selected, "defaultFilters": defaults, "activeFilters": active_filters,
-                "pivotAxes": execution.get("pivot_axes"),
+                "pivotAxes": execution.get("pivot_axes"), "dateFilters": date_controls,
             }
         return result

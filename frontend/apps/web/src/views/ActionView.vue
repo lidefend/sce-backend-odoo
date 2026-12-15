@@ -591,6 +591,7 @@
         @transpose="transposePivot"
         @interval="selectAnalysisInterval"
         @search-group="selectAnalysisSearchGroup"
+        @search-period="selectAnalysisPeriod"
         @drilldown="openAnalysisDrilldown"
         @close-drilldown="clearAnalysisDrilldown"
         @open-record="openAnalysisRecord"
@@ -2063,10 +2064,24 @@ function routeAnalysisFilters(query: Record<string, unknown>): string[] | undefi
   return query.analysis_filters_cleared === '1' ? [] : undefined;
 }
 
-function replaceAnalysisFilters(keys: string[]) {
+function routeAnalysisPeriods(query: Record<string, unknown>): Record<string, string[]> | undefined {
+  const raw = query.analysis_periods;
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'string') throw new Error('ANALYSIS_DATE_FILTER_UNAVAILABLE');
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+    || Object.values(parsed).some((periods) => !Array.isArray(periods) || periods.some((key) => typeof key !== 'string'))) {
+    throw new Error('ANALYSIS_DATE_FILTER_UNAVAILABLE');
+  }
+  return parsed as Record<string, string[]>;
+}
+
+function replaceAnalysisFilters(keys: string[], periods = analysisRequest.value?.search_periods ?? {}) {
+  const selection = Object.fromEntries(Object.entries(periods).filter(([key]) => keys.includes(key)));
   void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, {
     preset_filter: undefined, analysis_filters: keys.length ? keys : undefined,
     analysis_filters_cleared: keys.length ? undefined : '1',
+    analysis_periods: Object.keys(selection).length ? JSON.stringify(selection) : undefined,
   }));
 }
 
@@ -2078,6 +2093,18 @@ function toggleAnalysisFilter(key: string) {
 
 function removeAnalysisFilter(key?: string) {
   replaceAnalysisFilters(key ? (analysisModel.value?.activeFilters ?? []).filter((item) => item !== key) : []);
+}
+
+function selectAnalysisPeriod(key: string, period: string, checked: boolean) {
+  const model = analysisModel.value;
+  const filter = model?.dateFilters.find((item) => item.key === key);
+  if (!model || !filter?.options.some((item) => item.key === period)) return;
+  const selected = new Set(filter.activePeriods);
+  if (checked) selected.add(period);
+  else selected.delete(period);
+  const keys = model.activeFilters.filter((item) => item !== key);
+  if (selected.size) keys.push(key);
+  replaceAnalysisFilters(keys, { ...analysisRequest.value?.search_periods, [key]: [...selected] });
 }
 
 function applyContractFilter(key: string) {
@@ -2128,7 +2155,7 @@ function clearAllListConditions() {
   const analysis = viewMode.value === 'pivot' || viewMode.value === 'graph';
   void applyRoutePatchAndReload({
     ...buildActionViewClearListConditionsPatch(),
-    ...(analysis ? { analysis_filters: undefined, analysis_filters_cleared: '1' } : {}),
+    ...(analysis ? { analysis_filters: undefined, analysis_filters_cleared: '1', analysis_periods: undefined } : {}),
   }, () => {
     toolbarSearchComposing.value = false;
     toolbarSearchDraft.value = searchTerm.value;
@@ -2361,7 +2388,7 @@ function selectAnalysisInterval(field: string, interval: string) {
   if (!query || !analysisModel.value?.intervals.some(({ field: item, options }) =>
     item.name === field && options.includes(interval))) return;
   const previous = analysisIntervals[query.view_type];
-  const search = JSON.stringify([query.search_filters ?? (query.search_filter || ''), query.favorite_filter || '', query.search_group]);
+  const search = JSON.stringify([query.search_filters ?? (query.search_filter || ''), query.favorite_filter || '', query.search_group, query.search_periods]);
   const values = previous?.scene === query.scene_key && previous.revision === query.query_revision && previous.search === search
     ? previous.values : {};
   analysisIntervals[query.view_type] = {
@@ -2385,6 +2412,7 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
     const query = buildAnalysisRequest(contract, type, resolveEffectiveRequestContext(), {
       preset: activeContractFilterKey.value,
       presets: routeAnalysisFilters(routeQueryMap.value),
+      periods: routeAnalysisPeriods(routeQueryMap.value),
       favorite: activeSavedFilterKey.value,
       term: searchTerm.value,
       measure: selectedAnalysisMeasure,

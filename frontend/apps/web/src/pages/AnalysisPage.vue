@@ -24,6 +24,23 @@
     <p v-if="model.defaultFilters.length" class="analysis-default-filters">
       {{ labels.defaultFilters }} {{ model.defaultFilters.join('、') }}
     </p>
+    <div v-if="model.dateFilters.length" class="analysis-pivot-controls">
+      <details v-for="filter in model.dateFilters" :key="filter.key" :data-analysis-date-filter="filter.key">
+        <summary>
+          {{ filter.label }}
+          <span v-if="filter.activePeriods.length">
+            · {{ filter.options.filter(({ key }) => filter.activePeriods.includes(key)).map(({ label }) => label).join('、') }}
+          </span>
+        </summary>
+        <div class="analysis-period-options" role="group" :aria-label="filter.label">
+          <label v-for="option in filter.options" :key="option.key">
+            <input type="checkbox" :checked="filter.activePeriods.includes(option.key)"
+              @change="emit('searchPeriod', filter.key, option.key, ($event.target as HTMLInputElement).checked)">
+            {{ option.label }}
+          </label>
+        </div>
+      </details>
+    </div>
     <AnalysisPivotControls v-if="model.pivotOptions" :options="model.pivotOptions"
       :measures="activeMeasureNames" :axis-locked="model.selectedSearchGroups.length > 0"
       :customized="pivotCustomized" :labels="labels" @apply="emit('pivotEdit', $event)" @reset="emit('pivotReset')"
@@ -174,7 +191,7 @@ const props = defineProps<{
   };
 }>();
 const pivotAxes = ['row', 'column'] as const;
-const emit = defineEmits<{ searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; exportPivot: [branchId?: string]; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
+const emit = defineEmits<{ searchPeriod: [key: string, period: string, checked: boolean]; searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; exportPivot: [branchId?: string]; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
 const activeMeasureNames = computed(() => props.model?.measures.map(({ name }) => name) ?? []);
 const expanded = computed(() => props.branches.map(({ id }) => id));
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);
@@ -214,6 +231,8 @@ function openChartGroup(point: { seriesIndex: number; dataIndex: number }) {
 .analysis-totals dd { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
 .analysis-measure { display: flex; align-items: center; gap: 8px; }
 .analysis-pivot-controls, .analysis-pivot-axis { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.analysis-period-options { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 8px 0; }
+.analysis-period-options label { display: inline-flex; align-items: center; gap: 4px; }
 .analysis-branch { display: grid; gap: 8px; border-top: 1px solid var(--sc-border-secondary); padding-top: 12px; }
 .analysis-branch-header { display: flex; align-items: center; justify-content: space-between; }
 .analysis-branch-header h3 { margin: 0; }

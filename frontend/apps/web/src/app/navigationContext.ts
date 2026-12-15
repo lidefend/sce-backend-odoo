@@ -19,6 +19,7 @@ export const CONTRACT_NAV_QUERY_KEYS = [
   'group_by',
   'analysis_filters',
   'analysis_filters_cleared',
+  'analysis_periods',
   'analysis_group',
   'analysis_group_cleared',
   'group_value',

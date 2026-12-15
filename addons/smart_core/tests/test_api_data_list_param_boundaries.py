@@ -2059,12 +2059,27 @@ class TestNativeRelationSearch(unittest.TestCase):
 
     def test_native_date_period_and_year_intersect(self):
         from datetime import date
-        self.assertEqual(list(self.search._date_bounds(date(2026, 1, 15), ("last_month",))), [
+        date_bounds = importlib.import_module("odoo.addons.smart_core.core.native_search_periods")._date_bounds
+        self.assertEqual(list(date_bounds(date(2026, 1, 15), ("last_month",))), [
             (date(2025, 12, 1), date(2026, 1, 1)),
         ])
-        self.assertEqual(list(self.search._date_bounds(date(2026, 1, 15), ("first_quarter", "last_year"))), [
+        self.assertEqual(list(date_bounds(date(2026, 1, 15), ("first_quarter", "last_year"))), [
             (date(2025, 1, 1), date(2025, 4, 1)),
         ])
+
+
+    def test_native_datetime_period_uses_local_midnight_across_dst(self):
+        from datetime import date
+        date_domain = importlib.import_module("odoo.addons.smart_core.core.native_search_periods")._date_domain
+        self.target._fields["opened"].type = "datetime"
+        self.target.env.context["tz"] = "America/New_York"
+        fake_fields = Mock()
+        fake_fields.Datetime.to_string.side_effect = lambda value: value.isoformat(sep=" ")
+        with patch.object(sys.modules["odoo"], "fields", fake_fields):
+            self.assertEqual(date_domain(self.target, "opened", date(2026, 3, 1), date(2026, 4, 1)), [
+                ("opened", ">=", "2026-03-01 05:00:00"),
+                ("opened", "<", "2026-04-01 04:00:00"),
+            ])
 
 
 if __name__ == "__main__":

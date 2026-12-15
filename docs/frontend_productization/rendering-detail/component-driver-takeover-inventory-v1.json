@@ -1498,12 +1498,14 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "c52c08a4dcda336c20f1b828ad46b954d0535decd2cde954ca071fe67f973932",
+  "inputDigest": "7d83de814c934ab300a4ecf05e1436cbc787398b436c82d475184a016b42e130",
   "rawBehaviorSurfaces": [
     {
       "assessment": "unassessed",
       "productLayer": "P0-P2/P4",
       "rawBehaviorTags": [
+        "details",
+        "input",
         "select"
       ],
       "source": "frontend/apps/web/src/pages/AnalysisPage.vue"
