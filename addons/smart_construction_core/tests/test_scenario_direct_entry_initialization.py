@@ -4623,7 +4623,9 @@ class TestScenarioDirectInitialization(TransactionCase):
     def _assert_installed_report_aggregation(self):
         from odoo.addons.smart_core.core.native_analysis_query import run_native_analysis
         from odoo.addons.smart_core.delivery.runtime_route_authority import iter_published_entries, published_route_authority
-        from odoo.addons.smart_core.handlers.api_data_aggregate import ApiDataAggregateHandler
+        from odoo.addons.smart_core.handlers.api_data_aggregate import (
+            ApiDataAggregateHandler, _search_analysis_layout, _search_scope,
+        )
 
         self._ensure_published_scenario_fixture()
         registration = self.env["sc.tenant.company.registration"]
@@ -4773,6 +4775,35 @@ class TestScenarioDirectInitialization(TransactionCase):
                 self.assertEqual(result["groups"][0]["ranges"][f"{dimension}:month"]["from"], "2026-02-01")
                 if menu_key == "labor_subcontract_report":
                     self.assertEqual(result["nextOffset"], 1)
+                    selected = query({**params, "search_group": "group_project", "limit": 10})
+                    self.assertEqual(selected["search"]["selectedGroups"], ["group_project"])
+                    expected_dimensions = ["project_id", dimension] if view_type == "pivot" else ["project_id"]
+                    self.assertEqual([item["name"] for item in selected["dimensions"]], expected_dimensions)
+                    self.assertEqual(selected["totals"], result["totals"])
+                    cell = selected["groups"][0]
+                    drill_selected = query({**params, "search_group": "group_project", "limit": 10,
+                                            "drilldown": cell["key"]})
+                    self.assertEqual(drill_selected["recordCount"], cell["recordCount"])
+                    query({**params, "search_group": "", "limit": 10, "drilldown": cell["key"]},
+                          "ANALYSIS_DRILLDOWN_CHANGED")
+                    query({**params, "search_group": "id"}, "ANALYSIS_SEARCH_GROUP_UNAVAILABLE")
+                    native = env[menu.action.res_model].with_context(allowed_company_ids=[company.id])
+                    scope, search_fields, groups, default_groups, labels = _search_scope(
+                        native, [("company_id", "=", company.id)], view["searchContract"],
+                        {"search_default_group_project": 1, "search_default_labor": 1}, params,
+                    )
+                    self.assertEqual(default_groups, ["group_project"])
+                    self.assertTrue(labels)
+                    default_profile, execution = _search_analysis_layout(declared, params, groups, default_groups)
+                    report = run_native_analysis(native, scope, default_profile, execution, search_fields=search_fields)
+                    self.assertEqual(report["totals"], selected["totals"])
+                    self.assertEqual([item["name"] for item in report["dimensions"]], expected_dimensions)
+                    narrowed, _, _, _, field_labels = _search_scope(
+                        native, [("company_id", "=", company.id)], view["searchContract"],
+                        {"search_default_project_id": projects[0].id}, params,
+                    )
+                    self.assertTrue(field_labels)
+                    self.assertEqual(native.search_count(narrowed), 22)
                     drill = query({**params, "drilldown": result["groups"][0]["key"]})
                     self.assertEqual(drill["recordCount"], 21)
                     self.assertEqual(len(drill["recordIds"]), 1)

@@ -1,12 +1,14 @@
 """Whole-scope analysis of the current published Scene and native view."""
 
+from ast import literal_eval
+
 from odoo.exceptions import AccessError, UserError
 from odoo.osv.expression import AND, OR
 
 from ..core.base_handler import BaseIntentHandler
 from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from ..core.intent_operation_policy import nested_params
-from ..core.native_analysis_query import AnalysisQueryError, run_native_analysis
+from ..core.native_analysis_query import DATE_INTERVALS, AnalysisQueryError, run_native_analysis
 from ..core.project_context import (
     apply_business_scope_domain,
     project_scope_domain,
@@ -27,33 +29,165 @@ REQUEST_KEYS = {
     # The standard Intent carrier also sends the selected business context.
     "context", "current_project_id", "company_id", "current_company_id",
     "operation_strategy", "operationStrategy", "lang", "tz",
-    "search_filter", "favorite_filter", "search_term",
+    "search_filter", "favorite_filter", "search_term", "search_group",
 }
 
 
-def _search_scope(model, scoped, entry, contract, params):
-    search = contract.get("searchContract") or {}
+def _projected_rows(rows, identity):
+    index = {}
+    for row in rows or []:
+        if isinstance(row, dict) and row.get(identity) is not None:
+            index.setdefault(str(row[identity]), []).append(row)
+    return index
+
+
+def _published_search_item(model, row, *, favorite=False):
+    raw_domain = row.get("domain_raw") or row.get("domain")
+    raw_context = row.get("context_raw") or row.get("context")
+    if favorite:
+        raw_domain = literal_eval(raw_domain) if isinstance(raw_domain, str) else raw_domain
+        raw_context = literal_eval(raw_context) if isinstance(raw_context, str) else raw_context
+    if row.get("date") or (row.get("attributes") or {}).get("invisible") not in (None, "", "False", "0"):
+        raise AnalysisQueryError("ANALYSIS_FILTER_UNAVAILABLE", "当前分析尚不能应用该原生筛选", 422)
+    _, domain, context = evaluate_published_action_data_scope(model.env, {
+        "model": model._name, "domain": raw_domain, "context": raw_context,
+    })
+    if context.keys() - {"group_by"}:
+        raise AnalysisQueryError("ANALYSIS_FILTER_CONTEXT_UNAVAILABLE", "当前分析暂不支持该筛选上下文", 422)
+    return domain, context.get("group_by")
+
+
+def _group_specs(value):
+    specs = [value] if isinstance(value, str) else value
+    if not isinstance(specs, (list, tuple)) or any(not isinstance(spec, str) or not spec for spec in specs):
+        raise AnalysisQueryError("ANALYSIS_SEARCH_GROUP_UNAVAILABLE", "原生分组声明不可用", 422)
+    return list(specs)
+
+
+def _search_groups(model, search):
+    candidates = {}
+    grouped = _projected_rows(search.get("group_by"), "key")
+    for key, rows in grouped.items():
+        if len(rows) != 1:
+            continue
+        row = rows[0]
+        if (row.get("attributes") or {}).get("invisible") not in (None, "", "False", "0"):
+            continue
+        specs = _group_specs(row.get("field"))
+        candidates[key] = (row.get("label") or key, specs)
+    names = sorted({spec.split(":")[0] for _, specs in candidates.values() for spec in specs})
+    fields = model.fields_get(names, attributes=["string", "type", "selection"]) if names else {}
+    options = {}
+    for key, (label, specs) in candidates.items():
+        columns = [spec.partition(":") for spec in specs]
+        if all(
+            name in fields and model._fields[name].store
+            and (not sep or (fields[name]["type"] in {"date", "datetime"} and interval in DATE_INTERVALS))
+            for name, sep, interval in columns
+        ):
+            options[key] = (label, specs, fields)
+    return options
+
+
+def _search_group_key(groups, grouping):
+    specs = _group_specs(grouping)
+    matching = [key for key, (_, declared, _) in groups.items() if declared == specs]
+    if len(matching) != 1:
+        raise AnalysisQueryError("ANALYSIS_SEARCH_GROUP_UNAVAILABLE", "分析分组未在当前搜索视图发布", 422)
+    return matching[0]
+
+
+def _search_field_default(model, row, value):
+    name = row["name"]
+    field = model._fields.get(name)
+    if (not field or row.get("filter_domain_raw") or row.get("context_raw")
+            or (row.get("attributes") or {}).get("invisible") not in (None, "", "False", "0")):
+        raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析无法应用原生字段默认值", 422)
+    model.check_field_access_rights("read", [name])
+    values = value if isinstance(value, (list, tuple)) else [value]
+    if field.type == "many2one" and all(type(item) is int and item > 0 for item in values):
+        return [(name, "in", list(values))]
+    operator = row.get("operator") or ("ilike" if field.type in {"char", "text"} else "=")
+    if operator in {"=", "ilike"} and field.type in {"char", "text", "selection", "integer", "float", "boolean", "date", "datetime"}:
+        if all(type(item) in (str, int, float, bool) for item in values):
+            return OR([[(name, operator, item)] for item in values])
+    raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析无法应用原生字段默认值", 422)
+
+
+def _search_scope(model, scoped, search, action_context, params):
     domains = [scoped]
-    for param, collection, identity in (
-        ("search_filter", "filters", "key"),
-        ("favorite_filter", "saved_filters", "id"),
-    ):
+    filters = _projected_rows(search.get("filters"), "key")
+    favorites = _projected_rows(search.get("saved_filters"), "id")
+    groups = _search_groups(model, search)
+    group_rows = _projected_rows(search.get("group_by"), "key")
+    search_fields = _projected_rows(search.get("fields"), "name")
+    selected_groups, active_defaults = [], []
+    default_domains, default_labels = [], []
+    for name, value in action_context.items():
+        if not value:
+            continue
+        if name.startswith("searchpanel_default_"):
+            raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析暂不支持搜索面板默认值", 422)
+        if not name.startswith("search_default_"):
+            continue
+        key = name[len("search_default_"):]
+        matches = filters.get(key, [])
+        field_rows = search_fields.get(key, [])
+        if not matches and not field_rows and key in groups:
+            selected_groups.append((value if type(value) is int else 100, key))
+            continue
+        if not matches and len(field_rows) == 1:
+            domains.append(_search_field_default(model, field_rows[0], value))
+            active_defaults.append(field_rows[0].get("label") or key)
+            continue
+        if len(matches) != 1 or field_rows:
+            raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析无法应用原生默认筛选", 422)
+        domain, grouping = _published_search_item(model, matches[0])
+        if grouping:
+            if key not in groups or groups[key][1] != _group_specs(grouping):
+                raise AnalysisQueryError("ANALYSIS_SEARCH_GROUP_UNAVAILABLE", "原生默认分组不可用", 422)
+            selected_groups.append((value if type(value) is int else 100, key))
+        if domain:
+            default_domains.append(domain)
+            default_labels.append(matches[0].get("label") or key)
+
+    selected_group_keys = [key for _, key in sorted(selected_groups, key=lambda item: item[0])]
+    if not selected_group_keys and action_context.get("group_by"):
+        selected_group_keys = [_search_group_key(groups, action_context["group_by"])]
+    explicit_filter = "search_filter" in params or "favorite_filter" in params
+    if not explicit_filter:
+        if len(default_domains) > 1:
+            # Search Contract does not carry the native OR group boundary between filters.
+            raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析暂不能组合多个原生默认筛选", 422)
+        domains.extend(default_domains)
+        active_defaults.extend(default_labels)
+    for param, candidates in (("search_filter", filters), ("favorite_filter", favorites)):
         if param not in params:
             continue
         requested = params[param]
-        matches = [row for row in search.get(collection) or []
-                   if isinstance(row, dict) and str(row.get(identity, "")) == requested]
-        if not isinstance(requested, str) or not requested or len(matches) != 1:
+        matches = candidates.get(requested, []) if isinstance(requested, str) and requested else []
+        if len(matches) != 1:
             raise AnalysisQueryError("ANALYSIS_FILTER_UNAVAILABLE", "当前视图无法应用所选筛选", 422)
-        row = matches[0]
-        _, domain, filter_context = evaluate_published_action_data_scope(model.env, {
-            "model": entry["model"],
-            "domain": row.get("domain_raw") or row.get("domain"),
-            "context": row.get("context_raw") or row.get("context"),
-        })
-        if filter_context:
-            raise AnalysisQueryError("ANALYSIS_FILTER_CONTEXT_UNAVAILABLE", "当前分析暂不支持该筛选上下文", 422)
+        domain, grouping = _published_search_item(model, matches[0], favorite=param == "favorite_filter")
         domains.append(domain)
+        if grouping:
+            specs = _group_specs(grouping)
+            if requested in groups and groups[requested][1] == specs:
+                selected_group_keys = [requested]
+            else:
+                selected_group_keys = [_search_group_key(groups, specs)]
+
+    if "search_group" in params:
+        key = params["search_group"]
+        if not isinstance(key, str) or (key and key not in groups):
+            raise AnalysisQueryError("ANALYSIS_SEARCH_GROUP_UNAVAILABLE", "分析分组未在当前搜索视图发布", 422)
+        if key:
+            domain, grouping = _published_search_item(model, group_rows[key][0])
+            if grouping and _group_specs(grouping) != groups[key][1]:
+                raise AnalysisQueryError("ANALYSIS_SEARCH_GROUP_UNAVAILABLE", "分析分组声明不可用", 422)
+            domains.append(domain)
+        selected_group_keys = [key] if key else []
+
     declared_fields = {row.get("name") or row.get("field") for row in search.get("fields") or []}
     term = params.get("search_term", "")
     if not isinstance(term, str) or len(term) > 200:
@@ -65,7 +199,33 @@ def _search_scope(model, scoped, entry, contract, params):
             raise AnalysisQueryError("ANALYSIS_SEARCH_UNAVAILABLE", "该分析视图缺少可用的原生文本搜索字段", 422)
         model.check_field_access_rights("read", searchable)
         domains.append(OR([[(name, "ilike", term.strip())] for name in searchable]))
-    return AND(domains), declared_fields
+    return AND(domains), declared_fields, groups, selected_group_keys, active_defaults
+
+
+def _search_analysis_layout(profile, params, search_groups, selected):
+    descriptors = {field["name"]: field for field in profile["dimensions"]}
+    chosen = {}
+    for key in selected:
+        _, specs, fields = search_groups[key]
+        for spec in specs:
+            name, sep, interval = spec.partition(":")
+            field = fields[name]
+            descriptor = descriptors.get(name, {
+                "name": name, "label": field["string"], "fieldType": field["type"], "selection": field.get("selection"),
+            })
+            if descriptor.get("invisible"):
+                raise AnalysisQueryError("ANALYSIS_SEARCH_GROUP_UNAVAILABLE", "当前分析分组不可见", 422)
+            chosen.setdefault(name, {**descriptor, "interval": interval if sep else None})
+
+    execution = {**params, "dimensions": list(chosen)}
+    defaults = profile["defaults"]
+    if params["view_type"] == "pivot":
+        columns = [spec.split(":")[0] for spec in defaults["columnGroupBy"] if spec.split(":")[0] not in chosen]
+        execution["pivot_axes"] = {"row": list(chosen), "column": columns}
+        execution["dimensions"] += columns
+        defaults = {**defaults, "rowGroupBy": list(chosen), "columnGroupBy": columns}
+    effective_profile = {**profile, "dimensions": list({**descriptors, **chosen}.values()), "defaults": defaults}
+    return effective_profile, execution
 
 
 class ApiDataAggregateHandler(BaseIntentHandler):
@@ -84,7 +244,7 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             return self._error(exc.status, exc.reason, str(exc))
         except AccessError:
             return self._error(403, "ANALYSIS_SCOPE_DENIED", "当前用户无权读取该分析范围")
-        except (ValueError, UserError):
+        except (SyntaxError, ValueError, UserError):
             return self._error(422, "ANALYSIS_QUERY_UNAVAILABLE", "当前原生分析查询无法执行")
 
     @staticmethod
@@ -161,9 +321,7 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             "lang": self.env.lang,
             "tz": self.env.user.tz or "UTC",
         })
-        context, domain, _ = evaluate_published_action_data_scope(env, entry)
-        if any(key.startswith("search_default_") and value for key, value in context.items()):
-            raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析视图的默认筛选尚未接入", 422)
+        context, domain, action_context = evaluate_published_action_data_scope(env, entry)
         model = env[entry["model"]].with_context(context).sudo(False)
         scopes = (params, request_context, self.env.context, context)
         projects = {selected_project_id_from_context(source) for source in scopes} - {0}
@@ -182,5 +340,17 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             "current_project_id": selected,
             "operation_strategy": next(iter(strategies), ""),
         }, context)
-        scoped, search_fields = _search_scope(model, scoped, entry, contract, params)
-        return run_native_analysis(model, scoped, profile, params, search_fields=search_fields)
+        scoped, search_fields, groups, selected, defaults = _search_scope(
+            model, scoped, contract.get("searchContract") or {}, action_context, params,
+        )
+        execution = params
+        if selected:
+            profile, execution = _search_analysis_layout(profile, params, groups, selected)
+        result = run_native_analysis(model, scoped, profile, execution, search_fields=search_fields)
+        if "drilldown" not in params:
+            result["search"] = {
+                "groups": [{"key": key, "label": item[0]} for key, item in groups.items()],
+                "selectedGroups": selected, "defaultFilters": defaults,
+                "pivotAxes": execution.get("pivot_axes"),
+            }
+        return result

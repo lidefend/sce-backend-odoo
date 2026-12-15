@@ -542,6 +542,10 @@
           expand: t('analysis_expand_level', '展开下一层'),
           collapse: t('analysis_collapse_level', '折叠一层'),
           interval: t('analysis_date_interval', '日期粒度'),
+          searchGroup: t('analysis_search_group', '搜索分组'),
+          viewGrouping: t('analysis_view_grouping', '使用视图分组'),
+          defaultGrouping: t('analysis_default_grouping', '使用默认搜索分组'),
+          defaultFilters: t('analysis_default_filters', '默认筛选'),
           intervalLabels: {
             year: t('analysis_interval_year', '年'), quarter: t('analysis_interval_quarter', '季度'),
             month: t('analysis_interval_month', '月'), week: t('analysis_interval_week', '周'),
@@ -562,6 +566,7 @@
         @pivot-level="changePivotLevel"
         @transpose="transposePivot"
         @interval="selectAnalysisInterval"
+        @search-group="selectAnalysisSearchGroup"
         @drilldown="openAnalysisDrilldown"
         @close-drilldown="clearAnalysisDrilldown"
         @open-record="openAnalysisRecord"
@@ -1089,6 +1094,7 @@ let analysisDrilldownOwner = 0;
 let pendingAnalysisOffset: number | undefined;
 let selectedAnalysisMeasure = '';
 let analysisPivot: PivotSelection | undefined;
+let analysisSearchGroup: { scene: string; key: string } | undefined;
 const analysisIntervals: Partial<Record<AnalysisViewType, AnalysisIntervalSelection>> = {};
 const analysisPivotLimits = ref<Record<PivotAxis, number>>({ row: 0, column: 0 });
 const listTotalCount = ref<number | null>(null);
@@ -2155,7 +2161,7 @@ function selectAnalysisMeasure(name: string) {
 }
 
 function transposePivot() {
-  if (!analysisPivot || !analysisRequest.value?.pivot_axes) return;
+  if (!analysisPivot || !analysisRequest.value?.pivot_axes || analysisModel.value?.selectedSearchGroups.length) return;
   const { swapped, depths } = analysisPivot.layout;
   analysisPivot.layout = { swapped: !swapped, depths: { row: depths.column, column: depths.row } };
   void requestLoadPage(false);
@@ -2163,10 +2169,20 @@ function transposePivot() {
 
 function changePivotLevel(axis: PivotAxis, step: number) {
   const active = analysisRequest.value?.pivot_axes?.[axis];
-  if (!analysisPivot || !active) return;
+  if (!analysisPivot || !active || analysisModel.value?.selectedSearchGroups.length) return;
   const depth = active.length + step;
   if (depth < 0 || depth > analysisPivotLimits.value[axis]) return;
   analysisPivot.layout.depths[axis] = depth;
+  delete analysisIntervals.pivot;
+  void requestLoadPage(false);
+}
+
+function selectAnalysisSearchGroup(key: string) {
+  const query = analysisRequest.value;
+  if (!query || (key && !analysisModel.value?.searchGroups.some((group) => group.key === key))) return;
+  analysisSearchGroup = { scene: query.scene_key, key };
+  delete analysisIntervals.pivot;
+  delete analysisIntervals.graph;
   void requestLoadPage(false);
 }
 
@@ -2175,10 +2191,11 @@ function selectAnalysisInterval(field: string, interval: string) {
   if (!query || !analysisModel.value?.intervals.some(({ field: item, options }) =>
     item.name === field && options.includes(interval))) return;
   const previous = analysisIntervals[query.view_type];
-  const values = previous?.scene === query.scene_key && previous.revision === query.query_revision
+  const search = JSON.stringify([query.search_filter || '', query.favorite_filter || '', query.search_group]);
+  const values = previous?.scene === query.scene_key && previous.revision === query.query_revision && previous.search === search
     ? previous.values : {};
   analysisIntervals[query.view_type] = {
-    scene: query.scene_key, revision: query.query_revision, view: query.view_type,
+    scene: query.scene_key, revision: query.query_revision, view: query.view_type, search,
     values: { ...values, [field]: interval },
   };
   void requestLoadPage(false);
@@ -2197,6 +2214,7 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
       measure: selectedAnalysisMeasure,
       pivot: analysisPivot,
       intervals: analysisIntervals[type],
+      searchGroup: analysisSearchGroup,
       domain: mergeActiveFilterDomain([...activeCustomFilterDomain.value, ...activeGroupSummaryDomain.value]),
       hasUnsupportedDomain: Boolean(routeQueryMap.value.domain_raw || routeQueryMap.value.context_raw
         || (Array.isArray(scene.value?.filters) && scene.value.filters.length)),

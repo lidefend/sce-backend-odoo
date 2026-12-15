@@ -9,6 +9,17 @@
         <option v-for="option in model.measureOptions" :key="option.name" :value="option.name">{{ option.label }}</option>
       </select>
     </label>
+    <label v-if="model.searchGroups.length" class="analysis-measure">
+      {{ labels.searchGroup }}
+      <select data-analysis-search-group :value="model.selectedSearchGroups.length > 1 ? null : model.selectedSearchGroups[0] ?? ''" @change="selectSearchGroup">
+        <option v-if="model.selectedSearchGroups.length > 1" :value="null" disabled>{{ labels.defaultGrouping }}</option>
+        <option value="">{{ labels.viewGrouping }}</option>
+        <option v-for="group in model.searchGroups" :key="group.key" :value="group.key">{{ group.label }}</option>
+      </select>
+    </label>
+    <p v-if="model.defaultFilters.length" class="analysis-default-filters">
+      {{ labels.defaultFilters }} {{ model.defaultFilters.join('、') }}
+    </p>
     <div v-if="model.intervals.length" class="analysis-pivot-controls">
       <label v-for="item in model.intervals" :key="item.field.name" class="analysis-measure">
         {{ item.field.label }}{{ labels.interval }}
@@ -17,7 +28,7 @@
         </select>
       </label>
     </div>
-    <div v-if="model.pivotLevels && (pivotLimits.row || pivotLimits.column)" class="analysis-pivot-controls">
+    <div v-if="model.pivotLevels && !model.selectedSearchGroups.length && (pivotLimits.row || pivotLimits.column)" class="analysis-pivot-controls">
       <ScButton type="button" size="small" variant="secondary" @click="emit('transpose')">{{ labels.transpose }}</ScButton>
       <div v-for="axis in pivotAxes" v-show="pivotLimits[axis]" :key="axis" class="analysis-pivot-axis" :data-analysis-axis="axis">
         <span>{{ axis === 'row' ? labels.rowGroup : labels.columnGroup }}</span>
@@ -136,19 +147,24 @@ const props = defineProps<{
   pivotLimits: Record<PivotAxis, number>;
   labels: {
     totalLabel: string; measure: string; rowGroup: string; recordCount: string; emptyTitle: string; emptyHint: string;
+    searchGroup: string; viewGrouping: string; defaultGrouping: string; defaultFilters: string;
     interval: string; intervalLabels: Record<string, string>;
     columnGroup: string; transpose: string; collapse: string; expand: string;
     chartUnavailable: string; previous: string; next: string; record: string; loading: string; close: string;
   };
 }>();
 const pivotAxes = ['row', 'column'] as const;
-const emit = defineEmits<{ interval: [field: string, interval: string]; transpose: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string]; closeDrilldown: []; openRecord: [id: number] }>();
+const emit = defineEmits<{ searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string]; closeDrilldown: []; openRecord: [id: number] }>();
 const matrix = computed(() => props.model?.viewType === 'pivot' ? buildPivotMatrix(props.model) : null);
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);
 
 function selectMeasure(event: Event) {
   const field = (event.target as HTMLSelectElement).value;
   if (props.model?.measureOptions.some(({ name }) => name === field)) emit('measure', field);
+}
+
+function selectSearchGroup(event: Event) {
+  emit('searchGroup', (event.target as HTMLSelectElement).value);
 }
 
 function selectInterval(field: string, event: Event) {
@@ -170,6 +186,7 @@ function openChartGroup(point: { seriesIndex: number; dataIndex: number }) {
 </script>
 
 <style scoped>
+.analysis-default-filters { margin: 0; color: var(--sc-text-secondary); }
 .analysis-page { display: grid; gap: 16px; min-width: 0; }
 .analysis-totals { display: flex; flex-wrap: wrap; gap: 16px 28px; margin: 0; }
 .analysis-totals dt { color: var(--sc-text-secondary); font-size: 13px; }

@@ -226,6 +226,15 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
         window = model.read_group(domain, fields, groupby, offset=offset, limit=limit + 1, lazy=False)
     else:
         window = []
+    query_key = payload_sha256({
+        "scene": params.get("scene_key"), "revision": params.get("query_revision"),
+        "user": model.env.uid, "company": model.env.company.id, "domain": domain,
+        "groupby": groupby, "offset": offset, "limit": limit,
+    })
+
+    def drill_key(group):
+        return payload_sha256([query_key, _group_identity(group, groupby)])
+
     drilldown = params.get("drilldown")
     if drilldown is not None:
         if (profile.get("defaults") or {}).get("disableLinking") is not False:
@@ -233,14 +242,14 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
         if not isinstance(drilldown, str) or not drilldown:
             raise AnalysisQueryError("ANALYSIS_DRILLDOWN_INVALID", "分析下钻身份无效")
         for group in window[:limit]:
-            if _group_identity(group, groupby) == drilldown:
+            if drill_key(group) == drilldown:
                 scoped = AND([domain, group["__domain"]])
                 records = model.search(scoped, order="id", limit=limit)
                 return {"groupKey": drilldown, "recordIds": records.ids, "recordCount": model.search_count(scoped)}
         raise AnalysisQueryError("ANALYSIS_DRILLDOWN_CHANGED", "当前筛选或分析分组已更新，请重新查询", 409)
     total = model.read_group(domain, fields, [], lazy=False)[0]
     groups = [{
-        "key": _group_identity(group, groupby),
+        "key": drill_key(group),
         "values": [group[name] for name in groupby],
         "ranges": group.get("__range") or {},
         **_aggregate_values(group, measures),
