@@ -76,3 +76,22 @@ ActionView 在完成页面预检后按分析视图进入场景聚合查询。查
 原生筛选和收藏由服务端通过当前 Search Contract 查找，可以和项目范围、已声明字段的自定义条件合并。涉及额外原生筛选上下文、任意路径域、比较期或动态分组的情况仍需对应契约能力，页面会说明当前范围无法统计。小计、日期粒度调整及跨页交叉布局仍在后续批次。
 
 `0a3c9f54d` 已完成同源码安装态与 Chromium 配对验证。劳务分包通过真实菜单打开透视，21 条合计 231，筛选和度量切换保持相同业务范围，下钻回读 21 条并从发布场景打开详情。分析期间没有发出该报表的分页明细请求，切回表格后恢复明细取数。税务透视和图表均核对到本公司金额 52，外公司样本被排除。 图表单元定位与下钻也已在真实浏览器通过。 回执见 `.runtime/test-baseline/1797313727576347197/receipt.json` 和 `.runtime/native-analysis-inventory/web-browser/browser-receipt.json`。
+
+### 透视轴合计、转置和层级
+
+`0016737d9` 已通过配对验收。透视请求的行列轴必须来自生效场景声明。统计以整条查询的公司、项目、记录权限和用户筛选为准。Odoo 分别计算可见行、可见列和全范围总计，前端使用分组身份对齐单元格。轴上一侧为空或等于完整分组时，直接复用已有汇总结果。翻页只影响显示的分组。日期桶比较使用原生起止边界。 [Odoo ORM 日期区间](https://github.com/odoo/odoo/blob/17.0/odoo/models.py#L2263-L2334)
+
+安装态用劳务报表对账 23 条事实合计 271。只返回第一组时，项目行合计为 262，月份列合计为 231。平均值按完整范围分别计算为 262 ÷ 22 和 271 ÷ 23。两条实际菜单都确认行列合计。劳务浏览器复验转置、整轴层级展开和折叠、视图切换保留筛选以及下钻。两条报表分析期间对应分页明细请求均为 0。回执见 `.runtime/test-baseline/1797314331216342310/receipt.json` 和 `.runtime/native-analysis-inventory/pivot-browser/browser-receipt.json`。
+
+### 日期粒度
+
+`c46ffec37` 已通过配对验收。分析回执从已授权日期维度给出年、季度、月、周、日的可选值。前端提交所选粒度，执行入口使用 Odoo 的相应分桶。未选择的字段、非日期字段和无效粒度由服务端拒绝。改变粒度后，翻页回到首组，下钻继续使用同一查询粒度及范围。
+
+安装态的劳务与税务透视、图表均核对年份分组、全范围合计及下钻。Chromium 中劳务透视按日显示 21 组，按月显示 1 组，授权金额始终为 231，图表可切换成年。税务透视切换成年后，本公司金额仍为 52，外公司金额继续排除。回执见 `.runtime/test-baseline/1797314704728200130/receipt.json` 和 `.runtime/native-analysis-inventory/grain-browser/browser-receipt.json`。
+
+### 尚未通过的发布条件
+
+- 透视逐分支展开、自选维度和度量以及完整轴分页待验收。当前整轴升降可在原生声明的层级之间切换。
+- 分析执行暂未接管含 `search_default_*` 或原生 `group_by` 上下文的完整搜索语义。资金日报 Action 使用 `search_default_group_business_entity`，会命中分析默认筛选未接入的明确阻断。下一阶段要从发布的搜索契约解析原生分组意图，按原生视图语义应用到 Pivot 行轴或 Graph 分组。 [Odoo Pivot 搜索分组](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/pivot/pivot_model.js#L680-L698) · [Odoo Graph 搜索分组](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/graph/graph_model.js#L159-L181)
+- 资金日报与综合成本的 SQL 模型调用空投影构造方法，待 RELEASE-10 补齐行业事实来源。资金日报余额指标还需明确按账户时点取数，跨日相加会改变业务含义。
+- 项目成本偏差率和项目毛利率当前是普通 `Float` 字段，并被原生透视指定为度量。原生缺省求和会累加记录层百分比。成本预算投影还按项目、科目、WBS 和币种连接月度实际，同一份总预算会匹配多个实际月份。P1 需要先确定预算和实际的统一统计粒度，再由服务端按汇总后的分子分母计算比率。 [Odoo Float 聚合缺省值](https://github.com/odoo/odoo/blob/17.0/odoo/fields.py#L1377-L1379)

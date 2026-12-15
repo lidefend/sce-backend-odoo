@@ -157,10 +157,11 @@
     }
   },
   "blockers": [
-    "两项试点的真实菜单与安装态已同源码验证。透视边际小计、多级展开、动态粒度和完整原生搜索上下文仍需专项验收。",
-    "资金日报、综合成本等部分报告缺有效来源投影，单列产品事实问题。"
+    "ANALYSIS-04 剩余逐分支展开、自选维度和透视度量、按轴翻页的稠密及稀疏矩阵验收。行列边际合计、整轴升降层级、转置、日期粒度和筛选联动已关闭。",
+    "ANALYSIS-06 原生 Search Context 及跨分组详情页仍需完整交付。已通过筛选和同范围下钻的两条试点保留现有结果。",
+    "ANALYSIS-07 行业投影事实缺口继续由 RELEASE-10 跟踪。资金日报与综合成本使用空投影。资金余额需要期末快照语义，成本偏差率和项目毛利率需要汇总分子分母，项目成本预算需要跨月份去重口径。"
   ],
-  "next_exact_step": "Expose authorized Pivot axis totals and dimension expansion through the existing aggregate contract, then complete full native search-context and analytical view interaction coverage.",
+  "next_exact_step": "Resolve authorised native Search View defaults and group_by in the shared analysis query; then verify per-branch Pivot expansion and axis pagination using installed fixtures with multiple parents and months.",
   "verification_results": {
     "installed_candidate": "20d1cf29c5982414bcb3944fb822f1d7bf05ff9e",
     "installed_receipt": ".runtime/test-baseline/1797312383651971619/receipt.json",
@@ -193,6 +194,76 @@
         "count": 1,
         "foreignExcluded": true,
         "analysisListRequests": 0
+      }
+    },
+    "pivot_axis_navigation": {
+      "head": "0016737d9486dd52856d7df2c5dc56b34c5458fb",
+      "installed_receipt": ".runtime/test-baseline/1797314331216342310/receipt.json",
+      "browser_receipt": ".runtime/native-analysis-inventory/pivot-browser/browser-receipt.json",
+      "cases": {
+        "labor": {
+          "pivot": 231,
+          "count": 21,
+          "defaultGraphMeasure": "subcontract_settled_amount",
+          "changedGraphMeasure": "labor_amount",
+          "drilldown": 21,
+          "graphDrilldown": 21,
+          "detail": true,
+          "searchFilter": "labor",
+          "filterRetainedInPivot": true,
+          "transpose": true,
+          "levelCollapseAndExpand": true,
+          "rowTotal": 231,
+          "columnTotal": 231,
+          "grandTotal": 231,
+          "analysisListRequests": 0,
+          "listRequests": 1
+        },
+        "tax": {
+          "pivot": 52,
+          "graph": 52,
+          "defaultGraphMeasure": "output_tax_amount",
+          "count": 1,
+          "foreignExcluded": true,
+          "analysisListRequests": 0
+        }
+      }
+    },
+    "analysis_date_intervals": {
+      "head": "c46ffec37fd79bce04521409737cca510a462852",
+      "installed_receipt": ".runtime/test-baseline/1797314704728200130/receipt.json",
+      "browser_receipt": ".runtime/native-analysis-inventory/grain-browser/browser-receipt.json",
+      "cases": {
+        "labor": {
+          "pivot": 231,
+          "count": 21,
+          "defaultGraphMeasure": "subcontract_settled_amount",
+          "changedGraphMeasure": "labor_amount",
+          "drilldown": 21,
+          "graphDrilldown": 21,
+          "detail": true,
+          "searchFilter": "labor",
+          "filterRetainedInPivot": true,
+          "transpose": true,
+          "levelCollapseAndExpand": true,
+          "rowTotal": 231,
+          "columnTotal": 231,
+          "grandTotal": 231,
+          "dailyPivotGroups": 21,
+          "monthlyPivotGroups": 1,
+          "annualGraph": true,
+          "analysisListRequests": 0,
+          "listRequests": 1
+        },
+        "tax": {
+          "pivot": 52,
+          "graph": 52,
+          "defaultGraphMeasure": "output_tax_amount",
+          "count": 1,
+          "foreignExcluded": true,
+          "annualPivot": true,
+          "analysisListRequests": 0
+        }
       }
     }
   }
