@@ -1,0 +1,56 @@
+schema_version: 1
+goal:
+  id: INIT-DATA-04C-01-APPROVAL-AUTHORITY-20261215
+  title: Audit standard enterprise approval authority, initialization and execution closure
+  status: active
+  formal_product_layer: P4 read-only audit over P0/P1 approval facts
+  layer_target: Approval policy initialization, enterprise role authority, configuration and execution closure
+  module:
+    - smart_core
+    - smart_construction_core
+    - smart_construction_scene
+  standard_vs_user_specific: audit_only_no_product_semantic_change
+  objective: >-
+    Produce one reproducible inventory of all construction approval business
+    models, initialization producers, installed approval facts, 18-role and
+    17-approval-position relationships, configuration surfaces and runtime
+    behavior without changing product source, default policies or permissions.
+  why_here: >-
+    Approval behavior is distributed across policy seeds, Python templates,
+    OCA tier definitions, business model methods, enterprise roles, workbench
+    projection and configuration handlers. A single cross-layer read-only
+    audit is needed before later product design decides default policies.
+  why_not_elsewhere:
+    - Product policy, role, permission and workflow source is read-only in this batch.
+    - Default approval chains are a later owner design decision, not an audit conclusion.
+    - Existing isolated installation infrastructure is reused only for disposable readback.
+    - Findings are recorded for later remediation and are not repaired in this PR.
+  blast_radius:
+    paths:
+      - scripts/audit/approval_authority_audit.py
+      - scripts/audit/test_approval_authority_audit.py
+      - make/init_data_audit.mk
+      - docs/audit/init_data_04c
+      - docs/ops/iterations/init_data_04c_01_approval_authority_20261215.md
+      - .agent/active-runs.json
+      - .agent/goals/INIT-DATA-04C-01-APPROVAL-AUTHORITY-20261215.yaml
+      - .agent/runs/INIT-DATA-04C-01-APPROVAL-AUTHORITY-20261215/run.json
+    product_behavior: No product source, data, permission, role or workflow change
+  acceptance:
+    - All approval-related custom business models are inventoried with source evidence.
+    - Every XML, Python, hook, CSV and Tier Definition producer is reconciled.
+    - The seven absent approval-step XMLIDs and xmlidless installed steps are traced.
+    - All 18 standard roles and 17 approval positions are related without claiming authority from eligibility.
+    - Runtime scenarios A01-A16 and configuration abilities are classified as VERIFIED, STATIC_ONLY, NOT_VERIFIED or GAP.
+    - One isolated installation supplies current installed facts and is removed after readback.
+    - The report distinguishes business approval, professional review, state confirmation and posting.
+    - No default approval policy is chosen and no product remediation is included.
+  exclusions:
+    - Product source, seed, role, permission or workflow changes
+    - Default approval-policy design or remediation
+    - New approval engine or approval position
+    - Frontend, Practice, history migration or deployment
+    - Full browser matrix or general ORM regression
+    - Automatic merge
+  rollback: Discard this audit-only branch and its disposable database; no product or persistent data changes result.
+  run: .agent/runs/INIT-DATA-04C-01-APPROVAL-AUTHORITY-20261215/run.json
