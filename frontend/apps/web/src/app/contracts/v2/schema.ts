@@ -1442,7 +1442,10 @@ function decodeAnalysisProfile(
   const decodeRows = (key: 'measures' | 'dimensions') => requiredArray(raw, key, path, issues)
     .map((item, index) => {
       if (isRecord(item) && validMetadata(item)) return item;
-      issues.push({ path: `${path}.${key}[${index}]`, message: 'ANALYSIS_FIELD_METADATA_INVALID' });
+      issues.push({
+        path: `${path}.${key}[${index}]`,
+        message: 'must declare a field name, label, type and labels for selection choices',
+      });
       return null;
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);

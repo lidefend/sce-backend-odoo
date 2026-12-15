@@ -215,7 +215,8 @@
   "blockers": [
     "ANALYSIS-04 逐分支展开、独立轴分页、自选维度和度量以及当前主窗口和分支 XLSX 导出已有配对证据。更多报表的口径与格式仍待逐项回读。",
     "ANALYSIS-06 普通多筛选、日期周期、平面与层级搜索面板、查询版本已验收。依赖域、分组多选、扩展候选和比较期继续跟踪。",
-    "ANALYSIS-07 资金日报和综合成本的来源事实仍由 RELEASE-10 跟踪。余额快照、成本偏差率、毛利率及跨月份预算口径待验证。"
+    "ANALYSIS-07 资金日报和综合成本的来源事实仍由 RELEASE-10 跟踪。余额快照、成本偏差率、毛利率及跨月份预算口径待验证。",
+    "发布门禁 form_open。主线 ce5b04d0f 同环境付款新建表单中位数 3692 ms，R1 候选 a683ba6aa 为 4146 ms。阻断独立登记，R2 保留预算和审批链。"
   ],
   "next_exact_step": "Verify S2-02 for PR #1271 and read back the exact R2 candidate before independent review.",
   "verification_results": {
