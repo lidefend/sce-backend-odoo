@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import ast
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.audit import approval_authority_audit as audit
 
@@ -16,37 +18,77 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         selection = dict(constants["BUSINESS_MODEL_SELECTION"])
         self.assertEqual(len(selection), 50)
         self.assertEqual(len(constants["APPROVAL_SCOPE_GROUP_XMLIDS"]), 17)
-        self.assertEqual(len(constants["USER_VISIBLE_APPROVAL_TEMPLATES"]), 7)
+        self.assertEqual(len(constants["USER_VISIBLE_APPROVAL_TEMPLATES"]), 0)
+        self.assertFalse(constants["USER_VISIBLE_TEMPLATE_CONSTANTS_PRESENT"])
+        self.assertFalse(constants["APPLY_USER_VISIBLE_APPROVAL_TEMPLATES_PRESENT"])
         self.assertEqual(
             set(selection),
             set(constants["TIER_SYNC_SUPPORTED"]),
         )
 
-    def test_python_templates_explain_seven_replaced_xmlids_and_twenty_seven_steps(self):
+    def test_xml_is_the_sole_default_policy_and_step_source(self):
         constants = audit.parse_policy_constants()
-        records, _functions = audit.parse_approval_xml()
+        records, functions = audit.parse_approval_xml()
         policies, steps, replaced = audit.build_policy_facts(
             constants, records, runtime=None
         )
         self.assertEqual(len(policies), 15)
-        self.assertEqual(len(policies), sum(1 for _ in policies))
-        self.assertEqual(len(steps), 35)
-        self.assertEqual(len(replaced), 7)
-        self.assertEqual(
-            len([row for row in steps if not row["source_xmlid"]]),
-            27,
+        self.assertEqual(len(steps), 15)
+        self.assertEqual(replaced, [])
+        self.assertTrue(all(step["source_xmlid"] for step in steps))
+        self.assertTrue(all(step["source_kind"] == "xml_seed" for step in steps))
+        self.assertTrue(all(not row["effective_approval_required"] for row in policies))
+        self.assertTrue(all(row["effective_mode"] == "none" for row in policies))
+        self.assertTrue(all(row["effective_step_count"] == 1 for row in policies))
+        policy_functions = [
+            row
+            for row in functions
+            if row["model"] == "sc.approval.policy"
+            and row["method"]
+            in {"write", "search", "apply_user_visible_approval_templates"}
+        ]
+        self.assertEqual(policy_functions, [])
+
+    def test_runtime_role_guard_matches_generated_xml_default_facts(self):
+        constants = audit.parse_policy_constants()
+        records, _functions = audit.parse_approval_xml()
+        policies, steps, _replaced = audit.build_policy_facts(
+            constants,
+            records,
+            runtime=None,
         )
-        self.assertTrue(
-            {
-                "smart_construction_core.approval_step_project_contract_10",
-                "smart_construction_core.approval_step_general_contract_10",
-                "smart_construction_core.approval_step_purchase_order_10",
-                "smart_construction_core.approval_step_settlement_order_10",
-                "smart_construction_core.approval_step_payment_request_10",
-                "smart_construction_core.approval_step_receipt_income_10",
-                "smart_construction_core.approval_step_settlement_adjustment_10",
-            }.issubset(set(replaced))
+        expected = {
+            policy["code"]: {
+                "mode": policy["effective_mode"],
+                "required": policy["effective_approval_required"],
+                "steps": [
+                    step["scope_key"]
+                    for step in sorted(
+                        (
+                            row
+                            for row in steps
+                            if row["policy_code"] == policy["code"]
+                        ),
+                        key=lambda row: row["sequence"],
+                    )
+                ],
+            }
+            for policy in policies
+        }
+        guard_path = audit.ROOT / "scripts/verify/user_role_approval_matrix_guard.py"
+        tree = ast.parse(guard_path.read_text(encoding="utf-8"))
+        assignment = next(
+            node
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Name)
+                and target.id == "EXPECTED_POLICY_STEPS"
+                for target in node.targets
+            )
         )
+        actual = ast.literal_eval(assignment.value)
+        self.assertEqual(actual, expected)
 
     def test_role_matrix_exposes_purchase_gap_and_duplicate_group(self):
         constants = audit.parse_policy_constants()
@@ -60,9 +102,9 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         self.assertEqual(by_scope["business_admin"]["scope_label"], "配置审批执行人")
         self.assertEqual(
             by_scope["business_admin"]["policy_selection_label"],
-            "业务配置管理员",
+            "配置审批执行人",
         )
-        self.assertEqual(by_scope["business_admin"]["label_mismatch"], "true")
+        self.assertEqual(by_scope["business_admin"]["label_mismatch"], "false")
 
     def test_business_inventory_includes_unified_and_direct_models(self):
         constants = audit.parse_policy_constants()
@@ -190,7 +232,14 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         business = audit.build_business_inventory(constants, models, policies)
         _roles, role_scopes = audit.build_role_scope_matrix(constants, runtime=None)
         gaps = audit.build_gap_register(
-            policies, steps, replaced, role_scopes, business, runtime=None
+            policies,
+            steps,
+            replaced,
+            role_scopes,
+            business,
+            runtime=None,
+            constants=constants,
+            functions=functions,
         )
         ids = {row["gap_id"] for row in gaps}
         self.assertTrue(
@@ -206,6 +255,10 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         )
         self.assertTrue(all(row["title"] for row in gaps))
         self.assertTrue(all(gap["source_evidence"] for gap in gaps))
+        by_id = {row["gap_id"]: row for row in gaps}
+        self.assertEqual(by_id["G-006"]["status"], "GAP")
+        self.assertEqual(by_id["G-011"]["status"], "GAP")
+        self.assertEqual(by_id["G-012"]["status"], "CLOSED")
 
     def test_static_generation_is_deterministic_and_has_required_outputs(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -244,6 +297,25 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                 self.assertEqual(
                     matrix["summary"]["unified_lifecycle_not_verified"], 0
                 )
+                self.assertEqual(matrix["summary"]["seed_policies"], 15)
+                self.assertEqual(
+                    matrix["summary"]["seed_policies_requiring_approval"], 0
+                )
+                self.assertEqual(
+                    matrix["summary"]["seed_policies_with_one_suggested_step"],
+                    15,
+                )
+                self.assertEqual(
+                    matrix["summary"]["effective_approval_steps"], 15
+                )
+                self.assertEqual(
+                    matrix["summary"]["python_template_policies"], 0
+                )
+                self.assertEqual(
+                    matrix["summary"]["replaced_xml_step_xmlids"], 0
+                )
+                self.assertEqual(matrix["summary"]["gaps_closed"], 1)
+                self.assertEqual(matrix["summary"]["gaps_open"], 11)
                 self.assertIn(
                     "生命周期状态口径", first["approval_authority_audit.md"]
                 )
@@ -269,6 +341,76 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                 audit.OUTPUT_DIR = old_output
                 audit.RUNTIME_EVIDENCE = old_runtime
 
+    def test_model_scan_order_is_independent_of_filesystem_iteration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            module = root / "addons" / "order_probe"
+            models = module / "models"
+            models.mkdir(parents=True)
+            (module / "__manifest__.py").write_text(
+                "{'name': 'order_probe'}\n",
+                encoding="utf-8",
+            )
+            (models / "a_extension.py").write_text(
+                "from odoo import models\n"
+                "class ProbeExtension(models.Model):\n"
+                "    _inherit = 'order.probe'\n"
+                "    _description = '扩展类描述'\n"
+                "    def extension_method(self):\n"
+                "        return True\n",
+                encoding="utf-8",
+            )
+            (models / "z_model.py").write_text(
+                "from odoo import models\n"
+                "class Probe(models.Model):\n"
+                "    _name = 'order.probe'\n"
+                "    _description = '原始业务名称'\n"
+                "    def primary_method(self):\n"
+                "        return True\n",
+                encoding="utf-8",
+            )
+
+            original_rglob = Path.rglob
+
+            def rglob_in(reverse):
+                def _walk(path, pattern):
+                    return iter(sorted(
+                        original_rglob(path, pattern),
+                        reverse=reverse,
+                    ))
+                return _walk
+
+            old_root = audit.ROOT
+            audit.ROOT = root
+            try:
+                audit.parse_model_facts.cache_clear()
+                with patch.object(Path, "rglob", rglob_in(False)):
+                    forward = audit.parse_model_facts()
+                audit.parse_model_facts.cache_clear()
+                with patch.object(Path, "rglob", rglob_in(True)):
+                    reverse = audit.parse_model_facts()
+            finally:
+                audit.parse_model_facts.cache_clear()
+                audit.ROOT = old_root
+
+            forward_methods = [
+                method.name
+                for method_list in forward["order.probe"].methods.values()
+                for method in method_list
+            ]
+            reverse_methods = [
+                method.name
+                for method_list in reverse["order.probe"].methods.values()
+                for method in method_list
+            ]
+            self.assertEqual(
+                forward_methods,
+                ["extension_method", "primary_method"],
+            )
+            self.assertEqual(reverse_methods, forward_methods)
+            self.assertEqual(forward["order.probe"].description, "原始业务名称")
+            self.assertEqual(reverse["order.probe"].description, "原始业务名称")
+
     def test_runtime_capture_program_compiles(self):
         program = audit._runtime_capture_program(
             source_policy_xmlids=["smart_construction_core.approval_policy_test"],
@@ -283,6 +425,7 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
             "definition_domain",
             "server_action_xmlid",
             "rejected_server_action_xmlid",
+            "initial_approval_instance_count",
         ):
             self.assertIn(field_name, program)
 

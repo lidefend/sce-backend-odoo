@@ -68,6 +68,25 @@ class TestApprovalScopeAuthority(BusinessTransactionCase):
         self.assertNotIn(self.subject, self.scope.user_ids)
 
 
+    def test_scope_labels_identify_approval_qualification_not_business_role_alias(self):
+        Policy = self.env["sc.approval.policy"].sudo()
+        labels = dict(Policy._selection_approval_scope())
+        scopes = self.env["sc.approval.scope"].sudo().with_context(
+            active_test=False
+        ).search([])
+        self.assertEqual(len(scopes), 17)
+        self.assertEqual(
+            {scope.scope_key: scope.name for scope in scopes},
+            labels,
+        )
+        self.assertEqual(labels["business_admin"], "配置审批执行人")
+        self.assertEqual(labels["project_manager"], "项目经理审批资格")
+        self.assertEqual(labels["cost_manager"], "成本审核人")
+        project_scope = self.env.ref(
+            "smart_construction_core.approval_scope_project_manager"
+        ).sudo()
+        self.assertIn("不自动限定", project_scope.note)
+
     def test_runtime_view_declares_readonly_without_grant_actions(self):
         from lxml import etree
         fields = self.scope.fields_get(['user_ids'])

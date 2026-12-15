@@ -79,8 +79,8 @@ def run(env):
     if phase == 'prepare':
         assert not params.get_param(KEY), 'fixture must start from a fresh database'
         policy = env.ref(POLICY)
-        expected = [scope for _, scope in policy.USER_VISIBLE_APPROVAL_TEMPLATES[policy.code]['steps']]
-        assert policy.step_ids.sorted('sequence').mapped('approval_scope_key') == expected
+        assert not policy.approval_required and policy.mode == 'none'
+        assert policy.step_ids.mapped('approval_scope_key') == ['finance_manager']
         company = env['res.company'].create({'name': 'Synthetic approval upgrade rehearsal'})
         BusinessTransactionCase.register_business_company(company)
         env = api.Environment(env.cr, env.uid, {**env.context, 'allowed_company_ids': company.ids}, su=True)
@@ -88,6 +88,38 @@ def run(env):
         # Fixture ownership only: use the real default policy identity in the
         # registered synthetic company so the upgrade's code lookup is covered.
         policy.write({'company_id': company.id})
+        maintainer = env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'Upgrade configuration maintainer', 'login': 'upgrade.config.maintainer',
+            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
+            'groups_id': [(6, 0, [env.ref('base.group_user').id,
+                env.ref('smart_construction_core.group_sc_cap_business_config_admin').id])],
+        })
+        editable = policy.with_user(maintainer)
+        assert not editable.env.su
+        # The default is deliberately single-step. This fixture explicitly
+        # enables its own linear enterprise configuration so upgrade stability
+        # remains tested without preserving an obsolete product default.
+        desired_steps = [
+            ('财务经办确认', 'finance_user'),
+            ('项目负责人审核', 'project_manager'),
+            ('财务审核', 'finance_manager'),
+            ('管理层审核', 'executive'),
+        ]
+        with Form(editable, view='smart_construction_core.view_sc_approval_policy_form') as form:
+            form.approval_required = True
+            form.mode = 'linear'
+            with form.step_ids.edit(0) as step:
+                step.name = desired_steps[0][0]
+                step.approval_scope_key = desired_steps[0][1]
+            for sequence, (name, scope_key) in enumerate(
+                desired_steps[1:],
+                start=2,
+            ):
+                with form.step_ids.new() as step:
+                    step.name = name
+                    step.approval_scope_key = scope_key
+                    step.sequence = sequence * 10
+
         state = {'company_id': company.id, 'users': {}, 'groups': {}, 'before': snapshot(policy)}
         for step in policy.step_ids:
             scope = step.approval_scope_key
@@ -102,12 +134,6 @@ def run(env):
             })
             state['users'][scope] = user.id
             state['groups'][scope] = step.approve_group_id.id
-        maintainer = env['res.users'].with_context(no_reset_password=True).create({
-            'name': 'Upgrade configuration maintainer', 'login': 'upgrade.config.maintainer',
-            'company_id': company.id, 'company_ids': [(6, 0, company.ids)],
-            'groups_id': [(6, 0, [env.ref('base.group_user').id,
-                env.ref('smart_construction_core.group_sc_cap_business_config_admin').id])],
-        })
         state['maintainer_uid'] = maintainer.id
         project = env['project.project'].create({'name': 'Upgrade order test project',
             'company_id': company.id, 'funding_enabled': True,
@@ -126,8 +152,6 @@ def run(env):
         inflight = new_request(env, state, 'INFLIGHT')
         state['inflight'] = instance(inflight)
         state['original_groups'] = inflight.review_ids.sorted('sequence').mapped('reviewer_group_id').ids
-        editable = policy.with_user(maintainer)
-        assert not editable.env.su
         # Same native view and one2many edit as 审批规则 → 步骤, not sudo SQL.
         with Form(editable, view='smart_construction_core.view_sc_approval_policy_form') as form:
             with form.step_ids.edit(0) as step:

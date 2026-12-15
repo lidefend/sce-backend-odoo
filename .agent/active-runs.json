@@ -64,6 +64,7 @@
     "feature/fe-expression-03a-business-value-convergence-20261122": ".agent/runs/FE-EXPRESSION-03A-20261122/run.json",
     "feature/fe-expression-03b-p1a-p1b-20261122": ".agent/runs/FE-EXPRESSION-03B-P1A-P1B-20261122/run.json",
     "feature/industry-business-model-02-20261123": ".agent/runs/INDUSTRY-BUSINESS-MODEL-02/run.json",
+    "feature/init-data-04c-02a-approval-defaults": ".agent/runs/INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215/run.json",
     "feature/native-scene-01-p0-10-frontend-consumption-alignment-20261117": ".agent/runs/NATIVE-SCENE-01-P0-10-FRONTEND-CONSUMPTION-ALIGNMENT/run.json",
     "feature/native-scene-01-project-ledger-detail-20261117": ".agent/runs/NATIVE-SCENE-01-PROJECT-LEDGER-DETAIL-CLOSURE-20261117/run.json",
     "feature/p0-c-fix-01-action-id-chain-20261123": ".agent/runs/P0-C-FIX-01-ACTION-ID-CHAIN/run.json",

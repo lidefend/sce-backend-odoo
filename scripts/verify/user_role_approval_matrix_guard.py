@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Guard user-assignable role groups and user-visible approval templates.
+"""Guard user-assignable role groups and standard approval initialization facts.
 
 Run with:
   make verify.user_role_approval_matrix.guard DB_NAME=<db>
@@ -51,46 +51,79 @@ EXPECTED_SCOPES = {
 
 EXPECTED_POLICY_STEPS = {
     "project_contract_approval": {
-        "mode": "linear",
-        "required": True,
-        "active_tier_count": 5,
-        "steps": ["contract_user", "operation_user", "project_manager", "cost_manager", "executive"],
+        "mode": "none",
+        "required": False,
+        "steps": ["contract_manager"],
     },
     "general_contract_approval": {
-        "mode": "linear",
-        "required": True,
-        "active_tier_count": 4,
-        "steps": ["contract_user", "operation_user", "finance_manager", "executive"],
+        "mode": "none",
+        "required": False,
+        "steps": ["contract_manager"],
+    },
+    "material_plan_approval": {
+        "mode": "none",
+        "required": False,
+        "steps": ["material_manager"],
+    },
+    "material_outbound_optional_approval": {
+        "mode": "none",
+        "required": False,
+        "steps": ["material_manager"],
     },
     "purchase_order_approval": {
-        "mode": "linear",
-        "required": True,
-        "active_tier_count": 4,
-        "steps": ["project_user", "project_manager", "purchase_manager", "finance_manager"],
+        "mode": "none",
+        "required": False,
+        "steps": ["purchase_manager"],
     },
     "settlement_order_approval": {
-        "mode": "linear",
-        "required": True,
-        "active_tier_count": 4,
-        "steps": ["settlement_user", "project_manager", "cost_manager", "settlement_manager"],
+        "mode": "none",
+        "required": False,
+        "steps": ["settlement_manager"],
     },
     "payment_request_approval": {
-        "mode": "linear",
-        "required": True,
-        "active_tier_count": 4,
-        "steps": ["finance_user", "project_manager", "finance_manager", "executive"],
+        "mode": "none",
+        "required": False,
+        "steps": ["finance_manager"],
+    },
+    "expense_claim_approval": {
+        "mode": "none",
+        "required": False,
+        "steps": ["finance_manager"],
     },
     "receipt_income_optional_approval": {
         "mode": "none",
         "required": False,
-        "active_tier_count": 0,
-        "steps": ["finance_user", "operation_user", "finance_manager"],
+        "steps": ["finance_manager"],
+    },
+    "payment_execution_optional_approval": {
+        "mode": "none",
+        "required": False,
+        "steps": ["finance_manager"],
+    },
+    "invoice_registration_no_approval": {
+        "mode": "none",
+        "required": False,
+        "steps": ["finance_manager"],
+    },
+    "financing_loan_optional_approval": {
+        "mode": "none",
+        "required": False,
+        "steps": ["finance_manager"],
+    },
+    "self_funding_registration_optional_approval": {
+        "mode": "none",
+        "required": False,
+        "steps": ["finance_manager"],
+    },
+    "treasury_reconciliation_optional_approval": {
+        "mode": "none",
+        "required": False,
+        "steps": ["finance_manager"],
     },
     "settlement_adjustment_optional_approval": {
         "mode": "none",
         "required": False,
-        "active_tier_count": 0,
-        "steps": ["settlement_user", "cost_manager", "settlement_manager"],
+        "steps": ["settlement_manager"],
     },
 }
 
@@ -155,12 +188,19 @@ def _check_policies():
     env = _env()
     Policy = env["sc.approval.policy"].sudo()
     Tier = env["tier.definition"].sudo()
-    marker = Policy.USER_VISIBLE_TEMPLATE_MARKER
+    if (
+        hasattr(type(Policy), "USER_VISIBLE_APPROVAL_TEMPLATES")
+        or hasattr(type(Policy), "USER_VISIBLE_TEMPLATE_MARKER")
+        or hasattr(type(Policy), "apply_user_visible_approval_templates")
+    ):
+        errors.append("Python approval template initializer is still present")
     for code, expected in EXPECTED_POLICY_STEPS.items():
         policy = Policy.search([("code", "=", code)], limit=1)
         if not policy:
             errors.append("missing approval policy: %s" % code)
             continue
+        if not policy.active:
+            errors.append("policy %s is archived instead of configurable" % code)
         if policy.mode != expected["mode"]:
             errors.append("policy %s mode expected=%s actual=%s" % (code, expected["mode"], policy.mode))
         if bool(policy.approval_required) != expected["required"]:
@@ -168,8 +208,8 @@ def _check_policies():
                 "policy %s approval_required expected=%s actual=%s"
                 % (code, expected["required"], bool(policy.approval_required))
             )
-        if marker not in (policy.note or ""):
-            errors.append("policy %s missing user-visible template marker" % code)
+        if "user_visible_approval_template" in (policy.note or ""):
+            errors.append("policy %s still carries a Python template marker" % code)
         actual_steps = policy.step_ids.sorted("sequence").mapped("approval_scope_key")
         if actual_steps != expected["steps"]:
             errors.append("policy %s steps expected=%s actual=%s" % (code, expected["steps"], actual_steps))
@@ -180,14 +220,22 @@ def _check_policies():
                     "policy %s step %s group mismatch expected=%s actual=%s"
                     % (code, step.name, _xmlid(expected_group), _xmlid(step.approve_group_id))
                 )
-        active_tiers = Tier.search([("model", "=", policy.target_model), ("active", "=", True)])
-        if len(active_tiers) != expected["active_tier_count"]:
+        linked_tiers = policy.step_ids.mapped("tier_definition_id")
+        active_tiers = Tier.search([
+            ("model", "=", policy.target_model),
+            ("active", "=", True),
+        ])
+        if len(active_tiers) != 0:
             errors.append(
                 "policy %s active tier count expected=%s actual=%s"
-                % (code, expected["active_tier_count"], len(active_tiers))
+                % (code, 0, len(active_tiers))
             )
-        if expected["mode"] == "linear" and active_tiers and not all(active_tiers.mapped("approve_sequence")):
-            errors.append("policy %s has active tiers without approve_sequence" % code)
+        if len(linked_tiers) != len(policy.step_ids) or any(
+            tier.active for tier in linked_tiers
+        ):
+            errors.append(
+                "policy %s missing or active Tier Definition" % code
+            )
         print(
             "USER_APPROVAL_POLICY=%s mode=%s required=%s steps=%s active_tiers=%s"
             % (code, policy.mode, bool(policy.approval_required), ">".join(actual_steps), len(active_tiers))

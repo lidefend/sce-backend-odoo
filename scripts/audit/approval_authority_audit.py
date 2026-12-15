@@ -27,6 +27,7 @@ from typing import Any, Iterable
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_DIR = ROOT / "docs/audit/init_data_04c"
 RUNTIME_EVIDENCE = OUTPUT_DIR / "approval_runtime_evidence.json"
+RUNTIME_READBACK = ROOT / ".runtime/init_data_04c/approval_runtime_readback.json"
 ROLE_MATRIX = ROOT / "docs/audit/init_data_04b/role_authority_matrix.json"
 POLICY_MODEL = ROOT / "addons/smart_construction_core/models/support/approval_policy.py"
 POLICY_SEED = ROOT / "addons/smart_construction_core/data/approval_policy_seed.xml"
@@ -154,7 +155,7 @@ DOMAIN_ORDER = [
     "项目履约",
     "平台治理",
 ]
-STATUS_VALUES = ("VERIFIED", "STATIC_ONLY", "NOT_VERIFIED", "GAP")
+STATUS_VALUES = ("VERIFIED", "STATIC_ONLY", "NOT_VERIFIED", "GAP", "CLOSED")
 
 
 class AuditError(RuntimeError):
@@ -257,7 +258,7 @@ def _source_files() -> list[Path]:
         root = ROOT / root_name
         if not root.is_dir():
             continue
-        for path in root.rglob("*"):
+        for path in sorted(root.rglob("*")):
             if not path.is_file() or path.suffix not in {".py", ".xml", ".csv"}:
                 continue
             parts = set(path.parts)
@@ -324,7 +325,7 @@ def scan_auxiliary_initialization_sources() -> dict[str, Any]:
             path for path in root.iterdir() if path.is_dir() and (path / "__manifest__.py").is_file()
         ):
             module = module_dir.name
-            for path in module_dir.rglob("*.csv"):
+            for path in sorted(module_dir.rglob("*.csv")):
                 if any(
                     part in {"tests", "migrations", "i18n", "static", "security"}
                     for part in path.parts
@@ -357,7 +358,7 @@ def scan_auxiliary_initialization_sources() -> dict[str, Any]:
             if not hook_names:
                 continue
             function_sources: dict[str, tuple[str, int, set[str], set[str]]] = {}
-            for path in module_dir.rglob("*.py"):
+            for path in sorted(module_dir.rglob("*.py")):
                 if any(part in {"tests", "migrations"} for part in path.parts):
                     continue
                 try:
@@ -479,10 +480,20 @@ def parse_policy_constants() -> dict[str, Any]:
         "BUSINESS_MODEL_SELECTION",
         "APPROVAL_SCOPE_GROUP_XMLIDS",
         "APPROVAL_SCOPE_LABELS",
-        "USER_VISIBLE_APPROVAL_TEMPLATES",
     ):
         if not constants.get(key):
             raise AuditError(f"required approval policy constant missing: {key}")
+    constants.setdefault("USER_VISIBLE_APPROVAL_TEMPLATES", {})
+    constants.setdefault("USER_VISIBLE_TEMPLATE_MARKER", "")
+    constants["USER_VISIBLE_TEMPLATE_CONSTANTS_PRESENT"] = bool(
+        constants.get("USER_VISIBLE_APPROVAL_TEMPLATES")
+        or constants.get("USER_VISIBLE_TEMPLATE_MARKER")
+    )
+    constants["APPLY_USER_VISIBLE_APPROVAL_TEMPLATES_PRESENT"] = any(
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name == "apply_user_visible_approval_templates"
+        for node in ast.walk(policy_class)
+    )
     return constants
 
 
@@ -647,6 +658,8 @@ def _literal_calls(node: ast.AST) -> list[tuple[str, tuple[Any, ...], dict[str, 
 @functools.lru_cache(maxsize=1)
 def parse_model_facts() -> dict[str, ModelFact]:
     models: dict[str, ModelFact] = {}
+    primary_descriptions: dict[str, str] = {}
+    inherited_descriptions: dict[str, str] = {}
     for root_name in ("addons", "demo_addons"):
         root = ROOT / root_name
         if not root.is_dir():
@@ -655,7 +668,7 @@ def parse_model_facts() -> dict[str, ModelFact]:
             path for path in root.iterdir() if path.is_dir() and (path / "__manifest__.py").is_file()
         ):
             module = module_dir.name
-            for path in module_dir.rglob("*.py"):
+            for path in sorted(module_dir.rglob("*.py")):
                 if any(part in {"tests", "migrations"} for part in path.parts):
                     continue
                 try:
@@ -733,12 +746,28 @@ def parse_model_facts() -> dict[str, ModelFact]:
                         r"[a-z][a-z0-9_.]+", name
                     ):
                         continue
+                    raw_description = class_values.get("_description")
+                    description = (
+                        raw_description.strip()
+                        if isinstance(raw_description, str)
+                        else ""
+                    )
+                    is_primary_definition = (
+                        isinstance(class_values.get("_name"), str)
+                        and name not in inherit
+                    )
+                    description_owner = (
+                        primary_descriptions
+                        if is_primary_definition
+                        else inherited_descriptions
+                    )
+                    if description:
+                        description_owner.setdefault(name, description)
                     fact = models.setdefault(
                         name,
                         ModelFact(
                             name=name,
                             module=module,
-                            description=str(class_values.get("_description") or ""),
                         ),
                     )
                     fact.paths.add(_relative(path))
@@ -769,6 +798,12 @@ def parse_model_facts() -> dict[str, ModelFact]:
                     )
                     for method in methods:
                         fact.add_method(method)
+    for name, fact in models.items():
+        fact.description = (
+            primary_descriptions.get(name)
+            or inherited_descriptions.get(name)
+            or ""
+        )
     return models
 
 
@@ -988,7 +1023,9 @@ def build_policy_facts(
         if item.model == "sc.approval.policy"
     }
     xml_steps = [item for item in xml_records if item.model == "sc.approval.step"]
-    templates: dict[str, dict[str, Any]] = constants["USER_VISIBLE_APPROVAL_TEMPLATES"]
+    templates: dict[str, dict[str, Any]] = constants.get(
+        "USER_VISIBLE_APPROVAL_TEMPLATES", {}
+    )
     sync_supported = set(constants["TIER_SYNC_SUPPORTED"])
     group_xmlids = constants["APPROVAL_SCOPE_GROUP_XMLIDS"]
     runtime_policies = {
@@ -2900,6 +2937,10 @@ def build_gap_register(
     role_scopes: dict[str, list[str]],
     business_rows: list[dict[str, Any]],
     runtime: dict[str, Any] | None,
+    *,
+    constants: dict[str, Any] | None = None,
+    functions: list[dict[str, Any]] | None = None,
+    tier_analysis: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     policy = _relative(POLICY_MODEL)
     no_role_scopes = sorted(
@@ -2919,6 +2960,81 @@ def build_gap_register(
         if row["semantics"] == "业务单据直接审批（未接入统一规则）"
     ]
     runtime_summary = (runtime or {}).get("summary", {})
+    runtime_xmlids = set((runtime or {}).get("approval_xmlids", []))
+    scope_rows = build_role_scope_matrix(
+        constants or parse_policy_constants(),
+        runtime,
+    )[0]
+    scope_labels_match_static = not any(
+        row["label_mismatch"] == "true" for row in scope_rows
+    )
+    runtime_scope_labels = {
+        row.get("scope_key"): row.get("name", "")
+        for row in (runtime or {}).get("approval_scopes", [])
+    }
+    scope_labels_match_runtime = bool(runtime) and all(
+        runtime_scope_labels.get(row["scope_key"])
+        == row["policy_selection_label"]
+        for row in scope_rows
+    )
+    policy_functions = [
+        row
+        for row in (functions or [])
+        if row.get("model") == "sc.approval.policy"
+        and row.get("method")
+        in {
+            "write",
+            "search",
+            "apply_user_visible_approval_templates",
+        }
+    ]
+    source_initialization_removed = bool(constants) and (
+        not constants.get("USER_VISIBLE_APPROVAL_TEMPLATES")
+        and not constants.get("USER_VISIBLE_TEMPLATE_CONSTANTS_PRESENT")
+        and not constants.get("APPLY_USER_VISIBLE_APPROVAL_TEMPLATES_PRESENT")
+        and not policy_functions
+        and not replaced_step_xmlids
+    )
+    installed_expected_xmlids = bool(runtime) and all(
+        step.get("source_xmlid")
+        and step["source_xmlid"] in runtime_xmlids
+        for step in effective_steps
+    )
+    installed_source_step_count = sum(
+        1
+        for step in effective_steps
+        if step.get("source_xmlid")
+        and step["source_xmlid"] in runtime_xmlids
+    )
+    installed_without_template_markers = bool(runtime) and not any(
+        row.get("template_marker")
+        for row in (runtime or {}).get("policies", [])
+    )
+    installed_policies_active = bool(runtime) and all(
+        row.get("active")
+        for row in (runtime or {}).get("policies", [])
+    )
+    tier_exact = bool(tier_analysis) and (
+        tier_analysis.get("expected_count") == tier_analysis.get("runtime_count")
+        and tier_analysis.get("matched_count") == tier_analysis.get("expected_count")
+        and not tier_analysis.get("mismatches")
+        and not tier_analysis.get("missing_step_links")
+        and not tier_analysis.get("duplicate_step_links")
+        and not tier_analysis.get("inactive_orphans")
+        and not tier_analysis.get("unexpected_active_definitions")
+    )
+    initialization_closed = (
+        source_initialization_removed
+        and installed_expected_xmlids
+        and installed_without_template_markers
+        and installed_policies_active
+        and int(runtime_summary.get("policy_count") or 0) == len(policies)
+        and int(runtime_summary.get("step_count") or 0) == len(effective_steps)
+        and int(runtime_summary.get("xmlidless_approval_steps") or 0) == 0
+        and tier_exact
+    )
+    scope_labels_closed = scope_labels_match_static and scope_labels_match_runtime
+    overwrite_removed = bool(constants) and not policy_functions
     gaps = [
         {
             "gap_id": "G-001",
@@ -3001,20 +3117,31 @@ def build_gap_register(
         {
             "gap_id": "G-006",
             "priority": "P2",
-            "status": "GAP",
-            "title": "XML 与 Python 双重初始化删除 7 个源 XMLID 步骤、生成 27 个无 XMLID 步骤并留下 7 条停用孤儿定义",
-            "impacted_business": "7 template-backed approval policies",
+            "status": "CLOSED" if initialization_closed else "GAP",
+            "title": "审批策略步骤存在重复初始化来源",
+            "impacted_business": (
+                ",".join(
+                    row["code"] for row in policies if row["template_replacement"]
+                )
+                or "approval policy initialization"
+            ),
             "observed_behavior": (
-                f"source XMLIDs deleted={len(replaced_step_xmlids)}; "
-                f"xmlidless installed steps={runtime_summary.get('xmlidless_approval_steps', 'not captured')}; "
-                f"tier definitions total={runtime_summary.get('tier_definition_count', 'not captured')}, "
-                f"active={runtime_summary.get('active_tier_definition_count', 'not captured')}"
+                "Python templates are absent, the Python initializer is absent, XML policy "
+                f"functions={len(policy_functions)}, replaced XMLIDs={len(replaced_step_xmlids)}, "
+                f"installed XMLID steps={installed_source_step_count}, "
+                f"xmlidless steps={runtime_summary.get('xmlidless_approval_steps', 'not captured')}; "
+                f"Tier Definition exact match={bool(tier_exact)}"
             ),
             "source_evidence": (
                 f"addons/smart_construction_core/data/approval_policy_seed.xml|"
-                f"{policy}:{_line_at(POLICY_MODEL, 'def apply_user_visible_approval_templates')}"
+                "addons/smart_construction_core/data/approval_policy_tier_sync.xml|"
+                f"{policy}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-03 initialization authority",
+            "recommendation_owner": (
+                "closed by INIT-DATA-04C-02A: XML initialization is the sole first-install source"
+                if initialization_closed
+                else "INIT-DATA-04C-02A initialization authority"
+            ),
         },
         {
             "gap_id": "G-007",
@@ -3073,37 +3200,41 @@ def build_gap_register(
         {
             "gap_id": "G-011",
             "priority": "P2",
-            "status": "GAP",
+            "status": "CLOSED" if scope_labels_closed else "GAP",
             "title": "业务配置审批岗位的配置页显示名称与岗位真实名称不一致",
             "impacted_business": "business_admin approval position",
             "observed_behavior": (
-                "approval_scope_seed.xml names it 配置审批执行人 and explicitly says it is "
-                "independently appointed, while APPROVAL_SCOPE_LABELS presents it as 业务配置管理员; "
-                "the standard business_config_admin role does not own this group"
+                "approval scope seed labels and policy selection labels are reconciled; "
+                f"static mismatch count={sum(1 for row in scope_rows if row['label_mismatch'] == 'true')}, "
+                f"installed scope label match={scope_labels_match_runtime}"
             ),
             "source_evidence": (
                 "addons/smart_construction_core/data/approval_scope_seed.xml:"
                 f"{_line_at(SCOPE_SEED, 'configuration_approver')}|"
                 f"{policy}:{_line_at(POLICY_MODEL, 'APPROVAL_SCOPE_LABELS')}"
             ),
-            "recommendation_owner": "INIT-DATA-04C-02 approval-position language design",
+            "recommendation_owner": (
+                "closed by INIT-DATA-04C-02A: display labels distinguish approval qualification from business roles"
+                if scope_labels_closed
+                else "INIT-DATA-04C-02 approval-position language design"
+            ),
         },
         {
             "gap_id": "G-012",
             "priority": "P2",
-            "status": "GAP",
+            "status": "CLOSED" if overwrite_removed else "GAP",
             "title": "升级时嵌套 XML function 会再次覆盖一般合同审批规则名称",
             "impacted_business": "sc.general.contract approval policy",
             "observed_behavior": (
-                "approval_policy_seed.xml puts the record seed under noupdate=1 but places "
-                "a root-level search/write function after the data block; every module update "
-                "rewrites the maintained policy name to 一般合同（公司）"
+                f"approval_policy_seed.xml is noupdate first-install data and contains "
+                f"{len(policy_functions)} root-level policy functions"
             ),
-            "source_evidence": (
-                "addons/smart_construction_core/data/approval_policy_seed.xml:"
-                f"{_line_at(POLICY_SEED, '<function model=\"sc.approval.policy\" name=\"write\">')}"
+            "source_evidence": "addons/smart_construction_core/data/approval_policy_seed.xml",
+            "recommendation_owner": (
+                "closed by INIT-DATA-04C-02A: names are direct first-install XML fields"
+                if overwrite_removed
+                else "INIT-DATA-04C-02A initialization authority"
             ),
-            "recommendation_owner": "INIT-DATA-04C-03 initialization authority",
         },
     ]
     return gaps
@@ -3115,6 +3246,7 @@ def _status_legend() -> dict[str, str]:
         "STATIC_ONLY": "由当前源码、XML、角色矩阵或既有测试实现确认，本批未重新运行业务行为。",
         "NOT_VERIFIED": "源码可见实现意图，但本批没有足够证据确认运行结果。",
         "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",
+        "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     }
 
 
@@ -3534,14 +3666,6 @@ def build_payload(
     runtime_behavior = build_runtime_behavior()
     configuration = build_configuration_surface()
     execution = build_execution_closure()
-    gaps = build_gap_register(
-        policies,
-        effective_steps,
-        replaced_xmlids,
-        role_scopes,
-        business,
-        runtime,
-    )
     auxiliary_sources = scan_auxiliary_initialization_sources()
     coverage = source_coverage()
     tier_models = sorted(
@@ -3565,6 +3689,17 @@ def build_payload(
         constants,
         server_actions["mapping"],
     )
+    gaps = build_gap_register(
+        policies,
+        effective_steps,
+        replaced_xmlids,
+        role_scopes,
+        business,
+        runtime,
+        constants=constants,
+        functions=functions,
+        tier_analysis=tier_analysis,
+    )
     delivery_rows = _delivery_rows(
         policies,
         effective_steps,
@@ -3586,6 +3721,22 @@ def build_payload(
     )
     required_policies = sum(
         1 for row in policies if row["effective_approval_required"]
+    )
+    disabled_policy_count = sum(
+        1 for row in policies if not row["effective_approval_required"]
+    )
+    mode_none_policy_count = sum(
+        1 for row in policies if row["effective_mode"] == "none"
+    )
+    single_suggested_step_policy_count = sum(
+        1
+        for policy_row in policies
+        if sum(
+            1
+            for step in effective_steps
+            if step["policy_code"] == policy_row["code"]
+        )
+        == 1
     )
     domain_counts: dict[str, int] = {}
     for row in business:
@@ -3646,8 +3797,17 @@ def build_payload(
         ),
         "seed_policies": len(policies),
         "seed_policies_requiring_approval": required_policies,
+        "seed_policies_disabled": disabled_policy_count,
+        "seed_policies_mode_none": mode_none_policy_count,
+        "seed_policies_with_one_suggested_step": single_suggested_step_policy_count,
         "effective_approval_steps": len(effective_steps),
         "python_template_policies": len(constants["USER_VISIBLE_APPROVAL_TEMPLATES"]),
+        "python_template_constants_present": bool(
+            constants.get("USER_VISIBLE_TEMPLATE_CONSTANTS_PRESENT")
+        ),
+        "python_template_initializer_present": bool(
+            constants.get("APPLY_USER_VISIBLE_APPROVAL_TEMPLATES_PRESENT")
+        ),
         "replaced_xml_step_xmlids": len(replaced_xmlids),
         "expected_xmlidless_steps": len(
             [step for step in effective_steps if not step["source_xmlid"]]
@@ -3659,6 +3819,8 @@ def build_payload(
         "configuration_rows": len(configuration),
         "runtime_scenarios": len(runtime_behavior),
         "gaps": len(gaps),
+        "gaps_closed": sum(1 for gap in gaps if gap["status"] == "CLOSED"),
+        "gaps_open": sum(1 for gap in gaps if gap["status"] != "CLOSED"),
         "domains": domain_counts,
         "runtime_verified": runtime is not None,
         "installed_policies": int(
@@ -3951,8 +4113,9 @@ def render_report(
         if row["template_replacement"]
     ]
     replaced_xmlids = payload["matrix"]["replaced_xml_step_xmlids"]
+    gaps_by_id = {gap["gap_id"]: gap for gap in gaps}
     lines = [
-        "# INIT-DATA-04C-01 企业标准审批事实审计报告",
+        "# INIT-DATA-04C 企业标准审批事实审计报告（04C-02A 更新）",
         "",
         "## 1. 结论摘要",
         "",
@@ -3960,21 +4123,30 @@ def render_report(
         f"**{summary['business_models_with_unified_tier']}** 个显式接入 `tier.validation`，"
         f"**{summary['business_models_outside_unified_tier_with_approval_signal']}** 个存在审批/确认/状态办理方法但未通过统一审批策略执行。",
         "",
-        f"源码声明 **{summary['seed_policies']}** 条审批策略，其中 "
-        f"**{summary['seed_policies_requiring_approval']}** 条默认启用；"
-        f"**{summary['python_template_policies']}** 套 Python 用户可见模板在首次安装时覆盖对应 XML 策略和步骤。"
-        f"最终初始步骤 **{summary['effective_approval_steps']}** 条，其中 **{summary['replaced_xml_step_xmlids']}** 条 XML 源步骤 XMLID 被替换删除，"
-        f"**{summary['expected_xmlidless_steps']}** 条安装步骤不带 XMLID。",
+        f"XML 声明 **{summary['seed_policies']}** 条审批策略，其中默认启用 "
+        f"**{summary['seed_policies_requiring_approval']}** 条、关闭 "
+        f"**{summary['seed_policies_disabled']}** 条；`mode=none` 为 "
+        f"**{summary['seed_policies_mode_none']}** 条，保留恰好一个建议步骤的策略为 "
+        f"**{summary['seed_policies_with_one_suggested_step']}** 条，当前有效源步骤共 "
+        f"**{summary['effective_approval_steps']}** 条。",
+        "",
+        f"Python 用户可见审批模板为 **{summary['python_template_policies']}** 套，"
+        f"模板常量存在=`{str(summary['python_template_constants_present']).lower()}`，"
+        f"首次安装替换函数存在=`{str(summary['python_template_initializer_present']).lower()}`；"
+        f"被替换删除的 XML 源步骤 **{summary['replaced_xml_step_xmlids']}** 条，"
+        f"预计无 XMLID 步骤 **{summary['expected_xmlidless_steps']}** 条。",
         "",
         f"本次运行态状态：**{runtime_status}**。隔离安装统计为策略 "
         f"`{runtime_summary.get('policy_count', 'not_run')}`、步骤 "
         f"`{runtime_summary.get('step_count', 'not_run')}`、无 XMLID 步骤 "
         f"`{runtime_summary.get('xmlidless_approval_steps', 'not_run')}`、"
-        f"Tier Definition `{runtime_summary.get('tier_definition_count', 'not_run')}`；"
+        f"Tier Definition `{runtime_summary.get('tier_definition_count', 'not_run')}`、"
+        f"初始审批实例 `{runtime_summary.get('initial_approval_instance_count', 'not_run')}`；"
         f"清理状态 `{runtime.get('cleanup', 'not_run') if runtime else 'not_run'}`。",
         "",
         (
-            f"按当前 35 条有效步骤应映射 {tier_analysis['expected_count']} 条 Tier Definition；"
+            f"按当前 {summary['effective_approval_steps']} 条有效步骤应映射 "
+            f"{tier_analysis['expected_count']} 条 Tier Definition；"
             f"运行态实际存在 {tier_analysis['runtime_count']} 条，其中 "
             f"{tier_analysis['matched_count']} 条与当前步骤全字段匹配、"
             f"字段差异 {tier_analysis['field_mismatch_count']} 项、"
@@ -4010,12 +4182,20 @@ def render_report(
             else "标准安装中的审批岗位人员数未采集。"
         ),
         "",
+        f"问题登记结果：当前关闭 **{summary['gaps_closed']}** 项，仍开放 "
+        f"**{summary['gaps_open']}** 项。本批只允许关闭 G-006、G-011、G-012。",
+        "",
         "### 四个优先问题的直接回答",
         "",
         "1. **采购审批岗位没有标准角色承接。** `purchase_manager` 在 18 个标准角色的 `approval_scopes` 中为空；采购经办角色不能自然获得采购审核资格。",
-        "2. **合同重复岗位属实。** `contract_user` 与 `operation_user` 映射到同一个 `group_sc_cap_contract_user`，而默认合同模板把两步连续排列。",
+        "2. **合同重复岗位映射仍然存在。** `contract_user` 与 `operation_user` 映射到同一个 `group_sc_cap_contract_user`；默认合同策略已不再预置连续多步，但企业配置时仍可能出现连续同组步骤。",
         "3. **项目负责人审批尚未绑定当前项目负责人。** `project_manager` 只映射能力组，OCA Tier Review 把该组全部用户代入 `reviewer_ids`，没有 `project.user_id` 过滤。后续记录规则仍可能拒绝多数用户打开单据，但审批资格分配本身不是项目动态身份。",
-        "4. **XML/Python 双生产是 7 条缺失 XMLID 的直接根因。** 首次安装先建 XML 步骤，随后 `apply_user_visible_approval_templates()` 删除这些步骤并按模板重新创建无 XMLID 步骤；`noupdate=1` 只阻止升级重播，不保留被删除步骤的 XMLID。",
+        (
+            "4. **初始化重复来源已关闭。** XML 是唯一首次安装来源，Python 模板和替换函数均已移除；"
+            "安装后步骤 XMLID、Tier Definition 与清理结果逐项匹配。"
+            if gaps_by_id["G-006"]["status"] == "CLOSED"
+            else "4. **初始化重复来源仍未关闭。** 当前来源对账显示重复生产或安装结果不一致，详见 G-006。"
+        ),
         "",
         "## 2. 证据状态",
         "",
@@ -4116,52 +4296,57 @@ def render_report(
             "`account.move` 的自研覆盖调用原生 `super().action_post()` 后同步项目成本事实。"
             "这些路径均是专业执行事实，不因审计纳入而自动变成审批业务。",
             "",
-            "## 4. 初始化来源与 7 条缺失 XMLID",
+            "## 4. 初始化来源与 04C-02A 收敛结果",
             "",
-            f"7 套 Python 用户可见模板对应的策略为："
-            + ", ".join(f"`{code}`" for code in template_codes)
-            + "。",
+            (
+                f"当前检测到 {len(template_codes)} 套 Python 用户可见模板"
+                + (
+                    "：" + ", ".join(f"`{code}`" for code in template_codes)
+                    if template_codes
+                    else "，首次安装替换函数存在="
+                    + str(summary["python_template_initializer_present"]).lower()
+                )
+                + "。"
+            ),
             "",
-            "安装顺序与结果如下：",
+            "当前首次安装顺序与目标事实如下：",
             "",
             "```text",
             "approval_policy_seed.xml（noupdate=1）",
-            "  -> 创建 15 条策略和 15 条源步骤",
-            "approval_policy_tier_sync.xml（noupdate=1）",
-            "  -> apply_user_visible_approval_templates()",
-            "     -> 对 7 条模板策略删除原步骤",
-            "     -> 被删步骤对应的 7 条 Tier Definition 仅停用，不删除",
-            "     -> 新建 27 条步骤，未写 ir.model.data XMLID",
-            "  -> sync_tier_definitions()",
-            "     -> 当前 35 条步骤对应 35 条定义；另有 7 条停用孤儿定义",
+            f"  -> 创建 {summary['seed_policies']} 条策略和 {summary['effective_approval_steps']} 条带 XMLID 的建议步骤",
+            "approval_policy_tier_sync.xml（noupdate=0）",
+            "  -> sync_all_tier_definitions()",
+            f"     -> 为 {tier_analysis['expected_count']} 条步骤维护生成定义；默认启用 {tier_analysis['expected_active_count']} 条",
             "升级时",
-            "  -> noupdate 种子不重播",
-            "  -> sync_all_tier_definitions() 仍会刷新生成的 Tier Definition",
+            "  -> noupdate 策略与步骤种子不重播、不补齐企业已删除的步骤",
+            "  -> sync_all_tier_definitions() 仅同步现有步骤对应的 Tier Definition",
             "```",
             "",
-            "这能解释此前审计中的数字同时成立：15 条策略、35 条步骤、27 条无 XMLID 步骤、7 条源 XMLID 安装后缺失。"
+            f"G-006 当前状态为 `{gaps_by_id['G-006']['status']}`；"
+            f"G-012 当前状态为 `{gaps_by_id['G-012']['status']}`。"
             "源码与隔离回读的逐项结果见 `approval_initialization_inventory.csv` 和 `approval_runtime_evidence.json`。",
             "",
-            "安装后缺失的 7 个源 XMLID 为："
-            + ", ".join(f"`{item}`" for item in replaced_xmlids)
-            + "。这些步骤由 Python 模板重新创建，因此最终 7 条模板策略生效的是 Python 步骤集合；其余 8 条策略继续使用 XML 步骤。"
-            "被删除步骤在 `ScApprovalStep.unlink()` 中只把对应 Tier Definition 设为停用，故数据库留下 7 条停用孤儿定义。",
+            "被替换删除的 XML 源步骤为："
+            + (", ".join(f"`{item}`" for item in replaced_xmlids) or "无")
+            + "。",
             "",
-            "当前可识别的多生产来源：",
+            "当前初始化所有权事实：",
             "",
-            "- `approval_policy_seed.xml` 同时声明 7 套会被 Python 模板整体替换的步骤；",
-            "- `approval_policy_seed.xml` 把记录种子置于 `noupdate=1`，但尾部嵌套 `search/write` 位于该数据块之外，因此每次升级都会再次覆盖一般合同审批规则名称；",
-            "- Python `USER_VISIBLE_APPROVAL_TEMPLATES` 在首次安装时删除并重建步骤；",
-            "- `approval_policy_tier_sync.xml` 与 `action_groups_patch.xml` 都调用 `sync_all_tier_definitions()`；",
-            "- 业务配置处理器在每次规则或步骤保存后再次调用 `sync_tier_definitions()`。",
+            "- `approval_policy_seed.xml` 是策略、建议步骤和中文名称的唯一首次安装来源；",
+            "- Python 用户可见模板、标记和首次安装删除重建方法均不再存在；",
+            "- `approval_policy_seed.xml` 不再通过 XML function 在升级时重写企业维护的策略名称；",
+            "- `approval_policy_tier_sync.xml`、组补丁及配置保存后的 `sync_*` 调用只同步生成定义，不创建或恢复策略步骤；",
+            "- 策略与步骤的 `noupdate=1` 语义保留，企业删除的步骤不会因模块升级重新出现。",
             "",
             f"初始化来源扫描覆盖 {summary['csv_files_scanned']} 个非权限/非测试 CSV 文件，"
             f"发现审批初始化生产者 {summary['csv_approval_producers']} 个；"
             f"覆盖 {summary['manifest_hooks_scanned']} 个 manifest hook，"
             f"发现直接审批初始化 hook {summary['approval_hook_producers']} 个。",
             "",
-            "后续 INIT-DATA-04C-03 可选择的收敛方向是：最终审批链只保留一个初始化所有权；名称直接写种子字段而不使用嵌套函数；升级时只保留一个覆盖全部组与 Action 补丁后的 Tier Definition 同步入口。"
-            "本批不选择默认审批规则，也不修改上述任何来源。",
+            "本批检查的 G-006、G-011、G-012 状态依次为 "
+            f"`{gaps_by_id['G-006']['status']}`、`{gaps_by_id['G-011']['status']}`、"
+            f"`{gaps_by_id['G-012']['status']}`；审批引擎、审批岗位授权关系及仍开放的 "
+            f"{summary['gaps_open']} 项缺口不随本批改变。",
             "",
             "## 5. 18 个标准角色与 17 个审批岗位",
             "",
@@ -4295,13 +4480,14 @@ def render_report(
             "",
             "## 9. 问题登记",
             "",
-            "| 编号 | 优先级 | 问题 | 影响业务 |",
-            "|---|---|---|---|",
+            "| 编号 | 状态 | 优先级 | 问题 | 影响业务 |",
+            "|---|---|---|---|---|",
         ]
     )
     for gap in gaps:
         lines.append(
-            f"| {gap['gap_id']} | {gap['priority']} | {gap['title']} | {gap['impacted_business']} |"
+            f"| {gap['gap_id']} | `{gap['status']}` | {gap['priority']} | "
+            f"{gap['title']} | {gap['impacted_business']} |"
         )
     lines.extend(
         [
@@ -4564,6 +4750,7 @@ summary = {
     "all_tier_definition_count": all_tier_definition_count,
     "active_tier_definition_count": sum(1 for row in tier_definitions if row["active"]),
     "tier_review_count": env["tier.review"].sudo().search_count([]),
+    "initial_approval_instance_count": env["tier.review"].sudo().search_count([]),
     "source_policy_xmlid_count": len(source_policy_xmlids),
     "source_step_xmlid_count": len(source_step_xmlids),
 }
@@ -4613,6 +4800,116 @@ def validate_runtime_readback_database(
         "observed_database": observed_database,
         "matched": True,
     }
+
+
+def validate_runtime_initialization_contract(
+    readback: dict[str, Any],
+) -> None:
+    """Reject an installation that contradicts the XML-owned default contract."""
+    constants = parse_policy_constants()
+    xml_records, functions = parse_approval_xml()
+    policies, effective_steps, replaced_xmlids = build_policy_facts(
+        constants,
+        xml_records,
+        runtime=readback,
+    )
+    server_actions = parse_approval_server_actions()
+    tier_analysis = analyze_tier_definitions(
+        policies,
+        effective_steps,
+        readback,
+        constants,
+        server_actions["mapping"],
+    )
+    runtime_summary = readback.get("summary", {})
+    scopes = {
+        row.get("scope_key"): row
+        for row in readback.get("approval_scopes", [])
+    }
+    errors: list[str] = []
+    if constants.get("USER_VISIBLE_APPROVAL_TEMPLATES"):
+        errors.append("Python approval templates are still declared")
+    if constants.get("APPLY_USER_VISIBLE_APPROVAL_TEMPLATES_PRESENT"):
+        errors.append("Python approval template initializer is still present")
+    if any(
+        row.get("model") == "sc.approval.policy"
+        and row.get("method")
+        in {"write", "search", "apply_user_visible_approval_templates"}
+        for row in functions
+    ):
+        errors.append("XML still rewrites or replaces approval policy initialization data")
+    if replaced_xmlids:
+        errors.append(
+            f"source XMLIDs replaced on install: {len(replaced_xmlids)}"
+        )
+    if int(runtime_summary.get("policy_count") or 0) != len(policies):
+        errors.append("installed policy count differs from XML declarations")
+    if int(runtime_summary.get("step_count") or 0) != len(effective_steps):
+        errors.append("installed step count differs from XML declarations")
+    if runtime_summary.get("missing_source_step_xmlids"):
+        errors.append("installed database is missing source step XMLIDs")
+    if int(runtime_summary.get("xmlidless_approval_steps") or 0) != 0:
+        errors.append("installed database contains XMLID-less approval steps")
+    for policy in policies:
+        source_step_count = sum(
+            1
+            for step in effective_steps
+            if step["policy_code"] == policy["code"]
+        )
+        if policy["xml_approval_required"]:
+            errors.append(f"XML policy {policy['code']} is enabled by default")
+        if policy["xml_mode"] != "none":
+            errors.append(
+                f"XML policy {policy['code']} mode is {policy['xml_mode']}, expected none"
+            )
+        if source_step_count != 1:
+            errors.append(
+                f"XML policy {policy['code']} has {source_step_count} suggested steps"
+            )
+        if policy["effective_approval_required"]:
+            errors.append(f"policy {policy['code']} is enabled by default")
+        if policy["effective_mode"] != "none":
+            errors.append(
+                f"policy {policy['code']} mode is {policy['effective_mode']}, expected none"
+            )
+        if int(policy["effective_step_count"] or 0) != 1:
+            errors.append(
+                f"policy {policy['code']} has {policy['effective_step_count']} steps"
+            )
+    for policy in readback.get("policies", []):
+        if not policy.get("active"):
+            errors.append(
+                f"installed policy {policy.get('code')} is archived instead of configurable"
+            )
+        if policy.get("template_marker"):
+            errors.append(
+                f"installed policy {policy.get('code')} carries a removed template marker"
+            )
+        if int(policy.get("step_count") or 0) != 1:
+            errors.append(
+                f"installed policy {policy.get('code')} does not have one suggested step"
+            )
+    if tier_analysis["verification_status"] != "VERIFIED":
+        errors.append("installed Tier Definitions do not match XML steps exactly")
+    if tier_analysis["runtime_active_count"] != 0:
+        errors.append("an approval Tier Definition is enabled by default")
+    if tier_analysis["inactive_orphans"]:
+        errors.append("installation created inactive orphan Tier Definitions")
+    if int(runtime_summary.get("initial_approval_instance_count") or 0) != 0:
+        errors.append("fresh installation created approval instances")
+    if len(scopes) != len(constants["APPROVAL_SCOPE_GROUP_XMLIDS"]):
+        errors.append("installed approval scope count differs from policy declarations")
+    for scope_key, label in constants["APPROVAL_SCOPE_LABELS"].items():
+        installed = scopes.get(scope_key)
+        if not installed or installed.get("name") != label:
+            errors.append(
+                f"approval scope {scope_key} label differs from policy selection"
+            )
+    if errors:
+        raise AuditError(
+            "runtime approval initialization contract mismatch: "
+            + "; ".join(errors)
+        )
 
 
 def capture_runtime() -> dict[str, Any]:
@@ -4755,6 +5052,14 @@ exec python3 /usr/bin/odoo shell \\
         == readback["database_identity"]["expected_database"]
         else "NOT_VERIFIED"
     )
+    if readback["verification_status"] == "VERIFIED":
+        validate_runtime_initialization_contract(readback)
+        RUNTIME_READBACK.parent.mkdir(parents=True, exist_ok=True)
+        RUNTIME_READBACK.write_text(
+            json.dumps(readback, ensure_ascii=False, indent=2, sort_keys=True)
+            + "\n",
+            encoding="utf-8",
+        )
     return readback
 
 

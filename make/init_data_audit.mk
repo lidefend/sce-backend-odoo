@@ -31,7 +31,7 @@ verify.init_data.role_authority_matrix.audit: guard.prod.forbid
 	verify.init_data.approval_audit.runtime
 
 verify.init_data.approval_audit.unit: guard.prod.forbid
-	@python3 -m py_compile scripts/audit/approval_authority_audit.py scripts/audit/test_approval_authority_audit.py
+	@python3 -m py_compile scripts/audit/approval_authority_audit.py scripts/audit/test_approval_authority_audit.py scripts/verify/user_role_approval_matrix_guard.py
 	@python3 -m unittest -v scripts.audit.test_approval_authority_audit
 
 verify.init_data.approval_audit.static: guard.prod.forbid verify.init_data.approval_audit.unit
