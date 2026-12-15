@@ -185,10 +185,10 @@
   },
   "blockers": [
     "ANALYSIS-04 逐分支展开、独立轴分页、自选维度和度量以及当前主窗口和分支 XLSX 导出已有配对证据。更多报表的口径与格式仍待逐项回读。",
-    "ANALYSIS-06 已关闭普通原生多筛选组合同域执行，覆盖默认值、手动切换、透视图表联动、下钻和导出。搜索面板、原生日期筛选、比较期和完整下钻详情页仍待接入。",
+    "ANALYSIS-06 已关闭原生普通多筛选和日期周期。搜索面板、比较期和完整下钻详情页仍待接入。",
     "ANALYSIS-07 资金日报和综合成本的来源事实仍由 RELEASE-10 跟踪。余额快照、成本偏差率、毛利率及跨月份预算口径待验证。"
   ],
-  "next_exact_step": "Reuse the existing native Search View period and search-panel semantics for authorised analysis queries, then verify preview, drilldown and workbook filtering in a published report with installed facts.",
+  "next_exact_step": "Project the installed native Search Panel sections through the published Scene and reuse the native ORM range and counter methods inside the authorised analysis scope. Verify the same scope in aggregate, drilldown and XLSX.",
   "verification_results": {
     "installed_candidate": "20d1cf29c5982414bcb3944fb822f1d7bf05ff9e",
     "installed_receipt": ".runtime/test-baseline/1797312383651971619/receipt.json",
@@ -657,6 +657,98 @@
           "drilldown": 7,
           "exportTotal": 77,
           "retainedInGraph": true
+        }
+      }
+    },
+    "analysis_native_date_periods": {
+      "head": "b9bef1357d7d91f1fffcc3da0c57878329501239",
+      "source_fingerprint": "1dc3eb607061f503d68b894b2d34c7d8cc295031e483ae7605a9f08c2ede00fc",
+      "installed": ".runtime/test-baseline/1797319743417971218/receipt.json",
+      "browser": ".runtime/native-analysis-inventory/date-browser/browser-receipt.json",
+      "checks": {
+        "labor": {
+          "pivot": 231,
+          "count": 21,
+          "defaultGraphMeasure": "subcontract_settled_amount",
+          "changedGraphMeasure": "labor_amount",
+          "drilldown": 21,
+          "graphDrilldown": 21,
+          "detail": true,
+          "searchFilter": "labor",
+          "filterRetainedInPivot": true,
+          "transpose": true,
+          "levelCollapseAndExpand": true,
+          "rowTotal": 231,
+          "columnTotal": 231,
+          "grandTotal": 231,
+          "defaultSearchGroup": "group_type",
+          "defaultSearchFilter": true,
+          "groupedDrilldown": 21,
+          "branchRowDepth": 2,
+          "branchColumn": true,
+          "branchDrilldown": 21,
+          "searchGroupRetained": "group_project",
+          "dailyPivotGroups": 21,
+          "monthlyPivotGroups": 1,
+          "annualGraph": true,
+          "analysisListRequests": 0,
+          "listRequests": 1
+        },
+        "tax": {
+          "pivot": 52,
+          "graph": 52,
+          "defaultGraphMeasure": "output_tax_amount",
+          "count": 1,
+          "foreignExcluded": true,
+          "annualPivot": true,
+          "analysisListRequests": 0
+        },
+        "axisPaging": {
+          "rowWindow": 24,
+          "columnWindow": 24,
+          "sparseRows": 2,
+          "sparseCells": 0,
+          "lastCells": 2,
+          "grandTotal": 52
+        },
+        "pivotLayout": {
+          "dimensions": [
+            "project_id",
+            "partner_id"
+          ],
+          "measures": [
+            "labor_amount",
+            "__count"
+          ],
+          "total": 52,
+          "count": 26,
+          "firstWindow": true,
+          "branchCount": 1,
+          "drilldown": 1,
+          "reset": true
+        },
+        "pivotExport": {
+          "rootFilename": "pivot.xlsx",
+          "rootTotal": 52,
+          "branchFilename": "pivot-branch.xlsx",
+          "branchTotal": 2
+        },
+        "nativeMultiFilter": {
+          "sameGroupTotal": 231,
+          "crossGroupTotal": 77,
+          "records": 7,
+          "drilldown": 7,
+          "exportTotal": 77,
+          "retainedInGraph": true
+        },
+        "nativeDatePeriods": {
+          "previous": 6,
+          "both": 21,
+          "current": 15,
+          "exportTotal": 15,
+          "drilldown": 1,
+          "graphCount": 1,
+          "cleared": 3
         }
       }
     }
