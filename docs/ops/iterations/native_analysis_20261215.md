@@ -104,7 +104,7 @@ ActionView 在完成页面预检后按分析视图进入场景聚合查询。查
 
 浏览器在隔离库给实际劳务 Action 配置默认用工筛选和默认按业务层级分组，走真实菜单验证默认生效、下钻 21 条、恢复视图默认轴，以及选择按项目分组后切换图表仍保持 231。税务对照 52，两条报表分析模式均无分页明细请求。首轮回读发现分析执行误读了分组身份，随后 Chromium 复验定位了视图重建时的分组状态丢失。执行端改用发布的分组键，显式分组选择随场景导航传递。回执见 `.runtime/test-baseline/1797315795845949466/receipt.json` 和 `.runtime/native-analysis-inventory/search-browser/browser-receipt.json`。
 
-多个同时启用的命名默认筛选仍需原生 Search View 的 OR 分组边界。发布投影当前保留单个筛选的原生身份，缺少这项分组事实。现有关系搜索已经从原生视图得出组合分组，后续应复用这一事实生成机制，使分析执行直接消费经发布的组合边界。搜索面板、比较期和动态收藏表达式也仍待接管。资金日报的默认分组机制已有试点证据，资金日报来源事实与余额时点仍需单独验收。
+当时待补的多个命名默认筛选 OR 分组边界，已在后续「原生多筛选组合」验收关闭。该项复用关系搜索在原生视图中识别组合分组的机制，使分析执行直接消费已发布的分组边界。搜索面板、比较期和动态收藏表达式也仍待接管。资金日报的默认分组机制已有试点证据，资金日报来源事实与余额时点仍需单独验收。
 
 逐分支 Pivot 展开按父组及所在轴维护状态。下一步先由服务端在现有授权域内回读可见父组，再计算该父组的下一层和当前对侧轴的交叉组。总计和其他分支保留原始统计范围。 [Odoo Pivot 的分支展开与折叠](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/pivot/pivot_model.js#L413-L527)
 
@@ -129,3 +129,11 @@ ActionView 在完成页面预检后按分析视图进入场景聚合查询。查
 `30545bf55` 已通过配对验收。导出在当前场景、公司、筛选、分组和轴分页条件下重新执行同一分析查询。工作簿包含当前窗口的单元格以及服务端计算的全范围合计。分支导出使用当前分支、所在轴和分支页的条件，工作簿总计采用完整父组口径。 [Odoo 原生透视导出语义](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/pivot/pivot_renderer.js#L145-L163)
 
 安装态检查 XLSX 内容、当前轴窗口总计、分支小计和不可导出的请求。浏览器实际下载并核对了主窗口总金额 52 与项目分支 2，两条报表继续只读取分析聚合数据。回执见 `.runtime/test-baseline/1797317844131924798/receipt.json` 和 `.runtime/native-analysis-inventory/export-browser/browser-receipt.json`。
+
+### 原生多筛选组合
+
+`5d9d79133` 复用原生 Search View 遍历投影筛选组边界。普通相邻筛选同组，原生分隔符、字段、分组节点和搜索分组标签确定边界。关系候选查询与页面搜索共用原生遍历。发布时保留筛选身份和组合组，运行时只接受当前场景已发布的筛选键。组内取并集，组间取交集，再与 Action 固有域、公司、项目和 ORM 权限取交集。默认命名筛选和显式组合遵守同一规则。 [Odoo Search View 的分组解析](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/search/search_arch_parser.js#L87-L101) · [Odoo Search Model 的域组合](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/search/search_model.js#L1555-L1591)
+
+安装态在真实劳务 Search View 的继承配置中加入跨组日期条件。选择劳务和分包两个同组筛选时，保留 23 条、271。叠加跨组筛选后得到 2 条、40，下钻和 XLSX 对账一致。另核对按 Action 默认筛选组合执行、清除后的范围、未知及重复筛选键、旧下钻身份拒绝。浏览器从真实菜单验证同组 231，叠加日期后为 7 条、77，切换图表保留组合，下钻 7 条，工作簿合计 77。两条试点仍保持公司隔离，分析期间未发出分页明细请求。
+
+普通筛选组合已关闭，多个选择随同一场景的透视和图表导航保留。原生日期筛选已经有日期字段与原生属性投影，关系候选查询也已有时区边界和周期计算。接下来复用这段执行语义，并按已发布 Search View 接入搜索面板与比较期。安装态回执见 `.runtime/test-baseline/1797318434635332452/receipt.json`，浏览器回执见 `.runtime/native-analysis-inventory/multi-browser/browser-receipt.json`。
