@@ -47,9 +47,19 @@
         "scripts/verify/contract_governance_list_surface_split_guard.py",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
-        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py"
+        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
+        "addons/smart_core/handlers/api_onchange.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "scripts/verify/frontend_runtime_performance_sample.mjs",
+        "scripts/verify/test_local_dev_runtime_performance.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ],
-      "product_behavior": "Payment-read authority governs settlement compliance fields. Scene bootstrap failures use the declared error surface and recovery action. Company changes persist the authoritative session snapshot after system.init."
+      "product_behavior": "Payment-read authority governs settlement compliance fields. Scene bootstrap failures use the declared error surface and recovery action. Company changes persist the authoritative session snapshot after system.init. Native onchange reuses the authorized draft projection within one execution and evaluates verified native output against it."
     },
     "exclusions": [
       "Merge and deployment",

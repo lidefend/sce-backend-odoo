@@ -41,7 +41,17 @@
     "scripts/verify/contract_governance_list_surface_split_guard.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
-    "scripts/verify/construction_core_extension_policy_maps_split_guard.py"
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+    "addons/smart_core/controllers/intent_dispatcher.py",
+    "addons/smart_core/handlers/api_onchange.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/ui_contract_v2_projection.py",
+    "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/frontend_runtime_performance_sample.mjs",
+    "scripts/verify/test_local_dev_runtime_performance.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -195,10 +205,20 @@
         "frontend/apps/web/src/stores/sessionPersistence.ts",
         "make/frontend.mk"
       ]
+    },
+    "onchange_projection": {
+      "target": "verify.onchange.feedback_evaluation.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/api_onchange.py",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+        "make/contract.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify the exact role precedence guard and resolve the payment-create contract and onchange performance bottleneck.",
+  "next_exact_step": "Verify same-environment payment-create timing and J09 at the precise candidate. Break down the 304 dispatch and native onchange stages.",
   "verification_results": {
     "initial_product_facts": ".runtime/test-baseline/1797336470692821814/receipt.json",
     "settlement_effective_view": ".runtime/release-gate-baseline/installed-settlement-view.json",

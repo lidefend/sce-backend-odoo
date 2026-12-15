@@ -3642,22 +3642,26 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         fields = {"detail", "summary", "self_locked", "final"}
         writes = {"category", "detail", "summary", "self_locked", "final"}
         draft = {"category": "yes", "detail": "yes", "self_locked": "yes", "computed": "yes"}
-        states, accepted = projection.project_onchange_widget_status(contract, {}, fields, draft, writes)
-        self.assertEqual(accepted, {"category", "detail"})
-        self.assertEqual({key: rows[0]["auth"] for key, rows in states.items()},
-                         {"detail": "edit", "summary": "edit", "self_locked": "read", "final": "read"})
+        with mock.patch.object(
+            projection, "hydrate_final_layout_modifier_status", wraps=projection.hydrate_final_layout_modifier_status,
+        ) as hydrate:
+            accepted, project = projection.prepare_onchange_widget_status(contract, {}, draft, writes)
+            states = project(fields)
+            self.assertEqual(accepted, {"category", "detail"})
+            self.assertEqual({key: rows[0]["auth"] for key, rows in states.items()},
+                             {"detail": "edit", "summary": "edit", "self_locked": "read", "final": "read"})
+
+            states = project(fields, {"computed": "yes"})
+            self.assertEqual(accepted, {"category", "detail"})
+            self.assertEqual(states["final"][0]["auth"], "edit")
+            self.assertEqual(project(fields)["final"][0]["auth"], "read")
+            self.assertEqual(contract["dataContract"]["mainData"]["computed"], "no")
+            self.assertEqual(hydrate.call_count, 3)
 
         policy = {"field_policies": {"detail": {"readonly": True}}}
-        states, accepted = projection.project_onchange_widget_status(contract, policy, fields, draft, writes)
+        accepted, restricted_project = projection.prepare_onchange_widget_status(contract, policy, draft, writes)
         self.assertEqual(accepted, {"category"})
-        self.assertEqual(states["summary"][0]["auth"], "read")
-
-        states, accepted = projection.project_onchange_widget_status(
-            contract, {}, fields, draft, writes, native_values={"computed": "yes"},
-        )
-        self.assertEqual(accepted, {"category", "detail"})
-        self.assertEqual(states["final"][0]["auth"], "edit")
-        self.assertEqual(contract["dataContract"]["mainData"]["computed"], "no")
+        self.assertEqual(restricted_project(fields)["summary"][0]["auth"], "read")
 
     def test_onchange_patch_uses_authorized_occurrences_and_preserves_revocation(self):
         unlocked = {"widgetId": "field.description.occ.first", "visible": True, "readonly": False, "auth": "edit"}

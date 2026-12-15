@@ -32,7 +32,7 @@ const dispatcherPhases = new Set([
   'request_prepare', 'context_auth', 'permission', 'dispatch', 'response_policy_transaction', 'json_response',
   'dispatch_extension_and_envelope', 'dispatch_environment', 'dispatch_resolve', 'dispatch_prepare_handler', 'dispatch_handler_run',
 ]);
-function dispatcherTiming(header) {
+export function dispatcherTiming(header) {
   const phases = {};
   for (const row of (header || '').split(',')) {
     const entry = /^([a-z_]+);dur=([0-9]+(?:\.[0-9]+)?)$/.exec(row.trim());

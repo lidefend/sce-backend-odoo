@@ -185,14 +185,17 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         from unittest.mock import call
 
         projection = types.ModuleType("odoo.addons.smart_core.handlers.ui_contract_v2_projection")
-        projection.project_onchange_widget_status = lambda *args: ({}, {"name"})
 
         for persisted in (False, True):
             with self.subTest(persisted=persisted):
                 model = _Model()
-                model._fields = {"name": _Field("char"), "line_ids": _Field("one2many", "x.line")}
+                model._fields = {
+                    "name": _Field("char"),
+                    "line_ids": _Field("one2many", "x.line"),
+                    "watcher_ids": _Field("many2many", "x.line"),
+                }
                 model.get_view = lambda **kwargs: {"arch": """
-                    <form><field name="name"/>
+                    <form><field name="name"/><field name="watcher_ids"/>
                         <field name="line_ids" readonly="name != 'Unlocked'">
                             <tree><field name="name"/></tree>
                         </field>
@@ -206,25 +209,35 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
 
                 def onchange(values, names, spec):
                     self.assertEqual(names, ["name"])
-                    self.assertEqual(values, {"name": "updated"} if persisted else {
-                        "name": "updated", "line_ids": [[6, 0, [37]]],
-                    })
+                    expected = {"name": "updated", "watcher_ids": [[6, 0, [77]]]}
+                    if not persisted:
+                        expected["line_ids"] = [[6, 0, [37]]]
+                    self.assertEqual(values, expected)
+                    values["watcher_ids"][0][2].append(88)
                     return {}
 
                 model.onchange = onchange
+                project_status = Mock(return_value={})
+                projection.prepare_onchange_widget_status = Mock(return_value=({"name", "watcher_ids"}, project_status))
                 handler = self.module.ApiOnchangeHandler(env=_Env({"x.model": model}), params={
                     "model": "x.model", "view_id": 17, "res_id": 42 if persisted else 0,
-                    "values": {"name": "updated", "line_ids": [[6, 0, [91]]]},
+                    "values": {
+                        "name": "updated", "line_ids": [[6, 0, [91]]], "watcher_ids": [[6, 0, [77]]],
+                    },
                     "changed_fields": ["name"], "include_v2_patch": True,
                 })
                 with patch.dict(sys.modules, {projection.__name__: projection}), patch.object(
                     handler, "_read_onchange_authorization", return_value=(
-                        {"dataContract": {"mainData": {"line_ids": [37]}}}, {}, {"name"},
+                        {"dataContract": {"mainData": {"line_ids": [37]}}}, {}, {"name", "watcher_ids"},
                     ),
                 ), patch.object(self.module, "record_in_business_scope", return_value=(True, {})):
                     result = handler.handle()
                 self.assertTrue(result["ok"], result)
                 self.assertEqual(model.default_get.mock_calls, [] if persisted else [call(["line_ids"])])
+                projection.prepare_onchange_widget_status.assert_called_once()
+                original_values = projection.prepare_onchange_widget_status.call_args.args[2]
+                self.assertEqual(original_values["watcher_ids"], [[6, 0, [77]]])
+                project_status.assert_called_once_with({"line_ids"}, {})
 
     def test_invalid_native_line_identity_rejects_the_whole_response(self):
         model = _OnchangeModel()
