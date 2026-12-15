@@ -24,7 +24,8 @@
         "addons/smart_core/tests/test_node_component_validation.py",
         "addons/smart_core/tests/test_record_error_proof.py",
         "frontend/apps/web/scripts/collection_view_semantics_test.ts",
-        "addons/smart_construction_core/tests/test_approval_contract_closure.py"
+        "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+        "scripts/verify/frontend_navigation_initialization_race.test.mjs"
       ],
       "product_behavior": "Payment-read authority governs settlement compliance fields."
     },

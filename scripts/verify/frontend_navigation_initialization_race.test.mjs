@@ -5,6 +5,9 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { createNavigationSelectionSnapshot } from '../../frontend/apps/web/src/app/navigationSelectionCore.js';
+import { resolveActionWebRoute } from '../../frontend/apps/web/src/services/actionRoutePolicy.ts';
+import { buildPageRouteTarget } from '../../frontend/apps/web/src/app/contracts/v2/pageEntry.ts';
+import { contractGapError } from '../../frontend/apps/web/src/app/contract/contractGap.ts';
 
 const authority = {
   contract_version: '2.0.0',
@@ -267,7 +270,8 @@ const clickJs = ts.transpileModule(`function handleSelect(node: unknown) {${clic
   compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None },
 }).outputText;
 const makeClick = new Function('navigationReady', 'session', 'router', 'createNavigationSelectionSnapshot',
-  'routeAuthorityContextAllowed', 'query', 'closeMobileSidebar', `${clickJs}\nreturn handleSelect;`);
+  'routeAuthorityContextAllowed', 'resolveActionWebRoute', 'buildPageRouteTarget', 'contractGapError',
+  'query', 'closeMobileSidebar', `${clickJs}\nreturn handleSelect;`);
 const selectionAuthority = {
   ...authority,
   admin_actions: [{ ...authority.admin_actions[0], route: '/admin/users' }],
@@ -295,12 +299,40 @@ for (const [isReady, routeAuthority, contextAllowed, expected] of [
   const click = makeClick({ value: isReady }, { routeAuthority, recordContext: {} },
     { resolve: (path) => ({ path, query: {} }), push: (route) => { pushed.push(route); return Promise.resolve(); } },
     createNavigationSelectionSnapshot,
-    () => { selected.route = '/a/stale'; return contextAllowed; }, query, () => { closed += 1; });
+    () => { selected.route = '/a/stale'; return contextAllowed; },
+    resolveActionWebRoute, buildPageRouteTarget, contractGapError, query, () => { closed += 1; });
   click(selected);
   assert.deepEqual(pushed, expected, 'canonical click must use the authorized immutable snapshot only');
   assert.equal(closed, expected.length);
   assert.equal(query.value, expected.length ? '' : 'search');
 }
+
+const adminSurfaceRoute = '/admin/config';
+const adminSurfaceEntry = { type: 'admin_surface', surface: 'business_config', route: adminSurfaceRoute };
+const adminSurfaceAuthority = {
+  ...selectionAuthority,
+  admin_actions: [{ ...selectionAuthority.admin_actions[0], route: adminSurfaceRoute, entry_target: adminSurfaceEntry }],
+};
+const adminSurfacePushes = [];
+const clickAdminSurface = makeClick({ value: true }, { routeAuthority: adminSurfaceAuthority, recordContext: {} },
+  { resolve: (path) => ({ path, query: {} }), push: (route) => { adminSurfacePushes.push(route); return Promise.resolve(); } },
+  createNavigationSelectionSnapshot, () => true, resolveActionWebRoute, buildPageRouteTarget, contractGapError,
+  { value: 'search' }, () => {});
+assert.throws(() => clickAdminSurface(canonicalNode), {
+  name: 'ContractGapError',
+  defect: {
+    kind: 'contract_defect',
+    missing: 'navigation.entry.admin_surface.route_consistency',
+    requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+  },
+});
+assert.deepEqual(adminSurfacePushes, [], 'a stale admin route must not navigate');
+clickAdminSurface({
+  ...canonicalNode,
+  route: adminSurfaceRoute,
+  source: { ...canonicalNode.source, meta: { ...canonicalNode.source.meta, entry_target: adminSurfaceEntry } },
+});
+assert.deepEqual(adminSurfacePushes, [adminSurfaceRoute]);
 
 const session = fs.readFileSync('frontend/apps/web/src/stores/session.ts', 'utf8');
 assert.match(session, /this\.isReady = false;[\s\S]*this\.routeAuthority = null;[\s\S]*this\.menuTree = \[\];[\s\S]*this\.currentAction = null;/);

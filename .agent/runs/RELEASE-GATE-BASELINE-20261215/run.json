@@ -16,7 +16,8 @@
     "addons/smart_core/tests/test_node_component_validation.py",
     "addons/smart_core/tests/test_record_error_proof.py",
     "frontend/apps/web/scripts/collection_view_semantics_test.ts",
-    "addons/smart_construction_core/tests/test_approval_contract_closure.py"
+    "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+    "scripts/verify/frontend_navigation_initialization_race.test.mjs"
   ],
   "environment": {
     "kind": "runtime",
@@ -89,13 +90,26 @@
         "addons/smart_construction_core/tests/test_approval_contract_closure.py",
         "scripts/ci/release_business_completion.py"
       ]
+    },
+    "navigation": {
+      "target": "verify.frontend.navigation_initialization_race.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/frontend_navigation_initialization_race.test.mjs",
+        "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/services/actionRoutePolicy.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+        "frontend/apps/web/src/app/contract/contractGap.ts"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Validate the reviewed finance fixture on the new PR #1274 HEAD and re-read all protected checks.",
+  "next_exact_step": "Read back Release L3 and frontend navigation verification on the latest PR #1274 candidate.",
   "verification_results": {
     "initial_product_facts": ".runtime/test-baseline/1797336470692821814/receipt.json",
     "settlement_effective_view": ".runtime/release-gate-baseline/installed-settlement-view.json",
-    "initial_release_l3_failure": ".runtime/test-baseline/1797337106743328610/odoo.log"
+    "initial_release_l3_failure": ".runtime/test-baseline/1797337106743328610/odoo.log",
+    "release_l3_fixed": ".runtime/release-gate-baseline/l3-fixed/release-business-completion.json",
+    "initial_remote_frontend": ".runtime/release-gate-baseline/remote-frontend-initial.log"
   }
 }
