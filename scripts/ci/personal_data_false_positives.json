@@ -59,6 +59,132 @@
     },
     {
       "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "067ce8dcab201c2611cd465e440727fd0c0d57b1",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "16d03fa2b7e1f2c4dbbbbc637fd65c9ae7781708",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "18c5ae418b9fbb527832edc348f3572aa4ada364",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "30adba2a7a08361143a661cd3acb44d77e932812",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "3c3c5abb9498e05ac945a899b03fc22c3b61ebac",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "63c52df4aaae9e45a2e79f2a7c087a6b24c7e0fa",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "6c59609d9dea72c498109547ee62eb13eb72e343",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "95c008598fa4a828ec13864018b5319f112cdc47",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "b00d341d2f2d80815680ccee3943ea4d94d9f7a2",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "b3537b499f9234406422d4a8fa1006b38265851c",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "bb75c6876d2eaf5e7b8ac40d6e4e16cb149661a7",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "bf01085deefb46d9073192ba1c050121d924868d",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "cf736301dc57e130387718c7b6bc78ea7a02b5d7",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "d29123a10f7736be0ff5b0b70dcf94bd1acf64c0",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "da7869e581ad27c4a5fc268209617b6d1b352328",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "de14b3b1903c4d48bdab4accf643f868d247ba6a",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "ebfc0c28fa95378a632759b7bfda72ef93fc8f8c",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "blob_id": "f6c7f2a053d0d536dd8699132387455e60c2429a",
+      "classification": "MOBILE_PHONE_PATTERN",
+      "reason": "verified_synthetic_user_import_fixture_contact_numbers_superseded_in_branch"
+    },
+    {
+      "rule_id": "PD002",
       "path": "addons/smart_construction_demo/seed/steps/step_formal_product_surfaces.py",
       "blob_id": "7f9dcb7a1a3300a0399628722487b1a8e2257aeb",
       "classification": "MOBILE_PHONE_PATTERN",

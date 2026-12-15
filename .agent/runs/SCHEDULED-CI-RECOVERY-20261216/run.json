@@ -1,0 +1,145 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "2828c240974f7c03dc338b0279dccdc994d51ef4",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SCHEDULED-CI-RECOVERY-20261216.yaml",
+    ".agent/runs/SCHEDULED-CI-RECOVERY-20261216/run.json",
+    "docs/ops/iterations/scheduled_ci_recovery_20261216.md",
+    "config/security/repository_oversized_blob_exceptions.v1.json",
+    "scripts/ci/personal_data_false_positives.json",
+    "addons/smart_core/tests/test_node_component_capabilities.py",
+    "addons/smart_core/tests/test_node_component_validation.py",
+    "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+    "addons/smart_construction_core/views/core/settlement_views.xml",
+    "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+    "frontend/apps/web/scripts/business_semantics_consistency_test.ts",
+    "frontend/apps/web/scripts/product_my_work_presentation_test.ts"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local static/unit checks plus governed disposable databases for affected ORM checks; no persistent database or deployment identity."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run the exact checks that failed in the scheduled run plus generated-evidence and workflow-contract guards."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The focused fix must pass all four required protected checks at its exact PR head and current target base."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "next scheduled mainline run on exact merged main",
+      "reason": "The batch is complete only when the scheduled gate group runs successfully on the exact merged main; PR CI is not a substitute."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The settlement field visibility change affects frontend contract projection and is verified by the shared delivery-hardening guard."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "repository_history": {
+      "target": "verify.repository.clean_history",
+      "kind": "offline",
+      "inputs": [
+        "config/security/repository_clean_history_policy.v1.json",
+        "config/security/repository_oversized_blob_exceptions.v1.json",
+        "scripts/ci/personal_data_false_positives.json",
+        "scripts/verify/repository_clean_history_guard.py"
+      ]
+    },
+    "node_component_capabilities": {
+      "target": "verify.node_component_capabilities.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/tests/test_node_component_capabilities.py",
+        "addons/smart_core/tests/test_node_component_validation.py",
+        "addons/smart_core/handlers/ui_contract_v2.py"
+      ]
+    },
+    "release_business_completion": {
+      "target": "verify.release.business_completion.orm",
+      "kind": "runtime",
+      "inputs": [
+        "config/ci/release_business_completion_v1.json",
+        "scripts/ci/release_business_completion.py",
+        "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+        "addons/smart_construction_core/tests/test_um_p3_payment_ledger_request_permission_orm.py"
+      ],
+      "readback": {
+        "artifact": ".runtime/scheduled-ci-recovery-release-business-completion.log"
+      }
+    },
+    "frontend_collection_currency": {
+      "target": "verify.frontend.collection_view_semantics.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+        "frontend/apps/web/scripts/business_semantics_consistency_test.ts",
+        "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+        "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
+        "frontend/apps/web/src/app/presentation/businessValuePresentation.ts"
+      ]
+    },
+    "frontend_state_dashboard": {
+      "target": "verify.frontend.state_dashboard.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+        "frontend/apps/web/src/app/presentation/businessValuePresentation.ts",
+        "frontend/apps/web/src/app/presentation/productMyWorkPresentation.ts",
+        "make/frontend.mk"
+      ]
+    },
+    "frontend_delivery_hardening": {
+      "target": "verify.frontend.delivery_hardening.guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py"
+      ]
+    },
+    "scheduled_workflow": {
+      "target": "verify.ci.scheduled_gates",
+      "kind": "offline",
+      "inputs": [
+        ".github/workflows/public_guard.yml",
+        ".github/workflows/professional_quality_gate.yml",
+        ".github/workflows/frontend_release_gate.yml",
+        ".github/workflows/merge_policy_gate.yml",
+        ".github/workflows/release_candidate_gate.yml",
+        "scripts/ci/scheduled_validation.py",
+        "make/ci.mk"
+      ]
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "kind": "offline",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals",
+        ".agent/runs",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "make/codex.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified candidate, publish the single recovery PR, and observe all four required checks on its exact head.",
+  "id": "SCHEDULED-CI-RECOVERY-20261216",
+  "branch": "fix/scheduled-ci-recovery-20261216",
+  "status": "active",
+  "goal": ".agent/goals/SCHEDULED-CI-RECOVERY-20261216.yaml",
+  "record": "docs/ops/iterations/scheduled_ci_recovery_20261216.md"
+}

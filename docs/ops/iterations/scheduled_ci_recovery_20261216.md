@@ -1,0 +1,45 @@
+# Scheduled CI recovery
+
+Baseline: `2828c240974f7c03dc338b0279dccdc994d51ef4`.
+Branch: `fix/scheduled-ci-recovery-20261216`.
+
+## Objective
+
+Remove the deterministic defects found by the scheduled mainline CI group without
+disabling schedules, weakening required gates, broadening payment permissions or
+rewriting Git history.
+
+## Confirmed causes and owning fixes
+
+| Area | Classification and owning fix |
+| --- | --- |
+| Repository history | `RH007` baseline-evidence defect: three reachable historical generated-audit blobs exceed 5 MiB. They are registered by exact path and blob in `repository_oversized_blob_exceptions.v1.json`; history is unchanged. |
+| Repository history | `RH018` validation false positive: 18 superseded revisions of the synthetic user-import fixture in the merged standard-role work contain mobile-number-shaped placeholders. The current fixture already uses `synthetic-phone-*`; the exact historical blobs are registered in `personal_data_false_positives.json`. |
+| Professional quality | `PIT-017` validation-tool defect: a Scene routing helper replaced the fixture's declared model with `res.partner`, and the minimal fake `Env` did not support the native `context`/`with_context` contract. The helper now preserves the fixture model and the fake `Env` supplies only that required context capability. |
+| Professional quality | `PIT-017` validation-tool defect: the payment submitter and finance reviewer used capability-only synthetic principals but lacked the project-funding read capability required to read `payment.request.amount`. Both principals now receive that existing capability. No product ACL or record rule is broadened. |
+| Frontend release | `PIT-017` validation-tool defect: assertions compared `Intl.NumberFormat` output against one ICU symbol spelling, while supported Node 22 ICU returns `CN¥` instead of `¥`. The affected assertions accept both spellings while retaining exact grouping, decimal precision and sign checks. |
+| Frontend release | P1 declaration defect: settlement compliance visibility included business-config and material-read groups whose effective closures cannot read `payment.request`. Those two groups are removed from the four settlement fields, aligning visibility with the existing payment-request read authority without expanding access. |
+
+The merge-policy and release-candidate gates fail because those prerequisite gates fail.
+
+## Boundary
+
+This batch does not modify scheduled cron expressions, performance budgets, public
+approval behavior, payment-request ACLs, deployment configuration or Practice.
+
+## Validation evidence
+
+| Entry | Result |
+| --- | --- |
+| `make verify.repository.clean_history` | PASS: history, secret and personal-data scans; 54,435 blobs scanned; zero confirmed findings |
+| `make verify.node_component_capabilities.unit` | PASS: 17 tests |
+| `make verify.frontend.collection_view_semantics.unit` | PASS |
+| `make verify.frontend.business_semantics.unit` | PASS: 40 tests |
+| `make verify.frontend.state_dashboard.unit` | PASS: 28 tests |
+| `make verify.frontend.delivery_hardening.guard` | PASS: 47 settlement visibility tests plus delivery guards |
+| `make verify.ci.scheduled_gates` | PASS |
+| `make ci.generated_evidence.preflight` | PASS; all content-bound generated evidence current |
+| `make verify.agent.ledger.unit` | PASS: 18 tests |
+| `make verify.release.business_completion.orm` | Isolated ORM execution passed 4/4 tests with `ORM_RESULT_GUARD=PASS`; the governed target still requires a clean committed exact receipt, which is generated after commit |
+
+No merge, deployment or Practice change is performed by this batch.
