@@ -533,6 +533,7 @@
         :drilldown-error="analysisDrilldownError"
         :record-entry-available="analysisRecordEntryAvailable"
         :pivot-limits="analysisPivotLimits"
+        :pivot-customized="analysisPivotCustomized"
         :branches="analysisBranches"
         :labels="{
           totalLabel: t('analysis_total', '合计'),
@@ -540,6 +541,13 @@
           rowGroup: t('analysis_row_group', '行分组'),
           columnGroup: t('analysis_column_group', '列分组'),
           transpose: t('analysis_transpose', '交换行列'),
+          pivotLayout: t('analysis_pivot_layout', '配置透视'),
+          addDimension: t('analysis_add_dimension', '添加维度'),
+          removeDimension: t('analysis_remove_dimension', '移除'),
+          moveUp: t('analysis_move_up', '上移'),
+          moveDown: t('analysis_move_down', '下移'),
+          applyLayout: t('analysis_apply_layout', '应用'),
+          resetLayout: t('analysis_reset_layout', '恢复视图设置'),
           expandBranch: t('analysis_expand_branch', '展开分支'),
           closeBranch: t('analysis_close_branch', '收起分支'),
           loadingBranch: t('analysis_loading_branch', '正在读取分支'),
@@ -569,6 +577,8 @@
         @page="pageAnalysis"
         @measure="selectAnalysisMeasure"
         @pivot-level="changePivotLevel"
+        @pivot-edit="editPivotLayout"
+        @pivot-reset="resetPivotLayout"
         @branch="openAnalysisBranch"
         @close-branch="closeAnalysisBranch"
         @branch-page="pageAnalysisBranch"
@@ -712,7 +722,7 @@ import ActivityPage from '../pages/ActivityPage.vue';
 import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivityContract';
 import AnalysisPage from '../pages/AnalysisPage.vue';
 import {
-  buildAnalysisRequest, pivotLevelLimits, resolveAnalysisSurfaceModel, type AnalysisRequest, type PivotAxis, type PivotSelection,
+  buildAnalysisRequest, pivotLevelLimits, resolveAnalysisSurfaceModel, type AnalysisRequest, type PivotAxis, type PivotEdit, type PivotSelection,
   type AnalysisBranchState, type AnalysisIntervalSelection, type AnalysisSurfaceModel, type AnalysisViewType,
 } from '../app/contracts/actionViewAnalysisContract';
 import { intentRequest } from '../api/intents';
@@ -1106,6 +1116,7 @@ let pendingAnalysisOffset: number | undefined;
 let selectedAnalysisMeasure = '';
 let analysisPivot: PivotSelection | undefined;
 const analysisIntervals: Partial<Record<AnalysisViewType, AnalysisIntervalSelection>> = {};
+const analysisPivotCustomized = ref(false);
 const analysisPivotLimits = ref<Record<PivotAxis, number>>({ row: 0, column: 0 });
 const listTotalCount = ref<number | null>(null);
 const listOffset = ref(readActivityListOffset(route.query.list_offset));
@@ -2236,7 +2247,26 @@ function selectAnalysisMeasure(name: string) {
 function transposePivot() {
   if (!analysisPivot || !analysisRequest.value?.pivot_axes || analysisModel.value?.selectedSearchGroups.length) return;
   const { swapped, depths } = analysisPivot.layout;
-  analysisPivot.layout = { swapped: !swapped, depths: { row: depths.column, column: depths.row } };
+  analysisPivot.layout = { ...analysisPivot.layout, swapped: !swapped, depths: { row: depths.column, column: depths.row } };
+  void requestLoadPage(false);
+}
+
+function editPivotLayout(edit: PivotEdit) {
+  if (!analysisPivot || !analysisRequest.value?.pivot_axes) return;
+  if (edit.axes && !analysisModel.value?.selectedSearchGroups.length) {
+    analysisPivot.layout.axes = edit.axes;
+    analysisPivot.layout.swapped = false;
+    analysisPivot.layout.depths = { row: undefined, column: undefined };
+    delete analysisIntervals.pivot;
+  }
+  if (edit.measures?.length) analysisPivot.layout.measures = edit.measures;
+  void requestLoadPage(false);
+}
+
+function resetPivotLayout() {
+  if (!analysisPivot) return;
+  analysisPivot.layout = { swapped: false, depths: { row: undefined, column: undefined } };
+  delete analysisIntervals.pivot;
   void requestLoadPage(false);
 }
 
@@ -2312,7 +2342,10 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
       ? [...analysisPageHistory.value, previous] : analysisPageHistory.value.slice(0, -1);
     analysisModel.value = resolveAnalysisSurfaceModel(contract, payload, response);
     analysisRequest.value = payload;
-    if (type === 'pivot' && analysisPivot) analysisPivotLimits.value = pivotLevelLimits(contract, analysisPivot.layout.swapped);
+    if (type === 'pivot' && analysisPivot) {
+      analysisPivotLimits.value = pivotLevelLimits(contract, analysisPivot.layout);
+      analysisPivotCustomized.value = Boolean(analysisPivot.layout.axes || analysisPivot.layout.measures);
+    }
   } catch (err) {
     if (!isListLoadCurrent(generation)) return;
     analysisModel.value = null;

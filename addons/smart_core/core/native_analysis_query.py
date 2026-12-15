@@ -21,6 +21,10 @@ class AnalysisQueryError(ValueError):
         self.status = status
 
 
+def _native_count_measure():
+    return {"name": "__count", "label": _("Count"), "fieldType": "integer"}
+
+
 def _select_fields(model, declared, requested, *, allow_empty=False, native_count=False):
     if (not isinstance(requested, list)
             or (not requested and not allow_empty)
@@ -32,7 +36,7 @@ def _select_fields(model, declared, requested, *, allow_empty=False, native_coun
         if not entry.get("invisible") and entry["name"] in model._fields
     }
     if native_count:
-        fields["__count"] = {"name": "__count", "label": _("Count"), "fieldType": "integer"}
+        fields["__count"] = _native_count_measure()
     if any(name not in fields for name in requested):
         raise AnalysisQueryError("ANALYSIS_FIELD_DENIED", "当前分析视图未声明该字段", 403)
     model.check_field_access_rights("read", [name for name in requested if name != "__count"])
@@ -145,7 +149,48 @@ def _group_identity(group, groupby):
     return payload_sha256(keys)
 
 
-def _pivot_axes(params, profile, groupby):
+def pivot_layout_options(model, profile):
+    """Project the current user's executable choices from the published view."""
+    readable = set(model.check_field_access_rights("read", None))
+    dimensions, measures = {}, {}
+    for item in profile["dimensions"]:
+        name = item["name"]
+        field = model._fields.get(name)
+        if (name in readable and not item.get("invisible") and field and field.store
+                and field.type in PIVOT_BRANCH_FIELDS):
+            interval = item.get("interval")
+            if not interval or (field.type in {"date", "datetime"} and interval in DATE_INTERVALS):
+                dimensions.setdefault(name, item)
+    for item in profile["measures"]:
+        name = item["name"]
+        field = model._fields.get(name)
+        if (name in readable and not item.get("invisible") and field and field.store
+                and (item.get("aggregate") or field.group_operator) in AGGREGATE_OPERATORS):
+            measures.setdefault(name, item)
+    measures["__count"] = _native_count_measure()
+    return dimensions, measures
+
+
+def validate_pivot_layout(params, dimensions):
+    if "pivot_layout" not in params:
+        return None
+    layout = params["pivot_layout"]
+    if (params.get("view_type") != "pivot" or not isinstance(params.get("pivot_axes"), dict)
+            or not isinstance(layout, dict) or set(layout) != {"row", "column"}
+            or any(not isinstance(names, list) or len(names) > len(dimensions) for names in layout.values())):
+        raise AnalysisQueryError("ANALYSIS_AXES_INVALID", "自选透视行列轴无效")
+    names = layout["row"] + layout["column"]
+    if any(not isinstance(name, str) or name not in dimensions for name in names):
+        raise AnalysisQueryError("ANALYSIS_FIELD_DENIED", "当前分析视图未声明可选维度", 403)
+    if len(set(names)) != len(names):
+        raise AnalysisQueryError("ANALYSIS_AXES_INVALID", "同一维度不能重复出现在透视行列轴")
+    return {
+        axis: [f"{name}:{dimensions[name]['interval']}" if dimensions[name].get("interval") else name for name in values]
+        for axis, values in layout.items()
+    }
+
+
+def _pivot_axes(params, profile, groupby, layout=None):
     axes = params.get("pivot_axes")
     if axes is None:
         return None, None
@@ -153,10 +198,13 @@ def _pivot_axes(params, profile, groupby):
         raise AnalysisQueryError("ANALYSIS_AXES_INVALID", "透视行列轴无效")
     row, column = axes["row"], axes["column"]
     defaults = profile.get("defaults") or {}
-    configured = [defaults.get("rowGroupBy", []), defaults.get("columnGroupBy", [])]
+    configured = [layout["row"], layout["column"]] if layout is not None else [
+        defaults.get("rowGroupBy", []), defaults.get("columnGroupBy", []),
+    ]
     if not isinstance(row, list) or not isinstance(column, list) or row + column != params.get("dimensions", []):
         raise AnalysisQueryError("ANALYSIS_AXES_INVALID", "透视行列轴须遵循当前视图声明")
-    for first, second in (configured, configured[::-1]):
+    candidates = [configured] if layout is not None else [configured, configured[::-1]]
+    for first, second in candidates:
         if (row == [name.split(":")[0] for name in first[:len(row)]]
                 and column == [name.split(":")[0] for name in second[:len(column)]]):
             return {"row": groupby[:len(row)], "column": groupby[len(row):]}, {"row": first, "column": second}
@@ -368,7 +416,13 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
     dimensions = _select_fields(model, profile["dimensions"], params.get("dimensions", []), allow_empty=True)
     measures = _select_fields(model, profile["measures"], params.get("measures"), native_count=True)
     dimensions, groupby = _dimension_specs(model, dimensions, params.get("intervals", {}))
-    axes, configured = _pivot_axes(params, profile, groupby)
+    options = pivot_layout_options(model, profile) if (
+        params.get("view_type") == "pivot" and ("pivot_layout" in params
+                                               or ("pivot_window" in params and "pivot_branch" not in params
+                                                   and "drilldown" not in params))
+    ) else None
+    layout = validate_pivot_layout(params, options[0] if options else {})
+    axes, configured = _pivot_axes(params, profile, groupby, layout)
     domain = AND([scope_domain, _filter_domain(model, profile, params.get("filters", []), search_fields)])
     measures, fields = _measure_specs(model, domain, measures)
     offset, limit = params.get("offset", 0), params.get("limit", 100)
@@ -393,6 +447,7 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
         "scene": params.get("scene_key"), "revision": params.get("query_revision"),
         "user": model.env.uid, "company": model.env.company.id, "domain": domain,
         "groupby": groupby, "offset": offset, "limit": limit, "pivot_window": params.get("pivot_window"),
+        "axes": axes, "layout": configured, "measures": [item["name"] for item in measures],
     })
 
     branch = None
@@ -446,6 +501,11 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
             extras = {"pivotMargins": margins, "pivotLinks": _branch_links(model, query_key, axes, configured, axis_rows)}
             if root_rows is not None:
                 extras.update(pivotAxisEntries=_axis_entries(axes, root_rows), pivotWindow=axis_navigation)
+            if options:
+                extras["pivotOptions"] = {
+                    "dimensions": list(options[0].values()), "measures": list(options[1].values()),
+                    "axes": {axis: [spec.split(":")[0] for spec in grouping] for axis, grouping in configured.items()},
+                }
     return {
         "scope": "filtered_dataset",
         "dimensions": dimensions,

@@ -263,7 +263,7 @@
         "TDesignButton"
       ],
       "officialComponent": "button",
-      "productionConsumerCount": 511,
+      "productionConsumerCount": 516,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "a1e6bd2d9b4d44d8652fac92b7c37d20afcaed73483f05d572644e5734d97717",
+  "inputDigest": "a991a6480a30c0808a78f5410eb6406859b7cd2a7fd0b8d34b356de5540f2d62",
   "rawBehaviorSurfaces": [
     {
       "assessment": "unassessed",
@@ -1507,6 +1507,16 @@
         "select"
       ],
       "source": "frontend/apps/web/src/pages/AnalysisPage.vue"
+    },
+    {
+      "assessment": "unassessed",
+      "productLayer": "P0-P2/P4",
+      "rawBehaviorTags": [
+        "details",
+        "input",
+        "select"
+      ],
+      "source": "frontend/apps/web/src/pages/AnalysisPivotControls.vue"
     },
     {
       "assessment": "unassessed",
@@ -1537,7 +1547,7 @@
     "not_required": 38,
     "officialComponents": 71,
     "requiredDrivers": 33,
-    "unassessedRawBehaviorSurfaces": 2,
+    "unassessedRawBehaviorSurfaces": 3,
     "unassessedRequiredTakeovers": 0
   }
 }

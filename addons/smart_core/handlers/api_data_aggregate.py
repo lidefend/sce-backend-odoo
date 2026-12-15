@@ -8,7 +8,9 @@ from odoo.osv.expression import AND, OR
 from ..core.base_handler import BaseIntentHandler
 from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from ..core.intent_operation_policy import nested_params
-from ..core.native_analysis_query import DATE_INTERVALS, AnalysisQueryError, run_native_analysis
+from ..core.native_analysis_query import (
+    DATE_INTERVALS, AnalysisQueryError, pivot_layout_options, run_native_analysis, validate_pivot_layout,
+)
 from ..core.project_context import (
     apply_business_scope_domain,
     project_scope_domain,
@@ -25,7 +27,7 @@ from ..delivery.runtime_route_authority import (
 
 REQUEST_KEYS = {
     "scene_key", "view_type", "query_revision", "dimensions", "measures",
-    "filters", "project_id", "offset", "limit", "drilldown", "pivot_axes", "pivot_branch", "pivot_window", "intervals",
+    "filters", "project_id", "offset", "limit", "drilldown", "pivot_axes", "pivot_layout", "pivot_branch", "pivot_window", "intervals",
     # The standard Intent carrier also sends the selected business context.
     "context", "current_project_id", "company_id", "current_company_id",
     "operation_strategy", "operationStrategy", "lang", "tz",
@@ -345,7 +347,10 @@ class ApiDataAggregateHandler(BaseIntentHandler):
         )
         execution = params
         if selected:
+            if "pivot_layout" in params:
+                validate_pivot_layout(params, pivot_layout_options(model, profile)[0])
             profile, execution = _search_analysis_layout(profile, params, groups, selected)
+            execution.pop("pivot_layout", None)
         result = run_native_analysis(model, scoped, profile, execution, search_fields=search_fields)
         if "drilldown" not in params:
             result["search"] = {

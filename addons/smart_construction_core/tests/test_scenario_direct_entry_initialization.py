@@ -4732,6 +4732,37 @@ class TestScenarioDirectInitialization(TransactionCase):
                         self.assertEqual(margins["column"][cell["axisKeys"]["column"]], 231)
                         self.assertEqual(pivot["nextOffset"], 1)
                         self.assertEqual(query({**pivot_request, "drilldown": cell["key"]})["recordCount"], 21)
+                        custom_layout = {"row": ["project_id", "partner_id"], "column": [dimension]}
+                        custom_request = {
+                            **pivot_request, "pivot_layout": custom_layout,
+                            "pivot_window": {"row": 0, "column": 0}, "measures": [measure, "__count"],
+                        }
+                        custom = query(custom_request)
+                        self.assertEqual(custom["pivotOptions"]["axes"], custom_layout)
+                        self.assertIn("partner_id", {item["name"] for item in custom["pivotOptions"]["dimensions"]})
+                        self.assertIn("__count", {item["name"] for item in custom["pivotOptions"]["measures"]})
+                        self.assertEqual(custom["totals"], {"recordCount": 23, "measures": {measure: 271, "__count": 23}})
+                        project_cell = next(item for item in custom["groups"] if item["values"][0][0] == projects[0].id)
+                        custom_key = custom["pivotLinks"]["row"][project_cell["axisKeys"]["row"]]
+                        custom_branch_request = {**custom_request, "pivot_branch": {
+                            "axis": "row", "path": [{"key": custom_key, "offset": 0}], "offset": 0,
+                        }}
+                        custom_branch = query(custom_branch_request)
+                        self.assertEqual(custom_branch["pivotBranch"]["axes"], custom_layout)
+                        self.assertEqual(custom_branch["totals"]["measures"], {measure: 262, "__count": 22})
+                        custom_cell = custom_branch["groups"][0]
+                        self.assertEqual(
+                            query({**custom_branch_request, "drilldown": custom_cell["key"]})["recordCount"],
+                            custom_cell["recordCount"],
+                        )
+                        query({**custom_branch_request, "pivot_layout": {"row": rows, "column": [dimension]}},
+                              "ANALYSIS_BRANCH_CHANGED")
+                        query({**custom_request, "pivot_layout": {"row": [rows[0], "id"], "column": [dimension]}},
+                              "ANALYSIS_FIELD_DENIED")
+                        query({**custom_request, "pivot_layout": {"row": [rows[0], dimension], "column": [dimension]}},
+                              "ANALYSIS_AXES_INVALID")
+                        query({**custom_request, "measures": []}, "ANALYSIS_SELECTION_INVALID")
+                        query({**custom_request, "measures": ["id"]}, "ANALYSIS_FIELD_DENIED")
                         row_key = pivot["pivotLinks"]["row"][cell["axisKeys"]["row"]]
                         branch_request = {**pivot_request, "pivot_branch": {
                             "axis": "row", "path": [{"key": row_key, "offset": 0}], "offset": 0,

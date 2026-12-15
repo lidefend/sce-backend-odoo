@@ -20,6 +20,10 @@
     <p v-if="model.defaultFilters.length" class="analysis-default-filters">
       {{ labels.defaultFilters }} {{ model.defaultFilters.join('、') }}
     </p>
+    <AnalysisPivotControls v-if="model.pivotOptions" :options="model.pivotOptions"
+      :measures="activeMeasureNames" :axis-locked="model.selectedSearchGroups.length > 0"
+      :customized="pivotCustomized" :labels="labels" @apply="emit('pivotEdit', $event)" @reset="emit('pivotReset')"
+    />
     <div v-if="model.intervals.length" class="analysis-pivot-controls">
       <label v-for="item in model.intervals" :key="item.field.name" class="analysis-measure">
         {{ item.field.label }}{{ labels.interval }}
@@ -120,12 +124,13 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import AnalysisPivotControls from './AnalysisPivotControls.vue';
 import AnalysisPivotTable from './AnalysisPivotTable.vue';
 import ChartDatasetPanel from '../components/chart/ChartDatasetPanel.vue';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScEmptyState from '../components/design-system/ScEmptyState.vue';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
-import { buildAnalysisChart, type AnalysisBranchState, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis } from '../app/contracts/actionViewAnalysisContract';
+import { buildAnalysisChart, type AnalysisBranchState, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis, type PivotEdit } from '../app/contracts/actionViewAnalysisContract';
 
 const props = defineProps<{
   title: string;
@@ -140,17 +145,21 @@ const props = defineProps<{
   recordEntryAvailable: boolean;
   branches: AnalysisBranchState[];
   pivotLimits: Record<PivotAxis, number>;
+  pivotCustomized: boolean;
   labels: {
     totalLabel: string; measure: string; rowGroup: string; recordCount: string; emptyTitle: string; emptyHint: string;
     searchGroup: string; viewGrouping: string; defaultGrouping: string; defaultFilters: string;
     axisPage: string; interval: string; intervalLabels: Record<string, string>;
+    pivotLayout: string; addDimension: string; moveUp: string; moveDown: string; removeDimension: string;
+    applyLayout: string; resetLayout: string;
     columnGroup: string; transpose: string; collapse: string; expand: string;
     expandBranch: string; closeBranch: string; loadingBranch: string;
     chartUnavailable: string; previous: string; next: string; record: string; loading: string; close: string;
   };
 }>();
 const pivotAxes = ['row', 'column'] as const;
-const emit = defineEmits<{ searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
+const emit = defineEmits<{ searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
+const activeMeasureNames = computed(() => props.model?.measures.map(({ name }) => name) ?? []);
 const expanded = computed(() => props.branches.map(({ id }) => id));
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);
 

@@ -10,7 +10,11 @@ export type AnalysisField = { name: string; label: string; fieldType: string; se
 export type PivotAxis = 'row' | 'column';
 export type PivotBranchQuery = { axis: PivotAxis; path: { key: string; offset: number }[]; offset: number };
 export type PivotAxes = Record<PivotAxis, string[]>;
-export type PivotLayout = { swapped: boolean; depths: Record<PivotAxis, number | undefined> };
+export type PivotLayout = {
+  swapped: boolean; depths: Record<PivotAxis, number | undefined>; axes?: PivotAxes; measures?: string[];
+};
+export type PivotOptions = { dimensions: AnalysisField[]; measures: AnalysisField[]; axes: PivotAxes };
+export type PivotEdit = { axes?: PivotAxes; measures?: string[] };
 export type PivotSelection = { scene: string; revision: string; layout: PivotLayout };
 type PivotMargins = Record<PivotAxis, Map<string, Record<string, Value>>>;
 
@@ -29,6 +33,7 @@ export type AnalysisRequest = {
   search_group?: string;
   drilldown?: string;
   pivot_axes?: PivotAxes;
+  pivot_layout?: PivotAxes;
   pivot_branch?: PivotBranchQuery;
   pivot_window?: Record<PivotAxis, number>;
   intervals?: Record<string, string>;
@@ -44,6 +49,7 @@ export type AnalysisSurfaceModel = {
   viewType: AnalysisViewType;
   rowAxisSize: number;
   pivotMargins: PivotMargins | null;
+  pivotOptions?: PivotOptions;
   pivotLinks: Record<PivotAxis, Record<string, string>>;
   pivotWindow?: Record<PivotAxis, { offset: number; previousOffset: number | null; nextOffset: number | null }>;
   pivotAxisEntries?: Record<PivotAxis, { key: string; label: string }[]>;
@@ -103,10 +109,11 @@ function viewProfile(contract: unknown, type: AnalysisViewType) {
   return { profile, declaredMeasures: profile.measures.map(analysisDictionary), defaults: analysisDictionary(profile.defaults) };
 }
 
-export function pivotLevelLimits(contract: unknown, swapped: boolean): Record<PivotAxis, number> {
+export function pivotLevelLimits(contract: unknown, layout: PivotLayout): Record<PivotAxis, number> {
   const { defaults } = viewProfile(contract, 'pivot');
-  const row = names(defaults.rowGroupBy).length;
-  const column = names(defaults.columnGroupBy).length;
+  const row = layout.axes?.row.length ?? names(defaults.rowGroupBy).length;
+  const column = layout.axes?.column.length ?? names(defaults.columnGroupBy).length;
+  const { swapped } = layout;
   return swapped ? { row: column, column: row } : { row, column };
 }
 
@@ -136,10 +143,12 @@ export function buildAnalysisRequest(
   const revision = requiredText(profile.queryRevision);
   const pivot = filter.pivot?.scene === scene && filter.pivot.revision === revision ? filter.pivot.layout : undefined;
   let axes: PivotAxes | undefined;
+  let orderedLayout: PivotAxes | undefined;
   if (viewType === 'pivot') {
-    const row = names(defaults.rowGroupBy).map((item) => item.split(':')[0]);
-    const column = names(defaults.columnGroupBy).map((item) => item.split(':')[0]);
+    const row = pivot?.axes?.row ?? names(defaults.rowGroupBy).map((item) => item.split(':')[0]);
+    const column = pivot?.axes?.column ?? names(defaults.columnGroupBy).map((item) => item.split(':')[0]);
     const active = pivot?.swapped ? { row: column, column: row } : { row, column };
+    if (pivot?.axes) orderedLayout = active;
     axes = {
       row: active.row.slice(0, pivot?.depths.row ?? active.row.length),
       column: active.column.slice(0, pivot?.depths.column ?? active.column.length),
@@ -162,8 +171,9 @@ export function buildAnalysisRequest(
     view_type: viewType,
     dimensions,
     ...(axes ? { pivot_axes: axes } : {}),
+    ...(orderedLayout ? { pivot_layout: orderedLayout } : {}),
     ...(Object.keys(intervals).length ? { intervals } : {}),
-    measures: viewType === 'pivot' ? names(defaults.measures) : [selected],
+    measures: viewType === 'pivot' ? pivot?.measures ?? names(defaults.measures) : [selected],
     context,
     ...(filter.preset ? { search_filter: filter.preset } : {}),
     ...(filter.favorite ? { favorite_filter: filter.favorite } : {}),
@@ -328,6 +338,16 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
   if (new Set(groups.map((group) => JSON.stringify(group.keys))).size !== groups.length) {
     throw new Error('ANALYSIS_RESULT_INVALID');
   }
+  const options = analysisDictionary(response.pivotOptions);
+  let pivotOptions: PivotOptions | undefined;
+  if (request.view_type === 'pivot' && response.pivotOptions !== undefined) {
+    const configured = analysisDictionary(options.axes);
+    if (!Array.isArray(options.dimensions) || !Array.isArray(options.measures)) throw new Error('ANALYSIS_RESULT_INVALID');
+    pivotOptions = {
+      dimensions: options.dimensions.map(decodeField), measures: options.measures.map(decodeField),
+      axes: { row: names(configured.row), column: names(configured.column) },
+    };
+  }
   const graphType = profile.typeDefault;
   if (request.view_type === 'graph' && graphType !== 'bar' && graphType !== 'line' && graphType !== 'pie') {
     throw new Error('ANALYSIS_GRAPH_TYPE_UNSUPPORTED');
@@ -339,7 +359,7 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
       : [],
     recordCount: totals.recordCount, nextOffset: typeof response.nextOffset === 'number' ? response.nextOffset : null,
     rowAxisSize: axes?.row.length ?? 0,
-    pivotMargins, pivotLinks, pivotAxisEntries, pivotWindow,
+    pivotMargins, pivotLinks, pivotAxisEntries, pivotWindow, pivotOptions,
     pivotLevels: axes ? {
       row: dimensions.slice(0, axes.row.length),
       column: dimensions.slice(axes.row.length),
