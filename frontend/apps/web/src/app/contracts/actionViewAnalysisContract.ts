@@ -1,6 +1,6 @@
 import { resolveUnifiedPageContractV2 } from './unifiedPageContractV2';
 import type { ChartDatasetViewModel, ChartSeriesView, ChartType } from '../presentation/chartDataset';
-import { FIELD_VALUE_EMPTY_TEXT } from '../../utils/fieldSemantics';
+import { FIELD_VALUE_EMPTY_TEXT, FIELD_VALUE_FALSE_TEXT, FIELD_VALUE_TRUE_TEXT } from '../../utils/fieldSemantics';
 import { validMetadata, type AnalysisField } from './analysisFieldMetadata';
 
 export type { AnalysisField } from './analysisFieldMetadata';
@@ -19,6 +19,9 @@ export type AnalysisPanelSection = {
   reasonCode: string;
 };
 type Value = number | boolean | string | null;
+type BooleanLabels = { boolean_true: string; boolean_false: string };
+const analysisEmptyText = '—';
+const measureFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 12 });
 export type AnalysisDrilldownPage = {
   groupKey: string;
   recordCount: number;
@@ -71,6 +74,7 @@ export type AnalysisIntervalSelection = {
 type AnalysisPoint = { key: string; keys: string[]; labels: string[]; axisKeys?: Record<PivotAxis, string>; measures: Record<string, Value> };
 export type AnalysisSurfaceModel = {
   viewType: AnalysisViewType;
+  booleanLabels: BooleanLabels;
   rowAxisSize: number;
   pivotMargins: PivotMargins | null;
   pivotOptions?: PivotOptions;
@@ -134,7 +138,7 @@ function viewProfile(contract: unknown, type: AnalysisViewType) {
     || authority.projection_only !== true || authority.no_business_fact_authority !== true) {
     throw new Error('ANALYSIS_SOURCE_AUTHORITY_MISSING');
   }
-  return { profile, declaredMeasures: profile.measures.map(analysisDictionary), defaults: analysisDictionary(profile.defaults) };
+  return { profile, search: page.searchContract, declaredMeasures: profile.measures.map(analysisDictionary), defaults: analysisDictionary(profile.defaults) };
 }
 
 export function pivotLevelLimits(contract: unknown, layout: PivotLayout): Record<PivotAxis, number> {
@@ -222,11 +226,27 @@ function decodeField(value: unknown): AnalysisField {
   if (!validMetadata(field)) throw new Error('ANALYSIS_FIELD_METADATA_INVALID');
   return {
     name: field.name, label: field.label, fieldType: field.fieldType,
+    ...(typeof field.operator === 'string' ? { operator: field.operator } : {}),
     ...(field.fieldType === 'selection' ? { selection: field.selection } : {}),
   };
 }
 
-function displayValue(value: unknown, field: AnalysisField): string {
+function booleanLabel(value: boolean, labels: BooleanLabels) {
+  return labels[value ? 'boolean_true' : 'boolean_false'];
+}
+
+export function formatAnalysisMeasure(value: Value | undefined, labels: BooleanLabels): string {
+  if (typeof value === 'number') return measureFormatter.format(value);
+  if (typeof value === 'boolean') return booleanLabel(value, labels);
+  return value ?? analysisEmptyText;
+}
+
+function displayValue(value: unknown, field: AnalysisField, booleanLabels: BooleanLabels): string {
+  if (field.fieldType === 'boolean') {
+    if (typeof value === 'boolean') return booleanLabel(value, booleanLabels);
+    if (value == null || value === '') return analysisEmptyText;
+    throw new Error('ANALYSIS_RESULT_INVALID');
+  }
   if (value === null || value === undefined || value === false || value === '') return FIELD_VALUE_EMPTY_TEXT;
   if (field.fieldType === 'selection') {
     const label = field.selection?.find(([key]) => key === value)?.[1];
@@ -301,7 +321,15 @@ function decodeAnalysisPanelSection(item: unknown): AnalysisPanelSection {
 }
 
 export function resolveAnalysisSurfaceModel(contract: unknown, request: AnalysisRequest, payload: unknown): AnalysisSurfaceModel {
-  const { defaults, profile, declaredMeasures } = viewProfile(contract, request.view_type);
+  const { defaults, profile, declaredMeasures, search: searchContract } = viewProfile(contract, request.view_type);
+  const displayLabels = {
+    ...analysisDictionary(searchContract?.ui_labels), ...analysisDictionary(analysisDictionary(searchContract?.custom).ui_labels),
+  };
+  const displayLabel = (value: unknown, fallback: string) => typeof value === 'string' && value.trim() ? value.trim() : fallback;
+  const booleanLabels = {
+    boolean_true: displayLabel(displayLabels.boolean_true, FIELD_VALUE_TRUE_TEXT),
+    boolean_false: displayLabel(displayLabels.boolean_false, FIELD_VALUE_FALSE_TEXT),
+  };
   const response = analysisDictionary(payload);
   const totals = analysisDictionary(response.totals);
   if (response.scope !== 'filtered_dataset' || !Array.isArray(response.groups)
@@ -399,7 +427,7 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
       const row = analysisDictionary(item);
       const values = row.values;
       if (!Array.isArray(values) || values.length !== fields.length) throw new Error('ANALYSIS_RESULT_INVALID');
-      return { key: requiredText(row.key), label: fields.map((field, index) => displayValue(values[index], field)).join(' / ') };
+      return { key: requiredText(row.key), label: fields.map((field, index) => displayValue(values[index], field, booleanLabels)).join(' / ') };
     });
   };
   const pivotAxisEntries = (request.pivot_branch || request.pivot_window) && axes ? {
@@ -437,7 +465,7 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
         const value = values[index];
         return JSON.stringify(range || (Array.isArray(value) ? value[0] : value));
       }),
-      labels: dimensions.map((field, index) => displayValue(values[index], field)),
+      labels: dimensions.map((field, index) => displayValue(values[index], field, booleanLabels)),
       measures: measureValues(group.measures, measures),
     };
   });
@@ -459,7 +487,7 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
     throw new Error('ANALYSIS_GRAPH_TYPE_UNSUPPORTED');
   }
   return {
-    groups, measures, intervals, searchGroups, selectedSearchGroups, defaultFilters, activeFilters, dateFilters, panel, viewType: request.view_type, totals: measureValues(totals.measures, measures),
+    groups, measures, booleanLabels, intervals, searchGroups, selectedSearchGroups, defaultFilters, activeFilters, dateFilters, panel, viewType: request.view_type, totals: measureValues(totals.measures, measures),
     measureOptions: request.view_type === 'graph'
       ? [...declaredMeasures.filter((item) => !item.invisible).map(decodeField), ...measures.filter((item) => item.name === '__count')]
       : [],
@@ -499,9 +527,15 @@ export function buildPivotMatrix(model: AnalysisSurfaceModel) {
   return { rows: [...rows.values()], columns: [...columns.values()] };
 }
 
+export function supportsAnalysisChartMeasure(measure: AnalysisField): boolean {
+  if (measure.operator === 'count' || measure.operator === 'count_distinct') return true;
+  if (measure.operator === 'bool_and' || measure.operator === 'bool_or') return false;
+  return ['integer', 'float', 'monetary'].includes(measure.fieldType);
+}
+
 export function buildAnalysisChart(model: AnalysisSurfaceModel, title: string, totalLabel: string): ChartDatasetViewModel | null {
   const measure = model.measures[0];
-  if (!model.graphType || !measure) return null;
+  if (!model.graphType || !measure || !supportsAnalysisChartMeasure(measure)) return null;
   const pie = model.graphType === 'pie';
   const categories = new Map<string, string>();
   const series = new Map<string, ChartSeriesView>();
@@ -509,7 +543,7 @@ export function buildAnalysisChart(model: AnalysisSurfaceModel, title: string, t
     ? [{ key: '', keys: [], labels: [], measures: model.totals }] : [];
   for (const point of values) {
     const value = point.measures[measure.name];
-    if (value === null || value === false) continue;
+    if (value === null) continue;
     if (typeof value !== 'number' || (pie && value < 0)) return null;
     const category = JSON.stringify(pie ? point.keys : point.keys.slice(0, 1));
     categories.set(category, (pie ? point.labels.join(' / ') : point.labels[0]) || totalLabel);

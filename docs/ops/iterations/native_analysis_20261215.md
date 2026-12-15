@@ -185,3 +185,11 @@ Release L3 的诊断读取了实际 Odoo 日志 `.runtime/test-baseline/17973290
 `abf36468c` 的分析安装态和浏览器采用同一提交及源码指纹验收，配对回执见 `.runtime/native-analysis-inventory/r1-exact-paired.json`。完整安装选择器通过，浏览器复验三项动作，包括下一页、在第二页打开详情以及从表单返回透视图。
 
 Release L3 复跑进入了此前未到达的审批人工作项及表单投影。审批人的合成身份也缺少项目资金金额读取能力，分别在读取金额和生成审批按钮语义时暴露。实际日志见 `.runtime/test-baseline/1797330628176777620/odoo.log`。对齐经办和主管两个合成身份后，原有四个 ORM 用例均执行通过，断言、业务规则及生产授权保持原样。诊断回执见 `.runtime/test-baseline/1797330695872757356/receipt.json`。
+
+### PR #1271 R2 布尔显示
+
+独立复审关闭 S1-01、S1-02、S2-01 和 Release L3。R1 精确候选 `a683ba6aa` 的安装态与 Chromium 配对见 `.runtime/native-analysis-inventory/r1-delivery-paired.json`。GitHub Release L3 四个原有选择器通过，已回读候选提交、树和日志校验和。
+
+S2-02 复用标准字段的 `boolean_true`、`boolean_false` 标签，页面与 XLSX 按生效搜索契约解析覆盖值。布尔维度、透视单元格、行列小计和总计分辨是、否及空。XLSX 的布尔度量保留 Excel 布尔类型。Graph 明确限制为数值结果，布尔字段的记录计数仍可绘制。零记录的布尔聚合在回执中呈现为空值。
+
+安装态验证使用同一选择器直接验证 Odoo `bool_and`、`bool_or` 和真实 XLSX 单元格类型。Odoo 17 会把存储层 SQL NULL 的原生布尔分组归一为 False。本轮保留 Odoo 的原生分组定义，显示层按回执中实际存在的 JSON null、false 与 true 区分。

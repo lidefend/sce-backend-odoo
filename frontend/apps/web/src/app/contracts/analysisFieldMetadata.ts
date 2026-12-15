@@ -10,6 +10,7 @@ export type AnalysisField = {
   name: string;
   label: string;
   fieldType: string;
+  operator?: string;
   selection?: [string | number, string][];
 };
 

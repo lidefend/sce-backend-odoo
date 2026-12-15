@@ -8,18 +8,29 @@ from odoo.tools.misc import xlsxwriter
 
 from .native_analysis_metadata import dimension_label
 from .native_analysis_query import AnalysisQueryError
+from ..utils.contract_governance_list_surface import BOOLEAN_FIELD_LABELS
 
 PIVOT_XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def _axis_header(item, fields):
+def _axis_header(item, fields, boolean_labels):
     try:
-        return " / ".join(dimension_label(value, field) for value, field in zip(item["values"], fields, strict=True)) or _("Total")
+        return " / ".join(
+            dimension_label(value, field, boolean_labels)
+            for value, field in zip(item["values"], fields, strict=True)
+        ) or _("Total")
     except ValueError as exc:
         raise AnalysisQueryError("ANALYSIS_FIELD_METADATA_INVALID", "分析字段缺少有效的原生显示声明", 422) from exc
 
 
-def export_pivot_window(result, axes, title):
+def export_pivot_window(result, axes, title, *, search=None):
+    search = search or {}
+    supplied_labels = {**(search.get("ui_labels") or {}), **((search.get("custom") or {}).get("ui_labels") or {})}
+    boolean_labels = dict(BOOLEAN_FIELD_LABELS)
+    for key in boolean_labels:
+        label = supplied_labels.get(key)
+        if isinstance(label, str) and label.strip():
+            boolean_labels[key] = label.strip()
     dimensions = {item["name"]: item for item in result["dimensions"]}
     measures = result["measures"]
     row_fields = [dimensions[name] for name in axes["row"]]
@@ -53,14 +64,14 @@ def export_pivot_window(result, axes, title):
             sheet.write_row(3, 0, [_("Total"), *[item["label"] for item in measures]], bold)
             sheet.write_row(4, 0, ["", *values(grand_total)])
         else:
-            labels = [_axis_header(column, column_fields) for column in columns]
+            labels = [_axis_header(column, column_fields, boolean_labels) for column in columns]
             if column_fields:
                 labels.append(_("Total"))
             sheet.write_row(3, 0, [_("Row group"), *[label for label in labels for _item in measures]], bold)
             sheet.write_row(4, 0, ["", *[item["label"] for _label in labels for item in measures]], bold)
 
             for index, row in enumerate(rows, start=5):
-                line = [_axis_header(row, row_fields)]
+                line = [_axis_header(row, row_fields, boolean_labels)]
                 for column in columns:
                     line.extend(values(cells.get((row["key"], column["key"]), {})))
                 if column_fields:

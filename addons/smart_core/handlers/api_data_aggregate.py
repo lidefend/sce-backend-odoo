@@ -450,7 +450,7 @@ class ApiDataAggregateHandler(BaseIntentHandler):
                     raise AnalysisQueryError("ANALYSIS_EXPORT_UNAVAILABLE", "当前透视范围没有可导出的记录", 422)
                 axes = (result.get("pivotBranch") or {}).get("axes") or execution["pivot_axes"]
                 title = contract.get("pageInfo", {}).get("title")
-                return export_pivot_window(result, axes, title)
+                return export_pivot_window(result, axes, title, search=search)
             result["pivotExport"] = "xlsx" if xlsxwriter is not None else None
         if "drilldown" not in params:
             result["search"] = {

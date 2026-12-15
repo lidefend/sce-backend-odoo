@@ -89,10 +89,14 @@
     <dl class="analysis-totals" :aria-label="labels.totalLabel" data-analysis-totals>
       <div><dt>{{ labels.recordCount }}</dt><dd>{{ model.recordCount }}</dd></div>
       <div v-for="measure in model.measures" :key="measure.name">
-        <dt>{{ measure.label }}</dt><dd>{{ displayMeasure(model.totals[measure.name]) }}</dd>
+        <dt>{{ measure.label }}</dt><dd>{{ formatAnalysisMeasure(model.totals[measure.name], model.booleanLabels) }}</dd>
       </div>
     </dl>
-    <ScEmptyState v-if="!model.recordCount" :title="labels.emptyTitle" :description="labels.emptyHint" />
+    <ScInlineState
+      v-if="model.viewType === 'graph' && model.measures[0] && !supportsAnalysisChartMeasure(model.measures[0])"
+      state="error" :label="labels.chartNumericMeasureRequired"
+    />
+    <ScEmptyState v-else-if="!model.recordCount" :title="labels.emptyTitle" :description="labels.emptyHint" />
     <AnalysisPivotTable v-else-if="model.viewType === 'pivot' && (model.groups.length || (model.dimensionCount && model.pivotAxisEntries?.row.length))"
       :title="title" :model="model" :labels="labels" :expanded="expanded"
       @branch="(axis, key, label) => emit('branch', axis, key, label)"
@@ -192,7 +196,7 @@ import ScNativeSelect from '../components/design-system/ScNativeSelect.vue';
 import ScRadio from '../components/design-system/ScRadio.vue';
 import ScEmptyState from '../components/design-system/ScEmptyState.vue';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
-import { buildAnalysisChart, type AnalysisBranchState, type AnalysisDrilldownPage, type AnalysisPanelSection, type AnalysisPanelValue, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis, type PivotEdit } from '../app/contracts/actionViewAnalysisContract';
+import { buildAnalysisChart, formatAnalysisMeasure, supportsAnalysisChartMeasure, type AnalysisBranchState, type AnalysisDrilldownPage, type AnalysisPanelSection, type AnalysisPanelValue, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis, type PivotEdit } from '../app/contracts/actionViewAnalysisContract';
 
 const props = defineProps<{
   title: string;
@@ -225,7 +229,7 @@ const props = defineProps<{
     applyLayout: string; resetLayout: string;
     columnGroup: string; transpose: string; collapse: string; expand: string;
     expandBranch: string; closeBranch: string; loadingBranch: string;
-    chartUnavailable: string; previous: string; next: string; record: string; loading: string; close: string;
+    chartUnavailable: string; chartNumericMeasureRequired: string; previous: string; next: string; record: string; loading: string; close: string;
     previousRecords: string; nextRecords: string;
   };
 }>();
@@ -262,11 +266,6 @@ function selectSearchGroup(event: Event) {
 
 function selectInterval(field: string, event: Event) {
   emit('interval', field, (event.target as HTMLSelectElement).value);
-}
-
-function displayMeasure(value: unknown): string {
-  if (typeof value === 'number') return new Intl.NumberFormat(undefined, { maximumFractionDigits: 12 }).format(value);
-  return typeof value === 'string' ? value : '—';
 }
 
 function openChartGroup(point: { seriesIndex: number; dataIndex: number }) {

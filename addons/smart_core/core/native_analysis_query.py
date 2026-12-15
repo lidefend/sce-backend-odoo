@@ -143,10 +143,17 @@ def _require_field_metadata(item, field):
 
 
 def _measure_values(group, measures):
-    return {
-        item["name"]: group["analysis_record_count"] if item["name"] == "__count" else group.get(f"analysis_value_{index}")
-        for index, item in enumerate(measures)
-    }
+    count = group["analysis_record_count"]
+    values = {}
+    for index, item in enumerate(measures):
+        name = item["name"]
+        if name == "__count":
+            values[name] = count
+        elif not count and item["operator"] in {"bool_and", "bool_or"}:
+            values[name] = None
+        else:
+            values[name] = group.get(f"analysis_value_{index}")
+    return values
 
 
 def _group_identity(group, groupby):

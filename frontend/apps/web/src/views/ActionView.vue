@@ -577,6 +577,7 @@
           emptyTitle: t('analysis_empty_title', '暂无分析数据'),
           emptyHint: t('analysis_empty_hint', '当前筛选范围内没有可汇总的数据。'),
           chartUnavailable: t('analysis_chart_unavailable', '当前数据无法按已声明的图型展示'),
+          chartNumericMeasureRequired: t('analysis_chart_numeric_measure_required', '图表仅支持数值度量，请选择数值指标或切换到透视表。'),
           axisPage: t('analysis_axis_page', '分组分页'),
           previous: t('analysis_previous_groups', '上一组结果'),
           next: t('analysis_next_groups', '下一组结果'),

@@ -54,6 +54,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         analysis = None
         if not scope:
             with self.env.cr.savepoint() as analysis_fixture:
+                self._assert_boolean_analysis()
                 analysis = self._assert_installed_report_aggregation()
                 analysis_fixture.rollback()
             print("NATIVE_ANALYSIS_SCOPE=" + json.dumps(analysis, sort_keys=True), flush=True)
@@ -5070,6 +5071,62 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(stale['error']['reason_code'], policy['changed_reason_code'])
         self.assertEqual(stale['code'], 409)
         self.assertNotIn('items', stale)
+
+    def _assert_boolean_analysis(self):
+        from base64 import b64decode
+        from io import BytesIO
+        from xml.etree import ElementTree
+        from zipfile import ZipFile
+
+        from odoo.addons.smart_core.core.native_analysis_export import export_pivot_window
+        from odoo.addons.smart_core.core.native_analysis_query import run_native_analysis
+
+        partners = self.env["res.partner"].with_context(active_test=False)
+        samples = partners.create([{"name": "Boolean analysis setting", "active": value} for value in (True, False)])
+        field = {"name": "active", "label": "Active", "fieldType": "boolean"}
+        for operator, total in (("bool_and", False), ("bool_or", True)):
+            profile = {"dimensions": [field], "measures": [{**field, "aggregate": operator}]}
+            params = {"view_type": "pivot", "dimensions": ["active"], "measures": ["active"]}
+            aggregate = run_native_analysis(partners, [("id", "in", samples.ids)], profile, params)
+            self.assertEqual({group["values"][0] for group in aggregate["groups"]}, {True, False})
+            for group in aggregate["groups"]:
+                [value] = group["values"]
+                self.assertIsInstance(value, bool)
+                self.assertIs(group["measures"]["active"], value)
+            self.assertIs(aggregate["totals"]["measures"]["active"], total)
+            empty = run_native_analysis(partners, [("id", "=", 0)], profile, {**params, "dimensions": []})
+            self.assertIsNone(empty["totals"]["measures"]["active"])
+
+        rows = [{"key": str(index), "values": [value]} for index, value in enumerate((True, False, None))]
+        result = {
+            "dimensions": [{"name": "done", "label": "Completed", "fieldType": "boolean"}],
+            "measures": [{"name": "all_done", "label": "All complete", "fieldType": "boolean"}],
+            "pivotAxisEntries": {"row": rows, "column": [{"key": "all", "values": []}]},
+            "groups": [
+                {"axisKeys": {"row": row["key"], "column": "all"}, "measures": {"all_done": row["values"][0]}}
+                for row in rows
+            ],
+            "pivotMargins": {"row": [], "column": [{"key": "all", "measures": {"all_done": False}}]},
+            "totals": {"recordCount": len(rows), "measures": {"all_done": False}},
+        }
+        namespaces = {"sheet": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+        for search, labels in (
+            ({}, ("是", "否", "—")),
+            ({"ui_labels": {"boolean_true": "Yes"}, "custom": {"ui_labels": {"boolean_false": "No"}}},
+             ("Yes", "No", "—")),
+        ):
+            file = export_pivot_window(result, {"row": ["done"], "column": []}, "Analysis", search=search)
+            with ZipFile(BytesIO(b64decode(file["content_b64"]))) as archive:
+                strings = ElementTree.fromstring(archive.read("xl/sharedStrings.xml"))
+                sheet = ElementTree.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+            cells = {cell.attrib["r"]: cell for cell in sheet.findall(".//sheet:c", namespaces)}
+            for row, label in enumerate(labels, start=6):
+                index = int(cells[f"A{row}"].findtext("sheet:v", namespaces=namespaces))
+                self.assertEqual(strings[index].findtext("sheet:t", namespaces=namespaces), label)
+            for address, value in (("B6", "1"), ("B7", "0"), ("B9", "0")):
+                self.assertEqual(cells[address].attrib["t"], "b")
+                self.assertEqual(cells[address].findtext("sheet:v", namespaces=namespaces), value)
+            self.assertNotIn("B8", cells)
 
     def _assert_installed_report_aggregation(self):
         from base64 import b64decode

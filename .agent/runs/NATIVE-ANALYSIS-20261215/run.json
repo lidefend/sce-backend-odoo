@@ -71,7 +71,8 @@
     "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
     "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
-    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256"
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_core/utils/contract_governance_list_surface.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -132,7 +133,8 @@
         "addons/smart_core/utils/load_contract_response_cache.py",
         "addons/smart_core/core/native_analysis_metadata.py",
         "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
-        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json"
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_core/utils/contract_governance_list_surface.py"
       ]
     },
     "native_analysis_assembler": {
@@ -212,10 +214,10 @@
   },
   "blockers": [
     "ANALYSIS-04 逐分支展开、独立轴分页、自选维度和度量以及当前主窗口和分支 XLSX 导出已有配对证据。更多报表的口径与格式仍待逐项回读。",
-    "ANALYSIS-06 普通多筛选、日期周期、平面与层级搜索面板、查询版本已验收。依赖域、分组多选、扩展候选、比较期及完整下钻详情继续跟踪。",
+    "ANALYSIS-06 普通多筛选、日期周期、平面与层级搜索面板、查询版本已验收。依赖域、分组多选、扩展候选和比较期继续跟踪。",
     "ANALYSIS-07 资金日报和综合成本的来源事实仍由 RELEASE-10 跟踪。余额快照、成本偏差率、毛利率及跨月份预算口径待验证。"
   ],
-  "next_exact_step": "Address PR #1271 R1 findings and verify the revised exact candidate before independent review.",
+  "next_exact_step": "Verify S2-02 for PR #1271 and read back the exact R2 candidate before independent review.",
   "verification_results": {
     "installed_candidate": "20d1cf29c5982414bcb3944fb822f1d7bf05ff9e",
     "installed_receipt": ".runtime/test-baseline/1797312383651971619/receipt.json",

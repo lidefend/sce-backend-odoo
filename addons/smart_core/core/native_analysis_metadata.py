@@ -24,9 +24,13 @@ def valid_field_metadata(field):
     return True
 
 
-def dimension_label(value, field):
+def dimension_label(value, field, boolean_labels):
+    if field["fieldType"] == "boolean" and isinstance(value, bool):
+        return boolean_labels["boolean_true" if value else "boolean_false"]
     if value is None or value is False or value == "":
         return "—"
+    if field["fieldType"] == "boolean":
+        raise ValueError("Analysis boolean dimension has an invalid value")
     if field["fieldType"] == "selection":
         for key, label in field["selection"]:
             if type(key) is type(value) and key == value:

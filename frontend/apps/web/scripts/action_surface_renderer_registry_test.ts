@@ -11,7 +11,7 @@ import {
   resolveActivitySurfaceModelFromProfile,
 } from '../src/app/contracts/actionViewActivityContract';
 import { resolveCalendarSurfaceModel } from '../src/app/contracts/actionViewCalendarContract';
-import { buildPivotMatrix, resolveAnalysisSurfaceModel } from '../src/app/contracts/actionViewAnalysisContract';
+import { buildAnalysisChart, buildPivotMatrix, formatAnalysisMeasure, resolveAnalysisSurfaceModel } from '../src/app/contracts/actionViewAnalysisContract';
 import { decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 import { createContractV2Store } from '../src/app/contracts/v2/store';
 import { shouldUseCanonicalCollectionDetail } from '../src/app/runtime/actionViewInteractionRuntime';
@@ -108,6 +108,43 @@ assert.equal(buildPivotMatrix(enumModel).rows[0]?.label, 'Draft');
 assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, {
   ...aggregate, measures: [{ ...profile.measures[0], label: ' ' }],
 }), /ANALYSIS_FIELD_METADATA_INVALID/);
+
+const booleanDimension = { ...profile.dimensions[0], label: 'Complete', fieldType: 'boolean' };
+const booleanMeasure = { ...profile.measures[0], label: 'All complete', fieldType: 'boolean', operator: 'bool_and' };
+const booleanGroups = [true, false, null].map((value, index) => ({
+  key: String(index), values: [value], measures: { amount: value }, axisKeys: { row: String(index), column: 'all' },
+}));
+const booleanAggregate = {
+  ...aggregate, dimensions: [booleanDimension], measures: [booleanMeasure], groups: booleanGroups,
+  pivotMargins: {
+    row: booleanGroups.map(({ key, measures }) => ({ key, measures })),
+    column: [{ key: 'all', measures: { amount: false } }],
+  },
+  totals: { measures: { amount: false }, recordCount: 3 },
+};
+const booleanModel = resolveAnalysisSurfaceModel(pivotContract, query, booleanAggregate);
+const booleanMatrix = buildPivotMatrix(booleanModel);
+assert.deepEqual(booleanMatrix.rows.map(({ label }) => label), ['是', '否', '—']);
+for (const read of [
+  (row: typeof booleanMatrix.rows[number]) => row.cells.get('all')?.measures.amount,
+  (row: typeof booleanMatrix.rows[number]) => row.totals.amount,
+]) {
+  assert.deepEqual(booleanMatrix.rows.map((row) => formatAnalysisMeasure(read(row), booleanModel.booleanLabels)), ['是', '否', '—']);
+}
+assert.equal(formatAnalysisMeasure(booleanMatrix.columns[0]?.totals.amount, booleanModel.booleanLabels), '否');
+assert.equal(formatAnalysisMeasure(booleanModel.totals.amount, booleanModel.booleanLabels), '否');
+const localizedModel = resolveAnalysisSurfaceModel({
+  ...pivotContract, searchContract: { ui_labels: { boolean_true: 'Yes' }, custom: { ui_labels: { boolean_false: 'No' } } },
+}, query, booleanAggregate);
+assert.deepEqual(localizedModel.groups.map(({ labels }) => labels[0]), ['Yes', 'No', '—']);
+assert.equal(formatAnalysisMeasure(localizedModel.totals.amount, localizedModel.booleanLabels), 'No');
+assert.equal(buildAnalysisChart({ ...booleanModel, graphType: 'bar' }, 'Complete', 'Total'), null);
+const countGraph = buildAnalysisChart({
+  ...booleanModel, graphType: 'bar', measures: [{ ...booleanMeasure, operator: 'count' }],
+  groups: booleanModel.groups.map((group) => ({ ...group, measures: { amount: 0 } })),
+}, 'Complete', 'Total');
+assert.equal(countGraph?.viewState, 'ready');
+assert.deepEqual(countGraph?.series[0].points.map(({ value }) => value), [0, 0, 0]);
 
 assert.throws(() => resolveAnalysisSurfaceModel({
   ...pivotContract, layoutContract: { containerTree: [], pivotProfile: { ...profile, sourceAuthority: {} } },

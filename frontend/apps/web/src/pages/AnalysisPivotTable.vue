@@ -67,7 +67,7 @@
 import { computed } from 'vue';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScSemanticTable from '../components/design-system/ScSemanticTable.vue';
-import { buildPivotMatrix, type AnalysisSurfaceModel, type PivotAxis } from '../app/contracts/actionViewAnalysisContract';
+import { buildPivotMatrix, formatAnalysisMeasure, type AnalysisSurfaceModel, type PivotAxis } from '../app/contracts/actionViewAnalysisContract';
 
 const props = defineProps<{
   title: string;
@@ -80,7 +80,6 @@ const emit = defineEmits<{
   branch: [axis: PivotAxis, key: string, label: string];
 }>();
 const matrix = computed(() => buildPivotMatrix(props.model));
-const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 12 });
 
 function isExpanded(axis: PivotAxis, key: string): boolean {
   return props.expanded.includes(props.model.pivotLinks[axis][key]);
@@ -96,9 +95,8 @@ function openBranch(axis: PivotAxis, key: string, label: string) {
   if (identity) emit('branch', axis, identity, label || props.labels.totalLabel);
 }
 
-function displayMeasure(value: unknown): string {
-  if (typeof value === 'number') return formatter.format(value);
-  return typeof value === 'string' ? value : '—';
+function displayMeasure(value: Parameters<typeof formatAnalysisMeasure>[0]): string {
+  return formatAnalysisMeasure(value, props.model.booleanLabels);
 }
 </script>
 
