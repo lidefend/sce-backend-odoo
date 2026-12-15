@@ -80,6 +80,15 @@
 - 静态矩阵现在明确断言关键禁止职责，任一合同金额、付款申请或材料结算付款字段缺失权限
   声明都会阻断生成。
 
+## R2 付款办理收口
+
+- 付款申请跳转在返回前由当前用户环境重新执行 ACL 和记录规则裁决；内部生成和候选关联
+  读取不直接成为用户可见 Action 身份。
+- 无可见付款申请时只返回不含 `res_id`/`domain` 的办理通知；多条时 Action Domain
+  只包含当前用户可读取的记录。
+- 材料结算付款汇总一次收集结算集合的付款申请并调用一次台账聚合，再回填各结算的申请
+  数量、已申请、已付款和未付款金额，避免按记录数增长 SQL 查询。
+
 ## 默认初始化与身份隔离
 
 - `sc.business.role.import_product_default_roles` 只物化 `enterprise_role=true` 的
@@ -109,11 +118,11 @@ make verify.product.fact_closure.orm
 - 唯一用例：
   `TestScenarioDirectInitialization.test_installed_database_facts_match_contract`
 - `ORM_RESULT_GUARD=PASS tests=1`
-- 数据库：worktree 隔离的 `sc_test_4281d1bdb2fb_8e026537990a`
+- 数据库：worktree 隔离的 `sc_test_4281d1bdb2fb_ca40500f35b8`
 - 证据义务：`database_installation`、`installed_facts_to_generated_contract`
-- 原始日志：`.runtime/test-baseline/1797289451447918960/odoo.log`
-- 日志 SHA-256：`9c6ae6ca71d074369ef01c804e5334642a0f05033351aaf937558324938a7aab`
-- 执行回执：`.runtime/test-baseline/1797289451447918960/receipt.json`
+- 原始日志：`.runtime/test-baseline/1797292368942791043/odoo.log`
+- 日志 SHA-256：`d3d3c93fd468707dc29752ac007d53d96fd7769d2cf23599f8ea94d8c221dff0`
+- 执行回执：`.runtime/test-baseline/1797292368942791043/receipt.json`
 
 该用例从安装后的 `sc.product.policy`、`sc.business.role` 和角色版本快照回读 18 个企业
 角色及三个特殊身份的隔离结果，并与生成的产品契约逐项对账；同时验证配置管理员与普通

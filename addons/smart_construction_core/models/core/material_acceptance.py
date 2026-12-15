@@ -2739,12 +2739,15 @@ class ScMaterialSettlement(models.Model):
         "payment_request_ids.ledger_line_ids.state",
     )
     def _compute_payment_summary(self):
-        for record in self:
-            secure_record = record.sudo()
+        secure_records = self.sudo()
+        all_requests = secure_records.mapped("payment_request_ids").filtered(
+            lambda request: request.state != "cancel"
+        )
+        paid_map = all_requests._canonical_payment_paid_amount_map()
+        for record, secure_record in zip(self, secure_records):
             requests = secure_record.payment_request_ids.filtered(
                 lambda request: request.state != "cancel"
             )
-            paid_map = requests._canonical_payment_paid_amount_map()
             requested_amount = sum(requests.mapped("amount"))
             paid_amount = sum(paid_map.get(request.id, 0.0) for request in requests)
             remaining = (record.amount_total or 0.0) - (paid_amount or 0.0)
@@ -3052,14 +3055,43 @@ class ScMaterialSettlement(models.Model):
             record._sync_cost_ledger_after_confirm()
             record._sync_payment_request_after_confirm()
 
+    def _sc_user_readable_payment_requests(self, requests):
+        """Return related payment requests readable by the current user."""
+        self.ensure_one()
+        PaymentRequest = self.env["payment.request"].with_user(self.env.user)
+        if not PaymentRequest.check_access_rights("read", raise_exception=False):
+            return PaymentRequest.browse()
+        candidate_ids = sorted(set(requests.ids))
+        if not candidate_ids:
+            return PaymentRequest.browse()
+        return PaymentRequest.search([
+            ("id", "in", candidate_ids),
+            ("state", "!=", "cancel"),
+        ], order="id")
+
+    def _sc_payment_request_unavailable_action(self):
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("付款申请"),
+                "message": _("付款申请已生成，由财务人员继续办理。"),
+                "type": "info",
+                "sticky": False,
+                "next": {"type": "ir.actions.client", "tag": "reload"},
+            },
+        }
+
     def action_open_payment_request(self):
         self.ensure_one()
-        self.env["payment.request"].with_user(self.env.user).check_access_rights("read")
-        requests = self.sudo().payment_request_ids.filtered(
+        secure_requests = self.sudo().payment_request_ids.filtered(
             lambda request: request.state != "cancel"
         )
-        if not requests:
+        if not secure_requests:
             raise ValidationError(_("当前材料结算尚未生成付款申请。"))
+        requests = self._sc_user_readable_payment_requests(secure_requests)
+        if not requests:
+            return self._sc_payment_request_unavailable_action()
         if len(requests) == 1:
             return self._action_open_payment_request(requests[0])
         action = self.env.ref("smart_construction_core.action_payment_request").sudo().read()[0]
@@ -3078,20 +3110,9 @@ class ScMaterialSettlement(models.Model):
 
     def _action_open_payment_request(self, request):
         self.ensure_one()
-        if not self.env["payment.request"].with_user(
-            self.env.user
-        ).check_access_rights("read", raise_exception=False):
-            return {
-                "type": "ir.actions.client",
-                "tag": "display_notification",
-                "params": {
-                    "title": _("付款申请"),
-                    "message": _("付款申请已生成，由财务人员继续办理。"),
-                    "type": "info",
-                    "sticky": False,
-                    "next": {"type": "ir.actions.client", "tag": "reload"},
-                },
-            }
+        request = self._sc_user_readable_payment_requests(request)[:1]
+        if not request:
+            return self._sc_payment_request_unavailable_action()
         action = self.env.ref("smart_construction_core.action_payment_request").sudo().read()[0]
         action.update(
             {

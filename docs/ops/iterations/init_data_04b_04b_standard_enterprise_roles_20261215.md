@@ -96,6 +96,18 @@
   `role_prohibited_responsibility_alignment.csv`，逐项对账产品声明、实际记录规则、
   禁止职责和金额字段声明。
 
+### R2 付款办理收口
+
+- 材料结算的付款申请跳转在返回前重新通过当前用户环境执行 ACL 和记录规则查询；
+  `sudo()` 只用于内部生成和候选关联读取。没有可见付款申请时返回不含 `res_id` 或
+  `domain` 的办理通知。
+- 多条已授权付款申请只将当前用户可读记录写入 Action Domain；单条记录跳转和材料结算
+  自动生成付款申请后的入口使用同一裁决。
+- 材料结算付款汇总恢复集合级批量计算：一次收集当前结算集合的付款申请，调用一次台账
+  聚合，再按结算回填数量、已申请、已付款和未付款金额。
+- 唯一产品事实闭环补充无 ACL、有 ACL 但记录规则不可见、部分可见、材料经理继续生成
+  付款申请，以及多结算一次聚合且金额正确的验证。
+
 ### 菜单与场景事实
 
 - 产品顶层菜单补入 `group_sc_cap_business_config_admin` 和
@@ -119,10 +131,10 @@ make verify.product.fact_closure.orm
 - 唯一执行用例：
   `smart_construction_core.tests.test_scenario_direct_entry_initialization:TestScenarioDirectInitialization.test_installed_database_facts_match_contract`
 - 证据义务：`database_installation`、`installed_facts_to_generated_contract`
-- 隔离执行数据库：`sc_test_4281d1bdb2fb_8e026537990a`
-- 原始日志：`.runtime/test-baseline/1797289451447918960/odoo.log`
-- 日志 SHA-256：`9c6ae6ca71d074369ef01c804e5334642a0f05033351aaf937558324938a7aab`
-- 执行回执：`.runtime/test-baseline/1797289451447918960/receipt.json`
+- 隔离执行数据库：`sc_test_4281d1bdb2fb_ca40500f35b8`
+- 原始日志：`.runtime/test-baseline/1797292368942791043/odoo.log`
+- 日志 SHA-256：`d3d3c93fd468707dc29752ac007d53d96fd7769d2cf23599f8ea94d8c221dff0`
+- 执行回执：`.runtime/test-baseline/1797292368942791043/receipt.json`
 
 用例验证了 18 个企业角色及三个特殊身份的隔离、角色与版本快照的职责元数据、
 项目三类金额能力、配置管理员和普通项目成员的项目金额及成本衍生指标拒绝、撤销额外

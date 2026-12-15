@@ -2168,6 +2168,226 @@ class TestScenarioDirectInitialization(TransactionCase):
             [material_acceptance.id],
         )
 
+        # Payment-request entry actions may use sudo only to identify related
+        # records. Every returned record identity must be re-read through the
+        # current user's ACL and record rules.
+        payment_scope_user = make_user(
+            'b04b_payment_scope_user',
+            [
+                base_group,
+                self.env.ref(
+                    'smart_construction_core.group_sc_cap_material_manager'
+                ),
+                self.env.ref(
+                    'smart_construction_core.group_sc_cap_project_manager'
+                ),
+            ],
+        )
+        self.assertTrue(
+            self.env['payment.request'].with_user(
+                payment_scope_user
+            ).check_access_rights('read', raise_exception=False)
+        )
+        settlement_product = self.env['product.product'].sudo().create({
+            'name': 'B04B material payment summary product',
+            'uom_id': uom.id,
+            'uom_po_id': uom.id,
+        })
+
+        def settlement_line(product, amount):
+            return [(0, 0, {
+                'product_id': product.id,
+                'product_uom_id': uom.id,
+                'qty': 1.0,
+                'unit_price': amount,
+                'tax_rate': 0.0,
+            })]
+
+        boundary_settlement.sudo().write({
+            'line_ids': settlement_line(settlement_product, 5000.0),
+        })
+        project.sudo().write({'user_id': payment_scope_user.id})
+        payment_user_context = {'allowed_company_ids': company.ids}
+        boundary_for_scope = boundary_settlement.with_user(
+            payment_scope_user
+        ).with_context(**payment_user_context)
+        single_payment_action = boundary_for_scope.action_open_payment_request()
+        self.assertEqual(single_payment_action['res_id'], boundary_payment.id)
+        self.assertEqual(
+            single_payment_action['domain'],
+            [('id', '=', boundary_payment.id)],
+        )
+
+        boundary_payment_two = self.env['payment.request'].sudo().create({
+            'name': 'B04B second readable payment reference',
+            'type': 'pay',
+            'project_id': project.id,
+            'partner_id': boundary_partner.id,
+            'contract_id': boundary_contract.id,
+            'material_settlement_id': boundary_settlement.id,
+            'amount': 1000.0,
+        })
+        multi_payment_action = boundary_for_scope.action_open_payment_request()
+        self.assertEqual(multi_payment_action['res_model'], 'payment.request')
+        self.assertEqual(
+            set(multi_payment_action['domain'][0][2]),
+            {boundary_payment.id, boundary_payment_two.id},
+        )
+
+        batch_settlement = self.env['sc.material.settlement'].sudo().create({
+            'project_id': project.id,
+            'supplier_id': boundary_partner.id,
+            'line_ids': settlement_line(settlement_product, 3000.0),
+        })
+        batch_payment = self.env['payment.request'].sudo().create({
+            'name': 'B04B batch summary payment reference',
+            'type': 'pay',
+            'project_id': project.id,
+            'partner_id': boundary_partner.id,
+            'material_settlement_id': batch_settlement.id,
+            'amount': 1500.0,
+        })
+        hidden_settlement = self.env['sc.material.settlement'].sudo().create({
+            'project_id': unjoined_project.id,
+            'supplier_id': boundary_partner.id,
+            'line_ids': settlement_line(settlement_product, 1000.0),
+        })
+        hidden_payment = self.env['payment.request'].sudo().create({
+            'name': 'B04B hidden payment reference',
+            'type': 'pay',
+            'project_id': unjoined_project.id,
+            'partner_id': boundary_partner.id,
+            'material_settlement_id': hidden_settlement.id,
+            'amount': 700.0,
+        })
+        self.assertEqual(
+            boundary_for_scope._sc_user_readable_payment_requests(
+                boundary_payment | hidden_payment
+            ).ids,
+            [boundary_payment.id],
+        )
+
+        hidden_payment_action = hidden_settlement.with_user(
+            payment_scope_user
+        ).with_context(**payment_user_context).action_open_payment_request()
+        self.assertEqual(
+            hidden_payment_action.get('tag'),
+            'display_notification',
+        )
+        self.assertNotIn('res_id', hidden_payment_action)
+        self.assertNotIn('domain', hidden_payment_action)
+
+        no_acl_payment_action = boundary_settlement.with_user(
+            material_manager_target
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).action_open_payment_request()
+        self.assertEqual(
+            no_acl_payment_action.get('tag'),
+            'display_notification',
+        )
+        self.assertNotIn('res_id', no_acl_payment_action)
+        self.assertNotIn('domain', no_acl_payment_action)
+
+        creation_settlement = self.env['sc.material.settlement'].sudo().create({
+            'project_id': project.id,
+            'supplier_id': boundary_partner.id,
+            'line_ids': settlement_line(settlement_product, 600.0),
+        })
+        creation_settlement._write_cost_source_state({'state': 'confirmed'})
+        creation_action = creation_settlement.with_user(
+            material_manager_target
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).action_create_remaining_payment_request()
+        self.assertEqual(
+            creation_action.get('tag'),
+            'display_notification',
+        )
+        self.assertNotIn('res_id', creation_action)
+        self.assertNotIn('domain', creation_action)
+        generated_request = self.env['payment.request'].sudo().search([
+            ('material_settlement_id', '=', creation_settlement.id),
+        ])
+        self.assertEqual(len(generated_request), 1)
+
+        summary_settlements = (
+            boundary_settlement | batch_settlement | hidden_settlement
+        ).sudo()
+        for settlement in summary_settlements:
+            settlement._write_cost_source_state({'state': 'confirmed'})
+        ledger_amounts = {
+            boundary_payment.id: 1200.0,
+            boundary_payment_two.id: 800.0,
+            batch_payment.id: 600.0,
+            hidden_payment.id: 200.0,
+        }
+        self.env.cr.execute(
+            "UPDATE payment_request SET state='approved', validation_status='validated' WHERE id IN %s",
+            [tuple(ledger_amounts)],
+        )
+        requests_for_summary = (
+            boundary_payment
+            | boundary_payment_two
+            | batch_payment
+            | hidden_payment
+        )
+        requests_for_summary.invalidate_recordset(
+            ['state', 'validation_status']
+        )
+        for request in requests_for_summary:
+            request.sudo()._ensure_payment_ledger(
+                amount=ledger_amounts[request.id],
+            )
+
+        payment_request_model = type(self.env['payment.request'])
+        original_paid_amount_map = (
+            payment_request_model._canonical_payment_paid_amount_map
+        )
+        paid_amount_map_calls = []
+
+        def tracked_paid_amount_map(requests):
+            paid_amount_map_calls.append(tuple(requests.ids))
+            return original_paid_amount_map(requests)
+
+        with patch.object(
+            payment_request_model,
+            '_canonical_payment_paid_amount_map',
+            new=tracked_paid_amount_map,
+        ):
+            summary_settlements._compute_payment_summary()
+            summary_values = {
+                record.id: (
+                    record.payment_request_count,
+                    record.payment_requested_amount,
+                    record.payment_paid_amount,
+                    record.payment_remaining_amount,
+                )
+                for record in summary_settlements
+            }
+        self.assertEqual(len(paid_amount_map_calls), 1)
+        self.assertEqual(
+            set(paid_amount_map_calls[0]),
+            {
+                boundary_payment.id,
+                boundary_payment_two.id,
+                batch_payment.id,
+                hidden_payment.id,
+            },
+        )
+        self.assertEqual(
+            summary_values[boundary_settlement.id],
+            (2, 3500.0, 2000.0, 3000.0),
+        )
+        self.assertEqual(
+            summary_values[batch_settlement.id],
+            (1, 1500.0, 600.0, 2400.0),
+        )
+        self.assertEqual(
+            summary_values[hidden_settlement.id],
+            (1, 700.0, 200.0, 800.0),
+        )
+
         for _role_code, target_user, assignment in purchase_material_targets:
             assignment.action_revoke()
             assignment.invalidate_recordset()

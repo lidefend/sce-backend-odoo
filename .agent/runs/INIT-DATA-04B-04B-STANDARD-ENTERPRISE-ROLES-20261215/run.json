@@ -112,7 +112,7 @@
         "make/ci.mk"
       ],
       "readback": {
-        "artifact": ".runtime/test-baseline/1797289451447918960/odoo.log"
+        "artifact": ".runtime/test-baseline/1797292368942791043/odoo.log"
       },
       "kind": "runtime"
     },
@@ -237,7 +237,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the verified 04B-04B-R1 candidate, update PR #1268 through the governed push entry, and read exact-head required CI without automatic merge.",
+  "next_exact_step": "Commit the verified 04B-04B-R2 candidate, update PR #1268 through the governed push entry, and read exact-head required CI without automatic merge.",
   "id": "INIT-DATA-04B-04B-STANDARD-ENTERPRISE-ROLES-20261215",
   "branch": "feature/init-data-04b-04b-standard-roles-20261215",
   "status": "verification_pending",
