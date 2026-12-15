@@ -1,7 +1,7 @@
 import { resolveUnifiedPageContractV2 } from './unifiedPageContractV2';
 import type { ChartDatasetViewModel, ChartSeriesView, ChartType } from '../presentation/chartDataset';
 import { FIELD_VALUE_EMPTY_TEXT, FIELD_VALUE_FALSE_TEXT, FIELD_VALUE_TRUE_TEXT } from '../../utils/fieldSemantics';
-import { validMetadata, type AnalysisField } from './analysisFieldMetadata';
+import { parseAnalysisGroupBy, validMetadata, type AnalysisField } from './analysisFieldMetadata';
 
 export type { AnalysisField } from './analysisFieldMetadata';
 
@@ -126,10 +126,20 @@ function names(value: unknown): string[] {
   return value.map(requiredText);
 }
 
+function groupFields(value: unknown, dimensions: Dict[]): string[] {
+  if (!Array.isArray(value)) throw new Error('ANALYSIS_GROUPING_UNAVAILABLE');
+  return value.map((item) => {
+    const group = parseAnalysisGroupBy(item, dimensions);
+    if (!group) throw new Error('ANALYSIS_GROUPING_UNAVAILABLE');
+    return group.field;
+  });
+}
+
 function viewProfile(contract: unknown, type: AnalysisViewType) {
   const page = resolveUnifiedPageContractV2(contract);
   const profile = type === 'pivot' ? page?.layoutContract?.pivotProfile : page?.layoutContract?.graphProfile;
-  if (!profile || !profile.defaults || !Array.isArray(profile.measures) || page?.pageInfo.viewType !== type) {
+  if (!profile || !profile.defaults || !Array.isArray(profile.measures)
+    || !Array.isArray(profile.dimensions) || page?.pageInfo.viewType !== type) {
     throw new Error('ANALYSIS_CONTRACT_INCOMPLETE');
   }
   const authority = analysisDictionary(profile.sourceAuthority);
@@ -142,9 +152,9 @@ function viewProfile(contract: unknown, type: AnalysisViewType) {
 }
 
 export function pivotLevelLimits(contract: unknown, layout: PivotLayout): Record<PivotAxis, number> {
-  const { defaults } = viewProfile(contract, 'pivot');
-  const row = layout.axes?.row.length ?? names(defaults.rowGroupBy).length;
-  const column = layout.axes?.column.length ?? names(defaults.columnGroupBy).length;
+  const { profile, defaults } = viewProfile(contract, 'pivot');
+  const row = layout.axes?.row.length ?? groupFields(defaults.rowGroupBy, profile.dimensions).length;
+  const column = layout.axes?.column.length ?? groupFields(defaults.columnGroupBy, profile.dimensions).length;
   const { swapped } = layout;
   return swapped ? { row: column, column: row } : { row, column };
 }
@@ -180,8 +190,8 @@ export function buildAnalysisRequest(
   let axes: PivotAxes | undefined;
   let orderedLayout: PivotAxes | undefined;
   if (viewType === 'pivot') {
-    const row = pivot?.axes?.row ?? names(defaults.rowGroupBy).map((item) => item.split(':')[0]);
-    const column = pivot?.axes?.column ?? names(defaults.columnGroupBy).map((item) => item.split(':')[0]);
+    const row = pivot?.axes?.row ?? groupFields(defaults.rowGroupBy, profile.dimensions);
+    const column = pivot?.axes?.column ?? groupFields(defaults.columnGroupBy, profile.dimensions);
     const active = pivot?.swapped ? { row: column, column: row } : { row, column };
     if (pivot?.axes) orderedLayout = active;
     axes = {
@@ -189,7 +199,7 @@ export function buildAnalysisRequest(
       column: active.column.slice(0, pivot?.depths.column ?? active.column.length),
     };
   }
-  const dimensions = axes ? [...axes.row, ...axes.column] : names(defaults.groupBy).map((item) => item.split(':')[0]);
+  const dimensions = axes ? [...axes.row, ...axes.column] : groupFields(defaults.groupBy, profile.dimensions);
   if (new Set(dimensions).size !== dimensions.length) throw new Error('ANALYSIS_GROUPING_UNAVAILABLE');
   const selection = filter.intervals;
   const searchGroup = filter.searchGroup;

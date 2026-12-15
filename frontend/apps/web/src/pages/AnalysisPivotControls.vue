@@ -10,11 +10,11 @@
               <ScButton type="button" size="small" variant="ghost"
                 :aria-label="axisActionLabel(labels.moveUp, name)" :disabled="index === 0"
                 @click="moveDimension(axis, index, -1)"
-              >↑</ScButton>
+              ><ScIcon name="chevron-up" :size="14" /></ScButton>
               <ScButton type="button" size="small" variant="ghost"
                 :aria-label="axisActionLabel(labels.moveDown, name)" :disabled="index === draftAxes[axis].length - 1"
                 @click="moveDimension(axis, index, 1)"
-              >↓</ScButton>
+              ><ScIcon name="chevron-down" :size="14" /></ScButton>
               <ScButton type="button" size="small" variant="ghost"
                 :aria-label="axisActionLabel(labels.removeDimension, name)"
                 @click="draftAxes[axis].splice(index, 1)"
@@ -50,6 +50,7 @@
 import { computed, ref, watch } from 'vue';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScCheckbox from '../components/design-system/ScCheckbox.vue';
+import ScIcon from '../components/design-system/ScIcon.vue';
 import ScNativeDisclosure from '../components/design-system/ScNativeDisclosure.vue';
 import ScNativeSelect from '../components/design-system/ScNativeSelect.vue';
 import type { PivotAxes, PivotAxis, PivotEdit, PivotOptions } from '../app/contracts/actionViewAnalysisContract';

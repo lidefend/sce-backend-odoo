@@ -27,3 +27,18 @@ export function validMetadata(field: Record<string, unknown>): field is Analysis
     return true;
   });
 }
+
+type AnalysisGroupBy = { field: string; interval?: string };
+
+export function parseAnalysisGroupBy(
+  value: unknown,
+  dimensions: readonly Record<string, unknown>[],
+): AnalysisGroupBy | null {
+  if (typeof value !== 'string') return null;
+  const match = /^([A-Za-z_][A-Za-z0-9_]*)(?::(year|quarter|month|week|day))?$/.exec(value);
+  if (!match || match[0] !== value) return null;
+  const [, field, interval] = match;
+  const dimension = dimensions.find((item) => item.name === field);
+  if (!dimension || (interval && dimension.fieldType !== 'date' && dimension.fieldType !== 'datetime')) return null;
+  return interval ? { field, interval } : { field };
+}

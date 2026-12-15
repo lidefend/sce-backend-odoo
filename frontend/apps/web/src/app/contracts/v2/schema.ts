@@ -1,5 +1,5 @@
 import { projectNodeComponents } from '../../presentation/nodeComponentPresentation';
-import { validMetadata } from '../analysisFieldMetadata';
+import { parseAnalysisGroupBy, validMetadata } from '../analysisFieldMetadata';
 import {
   NODE_SEMANTICS,
   SEMANTIC_FIELD_TYPES,
@@ -1455,10 +1455,31 @@ function decodeAnalysisProfile(
   if (!sourceAuthority) return undefined;
   const defaults = requiredRecord(raw, 'defaults', path, issues);
   const defaultsPath = `${path}.defaults`;
-  const arrayKeys = viewType === 'pivot' ? ['rowGroupBy', 'columnGroupBy', 'measures'] : ['groupBy'];
+  const groupKeys = viewType === 'pivot' ? ['rowGroupBy', 'columnGroupBy'] : ['groupBy'];
+  const arrayKeys = viewType === 'pivot' ? [...groupKeys, 'measures'] : groupKeys;
   const booleanKeys = viewType === 'pivot' ? ['disableLinking'] : ['disableLinking', 'stacked', 'cumulated', 'cumulatedStart'];
   rejectUnknownKeys(defaults, [...arrayKeys, ...booleanKeys, 'order', ...(viewType === 'graph' ? ['measure'] : [])], defaultsPath, issues);
-  for (const key of arrayKeys) decodeUniqueStringArray(defaults[key], `${defaultsPath}.${key}`, issues);
+  const groupedFields = new Set<string>();
+  for (const key of groupKeys) {
+    const groupPath = `${defaultsPath}.${key}`;
+    const entries = defaults[key];
+    if (!Array.isArray(entries)) {
+      issues.push({ path: groupPath, message: 'must be an array' });
+      continue;
+    }
+    entries.forEach((entry, index) => {
+      const group = parseAnalysisGroupBy(entry, dimensions);
+      const path = `${groupPath}[${index}]`;
+      if (!group) {
+        issues.push({ path, message: 'must name a declared dimension with an optional supported date interval' });
+      } else if (groupedFields.has(group.field)) {
+        issues.push({ path, message: `duplicates dimension ${group.field}` });
+      } else {
+        groupedFields.add(group.field);
+      }
+    });
+  }
+  if (viewType === 'pivot') decodeUniqueStringArray(defaults.measures, `${defaultsPath}.measures`, issues);
   for (const key of booleanKeys) requiredBoolean(defaults, key, defaultsPath, issues, false);
   requiredDisplayString(defaults, 'order', defaultsPath, issues);
   if (viewType === 'graph') requiredString(defaults, 'measure', defaultsPath, issues);

@@ -203,3 +203,9 @@ R1 的远端专业门禁还发现严格 Schema 解码器中的诊断字符串被
 该候选的完整专业门禁还运行了原生视图解析器离线用例，发现 Search 的测试 XML 节点与真实 lxml 的哈希语义不一致，以及 Graph 会静默丢弃缺字段元数据的维度。补齐测试替身的节点身份哈希后，普通筛选与重复分组保留独立身份。Graph 仍滤掉已知的不支持分组类型，缺元数据的声明保留给 Contract V2 严格校验。真实 lxml 路径和不加载第三方包的替身路径均通过原有 61 个用例。
 
 同次远端前端性能门禁采用现行同环境判定通过。付款新建中位数为 2962 ms，主线控制为 2997 ms，均高于 1600 ms 的绝对目标。随后的发布审计在结算合规字段与付款读取资格一致性守卫出现 8 个分组失败。用原样主线 `ce5b04d0f` 的文件独立重放了同一断言，复现相同的 8 个分组。该项单独登记，涉及结算字段可见性与付款读取授权。证据见 [远端前端发布门禁](https://github.com/lidefend/sce-backend-odoo/actions/runs/49523935607) 和 `.runtime/native-analysis-inventory/r2-main-settlement-guard.log`。
+
+### PR #1271 R3 图标与日期分组
+
+透视行列的排序按钮复用设计系统的 TDesign SVG。上移和下移保留带维度名称的无障碍标签及首尾禁用状态。Pivot 和 Graph 通过同一契约解析器读取已声明维度与原生日期粒度。严格解码拒绝未声明字段、非法粒度、非日期字段附加粒度，以及同一维度重复分组。空维度总计保持可用。请求携带字段身份，日期默认值继续由服务端原生视图和搜索声明裁决。
+
+人民币断言移交第二条线。原样 Base `ce5b04d0f` 与 R2 候选 `be47d05de` 在 Node 22.17.0、ICU 77.1、CLDR 47.0、`LANG=LC_ALL=C.UTF-8` 下执行相同的 `collection_view_semantics_test.ts`，均在金额断言返回 `CN¥1,234.50`，断言期望 `¥1,234.50`。两版金额测试与一对多金额消费源码相同。实际默认语言解析为 `en-US`，同一 ICU 显式使用 `zh-CN` 返回期望值。第二条线需统一测试指定的语言与用户会话的格式化语义。回执见 `.runtime/native-analysis-inventory/r3-money.TmkMSV/`。 [原始前端门禁](https://github.com/lidefend/sce-backend-odoo/actions/runs/49527172049)

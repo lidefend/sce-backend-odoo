@@ -11,7 +11,7 @@ import {
   resolveActivitySurfaceModelFromProfile,
 } from '../src/app/contracts/actionViewActivityContract';
 import { resolveCalendarSurfaceModel } from '../src/app/contracts/actionViewCalendarContract';
-import { buildAnalysisChart, buildPivotMatrix, formatAnalysisMeasure, resolveAnalysisSurfaceModel } from '../src/app/contracts/actionViewAnalysisContract';
+import { buildAnalysisChart, buildAnalysisRequest, buildPivotMatrix, formatAnalysisMeasure, resolveAnalysisSurfaceModel } from '../src/app/contracts/actionViewAnalysisContract';
 import { decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 import { createContractV2Store } from '../src/app/contracts/v2/store';
 import { shouldUseCanonicalCollectionDetail } from '../src/app/runtime/actionViewInteractionRuntime';
@@ -344,6 +344,73 @@ Object.assign(calendarCarrierPayload.layoutContract, {
 const decodedCalendarCarrier = decodeContractV2Snapshot(calendarCarrierPayload);
 assert.equal(decodedCalendarCarrier.layoutContract.calendarProfile?.color, '');
 assert.equal(decodedCalendarCarrier.layoutContract.calendarProfile?.defaultScale, 'month');
+
+const analysisDimensions = [
+  ...profile.dimensions,
+  { name: 'report_date', label: 'Date', fieldType: 'date' },
+  { name: 'posted_at', label: 'Posted at', fieldType: 'datetime' },
+];
+const groupingFilter = { preset: '', favorite: '', term: '', domain: [], hasUnsupportedDomain: false };
+const analysisScene = { identity: { key: 'entry.test' } };
+const pivotGroupingPayload = (rowGroupBy: unknown, columnGroupBy: unknown) => ({
+  ...activityCarrierPayload,
+  pageInfo: { ...activityCarrierPayload.pageInfo, viewType: 'pivot', layoutType: 'pivot' },
+  layoutContract: {
+    ...activityCarrierPayload.layoutContract,
+    pivotProfile: {
+      ...profile,
+      dimensions: analysisDimensions,
+      defaults: { ...profile.defaults, rowGroupBy, columnGroupBy, order: '' },
+    },
+  },
+});
+const pivotGrouping = pivotGroupingPayload(['project_id', 'report_date:month'], ['posted_at:week']);
+decodeContractV2Snapshot(pivotGrouping);
+const groupedPivot = buildAnalysisRequest({ ...pivotGrouping, sceneEnvelope: analysisScene }, 'pivot', {}, groupingFilter);
+assert.deepEqual(groupedPivot.dimensions, ['project_id', 'report_date', 'posted_at']);
+assert.deepEqual(groupedPivot.pivot_axes, { row: ['project_id', 'report_date'], column: ['posted_at'] });
+assert.equal(groupedPivot.intervals, undefined, 'the server keeps authority over default date grains');
+
+const graphGroupingPayload = (groupBy: string[]) => ({
+  ...activityCarrierPayload,
+  pageInfo: { ...activityCarrierPayload.pageInfo, viewType: 'graph', layoutType: 'graph' },
+  layoutContract: {
+    ...activityCarrierPayload.layoutContract,
+    graphProfile: {
+      ...profile,
+      dimensions: analysisDimensions,
+      typeDefault: 'bar',
+      sourceAuthority: analysisAuthority('graph'),
+      defaults: { groupBy, measure: 'amount', order: '', disableLinking: false, stacked: false, cumulated: false, cumulatedStart: false },
+    },
+  },
+});
+for (const interval of ['year', 'quarter', 'month', 'week', 'day']) {
+  const payload = graphGroupingPayload([`report_date:${interval}`]);
+  decodeContractV2Snapshot(payload);
+  assert.deepEqual(buildAnalysisRequest({ ...payload, sceneEnvelope: analysisScene }, 'graph', {}, groupingFilter).dimensions, ['report_date']);
+}
+for (const [view, payload] of [
+  ['pivot', pivotGroupingPayload([], [])],
+  ['graph', graphGroupingPayload([])],
+] as const) {
+  decodeContractV2Snapshot(payload);
+  assert.deepEqual(buildAnalysisRequest({ ...payload, sceneEnvelope: analysisScene }, view, {}, groupingFilter).dimensions, []);
+}
+for (const entry of ['project_id:month', 'unknown:month', 'report_date:hour', 'report_date:',
+  'report_date:month:day', ' report_date', 'report_date:week\n', 'report.date', 53]) {
+  const payload = pivotGroupingPayload(['project_id'], [entry]);
+  assert.throws(() => decodeContractV2Snapshot(payload), /pivotProfile\.defaults\.columnGroupBy\[0\].*declared dimension/);
+  assert.throws(() => buildAnalysisRequest({ ...payload, sceneEnvelope: analysisScene }, 'pivot', {}, groupingFilter), /ANALYSIS_GROUPING_UNAVAILABLE/);
+}
+assert.throws(
+  () => decodeContractV2Snapshot(pivotGroupingPayload(['report_date:month'], ['report_date:day'])),
+  /columnGroupBy\[0\] duplicates dimension report_date/,
+);
+assert.throws(
+  () => decodeContractV2Snapshot(graphGroupingPayload(['posted_at:hour'])),
+  /graphProfile\.defaults\.groupBy\[0\].*declared dimension/,
+);
 
 const { activityProfile: omittedActivityProfile, ...layoutWithoutActivityProfile } = activityCarrierPayload.layoutContract;
 assert.ok(omittedActivityProfile);

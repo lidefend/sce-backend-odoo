@@ -218,9 +218,10 @@
     "ANALYSIS-06 普通多筛选、日期周期、平面与层级搜索面板、查询版本已验收。依赖域、分组多选、扩展候选和比较期继续跟踪。",
     "ANALYSIS-07 资金日报和综合成本的来源事实仍由 RELEASE-10 跟踪。余额快照、成本偏差率、毛利率及跨月份预算口径待验证。",
     "form_open 绝对预算积欠。R2 e0a3529d6 同环境比较通过，付款新建中位数 2962 ms、主线 2997 ms，仍超出 1600 ms 绝对目标。",
-    "结算合规可见性门禁。主线 ce5b04d0f 与候选 e0a3529d6 的 payment.request 读取资格对齐断言均出现相同的 8 个分组失败。R2 未修改结算和生产权限。"
+    "结算合规可见性门禁。主线 ce5b04d0f 与候选 e0a3529d6 的 payment.request 读取资格对齐断言均出现相同的 8 个分组失败。R2 未修改结算和生产权限。",
+    "基线人民币金额断言移交第二条线。ce5b04d0f 与 be47d05de 的同环境回执均在 en-US 默认语言下复现。"
   ],
-  "next_exact_step": "Verify S2-02 for PR #1271 and read back the exact R2 candidate before independent review.",
+  "next_exact_step": "Read back exact PR #1271 R3 HEAD and required checks before independent review. Track the baseline CNY locale issue on the second workstream.",
   "verification_results": {
     "installed_candidate": "20d1cf29c5982414bcb3944fb822f1d7bf05ff9e",
     "installed_receipt": ".runtime/test-baseline/1797312383651971619/receipt.json",
@@ -1163,6 +1164,17 @@
         "generated_guard_log": ".runtime/native-analysis-inventory/hierarchy-generated-release.log",
         "primitive_guard_log": ".runtime/native-analysis-inventory/hierarchy-primitive-release.log"
       }
+    },
+    "r3_review": {
+      "base": "ce5b04d0f8710d8865409f34e8c63483bb8110af",
+      "r2_head": "be47d05de668ca8d8eb0f5a8afb6bca1487d9c64",
+      "local_targeted": ".runtime/native-analysis-inventory/r3-local-targeted.log",
+      "currency_baseline": {
+        "outcome": "reproduced_on_base_and_r2",
+        "ownership": "second_workstream",
+        "receipt": ".runtime/native-analysis-inventory/r3-money.TmkMSV/"
+      },
+      "browser_receipt": ".runtime/native-analysis-inventory/r3-browser/browser-receipt.json"
     }
   }
 }
