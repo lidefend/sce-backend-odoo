@@ -101,12 +101,12 @@ Generated from repository source files. This report is informational during the 
 | 1559 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1556 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1543 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
+| 1542 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1525 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
-| 1525 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
-| 998 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
+| 1014 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 922 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
 | 706 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |

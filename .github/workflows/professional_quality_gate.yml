@@ -635,6 +635,22 @@ jobs:
           echo "mainline base ref (origin/main) could not be fetched for history-based guards" >&2
           exit 1
 
+      - name: Fetch public refs for repository history verification
+        if: env.PROFESSIONAL_MODE == 'full' || contains(format(' {0} ', env.TOOL_CHECKS), ' verify.repository.clean_history ')
+        run: |
+          set -euo pipefail
+          # The history registry covers blobs reachable from any public branch
+          # or tag. An exact-SHA checkout plus origin/main cannot prove this.
+          for attempt in 1 2 3; do
+            if timeout 120 git fetch --no-tags origin \
+              'refs/heads/*:refs/remotes/origin/*' 'refs/tags/*:refs/tags/*'; then
+              exit 0
+            fi
+            sleep "$((attempt * 5))"
+          done
+          echo "public refs could not be fetched for repository history verification" >&2
+          exit 1
+
       - name: Re-prove checkout identity after base fetch
         run: |
           set -euo pipefail

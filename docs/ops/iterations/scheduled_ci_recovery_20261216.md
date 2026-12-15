@@ -24,6 +24,17 @@ rewriting Git history.
 
 The merge-policy and release-candidate gates fail because those prerequisite gates fail.
 
+## PR integration follow-up
+
+At PR #1275 head `7bd3b357d`, the professional gate reported three `RH021`
+findings and the merge policy gate propagated that failure. The professional
+runner had the exact candidate and `origin/main`, but the registered audit
+blobs are retained by the public `fix/init-data-fact-audit-integrity-20261213`
+branch. The P4 checkout now fetches public branch and tag refs before the full
+professional lane or an explicit repository history tool check, then re-proves
+candidate identity. The exception registry and its stale-entry checks retain
+their existing scope and policy.
+
 ## Boundary
 
 This batch does not modify scheduled cron expressions, performance budgets, public

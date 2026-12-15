@@ -17,7 +17,10 @@
     "addons/smart_construction_core/views/core/settlement_views.xml",
     "frontend/apps/web/scripts/collection_view_semantics_test.ts",
     "frontend/apps/web/scripts/business_semantics_consistency_test.ts",
-    "frontend/apps/web/scripts/product_my_work_presentation_test.ts"
+    "frontend/apps/web/scripts/product_my_work_presentation_test.ts",
+    ".github/workflows/professional_quality_gate.yml",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {
     "kind": "offline",
@@ -100,7 +103,8 @@
         "config/ci/path_ownership_v1.json",
         "scripts/ci/ci_path_ownership.py",
         "scripts/ci/test_ci_risk_workflow_contract.py",
-        "make/ci.mk"
+        "make/ci.mk",
+        ".github/workflows/professional_quality_gate.yml"
       ]
     },
     "frontend_dev_incremental": {
@@ -210,10 +214,10 @@
   "blockers": [
     "PIT-134: local ci.local.iteration expands the product-config delta into verify.p0_contract_producer.p0a.descriptor_conformance and stops on the known pre-existing SCENE_NATIVE_TARGET_NOT_AUTHORIZED failure in the smart_construction_bundle template. The target is unchanged by this batch; all declared affected checks and the sole product fact closure gate pass. Remote exact-head PR CI remains the integration gate."
   ],
-  "next_exact_step": "Publish the verified clean candidate and observe all four required checks on its exact head.",
+  "next_exact_step": "Publish the verified public-ref checkout repair to PR #1275 and confirm all four required checks against the current main.",
   "id": "SCHEDULED-CI-RECOVERY-20261216",
   "branch": "fix/scheduled-ci-recovery-20261216",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/SCHEDULED-CI-RECOVERY-20261216.yaml",
   "record": "docs/ops/iterations/scheduled_ci_recovery_20261216.md"
 }
