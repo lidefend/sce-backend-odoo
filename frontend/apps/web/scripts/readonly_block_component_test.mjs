@@ -537,7 +537,9 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, nativeFo
     route.query.view_mode = 'form'; await tick(); await waitCalls(8);
     calls[7].resolve(response('tree', 'mismatch')); await tick();
     equal(Boolean(find('test-collection') || find('test-form')), false, 'a mismatched view cannot mount a renderer');
-    assert.match(find('test-status')?.props.description || '', /视图与当前入口请求不一致/); checks += 1;
+    const defect = find('test-status')?.props['contract-defect'];
+    equal(defect?.failureClass, 'contract_mismatch', 'mismatched view is a contract defect');
+    equal(defect?.missing, 'pageInfo.viewType', 'view mismatch preserves the owning declaration path'); checks += 1;
 
     route.name = 'menu'; await tick();
     route.params.sceneKey = 'scene.b'; await tick();
@@ -616,7 +618,7 @@ try {
                 export default defineComponent({setup:()=>{const bootstrap=usePageContractBootstrap(); const read=useScenePageContractReader(); return ()=>h('${child === 'ActionView' ? 'test-collection' : 'test-form'}', {...bootstrap?.value,read});}});`,
               loader: 'js', resolveDir: path.dirname(args.path),
             };
-            assert.ok(/\/(ProductFormLoadingSkeleton|ScButton|ScErrorState)\.vue$/.test(args.path), `unexpected scene entry stub ${args.path}`);
+            assert.ok(/\/(ProductFormLoadingSkeleton|StatusPanel)\.vue$/.test(args.path), `unexpected scene entry stub ${args.path}`);
             return { contents: `import {h} from 'vue';export default (_, {attrs})=>h('test-status',attrs);`, loader: 'js', resolveDir: path.dirname(args.path) };
           }
           if (args.path.endsWith('/ScCard.vue')) return { contents: `import {h,defineComponent} from 'vue';export default defineComponent({setup:(_, {slots})=>()=>h('test-card',{},[slots.actions?.(),slots.default?.()])});`, loader: 'js', resolveDir: path.dirname(args.path) };

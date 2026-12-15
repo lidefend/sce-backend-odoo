@@ -33,7 +33,8 @@
     "scripts/verify/frontend_delivery_hardening_guard.py",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
     "scripts/verify/error_state_component_test.cjs",
-    "scripts/verify/test_frontend_delivery_hardening_guard.py"
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
+    "frontend/apps/web/scripts/readonly_block_component_test.mjs"
   ],
   "environment": {
     "kind": "runtime",
@@ -168,6 +169,15 @@
         "frontend/apps/web/src/api/client.ts",
         "scripts/verify/test_frontend_delivery_hardening_guard.py"
       ]
+    },
+    "scene_entry": {
+      "target": "verify.frontend.scene_entry_contract.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts"
+      ]
     }
   },
   "blockers": [],
@@ -182,6 +192,7 @@
     "remote_l3_verified": ".runtime/release-gate-baseline/l3-remote/verified.json",
     "remote_entry_equivalence_failure": ".runtime/release-gate-baseline/remote-professional-final.log",
     "company_scope_declaration_check": ".runtime/release-gate-baseline/data-scope-fixed.log",
-    "remote_scene_network_recovery_failure": ".runtime/release-gate-baseline/remote-frontend-full-units.log"
+    "remote_scene_network_recovery_failure": ".runtime/release-gate-baseline/remote-frontend-full-units.log",
+    "scene_fix_installed_facts": ".runtime/test-baseline/1797339909666903019/receipt.json"
   }
 }
