@@ -396,6 +396,37 @@ def contract_code_fingerprint() -> str:
         return value
 
 
+_SEARCH_VIEW_SOURCE_FIELDS = ["model", "arch_db", "inherit_id", "priority", "mode", "active", "groups_id"]
+
+
+def _search_view_sources(view_model, model_name):
+    """Read native search definitions, including inherited primary views in other models."""
+    views = view_model.sudo().with_context(active_test=False)
+    model_names = {model_name}
+    rows = {}
+    pending_models = [model_name]
+    while pending_models:
+        for row in views.search_read(
+            [("model", "in", pending_models), ("type", "=", "search"), ("active", "=", True)],
+            _SEARCH_VIEW_SOURCE_FIELDS, order="id", load=None,
+        ):
+            rows[row["id"]] = row
+        missing = {row["inherit_id"] for row in rows.values() if row["inherit_id"]} - rows.keys()
+        pending_models = []
+        # A primary search view can inherit a definition with a different model.
+        while missing:
+            ancestors = views.search_read(
+                [("id", "in", sorted(missing))], _SEARCH_VIEW_SOURCE_FIELDS, order="id", load=None,
+            )
+            for row in ancestors:
+                rows[row["id"]] = row
+                if row["model"] not in model_names:
+                    pending_models.append(row["model"])
+                    model_names.add(row["model"])
+            missing = {row["inherit_id"] for row in ancestors if row["inherit_id"]} - rows.keys()
+    return [rows[key] for key in sorted(rows)]
+
+
 def build_projection_source_token(env, *, model_name, menu_id=None, action_id=None):
     specifications = [
         ("ir.ui.view", [("model", "=", model_name)]),
@@ -445,6 +476,8 @@ def build_projection_source_token(env, *, model_name, menu_id=None, action_id=No
                 str(latest.write_date or "") if latest else "",
                 str(getattr(latest, "latest_version", "") or "") if latest else "",
             ])
+            if model_code == "ir.ui.view" and "arch_db" in model._fields:
+                versions.append(["native_search_views", _search_view_sources(model, model_name)])
         for model_code in optional_models:
             if model_code not in env:
                 continue

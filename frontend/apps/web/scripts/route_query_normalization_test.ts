@@ -7,6 +7,15 @@ import {
 import { pickContractNavQuery } from '../src/app/navigationContext';
 import { resolveRoutePresetAppliedLabel } from '../src/app/runtime/actionViewRoutePresetRuntime';
 
+assert.deepEqual(
+  pickContractNavQuery({ view_mode: 'pivot', analysis_group: 'group_project', search: 'labor' }, { view_mode: 'graph' }),
+  { view_mode: 'graph', analysis_group: 'group_project', search: 'labor' },
+);
+assert.deepEqual(
+  pickContractNavQuery({ analysis_group: 'group_project' }, { analysis_group: undefined, analysis_group_cleared: '1' }),
+  { analysis_group_cleared: '1' },
+);
+
 const malformedActionQuery = normalizeEmbeddedSceneQuery({
   menu_id: '379&action_id=506&view_mode=tree',
 });

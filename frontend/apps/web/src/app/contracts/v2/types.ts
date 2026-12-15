@@ -827,6 +827,7 @@ export interface ContractV2AnalysisSourceAuthority {
 export interface ContractV2AnalysisProfile {
   measures: ContractV2Dictionary[];
   dimensions: ContractV2Dictionary[];
+  queryRevision: string;
   defaults?: ContractV2Dictionary;
   typeDefault?: string;
   sourceAuthority: ContractV2AnalysisSourceAuthority;

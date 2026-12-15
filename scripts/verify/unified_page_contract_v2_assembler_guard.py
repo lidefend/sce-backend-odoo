@@ -31,7 +31,7 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v270"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v288"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
@@ -120,11 +120,15 @@ ASSEMBLED_CACHE_INPUTS = (
     # single capability rule.  All of them are runtime inputs of the assembled
     # contract, so a change to any of them must invalidate the served cache.
     "addons/smart_core/core/native_relation_domain.py",
+    "addons/smart_core/core/native_analysis_metadata.py",
     "addons/smart_core/core/native_relation_context.py",
     "addons/smart_core/core/native_relation_search.py",
+    "addons/smart_core/core/native_search_periods.py",
     "addons/smart_core/core/native_qweb_semantics.py",
     "addons/smart_core/app_config_engine/services/view_Parser/base.py",
     "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Kanban Pivot Graph.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers_Calendar_Gantt Activity.py",
     "addons/smart_core/core/unified_page_contract_v2_permissions.py",
     "addons/smart_core/utils/collection_action_capability.py",
     "addons/smart_core/utils/contract_governance.py",
@@ -135,7 +139,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/contract_governance_field_semantics.py",
     "addons/smart_core/utils/native_field_descriptor.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = '4d52940f80515c8f483d1bb64089e94f8fb287336548eefc5d6d57cfb62a3dc1'
+ASSEMBLED_CACHE_INPUTS_SHA256 = '1783b86163ba6a140a65ae7ac7093fc47668cd3af5fdde3d0dd71f5b67663e45'
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and

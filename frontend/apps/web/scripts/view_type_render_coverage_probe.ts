@@ -180,14 +180,16 @@ const analysisAuthority = (viewType: 'pivot' | 'graph') => ({
   runtime_carrier: `ui.contract.v2.layoutContract.${viewType}Profile`,
 });
 const pivotProfile = {
+  queryRevision: 'a'.repeat(64),
   measures: [{ name: 'amount', label: 'Amount', fieldType: 'monetary' }],
   dimensions: [{ name: 'date', label: 'Date', fieldType: 'date', axis: 'col' }],
-  defaults: {}, sourceAuthority: analysisAuthority('pivot'),
+  defaults: { rowGroupBy: [], columnGroupBy: ['date'], measures: ['amount'], disableLinking: false, order: '' }, sourceAuthority: analysisAuthority('pivot'),
 };
 const graphProfile = {
+  queryRevision: 'a'.repeat(64),
   measures: [{ name: 'amount', label: 'Amount', fieldType: 'monetary' }],
   dimensions: [{ name: 'project_id', label: 'Project', fieldType: 'many2one' }],
-  typeDefault: 'bar', sourceAuthority: analysisAuthority('graph'),
+  typeDefault: 'bar', defaults: { groupBy: ['project_id'], measure: 'amount', disableLinking: false, stacked: true, cumulated: false, cumulatedStart: false, order: '' }, sourceAuthority: analysisAuthority('graph'),
 };
 const decodedPivot = decodeContractV2Snapshot({
   ...activityPayload,
@@ -203,12 +205,21 @@ const decodedGraph = decodeContractV2Snapshot({
     ...layoutWithoutProfile, layoutType: 'graph', graphProfile,
   },
 });
-const pivotModel = resolveAnalysisSurfaceModel(createContractV2Store(decodedPivot), 'pivot', [
-  { id: 1, date: '2026-09', amount: 12 }, { id: 2, date: '2026-09', amount: 8 },
-]);
-const graphModel = resolveAnalysisSurfaceModel(createContractV2Store(decodedGraph), 'graph', [
-  { id: 1, project_id: [7, 'Project A'], amount: 20 },
-]);
+const aggregate = (profile: typeof pivotProfile | typeof graphProfile, value: unknown) => ({
+  scope: 'filtered_dataset', dimensions: profile.dimensions, measures: profile.measures,
+  groups: [{ key: 'group', values: [value], measures: { amount: 20 } }],
+  totals: { measures: { amount: 231 }, recordCount: 21 }, nextOffset: null,
+});
+const request = { scene_key: 'entry.test', query_revision: 'a'.repeat(64), measures: ['amount'], context: {} };
+const pivotModel = resolveAnalysisSurfaceModel(createContractV2Store(decodedPivot),
+  { ...request, view_type: 'pivot', dimensions: ['date'], pivot_axes: { row: [], column: ['date'] }, intervals: { date: 'month' } }, {
+    ...aggregate(pivotProfile, '2026-09'),
+    dimensions: [{ ...pivotProfile.dimensions[0], interval: 'month', intervalOptions: ['year', 'quarter', 'month', 'week', 'day'] }],
+    groups: [{ key: 'group', values: ['2026-09'], measures: { amount: 20 }, axisKeys: { row: 'all', column: 'month' } }],
+    pivotMargins: { row: [{ key: 'all', measures: { amount: 231 } }], column: [{ key: 'month', measures: { amount: 20 } }] },
+  });
+const graphModel = resolveAnalysisSurfaceModel(createContractV2Store(decodedGraph),
+  { ...request, view_type: 'graph', dimensions: ['project_id'] }, aggregate(graphProfile, [7, 'Project A']));
 
 const evidence = {
   scope: 'view_type_render_coverage',

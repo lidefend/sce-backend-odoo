@@ -50,6 +50,9 @@ class _ElementWrapper:
     def __eq__(self, other):
         return isinstance(other, _ElementWrapper) and self._element is other._element
 
+    def __hash__(self):
+        return hash(self._element)
+
     def xpath(self, expr):
         if expr.startswith("./") and not expr.startswith(".//"):
             tag = expr[2:]

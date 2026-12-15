@@ -1164,3 +1164,35 @@
 - 必须：Assert each required CSV field individually or compare a projected subset; reserve complete-row equality for schemas with an exact declared column set.
 - 验证：Re-run verify.product.fact_closure.orm after changing the template assertion to compare required fields one by one.
 - 来源：.runtime/test-baseline/1797152196671185680/odoo.log: template row dict_items mismatch at test_scenario_direct_entry_initialization.py line 310
+
+### PIT-144 — 分析搜索面板必须来自 Action 生效搜索视图
+
+- 现象：通用 Search View 解析器已包含面板字段，安装态发布契约却缺少 search_panel，分析页无法取候选及计数。
+- 根因：Action 使用 app.search.config 单独解析，原路径跳过面板字段，模型默认 Search View 编排也可能覆盖 Action 自有面板。
+- 必须：在已解析的 Action Search View 生成面板身份及设置，备用视图编排禁止覆盖面板。候选范围验证必须回读最终发布契约。
+- 验证：唯一 ORM 门禁以已安装劳务报表继承视图核对面板、计数、范围、下钻和工作簿，并用同源码浏览器路径对账。
+- 来源：NATIVE-ANALYSIS-20261215 20a7fdfe6 .runtime/test-baseline/1797320259970949435/receipt.json
+
+### PIT-145 — 搜索视图定义的原地修改必须使契约缓存失效
+
+- 现象：Action 和 Search View ID 保持不变时，继承视图改了筛选域，热缓存仍交付旧筛选和旧分析查询版本。
+- 根因：缓存源令牌只绑定最新视图记录写入时间，同一事务内变更无差异，非最新的继承视图也可能未反映在令牌。
+- 必须：缓存源令牌绑定原生 Search View 结构和继承事实，分析查询版本绑定交付的搜索声明。
+- 验证：在安装态与真实浏览器热缓存中原地改域，核对新聚合金额，旧统计、下钻与工作簿请求拒绝。
+- 来源：NATIVE-ANALYSIS-20261215 2451cac6c .runtime/test-baseline/1797321166544105875/receipt.json
+
+### PIT-146 — 前端调用新 Intent 时必须发布其契约目录
+
+- 现象：实际分析请求可执行，但集成预检没有办法从前端清单确认分析 Intent 已发布。
+- 根因：回读覆盖了运行态处理器，生成目录与前端权威登记未同步。
+- 必须：新增 Intent 同时生成发布目录并登记前端消费出处，保持静态守卫与运行态契约证明。
+- 验证：verify.contract.catalog 与 verify.frontend.decision_authority.unit 均通过。
+- 来源：NATIVE-ANALYSIS-20261215 .runtime/native-analysis-inventory/hierarchy-generated-preflight-r2.log
+
+### PIT-147 — 分析页原生控件的职责应由设计系统接管
+
+- 现象：透视和层级筛选通过运行回读，但发布预检识别出分析页、配置面板与矩阵的原生行为绕过。
+- 根因：分析页面直接管理控件 DOM 和按钮外观，未复用设计系统控制入口。
+- 必须：使用共享折叠、单复选和按钮，原生选择器与矩阵的 HTML 语义落在设计系统适配器。
+- 验证：ci.generated_evidence.preflight 与 verify.frontend.primitive_adapter.unit 均通过，并按实际交互标签回读浏览器。
+- 来源：NATIVE-ANALYSIS-20261215 .runtime/native-analysis-inventory/hierarchy-generated-preflight-r3.log

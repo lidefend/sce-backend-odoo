@@ -1,10 +1,9 @@
 """Search controls and execution identity for native relation candidate lists."""
 
 import json
-from datetime import datetime, time, timezone
+from datetime import datetime
 from hashlib import sha256
 from xml.etree import ElementTree
-from zoneinfo import ZoneInfo
 
 from odoo import _, fields
 from odoo.exceptions import AccessError
@@ -12,9 +11,13 @@ from odoo.osv.expression import AND, OR
 from odoo.tools.safe_eval import safe_eval
 
 from .contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
+from .native_action_search_view import native_search_items
 from .native_relation_context import (
     RELATION_DRAFT_CONTEXT_REQUIRED, NativeRelationContextError, NativeRelationDraftContextRequired,
     SCOPE_KEYS, record_context, resolve_candidate_domain,
+)
+from .native_search_periods import (
+    NATIVE_SEARCH_PERIODS, native_default_periods, native_period_domain, valid_search_periods,
 )
 from .relation_action_authority import _entry_source, _relation_fields
 
@@ -23,57 +26,7 @@ class RelationSearchError(ValueError):
     pass
 
 
-_PERIODS = {
-    "this_month": "本月",
-    "last_month": "上月", "antepenultimate_month": "上上月",
-    "first_quarter": "第一季度", "second_quarter": "第二季度",
-    "third_quarter": "第三季度", "fourth_quarter": "第四季度",
-    "this_year": "本年", "last_year": "上年", "antepenultimate_year": "上上年",
-}
 _INTERVALS = {"year", "quarter", "month", "week", "day"}
-
-
-_MONTH_OFFSETS = {"this_month": 0, "last_month": -1, "antepenultimate_month": -2}
-_QUARTER_MONTHS = {"first_quarter": 1, "second_quarter": 4, "third_quarter": 7, "fourth_quarter": 10}
-_YEAR_OFFSETS = {"this_year": 0, "last_year": -1, "antepenultimate_year": -2}
-
-
-def _shift_month(date, months):
-    year, month = divmod(date.year * 12 + date.month - 1 + months, 12)
-    return date.replace(year=year, month=month + 1, day=1)
-
-
-def _date_bounds(today, periods):
-    years, parts = [], []
-    for period in periods:
-        if period in _YEAR_OFFSETS:
-            years.append(today.year + _YEAR_OFFSETS[period])
-        elif period in _MONTH_OFFSETS:
-            month = _shift_month(today, _MONTH_OFFSETS[period])
-            parts.append((month.year, month.month, 1))
-        else:
-            parts.append((today.year, _QUARTER_MONTHS[period], 3))
-    if years and parts:
-        parts = [(year, month, months) for year in years for _, month, months in parts]
-    elif years:
-        parts = [(year, 1, 12) for year in years]
-    for year, month, months in parts:
-        start = today.replace(year=year, month=month, day=1)
-        yield start, _shift_month(start, months)
-
-
-def _date_domain(target, field_name, start, stop):
-    if target._fields[field_name].type == "datetime":
-        tz = ZoneInfo(target.env.context.get("tz") or target.env.user.tz or "UTC")
-
-        def utc_midnight(value):
-            local = datetime.combine(value, time.min, tzinfo=tz)
-            return fields.Datetime.to_string(local.astimezone(timezone.utc).replace(tzinfo=None))
-
-        start, stop = utc_midnight(start), utc_midnight(stop)
-    else:
-        start, stop = fields.Date.to_string(start), fields.Date.to_string(stop)
-    return [(field_name, ">=", start), (field_name, "<", stop)]
 
 
 def _search_scope(target):
@@ -111,20 +64,12 @@ def compile_relation_search(target, view_id=None):
     scope = _search_scope(target)
     filters, grouping, facets = {}, {}, {}
 
-    def visit(container, path):
-        group_start = 0
-        for index, node in enumerate(container):
-            occurrence = f"{path}/{index}"
-            if node.tag != "filter":
-                group_start = index + 1
-            if node.tag == "group":
-                visit(node, occurrence)
-            elif node.tag == "filter":
-                if append_filter(node, occurrence, f"{path}/{group_start}"):
-                    group_start = index + 1
-            elif node.tag == "searchpanel":
-                for field_index, facet in enumerate(node.findall("field")):
-                    append_facet(facet, f"{occurrence}/{field_index}")
+    def is_group_by(node):
+        try:
+            context = _native_expression(node.get("context"), scope, {})
+        except (TypeError, NameError, ValueError, AttributeError):
+            return False
+        return isinstance(context, dict) and bool(context.get("group_by"))
 
     def append_filter(node, identity, group):
         label = node.get("string") or node.get("name")
@@ -132,7 +77,7 @@ def compile_relation_search(target, view_id=None):
             options = _native_expression(node.get("context"), scope, {})
             group_fields = options.get("group_by") if isinstance(options, dict) else None
             if _native_expression(node.get("invisible"), scope, False):
-                return bool(group_fields)
+                return
             domain = _native_expression(node.get("domain"), scope, [])
         except (TypeError, NameError, ValueError, AttributeError):
             filters[identity] = ({"id": identity, "label": label, "available": False, "reason_code": "RELATION_SEARCH_FILTER_UNRESOLVED"}, None)
@@ -141,7 +86,7 @@ def compile_relation_search(target, view_id=None):
         if group_fields and set(options) == {"group_by"} and not domain and not date_field:
             declared = [group_fields] if isinstance(group_fields, str) else group_fields
             if not isinstance(declared, (list, tuple)):
-                return True
+                return
             for position, grouping_field in enumerate(declared):
                 if not isinstance(grouping_field, str):
                     continue
@@ -155,7 +100,7 @@ def compile_relation_search(target, view_id=None):
                     grouping_field = f"{name}:month"
                 group_id = f"{identity}/{position}"
                 grouping[group_id] = {"id": group_id, "label": label, "field": grouping_field}
-            return True
+            return
         foreign_context = not isinstance(options, dict) or bool(options)
         readable_date = not date_field or metadata.get(date_field, {}).get("type") in {"date", "datetime"}
         if foreign_context or not isinstance(domain, (list, tuple)) or not readable_date:
@@ -163,9 +108,9 @@ def compile_relation_search(target, view_id=None):
             return
         row = {"id": identity, "label": label, "available": True, "combination_group": group}
         if date_field:
-            row["periods"] = [{"id": key, "label": _(label)} for key, label in _PERIODS.items()]
-            defaults = [key.strip() for key in (node.get("default_period") or "this_month").split(",")]
-            if any(key not in _PERIODS for key in defaults):
+            row["periods"] = [{"id": key, "label": _(label)} for key, label in NATIVE_SEARCH_PERIODS.items()]
+            defaults = native_default_periods(node.get("default_period"))
+            if not valid_search_periods(defaults):
                 filters[identity] = ({"id": identity, "label": label, "available": False,
                                       "reason_code": "RELATION_SEARCH_FILTER_UNRESOLVED"}, None)
                 return
@@ -203,7 +148,12 @@ def compile_relation_search(target, view_id=None):
             row["reason_code"] = "RELATION_SEARCH_FACET_UNSUPPORTED"
         facets[identity] = row
 
-    visit(root, "/search")
+    for node, occurrence, group in native_search_items(root, is_group_by):
+        if node.tag == "searchpanel":
+            for field_index, facet in enumerate(node.findall("field")):
+                append_facet(facet, f"{occurrence}/{field_index}")
+        else:
+            append_filter(node, occurrence, group or occurrence)
     view_id = view.get("id") or 0
     controls = [[item[0] for item in filters.values()], list(grouping.values()), list(facets.values())]
     identity_data = json.dumps([target._name, view_id, arch, controls], sort_keys=True, ensure_ascii=False)
@@ -343,15 +293,9 @@ def _select_filters(target, requested, definitions):
         row, (domain, date_field) = current
         periods = selection.get("periods", row.get("default_periods"))
         if date_field:
-            allowed = {period["id"] for period in row["periods"]}
-            if (not isinstance(periods, list) or not periods or len(periods) > len(allowed)
-                    or not all(isinstance(period, str) and period in allowed for period in periods)
-                    or len(set(periods)) != len(periods)):
+            if not valid_search_periods(periods):
                 raise RelationSearchError("RELATION_SEARCH_FILTER_UNAVAILABLE")
-            today = fields.Date.context_today(target)
-            date_domains = [_date_domain(target, date_field, start, stop)
-                            for start, stop in _date_bounds(today, periods)]
-            domain = AND([domain, OR(date_domains)])
+            domain = AND([domain, native_period_domain(target, date_field, periods)])
         elif "periods" in selection:
             raise RelationSearchError("RELATION_SEARCH_FILTER_UNAVAILABLE")
         groups.setdefault(row["combination_group"], []).append(domain)
@@ -417,11 +361,11 @@ def prepare_relation_search(handler, model, search, params, context):
         raise RelationSearchError("RELATION_SEARCH_FACET_UNAVAILABLE")
     domain = AND([resolve_candidate_domain(parent, search["source"]["field"], node.get("domain")),
                   entry.get("domain") or [], _select_filters(target, filters, definitions),
-                  _select_facets(target, facets, facet_values)])
+                  select_facet_domain(target, facets, facet_values)])
     return target, domain, groups[group]["field"] if group else None, [facets[key] for key in facet_ids]
 
 
-def _select_facets(target, facets, selected):
+def select_facet_domain(target, facets, selected):
     domain = []
     for key, values in selected.items():
         facet = facets.get(key)
@@ -444,7 +388,20 @@ def _select_facets(target, facets, selected):
     return domain
 
 
-def facet_results(target, facets, domain):
+def hierarchical_facet_relation_domain(target, field_name, root=None):
+    """Constrain hierarchy queries through the related model's own read rules."""
+    field = target._fields[field_name]
+    related = target.env[field.comodel_name]
+    related.check_access_rights("read")
+    if field.auto_join:
+        raise RelationSearchError("RELATION_SEARCH_FACET_UNAVAILABLE")
+    related_domain = [("id", "child_of", root)] if root is not None else [("id", "!=", False)]
+    if related._active_name and related.env.context.get("active_test", True):
+        related_domain.append((related._active_name, "=", True))
+    return [(field_name, "any", related_domain)]
+
+
+def facet_results(target, facets, domain, *, section_domains=None):
     result = []
     for facet in facets:
         method = target.search_panel_select_range if facet["select"] == "one" else target.search_panel_select_multi_range
@@ -452,9 +409,12 @@ def facet_results(target, facets, domain):
             field = target._fields[facet["field"]]
             if field.type != "selection":
                 target.env[field.comodel_name].check_access_rights("read")
+            hierarchical = facet.get("hierarchical", False)
+            search_domain = AND([domain, hierarchical_facet_relation_domain(target, facet["field"])]) if hierarchical else domain
             values = method(
-                facet["field"], search_domain=domain, enable_counters=facet["count"],
-                expand=False, hierarchize=False, limit=facet["limit"],
+                facet["field"], search_domain=search_domain, enable_counters=facet["count"],
+                expand=False, hierarchize=hierarchical, limit=facet["limit"],
+                **((section_domains or {}).get(facet["id"]) or {}),
             )
             rows = values.get("values", [])
             if rows and field.type != "selection":
@@ -467,11 +427,13 @@ def facet_results(target, facets, domain):
             result.append({"id": facet["id"], "status": "unavailable", "reason_code": "RELATION_SEARCH_FACET_UNAVAILABLE"})
             continue
         row = {"id": facet["id"]}
+        parent_field = values.get("parent_field") if hierarchical else None
         if values.get("error_msg"):
             row.update(status="unavailable", reason_code="RELATION_SEARCH_FACET_LIMIT")
         else:
             row.update(status="available", values=[
                 {"id": value["id"], "label": value["display_name"],
+                 **({"parentId": value[parent_field] or None} if parent_field else {}),
                  **({"count": value["__count"]} if facet["count"] else {})}
                 for value in rows
             ])

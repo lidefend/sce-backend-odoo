@@ -519,51 +519,119 @@
         />
       </template>
     </ActivityPage>
-    <AnalysisPage
-      v-else-if="viewMode === 'pivot' || viewMode === 'graph'"
-      :title="vm.page.title"
-      :model="analysisSurfaceModel"
-      :labels="{
-        pivotEyebrow: t('analysis_pivot_eyebrow', '原生透视分析'),
-        graphEyebrow: t('analysis_graph_eyebrow', '原生图表分析'),
-        groupSuffix: t('analysis_group_suffix', '个分组'),
-        unavailable: t('analysis_unavailable', '分析视图契约不可用'),
-        emptyTitle: t('analysis_empty_title', '暂无分析数据'),
-        emptyHint: t('analysis_empty_hint', '当前筛选范围内没有可汇总的数据。'),
-      }"
-    >
-      <template v-if="showTopActionToolbar" #toolbar>
-        <ActionSurfaceToolbar
-          v-bind="collectionToolbarProps"
-          v-on="collectionToolbarEvents"
-          :show-filter="false"
-          :filter-primary="[]"
-          :filter-overflow="[]"
-          :show-saved-filter="false"
-          :saved-filter-primary="[]"
-          :saved-filter-overflow="[]"
-          :sort-options="[]"
-          :show-group="false"
-          :group-primary="[]"
-          :group-overflow="[]"
-          :custom-filter-enabled="false"
-          :custom-filter-fields="[]"
-          :active-filter-key="''"
-          :active-saved-filter-key="''"
-          :sort-value="''"
-          :custom-filter-label="toolbarUiLabel('custom_filter', '自定义筛选')"
-          :custom-group-label="toolbarUiLabel('custom_group', '自定义分组')"
-          :favorite-save-label="toolbarUiLabel('favorite_save', '收藏')"
-          :active-custom-filter-label="''"
-          :active-group-label="''"
-          :active-group-key="''"
-          :custom-group-enabled="false"
-          :custom-group-fields="[]"
-          :favorite-save-enabled="false"
-          :active-condition-count="0"
-        />
-      </template>
-    </AnalysisPage>
+    <template v-else-if="viewMode === 'pivot' || viewMode === 'graph'">
+      <AnalysisPage
+        v-if="status !== 'loading'"
+        :title="vm.page.title"
+        :model="analysisModel"
+        :expanded-date-filter="expandedAnalysisDateFilter"
+        :search-panel-open="analysisPanelOpen"
+        :view-type="viewMode"
+        :error="analysisError"
+        :offset="analysisRequest?.offset || 0"
+        :previous-offset="analysisPageHistory.at(-1) || 0"
+        :drilling="analysisDrilling"
+        :drilldown="analysisDrilldown"
+        :drilldown-error="analysisDrilldownError"
+        :record-entry-available="analysisRecordEntryAvailable"
+        :pivot-limits="analysisPivotLimits"
+        :pivot-customized="analysisPivotCustomized"
+        :exporting="analysisExporting"
+        :export-error="analysisExportError"
+        :branches="analysisBranches"
+        :labels="{
+          totalLabel: t('analysis_total', '合计'),
+          searchPanel: t('analysis_search_panel', '筛选面板'),
+          panelUnavailable: t('analysis_search_panel_unavailable', '该筛选暂不可用'),
+          panelLimit: t('analysis_search_panel_limit', '候选过多，请缩小查询范围'),
+          panelClear: t('analysis_search_panel_clear', '清除选择'),
+          measure: t('analysis_measure', '度量'),
+          rowGroup: t('analysis_row_group', '行分组'),
+          columnGroup: t('analysis_column_group', '列分组'),
+          transpose: t('analysis_transpose', '交换行列'),
+          pivotLayout: t('analysis_pivot_layout', '配置透视'),
+          addDimension: t('analysis_add_dimension', '添加维度'),
+          removeDimension: t('analysis_remove_dimension', '移除'),
+          moveUp: t('analysis_move_up', '上移'),
+          moveDown: t('analysis_move_down', '下移'),
+          applyLayout: t('analysis_apply_layout', '应用'),
+          resetLayout: t('analysis_reset_layout', '恢复视图设置'),
+          exportPivot: t('analysis_export_window', '导出当前窗口'),
+          exportBranch: t('analysis_export_branch', '导出分支窗口'),
+          expandBranch: t('analysis_expand_branch', '展开分支'),
+          closeBranch: t('analysis_close_branch', '收起分支'),
+          loadingBranch: t('analysis_loading_branch', '正在读取分支'),
+          expand: t('analysis_expand_level', '展开下一层'),
+          collapse: t('analysis_collapse_level', '折叠一层'),
+          interval: t('analysis_date_interval', '日期粒度'),
+          searchGroup: t('analysis_search_group', '搜索分组'),
+          viewGrouping: t('analysis_view_grouping', '使用视图分组'),
+          defaultGrouping: t('analysis_default_grouping', '使用默认搜索分组'),
+          defaultFilters: t('analysis_default_filters', '默认筛选'),
+          intervalLabels: {
+            year: t('analysis_interval_year', '年'), quarter: t('analysis_interval_quarter', '季度'),
+            month: t('analysis_interval_month', '月'), week: t('analysis_interval_week', '周'),
+            day: t('analysis_interval_day', '日'),
+          },
+          recordCount: t('analysis_record_count', '记录数'),
+          emptyTitle: t('analysis_empty_title', '暂无分析数据'),
+          emptyHint: t('analysis_empty_hint', '当前筛选范围内没有可汇总的数据。'),
+          chartUnavailable: t('analysis_chart_unavailable', '当前数据无法按已声明的图型展示'),
+          chartNumericMeasureRequired: t('analysis_chart_numeric_measure_required', '图表仅支持数值度量，请选择数值指标或切换到透视表。'),
+          axisPage: t('analysis_axis_page', '分组分页'),
+          previous: t('analysis_previous_groups', '上一组结果'),
+          next: t('analysis_next_groups', '下一组结果'),
+          previousRecords: t('pagination_prev', '上一页'),
+          nextRecords: t('pagination_next', '下一页'),
+          record: t('analysis_record', '记录'),
+          loading: t('analysis_drilldown_loading', '正在读取分组记录'),
+          close: t('analysis_close_drilldown', '关闭明细'),
+        }"
+        @page="pageAnalysis"
+        @measure="selectAnalysisMeasure"
+        @pivot-level="changePivotLevel"
+        @pivot-edit="editPivotLayout"
+        @pivot-reset="resetPivotLayout"
+        @export-pivot="exportAnalysisPivot"
+        @branch="openAnalysisBranch"
+        @close-branch="closeAnalysisBranch"
+        @branch-page="pageAnalysisBranch"
+        @pivot-page="pagePivotAxis"
+        @transpose="transposePivot"
+        @interval="selectAnalysisInterval"
+        @search-group="selectAnalysisSearchGroup"
+        @search-period="selectAnalysisPeriod"
+        @toggle-date-filter="toggleAnalysisDateFilter"
+        @toggle-search-panel="analysisPanelOpen = !analysisPanelOpen"
+        @search-panel="chooseAnalysisPanelValues"
+        @drilldown="openAnalysisDrilldown"
+        @drilldown-page="pageAnalysisDrilldown"
+        @close-drilldown="clearAnalysisDrilldown"
+        @open-record="openAnalysisRecord"
+      >
+        <template v-if="showTopActionToolbar" #toolbar>
+          <ActionSurfaceToolbar
+            v-bind="collectionQueryToolbarProps"
+            v-on="analysisQueryToolbarEvents"
+            :total-count="analysisModel?.recordCount ?? null"
+            :show-filter="contractFilterChips.length > 0"
+            :active-filter-keys="analysisModel?.activeFilters ?? []"
+            :filter-primary="contractPrimaryFilterChips"
+            :filter-overflow="contractOverflowFilterChips"
+            :show-saved-filter="contractSavedFilterChips.length > 0"
+            :saved-filter-primary="savedFilterPrimaryChips"
+            :saved-filter-overflow="savedFilterOverflowChips"
+            :sort-options="[]"
+            :show-group="false"
+            :custom-group-enabled="false"
+            :favorite-save-enabled="false"
+            :active-condition-count="toolbarActiveConditionCount - Number(Boolean(activeContractFilterKey)) + (analysisModel?.activeFilters.length ?? 0) + (analysisModel?.panel.filter((section) => section.activeValues.length).length ?? 0)"
+            @clear-all="clearAllListConditions"
+          />
+        </template>
+      </AnalysisPage>
+      <ProductLoadingSkeleton v-else :title="vm.page.title" :loading-label="t('analysis_loading', '正在读取分析结果')" />
+    </template>
     <section v-else-if="isSectionVisible('advanced_view', { defaultEnabled: pageSectionEnabled('advanced_view', true), tag: 'section' })" class="advanced-view" :style="getSectionStyle('advanced_view')">
       <header class="advanced-view-head">
         <h3>{{ vm.content.advanced?.title }}</h3>
@@ -673,7 +741,14 @@ import { resolveCalendarSurfaceModel } from '../app/contracts/actionViewCalendar
 import ActivityPage from '../pages/ActivityPage.vue';
 import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivityContract';
 import AnalysisPage from '../pages/AnalysisPage.vue';
-import { resolveAnalysisSurfaceModel } from '../app/contracts/actionViewAnalysisContract';
+import { downloadBase64 } from '../app/runtime/actionViewSelectionExportRuntime';
+import {
+  buildAnalysisRequest,
+  isAnalysisPanelValue,
+  pivotLevelLimits, resolveAnalysisSurfaceModel, type AnalysisPanelValue, type AnalysisRequest, type PivotAxis, type PivotEdit, type PivotSelection,
+  type AnalysisBranchState, type AnalysisDrilldownPage, type AnalysisIntervalSelection, type AnalysisSurfaceModel, type AnalysisViewType,
+} from '../app/contracts/actionViewAnalysisContract';
+import { intentRequest } from '../api/intents';
 import StatusPanel from '../components/StatusPanel.vue';
 import DevContextPanel from '../components/DevContextPanel.vue';
 import GroupSummaryBar from '../components/GroupSummaryBar.vue';
@@ -1050,11 +1125,27 @@ const lastTraceId = ref('');
 const records = ref<Array<Record<string, unknown>>>([]);
 const activitySurfaceModel = computed(() => resolveActivitySurfaceModel(actionContract.value, records.value));
 const calendarSurfaceModel = computed(() => resolveCalendarSurfaceModel(actionContract.value, records.value));
-const analysisSurfaceModel = computed(() => resolveAnalysisSurfaceModel(
-  actionContract.value,
-  viewMode.value === 'graph' ? 'graph' : 'pivot',
-  records.value,
-));
+const analysisModel = ref<AnalysisSurfaceModel | null>(null);
+const expandedAnalysisDateFilter = ref('');
+const analysisPanelOpen = ref(false);
+const analysisExporting = ref(false);
+const analysisExportError = ref('');
+const analysisBranches = shallowRef<AnalysisBranchState[]>([]);
+const analysisError = ref('');
+const analysisRequest = ref<AnalysisRequest | null>(null);
+const analysisPageHistory = ref<number[]>([]);
+const analysisDrilldown = ref<AnalysisDrilldownPage | null>(null);
+let analysisDrilldownSelection: { key: string; branchId?: string } | null = null;
+const analysisDrilling = ref(false);
+const analysisDrilldownError = ref('');
+let analysisDrilldownOwner = 0;
+let pendingPivotWindow: Record<PivotAxis, number> | undefined;
+let pendingAnalysisOffset: number | undefined;
+let selectedAnalysisMeasure = '';
+let analysisPivot: PivotSelection | undefined;
+const analysisIntervals: Partial<Record<AnalysisViewType, AnalysisIntervalSelection>> = {};
+const analysisPivotCustomized = ref(false);
+const analysisPivotLimits = ref<Record<PivotAxis, number>>({ row: 0, column: 0 });
 const listTotalCount = ref<number | null>(null);
 const listOffset = ref(readActivityListOffset(route.query.list_offset));
 const listAggregates = ref<Record<string, Record<string, unknown>>>({});
@@ -1984,6 +2075,83 @@ const {
   applyRoutePatchAndReload,
 });
 
+function routeAnalysisFilters(query: Record<string, unknown>): string[] | undefined {
+  const raw = query.analysis_filters;
+  if (typeof raw === 'string' && raw) return [raw];
+  if (Array.isArray(raw) && raw.every((key) => typeof key === 'string' && key)) return raw as string[];
+  return query.analysis_filters_cleared === '1' ? [] : undefined;
+}
+
+function routeAnalysisPeriods(query: Record<string, unknown>): Record<string, string[]> | undefined {
+  const raw = query.analysis_periods;
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'string') throw new Error('ANALYSIS_DATE_FILTER_UNAVAILABLE');
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+    || Object.values(parsed).some((periods) => !Array.isArray(periods) || periods.some((key) => typeof key !== 'string'))) {
+    throw new Error('ANALYSIS_DATE_FILTER_UNAVAILABLE');
+  }
+  return parsed as Record<string, string[]>;
+}
+
+function replaceAnalysisFilters(keys: string[], periods = analysisRequest.value?.search_periods ?? {}) {
+  const selection = Object.fromEntries(Object.entries(periods).filter(([key]) => keys.includes(key)));
+  void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, {
+    preset_filter: undefined, analysis_filters: keys.length ? keys : undefined,
+    analysis_filters_cleared: keys.length ? undefined : '1',
+    analysis_periods: Object.keys(selection).length ? JSON.stringify(selection) : undefined,
+  }));
+}
+
+function toggleAnalysisFilter(key: string) {
+  if (!contractFilterChips.value.some((chip) => chip.key === key)) return;
+  const previous = analysisModel.value?.activeFilters ?? [];
+  replaceAnalysisFilters(previous.includes(key) ? previous.filter((item) => item !== key) : [...previous, key]);
+}
+
+function removeAnalysisFilter(key?: string) {
+  replaceAnalysisFilters(key ? (analysisModel.value?.activeFilters ?? []).filter((item) => item !== key) : []);
+}
+
+function routeAnalysisPanel(query: Record<string, unknown>): Record<string, AnalysisPanelValue[]> | undefined {
+  const raw = query.analysis_panel;
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'string') throw new Error('ANALYSIS_SEARCH_PANEL_UNAVAILABLE');
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+    || Object.values(parsed).some((values) => !Array.isArray(values) || !values.every(isAnalysisPanelValue))) {
+    throw new Error('ANALYSIS_SEARCH_PANEL_UNAVAILABLE');
+  }
+  return parsed as Record<string, AnalysisPanelValue[]>;
+}
+
+function chooseAnalysisPanelValues(key: string, values: AnalysisPanelValue[]) {
+  const sections = analysisModel.value?.panel ?? [];
+  if (!sections.some((section) => section.id === key && section.status === 'available')) return;
+  const selection = Object.fromEntries(sections.filter((section) => section.id !== key && section.activeValues.length)
+    .map((section) => [section.id, section.activeValues]));
+  if (values.length) selection[key] = values;
+  void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, {
+    analysis_panel: JSON.stringify(selection),
+  }));
+}
+
+function toggleAnalysisDateFilter(key: string) {
+  expandedAnalysisDateFilter.value = expandedAnalysisDateFilter.value === key ? '' : key;
+}
+
+function selectAnalysisPeriod(key: string, period: string, checked: boolean) {
+  const model = analysisModel.value;
+  const filter = model?.dateFilters.find((item) => item.key === key);
+  if (!model || !filter?.options.some((item) => item.key === period)) return;
+  const selected = new Set(filter.activePeriods);
+  if (checked) selected.add(period);
+  else selected.delete(period);
+  const keys = model.activeFilters.filter((item) => item !== key);
+  if (selected.size) keys.push(key);
+  replaceAnalysisFilters(keys, { ...analysisRequest.value?.search_periods, [key]: [...selected] });
+}
+
 function applyContractFilter(key: string) {
   if (!key.trim()) return;
   showMoreContractFilters.value = false;
@@ -2029,7 +2197,11 @@ function clearCustomFilter() {
 }
 
 function clearAllListConditions() {
-  void applyRoutePatchAndReload(buildActionViewClearListConditionsPatch(), () => {
+  const analysis = viewMode.value === 'pivot' || viewMode.value === 'graph';
+  void applyRoutePatchAndReload({
+    ...buildActionViewClearListConditionsPatch(),
+    ...(analysis ? { analysis_filters: undefined, analysis_filters_cleared: '1', analysis_periods: undefined, analysis_panel: '{}' } : {}),
+  }, () => {
     toolbarSearchComposing.value = false;
     toolbarSearchDraft.value = searchTerm.value;
     showMoreContractFilters.value = false;
@@ -2063,6 +2235,294 @@ const {
   contractGroupByChips: routeGroupByChips,
   activeGroupByField,
 });
+function clearAnalysisDrilldown() {
+  analysisDrilldownOwner += 1;
+  analysisDrilldownSelection = null;
+  analysisDrilldown.value = null;
+  analysisDrilldownError.value = '';
+  analysisDrilling.value = false;
+}
+
+const analysisRecordEntryAvailable = computed(() =>
+  actionContract.value?.snapshot.nativeActionContract?.viewSet.orderedViews.some(
+    (entry) => entry.viewType === 'form' && entry.projectionStatus === 'ready' && entry.rendererStatus === 'ready',
+  ) === true,
+);
+
+function openAnalysisRecord(id: number) {
+  if (!analysisRecordEntryAvailable.value || !analysisDrilldown.value?.recordIds.includes(id)) return;
+  void router.push(buildPageRouteTarget(analysisRequest.value?.scene_key, {
+    ...resolveWorkspaceContextQuery(), record_id: id, view_mode: 'form', render_profile: 'readonly', return_url: route.fullPath,
+  }) as never);
+}
+
+function openAnalysisDrilldown(key: string, branchId?: string) {
+  clearAnalysisDrilldown();
+  analysisDrilldownSelection = { key, branchId };
+  void loadAnalysisDrilldown(key, 0, branchId);
+}
+
+function pageAnalysisDrilldown(offset: number) {
+  const page = analysisDrilldown.value;
+  if (!analysisDrilldownSelection || !page || analysisDrilling.value
+      || (offset !== page.previousOffset && offset !== page.nextOffset)) return;
+  const { key, branchId } = analysisDrilldownSelection;
+  void loadAnalysisDrilldown(key, offset, branchId);
+}
+
+async function loadAnalysisDrilldown(key: string, offset: number, branchId?: string) {
+  const query = analysisRequest.value;
+  const branch = analysisBranches.value.find(({ id }) => id === branchId);
+  if (!query || !analysisModel.value?.drilldownAllowed || (branchId && !branch?.model)) return;
+  const limit = 25;
+  const owner = ++analysisDrilldownOwner;
+  const generation = latestLoadGeneration;
+  analysisDrilling.value = true;
+  analysisDrilldownError.value = '';
+  const active = () => owner === analysisDrilldownOwner && isListLoadCurrent(generation);
+  try {
+    const reply = await intentRequest<AnalysisDrilldownPage>({
+      intent: 'api.data.aggregate', params: {
+        ...query, ...(branch ? { pivot_branch: branch.query } : {}),
+        drilldown: key, drilldown_page: { offset, limit },
+      }, silentErrors: true,
+    });
+    if (!active()) return;
+    if (reply.groupKey !== key || reply.offset !== offset
+      || !Number.isSafeInteger(reply.recordCount) || reply.recordCount < 0
+      || !Array.isArray(reply.recordIds) || reply.recordIds.length > limit
+      || reply.recordIds.some((id, index, ids) => !Number.isSafeInteger(id) || id <= (ids[index - 1] ?? 0))
+      || reply.previousOffset !== (offset ? Math.max(0, offset - limit) : null)
+      || reply.nextOffset !== (offset + limit < reply.recordCount ? offset + limit : null)) {
+      throw new Error('ANALYSIS_DRILLDOWN_RESULT_INVALID');
+    }
+    analysisDrilldown.value = reply;
+  } catch (err) {
+    if (active()) analysisDrilldownError.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    if (active()) analysisDrilling.value = false;
+  }
+}
+
+function closeAnalysisBranch(id: string) {
+  analysisBranches.value = analysisBranches.value.filter(({ query }) => !query.path.some(({ key }) => key === id));
+  clearAnalysisDrilldown();
+}
+
+async function fetchAnalysisBranch(branch: AnalysisBranchState) {
+  const query = analysisRequest.value;
+  const contract = actionContract.value;
+  if (!query || !contract) return;
+  const generation = latestLoadGeneration;
+  const payload = { ...query, pivot_branch: branch.query };
+  const replace = (finished: AnalysisBranchState) => {
+    if (isListLoadCurrent(generation) && analysisBranches.value.includes(branch)) {
+      analysisBranches.value = analysisBranches.value.map((item) => item === branch ? finished : item);
+    }
+  };
+  try {
+    const response = await intentRequest<unknown>({ intent: 'api.data.aggregate', params: payload, silentErrors: true });
+    replace({ ...branch, model: resolveAnalysisSurfaceModel(contract, payload, response), loading: false });
+  } catch (err) {
+    replace({ ...branch, error: err instanceof Error ? err.message : String(err), loading: false });
+  }
+}
+
+function openAnalysisBranch(axis: PivotAxis, id: string, label: string, parentId?: string) {
+  if (analysisBranches.value.some((branch) => branch.id === id)) {
+    closeAnalysisBranch(id);
+    return;
+  }
+  const parent = analysisBranches.value.find((branch) => branch.id === parentId);
+  if (parentId && (!parent?.model || parent.query.axis !== axis)) return;
+  const branch: AnalysisBranchState = {
+    id, label, query: {
+      axis, path: [...(parent?.query.path ?? []), { key: id, offset: parent?.query.offset ?? 0 }], offset: 0,
+    },
+    previous: [], model: null, loading: true, error: '',
+  };
+  analysisBranches.value = [...analysisBranches.value, branch];
+  void fetchAnalysisBranch(branch);
+}
+
+function pageAnalysisBranch(id: string, offset: number) {
+  const branch = analysisBranches.value.find((item) => item.id === id);
+  if (!branch?.model || (offset !== branch.model.nextOffset && offset !== branch.previous.at(-1))) return;
+  const updated = {
+    ...branch, query: { ...branch.query, offset }, model: null, loading: true, error: '',
+    previous: offset > branch.query.offset ? [...branch.previous, branch.query.offset] : branch.previous.slice(0, -1),
+  };
+  clearAnalysisDrilldown();
+  analysisBranches.value = analysisBranches.value.filter((item) =>
+    item === branch || !item.query.path.some(({ key }) => key === id),
+  ).map((item) => item === branch ? updated : item);
+  void fetchAnalysisBranch(updated);
+}
+
+async function exportAnalysisPivot(branchId?: string) {
+  const query = analysisRequest.value;
+  const branch = analysisBranches.value.find(({ id }) => id === branchId);
+  const model = branchId ? branch?.model : analysisModel.value;
+  if (!query || !model?.pivotExport || !model.recordCount || analysisExporting.value) return;
+  const generation = latestLoadGeneration;
+  const ownsExport = () => isListLoadCurrent(generation);
+  analysisExporting.value = true;
+  analysisExportError.value = '';
+  try {
+    const file = await intentRequest<{ file_name: string; mime_type: string; content_b64: string }>({
+      intent: 'api.data.aggregate',
+      params: { ...query, ...(branch ? { pivot_branch: branch.query } : {}), pivot_export: 'xlsx' },
+      silentErrors: true,
+    });
+    if (!ownsExport() || (branch && !analysisBranches.value.includes(branch))) return;
+    if (typeof file.file_name !== 'string' || !file.file_name.endsWith('.xlsx')
+      || file.mime_type !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      || typeof file.content_b64 !== 'string' || !file.content_b64) throw new Error('ANALYSIS_EXPORT_RESULT_INVALID');
+    downloadBase64(file.file_name, file.mime_type, file.content_b64);
+  } catch (err) {
+    if (ownsExport()) analysisExportError.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    if (ownsExport()) analysisExporting.value = false;
+  }
+}
+
+function pagePivotAxis(axis: PivotAxis, offset: number) {
+  const windows = analysisModel.value?.pivotWindow;
+  if (!windows || (offset !== windows[axis].previousOffset && offset !== windows[axis].nextOffset)) return;
+  pendingPivotWindow = { row: windows.row.offset, column: windows.column.offset, [axis]: offset };
+  void requestLoadPage(false);
+}
+
+function pageAnalysis(offset: number) {
+  pendingAnalysisOffset = offset;
+  void requestLoadPage(false);
+}
+
+function selectAnalysisMeasure(name: string) {
+  selectedAnalysisMeasure = name;
+  void requestLoadPage(false);
+}
+
+function transposePivot() {
+  if (!analysisPivot || !analysisRequest.value?.pivot_axes || analysisModel.value?.selectedSearchGroups.length) return;
+  const { swapped, depths } = analysisPivot.layout;
+  analysisPivot.layout = { ...analysisPivot.layout, swapped: !swapped, depths: { row: depths.column, column: depths.row } };
+  void requestLoadPage(false);
+}
+
+function editPivotLayout(edit: PivotEdit) {
+  if (!analysisPivot || !analysisRequest.value?.pivot_axes) return;
+  if (edit.axes && !analysisModel.value?.selectedSearchGroups.length) {
+    analysisPivot.layout.axes = edit.axes;
+    analysisPivot.layout.swapped = false;
+    analysisPivot.layout.depths = { row: undefined, column: undefined };
+    delete analysisIntervals.pivot;
+  }
+  if (edit.measures?.length) analysisPivot.layout.measures = edit.measures;
+  analysisPivotCustomized.value = true;
+  void requestLoadPage(false);
+}
+
+function resetPivotLayout() {
+  if (!analysisPivot) return;
+  analysisPivot.layout = { swapped: false, depths: { row: undefined, column: undefined } };
+  delete analysisIntervals.pivot;
+  void requestLoadPage(false);
+}
+
+function changePivotLevel(axis: PivotAxis, step: number) {
+  const active = analysisRequest.value?.pivot_axes?.[axis];
+  if (!analysisPivot || !active || analysisModel.value?.selectedSearchGroups.length) return;
+  const depth = active.length + step;
+  if (depth < 0 || depth > analysisPivotLimits.value[axis]) return;
+  analysisPivot.layout.depths[axis] = depth;
+  delete analysisIntervals.pivot;
+  void requestLoadPage(false);
+}
+
+function selectAnalysisSearchGroup(key: string) {
+  const query = analysisRequest.value;
+  if (!query || (key && !analysisModel.value?.searchGroups.some((group) => group.key === key))) return;
+  delete analysisIntervals.pivot;
+  delete analysisIntervals.graph;
+  void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, {
+    analysis_group: key || undefined,
+    analysis_group_cleared: key ? undefined : '1',
+  }));
+}
+
+function selectAnalysisInterval(field: string, interval: string) {
+  const query = analysisRequest.value;
+  if (!query || !analysisModel.value?.intervals.some(({ field: item, options }) =>
+    item.name === field && options.includes(interval))) return;
+  const previous = analysisIntervals[query.view_type];
+  const search = JSON.stringify([query.search_filters ?? (query.search_filter || ''), query.favorite_filter || '', query.search_group, query.search_periods, query.search_panel]);
+  const values = previous?.scene === query.scene_key && previous.revision === query.query_revision && previous.search === search
+    ? previous.values : {};
+  analysisIntervals[query.view_type] = {
+    scene: query.scene_key, revision: query.query_revision, view: query.view_type, search,
+    values: { ...values, [field]: interval },
+  };
+  void requestLoadPage(false);
+}
+
+async function loadAnalysis(contract: unknown, type: AnalysisViewType, generation: number) {
+  const offset = pendingAnalysisOffset ?? 0;
+  pendingAnalysisOffset = undefined;
+  const pivotWindow = pendingPivotWindow ?? { row: 0, column: 0 };
+  pendingPivotWindow = undefined;
+  clearAnalysisDrilldown();
+  analysisBranches.value = [];
+  analysisExporting.value = false;
+  analysisExportError.value = '';
+  analysisError.value = '';
+  try {
+    const query = buildAnalysisRequest(contract, type, resolveEffectiveRequestContext(), {
+      preset: activeContractFilterKey.value,
+      presets: routeAnalysisFilters(routeQueryMap.value),
+      periods: routeAnalysisPeriods(routeQueryMap.value),
+      panel: routeAnalysisPanel(routeQueryMap.value),
+      favorite: activeSavedFilterKey.value,
+      term: searchTerm.value,
+      measure: selectedAnalysisMeasure,
+      pivot: analysisPivot,
+      intervals: analysisIntervals[type],
+      searchGroup: typeof routeQueryMap.value.analysis_group === 'string'
+        ? routeQueryMap.value.analysis_group : routeQueryMap.value.analysis_group_cleared === '1' ? '' : undefined,
+      domain: mergeActiveFilterDomain([...activeCustomFilterDomain.value, ...activeGroupSummaryDomain.value]),
+      hasUnsupportedDomain: Boolean(routeQueryMap.value.domain_raw || routeQueryMap.value.context_raw
+        || (Array.isArray(scene.value?.filters) && scene.value.filters.length)),
+    });
+    if (type === 'pivot' && (analysisPivot?.scene !== query.scene_key || analysisPivot.revision !== query.query_revision)) {
+      analysisPivot = {
+        scene: query.scene_key, revision: query.query_revision,
+        layout: { swapped: false, depths: { row: undefined, column: undefined } },
+      };
+    }
+    const payload = { ...query, offset, ...(type === 'pivot' ? { pivot_window: pivotWindow } : {}) };
+    const response = await intentRequest<unknown>({ intent: 'api.data.aggregate', params: payload });
+    if (!isListLoadCurrent(generation)) return;
+    const previous = analysisRequest.value?.offset ?? 0;
+    analysisPageHistory.value = offset === 0 ? [] : offset > previous
+      ? [...analysisPageHistory.value, previous] : analysisPageHistory.value.slice(0, -1);
+    analysisModel.value = resolveAnalysisSurfaceModel(contract, payload, response);
+    analysisRequest.value = payload;
+    if (type === 'pivot' && analysisPivot) {
+      analysisPivotLimits.value = pivotLevelLimits(contract, analysisPivot.layout);
+      analysisPivotCustomized.value = Boolean(analysisPivot.layout.axes || analysisPivot.layout.measures);
+    }
+  } catch (err) {
+    if (!isListLoadCurrent(generation)) return;
+    analysisModel.value = null;
+    analysisRequest.value = null;
+    const message = err instanceof Error ? err.message : String(err);
+    analysisError.value = message === 'ANALYSIS_FILTER_UNAVAILABLE'
+      ? t('analysis_filter_unavailable', '分析暂不能继承当前筛选。请清除筛选或切回表格。')
+      : message;
+  }
+  status.value = 'ok';
+}
+
 const collectionOperationOwner = computed(() => {
   if (!isComponentActive.value || routeContextNavigationPending.value || !ownedActivityKey.value) return '';
   return JSON.stringify([
@@ -2777,6 +3237,7 @@ const {
     buildLoadSuccessDynamicInput,
     buildLoadSuccessPhaseInput,
     captureListReadScope,
+    loadAnalysis,
   }),
 });
 
@@ -2986,6 +3447,12 @@ const collectionQueryToolbarEvents = {
   clearGroup: clearGroupBy,
   customFilter: applyCustomFilter,
   clearCustomFilter: clearCustomFilter,
+};
+
+const analysisQueryToolbarEvents = {
+  ...collectionQueryToolbarEvents,
+  filter: toggleAnalysisFilter,
+  clearFilter: removeAnalysisFilter,
 };
 
 watch(
