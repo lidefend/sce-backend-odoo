@@ -4,12 +4,15 @@ from odoo import _
 from odoo.osv.expression import AND, OR
 
 from .contract_lifecycle import payload_sha256
+from .native_analysis_metadata import valid_field_metadata
 
 
 DATE_INTERVALS = ("year", "quarter", "month", "week", "day")
 AGGREGATE_OPERATORS = {"sum", "avg", "min", "max", "count", "count_distinct", "bool_and", "bool_or"}
 PIVOT_AXIS_SIZE = 24
 PIVOT_BRANCH_SIZE = 25
+DRILLDOWN_PAGE_SIZE = 25
+DRILLDOWN_PAGE_MAX = 100
 PIVOT_BRANCH_FIELDS = {"date", "datetime", "many2one", "selection", "boolean", "char", "integer"}
 FILTER_OPERATORS = {"=", "!=", "<", "<=", ">", ">=", "in", "not in"}
 
@@ -70,6 +73,7 @@ def _dimension_specs(model, selected, intervals):
     for item in selected:
         name = item["name"]
         field = model._fields[name]
+        _require_field_metadata(item, field)
         if not field.store:
             raise AnalysisQueryError("ANALYSIS_DIMENSION_UNSUPPORTED", "该原生维度尚不能在数据库中分组", 422)
         interval = item.get("interval")
@@ -117,6 +121,7 @@ def _measure_specs(model, domain, selected):
             descriptors.append({**item, "operator": "count"})
             continue
         field = model._fields[name]
+        _require_field_metadata(item, field)
         operation = item.get("aggregate") or field.group_operator
         if not field.store or operation not in AGGREGATE_OPERATORS:
             raise AnalysisQueryError("ANALYSIS_AGGREGATE_UNSUPPORTED", "该原生度量缺少可执行的聚合定义", 422)
@@ -130,6 +135,11 @@ def _measure_specs(model, domain, selected):
             descriptor["currencyId"] = currencies[name]
         descriptors.append(descriptor)
     return descriptors, fields
+
+
+def _require_field_metadata(item, field):
+    if not valid_field_metadata(item) or item["fieldType"] != field.type:
+        raise AnalysisQueryError("ANALYSIS_FIELD_METADATA_INVALID", "分析字段缺少有效的原生显示声明", 422)
 
 
 def _measure_values(group, measures):
@@ -411,10 +421,29 @@ def _resolve_branch(model, domain, fields, measures, profile, params, query_key,
     }
 
 
+def _read_drilldown_page(model, domain, key, page):
+    if not isinstance(page, dict) or set(page) != {"offset", "limit"}:
+        raise AnalysisQueryError("ANALYSIS_DRILLDOWN_PAGE_INVALID", "下钻明细分页参数无效")
+    offset, limit = page["offset"], page["limit"]
+    if (type(offset) is not int or not 0 <= offset <= 2**53 - 1
+            or type(limit) is not int or not 1 <= limit <= DRILLDOWN_PAGE_MAX):
+        raise AnalysisQueryError("ANALYSIS_DRILLDOWN_PAGE_INVALID", "下钻明细分页参数无效")
+    count = model.search_count(domain)
+    records = model.search(domain, order="id", offset=offset, limit=limit) if offset < count else model.browse()
+    return {
+        "groupKey": key, "recordIds": records.ids, "recordCount": count,
+        "offset": offset, "previousOffset": max(0, offset - limit) if offset else None,
+        "nextOffset": offset + limit if offset + limit < count else None,
+    }
+
+
 def run_native_analysis(model, scope_domain, profile, params, *, search_fields=()):
     model.check_access_rights("read")
     dimensions = _select_fields(model, profile["dimensions"], params.get("dimensions", []), allow_empty=True)
-    measures = _select_fields(model, profile["measures"], params.get("measures"), native_count=True)
+    requested_measures = params.get("measures")
+    if requested_measures == [] and not any(not item.get("invisible") for item in profile["measures"]):
+        requested_measures = ["__count"]
+    measures = _select_fields(model, profile["measures"], requested_measures, native_count=True)
     dimensions, groupby = _dimension_specs(model, dimensions, params.get("intervals", {}))
     options = pivot_layout_options(model, profile) if (
         params.get("view_type") == "pivot" and ("pivot_layout" in params
@@ -463,8 +492,8 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
     def drill_key(group):
         return payload_sha256([query_key, branch["identity"] if branch else None, _group_identity(group, groupby)])
 
-    drilldown = params.get("drilldown")
-    if drilldown is not None:
+    if "drilldown" in params:
+        drilldown = params["drilldown"]
         if (profile.get("defaults") or {}).get("disableLinking") is not False:
             raise AnalysisQueryError("ANALYSIS_DRILLDOWN_DENIED", "当前原生分析视图未启用下钻", 403)
         if not isinstance(drilldown, str) or not drilldown:
@@ -472,8 +501,9 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
         for group in window:
             if drill_key(group) == drilldown:
                 scoped = AND([domain, group["__domain"]])
-                records = model.search(scoped, order="id", limit=limit)
-                return {"groupKey": drilldown, "recordIds": records.ids, "recordCount": model.search_count(scoped)}
+                return _read_drilldown_page(model, scoped, drilldown, params.get(
+                    "drilldown_page", {"offset": 0, "limit": DRILLDOWN_PAGE_SIZE},
+                ))
         raise AnalysisQueryError("ANALYSIS_DRILLDOWN_CHANGED", "当前筛选或分析分组已更新，请重新查询", 409)
     total = next(
         (root_rows[axis][0] for axis, grouping in (axes or {}).items() if not grouping and root_rows and root_rows[axis]),

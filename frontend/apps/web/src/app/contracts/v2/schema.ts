@@ -1,4 +1,5 @@
 import { projectNodeComponents } from '../../presentation/nodeComponentPresentation';
+import { validMetadata } from '../analysisFieldMetadata';
 import {
   NODE_SEMANTICS,
   SEMANTIC_FIELD_TYPES,
@@ -1440,11 +1441,11 @@ function decodeAnalysisProfile(
   rejectUnknownKeys(raw, ['measures', 'dimensions', 'defaults', ...viewSpecificKeys, 'sourceAuthority', 'queryRevision'], path, issues);
   const decodeRows = (key: 'measures' | 'dimensions') => requiredArray(raw, key, path, issues)
     .map((item, index) => {
-      if (isRecord(item) && asString(item.name)) return item;
-      issues.push({ path: `${path}.${key}[${index}]`, message: 'must be an object with a non-empty name' });
+      if (isRecord(item) && validMetadata(item)) return item;
+      issues.push({ path: `${path}.${key}[${index}]`, message: 'ANALYSIS_FIELD_METADATA_INVALID' });
       return null;
     })
-    .filter((item): item is ContractV2Dictionary => Boolean(item));
+    .filter((item): item is NonNullable<typeof item> => item !== null);
   const measures = decodeRows('measures');
   const dimensions = decodeRows('dimensions');
   const sourceAuthority = decodeAnalysisSourceAuthority(raw.sourceAuthority, viewType, `${path}.sourceAuthority`, issues);

@@ -263,7 +263,7 @@
         "TDesignButton"
       ],
       "officialComponent": "button",
-      "productionConsumerCount": 521,
+      "productionConsumerCount": 523,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "1c3da19a409dfd5fc5ae9e862b5eb3f2c064224e747946aa20aef07516e0ca68",
+  "inputDigest": "a660948c9e33c24f8a1a0ef54c2dc1378af9c888a621dfb4b8757fbd26ca4d08",
   "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",

@@ -11,6 +11,7 @@ from typing import Any
 _logger = logging.getLogger(__name__)
 
 from .native_relation_domain import compile_relation_domain
+from .native_analysis_metadata import valid_field_metadata
 from .native_action_contract import build_native_action_contract
 from .native_view_occurrence import build_native_occurrence_identity
 from .native_widget_profile import resolve_widget_contract, widget_source_and_value
@@ -125,10 +126,10 @@ def _validated_analysis_projection(collection_view: Any, view_type: str) -> dict
         raise ValueError(f"native {view_type} projection is required")
     for key in ("measures", "dimensions"):
         rows = native_analysis.get(key)
-        if not isinstance(rows, list) or any(
-            not isinstance(row, dict) or not _text(row.get("name")) for row in rows
-        ):
-            raise ValueError(f"native {view_type} {key} must be a named object array")
+        if not isinstance(rows, list):
+            raise ValueError(f"native {view_type} {key} must be an array")
+        if not all(valid_field_metadata(row) for row in rows):
+            raise ValueError(f"native {view_type} {key}: ANALYSIS_FIELD_METADATA_INVALID")
     return native_analysis
 
 

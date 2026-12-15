@@ -5172,6 +5172,10 @@ class TestScenarioDirectInitialization(TransactionCase):
             for view_type in ("pivot", "graph"):
                 view = analysis_contract(scene, view_type)
                 declared = view["layoutContract"][f"{view_type}Profile"]
+                self.assertTrue(any(
+                    item["viewType"] == "form"
+                    for item in view["nativeActionContract"]["viewSet"]["orderedViews"]
+                ))
                 controls = view["actionContract"]["surfacePolicies"]
                 self.assertIn("filters_primary_max", controls)
                 self.assertGreaterEqual(controls["filters_max"], controls["filters_primary_max"])
@@ -5246,6 +5250,19 @@ class TestScenarioDirectInitialization(TransactionCase):
                         query({**custom_request, "pivot_export": "csv"}, "ANALYSIS_EXPORT_UNAVAILABLE")
                         query({**custom_request, "pivot_export": "xlsx", "drilldown": "stale"},
                               "ANALYSIS_EXPORT_UNAVAILABLE")
+                        enum_axes = {"row": ["fact_type"], "column": []}
+                        enum_request = {**custom_request, "dimensions": ["fact_type"],
+                                        "pivot_axes": enum_axes, "pivot_layout": enum_axes}
+                        enum_result = query(enum_request)
+                        [enum_field] = enum_result["dimensions"]
+                        enum_labels = dict(enum_field["selection"])
+                        [enum_group] = enum_result["groups"]
+                        [enum_value] = enum_group["values"]
+                        workbook = query({**enum_request, "pivot_export": "xlsx"})
+                        with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:
+                            strings = archive.read("xl/sharedStrings.xml").decode()
+                            self.assertIn(enum_labels[enum_value], strings)
+                            self.assertNotIn(f">{enum_value}<", strings)
                         query({**custom_branch_request, "pivot_layout": {"row": rows, "column": [dimension]}},
                               "ANALYSIS_BRANCH_CHANGED")
                         query({**custom_request, "pivot_layout": {"row": [rows[0], "id"], "column": [dimension]}},
@@ -5328,6 +5345,17 @@ class TestScenarioDirectInitialization(TransactionCase):
                 count_result = query({**params, "dimensions": [], "measures": ["__count"]})
                 self.assertEqual(count_result["groups"], [])
                 self.assertEqual(count_result["totals"], {"recordCount": count, "measures": {"__count": count}})
+                self.assertEqual(query({**params, "dimensions": []})["totals"], result["totals"])
+                grouped_count = query({**params, "measures": ["__count"]})
+                self.assertEqual(grouped_count["groups"][0]["measures"]["__count"],
+                                 result["groups"][0]["recordCount"])
+                for dimensions in (params["dimensions"], []):
+                    native_count = run_native_analysis(
+                        env[menu.action.res_model], [("company_id", "=", company.id)],
+                        {**declared, "measures": []}, {**params, "dimensions": dimensions, "measures": []},
+                    )
+                    self.assertEqual(native_count["measures"][0]["name"], "__count")
+                    self.assertEqual(native_count["totals"]["measures"]["__count"], count)
                 self.assertEqual(result["groups"][0]["ranges"][f"{dimension}:month"]["from"], "2026-02-01")
                 if menu_key == "labor_subcontract_report":
                     self.assertEqual(result["nextOffset"], 1)
@@ -5360,9 +5388,23 @@ class TestScenarioDirectInitialization(TransactionCase):
                     )
                     self.assertTrue(field_labels)
                     self.assertEqual(native.search_count(narrowed), 22)
-                    drill = query({**params, "drilldown": result["groups"][0]["key"]})
-                    self.assertEqual(drill["recordCount"], 21)
-                    self.assertEqual(len(drill["recordIds"]), 1)
+                    drill_params = {**params, "drilldown": result["groups"][0]["key"]}
+                    pages = [query({**drill_params, "drilldown_page": {"offset": offset, "limit": 10}})
+                             for offset in (0, 10, 20)]
+                    self.assertEqual([page["recordCount"] for page in pages], [21] * 3)
+                    self.assertEqual([len(page["recordIds"]) for page in pages], [10, 10, 1])
+                    self.assertEqual([page["previousOffset"] for page in pages], [None, 0, 10])
+                    self.assertEqual([page["nextOffset"] for page in pages], [10, 20, None])
+                    self.assertTrue(all(page["groupKey"] == drill_params["drilldown"] for page in pages))
+                    detail_ids = [record_id for page in pages for record_id in page["recordIds"]]
+                    self.assertEqual(detail_ids, sorted(set(detail_ids)))
+                    self.assertEqual(set(native.browse(detail_ids).mapped("company_id").ids), {company.id})
+                    self.assertEqual(query(drill_params)["recordIds"], detail_ids)
+                    query({**drill_params, "drilldown_page": {"offset": 0, "limit": 101}},
+                          "ANALYSIS_DRILLDOWN_PAGE_INVALID")
+                    query({**params, "drilldown_page": {"offset": 0, "limit": 10}}, "ANALYSIS_DRILLDOWN_PAGE_INVALID")
+                    query({**drill_params, "project_id": projects[0].id,
+                           "drilldown_page": {"offset": 10, "limit": 10}}, "ANALYSIS_DRILLDOWN_CHANGED")
                     march = query({**params, "offset": 1})
                     self.assertEqual(march["groups"][0]["measures"][measure], 40)
                     self.assertEqual(march["totals"], result["totals"])

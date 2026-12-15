@@ -3,7 +3,7 @@
   "id": "NATIVE-ANALYSIS-20261215",
   "branch": "feature/native-analysis-20261215",
   "status": "verification_pending",
-  "baseline_sha": "6a09992ea248ca2ce9a69bd3f82028d6dbca878c",
+  "baseline_sha": "ce5b04d0f8710d8865409f34e8c63483bb8110af",
   "goal": ".agent/goals/NATIVE-ANALYSIS-20261215.yaml",
   "record": "docs/ops/iterations/native_analysis_20261215.md",
   "scope": [
@@ -61,7 +61,13 @@
     "frontend/apps/web/src/components/design-system/ScRadio.vue",
     "frontend/apps/web/src/components/design-system/ScNativeSelect.vue",
     "frontend/apps/web/src/components/design-system/ScSemanticTable.vue",
-    "frontend/apps/web/src/components/design-system/ScNativeDisclosure.vue"
+    "frontend/apps/web/src/components/design-system/ScNativeDisclosure.vue",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "addons/smart_core/core/native_analysis_metadata.py",
+    "frontend/apps/web/src/app/contracts/analysisFieldMetadata.ts",
+    "addons/smart_construction_core/views/projection/product_tax_labor_report_views.xml",
+    "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml",
+    "addons/smart_construction_core/tests/test_approval_contract_closure.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -119,7 +125,9 @@
         "addons/smart_core/core/native_relation_search.py",
         "addons/smart_core/core/native_search_periods.py",
         "addons/smart_core/core/native_analysis_search_panel.py",
-        "addons/smart_core/utils/load_contract_response_cache.py"
+        "addons/smart_core/utils/load_contract_response_cache.py",
+        "addons/smart_core/core/native_analysis_metadata.py",
+        "addons/smart_construction_core/views/menu_product_contract_completion_v1.xml"
       ]
     },
     "native_analysis_assembler": {
@@ -192,7 +200,8 @@
         "scripts/verify/view_type_render_coverage_guard.py",
         "frontend/apps/web/src/app/navigationContext.ts",
         "frontend/apps/web/scripts/route_query_normalization_test.ts",
-        "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue"
+        "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue",
+        "frontend/apps/web/src/app/contracts/analysisFieldMetadata.ts"
       ]
     }
   },
@@ -201,7 +210,7 @@
     "ANALYSIS-06 普通多筛选、日期周期、平面与层级搜索面板、查询版本已验收。依赖域、分组多选、扩展候选、比较期及完整下钻详情继续跟踪。",
     "ANALYSIS-07 资金日报和综合成本的来源事实仍由 RELEASE-10 跟踪。余额快照、成本偏差率、毛利率及跨月份预算口径待验证。"
   ],
-  "next_exact_step": "Publish the verified analysis candidate for protected main integration. Track dependent panel domains, comparisons and industry-specific measures as follow-up scope.",
+  "next_exact_step": "Address PR #1271 R1 findings and verify the revised exact candidate before independent review.",
   "verification_results": {
     "installed_candidate": "20d1cf29c5982414bcb3944fb822f1d7bf05ff9e",
     "installed_receipt": ".runtime/test-baseline/1797312383651971619/receipt.json",

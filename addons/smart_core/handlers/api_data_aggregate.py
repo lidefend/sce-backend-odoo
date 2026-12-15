@@ -33,7 +33,7 @@ from ..delivery.runtime_route_authority import (
 
 REQUEST_KEYS = {
     "scene_key", "view_type", "query_revision", "dimensions", "measures",
-    "filters", "project_id", "offset", "limit", "drilldown", "pivot_axes", "pivot_layout", "pivot_branch", "pivot_window", "pivot_export", "intervals",
+    "filters", "project_id", "offset", "limit", "drilldown", "drilldown_page", "pivot_axes", "pivot_layout", "pivot_branch", "pivot_window", "pivot_export", "intervals",
     # The standard Intent carrier also sends the selected business context.
     "context", "current_project_id", "company_id", "current_company_id",
     "operation_strategy", "operationStrategy", "lang", "tz",
@@ -343,8 +343,11 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             raise AnalysisQueryError("ANALYSIS_REQUEST_INVALID", "分析请求必须提供场景、视图及契约版本")
         exporting = "pivot_export" in params
         if exporting and (params["pivot_export"] != "xlsx" or view_type != "pivot"
-                          or "pivot_window" not in params or "drilldown" in params or xlsxwriter is None):
+                          or "pivot_window" not in params or "drilldown" in params
+                          or "drilldown_page" in params or xlsxwriter is None):
             raise AnalysisQueryError("ANALYSIS_EXPORT_UNAVAILABLE", "当前分析窗口无法导出", 422)
+        if "drilldown_page" in params and "drilldown" not in params:
+            raise AnalysisQueryError("ANALYSIS_DRILLDOWN_PAGE_INVALID", "分页须基于当前分析分组")
         if any(source.get(key) for source in (self.context, request_context)
                for key in ("preview_token", "business_config_preview_token")):
             raise AccessError("ANALYSIS_PREVIEW_NOT_AUTHORIZED")

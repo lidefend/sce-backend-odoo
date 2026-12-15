@@ -6,22 +6,17 @@ from io import BytesIO
 from odoo import _
 from odoo.tools.misc import xlsxwriter
 
+from .native_analysis_metadata import dimension_label
+from .native_analysis_query import AnalysisQueryError
 
 PIVOT_XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def _dimension_label(value, field):
-    if value is None or value is False or value == "":
-        return "—"
-    if isinstance(value, (list, tuple)):
-        return value[1]
-    if field["fieldType"] == "selection":
-        return next((label for key, label in field.get("selection") or [] if key == value), value)
-    return str(value)
-
-
 def _axis_header(item, fields):
-    return " / ".join(_dimension_label(value, field) for value, field in zip(item["values"], fields)) or _("Total")
+    try:
+        return " / ".join(dimension_label(value, field) for value, field in zip(item["values"], fields, strict=True)) or _("Total")
+    except ValueError as exc:
+        raise AnalysisQueryError("ANALYSIS_FIELD_METADATA_INVALID", "分析字段缺少有效的原生显示声明", 422) from exc
 
 
 def export_pivot_window(result, axes, title):

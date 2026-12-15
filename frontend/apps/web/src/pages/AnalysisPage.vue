@@ -165,6 +165,12 @@
           </li>
         </ul>
       </template>
+      <div v-if="drilldown && (drilldown.previousOffset !== null || drilldown.nextOffset !== null)" class="analysis-pagination">
+        <ScButton v-if="drilldown.previousOffset !== null" type="button" size="small" variant="secondary" :disabled="drilling"
+          @click="emit('drilldownPage', drilldown.previousOffset)">{{ labels.previous }}</ScButton>
+        <ScButton v-if="drilldown.nextOffset !== null" type="button" size="small" variant="secondary" :disabled="drilling"
+          @click="emit('drilldownPage', drilldown.nextOffset)">{{ labels.next }}</ScButton>
+      </div>
     </section>
     </template>
   </section>
@@ -182,7 +188,7 @@ import ScNativeSelect from '../components/design-system/ScNativeSelect.vue';
 import ScRadio from '../components/design-system/ScRadio.vue';
 import ScEmptyState from '../components/design-system/ScEmptyState.vue';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
-import { buildAnalysisChart, type AnalysisBranchState, type AnalysisPanelSection, type AnalysisPanelValue, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis, type PivotEdit } from '../app/contracts/actionViewAnalysisContract';
+import { buildAnalysisChart, type AnalysisBranchState, type AnalysisDrilldownPage, type AnalysisPanelSection, type AnalysisPanelValue, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis, type PivotEdit } from '../app/contracts/actionViewAnalysisContract';
 
 const props = defineProps<{
   title: string;
@@ -194,7 +200,7 @@ const props = defineProps<{
   offset: number;
   previousOffset: number;
   drilling: boolean;
-  drilldown: { recordIds: number[]; recordCount: number } | null;
+  drilldown: AnalysisDrilldownPage | null;
   drilldownError: string;
   recordEntryAvailable: boolean;
   branches: AnalysisBranchState[];
@@ -219,7 +225,7 @@ const props = defineProps<{
   };
 }>();
 const pivotAxes = ['row', 'column'] as const;
-const emit = defineEmits<{ toggleSearchPanel: []; searchPanel: [key: string, values: AnalysisPanelValue[]]; toggleDateFilter: [key: string]; searchPeriod: [key: string, period: string, checked: boolean]; searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; exportPivot: [branchId?: string]; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
+const emit = defineEmits<{ toggleSearchPanel: []; searchPanel: [key: string, values: AnalysisPanelValue[]]; toggleDateFilter: [key: string]; searchPeriod: [key: string, period: string, checked: boolean]; searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; exportPivot: [branchId?: string]; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; drilldownPage: [offset: number]; openRecord: [id: number] }>();
 const activeMeasureNames = computed(() => props.model?.measures.map(({ name }) => name) ?? []);
 const expanded = computed(() => props.branches.map(({ id }) => id));
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);

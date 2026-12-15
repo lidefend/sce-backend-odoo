@@ -602,6 +602,7 @@
         @toggle-search-panel="analysisPanelOpen = !analysisPanelOpen"
         @search-panel="chooseAnalysisPanelValues"
         @drilldown="openAnalysisDrilldown"
+        @drilldown-page="pageAnalysisDrilldown"
         @close-drilldown="clearAnalysisDrilldown"
         @open-record="openAnalysisRecord"
       >
@@ -742,7 +743,7 @@ import {
   buildAnalysisRequest,
   isAnalysisPanelValue,
   pivotLevelLimits, resolveAnalysisSurfaceModel, type AnalysisPanelValue, type AnalysisRequest, type PivotAxis, type PivotEdit, type PivotSelection,
-  type AnalysisBranchState, type AnalysisIntervalSelection, type AnalysisSurfaceModel, type AnalysisViewType,
+  type AnalysisBranchState, type AnalysisDrilldownPage, type AnalysisIntervalSelection, type AnalysisSurfaceModel, type AnalysisViewType,
 } from '../app/contracts/actionViewAnalysisContract';
 import { intentRequest } from '../api/intents';
 import StatusPanel from '../components/StatusPanel.vue';
@@ -1130,7 +1131,8 @@ const analysisBranches = shallowRef<AnalysisBranchState[]>([]);
 const analysisError = ref('');
 const analysisRequest = ref<AnalysisRequest | null>(null);
 const analysisPageHistory = ref<number[]>([]);
-const analysisDrilldown = ref<{ recordCount: number; recordIds: number[] } | null>(null);
+const analysisDrilldown = ref<AnalysisDrilldownPage | null>(null);
+let analysisDrilldownSelection: { key: string; branchId?: string } | null = null;
 const analysisDrilling = ref(false);
 const analysisDrilldownError = ref('');
 let analysisDrilldownOwner = 0;
@@ -2232,6 +2234,7 @@ const {
 });
 function clearAnalysisDrilldown() {
   analysisDrilldownOwner += 1;
+  analysisDrilldownSelection = null;
   analysisDrilldown.value = null;
   analysisDrilldownError.value = '';
   analysisDrilling.value = false;
@@ -2246,26 +2249,48 @@ const analysisRecordEntryAvailable = computed(() =>
 function openAnalysisRecord(id: number) {
   if (!analysisRecordEntryAvailable.value || !analysisDrilldown.value?.recordIds.includes(id)) return;
   void router.push(buildPageRouteTarget(analysisRequest.value?.scene_key, {
-    ...resolveWorkspaceContextQuery(), record_id: id, view_mode: 'form', render_profile: 'readonly',
+    ...resolveWorkspaceContextQuery(), record_id: id, view_mode: 'form', render_profile: 'readonly', return_url: route.fullPath,
   }) as never);
 }
 
-async function openAnalysisDrilldown(key: string, branchId?: string) {
+function openAnalysisDrilldown(key: string, branchId?: string) {
+  clearAnalysisDrilldown();
+  analysisDrilldownSelection = { key, branchId };
+  void loadAnalysisDrilldown(key, 0, branchId);
+}
+
+function pageAnalysisDrilldown(offset: number) {
+  const page = analysisDrilldown.value;
+  if (!analysisDrilldownSelection || !page || analysisDrilling.value
+      || (offset !== page.previousOffset && offset !== page.nextOffset)) return;
+  const { key, branchId } = analysisDrilldownSelection;
+  void loadAnalysisDrilldown(key, offset, branchId);
+}
+
+async function loadAnalysisDrilldown(key: string, offset: number, branchId?: string) {
   const query = analysisRequest.value;
   const branch = analysisBranches.value.find(({ id }) => id === branchId);
   if (!query || !analysisModel.value?.drilldownAllowed || (branchId && !branch?.model)) return;
-  clearAnalysisDrilldown();
-  const owner = analysisDrilldownOwner;
+  const limit = 25;
+  const owner = ++analysisDrilldownOwner;
   const generation = latestLoadGeneration;
   analysisDrilling.value = true;
+  analysisDrilldownError.value = '';
   const active = () => owner === analysisDrilldownOwner && isListLoadCurrent(generation);
   try {
-    const reply = await intentRequest<{ recordCount: number; recordIds: number[] }>({
-      intent: 'api.data.aggregate', params: { ...query, ...(branch ? { pivot_branch: branch.query } : {}), drilldown: key }, silentErrors: true,
+    const reply = await intentRequest<AnalysisDrilldownPage>({
+      intent: 'api.data.aggregate', params: {
+        ...query, ...(branch ? { pivot_branch: branch.query } : {}),
+        drilldown: key, drilldown_page: { offset, limit },
+      }, silentErrors: true,
     });
     if (!active()) return;
-    if (!Number.isSafeInteger(reply.recordCount) || reply.recordCount < 0
-      || !Array.isArray(reply.recordIds) || reply.recordIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+    if (reply.groupKey !== key || reply.offset !== offset
+      || !Number.isSafeInteger(reply.recordCount) || reply.recordCount < 0
+      || !Array.isArray(reply.recordIds) || reply.recordIds.length > limit
+      || reply.recordIds.some((id, index, ids) => !Number.isSafeInteger(id) || id <= (ids[index - 1] ?? 0))
+      || reply.previousOffset !== (offset ? Math.max(0, offset - limit) : null)
+      || reply.nextOffset !== (offset + limit < reply.recordCount ? offset + limit : null)) {
       throw new Error('ANALYSIS_DRILLDOWN_RESULT_INVALID');
     }
     analysisDrilldown.value = reply;

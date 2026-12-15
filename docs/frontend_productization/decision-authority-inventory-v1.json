@@ -289,10 +289,10 @@
       "literal": "api.data.aggregate",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2264,
-        2296,
-        2345,
-        2475
+        2282,
+        2321,
+        2370,
+        2500
       ],
       "occurrences": 4,
       "classification": "contract-derived",
@@ -706,7 +706,7 @@
       "literal": "allow",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1988
+        1989
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -719,7 +719,7 @@
       "literal": "coming_soon",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1988
+        1989
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -732,7 +732,7 @@
       "literal": "deny",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1988
+        1989
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -745,7 +745,7 @@
       "literal": "draft",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1677
+        1678
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -758,7 +758,7 @@
       "literal": "pending",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1988
+        1989
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -772,7 +772,7 @@
       "literal": "preview",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1677
+        1678
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -786,7 +786,7 @@
       "literal": "published",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1677
+        1678
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1486,7 +1486,7 @@
       "literal": "available",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2125
+        2127
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1513,7 +1513,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1404
+        1406
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1540,7 +1540,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3466
+        3491
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

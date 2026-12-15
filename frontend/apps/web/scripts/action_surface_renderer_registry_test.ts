@@ -90,6 +90,24 @@ assert.equal(buildPivotMatrix(pivotModel).columns[0]?.totals.amount, 231);
 assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, { ...aggregate, pivotMargins: { row: [], column: [] } }));
 assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, [{ project_id: 7, amount: 12 }]));
 assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, { ...aggregate, totals: { recordCount: 21 } }));
+assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, {
+  ...aggregate, groups: [{ ...aggregate.groups[0], values: [7] }],
+}), /ANALYSIS_FIELD_METADATA_INVALID/);
+
+const enumDimension = { ...profile.dimensions[0], label: 'Status', fieldType: 'selection' };
+const enumAggregate = { ...aggregate, groups: [{ ...aggregate.groups[0], values: ['draft'] }] };
+for (const selection of [undefined, [], [['draft', '']], [['draft', 'Draft'], ['draft', 'Other']], [['approved', 'Approved']]]) {
+  assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, {
+    ...enumAggregate, dimensions: [{ ...enumDimension, selection }],
+  }), /ANALYSIS_FIELD_METADATA_INVALID/);
+}
+const enumModel = resolveAnalysisSurfaceModel(pivotContract, query, {
+  ...enumAggregate, dimensions: [{ ...enumDimension, selection: [['draft', 'Draft']] }],
+});
+assert.equal(buildPivotMatrix(enumModel).rows[0]?.label, 'Draft');
+assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, {
+  ...aggregate, measures: [{ ...profile.measures[0], label: ' ' }],
+}), /ANALYSIS_FIELD_METADATA_INVALID/);
 
 assert.throws(() => resolveAnalysisSurfaceModel({
   ...pivotContract, layoutContract: { containerTree: [], pivotProfile: { ...profile, sourceAuthority: {} } },

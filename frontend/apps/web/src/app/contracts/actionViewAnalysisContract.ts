@@ -1,6 +1,9 @@
 import { resolveUnifiedPageContractV2 } from './unifiedPageContractV2';
 import type { ChartDatasetViewModel, ChartSeriesView, ChartType } from '../presentation/chartDataset';
 import { FIELD_VALUE_EMPTY_TEXT } from '../../utils/fieldSemantics';
+import { validMetadata, type AnalysisField } from './analysisFieldMetadata';
+
+export type { AnalysisField } from './analysisFieldMetadata';
 
 type Dict = Record<string, unknown>;
 export type AnalysisViewType = 'pivot' | 'graph';
@@ -16,7 +19,14 @@ export type AnalysisPanelSection = {
   reasonCode: string;
 };
 type Value = number | boolean | string | null;
-export type AnalysisField = { name: string; label: string; fieldType: string; selection?: unknown };
+export type AnalysisDrilldownPage = {
+  groupKey: string;
+  recordCount: number;
+  recordIds: number[];
+  offset: number;
+  previousOffset: number | null;
+  nextOffset: number | null;
+};
 
 export type PivotAxis = 'row' | 'column';
 export type PivotBranchQuery = { axis: PivotAxis; path: { key: string; offset: number }[]; offset: number };
@@ -209,18 +219,26 @@ export function buildAnalysisRequest(
 
 function decodeField(value: unknown): AnalysisField {
   const field = analysisDictionary(value);
+  if (!validMetadata(field)) throw new Error('ANALYSIS_FIELD_METADATA_INVALID');
   return {
-    name: requiredText(field.name), label: requiredText(field.label),
-    fieldType: requiredText(field.fieldType), selection: field.selection,
+    name: field.name, label: field.label, fieldType: field.fieldType,
+    ...(field.fieldType === 'selection' ? { selection: field.selection } : {}),
   };
 }
 
 function displayValue(value: unknown, field: AnalysisField): string {
   if (value === null || value === undefined || value === false || value === '') return FIELD_VALUE_EMPTY_TEXT;
-  if (Array.isArray(value)) return requiredText(value[1]);
-  if (field.fieldType === 'selection' && Array.isArray(field.selection)) {
-    return requiredText(field.selection.find((pair) => Array.isArray(pair) && pair[0] === value)?.[1]);
+  if (field.fieldType === 'selection') {
+    const label = field.selection?.find(([key]) => key === value)?.[1];
+    if (!label) throw new Error('ANALYSIS_FIELD_METADATA_INVALID');
+    return label;
   }
+  if (field.fieldType === 'many2one') {
+    if (Array.isArray(value) && value.length === 2 && Number.isSafeInteger(value[0]) && value[0] > 0
+        && typeof value[1] === 'string' && value[1].trim()) return value[1];
+    throw new Error('ANALYSIS_FIELD_METADATA_INVALID');
+  }
+  if (typeof value === 'object') throw new Error('ANALYSIS_RESULT_INVALID');
   return String(value);
 }
 

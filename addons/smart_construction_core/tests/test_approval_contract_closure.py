@@ -31,7 +31,9 @@ class TestApprovalContractClosure(BusinessTransactionCase):
         cls.payment_submitter = cls._create_user(
             cls,
             "synthetic_approval_payment_submitter",
-            cls.env.ref("smart_construction_core.group_sc_cap_finance_user"),
+            # Match the product finance user's payment and amount capabilities.
+            cls.env.ref("smart_construction_core.group_sc_cap_finance_user")
+            | cls.env.ref("smart_construction_core.group_sc_cap_project_funding_read"),
         )
         for model_name, label in (
             ("sc.general.contract", "Synthetic general contract approval"),
