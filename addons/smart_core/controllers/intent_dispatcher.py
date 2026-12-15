@@ -457,20 +457,19 @@ class IntentDispatcher(http.Controller):
                         status = status if status and status >= 400 else 500
 
             if status == 304:
-                # 304 必须空体，但要带 ETag/CORS 头
-                resp = request.make_response("", status=304)
-                resp.headers.update(headers)
-                return resp
+                # A conditional hit carries headers and an empty body.
+                response = request.make_response("", status=304)
+                response.headers.update(headers)
+            else:
+                # Successful requests commit once in Odoo service.model.retrying,
+                # after serialization. Failure envelopes roll back even for reads.
+                if response_requires_rollback(result, status):
+                    request.env.cr.rollback()
 
-            # Successful requests commit once in Odoo service.model.retrying,
-            # after serialization. Failure envelopes roll back even for reads.
-            if response_requires_rollback(result, status):
-                request.env.cr.rollback()
-
-            mark_phase("response_policy_transaction")
-            response = request.make_json_response(result, status=status, headers=headers)
-            mark_phase("json_response")
-            # Normal JSON path only: numeric execution timings, no payload or identity.
+                mark_phase("response_policy_transaction")
+                response = request.make_json_response(result, status=status, headers=headers)
+                mark_phase("json_response")
+            # Numeric execution timings contain no payload or identity.
             # This excludes Odoo ingress/worker waiting and socket transmission.
             response.headers["Server-Timing"] = ", ".join(
                 f"{name};dur={duration:.3f}" for name, duration in phase_times + dispatch_times

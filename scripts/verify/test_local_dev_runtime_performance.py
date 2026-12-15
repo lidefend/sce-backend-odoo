@@ -409,6 +409,12 @@ class IntentControllerTimingTests(unittest.TestCase):
         self.assertAlmostEqual(sum(durations.values()),109)
 
     def test_real_controller_separates_auth_permission_dispatch_and_serialization(self):
+        self._assert_real_controller_timings(200)
+
+    def test_conditional_response_preserves_dispatch_timing_without_serializing_a_body(self):
+        self._assert_real_controller_timings(304)
+
+    def _assert_real_controller_timings(self, status):
         source = SCRIPT.parents[2] / 'addons/smart_core/controllers/intent_dispatcher.py'
         tree = ast.parse(source.read_text())
         owner = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == 'IntentDispatcher')
@@ -426,7 +432,9 @@ class IntentControllerTimingTests(unittest.TestCase):
             httprequest=SimpleNamespace(headers={}, method='POST', get_json=lambda **kw: {'intent':'user.view.preference.get', 'params':{}}),
             session=SimpleNamespace(db='sc_dev_demo'),
             env=SimpleNamespace(cr=SimpleNamespace(dbname='sc_dev_demo')),
-            make_json_response=lambda *a, **kw: step('serialize', .04, response))
+            make_json_response=lambda *a, **kw: step('serialize', .04, response),
+            make_response=lambda content, **kwargs: step('empty', 0.0, response)
+            if content == '' and kwargs == {'status': 304} else None)
         from unittest.mock import Mock
         ns = dict(request=request, time=SimpleNamespace(time=lambda:clock[0], perf_counter=lambda:clock[0]),
             get_trace_id=lambda h:'test-trace', _logger=Mock(), _canon_intent=lambda x:x,
@@ -436,18 +444,23 @@ class IntentControllerTimingTests(unittest.TestCase):
             check_intent_permission=lambda c:step('permission', .02, None),
             route_intent_payload=lambda *a, **kw:step('dispatch', .03, {'ok':True, 'data':{}}),
             _is_response=lambda r:False, _normalize_result_shape=lambda r:r, normalize_result_ok=lambda r:None,
-            _cors_headers=lambda:{}, result_http_status=lambda r:200,
+            _cors_headers=lambda:{}, result_http_status=lambda r:status,
             _contract_version_for_intent=lambda i:'1', _schema_version_for_intent=lambda i:'1',
             result_is_success=lambda r:True, response_requires_rollback=lambda *a:False, API_VERSION='v1')
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(source), 'exec'), ns)
         self.assertIs(ns['handle_intent'](SimpleNamespace()), response)
-        self.assertEqual(calls, ['auth','permission','dispatch','serialize'])
+        self.assertEqual(calls, ['auth', 'permission', 'dispatch', 'empty' if status == 304 else 'serialize'])
         durations = dict((part.split(';dur=')[0], float(part.split(';dur=')[1])) for part in response.headers['Server-Timing'].split(', '))
         self.assertEqual(durations['context_auth'], 10)
         self.assertEqual(durations['permission'], 20)
         self.assertEqual(durations['dispatch'], 30)
-        self.assertEqual(durations['json_response'], 40)
-        self.assertEqual(sum(durations.values()), 100)
+        if status == 304:
+            self.assertNotIn('json_response', durations)
+            self.assertNotIn('response_policy_transaction', durations)
+            self.assertEqual(sum(durations.values()), 60)
+        else:
+            self.assertEqual(durations['json_response'], 40)
+            self.assertEqual(sum(durations.values()), 100)
 
 
 

@@ -7,10 +7,10 @@ ACTION_VIEW = ROOT / "frontend/apps/web/src/views/ActionView.vue"
 # The page renders its governed action projections through ScButton. The
 # adopted official list template renders the same toolbar projections in a
 # second, mutually exclusive placement — the list card's leading slot, selected
-# by `standardListOperationsInCard`. The retired business-category picker no
-# longer owns a projection. The total stays exact; an additional tag is one no
-# product placement declares.
-EXPECTED_SC_BUTTON_PROJECTIONS = 15
+# by `standardListOperationsInCard`. The collection row-action slot is a
+# separate placement that projects the row's declared actions. The total stays
+# exact so an unchecked action placement cannot pass.
+EXPECTED_SC_BUTTON_PROJECTIONS = 16
 
 
 def validate(source: str | None = None) -> list[str]:
@@ -29,6 +29,9 @@ def validate(source: str | None = None) -> list[str]:
         'v-if="vm.empty.secondaryAction"',
         'class="contract-chip ghost"',
         '<template #leading>',
+        '<template v-if="collectionRowActions.length" #row-actions="{ row }">',
+        'v-for="action in resolveCollectionRowActions(row)"',
+        '@click.stop="runCollectionRowAction(action, row)"',
         'v-for="action in collectionToolbarActions"',
         'v-for="action in collectionActions"',
         "import ScButton from '../components/design-system/ScButton.vue';",

@@ -263,7 +263,8 @@ validate_frozen_frontend_release_ci_resources() {
         expected="$REDIS_DATA"
         ;;
       odoo)
-        for expected_env in "DB_NAME=$DB_NAME" "ODOO_DB=$DB_NAME" "ODOO_DBFILTER=$ODOO_DBFILTER" "SC_SOURCE_REVISION=$CHECKOUT_SHA"; do
+        for expected_env in "DB_NAME=$DB_NAME" "ODOO_DB=$DB_NAME" "ODOO_DBFILTER=$ODOO_DBFILTER" \
+          "SC_SOURCE_REVISION=${SC_FRONTEND_RELEASE_CONTROL_SHA:-$CHECKOUT_SHA}"; do
           grep -Fxq "$expected_env" <<< "$container_env" || {
             echo "DENY: frontend release Odoo container identity mismatch" >&2; return 2;
           }
@@ -289,6 +290,29 @@ validate_frozen_frontend_release_ci_resources() {
   fi
 }
 
+frontend_release_ci_backend_phase() (
+  local operation="${1:?phase operation required}"
+  local ROOT_DIR="${2:?repository root required}"
+  local revision="${SC_FRONTEND_RELEASE_CONTROL_SHA:-$CHECKOUT_SHA}"
+
+  validate_frozen_frontend_release_ci_resources "$ROOT_DIR" optional || return 2
+  source "$ROOT_DIR/scripts/common/compose.sh"
+  case "$operation" in
+    stop)
+      compose_dev stop odoo || return
+      compose_dev rm -f odoo || return
+      ;;
+    start)
+      source "$ROOT_DIR/config/acceptance/isolated_entry_identity.v1.env"
+      export SC_ENTRY_NAMESPACE SC_ENTRY_AUDIENCE SC_ENTRY_SHARED_SECRET SC_ENTRY_ROUTE_VERSION
+      SC_SOURCE_REVISION="$revision" compose_dev up -d --no-deps --build --wait odoo || return
+      validate_frozen_frontend_release_ci_resources "$ROOT_DIR" required || return 2
+      ;;
+    *) return 2 ;;
+  esac
+  echo "[frontend_release_ci_backend_phase] $operation project=$COMPOSE_PROJECT_NAME revision=$revision"
+)
+
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
   command="${1:-}"
   root="${2:-}"
@@ -296,6 +320,7 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     freeze) freeze_frontend_release_ci_identity "$root" ;;
     verify) verify_frozen_frontend_release_ci_identity "$root" ;;
     resources) validate_frozen_frontend_release_ci_resources "$root" "${3:-optional}" ;;
-    *) echo "usage: $0 freeze|verify|resources <repository-root> [optional|required]" >&2; exit 2 ;;
+    backend-phase) frontend_release_ci_backend_phase "${3:-}" "$root" ;;
+    *) echo "usage: $0 freeze|verify|resources|backend-phase <repository-root> [optional|required|start|stop]" >&2; exit 2 ;;
   esac
 fi

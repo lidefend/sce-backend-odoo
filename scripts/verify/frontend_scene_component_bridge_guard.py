@@ -1268,7 +1268,7 @@ _COLLABORATION_EXPORT_ASSIGNMENT = r"export\s*="
 # Type-only imports are erased and need no entry.  These are the runtime imports of
 # the real `contractRuntimeVm.ts`.
 _COLLABORATION_MODULE_IMPORT_SPECIFIERS = (
-    "../../app/contracts/v2/store",
+    "../../app/contracts/v2/snapshotSelectors",
     "./valueUtils",
 )
 # A `const` at the module's own level is still evaluated while the module loads, so
@@ -2566,7 +2566,7 @@ def _environment_reference_failures(source: str, subject: str) -> list[str]:
 
 # A relative import is a promise that the guard read the module behind it, and the
 # promise was never kept: `_COLLABORATION_MODULE_IMPORT_SPECIFIERS` named
-# `./valueUtils` and `../../app/contracts/v2/store`, and the guard compared the
+# the runtime import specifiers, and the guard compared the
 # specifier against that list without ever opening either file.  A load-time gate
 # parked in either of them kept `contractRuntimeVm.ts` character for character the
 # module the reviewers read, kept every authority body a pure function, and stayed
@@ -6902,7 +6902,7 @@ require(
     f"from the single runtime VM module `{_COLLABORATION_VM_MODULE}`",
 )
 # The reviewed import list is only a promise while the guard reads the modules behind
-# the specifiers: it named `./valueUtils` and `../../app/contracts/v2/store`, and
+# the specifiers: it named two runtime helpers, and
 # neither file's content was ever opened, so a load-time gate parked in either kept
 # every layer green while the rule was dead in the browser.
 require(

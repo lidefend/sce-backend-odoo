@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from odoo.exceptions import AccessError
+from odoo.addons.smart_core.core.navigation_entry_target import scene_route
 from odoo.addons.smart_core.delivery.runtime_route_authority import build_runtime_route_authority
 
 from odoo.addons.smart_construction_core.services.payment_request_action_projection import (
@@ -43,7 +44,9 @@ class PaymentRequestWorkItemService:
         self._action_specs = list(self._action_handler._ACTION_SPECS)
         self._state_labels = dict(self.PaymentRequest._fields["state"].selection or [])
         self._allowed_actions_cache = {}
-        self._record_target_context_cache = None
+        self._native_action_context_cache = None
+        self._record_scene_key_cache = None
+        self._published_payment_routes_cache = None
 
     def _active_company_id(self):
         raw = self.params.get("company_id") or self.context.get("company_id")
@@ -105,7 +108,7 @@ class PaymentRequestWorkItemService:
                         "key": str(action.get("key") or ""),
                         "label": str(action.get("label") or ""),
                         "intent": str(action.get("execute_intent") or ""),
-                        "params": {**params, "button": button, "meta": self._record_target_context()},
+                        "params": {**params, "button": button, "meta": self._native_action_context()},
                         "requires_reason": bool(action.get("requires_reason")),
                         "reason_label": "拒绝原因" if action.get("requires_reason") else "",
                         "reason_help": "请说明拒绝原因，提交后会写入正式审批记录。" if action.get("requires_reason") else "",
@@ -122,30 +125,39 @@ class PaymentRequestWorkItemService:
             return None
         return {"id": int(value.id), "label": str(value.display_name or "")}
 
-    def _record_target_context(self):
-        if self._record_target_context_cache is not None:
-            return dict(self._record_target_context_cache)
+    def _native_action_context(self):
+        if self._native_action_context_cache is not None:
+            return dict(self._native_action_context_cache)
         action = self.env.ref(self.ACTION_XMLID, raise_if_not_found=False)
         menu = self.env.ref(self.MENU_XMLID, raise_if_not_found=False)
         context = {
             "action_id": int(action.id) if action and action.exists() else 0,
             "menu_id": int(menu.id) if menu and menu.exists() else 0,
         }
-        self._record_target_context_cache = dict(context)
+        self._native_action_context_cache = dict(context)
         return context
 
+    def _record_scene_key(self):
+        if self._record_scene_key_cache is not None:
+            return self._record_scene_key_cache
+        context = self._native_action_context()
+        action_id = context["action_id"]
+        menu_id = context["menu_id"]
+        scene_keys = {
+            row["scene_key"]
+            for row in self._published_payment_routes()
+            if action_id and menu_id
+            and row.get("action_id") == action_id
+            and row.get("menu_id") == menu_id
+            and "form" in (row.get("view_modes") or [])
+            and row.get("scene_key")
+        }
+        self._record_scene_key_cache = scene_keys.pop() if len(scene_keys) == 1 else ""
+        return self._record_scene_key_cache
+
     def _target(self, record):
-        action_context = self._record_target_context()
-        action_id = int(action_context.get("action_id") or 0)
-        menu_id = int(action_context.get("menu_id") or 0)
-        query = []
-        if action_id:
-            query.append("action_id=%s" % action_id)
-        if menu_id:
-            query.append("menu_id=%s" % menu_id)
-        route = "/r/%s/%s" % (self.MODEL, record.id)
-        if query:
-            route = "%s?%s" % (route, "&".join(query))
+        action_context = self._native_action_context()
+        scene_key = self._record_scene_key()
         return {
             "kind": "record",
             "model": self.MODEL,
@@ -153,23 +165,29 @@ class PaymentRequestWorkItemService:
             "action_ref": self.ACTION_XMLID,
             "action_xmlid": self.ACTION_XMLID,
             "menu_xmlid": self.MENU_XMLID,
-            "action_id": action_id,
-            "menu_id": menu_id,
-            "route": route,
+            **action_context,
+            "scene_key": scene_key,
+            "route": f"{scene_route(scene_key)}?record_id={record.id}" if scene_key else "",
         }
 
+    def _published_payment_routes(self):
+        if self._published_payment_routes_cache is None:
+            authority = build_runtime_route_authority(self.env)
+            self._published_payment_routes_cache = [
+                row
+                for bucket in ("primary_actions", "role_home_actions", "contextual_actions")
+                for row in authority.get(bucket) or []
+                if isinstance(row, dict)
+                and row.get("model") == self.MODEL
+                and row.get("allowed") is not False
+                and row.get("allowed_operation") == "read"
+                and not (row.get("context_requirements") or {}).get("required_query")
+                and row.get("route")
+            ]
+        return self._published_payment_routes_cache
+
     def _list_target(self):
-        authority = build_runtime_route_authority(self.env)
-        entries = [
-            row
-            for bucket in ("primary_actions", "role_home_actions", "contextual_actions")
-            for row in authority.get(bucket) or []
-            if isinstance(row, dict)
-            and row.get("model") == self.MODEL
-            and row.get("allowed_operation") == "read"
-            and not (row.get("context_requirements") or {}).get("required_query")
-            and row.get("route")
-        ]
+        entries = self._published_payment_routes()
         if not entries:
             return None
         target = next((row for row in entries if row.get("action_xmlid") == self.ACTION_XMLID), entries[0])

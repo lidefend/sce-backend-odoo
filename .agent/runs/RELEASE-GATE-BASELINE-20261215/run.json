@@ -1,0 +1,243 @@
+{
+  "schema_version": 2,
+  "id": "RELEASE-GATE-BASELINE-20261215",
+  "branch": "fix/release-gate-baseline-20261215",
+  "status": "active",
+  "baseline_sha": "2828c240974f7c03dc338b0279dccdc994d51ef4",
+  "goal": ".agent/goals/RELEASE-GATE-BASELINE-20261215.yaml",
+  "record": "docs/ops/iterations/release_gate_baseline_20261215.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/RELEASE-GATE-BASELINE-20261215.yaml",
+    ".agent/runs/RELEASE-GATE-BASELINE-20261215/run.json",
+    "docs/ops/iterations/release_gate_baseline_20261215.md",
+    "addons/smart_construction_core/views/core/settlement_views.xml",
+    "addons/smart_core/tests/test_node_component_capabilities.py",
+    "addons/smart_core/tests/test_node_component_validation.py",
+    "addons/smart_core/tests/test_record_error_proof.py",
+    "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+    "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+    "scripts/verify/frontend_navigation_initialization_race.test.mjs",
+    "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+    "frontend/apps/web/src/app/contracts/v2/snapshotSelectors.ts",
+    "frontend/apps/web/src/app/contracts/v2/store.ts",
+    "frontend/apps/web/src/pages/contractForm/contractRuntimeVm.ts",
+    "scripts/verify/frontend_scene_component_bridge_guard.py",
+    "scripts/verify/frontend_v2_policy_projection_guard.py",
+    "scripts/verify/frontend_action_view_page_actions_guard.py",
+    "scripts/verify/test_frontend_action_view_page_actions_guard.py",
+    "scripts/verify/contract_v2_entry_equivalence_guard.py",
+    "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
+    "scripts/verify/data_scope_declarations.json",
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "scripts/verify/frontend_delivery_hardening_guard.py",
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "scripts/verify/error_state_component_test.cjs",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
+    "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+    "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
+    "frontend/apps/web/src/stores/session.ts",
+    "scripts/verify/contract_form_runtime_state_protocol_guard.py",
+    "scripts/verify/contract_governance_list_surface_split_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+    "addons/smart_core/controllers/intent_dispatcher.py",
+    "addons/smart_core/handlers/api_onchange.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/ui_contract_v2_projection.py",
+    "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/frontend_runtime_performance_sample.mjs",
+    "scripts/verify/test_local_dev_runtime_performance.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    ".github/workflows/frontend_release_gate.yml",
+    "scripts/common/frontend_release_ci_identity.sh",
+    "scripts/verify/test_frontend_release_ci_identity.py",
+    "addons/smart_construction_core/services/payment_request_work_item_service.py",
+    "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
+    "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+    "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts",
+    "scripts/verify/fe_polish_b1_presentation_test.ts"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Registered local.test profile and isolated worktree database."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Check the failing units and the sole installed product fact selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head PR checks",
+      "reason": "Verify the baseline repair on current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "Scheduled release applies after protected integration."
+    }
+  },
+  "checks": {
+    "collection": {
+      "target": "verify.frontend.collection_view_semantics.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+        "frontend/apps/web/src/utils/localizedDisplay.ts",
+        "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts"
+      ]
+    },
+    "component": {
+      "target": "verify.node_component_capabilities.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/tests/test_node_component_capabilities.py",
+        "addons/smart_core/tests/test_node_component_validation.py",
+        "addons/smart_core/tests/test_record_error_proof.py",
+        "addons/smart_core/handlers/ui_contract_v2.py"
+      ]
+    },
+    "settlement": {
+      "target": "verify.frontend.delivery_hardening.guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "scripts/verify/role_capability_group_authority_guard.py"
+      ]
+    },
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    },
+    "release_l3": {
+      "target": "verify.release.business_completion.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+        "scripts/ci/release_business_completion.py"
+      ]
+    },
+    "navigation": {
+      "target": "verify.frontend.navigation_initialization_race.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/frontend_navigation_initialization_race.test.mjs",
+        "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/services/actionRoutePolicy.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+        "frontend/apps/web/src/app/contract/contractGap.ts"
+      ]
+    },
+    "frontend_release_units": {
+      "target": "verify.frontend.release.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+        "frontend/apps/web/src/app/contracts/v2/snapshotSelectors.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/pages/contractForm/contractRuntimeVm.ts",
+        "scripts/verify/frontend_scene_component_bridge_guard.py",
+        "scripts/verify/frontend_v2_policy_projection_guard.py",
+        "scripts/verify/frontend_action_view_page_actions_guard.py",
+        "scripts/verify/test_frontend_action_view_page_actions_guard.py",
+        "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/pnpm-lock.yaml"
+      ]
+    },
+    "entry_equivalence": {
+      "target": "verify.contract.entry_equivalence.guard",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/contract_v2_entry_equivalence_guard.py",
+        "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "addons/smart_core/handlers/ui_contract_v2.py"
+      ]
+    },
+    "batch_company_boundary": {
+      "target": "verify.sc_data_scope.rule_coverage",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/data_scope_declarations.json",
+        "addons/smart_core/core/batch_result_protocol.py",
+        "addons/smart_core/handlers/api_data_batch.py",
+        "addons/smart_core/models/api_data_batch_result.py"
+      ]
+    },
+    "scene_error_recovery": {
+      "target": "verify.frontend.delivery_hardening.guard",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "scripts/verify/frontend_delivery_hardening_guard.py",
+        "scripts/verify/frontend_page_contract_boundary_guard.py",
+        "scripts/verify/error_state_component_test.cjs",
+        "addons/smart_core/core/error_state_contract.py",
+        "frontend/apps/web/src/components/StatusPanel.vue",
+        "frontend/apps/web/src/api/client.ts",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py"
+      ]
+    },
+    "scene_entry": {
+      "target": "verify.frontend.scene_entry_contract.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts"
+      ]
+    },
+    "session_scope_persistence": {
+      "target": "verify.frontend.session_persistence.recovery.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/src/stores/sessionPersistence.ts",
+        "make/frontend.mk"
+      ]
+    },
+    "onchange_projection": {
+      "target": "verify.onchange.feedback_evaluation.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/handlers/api_onchange.py",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+        "make/contract.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify payment work items project only published detail scenes and repeat J10 on the exact candidate. Track the payment-create absolute latency independently of the passed relative gate.",
+  "verification_results": {
+    "initial_product_facts": ".runtime/test-baseline/1797336470692821814/receipt.json",
+    "settlement_effective_view": ".runtime/release-gate-baseline/installed-settlement-view.json",
+    "initial_release_l3_failure": ".runtime/test-baseline/1797337106743328610/odoo.log",
+    "release_l3_fixed": ".runtime/release-gate-baseline/l3-fixed/release-business-completion.json",
+    "initial_remote_frontend": ".runtime/release-gate-baseline/remote-frontend-initial.log",
+    "frontend_broad_baseline": ".runtime/release-gate-baseline/frontend-release-unit.log",
+    "remote_l3_verified": ".runtime/release-gate-baseline/l3-remote/verified.json",
+    "remote_entry_equivalence_failure": ".runtime/release-gate-baseline/remote-professional-final.log",
+    "company_scope_declaration_check": ".runtime/release-gate-baseline/data-scope-fixed.log",
+    "remote_scene_network_recovery_failure": ".runtime/release-gate-baseline/remote-frontend-full-units.log",
+    "scene_fix_installed_facts": ".runtime/test-baseline/1797339909666903019/receipt.json"
+  }
+}

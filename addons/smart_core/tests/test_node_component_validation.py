@@ -22,6 +22,9 @@ class Env:
     def __getitem__(self, model):
         if model != self.record._name: raise KeyError(model)
         return self
+    def check_access_rights(self, mode):
+        return self.record.check_access_rights(mode)
+
     def browse(self, record_id):
         if record_id != self.record.id: raise AssertionError('wrong record')
         return self.record
@@ -35,7 +38,7 @@ class NodeValidationTests(unittest.TestCase):
         self.contract = {'pageInfo': {'model': self.record._name, 'viewType': 'form'},
             'dataContract': {'mainData': {'id': self.record.id}},
             'layoutContract': {'containerTree': rows},
-            'statusContract': {'containerStatus': []}, 'actionContract': {'actionRuleList': []}}
+            'statusContract': {'containerStatus': [], 'widgetStatus': []}, 'actionContract': {'actionRuleList': []}}
 
     @property
     def host(self): return self.contract['layoutContract']['containerTree'][0]

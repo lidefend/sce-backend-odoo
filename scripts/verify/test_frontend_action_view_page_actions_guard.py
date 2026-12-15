@@ -44,6 +44,10 @@ class ActionViewPageActionsGuardTest(unittest.TestCase):
         altered = self.source.replace('v-for="chip in vm.filters.quickFilters.primary"', 'v-for="item in genericActions"')
         self.assertTrue(any("stateful native control" in error for error in validate(altered)))
 
+    def test_row_actions_keep_row_authority(self):
+        altered = self.source.replace('resolveCollectionRowActions(row)', 'collectionRowActions', 1)
+        self.assertTrue(any('resolveCollectionRowActions(row)' in error for error in validate(altered)))
+
     def test_projection_count_rejects_parallel_action(self):
         altered = self.source.replace('</template>', '<ScButton>parallel</ScButton>\n</template>', 1)
         self.assertTrue(

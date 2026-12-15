@@ -25,29 +25,37 @@ const project: ProductMyWorkFact = {
   display_role: 'text',
 };
 
-assert.equal(
-  productMyWorkIdentityDisplay(
-    '付款申请 / 支付台账项目 / 德阳蓉钢供应链有限公司 / ¥10,000.00 / PRQ-2026-004',
-    amount,
-  ),
-  '付款申请 / 支付台账项目 / 德阳蓉钢供应链有限公司 / PRQ-2026-004',
-  'an amount already present in the authoritative identity must be removed once',
-);
-
-assert.equal(
-  productMyWorkIdentityDisplay('付款申请 / PRQ-2026-004', amount),
-  '付款申请 / PRQ-2026-004',
-  'an amount absent from the identity must not trigger string rewriting',
-);
-
-assert.equal(
-  productMyWorkIdentityDisplay(
-    '付款申请 / ¥10,000.00 / PRQ-2026-004',
-    { ...amount, money: { ...amount.money!, value: 20000 } },
-  ),
-  '付款申请 / ¥10,000.00 / PRQ-2026-004',
-  'only the exact contract-provided amount is de-duplicated',
-);
+const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
+try {
+  for (const { locale, formattedAmount } of [
+    { locale: 'zh-CN', formattedAmount: '¥10,000.00' },
+    { locale: 'en-US', formattedAmount: 'CN¥10,000.00' },
+  ]) {
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { documentElement: { lang: locale } },
+    });
+    const identity = `付款申请 / 支付台账项目 / 德阳蓉钢供应链有限公司 / ${formattedAmount} / PRQ-2026-004`;
+    assert.equal(
+      productMyWorkIdentityDisplay(identity, amount),
+      '付款申请 / 支付台账项目 / 德阳蓉钢供应链有限公司 / PRQ-2026-004',
+      `the amount present in the authoritative identity is removed for ${locale}`,
+    );
+    assert.equal(
+      productMyWorkIdentityDisplay('付款申请 / PRQ-2026-004', amount),
+      '付款申请 / PRQ-2026-004',
+      'an amount absent from the identity must not trigger string rewriting',
+    );
+    assert.equal(
+      productMyWorkIdentityDisplay(identity, { ...amount, money: { ...amount.money!, value: 20000 } }),
+      identity,
+      'only the exact contract-provided amount is de-duplicated',
+    );
+  }
+} finally {
+  if (documentDescriptor) Object.defineProperty(globalThis, 'document', documentDescriptor);
+  else Reflect.deleteProperty(globalThis, 'document');
+}
 
 assert.deepEqual(
   productMyWorkTaskFacts([project, amount], true).map((fact) => fact.key),
@@ -67,4 +75,4 @@ assert.throws(
   'my-work money facts cannot use a frontend precision fallback',
 );
 
-console.log('[OK] FE-POLISH-B1 presentation unit: 6 cases');
+console.log('[OK] FE-POLISH-B1 presentation unit: 9 cases');

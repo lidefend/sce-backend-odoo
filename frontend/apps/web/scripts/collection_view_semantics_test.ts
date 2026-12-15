@@ -345,10 +345,22 @@ assert.deepEqual(monetaryColumns[0]?.digits, [16, 2]);
 assert.equal(monetaryColumns[0]?.currencyField, 'currency_id');
 assert.deepEqual(one2manyDataFieldNames(monetaryColumns), ['amount', 'currency_id']);
 const amountColumn = { ...monetaryColumns[0]!, currencyLabel: 'CNY' };
-assert.equal(one2manyColumnDisplayValue(amountColumn, 1234.5), '¥1,234.50');
-assert.equal(one2manyColumnDisplayValue(amountColumn, 0), '¥0.00');
-assert.equal(one2manyColumnDisplayValue(amountColumn, -1234.5), '-¥1,234.50');
-assert.equal(one2manyColumnDisplayValue(amountColumn, null), '');
+const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+try {
+  for (const [lang, symbol] of [['zh-CN', '¥'], ['en-US', 'CN¥']]) {
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { documentElement: { lang } },
+    });
+    assert.equal(one2manyColumnDisplayValue(amountColumn, 1234.5), `${symbol}1,234.50`);
+    assert.equal(one2manyColumnDisplayValue(amountColumn, 0), `${symbol}0.00`);
+    assert.equal(one2manyColumnDisplayValue(amountColumn, -1234.5), `-${symbol}1,234.50`);
+    assert.equal(one2manyColumnDisplayValue(amountColumn, null), '');
+  }
+} finally {
+  if (previousDocument) Object.defineProperty(globalThis, 'document', previousDocument);
+  else Reflect.deleteProperty(globalThis, 'document');
+}
 assert.equal(one2manyColumnInputValue(amountColumn, 1234.5), '1234.50');
 assert.equal(one2manyColumnInputValue(amountColumn, null), '');
 const monetaryDraft = createOne2manyDraftRow({

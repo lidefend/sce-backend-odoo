@@ -97,6 +97,16 @@ class ReleaseHardeningRouteContractTest(unittest.TestCase):
             workflow,
         )
         self.assertNotIn('git switch --detach "${control_sha}"', workflow)
+        control_block = workflow.split(control, 1)[1].split(validation, 1)[0]
+        restore, measure = control_block.split("trap restore_candidate_checkout EXIT", 1)
+        stop = 'backend-phase "${GITHUB_WORKSPACE}" stop'
+        start = 'backend-phase "${GITHUB_WORKSPACE}" start'
+        self.assertLess(restore.index(stop), restore.index('"${control_checkout_helper}" restore'))
+        self.assertLess(restore.index('"${control_checkout_helper}" restore'), restore.index(start))
+        self.assertLess(measure.index(stop), measure.index('"${control_checkout_helper}" prepare'))
+        self.assertLess(measure.index('"${control_checkout_helper}" prepare'), measure.index(start))
+        self.assertLess(measure.index(start), measure.index("make --no-print-directory"))
+        self.assertIn("steps.performance_control.outcome != 'skipped'", workflow)
         self.assertIn(
             "artifacts/frontend-delivery-hardening/control/performance.json",
             workflow,
@@ -111,7 +121,7 @@ class ReleaseHardeningRouteContractTest(unittest.TestCase):
             "route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey",
             page,
         )
-        self.assertIn("if (identityKey !== loadedIdentity.value || !bootstrap.value) reload();", page)
+        self.assertIn("if (identityKey !== loadedIdentity.value || !bootstrap.value) void reload();", page)
         self.assertIn("if (!revalidate && reusable && loadedIdentity.value === identity.key && bootstrap.value)", page)
         self.assertNotIn("() => route.fullPath,\n  () => { void loadPageContract(); }", page)
 

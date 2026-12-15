@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "RELEASE-GATE-BASELINE-20261215",
+    "status": "active",
+    "title": "Restore release gates on mainline",
+    "formal_product_layer": "P0/P1/P4",
+    "layer_target": "P1 native settlement field visibility and P4 frontend and platform fixtures",
+    "module": [
+      "smart_core",
+      "smart_construction_core",
+      "frontend/web"
+    ],
+    "standard_vs_user_specific": "standard product and shared validation",
+    "objective": "Restore the mainline validation baseline observed by PR #1271 R3.",
+    "why_here": "The settlement view owns visibility and the test fixtures own their locale and model identity.",
+    "why_not_elsewhere": [
+      "Runtime money formatting and component negotiation already apply their declared authorities."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "addons/smart_core/tests/test_node_component_capabilities.py",
+        "addons/smart_core/tests/test_node_component_validation.py",
+        "addons/smart_core/tests/test_record_error_proof.py",
+        "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+        "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+        "scripts/verify/frontend_navigation_initialization_race.test.mjs",
+        "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+        "frontend/apps/web/src/app/contracts/v2/snapshotSelectors.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/pages/contractForm/contractRuntimeVm.ts",
+        "scripts/verify/frontend_scene_component_bridge_guard.py",
+        "scripts/verify/frontend_v2_policy_projection_guard.py",
+        "scripts/verify/frontend_action_view_page_actions_guard.py",
+        "scripts/verify/test_frontend_action_view_page_actions_guard.py",
+        "scripts/verify/contract_v2_entry_equivalence_guard.py",
+        "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
+        "scripts/verify/data_scope_declarations.json",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "scripts/verify/frontend_delivery_hardening_guard.py",
+        "scripts/verify/frontend_page_contract_boundary_guard.py",
+        "scripts/verify/error_state_component_test.cjs",
+        "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "scripts/verify/contract_form_runtime_state_protocol_guard.py",
+        "scripts/verify/contract_governance_list_surface_split_guard.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
+        "addons/smart_core/handlers/api_onchange.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_projection.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "scripts/verify/frontend_runtime_performance_sample.mjs",
+        "scripts/verify/test_local_dev_runtime_performance.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        ".github/workflows/frontend_release_gate.yml",
+        "scripts/common/frontend_release_ci_identity.sh",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "scripts/verify/test_frontend_release_ci_identity.py",
+        "addons/smart_construction_core/services/payment_request_work_item_service.py",
+        "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
+        "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+        "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts",
+        "scripts/verify/fe_polish_b1_presentation_test.ts"
+      ],
+      "product_behavior": "Payment-read authority governs settlement compliance fields. Scene bootstrap failures use the declared error surface and recovery action. Company changes persist the authoritative session snapshot after system.init. Native onchange reuses the authorized draft projection within one execution and evaluates verified native output against it."
+    },
+    "exclusions": [
+      "Merge and deployment",
+      "Changes to the native analysis candidate",
+      "Expanding model permissions or the ORM selection"
+    ],
+    "run": ".agent/runs/RELEASE-GATE-BASELINE-20261215/run.json"
+  }
+}

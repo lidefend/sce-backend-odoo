@@ -281,6 +281,7 @@
     "fix/project-task-statusbar-m2o-20261130": ".agent/runs/PROJECT-TASK-STATUSBAR-M2O-01/run.json",
     "fix/quick-incremental-execution": ".agent/runs/QUICK-INCREMENTAL-EXECUTION/run.json",
     "fix/quick-input-scoped-reuse": ".agent/runs/QUICK-INPUT-SCOPED-REUSE/run.json",
+    "fix/release-gate-baseline-20261215": ".agent/runs/RELEASE-GATE-BASELINE-20261215/run.json",
     "fix/release-candidate-dispatch-evidence-20261122": ".agent/runs/MAIN-SCHEDULED-CI-RECOVERY-03/run.json",
     "fix/release-snapshot-legacy-fingerprint-20261122": ".agent/runs/RELEASE-SNAPSHOT-LEGACY-FINGERPRINT-20261122/run.json",
     "fix/role-authority-exact-source-recovery-20261208": ".agent/runs/ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208/run.json",

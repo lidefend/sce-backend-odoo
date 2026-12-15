@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any, Dict, List
 
 from odoo.exceptions import AccessError, MissingError, UserError
@@ -594,12 +595,12 @@ class ApiOnchangeHandler(BaseIntentHandler):
             if any(name not in fields_spec or name not in values for name in changed_fields):
                 raise NativeOnchangeSpecError("changed field absent from view or values")
             env_model.check_field_access_rights("read", list(values))
-            authority = None
+            project_status = None
             applied_fields = changed_fields
             fields_with_modifiers = set()
             if report_authorization:
                 from ..core.native_relation_context import relation_fields
-                from .ui_contract_v2_projection import project_onchange_widget_status
+                from .ui_contract_v2_projection import prepare_onchange_widget_status
 
                 fields_with_modifiers = {
                     node.get("name")
@@ -610,10 +611,9 @@ class ApiOnchangeHandler(BaseIntentHandler):
                     )
                 } & fields_spec.keys()
                 if fields_with_modifiers:
-                    authority = self._read_onchange_authorization(env_model, params, view_id)
-                    form, source, write_fields = authority
-                    _, editable = project_onchange_widget_status(form, source, (), values, write_fields)
-                    native_input = {name: value for name, value in values.items() if name in editable}
+                    form, source, write_fields = self._read_onchange_authorization(env_model, params, view_id)
+                    editable, project_status = prepare_onchange_widget_status(form, source, values, write_fields)
+                    native_input = deepcopy({name: value for name, value in values.items() if name in editable})
                     applied_fields = [name for name in changed_fields if name in editable]
                     if not record_id and applied_fields:
                         # An existing native onchange initializes its untouched
@@ -629,11 +629,11 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 operation = initialize_native_child if "child_initialization" in params else onchange_native_child
                 block = params["child_initialization"] if "child_initialization" in params else params["child_onchange"]
                 env_model, onchange_result = operation(env_model, values, fields_spec, block, record_id, view=native_view)
-            elif authority and changed_fields and not applied_fields:
+            elif project_status is not None and changed_fields and not applied_fields:
                 onchange_result = {}
             else:
                 onchange_result = env_model.onchange(
-                    native_input if authority else values, applied_fields, fields_spec,
+                    native_input if project_status is not None else values, applied_fields, fields_spec,
                 )
         except NativeOnchangeSpecError:
             return self._onchange_error(422, "ONCHANGE_SPEC_INVALID", "字段联动声明不完整或无效")
@@ -676,15 +676,15 @@ class ApiOnchangeHandler(BaseIntentHandler):
             )
             if fields_with_modifiers:
                 try:
-                    form, source, write_fields = authority or self._read_onchange_authorization(
-                        env_model, params, view_id,
-                    )
-                    verified_facts = {
-                        name: value for name, value in patch.items() if name in fields_spec and name != "id"
-                    } if authority else None
-                    authorized_status, _ = project_onchange_widget_status(
-                        form, source, fields_with_modifiers, values, write_fields, verified_facts,
-                    )
+                    verified_facts = None
+                    if project_status is None:
+                        form, source, write_fields = self._read_onchange_authorization(env_model, params, view_id)
+                        _, project_status = prepare_onchange_widget_status(form, source, values, write_fields)
+                    else:
+                        verified_facts = {
+                            name: value for name, value in patch.items() if name in fields_spec and name != "id"
+                        }
+                    authorized_status = project_status(fields_with_modifiers, verified_facts)
                 except (AccessError, MissingError):
                     return self._onchange_error(403, "ONCHANGE_FORM_AUTHORITY_UNAVAILABLE", "当前表单授权已不可用，请重新加载")
 

@@ -49,6 +49,9 @@ class Record:
     def __len__(self):
         return 1
 
+    def exists(self):
+        return self
+
     def check_access_rights(self, mode):
         if self.env.uid in self.forbidden_users:
             raise PermissionError('secret user')

@@ -3,7 +3,7 @@ import {
   contractV2SurfaceAuthorizationAllows,
   resolveContractV2FormStructureContract,
   resolveContractV2SourceContext,
-} from '../../app/contracts/v2/store';
+} from '../../app/contracts/v2/snapshotSelectors';
 import type { ContractV2FormStructureSurface, ContractV2NormalizedStore } from '../../app/contracts/v2/types';
 import { normalizeRouteDefault } from './valueUtils';
 

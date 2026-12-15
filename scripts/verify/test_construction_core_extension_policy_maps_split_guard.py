@@ -36,34 +36,23 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
     def test_real_native_fact_and_both_projections_pass(self):
         self.assertEqual([], self.errors())
 
-    def test_mainline_operation_user_precedence_is_locked(self):
+    def test_mainline_role_precedence_is_locked(self):
         module = guard._load(
             guard.POLICY_MAPS, "construction_core_policy_maps_precedence_test"
         )
-        expected = (
-            "system_admin",
-            "experience",
-            "business_config_admin",
-            "business_full",
-            "executive",
-            "owner",
-            "pm",
-            "operation_user",
-            "operation_manager",
-            "finance",
-            "finance_user",
-            "contract_manager",
-            "purchase_user",
-            "material_user",
-            "material_manager",
-            "settlement_user",
-            "cost",
-            "settlement_manager",
-            "accounting",
-            "project_member",
-            "partner_manager",
+        precedence = module.ROLE_PRECEDENCE
+        self.assertEqual([], guard.role_precedence_errors(precedence))
+        missing_manager = tuple(role for role in precedence if role != "purchase_manager")
+        self.assertEqual(
+            ["policy maps must preserve role precedence"],
+            guard.role_precedence_errors(missing_manager),
         )
-        self.assertEqual(expected, module.ROLE_PRECEDENCE)
+        index = precedence.index("purchase_user")
+        reordered = precedence[:index] + tuple(reversed(precedence[index:index + 2])) + precedence[index + 2:]
+        self.assertEqual(
+            ["policy maps must preserve role precedence"],
+            guard.role_precedence_errors(reordered),
+        )
 
     def test_finance_payment_entry_uses_active_native_menu(self):
         module = guard._load(

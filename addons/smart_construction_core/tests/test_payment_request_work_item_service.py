@@ -239,10 +239,10 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
         self.assertEqual(draft["target"]["action_ref"], action.get_external_id()[action.id])
         self.assertEqual(draft["target"]["action_id"], action.id)
         self.assertEqual(draft["target"]["menu_id"], menu.id)
-        self.assertEqual(
-            draft["target"]["route"],
-            "/r/payment.request/%s?action_id=%s&menu_id=%s" % (self.draft.id, action.id, menu.id),
-        )
+        if scene_key := draft["target"]["scene_key"]:
+            self.assertEqual(draft["target"]["route"], f"/s/{scene_key}?record_id={self.draft.id}")
+        else:
+            self.assertEqual(draft["target"]["route"], "")
         self.assertNotIn("model", draft["record"])
 
     def test_work_item_actions_do_not_resolve_handoff_roles(self):
@@ -266,21 +266,39 @@ class TestPaymentRequestWorkItemService(BusinessTransactionCase):
                 self.assertEqual([row["key"] for row in expected], expected_keys)
 
     def test_payment_shortcut_uses_only_published_unscoped_read_route(self):
-        service = PaymentRequestWorkItemService(self.env(user=self.executive))
+        user_env = self.env(user=self.executive)
         authority_path = "odoo.addons.smart_construction_core.services.payment_request_work_item_service.build_runtime_route_authority"
-        with patch(authority_path, return_value={"primary_actions": []}):
-            self.assertIsNone(service._list_target())
-        candidate = {"model": "payment.request", "allowed_operation": "read",
-                     "route": "/a/123?menu_id=456", "context_requirements": {}}
-        with patch(authority_path, return_value={"primary_actions": [candidate]}):
+        candidate = {
+            "model": "payment.request",
+            "allowed_operation": "read",
+            "route": "/s/entry.payment",
+            "scene_key": "entry.payment",
+            "action_id": self.env.ref(PaymentRequestWorkItemService.ACTION_XMLID).id,
+            "menu_id": self.env.ref(PaymentRequestWorkItemService.MENU_XMLID).id,
+            "view_modes": ["tree", "form"],
+            "context_requirements": {},
+        }
+        with patch(authority_path, return_value={"primary_actions": [candidate]}) as authority:
+            service = PaymentRequestWorkItemService(user_env)
             self.assertEqual(service._list_target()["route"], candidate["route"])
-        for denied in (
-            dict(candidate, allowed_operation="none"),
-            dict(candidate, model="construction.contract"),
-            dict(candidate, context_requirements={"required_query": ["project_id"]}),
+            target = service._target(self.draft)
+            self.assertEqual(target["scene_key"], "entry.payment")
+            self.assertEqual(target["route"], f"/s/entry.payment?record_id={self.draft.id}")
+            self.assertEqual(service._target(self.rejected)["scene_key"], "entry.payment")
+            authority.assert_called_once_with(user_env)
+        for entries in (
+            [],
+            [dict(candidate, allowed_operation="none")],
+            [dict(candidate, model="construction.contract")],
+            [dict(candidate, context_requirements={"required_query": ["project_id"]})],
+            [dict(candidate, menu_id=candidate["menu_id"] + 1)],
+            [dict(candidate, view_modes=["tree"])],
+            [candidate, dict(candidate, scene_key="entry.other")],
         ):
-            with patch(authority_path, return_value={"primary_actions": [denied]}):
-                self.assertIsNone(service._list_target())
+            with patch(authority_path, return_value={"primary_actions": entries}):
+                target = PaymentRequestWorkItemService(user_env)._target(self.draft)
+                self.assertEqual(target["scene_key"], "", entries)
+                self.assertEqual(target["route"], "", entries)
 
     def test_executive_only_gets_submitted_approval_item(self):
         workspace = self._workspace(self.executive)

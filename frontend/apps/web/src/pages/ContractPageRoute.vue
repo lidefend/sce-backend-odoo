@@ -7,13 +7,16 @@
   >
     <ProductFormLoadingSkeleton loading-label="正在载入业务页面" />
   </section>
-  <section v-else-if="errorMessage" data-state="error">
-    <ScErrorState title="业务页面加载失败" :description="errorMessage">
-      <template #actions>
-        <ScButton @click="reload">重新加载页面</ScButton>
-      </template>
-    </ScErrorState>
-  </section>
+  <StatusPanel
+    v-else-if="loadFailure"
+    title="业务页面加载失败"
+    variant="error"
+    :error-code="transportError?.status"
+    :reason-code="transportError?.reasonCode"
+    :trace-id="transportError?.traceId"
+    :contract-defect="loadDefect"
+    :on-retry="reload"
+  />
   <ActionView v-else-if="bootstrap?.renderKind === 'collection'" :key="rendererIdentity" />
   <ContractFormPage v-else-if="bootstrap?.renderKind === 'form'" :key="rendererIdentity" />
 </template>
@@ -26,8 +29,9 @@ import { resolveActivityRouteKey } from '../app/activityPageCacheIdentity';
 import { currentContextEpoch, isCurrentContextEpoch, onContextEpochChange } from '../app/contextEpoch';
 import { routeContextNavigationPending } from '../app/routeContextNavigation';
 import ProductFormLoadingSkeleton from '../components/product-record/ProductFormLoadingSkeleton.vue';
-import ScButton from '../components/design-system/ScButton.vue';
-import ScErrorState from '../components/design-system/ScErrorState.vue';
+import StatusPanel from '../components/StatusPanel.vue';
+import { ApiError } from '../api/client';
+import { consumerDefectFromError, consumerErrorDefect } from '../app/contract/contractGap';
 import { loadSceneContractV2 } from '../app/contracts/v2/client';
 import { sceneNavigationOptions, takeSceneNavigationRead } from '../app/contracts/v2/pageNavigationRead';
 import { pageRendererLoaders } from '../app/contracts/v2/pageRenderers';
@@ -56,7 +60,18 @@ const contextEpoch = ref(currentContextEpoch());
 const releaseEpochListener = onContextEpochChange(() => { contextEpoch.value = currentContextEpoch(); });
 const bootstrap = shallowRef<PageContractBootstrap | null>(null);
 const loading = ref(false);
-const errorMessage = ref('');
+const loadFailure = shallowRef<{ error: unknown } | null>(null);
+const transportError = computed(() => {
+  const error = loadFailure.value?.error;
+  return error instanceof ApiError ? error : null;
+});
+const loadDefect = computed(() => {
+  const failure = loadFailure.value;
+  if (!failure) return null;
+  return consumerDefectFromError(failure.error) ?? (transportError.value ? null : consumerErrorDefect(
+    failure.error, { stage: 'sceneBootstrap', consumer: 'ContractPageRoute' },
+  ));
+});
 const ownSceneKey = resolveScenePageKey(route.params.sceneKey);
 const loadedIdentity = ref('');
 let reusable = false;
@@ -81,11 +96,6 @@ const pageIdentity = computed(() => {
   };
 });
 
-function errorText(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
-  return String(error || '业务页面加载失败');
-}
-
 function loadPageContract(revalidate = true): Promise<PageContractBootstrap | null> {
   const identity = pageIdentity.value;
   if (!identity) return Promise.resolve(null);
@@ -100,7 +110,7 @@ function loadPageContract(revalidate = true): Promise<PageContractBootstrap | nu
     && pageIdentity.value?.key === identity.key
     && isCurrentContextEpoch(requestEpoch);
 
-  errorMessage.value = '';
+  loadFailure.value = null;
   if (identity.key !== loadedIdentity.value) {
     loadedIdentity.value = '';
     reusable = false;
@@ -163,11 +173,13 @@ function releasePendingRead() {
   loading.value = false;
 }
 
-function reload(): void {
+async function reload(): Promise<void> {
   const key = pageIdentity.value?.key;
-  void loadPageContract().catch((error: unknown) => {
-    if (pageIdentity.value?.key === key) errorMessage.value = errorText(error);
-  });
+  try {
+    await loadPageContract();
+  } catch (error: unknown) {
+    if (pageIdentity.value?.key === key) loadFailure.value = { error };
+  }
 }
 
 watch(
@@ -177,7 +189,7 @@ watch(
       releasePendingRead();
       return;
     }
-    if (identityKey !== loadedIdentity.value || !bootstrap.value) reload();
+    if (identityKey !== loadedIdentity.value || !bootstrap.value) void reload();
   },
   { immediate: true },
 );

@@ -50,7 +50,9 @@ function topNodes(nodes: NavNode[]): NavNode[] {
 function taskLink(item: ProductMyWorkItem): SurfaceTask | null {
   const sceneKey = text(item.scene_key || item.target.scene_key);
   const recordId = Number(item.target.record_id || 0);
-  const route = productRoute(sceneKey, item.target.route, { record_id: recordId || undefined }) || '/my-work';
+  const route = sceneKey && Number.isSafeInteger(recordId) && recordId > 0
+    ? buildPagePath(sceneKey, { record_id: recordId })
+    : '/my-work';
   const label = text(item.record?.label);
   if (!label) return null;
   return {
