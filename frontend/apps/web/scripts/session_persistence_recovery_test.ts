@@ -103,6 +103,7 @@ const startupResponse = (companyId = 3) => ({
 });
 
 let startupCompanyId = 3;
+let pendingStartupResponse: Promise<void> | undefined;
 let logoutCalls = 0;
 const fetchRuntime = globalThis.fetch;
 globalThis.fetch = (async (_url: string, init: { body?: string }) => {
@@ -127,6 +128,7 @@ globalThis.fetch = (async (_url: string, init: { body?: string }) => {
     });
   }
   if (body.intent === 'system.init') {
+    await pendingStartupResponse;
     return new Response(JSON.stringify({ ok: true, data: startupResponse(startupCompanyId), meta: {} }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -200,7 +202,19 @@ check(session.capabilities.length === 0 && Object.keys(session.capabilityCatalog
 
 startupCompanyId = 4;
 session.initStatus = 'ready';
-await session.selectBusinessScope({ company_id: 4, operation_strategy: 'build' });
+writes = [];
+let releaseStartupResponse!: () => void;
+pendingStartupResponse = new Promise<void>((resolve) => {
+  releaseStartupResponse = resolve;
+});
+const companySwitch = session.selectBusinessScope({ company_id: 4, operation_strategy: 'build' });
+const pendingCompanySnapshot = decodeDurableSessionSnapshot(localStorage.getItem(snapshotKey));
+check(writes.length === 0 && pendingCompanySnapshot.snapshot?.recordContext?.company_id === 3,
+  'company context selection must not serialize a provisional scope before system.init responds');
+releaseStartupResponse();
+await companySwitch;
+pendingStartupResponse = undefined;
+check(writes.length === 1, 'a successful company context change writes the durable snapshot once');
 check(session.recordContext?.company_id === 4, 'company context change publishes authoritative company');
 check(session.activityPages.length === 0, 'company scope change clears old activity pages');
 const companySnapshot = decodeDurableSessionSnapshot(localStorage.getItem(snapshotKey));

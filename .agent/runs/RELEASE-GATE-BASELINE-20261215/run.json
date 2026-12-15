@@ -34,7 +34,12 @@
     "scripts/verify/frontend_page_contract_boundary_guard.py",
     "scripts/verify/error_state_component_test.cjs",
     "scripts/verify/test_frontend_delivery_hardening_guard.py",
-    "frontend/apps/web/scripts/readonly_block_component_test.mjs"
+    "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+    "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
+    "frontend/apps/web/src/stores/session.ts",
+    "scripts/verify/contract_form_runtime_state_protocol_guard.py",
+    "scripts/verify/contract_governance_list_surface_split_guard.py",
+    "scripts/verify/frontend_dev_incremental.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -178,10 +183,20 @@
         "frontend/apps/web/src/pages/ContractPageRoute.vue",
         "frontend/apps/web/src/app/contracts/v2/pageEntry.ts"
       ]
+    },
+    "session_scope_persistence": {
+      "target": "verify.frontend.session_persistence.recovery.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/src/stores/sessionPersistence.ts",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Read all current candidate checks including the frontend J09 runtime recovery journey after the Scene bootstrap repair.",
+  "next_exact_step": "Read the new candidate professional and frontend gates, including the governed company and form timing comparison and J09 browser recovery.",
   "verification_results": {
     "initial_product_facts": ".runtime/test-baseline/1797336470692821814/receipt.json",
     "settlement_effective_view": ".runtime/release-gate-baseline/installed-settlement-view.json",

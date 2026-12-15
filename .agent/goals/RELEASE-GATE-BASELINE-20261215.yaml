@@ -40,9 +40,14 @@
         "frontend/apps/web/src/pages/ContractPageRoute.vue",
         "scripts/verify/frontend_delivery_hardening_guard.py",
         "scripts/verify/frontend_page_contract_boundary_guard.py",
-        "scripts/verify/error_state_component_test.cjs"
+        "scripts/verify/error_state_component_test.cjs",
+        "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "scripts/verify/contract_form_runtime_state_protocol_guard.py",
+        "scripts/verify/contract_governance_list_surface_split_guard.py",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "product_behavior": "Payment-read authority governs settlement compliance fields. Scene bootstrap failures use the declared error surface and recovery action."
+      "product_behavior": "Payment-read authority governs settlement compliance fields. Scene bootstrap failures use the declared error surface and recovery action. Company changes persist the authoritative session snapshot after system.init."
     },
     "exclusions": [
       "Merge and deployment",

@@ -1741,8 +1741,7 @@ export const useSessionStore = defineStore('session', {
         this.activeActivityPageKey = '';
         this.activityPageCacheEpochs = nextEpochs;
       }
-      this.persistDurableNow();
-      // system.init is authoritative and already returns record_context.
+      // loadAppInit persists the authoritative record context after system.init.
       await this.loadAppInit({ force: true, contextEpoch: requestEpoch });
       if (!isCurrentContextEpoch(requestEpoch)) return false;
       return true;
