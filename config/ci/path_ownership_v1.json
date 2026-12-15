@@ -46,8 +46,7 @@
       "id": "repository_history_exception_registries",
       "patterns": [
         "config/security/repository_clean_history_policy.v1.json",
-        "config/security/repository_oversized_blob_exceptions.v1.json",
-        "scripts/ci/personal_data_false_positives.json"
+        "config/security/repository_oversized_blob_exceptions.v1.json"
       ],
       "risk": "high",
       "frontend": false,

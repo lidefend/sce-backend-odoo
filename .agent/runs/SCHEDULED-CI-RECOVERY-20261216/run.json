@@ -9,6 +9,8 @@
     "config/security/repository_oversized_blob_exceptions.v1.json",
     "scripts/ci/personal_data_false_positives.json",
     "config/ci/path_ownership_v1.json",
+    "scripts/verify/repository_clean_history_guard.py",
+    "scripts/verify/test_repository_clean_history_guard.py",
     "addons/smart_core/tests/test_node_component_capabilities.py",
     "addons/smart_core/tests/test_node_component_validation.py",
     "addons/smart_construction_core/tests/test_approval_contract_closure.py",
@@ -57,6 +59,27 @@
         "config/security/repository_clean_history_policy.v1.json",
         "config/security/repository_oversized_blob_exceptions.v1.json",
         "scripts/ci/personal_data_false_positives.json",
+        "scripts/verify/repository_clean_history_guard.py",
+        "scripts/verify/test_repository_clean_history_guard.py"
+      ]
+    },
+    "repository_history_unit": {
+      "target": "verify.repository.clean_history.unit",
+      "kind": "offline",
+      "inputs": [
+        "config/security/repository_clean_history_policy.v1.json",
+        "config/security/repository_oversized_blob_exceptions.v1.json",
+        "scripts/ci/personal_data_false_positives.json",
+        "scripts/verify/repository_clean_history_guard.py",
+        "scripts/verify/test_repository_clean_history_guard.py"
+      ]
+    },
+    "trusted_scan_unit": {
+      "target": "verify.trusted_scan.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ci/trusted_scan_scope.py",
+        "scripts/ci/test_trusted_scan_scope.py",
         "scripts/verify/repository_clean_history_guard.py"
       ]
     },
@@ -78,6 +101,17 @@
         "scripts/ci/ci_path_ownership.py",
         "scripts/ci/test_ci_risk_workflow_contract.py",
         "make/ci.mk"
+      ]
+    },
+    "frontend_dev_incremental": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "kind": "offline",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "config/security/repository_oversized_blob_exceptions.v1.json",
+        "scripts/ci/personal_data_false_positives.json",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ]
     },
     "node_component_capabilities": {

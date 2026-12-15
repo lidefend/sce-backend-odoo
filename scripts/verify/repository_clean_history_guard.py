@@ -714,6 +714,21 @@ def main(argv: list[str] | None = None) -> int:
             maximum = int(rules.get("maximum_blob_bytes", 0))
             reachable = {(oid, path) for oid, path, size in metadata if maximum and size > maximum}
             used_oversized_exceptions.update(row for row in oversized_exceptions if (row[2], row[1]) in reachable)
+        elif scan_mode == "candidate_full_ancestry" and oversized_exceptions:
+            # Exceptions are repository-wide governance for the scheduled
+            # public-ref scan. A candidate may legitimately not contain a
+            # historical blob that is still reachable from another public ref;
+            # flag RH021 only when no public ref keeps that exact blob/path live.
+            maximum = int(rules.get("maximum_blob_bytes", 0))
+            published = object_rows(root, public_revision_args(root))
+            reachable = {
+                (row.object_id, row.path)
+                for row in published
+                if row.object_type == "blob" and maximum and row.size > maximum
+            }
+            used_oversized_exceptions.update(
+                row for row in oversized_exceptions if (row[2], row[1]) in reachable
+            )
         for _rule_id, path, object_id, _classification in sorted(
             oversized_exceptions - used_oversized_exceptions
         ):
