@@ -207,7 +207,9 @@
       ]
     }
   },
-  "blockers": [],
+  "blockers": [
+    "PIT-134: local ci.local.iteration expands the product-config delta into verify.p0_contract_producer.p0a.descriptor_conformance and stops on the known pre-existing SCENE_NATIVE_TARGET_NOT_AUTHORIZED failure in the smart_construction_bundle template. The target is unchanged by this batch; all declared affected checks and the sole product fact closure gate pass. Remote exact-head PR CI remains the integration gate."
+  ],
   "next_exact_step": "Publish the verified clean candidate and observe all four required checks on its exact head.",
   "id": "SCHEDULED-CI-RECOVERY-20261216",
   "branch": "fix/scheduled-ci-recovery-20261216",

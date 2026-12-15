@@ -50,5 +50,13 @@ approval behavior, payment-request ACLs, deployment configuration or Practice.
 | `make verify.agent.ledger.unit` | PASS: 18 tests |
 | `make verify.release.business_completion.orm` | PASS on clean commit `d0a3476aa`: 4/4 tests and `ORM_RESULT_GUARD=PASS` |
 | `make verify.product.fact_closure.orm` | PASS: sole selector `TestScenarioDirectInitialization.test_installed_database_facts_match_contract`, 1/1 test, database installation and installed-fact/generated-contract obligations |
+| `make ci.local.iteration` | BLOCKED at independent pre-existing `verify.p0_contract_producer.p0a.descriptor_conformance`; the configured affected checks and `local.incremental` declared targets passed before that known target |
+
+The remaining `descriptor_conformance` failure is the same independently recorded
+`PIT-134` local mechanism/template debt: three
+`SCENE_NATIVE_TARGET_NOT_AUTHORIZED` cases in the reused
+`smart_construction_bundle` template. This batch does not modify that scene
+delivery mechanism or its test fixture, so it is recorded as an external local
+blocker rather than counted as a pass or used to expand this PR.
 
 No merge, deployment or Practice change is performed by this batch.
