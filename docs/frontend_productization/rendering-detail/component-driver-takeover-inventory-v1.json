@@ -263,7 +263,7 @@
         "TDesignButton"
       ],
       "officialComponent": "button",
-      "productionConsumerCount": 519,
+      "productionConsumerCount": 520,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "012cc6363471fba54848c10f892f7df7da5e9c58dc393700795407e6ed7a2ee2",
+  "inputDigest": "323ed12af5ba836f749bd8309b59a5e978d93f986f52a115a63892a5febfa629",
   "rawBehaviorSurfaces": [
     {
       "assessment": "unassessed",

@@ -42,6 +42,27 @@
         </div>
       </details>
     </div>
+    <details v-if="model.panel.length" :open="searchPanelOpen" data-analysis-search-panel>
+      <summary @click.prevent="emit('toggleSearchPanel')">{{ labels.searchPanel }}</summary>
+      <fieldset v-for="section in model.panel" :key="section.id" :data-panel-section="section.id" class="analysis-facet">
+        <legend>{{ section.label }}</legend>
+        <span v-if="section.status !== 'available'">
+          {{ section.reasonCode === 'RELATION_SEARCH_FACET_LIMIT' ? labels.panelLimit : labels.panelUnavailable }}
+        </span>
+        <template v-else>
+          <div class="analysis-period-options">
+            <label v-for="option in section.values" :key="option.id">
+              <input :type="section.select === 'one' ? 'radio' : 'checkbox'" :name="section.id"
+                :checked="section.activeValues.includes(option.id)"
+                @change="selectPanelValue(section, option.id, ($event.target as HTMLInputElement).checked)">
+              {{ option.label }}<span v-if="option.count !== undefined">（{{ option.count }}）</span>
+            </label>
+          </div>
+          <ScButton v-if="section.activeValues.length" type="button" size="small" variant="ghost"
+            @click="emit('searchPanel', section.id, [])">{{ labels.panelClear }}</ScButton>
+        </template>
+      </fieldset>
+    </details>
     <AnalysisPivotControls v-if="model.pivotOptions" :options="model.pivotOptions"
       :measures="activeMeasureNames" :axis-locked="model.selectedSearchGroups.length > 0"
       :customized="pivotCustomized" :labels="labels" @apply="emit('pivotEdit', $event)" @reset="emit('pivotReset')"
@@ -161,12 +182,13 @@ import ChartDatasetPanel from '../components/chart/ChartDatasetPanel.vue';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScEmptyState from '../components/design-system/ScEmptyState.vue';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
-import { buildAnalysisChart, type AnalysisBranchState, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis, type PivotEdit } from '../app/contracts/actionViewAnalysisContract';
+import { buildAnalysisChart, type AnalysisBranchState, type AnalysisPanelSection, type AnalysisPanelValue, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis, type PivotEdit } from '../app/contracts/actionViewAnalysisContract';
 
 const props = defineProps<{
   title: string;
   model: AnalysisSurfaceModel | null;
   expandedDateFilter: string;
+  searchPanelOpen: boolean;
   viewType: AnalysisViewType;
   error: string;
   offset: number;
@@ -181,6 +203,10 @@ const props = defineProps<{
   exporting: boolean;
   exportError: string;
   labels: {
+    searchPanel: string;
+    panelUnavailable: string;
+    panelLimit: string;
+    panelClear: string;
     totalLabel: string; measure: string; rowGroup: string; recordCount: string; emptyTitle: string; emptyHint: string;
     searchGroup: string; viewGrouping: string; defaultGrouping: string; defaultFilters: string;
     axisPage: string; interval: string; intervalLabels: Record<string, string>;
@@ -193,10 +219,17 @@ const props = defineProps<{
   };
 }>();
 const pivotAxes = ['row', 'column'] as const;
-const emit = defineEmits<{ toggleDateFilter: [key: string]; searchPeriod: [key: string, period: string, checked: boolean]; searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; exportPivot: [branchId?: string]; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
+const emit = defineEmits<{ toggleSearchPanel: []; searchPanel: [key: string, values: AnalysisPanelValue[]]; toggleDateFilter: [key: string]; searchPeriod: [key: string, period: string, checked: boolean]; searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; exportPivot: [branchId?: string]; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
 const activeMeasureNames = computed(() => props.model?.measures.map(({ name }) => name) ?? []);
 const expanded = computed(() => props.branches.map(({ id }) => id));
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);
+
+function selectPanelValue(section: AnalysisPanelSection, value: AnalysisPanelValue, checked: boolean) {
+  const selected = new Set(section.select === 'one' ? [] : section.activeValues);
+  if (checked) selected.add(value);
+  else selected.delete(value);
+  emit('searchPanel', section.id, [...selected]);
+}
 
 function selectMeasure(event: Event) {
   const field = (event.target as HTMLSelectElement).value;
@@ -234,6 +267,7 @@ function openChartGroup(point: { seriesIndex: number; dataIndex: number }) {
 .analysis-measure { display: flex; align-items: center; gap: 8px; }
 .analysis-pivot-controls, .analysis-pivot-axis { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .analysis-period-options { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 8px 0; }
+.analysis-facet { border: 0; margin: 8px 0; padding: 0; }
 .analysis-period-options label { display: inline-flex; align-items: center; gap: 4px; }
 .analysis-branch { display: grid; gap: 8px; border-top: 1px solid var(--sc-border-secondary); padding-top: 12px; }
 .analysis-branch-header { display: flex; align-items: center; justify-content: space-between; }

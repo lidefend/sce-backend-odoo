@@ -4,6 +4,16 @@ import { FIELD_VALUE_EMPTY_TEXT } from '../../utils/fieldSemantics';
 
 type Dict = Record<string, unknown>;
 export type AnalysisViewType = 'pivot' | 'graph';
+export type AnalysisPanelValue = string | number;
+export type AnalysisPanelSection = {
+  id: string;
+  label: string;
+  select: 'one' | 'multi';
+  status: 'available' | 'unavailable';
+  activeValues: AnalysisPanelValue[];
+  values: { id: AnalysisPanelValue; label: string; count?: number }[];
+  reasonCode: string;
+};
 type Value = number | boolean | string | null;
 export type AnalysisField = { name: string; label: string; fieldType: string; selection?: unknown };
 
@@ -29,6 +39,7 @@ export type AnalysisRequest = {
   search_filter?: string;
   search_filters?: string[];
   search_periods?: Record<string, string[]>;
+  search_panel?: Record<string, AnalysisPanelValue[]>;
   favorite_filter?: string;
   filters?: { field: unknown; operator: unknown; value: unknown }[];
   search_term?: string;
@@ -65,6 +76,7 @@ export type AnalysisSurfaceModel = {
   defaultFilters: string[];
   activeFilters: string[];
   dateFilters: { key: string; label: string; activePeriods: string[]; options: { key: string; label: string }[] }[];
+  panel: AnalysisPanelSection[];
   measureOptions: AnalysisField[];
   groups: AnalysisPoint[];
   totals: Record<string, Value>;
@@ -127,6 +139,7 @@ export function buildAnalysisRequest(
     preset: string;
     presets?: string[];
     periods?: Record<string, string[]>;
+    panel?: Record<string, AnalysisPanelValue[]>;
     favorite: string;
     term: string;
     domain: unknown[];
@@ -165,7 +178,7 @@ export function buildAnalysisRequest(
   if (new Set(dimensions).size !== dimensions.length) throw new Error('ANALYSIS_GROUPING_UNAVAILABLE');
   const selection = filter.intervals;
   const searchGroup = filter.searchGroup;
-  const searchKey = JSON.stringify([filter.presets ?? (filter.preset || ''), filter.favorite || '', searchGroup, filter.periods]);
+  const searchKey = JSON.stringify([filter.presets ?? (filter.preset || ''), filter.favorite || '', searchGroup, filter.periods, filter.panel]);
   const intervals = selection?.scene === scene && selection.revision === revision && selection.view === viewType
     && selection.search === searchKey ? selection.values : {};
   const defaultMeasure = viewType === 'graph' ? requiredText(defaults.measure) : '';
@@ -185,6 +198,7 @@ export function buildAnalysisRequest(
     ...(filter.presets !== undefined ? { search_filters: filter.presets }
       : filter.preset ? { search_filter: filter.preset } : {}),
     ...(filter.periods ? { search_periods: filter.periods } : {}),
+    ...(filter.panel ? { search_panel: filter.panel } : {}),
     ...(filter.favorite ? { favorite_filter: filter.favorite } : {}),
     ...(filter.term ? { search_term: filter.term } : {}),
     ...(searchGroup !== undefined ? { search_group: searchGroup } : {}),
@@ -218,6 +232,28 @@ function measureValues(raw: unknown, fields: AnalysisField[]): Record<string, Va
     }
     throw new Error('ANALYSIS_RESULT_INVALID');
   }));
+}
+
+export function isAnalysisPanelValue(value: unknown): value is AnalysisPanelValue {
+  return typeof value === 'string' ? value.length > 0
+    : typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+function decodeAnalysisPanelSection(item: unknown): AnalysisPanelSection {
+  const row = analysisDictionary(item);
+  if ((row.select !== 'one' && row.select !== 'multi')
+    || (row.status !== 'available' && row.status !== 'unavailable')
+    || !Array.isArray(row.activeValues) || !row.activeValues.every(isAnalysisPanelValue)) {
+    throw new Error('ANALYSIS_RESULT_INVALID');
+  }
+  const values = Array.isArray(row.values) ? row.values.map((item) => {
+    const value = analysisDictionary(item);
+    if (!isAnalysisPanelValue(value.id)) throw new Error('ANALYSIS_RESULT_INVALID');
+    return { id: value.id, label: requiredText(value.label),
+      count: typeof value.count === 'number' && Number.isSafeInteger(value.count) && value.count >= 0 ? value.count : undefined };
+  }) : [];
+  return { id: requiredText(row.id), label: requiredText(row.label), select: row.select,
+    status: row.status, activeValues: row.activeValues, values, reasonCode: String(row.reason_code ?? '') };
 }
 
 export function resolveAnalysisSurfaceModel(contract: unknown, request: AnalysisRequest, payload: unknown): AnalysisSurfaceModel {
@@ -257,6 +293,7 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
     }
     return { key: requiredText(row.key), label: requiredText(row.label), options, activePeriods };
   }) : [];
+  const panel = Array.isArray(search.panel) ? search.panel.map(decodeAnalysisPanelSection) : [];
   const nativeGrouping = selectedSearchGroups.length > 0;
   const branch = analysisDictionary(response.pivotBranch);
   if (request.pivot_branch) {
@@ -378,7 +415,7 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
     throw new Error('ANALYSIS_GRAPH_TYPE_UNSUPPORTED');
   }
   return {
-    groups, measures, intervals, searchGroups, selectedSearchGroups, defaultFilters, activeFilters, dateFilters, viewType: request.view_type, totals: measureValues(totals.measures, measures),
+    groups, measures, intervals, searchGroups, selectedSearchGroups, defaultFilters, activeFilters, dateFilters, panel, viewType: request.view_type, totals: measureValues(totals.measures, measures),
     measureOptions: request.view_type === 'graph'
       ? [...declaredMeasures.filter((item) => !item.invisible).map(decodeField), ...measures.filter((item) => item.name === '__count')]
       : [],

@@ -525,6 +525,7 @@
         :title="vm.page.title"
         :model="analysisModel"
         :expanded-date-filter="expandedAnalysisDateFilter"
+        :search-panel-open="analysisPanelOpen"
         :view-type="viewMode"
         :error="analysisError"
         :offset="analysisRequest?.offset || 0"
@@ -540,6 +541,10 @@
         :branches="analysisBranches"
         :labels="{
           totalLabel: t('analysis_total', '合计'),
+          searchPanel: t('analysis_search_panel', '筛选面板'),
+          panelUnavailable: t('analysis_search_panel_unavailable', '该筛选暂不可用'),
+          panelLimit: t('analysis_search_panel_limit', '候选过多，请缩小查询范围'),
+          panelClear: t('analysis_search_panel_clear', '清除选择'),
           measure: t('analysis_measure', '度量'),
           rowGroup: t('analysis_row_group', '行分组'),
           columnGroup: t('analysis_column_group', '列分组'),
@@ -594,6 +599,8 @@
         @search-group="selectAnalysisSearchGroup"
         @search-period="selectAnalysisPeriod"
         @toggle-date-filter="toggleAnalysisDateFilter"
+        @toggle-search-panel="analysisPanelOpen = !analysisPanelOpen"
+        @search-panel="chooseAnalysisPanelValues"
         @drilldown="openAnalysisDrilldown"
         @close-drilldown="clearAnalysisDrilldown"
         @open-record="openAnalysisRecord"
@@ -614,7 +621,7 @@
             :show-group="false"
             :custom-group-enabled="false"
             :favorite-save-enabled="false"
-            :active-condition-count="toolbarActiveConditionCount - Number(Boolean(activeContractFilterKey)) + (analysisModel?.activeFilters.length ?? 0)"
+            :active-condition-count="toolbarActiveConditionCount - Number(Boolean(activeContractFilterKey)) + (analysisModel?.activeFilters.length ?? 0) + (analysisModel?.panel.filter((section) => section.activeValues.length).length ?? 0)"
             @clear-all="clearAllListConditions"
           />
         </template>
@@ -732,7 +739,9 @@ import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivity
 import AnalysisPage from '../pages/AnalysisPage.vue';
 import { downloadBase64 } from '../app/runtime/actionViewSelectionExportRuntime';
 import {
-  buildAnalysisRequest, pivotLevelLimits, resolveAnalysisSurfaceModel, type AnalysisRequest, type PivotAxis, type PivotEdit, type PivotSelection,
+  buildAnalysisRequest,
+  isAnalysisPanelValue,
+  pivotLevelLimits, resolveAnalysisSurfaceModel, type AnalysisPanelValue, type AnalysisRequest, type PivotAxis, type PivotEdit, type PivotSelection,
   type AnalysisBranchState, type AnalysisIntervalSelection, type AnalysisSurfaceModel, type AnalysisViewType,
 } from '../app/contracts/actionViewAnalysisContract';
 import { intentRequest } from '../api/intents';
@@ -1114,6 +1123,7 @@ const activitySurfaceModel = computed(() => resolveActivitySurfaceModel(actionCo
 const calendarSurfaceModel = computed(() => resolveCalendarSurfaceModel(actionContract.value, records.value));
 const analysisModel = ref<AnalysisSurfaceModel | null>(null);
 const expandedAnalysisDateFilter = ref('');
+const analysisPanelOpen = ref(false);
 const analysisExporting = ref(false);
 const analysisExportError = ref('');
 const analysisBranches = shallowRef<AnalysisBranchState[]>([]);
@@ -2098,6 +2108,29 @@ function removeAnalysisFilter(key?: string) {
   replaceAnalysisFilters(key ? (analysisModel.value?.activeFilters ?? []).filter((item) => item !== key) : []);
 }
 
+function routeAnalysisPanel(query: Record<string, unknown>): Record<string, AnalysisPanelValue[]> | undefined {
+  const raw = query.analysis_panel;
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'string') throw new Error('ANALYSIS_SEARCH_PANEL_UNAVAILABLE');
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+    || Object.values(parsed).some((values) => !Array.isArray(values) || !values.every(isAnalysisPanelValue))) {
+    throw new Error('ANALYSIS_SEARCH_PANEL_UNAVAILABLE');
+  }
+  return parsed as Record<string, AnalysisPanelValue[]>;
+}
+
+function chooseAnalysisPanelValues(key: string, values: AnalysisPanelValue[]) {
+  const sections = analysisModel.value?.panel ?? [];
+  if (!sections.some((section) => section.id === key && section.status === 'available')) return;
+  const selection = Object.fromEntries(sections.filter((section) => section.id !== key && section.activeValues.length)
+    .map((section) => [section.id, section.activeValues]));
+  if (values.length) selection[key] = values;
+  void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, {
+    analysis_panel: JSON.stringify(selection),
+  }));
+}
+
 function toggleAnalysisDateFilter(key: string) {
   expandedAnalysisDateFilter.value = expandedAnalysisDateFilter.value === key ? '' : key;
 }
@@ -2162,7 +2195,7 @@ function clearAllListConditions() {
   const analysis = viewMode.value === 'pivot' || viewMode.value === 'graph';
   void applyRoutePatchAndReload({
     ...buildActionViewClearListConditionsPatch(),
-    ...(analysis ? { analysis_filters: undefined, analysis_filters_cleared: '1', analysis_periods: undefined } : {}),
+    ...(analysis ? { analysis_filters: undefined, analysis_filters_cleared: '1', analysis_periods: undefined, analysis_panel: '{}' } : {}),
   }, () => {
     toolbarSearchComposing.value = false;
     toolbarSearchDraft.value = searchTerm.value;
@@ -2395,7 +2428,7 @@ function selectAnalysisInterval(field: string, interval: string) {
   if (!query || !analysisModel.value?.intervals.some(({ field: item, options }) =>
     item.name === field && options.includes(interval))) return;
   const previous = analysisIntervals[query.view_type];
-  const search = JSON.stringify([query.search_filters ?? (query.search_filter || ''), query.favorite_filter || '', query.search_group, query.search_periods]);
+  const search = JSON.stringify([query.search_filters ?? (query.search_filter || ''), query.favorite_filter || '', query.search_group, query.search_periods, query.search_panel]);
   const values = previous?.scene === query.scene_key && previous.revision === query.query_revision && previous.search === search
     ? previous.values : {};
   analysisIntervals[query.view_type] = {
@@ -2420,6 +2453,7 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
       preset: activeContractFilterKey.value,
       presets: routeAnalysisFilters(routeQueryMap.value),
       periods: routeAnalysisPeriods(routeQueryMap.value),
+      panel: routeAnalysisPanel(routeQueryMap.value),
       favorite: activeSavedFilterKey.value,
       term: searchTerm.value,
       measure: selectedAnalysisMeasure,

@@ -361,11 +361,11 @@ def prepare_relation_search(handler, model, search, params, context):
         raise RelationSearchError("RELATION_SEARCH_FACET_UNAVAILABLE")
     domain = AND([resolve_candidate_domain(parent, search["source"]["field"], node.get("domain")),
                   entry.get("domain") or [], _select_filters(target, filters, definitions),
-                  _select_facets(target, facets, facet_values)])
+                  select_facet_domain(target, facets, facet_values)])
     return target, domain, groups[group]["field"] if group else None, [facets[key] for key in facet_ids]
 
 
-def _select_facets(target, facets, selected):
+def select_facet_domain(target, facets, selected):
     domain = []
     for key, values in selected.items():
         facet = facets.get(key)
@@ -388,7 +388,7 @@ def _select_facets(target, facets, selected):
     return domain
 
 
-def facet_results(target, facets, domain):
+def facet_results(target, facets, domain, *, section_domains=None):
     result = []
     for facet in facets:
         method = target.search_panel_select_range if facet["select"] == "one" else target.search_panel_select_multi_range
@@ -399,6 +399,7 @@ def facet_results(target, facets, domain):
             values = method(
                 facet["field"], search_domain=domain, enable_counters=facet["count"],
                 expand=False, hierarchize=False, limit=facet["limit"],
+                **((section_domains or {}).get(facet["id"]) or {}),
             )
             rows = values.get("values", [])
             if rows and field.type != "selection":

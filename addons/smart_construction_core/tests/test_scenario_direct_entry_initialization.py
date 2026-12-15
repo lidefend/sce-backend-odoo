@@ -4626,6 +4626,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         from zipfile import ZipFile
 
         from odoo.addons.smart_core.core.native_analysis_query import run_native_analysis
+        from odoo.addons.smart_core.core.native_analysis_search_panel import resolve_analysis_search_panel
         from odoo.addons.smart_core.delivery.runtime_route_authority import iter_published_entries, published_route_authority
         from odoo.addons.smart_core.handlers.api_data_aggregate import (
             ApiDataAggregateHandler, _search_analysis_layout, _search_scope,
@@ -4638,6 +4639,11 @@ class TestScenarioDirectInitialization(TransactionCase):
             "arch_db": """<xpath expr="//search" position="inside"><separator/>
                 <filter name="after_mid_feb" string="二月中旬起" domain="[('fact_date','&gt;=','2026-02-15')]"/>
                 <separator/><filter name="fact_period" string="发生期间" date="fact_date" default_period="last_month"/>
+                <searchpanel view_types="pivot, graph">
+                    <field name="fact_type" string="业务分类" enable_counters="1"/>
+                    <field name="project_id" string="项目筛选" select="multi" enable_counters="1"/>
+                    <field name="partner_id" string="单位扩展" select="multi" expand="1"/>
+                </searchpanel>
             </xpath>""",
         })
         registration = self.env["sc.tenant.company.registration"]
@@ -4991,6 +4997,58 @@ class TestScenarioDirectInitialization(TransactionCase):
                     query({**params, "search_filters": ["labor", "labor"]}, "ANALYSIS_FILTER_UNAVAILABLE")
                     query({**params, "search_filters": ["labor", "id"]}, "ANALYSIS_FILTER_UNAVAILABLE")
                     query({**params, "search_filter": "labor", "search_filters": []}, "ANALYSIS_FILTER_UNAVAILABLE")
+                    published_panel = view["searchContract"]["search_panel"]
+                    selectors = {section["field"]: section for section in published_panel["sections"]}
+                    self.assertEqual(selectors["project_id"]["view_types"], ["pivot", "graph"])
+                    self.assertEqual(selectors["project_id"]["attributes"]["enable_counters"], "1")
+                    project_key = selectors["project_id"]["native_locator"]
+                    category_key = selectors["fact_type"]["native_locator"]
+                    unsupported_key = selectors["partner_id"]["native_locator"]
+                    options = {row["id"]: row for row in result["search"]["panel"]}
+                    self.assertEqual({row["id"]: row["count"] for row in options[project_key]["values"]},
+                                     {projects[0].id: 22, projects[1].id: 1})
+                    self.assertEqual(options[category_key]["values"][0]["id"], "labor_usage")
+                    self.assertEqual(options[unsupported_key]["reason_code"], "ANALYSIS_SEARCH_PANEL_UNSUPPORTED")
+                    panel_request = {**params, "search_panel": {
+                        project_key: [projects[1].id], category_key: ["labor_usage"],
+                    }}
+                    if view_type == "pivot":
+                        panel_request.update(pivot_axes={"row": [], "column": [dimension]},
+                                             pivot_window={"row": 0, "column": 0})
+                    panel_result = query(panel_request)
+                    self.assertEqual(panel_result["totals"], {"recordCount": 1, "measures": {measure: 9}})
+                    selected_panel = {row["id"]: row for row in panel_result["search"]["panel"]}
+                    self.assertEqual(selected_panel[project_key]["activeValues"], [projects[1].id])
+                    self.assertEqual({row["id"]: row["count"] for row in selected_panel[category_key]["values"]},
+                                     {"labor_usage": 1})
+                    self.assertEqual({row["id"]: row["count"] for row in selected_panel[project_key]["values"]},
+                                     {projects[0].id: 22, projects[1].id: 1})
+                    panel_cell = panel_result["groups"][0]["key"]
+                    self.assertEqual(query({**panel_request, "drilldown": panel_cell})["recordCount"], 1)
+                    query({**panel_request, "search_panel": {}, "drilldown": panel_cell}, "ANALYSIS_DRILLDOWN_CHANGED")
+                    if view_type == "pivot":
+                        workbook = query({**panel_request, "pivot_export": "xlsx"})
+                        with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:
+                            self.assertIn(b"<v>9</v>", archive.read("xl/worksheets/sheet1.xml"))
+                    both_projects = query({**params, "search_panel": {project_key: [project.id for project in projects[:2]]}})
+                    self.assertEqual(both_projects["totals"], result["totals"])
+                    for denied in ({project_key: [projects[2].id]}, {"id": [projects[0].id]},
+                                   {category_key: ["missing"]}, {unsupported_key: [1]}, {project_key: [True]}):
+                        query({**params, "search_panel": denied}, "ANALYSIS_SEARCH_PANEL_UNAVAILABLE")
+                    authority_domain = [("company_id", "=", company.id)]
+                    default_domain, defaults = resolve_analysis_search_panel(
+                        native, published_panel, authority_domain, authority_domain,
+                        {"searchpanel_default_project_id": [projects[1].id]}, params, controls=True,
+                    )
+                    self.assertEqual(native.search_count(default_domain), 1)
+                    self.assertEqual(next(item for item in defaults if item["id"] == project_key)["activeValues"],
+                                     [projects[1].id])
+                    clear_domain, _ = resolve_analysis_search_panel(
+                        native, published_panel, authority_domain, authority_domain,
+                        {"searchpanel_default_project_id": [projects[1].id]},
+                        {**params, "search_panel": {}}, controls=False,
+                    )
+                    self.assertEqual(native.search_count(clear_domain), 23)
                     excluded = query({**params, "search_filter": "subcontract"})
                     self.assertEqual(excluded["totals"]["recordCount"], 0)
                     query({**params, "search_filter": "missing-native-filter"}, "ANALYSIS_FILTER_UNAVAILABLE")

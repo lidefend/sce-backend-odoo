@@ -11,8 +11,9 @@ from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from ..core.intent_operation_policy import nested_params
 from ..core.native_analysis_export import export_pivot_window, xlsxwriter
 from ..core.native_analysis_query import (
-    DATE_INTERVALS, AnalysisQueryError, pivot_layout_options, run_native_analysis, validate_pivot_layout,
+    DATE_INTERVALS, AnalysisQueryError, analysis_filter_domain, pivot_layout_options, run_native_analysis, validate_pivot_layout,
 )
+from ..core.native_analysis_search_panel import resolve_analysis_search_panel
 from ..core.native_search_periods import (
     NATIVE_SEARCH_PERIODS, native_default_periods, native_period_domain, valid_search_periods,
 )
@@ -36,7 +37,7 @@ REQUEST_KEYS = {
     # The standard Intent carrier also sends the selected business context.
     "context", "current_project_id", "company_id", "current_company_id",
     "operation_strategy", "operationStrategy", "lang", "tz",
-    "search_filter", "search_filters", "search_periods", "favorite_filter", "search_term", "search_group",
+    "search_filter", "search_filters", "search_periods", "search_panel", "favorite_filter", "search_term", "search_group",
 }
 
 
@@ -189,8 +190,6 @@ def _search_scope(model, scoped, search, action_context, params):
     for name, value in action_context.items():
         if not value:
             continue
-        if name.startswith("searchpanel_default_"):
-            raise AnalysisQueryError("ANALYSIS_DEFAULT_FILTER_UNAVAILABLE", "当前分析暂不支持搜索面板默认值", 422)
         if not name.startswith("search_default_"):
             continue
         key = name[len("search_default_"):]
@@ -422,8 +421,10 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             "current_project_id": selected,
             "operation_strategy": next(iter(strategies), ""),
         }, context)
+        search = contract.get("searchContract") or {}
+        authority_domain = scoped
         scoped, search_fields, groups, selected, defaults, active_filters, date_controls = _search_scope(
-            model, scoped, contract.get("searchContract") or {}, action_context, params,
+            model, scoped, search, action_context, params,
         )
         execution = params
         if selected:
@@ -431,6 +432,14 @@ class ApiDataAggregateHandler(BaseIntentHandler):
                 validate_pivot_layout(params, pivot_layout_options(model, profile)[0])
             profile, execution = _search_analysis_layout(profile, params, groups, selected)
             execution.pop("pivot_layout", None)
+        panel = []
+        if (search.get("search_panel") or {}).get("sections") or "search_panel" in params:
+            search_domain = AND([scoped, analysis_filter_domain(model, profile, execution.get("filters", []), search_fields)])
+            scoped, panel = resolve_analysis_search_panel(
+                model, search.get("search_panel"), authority_domain, search_domain, action_context, params,
+                controls=not exporting and "drilldown" not in params and "pivot_branch" not in params,
+            )
+            execution = {**execution, "filters": []}
         result = run_native_analysis(model, scoped, profile, execution, search_fields=search_fields)
         if view_type == "pivot" and "pivot_window" in execution and "drilldown" not in params:
             if exporting:
@@ -444,6 +453,6 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             result["search"] = {
                 "groups": [{"key": key, "label": item[0]} for key, item in groups.items()],
                 "selectedGroups": selected, "defaultFilters": defaults, "activeFilters": active_filters,
-                "pivotAxes": execution.get("pivot_axes"), "dateFilters": date_controls,
+                "pivotAxes": execution.get("pivot_axes"), "dateFilters": date_controls, "panel": panel,
             }
         return result

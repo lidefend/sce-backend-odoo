@@ -404,6 +404,7 @@ class _CalendarGanttActivitySearchParserMixin:
                             "hierarchize": field.get('hierarchize'),
                             "select": field.get('select'),
                             "limit": field.get('limit'),
+                            "view_types": [item.strip() for item in (parent.get('view_types') or "kanban,list").split(",") if item.strip()],
                             **identity(field),
                         })
                         continue

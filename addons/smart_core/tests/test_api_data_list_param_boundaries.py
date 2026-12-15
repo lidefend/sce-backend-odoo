@@ -1949,12 +1949,12 @@ class TestNativeRelationSearch(unittest.TestCase):
         related = Mock()
         related.search.return_value.ids = [7]
         self.target.env = MagicMock(__getitem__=Mock(return_value=related))
-        result = self.search._select_facets(self.target, facets, selected)
+        result = self.search.select_facet_domain(self.target, facets, selected)
         self.assertEqual(result, [("company_id", "in", [7])])
         for denied_value in (True, 9):
             with self.assertRaisesRegex(self.search.RelationSearchError, "FACET_UNAVAILABLE"):
                 related.search.return_value.ids = [] if denied_value == 9 else [7]
-                self.search._select_facets(self.target, facets, {facet["id"]: [denied_value]})
+                self.search.select_facet_domain(self.target, facets, {facet["id"]: [denied_value]})
         related.search.return_value.ids = [7]
         self.target.search_panel_select_range.return_value["values"].append(
             {"id": 9, "display_name": "Unavailable company", "__count": 1}

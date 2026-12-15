@@ -43,7 +43,7 @@ def _select_fields(model, declared, requested, *, allow_empty=False, native_coun
     return [fields[name] for name in requested]
 
 
-def _filter_domain(model, profile, filters, search_fields):
+def analysis_filter_domain(model, profile, filters, search_fields):
     if not isinstance(filters, list):
         raise AnalysisQueryError("ANALYSIS_FILTER_INVALID", "分析筛选必须为列表")
     declared = [*profile["dimensions"], *({"name": name} for name in search_fields if name)]
@@ -423,7 +423,7 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
     ) else None
     layout = validate_pivot_layout(params, options[0] if options else {})
     axes, configured = _pivot_axes(params, profile, groupby, layout)
-    domain = AND([scope_domain, _filter_domain(model, profile, params.get("filters", []), search_fields)])
+    domain = AND([scope_domain, analysis_filter_domain(model, profile, params.get("filters", []), search_fields)])
     measures, fields = _measure_specs(model, domain, measures)
     offset, limit = params.get("offset", 0), params.get("limit", 100)
     if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 200:

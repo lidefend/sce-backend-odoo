@@ -289,10 +289,10 @@
       "literal": "api.data.aggregate",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2231,
-        2263,
-        2312,
-        2441
+        2264,
+        2296,
+        2345,
+        2475
       ],
       "occurrences": 4,
       "classification": "unclassified",
@@ -1481,6 +1481,19 @@
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
+      "decisionKey": "R4_business_state_literal|available|frontend/apps/web/src/views/ActionView.vue",
+      "rule": "R4_business_state_literal",
+      "literal": "available",
+      "path": "frontend/apps/web/src/views/ActionView.vue",
+      "lines": [
+        2125
+      ],
+      "occurrences": 1,
+      "classification": "contract-derived",
+      "evidence": "config/industry_product_configuration_capability_v1.json",
+      "ownerLayer": "P0_frontend_renderer_consumer"
+    },
+    {
       "decisionKey": "R4_business_state_literal|error|frontend/apps/web/src/views/ActionView.vue",
       "rule": "R4_business_state_literal",
       "literal": "error",
@@ -1500,7 +1513,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1394
+        1404
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1527,7 +1540,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3432
+        3466
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1911,20 +1924,20 @@
     }
   ],
   "summary": {
-    "totalFindings": 167,
-    "distinctDecisions": 131,
+    "totalFindings": 168,
+    "distinctDecisions": 132,
     "byRule": {
       "R2_intent_literal": 27,
       "R3_router_literal_destination": 11,
-      "R4_business_state_literal": 129
+      "R4_business_state_literal": 130
     },
     "byClassification": {
-      "contract-derived": 81,
+      "contract-derived": 82,
       "excluded-render-interaction": 82,
       "unclassified": 4
     },
     "unclassified": 4,
-    "contractDerived": 81,
+    "contractDerived": 82,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
     "excludedRenderInteraction": 82
