@@ -51,7 +51,8 @@
     "frontend/apps/web/src/components/action/ActionSurfaceToolbar.vue",
     "addons/smart_core/core/native_search_periods.py",
     "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
-    "addons/smart_core/core/native_analysis_search_panel.py"
+    "addons/smart_core/core/native_analysis_search_panel.py",
+    "addons/smart_core/tests/test_contract_projection_json_boundaries.py"
   ],
   "environment": {
     "kind": "runtime",

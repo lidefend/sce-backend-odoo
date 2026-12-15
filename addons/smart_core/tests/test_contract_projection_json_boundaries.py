@@ -62,11 +62,20 @@ class _ElementWrapper:
     def getparent(self):
         return self._parent
 
+    def iterancestors(self):
+        parent = self._parent
+        while parent is not None:
+            yield parent
+            parent = parent._parent
+
     def __iter__(self):
         return iter([_ElementWrapper(child, self) for child in list(self._element)])
 
     def __eq__(self, other):
         return isinstance(other, _ElementWrapper) and self._element is other._element
+
+    def __hash__(self):
+        return hash(self._element)
 
     def iter(self):
         rows = []
@@ -113,6 +122,14 @@ def _load_module(name, path):
     _install_lxml_stub()
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    if path == SEARCH_PATH:
+        core_name = "odoo.addons.smart_core.core.native_action_search_view"
+        core_path = ROOT / "addons/smart_core/core/native_action_search_view.py"
+        core_spec = importlib.util.spec_from_file_location(core_name, core_path)
+        core = importlib.util.module_from_spec(core_spec)
+        sys.modules[core_name] = core
+        core_spec.loader.exec_module(core)
+        module.__package__ = "odoo.addons.smart_core.app_config_engine.models"
     sys.modules[spec.name] = module
     assert spec and spec.loader
     spec.loader.exec_module(module)
@@ -163,7 +180,7 @@ class ContractProjectionJsonBoundaryTests(unittest.TestCase):
         record = module.AppSearchConfig.__new__(module.AppSearchConfig)
         record._safe_eval_expr = lambda raw: ast.literal_eval(raw) if raw else None
 
-        filters, groupbys, fields = record._parse_search_view("""
+        filters, groupbys, fields, panel = record._parse_search_view("""
             <search>
                 <group>
                     <filter name="status" string="Open" domain="[('state', '=', 'open')]" help="Open only"/>
@@ -172,6 +189,9 @@ class ContractProjectionJsonBoundaryTests(unittest.TestCase):
                     <field name="partner_id" string="Customer" filter_domain="[('partner_id', 'child_of', self)]"/>
                     <field name="partner_id" string="Invoice Customer" operator="=" optional="hide"/>
                 </group>
+                <searchpanel view_types="pivot, graph" groups="base.group_user">
+                    <field name="partner_id" select="multi" enable_counters="1"/>
+                </searchpanel>
             </search>
         """)
 
@@ -186,6 +206,10 @@ class ContractProjectionJsonBoundaryTests(unittest.TestCase):
         self.assertEqual([item["occurrence_index"] for item in fields], [1, 2])
         self.assertEqual(fields[0]["filter_domain"], "[('partner_id', 'child_of', self)]")
         self.assertEqual(fields[1]["attributes"]["optional"], "hide")
+        self.assertEqual(panel[0]["native_locator"], "/search[1]/searchpanel[1]/field[1]")
+        self.assertEqual(panel[0]["view_types"], ["pivot", "graph"])
+        self.assertEqual(panel[0]["attributes"]["enable_counters"], "1")
+        self.assertEqual(panel[0]["native_groups"], [["base.group_user"], []])
 
         search_def = record._build_search_def(
             model_name="x.demo",
@@ -228,7 +252,7 @@ class ContractProjectionJsonBoundaryTests(unittest.TestCase):
         record.env = env
         record._safe_eval_expr = lambda raw: ast.literal_eval(raw) if raw else None
 
-        _filters, _groupbys, fields = record._parse_search_view("""
+        _filters, _groupbys, fields, _panel = record._parse_search_view("""
             <search>
                 <field name="name"/>
                 <field name="project_id" string="Project" domain="[('active', '=', True)]"/>

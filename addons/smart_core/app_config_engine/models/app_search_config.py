@@ -3,7 +3,7 @@
 from odoo import models, fields, api, _
 from odoo.tools.safe_eval import safe_eval
 
-from ...core.native_action_search_view import native_search_items
+from ...core.native_action_search_view import native_search_items, project_native_search_panel_section
 import json, hashlib, logging, re
 
 _logger = logging.getLogger(__name__)
@@ -82,7 +82,7 @@ class AppSearchConfig(models.Model):
             # 1) 视图解析
             view = search_view_data if isinstance(search_view_data, dict) else self._safe_get_search_view(model_name)
             arch = (view or {}).get('arch') or ''
-            view_filters, view_groupbys, view_fields = self._parse_search_view(arch)
+            view_filters, view_groupbys, view_fields, panel_sections = self._parse_search_view(arch)
 
             # 2) ir.filters 是用户/action 作用域运行时事实，不写入
             # model 级单例缓存。get_search_contract() 按当前请求动态投影。
@@ -116,6 +116,8 @@ class AppSearchConfig(models.Model):
                     "page_size_range": dict(DEFAULT_PAGE_SIZE_RANGE),
                 }
             )
+            if panel_sections:
+                search_def["search_panel"] = {"sections": panel_sections}
             if isinstance(native_identity, dict) and native_identity:
                 search_def["nativeIdentity"] = json.loads(
                     json.dumps(native_identity, ensure_ascii=False, default=str)
@@ -234,6 +236,14 @@ class AppSearchConfig(models.Model):
                 if gids & user_groups:
                     filtered.append(f)
             data['filters'] = filtered
+            panel = data.get("search_panel")
+            if panel:
+                visible_sections = []
+                for section in panel["sections"]:
+                    groups = section.pop("native_groups", [])
+                    if all(not required or xmlids_to_ids(required) & user_groups for required in groups):
+                        visible_sections.append(section)
+                panel["sections"] = visible_sections
 
         # saved filters 不从 model 级缓存读取。每次按当前用户与
         # action scope 重建，防止同模型多 action 之间串收藏。
@@ -578,7 +588,7 @@ class AppSearchConfig(models.Model):
         - filters: name/string/domain/context/groups -> 统一为标准项
         - groupbys: 从 filter 的 context 中抽取 group_by 值与原生标签
         """
-        filters, groupbys, search_fields = [], [], []
+        filters, groupbys, search_fields, panel_sections = [], [], [], []
         if not arch or not etree:
             raise ValueError("resolved search arch is required")
 
@@ -685,19 +695,21 @@ class AppSearchConfig(models.Model):
                     })
 
                 for field_node in (node for node in occurrence_nodes if node.tag == 'field'):
-                    parent = field_node.getparent()
-                    inside_search_panel = False
-                    while parent is not None:
-                        if getattr(parent, 'tag', None) == 'searchpanel':
-                            inside_search_panel = True
-                            break
-                        parent = parent.getparent() if hasattr(parent, 'getparent') else None
-                    if inside_search_panel:
-                        continue
                     name = str(field_node.get('name') or '').strip()
                     if not name:
                         continue
                     attributes = dict(field_node.attrib or {})
+                    occurrence = {"source_position": source_positions[id(field_node)], "attributes": attributes,
+                                  **native_identity(field_node)}
+                    panel = next((parent for parent in field_node.iterancestors() if parent.tag == "searchpanel"), None)
+                    if panel is not None:
+                        section = project_native_search_panel_section(field_node, panel, occurrence)
+                        section["native_groups"] = [
+                            [group.strip() for group in (node.get("groups") or "").split(",") if group.strip()]
+                            for node in (panel, field_node)
+                        ]
+                        panel_sections.append(section)
+                        continue
                     search_fields.append({
                         "name": name,
                         "key": name,
@@ -712,14 +724,12 @@ class AppSearchConfig(models.Model):
                         "groups_xmlids": [
                             item.strip() for item in str(field_node.get('groups') or '').split(',') if item.strip()
                         ],
-                        "source_position": source_positions[id(field_node)],
-                        "attributes": attributes,
-                        **native_identity(field_node),
+                        **occurrence,
                     })
         except Exception:
             _logger.exception("parse search view failed")
             raise
-        return filters, groupbys, search_fields
+        return filters, groupbys, search_fields, panel_sections
 
     # ======================= ir.filters 收集 =======================
 

@@ -3179,7 +3179,6 @@ class PageAssembler:
             "filters": orchestrated_search.get("filters"),
             "group_by": orchestrated_search.get("group_by_fields") or orchestrated_search.get("group_by"),
             "fields": orchestrated_search.get("search_fields"),
-            "search_panel": orchestrated_search.get("search_panel"),
             "facets": orchestrated_search.get("facets"),
         }
         for key, value in native_projection.items():

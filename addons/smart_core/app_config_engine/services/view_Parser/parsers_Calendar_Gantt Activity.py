@@ -6,7 +6,7 @@ calendar / gantt / activity / search 解析与合并
 """
 from lxml import etree
 import logging
-from odoo.addons.smart_core.core.native_action_search_view import native_search_items
+from odoo.addons.smart_core.core.native_action_search_view import native_search_items, project_native_search_panel_section
 from odoo.addons.smart_core.core.native_qweb_semantics import (
     project_qweb_semantics,
 )
@@ -395,18 +395,9 @@ class _CalendarGanttActivitySearchParserMixin:
                             break
                         parent = parent.getparent() if hasattr(parent, 'getparent') else None
                     if inside_search_panel:
-                        out["search_panel"]["sections"].append({
-                            "field": fname,
-                            "name": fname,
-                            "label": field.get('string') or fname,
-                            "domain_raw": field.get('domain') or '',
-                            "groupby": field.get('groupby') or '',
-                            "hierarchize": field.get('hierarchize'),
-                            "select": field.get('select'),
-                            "limit": field.get('limit'),
-                            "view_types": [item.strip() for item in (parent.get('view_types') or "kanban,list").split(",") if item.strip()],
-                            **identity(field),
-                        })
+                        out["search_panel"]["sections"].append(
+                            project_native_search_panel_section(field, parent, identity(field))
+                        )
                         continue
                     search_fields.append({
                         "name": fname,
