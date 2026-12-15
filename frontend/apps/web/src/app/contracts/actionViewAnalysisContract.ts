@@ -104,7 +104,7 @@ export function buildAnalysisRequest(
     measure?: string;
     pivot?: PivotSelection;
     intervals?: AnalysisIntervalSelection;
-    searchGroup?: { scene: string; key: string };
+    searchGroup?: string;
   },
 ): AnalysisRequest {
   const { profile, declaredMeasures, defaults } = viewProfile(contract, viewType);
@@ -132,7 +132,7 @@ export function buildAnalysisRequest(
   const dimensions = axes ? [...axes.row, ...axes.column] : names(defaults.groupBy).map((item) => item.split(':')[0]);
   if (new Set(dimensions).size !== dimensions.length) throw new Error('ANALYSIS_GROUPING_UNAVAILABLE');
   const selection = filter.intervals;
-  const searchGroup = filter.searchGroup?.scene === scene ? filter.searchGroup.key : undefined;
+  const searchGroup = filter.searchGroup;
   const searchKey = JSON.stringify([filter.preset || '', filter.favorite || '', searchGroup]);
   const intervals = selection?.scene === scene && selection.revision === revision && selection.view === viewType
     && selection.search === searchKey ? selection.values : {};

@@ -1094,7 +1094,6 @@ let analysisDrilldownOwner = 0;
 let pendingAnalysisOffset: number | undefined;
 let selectedAnalysisMeasure = '';
 let analysisPivot: PivotSelection | undefined;
-let analysisSearchGroup: { scene: string; key: string } | undefined;
 const analysisIntervals: Partial<Record<AnalysisViewType, AnalysisIntervalSelection>> = {};
 const analysisPivotLimits = ref<Record<PivotAxis, number>>({ row: 0, column: 0 });
 const listTotalCount = ref<number | null>(null);
@@ -2180,10 +2179,12 @@ function changePivotLevel(axis: PivotAxis, step: number) {
 function selectAnalysisSearchGroup(key: string) {
   const query = analysisRequest.value;
   if (!query || (key && !analysisModel.value?.searchGroups.some((group) => group.key === key))) return;
-  analysisSearchGroup = { scene: query.scene_key, key };
   delete analysisIntervals.pivot;
   delete analysisIntervals.graph;
-  void requestLoadPage(false);
+  void replaceQuery(pickContractNavQuery(route.query as Record<string, unknown>, {
+    analysis_group: key || undefined,
+    analysis_group_cleared: key ? undefined : '1',
+  }));
 }
 
 function selectAnalysisInterval(field: string, interval: string) {
@@ -2214,7 +2215,8 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
       measure: selectedAnalysisMeasure,
       pivot: analysisPivot,
       intervals: analysisIntervals[type],
-      searchGroup: analysisSearchGroup,
+      searchGroup: typeof routeQueryMap.value.analysis_group === 'string'
+        ? routeQueryMap.value.analysis_group : routeQueryMap.value.analysis_group_cleared === '1' ? '' : undefined,
       domain: mergeActiveFilterDomain([...activeCustomFilterDomain.value, ...activeGroupSummaryDomain.value]),
       hasUnsupportedDomain: Boolean(routeQueryMap.value.domain_raw || routeQueryMap.value.context_raw
         || (Array.isArray(scene.value?.filters) && scene.value.filters.length)),
