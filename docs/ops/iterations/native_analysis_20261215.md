@@ -154,4 +154,12 @@ ActionView 在完成页面预检后按分析视图进入场景聚合查询。查
 
 首轮安装态回读定位到模型级搜索视图与 Action 生效搜索投影之间的结构丢失，现已在 Action 投影源补齐，并阻止备用投影覆盖其面板。
 
-本批关闭平面单选和多选。查询版本目前保留原生搜索视图身份，仍需绑定同一视图内筛选声明的结构修订。层级类别、分组多选、依赖域、扩展候选和无上限面板仍明确标为未支持，比较期与行业统计口径继续跟踪。安装态回执 `.runtime/test-baseline/1797320398628239936/receipt.json`，浏览器回执 `.runtime/native-analysis-inventory/panel-browser/browser-receipt.json`。
+本批关闭平面单选和多选。同一视图内筛选声明的结构修订已在后续「分析查询版本绑定」验收关闭。层级类别、分组多选、依赖域、扩展候选和无上限面板仍明确标为未支持，比较期与行业统计口径继续跟踪。安装态回执 `.runtime/test-baseline/1797320398628239936/receipt.json`，浏览器回执 `.runtime/native-analysis-inventory/panel-browser/browser-receipt.json`。
+
+### 分析查询版本绑定
+
+`8053def3f` 将最终 Search View 投影中的筛选、分组、搜索字段和面板结构纳入分析查询版本。版本与页面交付复用同一搜索投影，保留 Action 与视图身份的既有绑定。用户收藏仍由运行时读取，统计域变化仍会改变下钻身份。首轮安装回读发现，同一事务内更新继承 Search View 时，原缓存以最新记录写入时间为准，继续返回旧投影。缓存源令牌现绑定所属模型的 Search View 定义，并跟随跨模型继承链。
+
+安装库保持 Action、Search View、筛选键和维度身份不变，只将劳务日期条件从 2 月 15 日改到 2 月 1 日。透视和图表的旧统计、旧下钻与旧 XLSX 请求在执行前返回版本冲突。获取新版本后得到 23 条、合计 271，旧范围为 2 条、合计 40。将旧下钻身份与新版本混用仍被拒绝。真实菜单浏览器保留同一场景和筛选选择，缓存热态从 77 更新到 231，旧统计、旧下钻和旧导出均被拒绝。安装态回执 `.runtime/test-baseline/1797321325650472934/receipt.json`，浏览器回执 `.runtime/native-analysis-inventory/search-revision-browser/browser-receipt.json`。
+
+层级面板后续使用原生范围方法取得父节点和汇总计数。关联字段的 `child_of` 展开走原生高权限路径，执行端还需裁决关联记录的读取范围，再与报表场景范围求交集。Odoo 的关系型 `any` 在普通多对一字段调用关联模型的原生查询规则，`auto_join` 走不同的分支，接入时要逐项验证。同一针对此层级的测试需要覆盖已授权父节点、不可读后代、分支计数和导出。 [原生面板层级与计数](https://github.com/odoo/odoo/blob/17.0/addons/web/models/models.py#L454-L522) · [Odoo 关系树域实现](https://github.com/odoo/odoo/blob/17.0/odoo/osv/expression.py#L819-L846)
