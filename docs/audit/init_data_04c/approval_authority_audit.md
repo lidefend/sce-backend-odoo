@@ -1,14 +1,16 @@
-# INIT-DATA-04C-01 企业标准审批事实审计报告
+# INIT-DATA-04C 企业标准审批事实审计报告（04C-02A 更新）
 
 ## 1. 结论摘要
 
 本批共盘点 **72** 个含审批、专业控制或办理信号的自研业务记录模型，其中 **50** 个显式接入 `tier.validation`，**22** 个存在审批/确认/状态办理方法但未通过统一审批策略执行。
 
-源码声明 **15** 条审批策略，其中 **7** 条默认启用；**7** 套 Python 用户可见模板在首次安装时覆盖对应 XML 策略和步骤。最终初始步骤 **35** 条，其中 **7** 条 XML 源步骤 XMLID 被替换删除，**27** 条安装步骤不带 XMLID。
+XML 声明 **15** 条审批策略，其中默认启用 **0** 条、关闭 **15** 条；`mode=none` 为 **15** 条，保留恰好一个建议步骤的策略为 **15** 条，当前有效源步骤共 **15** 条。
 
-本次运行态状态：**本次隔离安装回读完成**。隔离安装统计为策略 `15`、步骤 `35`、无 XMLID 步骤 `27`、Tier Definition `42`；清理状态 `removed`。
+Python 用户可见审批模板为 **0** 套，模板常量存在=`false`，首次安装替换函数存在=`false`；被替换删除的 XML 源步骤 **0** 条，预计无 XMLID 步骤 **0** 条。
 
-按当前 35 条有效步骤应映射 35 条 Tier Definition；运行态实际存在 42 条，其中 35 条与当前步骤全字段匹配、字段差异 0 项、步骤缺少真实定义链接 0 条、重复链接 0 条、异常启用定义 0 条、7 条为已停用孤儿定义，启用 23 条。
+本次运行态状态：**本次隔离安装回读完成**。隔离安装统计为策略 `15`、步骤 `15`、无 XMLID 步骤 `0`、Tier Definition `15`、初始审批实例 `0`；清理状态 `removed`。
+
+按当前 15 条有效步骤应映射 15 条 Tier Definition；运行态实际存在 15 条，其中 15 条与当前步骤全字段匹配、字段差异 0 项、步骤缺少真实定义链接 0 条、重复链接 0 条、异常启用定义 0 条、0 条为已停用孤儿定义，启用 0 条。
 
 50 个统一审批模型的生命周期字段已全部完成源码提取：**50** 个为 `STATIC_ONLY`，**0** 个为 `NOT_VERIFIED`。提交、审批实例、审批通过、驳回、专业执行、终态和无规则直接推进已分列，不再合并为一个历史状态集合。
 
@@ -16,12 +18,14 @@
 
 隔离标准安装后，17 个审批岗位均没有有效用户，已有人选的岗位为 0 个。这意味着模块安装本身不提供审批人员，必须先完成企业人员与系统角色授权；当前运行时不会因岗位为空而在提交前给出配置阻断。
 
+问题登记结果：当前关闭 **3** 项，仍开放 **9** 项。本批只允许关闭 G-006、G-011、G-012。
+
 ### 四个优先问题的直接回答
 
 1. **采购审批岗位没有标准角色承接。** `purchase_manager` 在 18 个标准角色的 `approval_scopes` 中为空；采购经办角色不能自然获得采购审核资格。
-2. **合同重复岗位属实。** `contract_user` 与 `operation_user` 映射到同一个 `group_sc_cap_contract_user`，而默认合同模板把两步连续排列。
+2. **合同重复岗位映射仍然存在。** `contract_user` 与 `operation_user` 映射到同一个 `group_sc_cap_contract_user`；默认合同策略已不再预置连续多步，但企业配置时仍可能出现连续同组步骤。
 3. **项目负责人审批尚未绑定当前项目负责人。** `project_manager` 只映射能力组，OCA Tier Review 把该组全部用户代入 `reviewer_ids`，没有 `project.user_id` 过滤。后续记录规则仍可能拒绝多数用户打开单据，但审批资格分配本身不是项目动态身份。
-4. **XML/Python 双生产是 7 条缺失 XMLID 的直接根因。** 首次安装先建 XML 步骤，随后 `apply_user_visible_approval_templates()` 删除这些步骤并按模板重新创建无 XMLID 步骤；`noupdate=1` 只阻止升级重播，不保留被删除步骤的 XMLID。
+4. **初始化重复来源已关闭。** XML 是唯一首次安装来源，Python 模板和替换函数均已移除；安装后步骤 XMLID、Tier Definition 与清理结果逐项匹配。
 
 ## 2. 证据状态
 
@@ -31,6 +35,7 @@
 | `STATIC_ONLY` | 由当前源码、XML、角色矩阵或既有测试实现确认，本批未重新运行业务行为。 |
 | `NOT_VERIFIED` | 源码可见实现意图，但本批没有足够证据确认运行结果。 |
 | `GAP` | 已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。 |
+| `CLOSED` | 已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。 |
 
 ## 3. 审批权威与业务语义
 
@@ -86,42 +91,38 @@
 
 成本计划发布同时归档旧版本并生成新发布版本，成本期间通过 `locked` 布尔值控制，预算通过 `is_active` 管理生效版本；`account.move` 的自研覆盖调用原生 `super().action_post()` 后同步项目成本事实。这些路径均是专业执行事实，不因审计纳入而自动变成审批业务。
 
-## 4. 初始化来源与 7 条缺失 XMLID
+## 4. 初始化来源与 04C-02A 收敛结果
 
-7 套 Python 用户可见模板对应的策略为：`general_contract_approval`, `payment_request_approval`, `project_contract_approval`, `purchase_order_approval`, `receipt_income_optional_approval`, `settlement_adjustment_optional_approval`, `settlement_order_approval`。
+当前检测到 0 套 Python 用户可见模板，首次安装替换函数存在=false。
 
-安装顺序与结果如下：
+当前首次安装顺序与目标事实如下：
 
 ```text
 approval_policy_seed.xml（noupdate=1）
-  -> 创建 15 条策略和 15 条源步骤
-approval_policy_tier_sync.xml（noupdate=1）
-  -> apply_user_visible_approval_templates()
-     -> 对 7 条模板策略删除原步骤
-     -> 被删步骤对应的 7 条 Tier Definition 仅停用，不删除
-     -> 新建 27 条步骤，未写 ir.model.data XMLID
-  -> sync_tier_definitions()
-     -> 当前 35 条步骤对应 35 条定义；另有 7 条停用孤儿定义
+  -> 创建 15 条策略和 15 条带 XMLID 的建议步骤
+approval_policy_tier_sync.xml（noupdate=0）
+  -> sync_all_tier_definitions()
+     -> 为 15 条步骤维护生成定义；默认启用 0 条
 升级时
-  -> noupdate 种子不重播
-  -> sync_all_tier_definitions() 仍会刷新生成的 Tier Definition
+  -> noupdate 策略与步骤种子不重播、不补齐企业已删除的步骤
+  -> sync_all_tier_definitions() 仅同步现有步骤对应的 Tier Definition
 ```
 
-这能解释此前审计中的数字同时成立：15 条策略、35 条步骤、27 条无 XMLID 步骤、7 条源 XMLID 安装后缺失。源码与隔离回读的逐项结果见 `approval_initialization_inventory.csv` 和 `approval_runtime_evidence.json`。
+G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔离回读的逐项结果见 `approval_initialization_inventory.csv` 和 `approval_runtime_evidence.json`。
 
-安装后缺失的 7 个源 XMLID 为：`smart_construction_core.approval_step_general_contract_10`, `smart_construction_core.approval_step_payment_request_10`, `smart_construction_core.approval_step_project_contract_10`, `smart_construction_core.approval_step_purchase_order_10`, `smart_construction_core.approval_step_receipt_income_10`, `smart_construction_core.approval_step_settlement_adjustment_10`, `smart_construction_core.approval_step_settlement_order_10`。这些步骤由 Python 模板重新创建，因此最终 7 条模板策略生效的是 Python 步骤集合；其余 8 条策略继续使用 XML 步骤。被删除步骤在 `ScApprovalStep.unlink()` 中只把对应 Tier Definition 设为停用，故数据库留下 7 条停用孤儿定义。
+被替换删除的 XML 源步骤为：无。
 
-当前可识别的多生产来源：
+当前初始化所有权事实：
 
-- `approval_policy_seed.xml` 同时声明 7 套会被 Python 模板整体替换的步骤；
-- `approval_policy_seed.xml` 把记录种子置于 `noupdate=1`，但尾部嵌套 `search/write` 位于该数据块之外，因此每次升级都会再次覆盖一般合同审批规则名称；
-- Python `USER_VISIBLE_APPROVAL_TEMPLATES` 在首次安装时删除并重建步骤；
-- `approval_policy_tier_sync.xml` 与 `action_groups_patch.xml` 都调用 `sync_all_tier_definitions()`；
-- 业务配置处理器在每次规则或步骤保存后再次调用 `sync_tier_definitions()`。
+- `approval_policy_seed.xml` 是策略、建议步骤和中文名称的唯一首次安装来源；
+- Python 用户可见模板、标记和首次安装删除重建方法均不再存在；
+- `approval_policy_seed.xml` 不再通过 XML function 在升级时重写企业维护的策略名称；
+- `approval_policy_tier_sync.xml`、组补丁及配置保存后的 `sync_*` 调用只同步生成定义，不创建或恢复策略步骤；
+- 策略与步骤的 `noupdate=1` 语义保留，企业删除的步骤不会因模块升级重新出现。
 
 初始化来源扫描覆盖 3 个非权限/非测试 CSV 文件，发现审批初始化生产者 0 个；覆盖 15 个 manifest hook，发现直接审批初始化 hook 0 个。
 
-后续 INIT-DATA-04C-03 可选择的收敛方向是：最终审批链只保留一个初始化所有权；名称直接写种子字段而不使用嵌套函数；升级时只保留一个覆盖全部组与 Action 补丁后的 Tier Definition 同步入口。本批不选择默认审批规则，也不修改上述任何来源。
+本批检查的 G-006、G-011、G-012 状态依次为 `CLOSED`、`CLOSED`、`CLOSED`；审批引擎、审批岗位授权关系及仍开放的 9 项缺口不随本批改变。
 
 ## 5. 18 个标准角色与 17 个审批岗位
 
@@ -130,15 +131,15 @@ approval_policy_tier_sync.xml（noupdate=1）
 | `business_admin` 配置审批执行人 | — | 否 | 是 |
 | `contract_manager` 合同审核人 | contract_manager, operation_manager | 否 | 否 |
 | `contract_user` 合同经办人 | contract_manager, operation_manager, operation_user | 是 | 否 |
-| `cost_manager` 成控审核人 | cost | 否 | 否 |
+| `cost_manager` 成本审核人 | cost | 否 | 否 |
 | `cost_user` 成本经办人 | cost, pm | 否 | 否 |
-| `executive` 管理层/总经理终审 | executive | 否 | 否 |
+| `executive` 管理层审核人 | executive | 否 | 否 |
 | `finance_manager` 财务审核人 | finance | 否 | 否 |
 | `finance_user` 财务经办人 | finance, finance_user | 否 | 否 |
 | `material_manager` 物资审核人 | material_manager, pm | 否 | 否 |
 | `operation_user` 经营审核人 | contract_manager, operation_manager, operation_user | 是 | 否 |
 | `partner_manager` 客商资料审核人 | operation_manager, operation_user, partner_manager | 否 | 否 |
-| `project_manager` 项目负责人 | pm | 否 | 否 |
+| `project_manager` 项目经理审批资格 | pm | 否 | 否 |
 | `project_user` 项目部/工程部经办 | pm, project_member | 否 | 否 |
 | `purchase_manager` 采购审核人 | — | 否 | 是 |
 | `settlement_manager` 结算审核人 | contract_manager, operation_manager, settlement_manager | 否 | 否 |
@@ -149,7 +150,7 @@ approval_policy_tier_sync.xml（noupdate=1）
 
 其中 `business_admin` 的种子说明明确要求独立任命，不等同于业务配置管理员，因此它是保留特殊岗位而非自动标准角色。`purchase_manager` 没有对应标准角色，也没有同等标准授权路径，构成可执行性风险。
 
-岗位名称不一致：`business_admin` 真实岗位为“配置审批执行人”，配置页显示为“业务配置管理员”。
+岗位名称不一致：无。
 
 重复执行组：`contract_user` / `operation_user` -> `smart_construction_core.group_sc_cap_contract_user`。
 
@@ -178,9 +179,9 @@ approval_policy_tier_sync.xml（noupdate=1）
 
 审批回调来源对账：49 个 Tier 模型映射到 98 个源码声明的 Server Action，缺失映射 XMLID 0 个、未归属 Tier 回调 0 个。没有独立 Server Action 的 Tier 模型为 `sc.business.role.change`；其中模型自身覆写了 `validate_tier/_validate_tier`，采用模型回调路径。
 
-Tier Definition 严格对账：35 条步骤全部通过真实 `tier_definition_id` 反查；逐项比较 `tier_definition_id`、`name`、`model`、`company_id`、`active`、`sequence`、`approve_sequence`、`review_type`、`reviewer_group_xmlid`、`definition_type`、`definition_domain`、`server_action_xmlid` 与 `rejected_server_action_xmlid`，字段差异 0、缺少链接 0、重复链接 0、异常启用定义 0。
+Tier Definition 严格对账：15 条步骤全部通过真实 `tier_definition_id` 反查；逐项比较 `tier_definition_id`、`name`、`model`、`company_id`、`active`、`sequence`、`approve_sequence`、`review_type`、`reviewer_group_xmlid`、`definition_type`、`definition_domain`、`server_action_xmlid` 与 `rejected_server_action_xmlid`，字段差异 0、缺少链接 0、重复链接 0、异常启用定义 0。
 
-本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_d9b5915e12c7`，回读数据库 `sc_init_std_d9b5915e12c7`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
+本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_194868d3707f`，回读数据库 `sc_init_std_194868d3707f`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
 
 | 节点 | 当前实现与结论 | 状态 |
 |---|---|---|
@@ -226,20 +227,20 @@ A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行
 
 ## 9. 问题登记
 
-| 编号 | 优先级 | 问题 | 影响业务 |
-|---|---|---|---|
-| G-001 | P1 | 采购审批岗位无标准企业角色承接 | purchase.order |
-| G-002 | P1 | 合同模板连续步骤共享同一执行组 | construction.contract,sc.general.contract |
-| G-003 | P1 | 项目负责人审批资格未绑定当前项目负责人 | project_manager approval steps |
-| G-004 | P1 | 有效审批组为空时仍可生成无法办理的审批实例 | all enabled approval policies |
-| G-005 | P1 | 审批规则同步会原地修改进行中审批所用的 Tier Definition | all pending tier.review records after configuration change |
-| G-006 | P2 | XML 与 Python 双重初始化删除 7 个源 XMLID 步骤、生成 27 个无 XMLID 步骤并留下 7 条停用孤儿定义 | 7 template-backed approval policies |
-| G-007 | P2 | 两项企业业务审批未接入统一审批规则 | sc.contract.change,sc.site.variation |
-| G-008 | P2 | 连续步骤未去重同一审批人 | multi-step policies |
-| G-009 | P2 | 未禁止申请人审批本人单据 | all unified policies |
-| G-010 | P2 | 审批人组本身不按公司过滤 | multi-company organizations |
-| G-011 | P2 | 业务配置审批岗位的配置页显示名称与岗位真实名称不一致 | business_admin approval position |
-| G-012 | P2 | 升级时嵌套 XML function 会再次覆盖一般合同审批规则名称 | sc.general.contract approval policy |
+| 编号 | 状态 | 优先级 | 问题 | 影响业务 |
+|---|---|---|---|---|
+| G-001 | `GAP` | P1 | 采购审批岗位无标准企业角色承接 | purchase.order |
+| G-002 | `GAP` | P1 | 合同模板连续步骤共享同一执行组 | construction.contract,sc.general.contract |
+| G-003 | `GAP` | P1 | 项目负责人审批资格未绑定当前项目负责人 | project_manager approval steps |
+| G-004 | `GAP` | P1 | 有效审批组为空时仍可生成无法办理的审批实例 | all enabled approval policies |
+| G-005 | `GAP` | P1 | 审批规则同步会原地修改进行中审批所用的 Tier Definition | all pending tier.review records after configuration change |
+| G-006 | `CLOSED` | P2 | 审批策略步骤存在重复初始化来源 | approval policy initialization |
+| G-007 | `GAP` | P2 | 两项企业业务审批未接入统一审批规则 | sc.contract.change,sc.site.variation |
+| G-008 | `GAP` | P2 | 连续步骤未去重同一审批人 | multi-step policies |
+| G-009 | `GAP` | P2 | 未禁止申请人审批本人单据 | all unified policies |
+| G-010 | `STATIC_ONLY` | P2 | 审批人组本身不按公司过滤 | multi-company organizations |
+| G-011 | `CLOSED` | P2 | 业务配置审批岗位的配置页显示名称与岗位真实名称不一致 | business_admin approval position |
+| G-012 | `CLOSED` | P2 | 升级时嵌套 XML function 会再次覆盖一般合同审批规则名称 | sc.general.contract approval policy |
 
 本轮 R1 补强的是审计证据提取：生命周期分列、成本/会计覆盖和 Tier Definition 全字段对账。这些问题属于审计口径修正，不回写为产品缺陷；产品缺口仍以上表为准，本批不改审批策略或角色。
 

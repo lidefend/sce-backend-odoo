@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
-    <!-- Defaults belong to first installation, not to repeated upgrades. -->
-    <data noupdate="1">
-        <function model="sc.approval.policy" name="apply_user_visible_approval_templates"/>
-    </data>
+    <!-- Keep runtime definitions aligned without rewriting enterprise-maintained steps. -->
     <data noupdate="0">
         <function model="sc.approval.policy" name="sync_all_tier_definitions"/>
     </data>

@@ -1,0 +1,32 @@
+schema_version: 1
+goal:
+  id: INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215
+  title: Converge standard approval initialization defaults
+  status: active
+  formal_product_layer: P1
+  layer_target: Standard enterprise approval initialization data and its audit facts
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: enterprise_standard_product_fact
+  objective: Make XML the sole first-install source for fifteen disabled, configurable standard approval policies with one suggested step each, without changing approval execution, standard roles or approval-group mappings.
+  why_here: The standard enterprise initialization facts and their lifecycle belong to the construction industry product; existing approval policy, step and Tier Validation mechanisms remain the execution authority.
+  why_not_elsewhere:
+    - No second approval engine, workflow framework or frontend behavior is added.
+    - Standard roles, approval-group authorization and runtime enforcement remain outside this change.
+    - The audit tools report generated facts and must not hard-code this batch's expected counts.
+    - Deployment, persistent database migration and user acceptance are separate stages.
+  acceptance:
+    - Fresh standard installation contains fifteen configurable approval policies and exactly fifteen persisted steps, all with stable XMLIDs, with no enabled policy or Tier Definition.
+    - Every seeded policy is disabled with mode none and retains its existing approval-group mapping and one suggested step.
+    - Python first-install deletion and template replacement are absent, and the XML upgrade overwrite is removed.
+    - Approval scope display names and notes describe approval qualifications without changing authorization.
+    - Existing approval behavior remains opt-in and tests enable rules explicitly where an approval chain is required.
+    - Generated initialization and runtime audit facts bind the exact isolated database and report only G-006, G-011 and G-012 as closed by this batch.
+  exclusions:
+    - Approval engine or Tier Validation changes
+    - Standard role, approval-group mapping or job-to-role changes
+    - Gaps other than G-006, G-011 and G-012
+    - Frontend runtime, Practice, historical migration, deployment and automatic merge
+    - General ORM suites, browser matrices and release qualification
+  rollback: Revert the single topic PR; fresh installations return to the previous seed behavior, and no persistent database migration is introduced.
+  run: .agent/runs/INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215/run.json

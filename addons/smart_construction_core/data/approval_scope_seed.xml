@@ -3,15 +3,15 @@
     <data noupdate="1">
         <record id="approval_scope_executive" model="sc.approval.scope">
             <field name="sequence">1</field>
-            <field name="name">管理层/总经理终审</field>
+            <field name="name">管理层审核人</field>
             <field name="scope_key">executive</field>
-            <field name="note">用于金额较大或关键业务的管理层终审；不包含平台系统管理员权限。</field>
+            <field name="note">用于关键业务的管理层审核；这是审批资格名称，不等同于企业负责人或平台管理员角色。</field>
         </record>
         <record id="approval_scope_business_admin" model="sc.approval.scope">
             <field name="sequence">2</field>
             <field name="name">配置审批执行人</field>
             <field name="scope_key">business_admin</field>
-            <field name="note">用于配置及主数据规则类审批；需要独立任命，不等同于业务配置管理员身份，也不授予经营业务审批资格。</field>
+            <field name="note">用于配置及主数据规则类审批；与业务配置管理员角色分离，不因维护配置而自动获得审批资格。</field>
         </record>
         <record id="approval_scope_operation_user" model="sc.approval.scope">
             <field name="sequence">3</field>
@@ -33,9 +33,9 @@
         </record>
         <record id="approval_scope_project_manager" model="sc.approval.scope">
             <field name="sequence">10</field>
-            <field name="name">项目负责人</field>
+            <field name="name">项目经理审批资格</field>
             <field name="scope_key">project_manager</field>
-            <field name="note">可审批项目相关业务。</field>
+            <field name="note">按项目经理能力组确定审批资格；当前实现不自动限定为单据所属项目的负责人。</field>
         </record>
         <record id="approval_scope_material_manager" model="sc.approval.scope">
             <field name="sequence">20</field>
@@ -81,9 +81,9 @@
         </record>
         <record id="approval_scope_cost_manager" model="sc.approval.scope">
             <field name="sequence">60</field>
-            <field name="name">成控审核人</field>
+            <field name="name">成本审核人</field>
             <field name="scope_key">cost_manager</field>
-            <field name="note">可审批成控相关业务。</field>
+            <field name="note">可审批成本及成本利润相关业务。</field>
         </record>
         <record id="approval_scope_cost_user" model="sc.approval.scope">
             <field name="sequence">61</field>

@@ -2369,6 +2369,21 @@
       "owner": "platform-team",
       "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
     },
+    "verify.init_data.approval_audit.runtime": {
+      "disposition": "runtime_audit_probe",
+      "owner": "data-governance",
+      "reason": "INIT-DATA-04C-01 explicit approval-authority audit entry. It installs the declared standard module set into a uniquely named disposable local.clean database, captures approval policy/step/scope and Tier Definition facts, verifies cleanup by readback, and is deliberately not selected by Quick or scheduled CI."
+    },
+    "verify.init_data.demo.orm": {
+      "disposition": "runtime_audit_probe",
+      "owner": "data-governance",
+      "reason": "INIT-DATA-01 explicit initialization-data audit entry. It installs the declared demo module set into a uniquely named disposable local.clean database, records source-to-installed XMLID reconciliation, and always removes the database. It is deliberately not selected by Quick or scheduled CI and is re-reviewed when the audit lane or module sets change."
+    },
+    "verify.init_data.standard.orm": {
+      "disposition": "runtime_audit_probe",
+      "owner": "data-governance",
+      "reason": "INIT-DATA-01 explicit initialization-data audit entry. It installs the declared standard module set into a uniquely named disposable local.clean database, records source-to-installed XMLID reconciliation, and always removes the database. It is deliberately not selected by Quick or scheduled CI and is re-reviewed when the audit lane or module sets change."
+    },
     "verify.input_invoice.visible_surface_alignment.audit": {
       "disposition": "candidate",
       "owner": "platform-team",
@@ -2537,26 +2552,6 @@
       "owner": "platform-team",
       "reason": "unit coverage for the shared local.dev write lease",
       "review_by": "2026-12-31"
-    },
-    "verify.init_data.approval_audit.runtime": {
-      "disposition": "runtime_audit_probe",
-      "owner": "data-governance",
-      "reason": "INIT-DATA-04C-01 explicit approval-authority audit entry. It installs the declared standard module set into a uniquely named disposable local.clean database, captures approval policy/step/scope and Tier Definition facts, verifies cleanup by readback, and is deliberately not selected by Quick or scheduled CI."
-    },
-    "verify.init_data.approval_audit.static": {
-      "disposition": "audit_tooling",
-      "owner": "data-governance",
-      "reason": "INIT-DATA-04C-01 generated-evidence consistency entry. It runs the non-zero approval audit unit checks and proves the committed reports match current source and installed-database evidence. It is an on-demand audit lane and not a product or regular CI gate."
-    },
-    "verify.init_data.demo.orm": {
-      "disposition": "runtime_audit_probe",
-      "owner": "data-governance",
-      "reason": "INIT-DATA-01 explicit initialization-data audit entry. It installs the declared demo module set into a uniquely named disposable local.clean database, records source-to-installed XMLID reconciliation, and always removes the database. It is deliberately not selected by Quick or scheduled CI and is re-reviewed when the audit lane or module sets change."
-    },
-    "verify.init_data.standard.orm": {
-      "disposition": "runtime_audit_probe",
-      "owner": "data-governance",
-      "reason": "INIT-DATA-01 explicit initialization-data audit entry. It installs the declared standard module set into a uniquely named disposable local.clean database, records source-to-installed XMLID reconciliation, and always removes the database. It is deliberately not selected by Quick or scheduled CI and is re-reviewed when the audit lane or module sets change."
     },
     "verify.local.test.template.bundle.orm": {
       "disposition": "local_diagnostic",
