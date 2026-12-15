@@ -179,19 +179,20 @@
     "smart_construction_core.approval_step_self_funding_registration_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_log": ".runtime/init_data_04c/standard/capture.log",
-  "capture_log_sha256": "54aecae8a1873be5d28ba76811cf940639fabb6d35751e9b94a4d93086344c90",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_d9b5915e12c7",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_d9b5915e12c7/capture.log",
+  "capture_log_sha256": "66d67785b0a7f005459ce8fb66e49eedc30323c1a58fbd10ad7ffcdbfe8c0d8f",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "cleanup_readback": {
-    "database": "sc_appr_audit_5b8bb68bad",
-    "note": "The first capture completed against the exact source digest; the generated database name did not match the governed cleanup namespace, so the exact disposable database was removed through the registered local.clean compose profile and independently queried as absent before evidence normalization.",
-    "pg_database_row_count_after_cleanup": 0,
-    "verification_status": "VERIFIED"
+  "database": "sc_init_std_d9b5915e12c7",
+  "database_identity": {
+    "expected_database": "sc_init_std_d9b5915e12c7",
+    "matched": true,
+    "observed_database": "sc_init_std_d9b5915e12c7"
   },
-  "database": "sc_appr_audit_5b8bb68bad",
   "database_role": "disposable_standard",
-  "install_log_sha256": "2507b2866c26d438201a60cae63cb233cc4bba34d62804b4c007150e5a3ad926",
+  "environment_company_id": 1,
+  "install_log_sha256": "78a9200456026cd1b2b40247d0bd1fc13e05cb28bfc3a43cf7e8bae1d8dd48c7",
   "installed_source_digest": "826d77ea0c68f80217a93e7b34ddbbdcabc1b93d8c6ad394be8794731df8ac69",
   "missing_source_step_xmlids": [
     "smart_construction_core.approval_step_general_contract_10",
@@ -219,6 +220,7 @@
       "active": true,
       "approval_required": true,
       "code": "project_contract_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 1,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_contract_manager",
@@ -237,6 +239,7 @@
           "name": "合同经办确认",
           "scope_key": "contract_user",
           "sequence": 10,
+          "tier_definition_id": 16,
           "xmlid": ""
         },
         {
@@ -248,6 +251,7 @@
           "name": "经营部审核",
           "scope_key": "operation_user",
           "sequence": 20,
+          "tier_definition_id": 17,
           "xmlid": ""
         },
         {
@@ -259,6 +263,7 @@
           "name": "项目负责人审核",
           "scope_key": "project_manager",
           "sequence": 30,
+          "tier_definition_id": 18,
           "xmlid": ""
         },
         {
@@ -270,6 +275,7 @@
           "name": "成控审核",
           "scope_key": "cost_manager",
           "sequence": 40,
+          "tier_definition_id": 19,
           "xmlid": ""
         },
         {
@@ -281,6 +287,7 @@
           "name": "管理层/总经理终审",
           "scope_key": "executive",
           "sequence": 50,
+          "tier_definition_id": 20,
           "xmlid": ""
         }
       ],
@@ -293,6 +300,7 @@
       "active": true,
       "approval_required": true,
       "code": "general_contract_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 2,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_contract_manager",
@@ -311,6 +319,7 @@
           "name": "合同经办确认",
           "scope_key": "contract_user",
           "sequence": 10,
+          "tier_definition_id": 21,
           "xmlid": ""
         },
         {
@@ -322,6 +331,7 @@
           "name": "经营部审核",
           "scope_key": "operation_user",
           "sequence": 20,
+          "tier_definition_id": 22,
           "xmlid": ""
         },
         {
@@ -333,6 +343,7 @@
           "name": "财务审核",
           "scope_key": "finance_manager",
           "sequence": 30,
+          "tier_definition_id": 23,
           "xmlid": ""
         },
         {
@@ -344,6 +355,7 @@
           "name": "管理层/总经理终审",
           "scope_key": "executive",
           "sequence": 40,
+          "tier_definition_id": 24,
           "xmlid": ""
         }
       ],
@@ -356,6 +368,7 @@
       "active": true,
       "approval_required": true,
       "code": "material_plan_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 3,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_material_manager",
@@ -374,6 +387,7 @@
           "name": "物资中心审核",
           "scope_key": "material_manager",
           "sequence": 10,
+          "tier_definition_id": 3,
           "xmlid": "smart_construction_core.approval_step_material_plan_10"
         }
       ],
@@ -386,6 +400,7 @@
       "active": true,
       "approval_required": false,
       "code": "material_outbound_optional_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 4,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_material_manager",
@@ -404,6 +419,7 @@
           "name": "物资中心审核",
           "scope_key": "material_manager",
           "sequence": 10,
+          "tier_definition_id": 4,
           "xmlid": "smart_construction_core.approval_step_material_outbound_10"
         }
       ],
@@ -416,6 +432,7 @@
       "active": true,
       "approval_required": true,
       "code": "purchase_order_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 5,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_purchase_manager",
@@ -434,6 +451,7 @@
           "name": "项目部/工程部经办确认",
           "scope_key": "project_user",
           "sequence": 10,
+          "tier_definition_id": 25,
           "xmlid": ""
         },
         {
@@ -445,6 +463,7 @@
           "name": "项目负责人审核",
           "scope_key": "project_manager",
           "sequence": 20,
+          "tier_definition_id": 26,
           "xmlid": ""
         },
         {
@@ -456,6 +475,7 @@
           "name": "采购审核",
           "scope_key": "purchase_manager",
           "sequence": 30,
+          "tier_definition_id": 27,
           "xmlid": ""
         },
         {
@@ -467,6 +487,7 @@
           "name": "财务审核",
           "scope_key": "finance_manager",
           "sequence": 40,
+          "tier_definition_id": 28,
           "xmlid": ""
         }
       ],
@@ -479,6 +500,7 @@
       "active": true,
       "approval_required": true,
       "code": "settlement_order_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 6,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_settlement_manager",
@@ -497,6 +519,7 @@
           "name": "结算经办确认",
           "scope_key": "settlement_user",
           "sequence": 10,
+          "tier_definition_id": 29,
           "xmlid": ""
         },
         {
@@ -508,6 +531,7 @@
           "name": "项目负责人审核",
           "scope_key": "project_manager",
           "sequence": 20,
+          "tier_definition_id": 30,
           "xmlid": ""
         },
         {
@@ -519,6 +543,7 @@
           "name": "成控审核",
           "scope_key": "cost_manager",
           "sequence": 30,
+          "tier_definition_id": 31,
           "xmlid": ""
         },
         {
@@ -530,6 +555,7 @@
           "name": "结算审核",
           "scope_key": "settlement_manager",
           "sequence": 40,
+          "tier_definition_id": 32,
           "xmlid": ""
         }
       ],
@@ -542,6 +568,7 @@
       "active": true,
       "approval_required": true,
       "code": "payment_request_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 7,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
@@ -560,6 +587,7 @@
           "name": "财务经办确认",
           "scope_key": "finance_user",
           "sequence": 10,
+          "tier_definition_id": 33,
           "xmlid": ""
         },
         {
@@ -571,6 +599,7 @@
           "name": "项目负责人审核",
           "scope_key": "project_manager",
           "sequence": 20,
+          "tier_definition_id": 34,
           "xmlid": ""
         },
         {
@@ -582,6 +611,7 @@
           "name": "财务审核",
           "scope_key": "finance_manager",
           "sequence": 30,
+          "tier_definition_id": 35,
           "xmlid": ""
         },
         {
@@ -593,6 +623,7 @@
           "name": "管理层/总经理终审",
           "scope_key": "executive",
           "sequence": 40,
+          "tier_definition_id": 36,
           "xmlid": ""
         }
       ],
@@ -605,6 +636,7 @@
       "active": true,
       "approval_required": true,
       "code": "expense_claim_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 8,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
@@ -623,6 +655,7 @@
           "name": "财务中心审核",
           "scope_key": "finance_manager",
           "sequence": 10,
+          "tier_definition_id": 8,
           "xmlid": "smart_construction_core.approval_step_expense_claim_10"
         }
       ],
@@ -635,6 +668,7 @@
       "active": true,
       "approval_required": false,
       "code": "receipt_income_optional_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 9,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
@@ -653,6 +687,7 @@
           "name": "财务经办确认",
           "scope_key": "finance_user",
           "sequence": 10,
+          "tier_definition_id": 37,
           "xmlid": ""
         },
         {
@@ -664,6 +699,7 @@
           "name": "经营部审核",
           "scope_key": "operation_user",
           "sequence": 20,
+          "tier_definition_id": 38,
           "xmlid": ""
         },
         {
@@ -675,6 +711,7 @@
           "name": "财务审核",
           "scope_key": "finance_manager",
           "sequence": 30,
+          "tier_definition_id": 39,
           "xmlid": ""
         }
       ],
@@ -687,6 +724,7 @@
       "active": true,
       "approval_required": false,
       "code": "payment_execution_optional_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 10,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
@@ -705,6 +743,7 @@
           "name": "财务中心审核",
           "scope_key": "finance_manager",
           "sequence": 10,
+          "tier_definition_id": 10,
           "xmlid": "smart_construction_core.approval_step_payment_execution_10"
         }
       ],
@@ -717,6 +756,7 @@
       "active": true,
       "approval_required": false,
       "code": "invoice_registration_no_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 11,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
@@ -735,6 +775,7 @@
           "name": "财务中心审核",
           "scope_key": "finance_manager",
           "sequence": 10,
+          "tier_definition_id": 11,
           "xmlid": "smart_construction_core.approval_step_invoice_registration_10"
         }
       ],
@@ -747,6 +788,7 @@
       "active": true,
       "approval_required": false,
       "code": "financing_loan_optional_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 12,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
@@ -765,6 +807,7 @@
           "name": "财务中心审核",
           "scope_key": "finance_manager",
           "sequence": 10,
+          "tier_definition_id": 12,
           "xmlid": "smart_construction_core.approval_step_financing_loan_10"
         }
       ],
@@ -777,6 +820,7 @@
       "active": true,
       "approval_required": false,
       "code": "self_funding_registration_optional_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 13,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
@@ -795,6 +839,7 @@
           "name": "财务中心审核",
           "scope_key": "finance_manager",
           "sequence": 10,
+          "tier_definition_id": 13,
           "xmlid": "smart_construction_core.approval_step_self_funding_registration_10"
         }
       ],
@@ -807,6 +852,7 @@
       "active": true,
       "approval_required": false,
       "code": "treasury_reconciliation_optional_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 14,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
@@ -825,6 +871,7 @@
           "name": "财务中心审核",
           "scope_key": "finance_manager",
           "sequence": 10,
+          "tier_definition_id": 14,
           "xmlid": "smart_construction_core.approval_step_treasury_reconciliation_10"
         }
       ],
@@ -837,6 +884,7 @@
       "active": true,
       "approval_required": false,
       "code": "settlement_adjustment_optional_approval",
+      "company_id": 1,
       "company_scoped": true,
       "id": 15,
       "manager_group_xmlid": "smart_construction_core.group_sc_cap_settlement_manager",
@@ -855,6 +903,7 @@
           "name": "结算经办确认",
           "scope_key": "settlement_user",
           "sequence": 10,
+          "tier_definition_id": 40,
           "xmlid": ""
         },
         {
@@ -866,6 +915,7 @@
           "name": "成控审核",
           "scope_key": "cost_manager",
           "sequence": 20,
+          "tier_definition_id": 41,
           "xmlid": ""
         },
         {
@@ -877,6 +927,7 @@
           "name": "结算审核",
           "scope_key": "settlement_manager",
           "sequence": 30,
+          "tier_definition_id": 42,
           "xmlid": ""
         }
       ],
@@ -914,548 +965,758 @@
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 20,
       "model": "construction.contract",
       "name": "项目合同 - 管理层/总经理终审",
+      "rejected_server_action_id": 556,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_executive_approver",
-      "sequence": -5
+      "sequence": -5,
+      "server_action_id": 555,
+      "server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 19,
       "model": "construction.contract",
       "name": "项目合同 - 成控审核",
+      "rejected_server_action_id": 556,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_cost_manager",
-      "sequence": -4
+      "sequence": -4,
+      "server_action_id": 555,
+      "server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 18,
       "model": "construction.contract",
       "name": "项目合同 - 项目负责人审核",
+      "rejected_server_action_id": 556,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_project_manager",
-      "sequence": -3
+      "sequence": -3,
+      "server_action_id": 555,
+      "server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 17,
       "model": "construction.contract",
       "name": "项目合同 - 经营部审核",
+      "rejected_server_action_id": 556,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_contract_user",
-      "sequence": -2
+      "sequence": -2,
+      "server_action_id": 555,
+      "server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 1,
       "model": "construction.contract",
       "name": "项目合同 - 合同中心审核",
+      "rejected_server_action_id": 556,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_contract_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 555,
+      "server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 16,
       "model": "construction.contract",
       "name": "项目合同 - 合同经办确认",
+      "rejected_server_action_id": 556,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_contract_user",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 555,
+      "server_action_xmlid": "smart_construction_core.server_action_construction_contract_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 36,
       "model": "payment.request",
       "name": "付款/收款申请 - 管理层/总经理终审",
+      "rejected_server_action_id": 548,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_payment_request_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_executive_approver",
-      "sequence": -4
+      "sequence": -4,
+      "server_action_id": 547,
+      "server_action_xmlid": "smart_construction_core.server_action_payment_request_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 35,
       "model": "payment.request",
       "name": "付款/收款申请 - 财务审核",
+      "rejected_server_action_id": 548,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_payment_request_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -3
+      "sequence": -3,
+      "server_action_id": 547,
+      "server_action_xmlid": "smart_construction_core.server_action_payment_request_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 34,
       "model": "payment.request",
       "name": "付款/收款申请 - 项目负责人审核",
+      "rejected_server_action_id": 548,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_payment_request_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_project_manager",
-      "sequence": -2
+      "sequence": -2,
+      "server_action_id": 547,
+      "server_action_xmlid": "smart_construction_core.server_action_payment_request_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 7,
       "model": "payment.request",
       "name": "付款/收款申请 - 财务中心审核",
+      "rejected_server_action_id": 548,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_payment_request_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 547,
+      "server_action_xmlid": "smart_construction_core.server_action_payment_request_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 33,
       "model": "payment.request",
       "name": "付款/收款申请 - 财务经办确认",
+      "rejected_server_action_id": 548,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_payment_request_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_user",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 547,
+      "server_action_xmlid": "smart_construction_core.server_action_payment_request_on_approved"
     },
     {
       "active": true,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 3,
       "model": "project.material.plan",
       "name": "物资计划 - 物资中心审核",
+      "rejected_server_action_id": 496,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_material_plan_tier_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_material_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 495,
+      "server_action_xmlid": "smart_construction_core.server_action_material_plan_tier_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 28,
       "model": "purchase.order",
       "name": "采购订单 - 财务审核",
+      "rejected_server_action_id": 554,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_purchase_order_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -4
+      "sequence": -4,
+      "server_action_id": 553,
+      "server_action_xmlid": "smart_construction_core.server_action_purchase_order_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 27,
       "model": "purchase.order",
       "name": "采购订单 - 采购审核",
+      "rejected_server_action_id": 554,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_purchase_order_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_purchase_manager",
-      "sequence": -3
+      "sequence": -3,
+      "server_action_id": 553,
+      "server_action_xmlid": "smart_construction_core.server_action_purchase_order_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 26,
       "model": "purchase.order",
       "name": "采购订单 - 项目负责人审核",
+      "rejected_server_action_id": 554,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_purchase_order_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_project_manager",
-      "sequence": -2
+      "sequence": -2,
+      "server_action_id": 553,
+      "server_action_xmlid": "smart_construction_core.server_action_purchase_order_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 5,
       "model": "purchase.order",
       "name": "采购订单 - 采购中心审核",
+      "rejected_server_action_id": 554,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_purchase_order_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_purchase_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 553,
+      "server_action_xmlid": "smart_construction_core.server_action_purchase_order_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 25,
       "model": "purchase.order",
       "name": "采购订单 - 项目部/工程部经办确认",
+      "rejected_server_action_id": 554,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_purchase_order_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_project_user",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 553,
+      "server_action_xmlid": "smart_construction_core.server_action_purchase_order_on_approved"
     },
     {
       "active": true,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 8,
       "model": "sc.expense.claim",
       "name": "费用/保证金 - 财务中心审核",
+      "rejected_server_action_id": 552,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_expense_claim_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 551,
+      "server_action_xmlid": "smart_construction_core.server_action_expense_claim_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 12,
       "model": "sc.financing.loan",
       "name": "融资借款 - 财务中心审核",
+      "rejected_server_action_id": 566,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_financing_loan_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 565,
+      "server_action_xmlid": "smart_construction_core.server_action_financing_loan_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 24,
       "model": "sc.general.contract",
       "name": "一般合同（公司） - 管理层/总经理终审",
+      "rejected_server_action_id": 558,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_general_contract_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_executive_approver",
-      "sequence": -4
+      "sequence": -4,
+      "server_action_id": 557,
+      "server_action_xmlid": "smart_construction_core.server_action_general_contract_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 23,
       "model": "sc.general.contract",
       "name": "一般合同（公司） - 财务审核",
+      "rejected_server_action_id": 558,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_general_contract_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -3
+      "sequence": -3,
+      "server_action_id": 557,
+      "server_action_xmlid": "smart_construction_core.server_action_general_contract_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 22,
       "model": "sc.general.contract",
       "name": "一般合同（公司） - 经营部审核",
+      "rejected_server_action_id": 558,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_general_contract_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_contract_user",
-      "sequence": -2
+      "sequence": -2,
+      "server_action_id": 557,
+      "server_action_xmlid": "smart_construction_core.server_action_general_contract_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 2,
       "model": "sc.general.contract",
       "name": "一般合同（公司） - 合同中心审核",
+      "rejected_server_action_id": 558,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_general_contract_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_contract_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 557,
+      "server_action_xmlid": "smart_construction_core.server_action_general_contract_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 21,
       "model": "sc.general.contract",
       "name": "一般合同（公司） - 合同经办确认",
+      "rejected_server_action_id": 558,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_general_contract_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_contract_user",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 557,
+      "server_action_xmlid": "smart_construction_core.server_action_general_contract_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 11,
       "model": "sc.invoice.registration",
       "name": "发票登记 - 财务中心审核",
+      "rejected_server_action_id": 564,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_invoice_registration_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 563,
+      "server_action_xmlid": "smart_construction_core.server_action_invoice_registration_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 4,
       "model": "sc.material.outbound",
       "name": "材料出库/损耗 - 物资中心审核",
+      "rejected_server_action_id": 498,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_material_outbound_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_material_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 497,
+      "server_action_xmlid": "smart_construction_core.server_action_material_outbound_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 10,
       "model": "sc.payment.execution",
       "name": "付款执行 - 财务中心审核",
+      "rejected_server_action_id": 562,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_payment_execution_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 561,
+      "server_action_xmlid": "smart_construction_core.server_action_payment_execution_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 39,
       "model": "sc.receipt.income",
       "name": "收款收入 - 财务审核",
+      "rejected_server_action_id": 560,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_receipt_income_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -3
+      "sequence": -3,
+      "server_action_id": 559,
+      "server_action_xmlid": "smart_construction_core.server_action_receipt_income_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 38,
       "model": "sc.receipt.income",
       "name": "收款收入 - 经营部审核",
+      "rejected_server_action_id": 560,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_receipt_income_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_contract_user",
-      "sequence": -2
+      "sequence": -2,
+      "server_action_id": 559,
+      "server_action_xmlid": "smart_construction_core.server_action_receipt_income_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 9,
       "model": "sc.receipt.income",
       "name": "收款收入 - 财务中心审核",
+      "rejected_server_action_id": 560,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_receipt_income_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 559,
+      "server_action_xmlid": "smart_construction_core.server_action_receipt_income_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 37,
       "model": "sc.receipt.income",
       "name": "收款收入 - 财务经办确认",
+      "rejected_server_action_id": 560,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_receipt_income_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_user",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 559,
+      "server_action_xmlid": "smart_construction_core.server_action_receipt_income_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 13,
       "model": "sc.self.funding.registration",
       "name": "自筹垫付/退回 - 财务中心审核",
+      "rejected_server_action_id": 568,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_self_funding_registration_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 567,
+      "server_action_xmlid": "smart_construction_core.server_action_self_funding_registration_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 42,
       "model": "sc.settlement.adjustment",
       "name": "结算调整 - 结算审核",
+      "rejected_server_action_id": 572,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_settlement_adjustment_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_settlement_manager",
-      "sequence": -3
+      "sequence": -3,
+      "server_action_id": 571,
+      "server_action_xmlid": "smart_construction_core.server_action_settlement_adjustment_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 41,
       "model": "sc.settlement.adjustment",
       "name": "结算调整 - 成控审核",
+      "rejected_server_action_id": 572,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_settlement_adjustment_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_cost_manager",
-      "sequence": -2
+      "sequence": -2,
+      "server_action_id": 571,
+      "server_action_xmlid": "smart_construction_core.server_action_settlement_adjustment_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 15,
       "model": "sc.settlement.adjustment",
       "name": "结算调整 - 结算中心审核",
+      "rejected_server_action_id": 572,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_settlement_adjustment_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_settlement_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 571,
+      "server_action_xmlid": "smart_construction_core.server_action_settlement_adjustment_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 40,
       "model": "sc.settlement.adjustment",
       "name": "结算调整 - 结算经办确认",
+      "rejected_server_action_id": 572,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_settlement_adjustment_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_settlement_user",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 571,
+      "server_action_xmlid": "smart_construction_core.server_action_settlement_adjustment_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 32,
       "model": "sc.settlement.order",
       "name": "结算单 - 结算审核",
+      "rejected_server_action_id": 550,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_settlement_order_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_settlement_manager",
-      "sequence": -4
+      "sequence": -4,
+      "server_action_id": 549,
+      "server_action_xmlid": "smart_construction_core.server_action_settlement_order_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 31,
       "model": "sc.settlement.order",
       "name": "结算单 - 成控审核",
+      "rejected_server_action_id": 550,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_settlement_order_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_cost_manager",
-      "sequence": -3
+      "sequence": -3,
+      "server_action_id": 549,
+      "server_action_xmlid": "smart_construction_core.server_action_settlement_order_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 30,
       "model": "sc.settlement.order",
       "name": "结算单 - 项目负责人审核",
+      "rejected_server_action_id": 550,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_settlement_order_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_project_manager",
-      "sequence": -2
+      "sequence": -2,
+      "server_action_id": 549,
+      "server_action_xmlid": "smart_construction_core.server_action_settlement_order_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 6,
       "model": "sc.settlement.order",
       "name": "结算单 - 结算中心审核",
+      "rejected_server_action_id": 550,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_settlement_order_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_settlement_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 549,
+      "server_action_xmlid": "smart_construction_core.server_action_settlement_order_on_approved"
     },
     {
       "active": true,
       "approve_sequence": true,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 29,
       "model": "sc.settlement.order",
       "name": "结算单 - 结算经办确认",
+      "rejected_server_action_id": 550,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_settlement_order_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_settlement_user",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 549,
+      "server_action_xmlid": "smart_construction_core.server_action_settlement_order_on_approved"
     },
     {
       "active": false,
       "approve_sequence": false,
+      "company_id": 1,
       "company_scoped": true,
       "definition_domain": "[]",
       "definition_type": "domain",
       "id": 14,
       "model": "sc.treasury.reconciliation",
       "name": "资金对账 - 财务中心审核",
+      "rejected_server_action_id": 570,
+      "rejected_server_action_xmlid": "smart_construction_core.server_action_treasury_reconciliation_on_rejected",
       "review_type": "group",
       "reviewer_group_xmlid": "smart_construction_core.group_sc_cap_finance_manager",
-      "sequence": -1
+      "sequence": -1,
+      "server_action_id": 569,
+      "server_action_xmlid": "smart_construction_core.server_action_treasury_reconciliation_on_approved"
     }
   ],
   "verification_status": "VERIFIED"

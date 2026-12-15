@@ -89,19 +89,45 @@ FOLLOWUP_STATE_METHODS = {
     "action_finish",
     "action_confirm_return",
 }
-STATE_NAMES = {
-    "approved",
-    "done",
-    "posted",
-    "confirmed",
-    "effective",
-    "accepted",
-    "closed",
-    "complete",
-    "completed",
-    "validated",
-    "purchase",
+TERMINAL_STATE_METHODS = {
+    "action_done",
+    "action_close",
+    "action_complete",
+    "action_finish",
+    "action_mark_done",
+    "action_post",
 }
+PROFESSIONAL_CONTROL_MODELS = {
+    "project.cost.plan": "专业校验与版本发布（未接入统一审批）",
+    "project.cost.period": "成本期间控制（未接入统一审批）",
+    "project.budget": "预算版本控制（未接入统一审批）",
+    "account.move": "会计过账（原生专业执行，非业务审批）",
+}
+PROFESSIONAL_CONTROL_LABELS = {
+    "project.cost.plan": "项目目标成本计划",
+    "project.cost.period": "项目成本期间",
+    "project.budget": "项目预算头",
+    "account.move": "会计凭证",
+}
+GENERIC_OP_METHODS = {
+    "create",
+    "write",
+    "unlink",
+    "read",
+    "search",
+    "init",
+    "_compute",
+}
+STATE_TRANSITION_HELPER_PREFIXES = (
+    "_complete_",
+    "_execute_",
+    "_write_",
+    "_mark_",
+    "_finish_",
+    "_close_",
+    "_finalize_",
+    "action_set_",
+)
 MIXIN_MODELS = {
     "mail.thread",
     "mail.activity.mixin",
@@ -140,8 +166,16 @@ class PythonMethod:
     name: str
     path: str
     line: int
+    parameters: list[str] = field(default_factory=list)
     calls: set[str] = field(default_factory=set)
     written_states: set[str] = field(default_factory=set)
+    state_writes: dict[str, set[str]] = field(default_factory=dict)
+    state_write_events: list[tuple[int, str, str]] = field(default_factory=list)
+    field_writes: dict[str, set[Any]] = field(default_factory=dict)
+    state_parameter_fields: dict[str, set[str]] = field(default_factory=dict)
+    literal_calls: list[tuple[str, tuple[Any, ...], dict[str, Any], int]] = field(
+        default_factory=list
+    )
 
 
 @dataclass
@@ -156,7 +190,9 @@ class ModelFact:
     fields: set[str] = field(default_factory=set)
     abstract: bool = False
     transient: bool = False
-    approved_states: set[str] = field(default_factory=set)
+    state_field: str = "state"
+    tier_state_to: set[str] = field(default_factory=set)
+    tier_state_from: set[str] = field(default_factory=set)
 
     def add_method(self, method: PythonMethod) -> None:
         self.methods.setdefault(method.name, []).append(method)
@@ -463,17 +499,149 @@ def _calls_in(node: ast.AST) -> set[str]:
     return names
 
 
-def _written_states(node: ast.AST) -> set[str]:
-    states: set[str] = set()
+def _is_state_field(name: str) -> bool:
+    return name == "state" or name.endswith("_state")
+
+
+def _state_write_map(node: ast.AST) -> dict[str, set[str]]:
+    writes: dict[str, set[str]] = {}
     for child in ast.walk(node):
-        if not isinstance(child, ast.Dict):
-            continue
-        for key, value in zip(child.keys, child.values):
-            if isinstance(key, ast.Constant) and key.value == "state":
+        if isinstance(child, ast.Dict):
+            for key, value in zip(child.keys, child.values):
+                if not (
+                    isinstance(key, ast.Constant)
+                    and isinstance(key.value, str)
+                    and _is_state_field(key.value)
+                ):
+                    continue
                 literal = _literal(value)
-                if isinstance(literal, str) and re.fullmatch(r"[a-z][a-z0-9_]+", literal):
-                    states.add(literal)
-    return states
+                if isinstance(literal, str) and re.fullmatch(r"[a-z][a-z0-9_]*", literal):
+                    writes.setdefault(key.value, set()).add(literal)
+        elif isinstance(child, ast.Assign):
+            literal = _literal(child.value)
+            if not (
+                isinstance(literal, str)
+                and re.fullmatch(r"[a-z][a-z0-9_]*", literal)
+            ):
+                continue
+            for target in child.targets:
+                if (
+                    isinstance(target, ast.Attribute)
+                    and isinstance(target.attr, str)
+                    and _is_state_field(target.attr)
+                ):
+                    writes.setdefault(target.attr, set()).add(literal)
+    return writes
+
+
+def _state_write_events(node: ast.AST) -> list[tuple[int, str, str]]:
+    events: list[tuple[int, str, str]] = []
+    for child in ast.walk(node):
+        if isinstance(child, ast.Dict):
+            for key, value in zip(child.keys, child.values):
+                if not (
+                    isinstance(key, ast.Constant)
+                    and isinstance(key.value, str)
+                    and _is_state_field(key.value)
+                ):
+                    continue
+                literal = _literal(value)
+                if isinstance(literal, str) and re.fullmatch(r"[a-z][a-z0-9_]*", literal):
+                    events.append((getattr(child, "lineno", 0), key.value, literal))
+        elif isinstance(child, ast.Assign):
+            literal = _literal(child.value)
+            if not (
+                isinstance(literal, str)
+                and re.fullmatch(r"[a-z][a-z0-9_]*", literal)
+            ):
+                continue
+            for target in child.targets:
+                if (
+                    isinstance(target, ast.Attribute)
+                    and isinstance(target.attr, str)
+                    and _is_state_field(target.attr)
+                ):
+                    events.append((getattr(child, "lineno", 0), target.attr, literal))
+    return sorted(events)
+
+
+def _scalar_write_map(node: ast.AST) -> dict[str, set[Any]]:
+    writes: dict[str, set[Any]] = {}
+    for child in ast.walk(node):
+        if isinstance(child, ast.Dict):
+            for key, value in zip(child.keys, child.values):
+                if not (isinstance(key, ast.Constant) and isinstance(key.value, str)):
+                    continue
+                literal = _literal(value)
+                if isinstance(literal, (str, bool, int, float)) and literal is not None:
+                    writes.setdefault(key.value, set()).add(literal)
+        elif isinstance(child, ast.Assign):
+            literal = _literal(child.value)
+            if not (
+                isinstance(literal, (str, bool, int, float))
+                and literal is not None
+            ):
+                continue
+            for target in child.targets:
+                if isinstance(target, ast.Attribute) and isinstance(target.attr, str):
+                    writes.setdefault(target.attr, set()).add(literal)
+    return writes
+
+
+def _state_parameter_fields(
+    node: ast.AST,
+    parameters: list[str],
+) -> dict[str, set[str]]:
+    result: dict[str, set[str]] = {}
+    parameter_set = set(parameters)
+    for child in ast.walk(node):
+        if isinstance(child, ast.Dict):
+            for key, value in zip(child.keys, child.values):
+                if not (
+                    isinstance(key, ast.Constant)
+                    and isinstance(key.value, str)
+                    and _is_state_field(key.value)
+                    and isinstance(value, ast.Name)
+                    and value.id in parameter_set
+                ):
+                    continue
+                result.setdefault(value.id, set()).add(key.value)
+        elif isinstance(child, ast.Assign):
+            if not (
+                isinstance(child.value, ast.Name)
+                and child.value.id in parameter_set
+            ):
+                continue
+            for target in child.targets:
+                if (
+                    isinstance(target, ast.Attribute)
+                    and isinstance(target.attr, str)
+                    and _is_state_field(target.attr)
+                ):
+                    result.setdefault(child.value.id, set()).add(target.attr)
+    return result
+
+
+def _literal_calls(node: ast.AST) -> list[tuple[str, tuple[Any, ...], dict[str, Any], int]]:
+    calls: list[tuple[str, tuple[Any, ...], dict[str, Any], int]] = []
+    for child in ast.walk(node):
+        if not isinstance(child, ast.Call):
+            continue
+        func = child.func
+        if isinstance(func, ast.Attribute):
+            name = func.attr
+        elif isinstance(func, ast.Name):
+            name = func.id
+        else:
+            continue
+        args = tuple(_literal(argument) for argument in child.args)
+        kwargs = {
+            keyword.arg: _literal(keyword.value)
+            for keyword in child.keywords
+            if keyword.arg
+        }
+        calls.append((name, args, kwargs, child.lineno))
+    return calls
 
 
 @functools.lru_cache(maxsize=1)
@@ -506,13 +674,32 @@ def parse_model_facts() -> dict[str, ModelFact]:
                     methods: list[PythonMethod] = []
                     for node in cls.body:
                         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                            parameters = [
+                                argument.arg
+                                for argument in (
+                                    list(node.args.posonlyargs)
+                                    + list(node.args.args)
+                                    + list(node.args.kwonlyargs)
+                                )
+                            ]
+                            state_writes = _state_write_map(node)
                             methods.append(
                                 PythonMethod(
                                     name=node.name,
                                     path=_relative(path),
                                     line=node.lineno,
+                                    parameters=parameters,
                                     calls=_calls_in(node),
-                                    written_states=_written_states(node),
+                                    written_states=set().union(*state_writes.values())
+                                    if state_writes
+                                    else set(),
+                                    state_writes=state_writes,
+                                    state_write_events=_state_write_events(node),
+                                    field_writes=_scalar_write_map(node),
+                                    state_parameter_fields=_state_parameter_fields(
+                                        node, parameters
+                                    ),
+                                    literal_calls=_literal_calls(node),
                                 )
                             )
                         elif isinstance(node, ast.Assign):
@@ -524,6 +711,8 @@ def parse_model_facts() -> dict[str, ModelFact]:
                                         "_inherit",
                                         "_abstract",
                                         "_state_to",
+                                        "_state_from",
+                                        "_state_field",
                                     }:
                                         class_values[target.id] = _literal(node.value)
                                         class_lines[target.id] = node.lineno
@@ -566,9 +755,16 @@ def parse_model_facts() -> dict[str, ModelFact]:
                         fact.abstract = True
                     if "TransientModel" in base_names:
                         fact.transient = True
-                    fact.approved_states.update(
+                    if isinstance(class_values.get("_state_field"), str):
+                        fact.state_field = str(class_values["_state_field"])
+                    fact.tier_state_to.update(
                         value
                         for value in _as_list(class_values.get("_state_to"))
+                        if isinstance(value, str)
+                    )
+                    fact.tier_state_from.update(
+                        value
+                        for value in _as_list(class_values.get("_state_from"))
                         if isinstance(value, str)
                     )
                     for method in methods:
@@ -913,6 +1109,10 @@ def build_policy_facts(
 def _domain_for_model(model: str) -> str:
     exact = {
         "sc.business.role.change": "企业治理",
+        "project.cost.plan": "成本管理",
+        "project.cost.period": "成本管理",
+        "project.budget": "成本管理",
+        "account.move": "会计账务",
         "project.project": "项目管理",
         "project.task": "项目管理",
         "sc.project.document": "项目管理",
@@ -1002,15 +1202,6 @@ def _domain_for_model(model: str) -> str:
     return "项目履约"
 
 
-def _method_refs(fact: ModelFact, names: set[str]) -> list[PythonMethod]:
-    return [
-        method
-        for method_list in fact.methods.values()
-        for method in method_list
-        if names.intersection(method.calls) or method.name in names
-    ]
-
-
 def _unique_methods(methods: Iterable[PythonMethod]) -> list[PythonMethod]:
     seen: set[tuple[str, str, int]] = set()
     result: list[PythonMethod] = []
@@ -1036,46 +1227,801 @@ def _evidence(methods: Iterable[PythonMethod], limit: int = 6) -> str:
     return ";".join(rows)
 
 
-def _extract_approved_states(methods: Iterable[PythonMethod]) -> set[str]:
+@functools.lru_cache(maxsize=None)
+def _python_ast(path_text: str) -> ast.Module:
+    return ast.parse(Path(path_text).read_text(encoding="utf-8"))
+
+
+def _method_node(method: PythonMethod) -> ast.FunctionDef | ast.AsyncFunctionDef | None:
+    path = (ROOT / method.path).resolve()
+    for node in ast.walk(_python_ast(str(path))):
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == method.name
+            and node.lineno == method.line
+        ):
+            return node
+    return None
+
+
+def _primary_state_values(
+    fact: ModelFact,
+    writes: dict[str, set[str]],
+) -> set[str]:
+    if fact.state_field in writes:
+        return set(writes[fact.state_field])
+    if "state" in writes:
+        return set(writes["state"])
+    return set()
+
+
+def _call_name(node: ast.AST) -> str:
+    if isinstance(node, ast.Call):
+        if isinstance(node.func, ast.Attribute):
+            return node.func.attr
+        if isinstance(node.func, ast.Name):
+            return node.func.id
+    return ""
+
+
+def _bound_argument(
+    target: PythonMethod,
+    parameter: str,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> Any:
+    if parameter in kwargs:
+        return kwargs[parameter]
+    if parameter not in target.parameters:
+        return None
+    position = target.parameters.index(parameter)
+    if target.parameters and target.parameters[0] in {"self", "cls"}:
+        position -= 1
+    if 0 <= position < len(args):
+        return args[position]
+    return None
+
+
+def _follow_state_call(name: str) -> bool:
+    return name.startswith(STATE_TRANSITION_HELPER_PREFIXES)
+
+
+def _method_state_outputs(
+    fact: ModelFact,
+    method: PythonMethod,
+    visiting: frozenset[tuple[str, str, int]] | None = None,
+) -> set[str]:
+    identity = (method.path, method.name, method.line)
+    visiting = visiting or frozenset()
+    if identity in visiting:
+        return set()
+    next_visiting = visiting | {identity}
+    outputs = _primary_state_values(fact, method.state_writes)
+    for call_name, args, kwargs, _line in method.literal_calls:
+        if call_name in GENERIC_OP_METHODS or not _follow_state_call(call_name):
+            continue
+        for target in fact.methods.get(call_name, []):
+            for parameter, fields in target.state_parameter_fields.items():
+                if fact.state_field not in fields and "state" not in fields:
+                    continue
+                value = _bound_argument(target, parameter, args, kwargs)
+                if isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9_]*", value):
+                    outputs.add(value)
+            outputs |= _method_state_outputs(fact, target, next_visiting)
+    return outputs
+
+
+def _method_qualified_state_outputs(
+    fact: ModelFact,
+    method: PythonMethod,
+    visiting: frozenset[tuple[str, str, int]] | None = None,
+) -> dict[str, set[str]]:
+    identity = (method.path, method.name, method.line)
+    visiting = visiting or frozenset()
+    if identity in visiting:
+        return {}
+    next_visiting = visiting | {identity}
+    outputs = {
+        field_name: set(values)
+        for field_name, values in method.state_writes.items()
+    }
+    for call_name, args, kwargs, _line in method.literal_calls:
+        if call_name in GENERIC_OP_METHODS or not _follow_state_call(call_name):
+            continue
+        for target in fact.methods.get(call_name, []):
+            for parameter, fields in target.state_parameter_fields.items():
+                value = _bound_argument(target, parameter, args, kwargs)
+                if not isinstance(value, str):
+                    continue
+                for field_name in fields:
+                    outputs.setdefault(field_name, set()).add(value)
+            for field_name, values in _method_qualified_state_outputs(
+                fact, target, next_visiting
+            ).items():
+                outputs.setdefault(field_name, set()).update(values)
+    return outputs
+
+
+def _state_outputs_for_call(
+    fact: ModelFact,
+    name: str,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+) -> set[str]:
+    outputs: set[str] = set()
+    for target in fact.methods.get(name, []):
+        for parameter, fields in target.state_parameter_fields.items():
+            if fact.state_field not in fields and "state" not in fields:
+                continue
+            value = _bound_argument(target, parameter, args, kwargs)
+            if isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9_]*", value):
+                outputs.add(value)
+        outputs |= _method_state_outputs(fact, target)
+    return outputs
+
+
+def _state_outputs_for_names(fact: ModelFact, names: set[str]) -> set[str]:
+    outputs: set[str] = set()
+    for name in names:
+        for method in fact.methods.get(name, []):
+            outputs |= _method_state_outputs(fact, method)
+    return outputs
+
+
+def _qualified_state_outputs_for_names(
+    fact: ModelFact,
+    names: set[str],
+) -> dict[str, set[str]]:
+    outputs: dict[str, set[str]] = {}
+    for name in names:
+        for method in fact.methods.get(name, []):
+            for field_name, values in _method_qualified_state_outputs(
+                fact, method
+            ).items():
+                outputs.setdefault(field_name, set()).update(values)
+    return outputs
+
+
+def _execution_entry_methods(
+    fact: ModelFact,
+    *,
+    submit_method_names: set[str],
+    callback_names: set[str],
+) -> list[PythonMethod]:
+    direct_guards = {"_assert_submission_approved", "ensure_handling_ready"}
+    local_guards = {
+        method.name
+        for method_list in fact.methods.values()
+        for method in method_list
+        if method.name.startswith(
+            ("_assert_", "_check_", "_require_", "_ensure_")
+        )
+        and method.calls & direct_guards
+    }
+    guard_names = direct_guards | local_guards
+    methods: list[PythonMethod] = []
+    for method_list in fact.methods.values():
+        for method in method_list:
+            if (
+                method.name in GENERIC_OP_METHODS
+                or method.name in submit_method_names
+                or method.name in callback_names
+                or method.name.startswith(("_assert_", "_check_", "_require_"))
+                or method.name.startswith("sc_demo_")
+                or (
+                    method.name.startswith("_")
+                    and method.name != "_execute_confirmed"
+                )
+                or method.name
+                in {
+                    "action_approve",
+                    "action_reject",
+                    "action_approval_decision",
+                    "action_approval_reject",
+                }
+            ):
+                continue
+            if (
+                method.calls & guard_names
+                or method.name in TERMINAL_STATE_METHODS
+                or method.name == "_execute_confirmed"
+            ):
+                methods.append(method)
+    return _unique_methods(methods)
+
+
+def _start_closure_names(fact: ModelFact) -> set[str]:
+    return _reverse_call_closure_names(
+        fact, {"_start_submission_review", "request_validation"}
+    )
+
+
+def _reverse_call_closure_names(
+    fact: ModelFact,
+    roots: set[str],
+) -> set[str]:
+    names = set(roots)
+    changed = True
+    while changed:
+        changed = False
+        for method_list in fact.methods.values():
+            for method in method_list:
+                if method.name not in names and method.calls & names:
+                    names.add(method.name)
+                    changed = True
+    return names
+
+
+def _submission_entry_methods(
+    fact: ModelFact,
+    start_names: set[str],
+) -> list[PythonMethod]:
+    del start_names
+    excluded = {
+        "validate_tier",
+        "reject_tier",
+        "action_on_tier_approved",
+        "action_on_tier_rejected",
+    }
+    all_methods = _unique_methods(
+        method
+        for method_list in fact.methods.values()
+        for method in method_list
+    )
+    direct = [
+        method
+        for method in all_methods
+        if "_start_submission_review" in method.calls
+        and method.name not in excluded
+    ]
+    request_overrides = [
+        method
+        for method in all_methods
+        if method.name == "request_validation"
+    ]
+    public_direct = [
+        method for method in direct if not method.name.startswith("_")
+    ]
+    selected = public_direct + request_overrides
+    if not selected:
+        private_direct_names = {
+            method.name
+            for method in direct
+            if method.name.startswith("_")
+        }
+        selected = [
+            method
+            for method in all_methods
+            if not method.name.startswith("_")
+            and method.name not in excluded
+            and method.calls & private_direct_names
+        ]
+    return _unique_methods(selected)
+
+
+def _first_start_call_line(
+    method: PythonMethod,
+    start_names: set[str],
+) -> int | None:
+    lines = [
+        line
+        for call_name, _args, _kwargs, line in method.literal_calls
+        if call_name in start_names
+    ]
+    return min(lines) if lines else None
+
+
+def _precondition_states(
+    fact: ModelFact,
+    method: PythonMethod,
+    *,
+    include_equality: bool = False,
+) -> set[str]:
+    function = _method_node(method)
+    if function is None:
+        return set()
+    values: set[str] = set()
+    for node in ast.walk(function):
+        if isinstance(node, ast.Call):
+            name = _call_name(node)
+            if "require_state" in name or "assert_state" in name:
+                for argument in node.args[:1]:
+                    literal = _literal(argument)
+                    if isinstance(literal, str):
+                        values.add(literal)
+                    elif isinstance(literal, (list, tuple, set)):
+                        values.update(
+                            item for item in literal if isinstance(item, str)
+                        )
+        elif isinstance(node, ast.Compare):
+            left = node.left
+            state_match = (
+                isinstance(left, ast.Attribute)
+                and left.attr == fact.state_field
+            ) or (
+                isinstance(left, ast.Name)
+                and left.id == fact.state_field
+            )
+            if not state_match or len(node.ops) != 1 or len(node.comparators) != 1:
+                continue
+            operation = node.ops[0]
+            comparator = _literal(node.comparators[0])
+            if isinstance(operation, ast.NotEq) and isinstance(comparator, str):
+                values.add(comparator)
+            elif isinstance(operation, ast.NotIn) and isinstance(
+                comparator, (list, tuple, set)
+            ):
+                values.update(
+                    item for item in comparator if isinstance(item, str)
+                )
+            elif include_equality and isinstance(operation, ast.Eq) and isinstance(
+                comparator, str
+            ):
+                values.add(comparator)
+            elif (
+                include_equality
+                and isinstance(operation, ast.In)
+                and isinstance(comparator, (list, tuple, set))
+            ):
+                values.update(
+                    item for item in comparator if isinstance(item, str)
+                )
+    return values
+
+
+def _submission_states(
+    fact: ModelFact,
+    methods: list[PythonMethod],
+    start_names: set[str],
+) -> set[str]:
     values: set[str] = set()
     for method in methods:
-        path = ROOT / method.path
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        function = next(
-            (
-                node
-                for node in ast.walk(tree)
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and node.name == method.name
-                and node.lineno == method.line
-            ),
-            None,
-        )
-        if function is None:
-            continue
-        for node in ast.walk(function):
-            if not isinstance(node, ast.Call):
+        boundary = _first_start_call_line(method, start_names)
+        pre_call: set[str] = set()
+        for line, field_name, state_value in method.state_write_events:
+            if field_name not in {fact.state_field, "state"}:
                 continue
-            name = (
-                node.func.attr
-                if isinstance(node.func, ast.Attribute)
-                else node.func.id
-                if isinstance(node.func, ast.Name)
-                else ""
-            )
-            if name not in {
-                "_assert_submission_approved",
-                "ensure_handling_ready",
-                "next_state_after_submit",
-            }:
+            if boundary is None or line < boundary:
+                pre_call.add(state_value)
+        for call_name, args, kwargs, line in method.literal_calls:
+            if (
+                call_name not in fact.methods
+                or call_name in start_names
+                or not _follow_state_call(call_name)
+                or call_name
+                in {
+                    "action_on_tier_approved",
+                    "action_on_tier_rejected",
+                    "_validate_tier",
+                }
+            ):
                 continue
-            for argument in node.args:
-                literal = _literal(argument)
-                for item in _as_list(literal):
-                    if isinstance(item, str) and item in STATE_NAMES:
-                        values.add(item)
-        values.update(method.written_states & STATE_NAMES)
+            if boundary is not None and line >= boundary:
+                continue
+            pre_call |= _state_outputs_for_call(fact, call_name, args, kwargs)
+        if pre_call:
+            values |= pre_call
+        else:
+            values |= _precondition_states(fact, method)
     return values
+
+
+def _state_outputs_from_ast_nodes(
+    fact: ModelFact,
+    nodes: list[ast.stmt],
+) -> set[str]:
+    if not nodes:
+        return set()
+    module = ast.Module(body=list(nodes), type_ignores=[])
+    outputs = _primary_state_values(fact, _state_write_map(module))
+    for call_name, args, kwargs, _line in _literal_calls(module):
+        if (
+            call_name in fact.methods
+            and call_name not in GENERIC_OP_METHODS
+            and _follow_state_call(call_name)
+        ):
+            outputs |= _state_outputs_for_call(fact, call_name, args, kwargs)
+    return outputs
+
+
+def _start_test_polarity(
+    test: ast.AST,
+    start_names: set[str],
+    start_variables: set[str],
+) -> int | None:
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        inner = _start_test_polarity(test.operand, start_names, start_variables)
+        return -inner if inner is not None else None
+    if isinstance(test, ast.Call):
+        name = _call_name(test)
+        return 1 if name in start_names else None
+    if isinstance(test, ast.Name):
+        return 1 if test.id in start_variables else None
+    return None
+
+
+def _no_policy_states_for_method(
+    fact: ModelFact,
+    method: PythonMethod,
+    start_names: set[str],
+) -> tuple[set[str], bool]:
+    function = _method_node(method)
+    if function is None:
+        return set(), False
+    start_variables: set[str] = set()
+    for node in ast.walk(function):
+        if isinstance(node, ast.Assign) and _calls_in(node.value) & start_names:
+            start_variables.update(
+                target.id
+                for target in node.targets
+                if isinstance(target, ast.Name)
+            )
+        elif (
+            isinstance(node, ast.NamedExpr)
+            and isinstance(node.target, ast.Name)
+            and _calls_in(node.value) & start_names
+        ):
+            start_variables.add(node.target.id)
+
+    outputs: set[str] = set()
+    matched = False
+
+    def visit_block(
+        statements: list[ast.stmt],
+        continuation: list[ast.stmt],
+    ) -> None:
+        nonlocal matched
+        for index, statement in enumerate(statements):
+            later = list(statements[index + 1 :]) + continuation
+            if isinstance(statement, ast.If):
+                polarity = _start_test_polarity(
+                    statement.test, start_names, start_variables
+                )
+                if polarity is not None:
+                    matched = True
+                    if polarity > 0:
+                        branch = statement.orelse if statement.orelse else later
+                    else:
+                        branch = statement.body
+                    outputs.update(_state_outputs_from_ast_nodes(fact, branch))
+                visit_block(statement.body, later)
+                visit_block(statement.orelse, later)
+            elif isinstance(statement, (ast.For, ast.AsyncFor, ast.While)):
+                visit_block(statement.body, later)
+                visit_block(statement.orelse, later)
+            elif isinstance(statement, ast.Try):
+                visit_block(statement.body, later)
+                for handler in statement.handlers:
+                    visit_block(handler.body, later)
+                visit_block(statement.orelse, later)
+                visit_block(statement.finalbody, later)
+            elif hasattr(ast, "TryStar") and isinstance(statement, ast.TryStar):
+                visit_block(statement.body, later)
+                for handler in statement.handlers:
+                    visit_block(handler.body, later)
+                visit_block(statement.orelse, later)
+                visit_block(statement.finalbody, later)
+            elif isinstance(statement, (ast.With, ast.AsyncWith)):
+                visit_block(statement.body, later)
+
+    visit_block(function.body, [])
+    return outputs, matched
+
+
+def _review_state_contract() -> str:
+    def selection_values(path: Path, field_name: str) -> list[str]:
+        for node in ast.walk(_python_ast(str(path.resolve()))):
+            if not isinstance(node, ast.Assign):
+                continue
+            if not any(
+                isinstance(target, ast.Name) and target.id == field_name
+                for target in node.targets
+            ):
+                continue
+            call = node.value
+            if not (
+                isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Attribute)
+                and call.func.attr == "Selection"
+            ):
+                continue
+            selection_node = (
+                call.args[0]
+                if call.args
+                else next(
+                    (
+                        keyword.value
+                        for keyword in call.keywords
+                        if keyword.arg == "selection"
+                    ),
+                    None,
+                )
+            )
+            selection = _literal(selection_node, [])
+            return [
+                item[0]
+                for item in selection
+                if isinstance(item, (list, tuple))
+                and item
+                and isinstance(item[0], str)
+            ]
+        return []
+
+    validation = selection_values(OCA_TIER_VALIDATION, "validation_status")
+    review = selection_values(OCA_TIER_REVIEW, "status")
+    return (
+        f"validation_status=[{','.join(validation)}];"
+        f"tier.review.status=[{','.join(review)}]"
+    )
+
+
+def _lifecycle_for_model(
+    fact: ModelFact,
+    *,
+    unified: bool,
+    model: str,
+    policies: list[dict[str, Any]],
+) -> dict[str, Any]:
+    if model in PROFESSIONAL_CONTROL_MODELS:
+        control_methods = [
+            method
+            for method_list in fact.methods.values()
+            for method in method_list
+            if method.name.startswith(("action_", "button_"))
+            and any(
+                token in method.name
+                for token in (
+                    "validate",
+                    "publish",
+                    "adjust",
+                    "archive",
+                    "lock",
+                    "unlock",
+                    "post",
+                    "draft",
+                    "active",
+                    "copy",
+                )
+            )
+        ]
+        outputs: set[str] = set()
+        control_outputs: set[str] = set()
+        field_notes: list[str] = []
+        for method in control_methods:
+            outputs |= _method_state_outputs(fact, method)
+            for field_name in ("locked", "is_active"):
+                values = method.field_writes.get(field_name)
+                if values:
+                    control_outputs.update(
+                        f"{field_name}={str(value).lower()}"
+                        for value in sorted(values, key=str)
+                    )
+        if model == "account.move":
+            outputs.add("posted (native account.move.action_post delegation)")
+            field_notes.append(
+                "self-developed override calls super().action_post(); accounting state transition remains native Odoo authority"
+            )
+        execution_state = sorted(outputs | control_outputs)
+        return {
+            "submit_methods": [],
+            "execution_methods": control_methods,
+            "submit_state": "N/A: not an approval submission",
+            "review_state": "N/A: not connected to tier.validation",
+            "approved_state": "N/A: not an approval workflow",
+            "rejected_state": "N/A: not an approval workflow",
+            "execution_state": ",".join(execution_state) or "NOT_VERIFIED",
+            "terminal_state": (
+                "posted"
+                if model == "account.move"
+                else "NOT_DEFINED"
+            ),
+            "no_policy_state": "N/A: no approval policy lookup",
+            "lifecycle_verification_status": (
+                "STATIC_ONLY" if execution_state or model == "account.move"
+                else "NOT_VERIFIED"
+            ),
+            "lifecycle_notes": ";".join(field_notes),
+        }
+
+    if not unified:
+        all_methods = [
+            method
+            for method_list in fact.methods.values()
+            for method in method_list
+        ]
+        submit_methods = [
+            method for method in all_methods if method.name == "action_submit"
+        ]
+        decision_methods = [
+            method
+            for method in all_methods
+            if method.name in {
+                "action_confirm",
+                "action_effective",
+                "action_approve",
+                "action_accept",
+            }
+        ]
+        reject_methods = [
+            method
+            for method in all_methods
+            if method.name in {"action_reject", "action_approval_reject"}
+        ]
+        submit_state = _state_outputs_for_names(
+            fact, {method.name for method in submit_methods}
+        )
+        decision_state = _state_outputs_for_names(
+            fact, {method.name for method in decision_methods}
+        )
+        rejected_state = _state_outputs_for_names(
+            fact, {method.name for method in reject_methods}
+        )
+        terminal_state = _state_outputs_for_names(
+            fact,
+            {
+                method.name
+                for method in all_methods
+                if method.name in TERMINAL_STATE_METHODS
+            },
+        )
+        execution_methods = [
+            method
+            for method in all_methods
+            if method.name in TERMINAL_STATE_METHODS
+            or method.name in {
+                "action_confirm",
+                "action_effective",
+                "action_accept",
+                "action_approve",
+            }
+        ]
+        states_complete = bool(decision_state or rejected_state or terminal_state)
+        return {
+            "submit_methods": submit_methods,
+            "execution_methods": execution_methods,
+            "submit_state": ",".join(sorted(submit_state)) or "NOT_DEFINED",
+            "review_state": "N/A: direct business state methods",
+            "approved_state": ",".join(sorted(decision_state)) or "NOT_DEFINED",
+            "rejected_state": ",".join(sorted(rejected_state)) or "NOT_DEFINED",
+            "execution_state": ",".join(
+                sorted(decision_state | terminal_state)
+            ) or "NOT_DEFINED",
+            "terminal_state": ",".join(sorted(terminal_state)) or "NOT_DEFINED",
+            "no_policy_state": "N/A: no approval policy lookup",
+            "lifecycle_verification_status": (
+                "STATIC_ONLY" if states_complete else "NOT_VERIFIED"
+            ),
+            "lifecycle_notes": "",
+        }
+
+    start_names = _start_closure_names(fact)
+    submit_methods = _submission_entry_methods(fact, start_names)
+    callback_names = {"action_on_tier_approved", "action_on_tier_rejected"}
+    if "_validate_tier" in fact.methods:
+        callback_names.add("_validate_tier")
+    approved_states = _state_outputs_for_names(
+        fact, {"action_on_tier_approved"} if "action_on_tier_approved" in fact.methods else {"_validate_tier"} if "_validate_tier" in fact.methods else set()
+    )
+    if not approved_states:
+        approved_states |= fact.tier_state_to
+    if not approved_states and callback_names.intersection(fact.methods):
+        approved_label = "state_unchanged_by_review"
+    else:
+        approved_label = ",".join(sorted(approved_states)) or "NOT_VERIFIED"
+
+    rejected_states = _state_outputs_for_names(
+        fact, {"action_on_tier_rejected"}
+    )
+    if not rejected_states:
+        rejected_methods = fact.methods.get(
+            "action_on_tier_rejected"
+        ) or fact.methods.get("reject_tier") or []
+        for rejected_method in rejected_methods:
+            rejected_states |= _precondition_states(
+                fact,
+                rejected_method,
+                include_equality=True,
+            )
+    if rejected_states:
+        rejected_label = ",".join(sorted(rejected_states))
+    elif (
+        "action_on_tier_rejected" in fact.methods or "reject_tier" in fact.methods
+    ):
+        rejected_label = "state_unchanged_by_review"
+    else:
+        rejected_label = ",".join(sorted(rejected_states)) or "NOT_VERIFIED"
+
+    submit_state = _submission_states(fact, submit_methods, start_names)
+    lifecycle_notes: list[str] = []
+    if not submit_state and fact.tier_state_from:
+        submit_state |= fact.tier_state_from
+        lifecycle_notes.append(
+            "submit_state derived from tier.validation _state_from"
+        )
+    no_policy_states: set[str] = set()
+    no_policy_matched = False
+    for method_list in fact.methods.values():
+        for method in method_list:
+            if method.name not in start_names:
+                continue
+            states, matched = _no_policy_states_for_method(
+                fact, method, start_names
+            )
+            no_policy_states |= states
+            no_policy_matched = no_policy_matched or matched
+    if no_policy_matched and not no_policy_states and fact.tier_state_to:
+        no_policy_states |= fact.tier_state_to
+        lifecycle_notes.append(
+            "no_policy_state derived from the false branch delegating to "
+            "tier.validation _state_to"
+        )
+
+    terminal_methods = [
+        method
+        for method_list in fact.methods.values()
+        for method in method_list
+        if method.name in TERMINAL_STATE_METHODS
+        and method.name not in {row.name for row in submit_methods}
+        and method.name not in callback_names
+    ]
+    terminal_state = _state_outputs_for_names(
+        fact, {method.name for method in terminal_methods}
+    )
+    execution_methods = _execution_entry_methods(
+        fact,
+        submit_method_names={row.name for row in submit_methods},
+        callback_names=callback_names,
+    )
+    execution_field_states = _qualified_state_outputs_for_names(
+        fact, {method.name for method in execution_methods}
+    )
+    execution_state: set[str] = set()
+    for field_name, values in execution_field_states.items():
+        for value in values:
+            if field_name in {fact.state_field, "state"}:
+                execution_state.add(value)
+            else:
+                execution_state.add(f"{field_name}={value}")
+    if not terminal_state:
+        terminal_state = {
+            state
+            for state in execution_state
+            if state in {"done", "closed", "completed", "cancelled", "failed", "posted"}
+        }
+    lifecycle_unresolved = (
+        not submit_state
+        or approved_label in {"NOT_VERIFIED"}
+        or rejected_label in {"NOT_VERIFIED"}
+        or not no_policy_states
+    )
+    return {
+        "submit_methods": submit_methods,
+        "execution_methods": execution_methods,
+        "submit_state": ",".join(sorted(submit_state)) or "NOT_VERIFIED",
+        "review_state": _review_state_contract(),
+        "approved_state": approved_label,
+        "rejected_state": rejected_label,
+        "execution_state": ",".join(sorted(execution_state)) or "NOT_DEFINED",
+        "terminal_state": ",".join(sorted(terminal_state)) or "NOT_DEFINED",
+        "no_policy_state": (
+            ",".join(sorted(no_policy_states))
+            if no_policy_states
+            else "NOT_VERIFIED"
+        ),
+        "lifecycle_verification_status": (
+            "NOT_VERIFIED" if lifecycle_unresolved else "STATIC_ONLY"
+        ),
+        "lifecycle_notes": (
+            ";".join(lifecycle_notes)
+            if no_policy_states
+            else ";".join(
+                lifecycle_notes
+                + [
+                    "approval entry exists but no explicit no-policy state transition was statically resolved"
+                ]
+            )
+        ),
+    }
 
 
 def build_business_inventory(
@@ -1088,7 +2034,11 @@ def build_business_inventory(
     for policy in policies:
         policies_by_model.setdefault(policy["target_model"], []).append(policy)
 
-    candidate_names = set(selection) | set(policies_by_model)
+    candidate_names = (
+        set(selection)
+        | set(policies_by_model)
+        | set(PROFESSIONAL_CONTROL_MODELS)
+    )
     for name, fact in models.items():
         if fact.abstract or fact.transient or name in APPROVAL_MODELS:
             continue
@@ -1139,42 +2089,31 @@ def build_business_inventory(
         policy_required = [bool(row["effective_approval_required"]) for row in policy_rows]
         policy_runtime = [row["effective_runtime_state"] for row in policy_rows]
 
-        start_methods = [
-            method
-            for method in all_methods
-            if {"_start_submission_review", "request_validation", "next_state_after_submit"}
-            & method.calls
-        ]
-        if not start_methods:
-            start_methods = [
-                method
-                for method in all_methods
-                if method.name == "action_submit"
-            ]
-        exec_methods = [
-            method
-            for method in all_methods
-            if {
-                "_assert_submission_approved",
-                "ensure_handling_ready",
-                "_approve_submission_review",
-                "_reject_submission_review",
-            }
-            & method.calls
-            or method.name.startswith("_complete_")
-            or method.name in DIRECT_APPROVAL_METHODS
-            or method.name in FOLLOWUP_STATE_METHODS
-            or method.name in {"button_confirm", "action_post", "action_finish"}
-        ]
         direct_decision_methods = [
             method
             for method in all_methods
             if method.name in DIRECT_APPROVAL_METHODS
         ]
-        approved_states = (
-            _extract_approved_states(exec_methods or all_methods)
-            | (fact.approved_states & STATE_NAMES)
+        callback_methods = [
+            method
+            for method in all_methods
+            if method.name
+            in {
+                "action_on_tier_approved",
+                "action_on_tier_rejected",
+                "_validate_tier",
+                "reject_tier",
+            }
+        ]
+        lifecycle = _lifecycle_for_model(
+            fact,
+            unified=unified,
+            model=model,
+            policies=policy_rows,
         )
+        start_methods = [_unique_methods(lifecycle["submit_methods"])]
+        start_methods = list(start_methods[0]) if start_methods else []
+        exec_methods = list(_unique_methods(lifecycle["execution_methods"]))
 
         direct_reject = any(
             method.name in {"action_reject", "action_approval_reject"}
@@ -1199,7 +2138,9 @@ def build_business_inventory(
         else:
             authority = "business state methods (no unified approval policy)"
 
-        if unified and policy_rows:
+        if model in PROFESSIONAL_CONTROL_MODELS:
+            semantics = PROFESSIONAL_CONTROL_MODELS[model]
+        elif unified and policy_rows:
             semantics = (
                 "业务审批"
                 if any(policy_required)
@@ -1223,10 +2164,17 @@ def build_business_inventory(
             semantics = "业务状态确认/专业办理"
 
         if unified:
+            no_policy_state = lifecycle["no_policy_state"]
             no_policy = (
                 "is_approval_required=false; _start_submission_review returns false and "
-                "the caller's declared transition proceeds"
+                + (
+                    f"the source no-policy branch advances to {no_policy_state}"
+                    if no_policy_state != "NOT_VERIFIED"
+                    else "the caller transition could not be statically resolved"
+                )
             )
+        elif model in PROFESSIONAL_CONTROL_MODELS:
+            no_policy = "not applicable: professional execution path does not look up an approval policy"
         elif direct_decision_methods:
             no_policy = "not applicable: the business method decides directly"
         else:
@@ -1240,7 +2188,13 @@ def build_business_inventory(
                     for row in policy_rows
                 )
             )
-        method_evidence = _evidence(start_methods + exec_methods + direct_decision_methods, 6)
+        method_evidence = _evidence(
+            start_methods
+            + exec_methods
+            + callback_methods
+            + direct_decision_methods,
+            10,
+        )
         if method_evidence:
             evidence_parts.append(method_evidence)
         if not evidence_parts:
@@ -1256,7 +2210,13 @@ def build_business_inventory(
             {
                 "model": model,
                 "business_name": selection.get(model)
-                or (policy_rows[0]["name"] if policy_rows else fact.description or model),
+                or (
+                    policy_rows[0]["name"]
+                    if policy_rows
+                    else PROFESSIONAL_CONTROL_LABELS.get(model)
+                    or fact.description
+                    or model
+                ),
                 "business_domain": _domain_for_model(model),
                 "semantics": semantics,
                 "module": fact.module,
@@ -1268,7 +2228,17 @@ def build_business_inventory(
                 ),
                 "tier_enabled": "true" if unified else "false",
                 "policy_runtime_state": ",".join(sorted(set(policy_runtime))),
-                "approved_state": ",".join(sorted(approved_states)),
+                "submit_state": lifecycle["submit_state"],
+                "review_state": lifecycle["review_state"],
+                "approved_state": lifecycle["approved_state"],
+                "rejected_state": lifecycle["rejected_state"],
+                "execution_state": lifecycle["execution_state"],
+                "terminal_state": lifecycle["terminal_state"],
+                "no_policy_state": lifecycle["no_policy_state"],
+                "lifecycle_verification_status": lifecycle[
+                    "lifecycle_verification_status"
+                ],
+                "lifecycle_notes": lifecycle["lifecycle_notes"],
                 "execution_method": ",".join(sorted({row.name for row in exec_methods})),
                 "no_policy_behavior": no_policy,
                 "verification_status": "STATIC_ONLY",
@@ -1905,6 +2875,21 @@ def build_execution_closure() -> list[dict[str, Any]]:
             "gap_id": "G-007",
             "evidence": f"{policy}:{_line_at(POLICY_MODEL, 'def _assert_submission_approved')}",
         },
+        {
+            "stage": "专业控制与会计过账（审批闭环之外）",
+            "implementation": "cost plan validate/publish/adjust, cost period lock/unlock, budget active/archive and account.move action_post",
+            "observed_behavior": "these methods execute professional controls and accounting facts without a tier.review; they are not classified as default business approval",
+            "verification_status": "STATIC_ONLY",
+            "gap_id": "",
+            "evidence": (
+                "addons/smart_construction_core/models/core/cost_plan.py:"
+                f"{_line_at(ROOT / 'addons/smart_construction_core/models/core/cost_plan.py', 'def action_publish')}|"
+                "addons/smart_construction_core/models/core/cost_period.py:"
+                f"{_line_at(ROOT / 'addons/smart_construction_core/models/core/cost_period.py', 'def action_lock_period')}|"
+                "addons/smart_construction_core/models/support/account_extend.py:"
+                f"{_line_at(ROOT / 'addons/smart_construction_core/models/support/account_extend.py', 'def action_post')}"
+            ),
+        },
     ]
 
 
@@ -2241,58 +3226,240 @@ def analyze_tier_definitions(
     policies: list[dict[str, Any]],
     effective_steps: list[dict[str, Any]],
     runtime: dict[str, Any] | None,
+    constants: dict[str, Any] | None = None,
+    server_action_mapping: dict[str, list[str]] | None = None,
 ) -> dict[str, Any]:
-    policy_by_code = {row["code"]: row for row in policies}
-    expected: list[dict[str, Any]] = []
-    for step in effective_steps:
-        if not step["group_xmlid"]:
-            continue
-        policy = policy_by_code[step["policy_code"]]
-        expected.append(
-            {
-                "name": f"{policy['name']} - {step['name']}",
-                "model": step["target_model"],
-                "reviewer_group_xmlid": step["group_xmlid"],
-                "active": bool(
-                    policy["effective_approval_required"]
-                    and policy["effective_mode"] != "none"
-                ),
-                "policy_code": step["policy_code"],
-                "scope_key": step["scope_key"],
-            }
-        )
+    constants = constants or {}
+    server_action_mapping = server_action_mapping or {}
     if not runtime:
         return {
-            "expected_count": len(expected),
-            "expected_active_count": sum(1 for row in expected if row["active"]),
+            "expected_count": len(effective_steps),
+            "expected_active_count": sum(
+                1
+                for policy in policies
+                for _step in [
+                    row
+                    for row in effective_steps
+                    if row["policy_code"] == policy["code"]
+                ]
+                if policy["effective_approval_required"]
+                and policy["effective_mode"] != "none"
+            ),
             "runtime_count": 0,
             "runtime_active_count": 0,
             "matched_count": 0,
+            "field_mismatch_count": 0,
+            "step_checks": [],
+            "missing_step_links": [],
+            "duplicate_step_links": [],
             "inactive_orphans": [],
             "unexpected_active_definitions": [],
+            "orphan_status": "NOT_VERIFIED",
             "verification_status": "STATIC_ONLY",
         }
 
-    runtime_definitions = list(runtime.get("tier_definitions", []))
-    unused = [dict(row) for row in runtime_definitions]
-    matched = 0
-    for expectation in expected:
-        match = next(
-            (
-                index
-                for index, row in enumerate(unused)
-                if row.get("name") == expectation["name"]
-                and row.get("model") == expectation["model"]
-                and row.get("reviewer_group_xmlid")
-                == expectation["reviewer_group_xmlid"]
-            ),
-            None,
+    def canonical_domain(value: Any) -> Any:
+        if isinstance(value, str):
+            try:
+                value = ast.literal_eval(value)
+            except (SyntaxError, ValueError):
+                return value
+        if not isinstance(value, (list, tuple)):
+            return value
+        result = []
+        for row in value:
+            if isinstance(row, (list, tuple)):
+                result.append(
+                    tuple(
+                        round(item, 8) if isinstance(item, float) else item
+                        for item in row
+                    )
+                )
+            else:
+                result.append(row)
+        return result
+
+    runtime_definitions = [
+        dict(row) for row in runtime.get("tier_definitions", [])
+    ]
+    definitions_by_id = {
+        int(row.get("id") or 0): row
+        for row in runtime_definitions
+        if int(row.get("id") or 0) > 0
+    }
+    environment_company_id = int(runtime.get("environment_company_id") or 0)
+    amount_fields = constants.get("AMOUNT_CONDITION_FIELDS") or {}
+    expected: list[dict[str, Any]] = []
+    for policy in runtime.get("policies", []):
+        target_model = str(policy.get("target_model") or "")
+        amount_field = str(amount_fields.get(target_model) or "")
+        approve_xmlid, reject_xmlid = server_action_mapping.get(
+            target_model, [None, None]
         )
-        if match is not None:
-            unused.pop(match)
-            matched += 1
-    inactive_orphans = [row for row in unused if not row.get("active")]
-    unexpected_active = [row for row in unused if row.get("active")]
+        for position, step in enumerate(policy.get("steps") or [], start=1):
+            amount_min = step.get("amount_min") or 0
+            amount_max = step.get("amount_max") or 0
+            domain = []
+            if amount_field and amount_min:
+                domain.append((amount_field, ">=", amount_min))
+            if amount_field and amount_max:
+                domain.append((amount_field, "<=", amount_max))
+            expected.append(
+                {
+                    "policy_code": policy.get("code", ""),
+                    "step_id": int(step.get("id") or 0),
+                    "step_name": step.get("name", ""),
+                    "tier_definition_id": int(
+                        step.get("tier_definition_id") or 0
+                    ),
+                    "name": f"{policy.get('name', '')} - {step.get('name', '')}",
+                    "model": target_model,
+                    "company_id": int(
+                        policy.get("company_id") or environment_company_id
+                    ),
+                    "active": bool(
+                        policy.get("active")
+                        and policy.get("approval_required")
+                        and policy.get("mode") != "none"
+                        and step.get("active")
+                    ),
+                    "sequence": -position,
+                    "approve_sequence": policy.get("mode") == "linear",
+                    "review_type": "group",
+                    "reviewer_group_xmlid": step.get(
+                        "approve_group_xmlid", ""
+                    ),
+                    "definition_type": "domain",
+                    "definition_domain": domain,
+                    "server_action_xmlid": approve_xmlid or "",
+                    "rejected_server_action_xmlid": reject_xmlid or "",
+                }
+            )
+
+    compare_fields = (
+        "name",
+        "model",
+        "company_id",
+        "active",
+        "sequence",
+        "approve_sequence",
+        "review_type",
+        "reviewer_group_xmlid",
+        "definition_type",
+        "definition_domain",
+        "server_action_xmlid",
+        "rejected_server_action_xmlid",
+    )
+    step_checks: list[dict[str, Any]] = []
+    mismatches: list[dict[str, Any]] = []
+    missing_step_links: list[dict[str, Any]] = []
+    link_counts: dict[int, int] = {}
+    for expectation in expected:
+        definition_id = expectation["tier_definition_id"]
+        if definition_id > 0:
+            link_counts[definition_id] = link_counts.get(definition_id, 0) + 1
+        if definition_id <= 0:
+            issue = {
+                "policy_code": expectation["policy_code"],
+                "step_id": expectation["step_id"],
+                "step_name": expectation["step_name"],
+                "reason": "step has no tier_definition_id",
+            }
+            missing_step_links.append(issue)
+            step_checks.append(
+                {
+                    "policy_code": expectation["policy_code"],
+                    "step_id": expectation["step_id"],
+                    "step_name": expectation["step_name"],
+                    "tier_definition_id": definition_id,
+                    "matched": False,
+                    "mismatches": [issue],
+                }
+            )
+            continue
+        definition = definitions_by_id.get(definition_id)
+        step_mismatches: list[dict[str, Any]] = []
+        if definition is None:
+            step_mismatches.append(
+                {
+                    "field": "tier_definition_id",
+                    "expected": definition_id,
+                    "actual": None,
+                }
+            )
+        else:
+            for field_name in compare_fields:
+                expected_value = expectation[field_name]
+                actual_value = definition.get(field_name)
+                if field_name == "definition_domain":
+                    comparable_expected = canonical_domain(expected_value)
+                    comparable_actual = canonical_domain(actual_value)
+                elif field_name in {
+                    "active",
+                    "approve_sequence",
+                }:
+                    comparable_expected = bool(expected_value)
+                    comparable_actual = bool(actual_value)
+                elif field_name in {"company_id", "sequence"}:
+                    comparable_expected = int(expected_value or 0)
+                    comparable_actual = int(actual_value or 0)
+                else:
+                    comparable_expected = str(expected_value or "")
+                    comparable_actual = str(actual_value or "")
+                if comparable_expected != comparable_actual:
+                    step_mismatches.append(
+                        {
+                            "field": field_name,
+                            "expected": comparable_expected,
+                            "actual": comparable_actual,
+                        }
+                    )
+        for mismatch in step_mismatches:
+            mismatches.append(
+                {
+                    "policy_code": expectation["policy_code"],
+                    "step_id": expectation["step_id"],
+                    "step_name": expectation["step_name"],
+                    "tier_definition_id": definition_id,
+                    **mismatch,
+                }
+            )
+        step_checks.append(
+            {
+                "policy_code": expectation["policy_code"],
+                "step_id": expectation["step_id"],
+                "step_name": expectation["step_name"],
+                "tier_definition_id": definition_id,
+                "matched": not step_mismatches,
+                "mismatches": step_mismatches,
+            }
+        )
+
+    duplicate_step_links = [
+        {"tier_definition_id": definition_id, "step_count": count}
+        for definition_id, count in sorted(link_counts.items())
+        if count > 1
+    ]
+    referenced_ids = set(link_counts)
+    inactive_orphans = [
+        row
+        for definition_id, row in definitions_by_id.items()
+        if definition_id not in referenced_ids and not row.get("active")
+    ]
+    unexpected_active = [
+        row
+        for definition_id, row in definitions_by_id.items()
+        if definition_id not in referenced_ids and row.get("active")
+    ]
+    matched = sum(1 for row in step_checks if row["matched"])
+    exact_match = (
+        len(step_checks) == len(expected)
+        and matched == len(expected)
+        and not mismatches
+        and not missing_step_links
+        and not duplicate_step_links
+        and not unexpected_active
+    )
     return {
         "expected_count": len(expected),
         "expected_active_count": sum(1 for row in expected if row["active"]),
@@ -2301,11 +3468,17 @@ def analyze_tier_definitions(
             1 for row in runtime_definitions if row.get("active")
         ),
         "matched_count": matched,
+        "field_mismatch_count": len(mismatches),
+        "mismatches": mismatches,
+        "step_checks": step_checks,
+        "missing_step_links": missing_step_links,
+        "duplicate_step_links": duplicate_step_links,
         "inactive_orphans": inactive_orphans,
         "unexpected_active_definitions": unexpected_active,
+        "orphan_status": "GAP" if inactive_orphans or unexpected_active else "NONE",
         "verification_status": (
             "VERIFIED"
-            if matched == len(expected) and not unexpected_active
+            if exact_match
             else "GAP"
         ),
     }
@@ -2385,7 +3558,13 @@ def build_payload(
             "_validate_tier",
         }.intersection(models[model].methods)
     ]
-    tier_analysis = analyze_tier_definitions(policies, effective_steps, runtime)
+    tier_analysis = analyze_tier_definitions(
+        policies,
+        effective_steps,
+        runtime,
+        constants,
+        server_actions["mapping"],
+    )
     delivery_rows = _delivery_rows(
         policies,
         effective_steps,
@@ -2423,6 +3602,40 @@ def build_payload(
         }
     )
     approval_scope_runtime = (runtime or {}).get("approval_scopes", [])
+    unified_business = [
+        row for row in business if row["tier_enabled"] == "true"
+    ]
+    unresolved_lifecycle = [
+        row["model"]
+        for row in unified_business
+        if row["lifecycle_verification_status"] != "STATIC_ONLY"
+    ]
+    professional_control_coverage = [
+        {
+            "model": row["model"],
+            "business_name": row["business_name"],
+            "business_domain": row["business_domain"],
+            "semantics": row["semantics"],
+            "execution_method": row["execution_method"],
+            "execution_state": row["execution_state"],
+            "terminal_state": row["terminal_state"],
+            "lifecycle_verification_status": row[
+                "lifecycle_verification_status"
+            ],
+            "evidence": row["evidence"],
+        }
+        for row in business
+        if row["model"] in PROFESSIONAL_CONTROL_MODELS
+    ]
+    lifecycle_field_definitions = {
+        "submit_state": "调用 _start_submission_review 后，单据进入审批等待时的业务状态字段值；未改状态时记录调用前允许状态。",
+        "review_state": "审批实例自身状态，包括 validation_status 与 tier.review.status；不等同于业务单据状态。",
+        "approved_state": "审批通过回调或 tier.validation 的 _state_to 确认后的业务状态。",
+        "rejected_state": "审批驳回回调写入的业务状态；回调只写原因而不改业务状态时明确为 state_unchanged_by_review。",
+        "execution_state": "审批之后由专业执行/确认方法产生的状态；与审批通过状态分开记录。",
+        "terminal_state": "明确的完成、关闭或过账等终态；没有明确终态时标记 NOT_DEFINED。",
+        "no_policy_state": "_start_submission_review 返回 false 时，源码所走无审批分支的目标状态。",
+    }
     summary = {
         "business_models": len(business),
         "business_models_with_unified_tier": sum(
@@ -2482,6 +3695,35 @@ def build_payload(
         "tier_models_with_model_callback_override": custom_callback_models,
         "modules_scanned": coverage["modules_scanned"],
         "source_files_scanned": coverage["source_files_scanned"],
+        "unified_lifecycle_models": len(unified_business),
+        "unified_lifecycle_resolved": len(unified_business)
+        - len(unresolved_lifecycle),
+        "unified_lifecycle_not_verified": len(unresolved_lifecycle),
+        "unified_lifecycle_not_verified_models": unresolved_lifecycle,
+        "professional_control_models": len(professional_control_coverage),
+        "cost_management_control_models": sum(
+            1
+            for row in professional_control_coverage
+            if row["business_domain"] == "成本管理"
+        ),
+        "accounting_posting_models": sum(
+            1
+            for row in professional_control_coverage
+            if row["business_domain"] == "会计账务"
+        ),
+        "tier_definition_exact_match_steps": tier_analysis["matched_count"],
+        "tier_definition_field_mismatches": tier_analysis[
+            "field_mismatch_count"
+        ],
+        "tier_definition_missing_step_links": len(
+            tier_analysis["missing_step_links"]
+        ),
+        "tier_definition_duplicate_step_links": len(
+            tier_analysis["duplicate_step_links"]
+        ),
+        "tier_definition_unexpected_active": len(
+            tier_analysis["unexpected_active_definitions"]
+        ),
     }
     matrix = {
         "schema": "sce.init_data_04c.approval_authority_matrix.v1",
@@ -2510,6 +3752,8 @@ def build_payload(
         "runtime_behavior": runtime_behavior,
         "configuration_surface": configuration,
         "execution_closure": execution,
+        "lifecycle_field_definitions": lifecycle_field_definitions,
+        "professional_control_coverage": professional_control_coverage,
         "tier_definition_analysis": tier_analysis,
         "gap_register": gaps,
         "runtime_evidence": {
@@ -2570,7 +3814,15 @@ CSV_SCHEMAS = {
         "approval_required_default",
         "tier_enabled",
         "policy_runtime_state",
+        "submit_state",
+        "review_state",
         "approved_state",
+        "rejected_state",
+        "execution_state",
+        "terminal_state",
+        "no_policy_state",
+        "lifecycle_verification_status",
+        "lifecycle_notes",
         "execution_method",
         "no_policy_behavior",
         "verification_status",
@@ -2704,7 +3956,7 @@ def render_report(
         "",
         "## 1. 结论摘要",
         "",
-        f"本批共盘点 **{summary['business_models']}** 个含审批信号的自研业务记录模型，其中 "
+        f"本批共盘点 **{summary['business_models']}** 个含审批、专业控制或办理信号的自研业务记录模型，其中 "
         f"**{summary['business_models_with_unified_tier']}** 个显式接入 `tier.validation`，"
         f"**{summary['business_models_outside_unified_tier_with_approval_signal']}** 个存在审批/确认/状态办理方法但未通过统一审批策略执行。",
         "",
@@ -2724,11 +3976,29 @@ def render_report(
         (
             f"按当前 35 条有效步骤应映射 {tier_analysis['expected_count']} 条 Tier Definition；"
             f"运行态实际存在 {tier_analysis['runtime_count']} 条，其中 "
-            f"{tier_analysis['matched_count']} 条与当前步骤匹配、"
+            f"{tier_analysis['matched_count']} 条与当前步骤全字段匹配、"
+            f"字段差异 {tier_analysis['field_mismatch_count']} 项、"
+            f"步骤缺少真实定义链接 {len(tier_analysis['missing_step_links'])} 条、"
+            f"重复链接 {len(tier_analysis['duplicate_step_links'])} 条、"
+            f"异常启用定义 {len(tier_analysis['unexpected_active_definitions'])} 条、"
             f"{len(tier_analysis['inactive_orphans'])} 条为已停用孤儿定义，"
             f"启用 {tier_analysis['runtime_active_count']} 条。"
             if runtime
             else "当前未附运行态 Tier Definition 对账。"
+        ),
+        "",
+        (
+            f"50 个统一审批模型的生命周期字段已全部完成源码提取："
+            f"**{summary['unified_lifecycle_resolved']}** 个为 `STATIC_ONLY`，"
+            f"**{summary['unified_lifecycle_not_verified']}** 个为 `NOT_VERIFIED`。"
+            "提交、审批实例、审批通过、驳回、专业执行、终态和无规则直接推进已分列，不再合并为一个历史状态集合。"
+        ),
+        "",
+        (
+            f"成本管理和会计账务补充识别 **{summary['professional_control_models']}** 个专业控制/执行路径："
+            f"成本管理 {summary['cost_management_control_models']} 个，"
+            f"会计账务 {summary['accounting_posting_models']} 个。"
+            "它们均不冒充业务审批；是否纳入统一审批留给后续产品裁定。"
         ),
         "",
         (
@@ -2765,6 +4035,8 @@ def render_report(
             "- `统一审批已接入但默认关闭`：代码已接入 Tier Validation，但安装策略 `approval_required=0`。",
             "- `业务单据直接审批（未接入统一规则）`：由业务模型的确认/生效方法直接判断，当前批次不得视为统一审批覆盖。",
             "- `专业整改/闭环状态确认`：质量、安全等整改与闭环状态，不等同于业务经营者审批。",
+            "- `专业校验与版本发布`：成本计划校验、发布和调整版本；`版本控制`包括预算版本切换与归档；`成本期间控制`锁定/解锁成本期间。",
+            "- `会计过账`：自研 `account.move` 扩展调用原生 `action_post` 后写入项目成本事实，不等同于企业业务审批。",
             "- `平台发布/运维审批`：平台维护、发布快照，不进入企业 18 角色目录。",
             "",
             f"当前检测到未接入统一规则且含直接业务审批动作的模型："
@@ -2773,6 +4045,76 @@ def render_report(
             "",
             "另有 `sc.workflow.instance` 历史流程引擎实现，但运行入口要求 "
             "`allow_legacy_workflow_runtime`，默认关闭；本批不把它计作现行业务审批。",
+            "",
+            "### 3.1 生命周期状态口径",
+            "",
+            "| 字段 | 含义 |",
+            "|---|---|",
+        ]
+    )
+    for field_name, explanation in payload["matrix"][
+        "lifecycle_field_definitions"
+    ].items():
+        lines.append(f"| `{field_name}` | {explanation} |")
+    lines.extend(
+        [
+            "",
+            "字段中的逗号分隔值表示多个源码入口或分支均可产生该结果，不表示一次办理依次经过全部列出的状态；"
+            "无法从当前方法边界证明的分支不会合并进审批通过状态。",
+        ]
+    )
+    business_by_model = {row["model"]: row for row in business}
+    lifecycle_examples = [
+        business_by_model[model]
+        for model in (
+            "construction.contract",
+            "payment.request",
+            "project.material.plan",
+            "project.task",
+            "sc.settlement.order",
+            "sc.material.settlement",
+        )
+        if model in business_by_model
+    ]
+    lines.extend(
+        [
+            "",
+            "评审指出的六个歧义样例已按源码拆分如下：",
+            "",
+            "| 模型 | 提交 | 审批通过 | 驳回 | 专业执行 | 终态 | 无规则 |",
+            "|---|---|---|---|---|---|---|",
+        ]
+    )
+    for row in lifecycle_examples:
+        lines.append(
+            f"| `{row['model']}` | `{row['submit_state']}` | `{row['approved_state']}` | "
+            f"`{row['rejected_state']}` | `{row['execution_state']}` | "
+            f"`{row['terminal_state']}` | `{row['no_policy_state']}` |"
+        )
+    lines.extend(
+        [
+            "",
+            "`review_state` 统一引用 OCA 的 `validation_status` 与 `tier.review.status` 选择值。"
+            "审批回调、执行动作和终态动作各自由对应方法闭包提取；仅角色授权调整批次会在批准时同步执行，因此其 `done/failed` 同时属于审批后执行与终态。",
+            "",
+            "### 3.2 成本、预算、期间及会计过账",
+            "",
+            "| 模型 | 业务分类 | 专业执行方法 | 执行结果状态 | 说明 |",
+            "|---|---|---|---|---|",
+        ]
+    )
+    for row in payload["matrix"]["professional_control_coverage"]:
+        lines.append(
+            f"| `{row['model']}` | {row['semantics']} | "
+            f"`{row['execution_method']}` | `{row['execution_state']}` | "
+            f"`{row['lifecycle_verification_status']}` |"
+        )
+    lines.extend(
+        [
+            "",
+            "成本计划发布同时归档旧版本并生成新发布版本，成本期间通过 `locked` 布尔值控制，预算通过 `is_active` 管理生效版本；"
+            "`account.move` 的自研覆盖调用原生 `super().action_post()` 后同步项目成本事实。"
+            "这些路径均是专业执行事实，不因审计纳入而自动变成审批业务。",
             "",
             "## 4. 初始化来源与 7 条缺失 XMLID",
             "",
@@ -2899,6 +4241,27 @@ def render_report(
                 else ""
             ),
             "",
+            (
+                f"Tier Definition 严格对账：{tier_analysis['expected_count']} 条步骤全部通过真实 `tier_definition_id` 反查；"
+                "逐项比较 `tier_definition_id`、`name`、`model`、`company_id`、`active`、"
+                "`sequence`、`approve_sequence`、`review_type`、`reviewer_group_xmlid`、"
+                "`definition_type`、`definition_domain`、`server_action_xmlid` 与 "
+                "`rejected_server_action_xmlid`，"
+                f"字段差异 {tier_analysis['field_mismatch_count']}、缺少链接 {len(tier_analysis['missing_step_links'])}、"
+                f"重复链接 {len(tier_analysis['duplicate_step_links'])}、异常启用定义 "
+                f"{len(tier_analysis['unexpected_active_definitions'])}。"
+                if runtime
+                else "Tier Definition 严格对账尚未绑定安装回读。"
+            ),
+            "",
+            (
+                "本次回读写入按随机数据库名隔离的 attempt 目录；"
+                f"期望数据库 `{(runtime or {}).get('database_identity', {}).get('expected_database', 'not_run')}`，"
+                f"回读数据库 `{(runtime or {}).get('database', 'not_run')}`，"
+                f"身份匹配 `{(runtime or {}).get('database_identity', {}).get('matched', False)}`。"
+                "源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。"
+            ),
+            "",
             "| 节点 | 当前实现与结论 | 状态 |",
             "|---|---|---|",
         ]
@@ -2943,6 +4306,13 @@ def render_report(
     lines.extend(
         [
             "",
+            "本轮 R1 补强的是审计证据提取：生命周期分列、成本/会计覆盖和 Tier Definition 全字段对账。"
+            "这些问题属于审计口径修正，不回写为产品缺陷；产品缺口仍以上表为准，本批不改审批策略或角色。",
+        ]
+    )
+    lines.extend(
+        [
+            "",
             "## 10. 覆盖边界与下一步",
             "",
             f"源码扫描覆盖 {summary['modules_scanned']} 个自研模块、"
@@ -2951,18 +4321,18 @@ def render_report(
             "",
             "### 业务领域覆盖",
             "",
-            "| 业务领域 | 含审批/确认信号的模型数 | 说明 |",
+            "| 业务领域 | 审计模型数 | 说明 |",
             "|---|---:|---|",
         ]
     )
-    zero_domain_notes = {
-        "成本管理": "未发现独立成本审批模型；成本事实由预算、采购、合同和财务办理来源承接。",
-        "会计账务": "未发现自研会计凭证审批模型；Odoo 凭证过账属于会计状态执行，不能等同于业务审批。",
+    domain_notes = {
+        "成本管理": "已纳入成本计划、成本期间和预算版本控制；属于专业校验/版本控制，不自动视为业务审批。",
+        "会计账务": "已纳入 account.move 自研过账扩展；属于原生会计执行及成本事实同步，不自动视为业务审批。",
     }
     for domain in payload["matrix"]["domains"]:
         lines.append(
             f"| {domain['domain']} | {domain['model_count']} | "
-            f"{zero_domain_notes.get(domain['domain'], '已纳入业务清单。')} |"
+            f"{domain_notes.get(domain['domain'], '已纳入业务清单。')} |"
         )
     lines.extend(
         [
@@ -3037,6 +4407,14 @@ def verify_generated() -> int:
             mismatches.append(filename)
     if runtime and runtime.get("installed_source_digest") != source_digest():
         mismatches.append("approval_runtime_evidence.json:installed_source_digest")
+    if runtime:
+        database_identity = runtime.get("database_identity") or {}
+        if (
+            database_identity.get("matched") is not True
+            or runtime.get("database")
+            != database_identity.get("expected_database")
+        ):
+            mismatches.append("approval_runtime_evidence.json:database_identity")
     if mismatches:
         print(
             "[approval-authority-audit] BLOCKED generated evidence mismatch: "
@@ -3083,6 +4461,7 @@ def group_xmlid(group):
 policy_xmlids = xmlid_map("sc.approval.policy")
 step_xmlids = xmlid_map("sc.approval.step")
 scope_xmlids = xmlid_map("sc.approval.scope")
+server_action_xmlids = xmlid_map("ir.actions.server")
 
 policies = []
 for policy in env["sc.approval.policy"].sudo().with_context(active_test=False).search([], order="sequence,id"):
@@ -3096,6 +4475,7 @@ for policy in env["sc.approval.policy"].sudo().with_context(active_test=False).s
             "active": bool(step.active),
             "scope_key": str(step.approval_scope_key or ""),
             "approve_group_xmlid": group_xmlid(step.approve_group_id),
+            "tier_definition_id": int(step.tier_definition_id.id or 0),
             "amount_min": float(step.amount_min or 0) if step.amount_min else 0,
             "amount_max": float(step.amount_max or 0) if step.amount_max else 0,
         })
@@ -3105,6 +4485,7 @@ for policy in env["sc.approval.policy"].sudo().with_context(active_test=False).s
         "code": str(policy.code or ""),
         "name": str(policy.name or ""),
         "target_model": str(policy.target_model or ""),
+        "company_id": int(policy.company_id.id or 0),
         "company_scoped": bool(policy.company_id),
         "active": bool(policy.active),
         "approval_required": bool(policy.approval_required),
@@ -3140,6 +4521,7 @@ for definition in env["tier.definition"].sudo().with_context(active_test=False).
         "id": definition.id,
         "name": str(definition.name or ""),
         "model": str(definition.model or ""),
+        "company_id": int(definition.company_id.id or 0),
         "company_scoped": bool(definition.company_id),
         "active": bool(definition.active),
         "sequence": int(definition.sequence or 0),
@@ -3148,6 +4530,16 @@ for definition in env["tier.definition"].sudo().with_context(active_test=False).
         "definition_type": str(definition.definition_type or ""),
         "definition_domain": str(definition.definition_domain or ""),
         "approve_sequence": bool(definition.approve_sequence),
+        "server_action_id": int(definition.server_action_id.id or 0),
+        "server_action_xmlid": server_action_xmlids.get(
+            definition.server_action_id.id, ""
+        ),
+        "rejected_server_action_id": int(
+            definition.rejected_server_action_id.id or 0
+        ),
+        "rejected_server_action_xmlid": server_action_xmlids.get(
+            definition.rejected_server_action_id.id, ""
+        ),
     })
 
 approval_records = Data.search([
@@ -3179,6 +4571,7 @@ payload = {
     "schema": "sce.init_data_04c.approval_runtime_evidence.v1",
     "database_role": "disposable_standard",
     "database": env.cr.dbname,
+    "environment_company_id": int(env.company.id or 0),
     "approval_xmlids": approval_xmlids,
     "missing_source_step_xmlids": missing_step_xmlids,
     "policies": policies,
@@ -3203,6 +4596,23 @@ print(json.dumps({
         .replace("__SOURCE_POLICY_JSON__", repr(source_policy_json))
         .replace("__SOURCE_STEP_JSON__", repr(source_step_json))
     )
+
+
+def validate_runtime_readback_database(
+    readback: dict[str, Any],
+    expected_database: str,
+) -> dict[str, Any]:
+    observed_database = str(readback.get("database") or "")
+    if observed_database != expected_database:
+        raise AuditError(
+            "runtime approval readback database identity mismatch: "
+            f"expected={expected_database} observed={observed_database or '<missing>'}"
+        )
+    return {
+        "expected_database": expected_database,
+        "observed_database": observed_database,
+        "matched": True,
+    }
 
 
 def capture_runtime() -> dict[str, Any]:
@@ -3233,8 +4643,14 @@ def capture_runtime() -> dict[str, Any]:
     # fail-closed cleanup helper accepts this exact generated identity.
     database = f"sc_init_std_{secrets.token_hex(6)}"
     governed._ensure_database_services(profile, environment, output)
-    capture_dir = output / "capture-output"
-    capture_dir.mkdir(parents=True, exist_ok=True)
+    attempt_output = output / "attempts" / database
+    if attempt_output.exists():
+        raise AuditError(
+            f"runtime capture attempt directory already exists: {_relative(attempt_output)}"
+        )
+    attempt_output.mkdir(parents=True, exist_ok=False)
+    capture_dir = attempt_output / "capture-output"
+    capture_dir.mkdir(parents=True, exist_ok=False)
     capture_dir.chmod(0o777)
     addons = (
         "/usr/lib/python3/dist-packages/odoo/addons,/mnt/source-addons,"
@@ -3275,12 +4691,12 @@ exec python3 /usr/bin/odoo shell \\
             mode="standard",
             database=database,
             modules=modules,
-            output=output,
+            output=attempt_output,
         )
         returncode = governed._run(
             command,
             environment,
-            output / "capture.log",
+            attempt_output / "capture.log",
             timeout=1800,
             stdin_text=_runtime_capture_program(
                 source_policy_xmlids=source_policy_xmlids,
@@ -3294,10 +4710,13 @@ exec python3 /usr/bin/odoo shell \\
         if not path.is_file():
             raise AuditError("runtime approval capture produced no readback.json")
         readback = json.loads(path.read_text(encoding="utf-8"))
+        database_identity = validate_runtime_readback_database(
+            readback, database
+        )
     finally:
         if cleanup == "delete_pending":
             cleanup = governed._drop_database(
-                profile, environment, database, output
+                profile, environment, database, attempt_output
             )
         if cleanup == "removed":
             try:
@@ -3318,17 +4737,23 @@ exec python3 /usr/bin/odoo shell \\
     readback["installed_source_digest"] = source_digest()
     readback["cleanup"] = cleanup
     readback["modules"] = modules
-    readback["capture_log"] = _relative(output / "capture.log")
+    readback["database_identity"] = database_identity
+    readback["capture_attempt_output"] = _relative(attempt_output)
+    readback["capture_log"] = _relative(attempt_output / "capture.log")
     for filename, key in (
         ("install.log", "install_log_sha256"),
         ("capture.log", "capture_log_sha256"),
         ("drop-database.log", "cleanup_log_sha256"),
     ):
-        path = output / filename
+        path = attempt_output / filename
         if path.is_file():
             readback[key] = hashlib.sha256(path.read_bytes()).hexdigest()
     readback["verification_status"] = (
-        "VERIFIED" if cleanup == "removed" else "NOT_VERIFIED"
+        "VERIFIED"
+        if cleanup == "removed"
+        and readback.get("database")
+        == readback["database_identity"]["expected_database"]
+        else "NOT_VERIFIED"
     )
     return readback
 

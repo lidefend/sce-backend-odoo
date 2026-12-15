@@ -1,6 +1,7 @@
 """Non-zero unit checks for the read-only approval authority audit."""
 from __future__ import annotations
 
+from copy import deepcopy
 import json
 import tempfile
 import unittest
@@ -79,6 +80,105 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
             "业务单据直接审批（未接入统一规则）",
             {row["semantics"] for row in rows},
         )
+        unified = [row for row in rows if row["tier_enabled"] == "true"]
+        self.assertEqual(len(unified), 50)
+        self.assertTrue(
+            all(
+                row["lifecycle_verification_status"] == "STATIC_ONLY"
+                for row in unified
+            )
+        )
+        expected_lifecycle = {
+            "construction.contract": {
+                "submit_state": "draft",
+                "approved_state": "confirmed",
+                "execution_state": "closed,running",
+                "terminal_state": "closed",
+                "no_policy_state": "confirmed",
+            },
+            "payment.request": {
+                "submit_state": "submit",
+                "approved_state": "approved",
+                "rejected_state": "rejected",
+                "execution_state": "done",
+                "no_policy_state": "approved",
+            },
+            "project.material.plan": {
+                "submit_state": "submit",
+                "approved_state": "approved",
+                "rejected_state": "draft",
+                "no_policy_state": "approved",
+            },
+            "project.task": {
+                "submit_state": "draft",
+                "approved_state": "ready",
+                "rejected_state": "draft",
+                "execution_state": "done,in_progress",
+            },
+            "sc.settlement.order": {
+                "submit_state": "submit",
+                "approved_state": "approve",
+                "rejected_state": "draft",
+                "execution_state": "done",
+            },
+            "sc.material.settlement": {
+                "submit_state": "submitted",
+                "approved_state": "approved",
+                "execution_state": "confirmed",
+            },
+        }
+        for model, expected in expected_lifecycle.items():
+            for field_name, expected_value in expected.items():
+                self.assertEqual(
+                    by_model[model][field_name],
+                    expected_value,
+                    (model, field_name),
+                )
+        self.assertNotIn("closed", by_model["construction.contract"]["approved_state"])
+        self.assertNotIn("done", by_model["payment.request"]["approved_state"])
+
+    def test_cost_accounting_professional_controls_are_covered(self):
+        constants = audit.parse_policy_constants()
+        records, _functions = audit.parse_approval_xml()
+        policies, _steps, _replaced = audit.build_policy_facts(
+            constants, records, runtime=None
+        )
+        rows = audit.build_business_inventory(
+            constants, audit.parse_model_facts(), policies
+        )
+        by_model = {row["model"]: row for row in rows}
+        expected = {
+            "project.cost.plan": (
+                "成本管理",
+                "adjusting,archived,published,validated",
+                "action_publish,action_start_adjustment,action_validate",
+            ),
+            "project.cost.period": (
+                "成本管理",
+                "locked=false,locked=true",
+                "action_lock_period,action_unlock_period",
+            ),
+            "project.budget": (
+                "成本管理",
+                "is_active=false,is_active=true",
+                "action_archive_version,action_copy_version,action_set_active",
+            ),
+            "account.move": (
+                "会计账务",
+                "posted (native account.move.action_post delegation)",
+                "action_post,button_draft",
+            ),
+        }
+        for model, (domain, state, methods) in expected.items():
+            self.assertIn(model, by_model)
+            self.assertEqual(by_model[model]["business_domain"], domain)
+            self.assertEqual(by_model[model]["tier_enabled"], "false")
+            self.assertEqual(by_model[model]["execution_state"], state)
+            self.assertEqual(by_model[model]["execution_method"], methods)
+            self.assertEqual(
+                by_model[model]["lifecycle_verification_status"],
+                "STATIC_ONLY",
+            )
 
     def test_gap_register_contains_required_findings_without_repairing_them(self):
         constants = audit.parse_policy_constants()
@@ -137,6 +237,34 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                     "sce.init_data_04c.approval_authority_matrix.v1",
                 )
                 self.assertEqual(len(matrix["runtime_behavior"]), 16)
+                self.assertEqual(matrix["summary"]["business_models"], 72)
+                self.assertEqual(
+                    matrix["summary"]["unified_lifecycle_models"], 50
+                )
+                self.assertEqual(
+                    matrix["summary"]["unified_lifecycle_not_verified"], 0
+                )
+                self.assertIn(
+                    "生命周期状态口径", first["approval_authority_audit.md"]
+                )
+                self.assertIn(
+                    "成本、预算、期间及会计过账",
+                    first["approval_authority_audit.md"],
+                )
+                business_header = first[
+                    "approval_business_inventory.csv"
+                ].splitlines()[0]
+                for field_name in (
+                    "submit_state",
+                    "review_state",
+                    "approved_state",
+                    "rejected_state",
+                    "execution_state",
+                    "terminal_state",
+                    "no_policy_state",
+                    "lifecycle_verification_status",
+                ):
+                    self.assertIn(field_name, business_header)
             finally:
                 audit.OUTPUT_DIR = old_output
                 audit.RUNTIME_EVIDENCE = old_runtime
@@ -148,6 +276,69 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
             policy_target_models=["payment.request"],
         )
         compile(program, "<approval-runtime-capture>", "exec")
+        for field_name in (
+            "tier_definition_id",
+            "company_id",
+            "approve_sequence",
+            "definition_domain",
+            "server_action_xmlid",
+            "rejected_server_action_xmlid",
+        ):
+            self.assertIn(field_name, program)
+
+    @staticmethod
+    def _tier_runtime() -> dict:
+        return {
+            "environment_company_id": 1,
+            "policies": [
+                {
+                    "code": "demo",
+                    "name": "演示规则",
+                    "target_model": "payment.request",
+                    "company_id": 0,
+                    "active": True,
+                    "approval_required": True,
+                    "mode": "linear",
+                    "steps": [
+                        {
+                            "id": 11,
+                            "name": "财务审核",
+                            "sequence": 10,
+                            "active": True,
+                            "approve_group_xmlid": "smart_construction_core.group_finance",
+                            "tier_definition_id": 101,
+                            "amount_min": 100,
+                            "amount_max": 500,
+                        }
+                    ],
+                }
+            ],
+            "tier_definitions": [
+                {
+                    "id": 101,
+                    "name": "演示规则 - 财务审核",
+                    "model": "payment.request",
+                    "company_id": 1,
+                    "reviewer_group_xmlid": "smart_construction_core.group_finance",
+                    "active": True,
+                    "sequence": -1,
+                    "approve_sequence": True,
+                    "review_type": "group",
+                    "definition_type": "domain",
+                    "definition_domain": "[('amount', '>=', 100.0), ('amount', '<=', 500.0)]",
+                    "server_action_xmlid": "smart_construction_core.demo_approved",
+                    "rejected_server_action_xmlid": "smart_construction_core.demo_rejected",
+                },
+                {
+                    "id": 202,
+                    "name": "演示规则 - 旧步骤",
+                    "model": "payment.request",
+                    "company_id": 1,
+                    "reviewer_group_xmlid": "smart_construction_core.group_finance",
+                    "active": False,
+                },
+            ],
+        }
 
     def test_tier_analysis_detects_deactivated_orphan(self):
         policies = [
@@ -155,41 +346,113 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                 "code": "demo",
                 "name": "演示规则",
                 "effective_approval_required": True,
-                "effective_mode": "single",
+                "effective_mode": "linear",
             }
         ]
-        steps = [
-            {
-                "policy_code": "demo",
-                "target_model": "payment.request",
-                "name": "财务审核",
-                "group_xmlid": "smart_construction_core.group_finance",
-                "scope_key": "finance_manager",
-            }
-        ]
-        runtime = {
-            "tier_definitions": [
-                {
-                    "id": 1,
-                    "name": "演示规则 - 财务审核",
-                    "model": "payment.request",
-                    "reviewer_group_xmlid": "smart_construction_core.group_finance",
-                    "active": True,
-                },
-                {
-                    "id": 2,
-                    "name": "演示规则 - 旧步骤",
-                    "model": "payment.request",
-                    "reviewer_group_xmlid": "smart_construction_core.group_finance",
-                    "active": False,
-                },
+        steps = [{"policy_code": "demo"}]
+        constants = {"AMOUNT_CONDITION_FIELDS": {"payment.request": "amount"}}
+        mapping = {
+            "payment.request": [
+                "smart_construction_core.demo_approved",
+                "smart_construction_core.demo_rejected",
             ]
         }
-        result = audit.analyze_tier_definitions(policies, steps, runtime)
+        result = audit.analyze_tier_definitions(
+            policies,
+            steps,
+            self._tier_runtime(),
+            constants,
+            mapping,
+        )
         self.assertEqual(result["expected_count"], 1)
         self.assertEqual(result["matched_count"], 1)
+        self.assertEqual(result["field_mismatch_count"], 0)
         self.assertEqual(len(result["inactive_orphans"]), 1)
         self.assertEqual(result["runtime_active_count"], 1)
+        self.assertEqual(result["verification_status"], "VERIFIED")
+        self.assertEqual(result["orphan_status"], "GAP")
+
+    def test_tier_analysis_detects_every_compared_field_and_link_defect(self):
+        constants = {"AMOUNT_CONDITION_FIELDS": {"payment.request": "amount"}}
+        mapping = {
+            "payment.request": [
+                "smart_construction_core.demo_approved",
+                "smart_construction_core.demo_rejected",
+            ]
+        }
+        mutations = {
+            "name": "错误名称",
+            "model": "construction.contract",
+            "company_id": 99,
+            "active": False,
+            "sequence": 0,
+            "approve_sequence": False,
+            "review_type": "user",
+            "reviewer_group_xmlid": "wrong.group",
+            "definition_type": "expression",
+            "definition_domain": "[]",
+            "server_action_xmlid": "wrong.approved",
+            "rejected_server_action_xmlid": "wrong.rejected",
+        }
+        for field_name, wrong_value in mutations.items():
+            with self.subTest(field=field_name):
+                runtime = deepcopy(self._tier_runtime())
+                runtime["tier_definitions"][0][field_name] = wrong_value
+                result = audit.analyze_tier_definitions(
+                    [], [], runtime, constants, mapping
+                )
+                mismatch_fields = {
+                    row["field"] for row in result["mismatches"]
+                }
+                self.assertIn(field_name, mismatch_fields)
+                self.assertEqual(result["verification_status"], "GAP")
+
+        missing_link = deepcopy(self._tier_runtime())
+        missing_link["policies"][0]["steps"][0]["tier_definition_id"] = 0
+        missing_result = audit.analyze_tier_definitions(
+            [], [], missing_link, constants, mapping
+        )
+        self.assertEqual(len(missing_result["missing_step_links"]), 1)
+        self.assertEqual(missing_result["verification_status"], "GAP")
+
+        duplicate_link = deepcopy(self._tier_runtime())
+        second_step = dict(duplicate_link["policies"][0]["steps"][0])
+        second_step.update({"id": 12, "name": "第二审核", "sequence": 20})
+        duplicate_link["policies"][0]["steps"].append(second_step)
+        duplicate_result = audit.analyze_tier_definitions(
+            [], [], duplicate_link, constants, mapping
+        )
+        self.assertEqual(len(duplicate_result["duplicate_step_links"]), 1)
+        self.assertEqual(duplicate_result["verification_status"], "GAP")
+
+        active_orphan = deepcopy(self._tier_runtime())
+        active_orphan["tier_definitions"].append(
+            {
+                "id": 303,
+                "name": "意外启用",
+                "model": "payment.request",
+                "active": True,
+            }
+        )
+        orphan_result = audit.analyze_tier_definitions(
+            [], [], active_orphan, constants, mapping
+        )
+        self.assertEqual(len(orphan_result["unexpected_active_definitions"]), 1)
+        self.assertEqual(orphan_result["verification_status"], "GAP")
+
+    def test_runtime_readback_rejects_stale_database_identity(self):
+        with self.assertRaisesRegex(
+            audit.AuditError, "database identity mismatch"
+        ):
+            audit.validate_runtime_readback_database(
+                {"database": "sc_init_std_old"},
+                "sc_init_std_new",
+            )
+        identity = audit.validate_runtime_readback_database(
+            {"database": "sc_init_std_same"},
+            "sc_init_std_same",
+        )
+        self.assertEqual(identity["matched"], True)
 
     def test_tier_server_action_mapping_is_complete(self):
         facts = audit.parse_approval_server_actions()

@@ -93,7 +93,12 @@
         "scripts/audit/approval_authority_audit.py",
         "scripts/audit/test_approval_authority_audit.py",
         "make/init_data_audit.mk",
-        "Makefile"
+        "Makefile",
+        "addons",
+        "demo_addons",
+        "addons_external/oca_server_ux/base_tier_validation",
+        "config/tenant/module_sets.v1.json",
+        "docs/audit/init_data_04b/role_authority_matrix.json"
       ],
       "kind": "offline"
     },
@@ -102,14 +107,10 @@
       "inputs": [
         "scripts/audit/approval_authority_audit.py",
         "scripts/audit/test_approval_authority_audit.py",
-        "addons/smart_construction_core/models/support/approval_policy.py",
-        "addons/smart_construction_core/models/support/approval_scope.py",
-        "addons/smart_construction_core/models/support/tier_definition_ext.py",
-        "addons/smart_construction_core/data/approval_policy_seed.xml",
-        "addons/smart_construction_core/data/approval_scope_seed.xml",
-        "addons/smart_construction_core/data/approval_policy_tier_sync.xml",
-        "addons/smart_construction_core/handlers/approval_policy_configuration.py",
-        "addons/smart_construction_core/services/review_work_item_service.py",
+        "addons",
+        "demo_addons",
+        "addons_external/oca_server_ux/base_tier_validation",
+        "config/tenant/module_sets.v1.json",
         "docs/audit/init_data_04b/role_authority_matrix.json",
         "docs/audit/init_data_04c/approval_runtime_evidence.json",
         "docs/audit/init_data_04c"
@@ -161,23 +162,23 @@
       "command": "make verify.init_data.approval_audit.unit",
       "stage_identity": "HEAD=c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50 plus audit-only dirty scope",
       "status": "passed",
-      "test_count": 10,
-      "note": "Source parsing, template replacement, role/position mapping, Server Action completeness, gap detection and deterministic generation passed."
+      "test_count": 13,
+      "note": "R1 source parsing separates lifecycle states, includes cost/accounting controls, validates every Tier Definition comparison field/link and rejects stale database readbacks."
     },
     {
       "layer": "L1 generated evidence",
       "command": "make verify.init_data.approval_audit.static",
       "stage_identity": "HEAD=c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50 plus audit-only dirty scope",
       "status": "passed",
-      "test_count": 10,
+      "test_count": 13,
       "note": "Regenerated reports are byte-identical and the committed installed-database evidence matches the current source digest."
     },
     {
       "layer": "L2 isolated installation readback",
       "command": "make verify.init_data.approval_audit.runtime",
-      "stage_identity": "disposable local.clean database sc_appr_audit_5b8bb68bad; source digest 826d77ea0c68f80217a93e7b34ddbbdcabc1b93d8c6ad394be8794731df8ac69",
+      "stage_identity": "disposable local.clean database sc_init_std_d9b5915e12c7; attempt-specific readback directory; source digest 826d77ea0c68f80217a93e7b34ddbbdcabc1b93d8c6ad394be8794731df8ac69",
       "status": "passed",
-      "note": "Captured 15 policies, 35 steps, 27 xmlidless steps, 17 positions, 42 Tier Definitions (35 matched and 7 inactive orphans). The database was removed through the registered profile and independently read back as absent. This verifies installation facts, not business approval execution."
+      "note": "Captured 15 policies, 35 steps, 27 xmlidless steps, 17 positions and 42 Tier Definitions. All 35 current step links matched every compared identity/order/active/domain/company/group/callback field; 7 inactive orphans remain. Expected and observed database names matched and the disposable database was removed and read back."
     },
     {
       "layer": "L1 governance ledger",
@@ -213,5 +214,5 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Publish one exact-head PR in review mode and observe the four required checks without merging or changing product policies."
+  "next_exact_step": "Push the R1 audit corrections to PR #1269, verify the new exact head and observe all four required checks without merging or changing product policies."
 }

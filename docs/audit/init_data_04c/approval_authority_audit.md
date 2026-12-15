@@ -2,13 +2,17 @@
 
 ## 1. 结论摘要
 
-本批共盘点 **68** 个含审批信号的自研业务记录模型，其中 **50** 个显式接入 `tier.validation`，**18** 个存在审批/确认/状态办理方法但未通过统一审批策略执行。
+本批共盘点 **72** 个含审批、专业控制或办理信号的自研业务记录模型，其中 **50** 个显式接入 `tier.validation`，**22** 个存在审批/确认/状态办理方法但未通过统一审批策略执行。
 
 源码声明 **15** 条审批策略，其中 **7** 条默认启用；**7** 套 Python 用户可见模板在首次安装时覆盖对应 XML 策略和步骤。最终初始步骤 **35** 条，其中 **7** 条 XML 源步骤 XMLID 被替换删除，**27** 条安装步骤不带 XMLID。
 
 本次运行态状态：**本次隔离安装回读完成**。隔离安装统计为策略 `15`、步骤 `35`、无 XMLID 步骤 `27`、Tier Definition `42`；清理状态 `removed`。
 
-按当前 35 条有效步骤应映射 35 条 Tier Definition；运行态实际存在 42 条，其中 35 条与当前步骤匹配、7 条为已停用孤儿定义，启用 23 条。
+按当前 35 条有效步骤应映射 35 条 Tier Definition；运行态实际存在 42 条，其中 35 条与当前步骤全字段匹配、字段差异 0 项、步骤缺少真实定义链接 0 条、重复链接 0 条、异常启用定义 0 条、7 条为已停用孤儿定义，启用 23 条。
+
+50 个统一审批模型的生命周期字段已全部完成源码提取：**50** 个为 `STATIC_ONLY`，**0** 个为 `NOT_VERIFIED`。提交、审批实例、审批通过、驳回、专业执行、终态和无规则直接推进已分列，不再合并为一个历史状态集合。
+
+成本管理和会计账务补充识别 **4** 个专业控制/执行路径：成本管理 3 个，会计账务 1 个。它们均不冒充业务审批；是否纳入统一审批留给后续产品裁定。
 
 隔离标准安装后，17 个审批岗位均没有有效用户，已有人选的岗位为 0 个。这意味着模块安装本身不提供审批人员，必须先完成企业人员与系统角色授权；当前运行时不会因岗位为空而在提交前给出配置阻断。
 
@@ -36,11 +40,51 @@
 - `统一审批已接入但默认关闭`：代码已接入 Tier Validation，但安装策略 `approval_required=0`。
 - `业务单据直接审批（未接入统一规则）`：由业务模型的确认/生效方法直接判断，当前批次不得视为统一审批覆盖。
 - `专业整改/闭环状态确认`：质量、安全等整改与闭环状态，不等同于业务经营者审批。
+- `专业校验与版本发布`：成本计划校验、发布和调整版本；`版本控制`包括预算版本切换与归档；`成本期间控制`锁定/解锁成本期间。
+- `会计过账`：自研 `account.move` 扩展调用原生 `action_post` 后写入项目成本事实，不等同于企业业务审批。
 - `平台发布/运维审批`：平台维护、发布快照，不进入企业 18 角色目录。
 
 当前检测到未接入统一规则且含直接业务审批动作的模型：`sc.contract.change`, `sc.site.variation`。
 
 另有 `sc.workflow.instance` 历史流程引擎实现，但运行入口要求 `allow_legacy_workflow_runtime`，默认关闭；本批不把它计作现行业务审批。
+
+### 3.1 生命周期状态口径
+
+| 字段 | 含义 |
+|---|---|
+| `submit_state` | 调用 _start_submission_review 后，单据进入审批等待时的业务状态字段值；未改状态时记录调用前允许状态。 |
+| `review_state` | 审批实例自身状态，包括 validation_status 与 tier.review.status；不等同于业务单据状态。 |
+| `approved_state` | 审批通过回调或 tier.validation 的 _state_to 确认后的业务状态。 |
+| `rejected_state` | 审批驳回回调写入的业务状态；回调只写原因而不改业务状态时明确为 state_unchanged_by_review。 |
+| `execution_state` | 审批之后由专业执行/确认方法产生的状态；与审批通过状态分开记录。 |
+| `terminal_state` | 明确的完成、关闭或过账等终态；没有明确终态时标记 NOT_DEFINED。 |
+| `no_policy_state` | _start_submission_review 返回 false 时，源码所走无审批分支的目标状态。 |
+
+字段中的逗号分隔值表示多个源码入口或分支均可产生该结果，不表示一次办理依次经过全部列出的状态；无法从当前方法边界证明的分支不会合并进审批通过状态。
+
+评审指出的六个歧义样例已按源码拆分如下：
+
+| 模型 | 提交 | 审批通过 | 驳回 | 专业执行 | 终态 | 无规则 |
+|---|---|---|---|---|---|---|
+| `construction.contract` | `draft` | `confirmed` | `draft` | `closed,running` | `closed` | `confirmed` |
+| `payment.request` | `submit` | `approved` | `rejected` | `done` | `done` | `approved` |
+| `project.material.plan` | `submit` | `approved` | `draft` | `done` | `done` | `approved` |
+| `project.task` | `draft` | `ready` | `draft` | `done,in_progress` | `done` | `ready` |
+| `sc.settlement.order` | `submit` | `approve` | `draft` | `done` | `done` | `approve` |
+| `sc.material.settlement` | `submitted` | `approved` | `draft` | `confirmed` | `NOT_DEFINED` | `approved` |
+
+`review_state` 统一引用 OCA 的 `validation_status` 与 `tier.review.status` 选择值。审批回调、执行动作和终态动作各自由对应方法闭包提取；仅角色授权调整批次会在批准时同步执行，因此其 `done/failed` 同时属于审批后执行与终态。
+
+### 3.2 成本、预算、期间及会计过账
+
+| 模型 | 业务分类 | 专业执行方法 | 执行结果状态 | 说明 |
+|---|---|---|---|---|
+| `account.move` | 会计过账（原生专业执行，非业务审批） | `action_post,button_draft` | `posted (native account.move.action_post delegation)` | `STATIC_ONLY` |
+| `project.budget` | 预算版本控制（未接入统一审批） | `action_archive_version,action_copy_version,action_set_active` | `is_active=false,is_active=true` | `STATIC_ONLY` |
+| `project.cost.period` | 成本期间控制（未接入统一审批） | `action_lock_period,action_unlock_period` | `locked=false,locked=true` | `STATIC_ONLY` |
+| `project.cost.plan` | 专业校验与版本发布（未接入统一审批） | `action_publish,action_start_adjustment,action_validate` | `adjusting,archived,published,validated` | `STATIC_ONLY` |
+
+成本计划发布同时归档旧版本并生成新发布版本，成本期间通过 `locked` 布尔值控制，预算通过 `is_active` 管理生效版本；`account.move` 的自研覆盖调用原生 `super().action_post()` 后同步项目成本事实。这些路径均是专业执行事实，不因审计纳入而自动变成审批业务。
 
 ## 4. 初始化来源与 7 条缺失 XMLID
 
@@ -134,6 +178,10 @@ approval_policy_tier_sync.xml（noupdate=1）
 
 审批回调来源对账：49 个 Tier 模型映射到 98 个源码声明的 Server Action，缺失映射 XMLID 0 个、未归属 Tier 回调 0 个。没有独立 Server Action 的 Tier 模型为 `sc.business.role.change`；其中模型自身覆写了 `validate_tier/_validate_tier`，采用模型回调路径。
 
+Tier Definition 严格对账：35 条步骤全部通过真实 `tier_definition_id` 反查；逐项比较 `tier_definition_id`、`name`、`model`、`company_id`、`active`、`sequence`、`approve_sequence`、`review_type`、`reviewer_group_xmlid`、`definition_type`、`definition_domain`、`server_action_xmlid` 与 `rejected_server_action_xmlid`，字段差异 0、缺少链接 0、重复链接 0、异常启用定义 0。
+
+本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_d9b5915e12c7`，回读数据库 `sc_init_std_d9b5915e12c7`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
+
 | 节点 | 当前实现与结论 | 状态 |
 |---|---|---|
 | 业务单据提交 | unified 50-model subset uses the common policy entry | `STATIC_ONLY` |
@@ -149,6 +197,7 @@ approval_policy_tier_sync.xml（noupdate=1）
 | 下一审批步骤 | sequential order is enforced; duplicate reviewers or same person are not de-duplicated | `GAP` |
 | 驳回后重新提交 | a live review cannot be silently restarted | `STATIC_ONLY` |
 | 继续专业业务办理 | implemented per model; two enterprise business approvals still bypass the unified policy | `GAP` |
+| 专业控制与会计过账（审批闭环之外） | these methods execute professional controls and accounting facts without a tier.review; they are not classified as default business approval | `STATIC_ONLY` |
 
 工作台待办并不是直接相信 `reviewer_group_id`：`CurrentWorkItemService` 和 `authorize_review_origin` 还会检查当前记录读取 ACL、记录规则、当前公司、业务范围和 `can_review`。但是审批实例的候选人集合本身仍是组级候选，不存在项目负责人动态绑定、空岗位阻断或审批中配置快照。
 
@@ -192,19 +241,21 @@ A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行
 | G-011 | P2 | 业务配置审批岗位的配置页显示名称与岗位真实名称不一致 | business_admin approval position |
 | G-012 | P2 | 升级时嵌套 XML function 会再次覆盖一般合同审批规则名称 | sc.general.contract approval policy |
 
+本轮 R1 补强的是审计证据提取：生命周期分列、成本/会计覆盖和 Tier Definition 全字段对账。这些问题属于审计口径修正，不回写为产品缺陷；产品缺口仍以上表为准，本批不改审批策略或角色。
+
 ## 10. 覆盖边界与下一步
 
 源码扫描覆盖 16 个自研模块、1391 个生产 Python/XML/CSV 文件；未依赖 15 条初始化策略反推业务范围。
 
 ### 业务领域覆盖
 
-| 业务领域 | 含审批/确认信号的模型数 | 说明 |
+| 业务领域 | 审计模型数 | 说明 |
 |---|---:|---|
 | 企业治理 | 2 | 已纳入业务清单。 |
 | 项目管理 | 6 | 已纳入业务清单。 |
 | 市场经营 | 3 | 已纳入业务清单。 |
 | 合同管理 | 4 | 已纳入业务清单。 |
-| 成本管理 | 0 | 未发现独立成本审批模型；成本事实由预算、采购、合同和财务办理来源承接。 |
+| 成本管理 | 3 | 已纳入成本计划、成本期间和预算版本控制；属于专业校验/版本控制，不自动视为业务审批。 |
 | 采购管理 | 3 | 已纳入业务清单。 |
 | 物资管理 | 6 | 已纳入业务清单。 |
 | 租赁管理 | 7 | 已纳入业务清单。 |
@@ -212,7 +263,7 @@ A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行
 | 资金管理 | 6 | 已纳入业务清单。 |
 | 财务管理 | 4 | 已纳入业务清单。 |
 | 税务管理 | 2 | 已纳入业务清单。 |
-| 会计账务 | 0 | 未发现自研会计凭证审批模型；Odoo 凭证过账属于会计状态执行，不能等同于业务审批。 |
+| 会计账务 | 1 | 已纳入 account.move 自研过账扩展；属于原生会计执行及成本事实同步，不自动视为业务审批。 |
 | 行政人事 | 8 | 已纳入业务清单。 |
 | 项目履约 | 7 | 已纳入业务清单。 |
 | 平台治理 | 4 | 已纳入业务清单。 |
