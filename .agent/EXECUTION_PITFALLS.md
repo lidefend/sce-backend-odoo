@@ -1164,3 +1164,11 @@
 - 必须：Assert each required CSV field individually or compare a projected subset; reserve complete-row equality for schemas with an exact declared column set.
 - 验证：Re-run verify.product.fact_closure.orm after changing the template assertion to compare required fields one by one.
 - 来源：.runtime/test-baseline/1797152196671185680/odoo.log: template row dict_items mismatch at test_scenario_direct_entry_initialization.py line 310
+
+### PIT-144 — 分析搜索面板必须来自 Action 生效搜索视图
+
+- 现象：通用 Search View 解析器已包含面板字段，安装态发布契约却缺少 search_panel，分析页无法取候选及计数。
+- 根因：Action 使用 app.search.config 单独解析，原路径跳过面板字段，模型默认 Search View 编排也可能覆盖 Action 自有面板。
+- 必须：在已解析的 Action Search View 生成面板身份及设置，备用视图编排禁止覆盖面板。候选范围验证必须回读最终发布契约。
+- 验证：唯一 ORM 门禁以已安装劳务报表继承视图核对面板、计数、范围、下钻和工作簿，并用同源码浏览器路径对账。
+- 来源：NATIVE-ANALYSIS-20261215 20a7fdfe6 .runtime/test-baseline/1797320259970949435/receipt.json

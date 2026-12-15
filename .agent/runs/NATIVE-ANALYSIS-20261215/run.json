@@ -52,7 +52,8 @@
     "addons/smart_core/core/native_search_periods.py",
     "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
     "addons/smart_core/core/native_analysis_search_panel.py",
-    "addons/smart_core/tests/test_contract_projection_json_boundaries.py"
+    "addons/smart_core/tests/test_contract_projection_json_boundaries.py",
+    ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {
     "kind": "runtime",
@@ -188,10 +189,10 @@
   },
   "blockers": [
     "ANALYSIS-04 逐分支展开、独立轴分页、自选维度和度量以及当前主窗口和分支 XLSX 导出已有配对证据。更多报表的口径与格式仍待逐项回读。",
-    "ANALYSIS-06 已关闭原生普通多筛选和日期周期。搜索面板、比较期和完整下钻详情页仍待接入。",
+    "ANALYSIS-06 原生普通多筛选、日期周期与平面搜索面板已验收。层级面板、分组多选、依赖域、expand 和无上限面板显式返回未支持，搜索声明的结构变化仍待纳入分析查询版本。比较期和完整下钻详情页待接入。",
     "ANALYSIS-07 资金日报和综合成本的来源事实仍由 RELEASE-10 跟踪。余额快照、成本偏差率、毛利率及跨月份预算口径待验证。"
   ],
-  "next_exact_step": "Project the installed native Search Panel sections through the published Scene and reuse the native ORM range and counter methods inside the authorised analysis scope. Verify the same scope in aggregate, drilldown and XLSX.",
+  "next_exact_step": "Bind the effective Search View declarations to the analysis query revision. Extend Search Panel execution for native hierarchy and dependent comodel domains with separate scope, parent visibility and counter proofs, then use the installed date filters for comparisons.",
   "verification_results": {
     "installed_candidate": "20d1cf29c5982414bcb3944fb822f1d7bf05ff9e",
     "installed_receipt": ".runtime/test-baseline/1797312383651971619/receipt.json",
@@ -753,6 +754,115 @@
           "graphCount": 1,
           "cleared": 3
         }
+      }
+    },
+    "analysis_native_search_panel": {
+      "head": "dd3981f90131945309373e93d480cc11b2600a47",
+      "source_fingerprint": "6115b245c86b2402c37dfb02466ac260e40c9a7f64e99e171493c378ee5360c1",
+      "installed": ".runtime/test-baseline/1797320398628239936/receipt.json",
+      "browser": ".runtime/native-analysis-inventory/panel-browser/browser-receipt.json",
+      "checks": {
+        "labor": {
+          "pivot": 231,
+          "count": 21,
+          "defaultGraphMeasure": "subcontract_settled_amount",
+          "changedGraphMeasure": "labor_amount",
+          "drilldown": 21,
+          "graphDrilldown": 21,
+          "detail": true,
+          "searchFilter": "labor",
+          "filterRetainedInPivot": true,
+          "transpose": true,
+          "levelCollapseAndExpand": true,
+          "rowTotal": 231,
+          "columnTotal": 231,
+          "grandTotal": 231,
+          "defaultSearchGroup": "group_type",
+          "defaultSearchFilter": true,
+          "groupedDrilldown": 21,
+          "branchRowDepth": 2,
+          "branchColumn": true,
+          "branchDrilldown": 21,
+          "searchGroupRetained": "group_project",
+          "dailyPivotGroups": 21,
+          "monthlyPivotGroups": 1,
+          "annualGraph": true,
+          "analysisListRequests": 0,
+          "listRequests": 1
+        },
+        "tax": {
+          "pivot": 52,
+          "graph": 52,
+          "defaultGraphMeasure": "output_tax_amount",
+          "count": 1,
+          "foreignExcluded": true,
+          "annualPivot": true,
+          "analysisListRequests": 0
+        },
+        "axisPaging": {
+          "rowWindow": 24,
+          "columnWindow": 24,
+          "sparseRows": 2,
+          "sparseCells": 0,
+          "lastCells": 2,
+          "grandTotal": 52
+        },
+        "pivotLayout": {
+          "dimensions": [
+            "project_id",
+            "partner_id"
+          ],
+          "measures": [
+            "labor_amount",
+            "__count"
+          ],
+          "total": 52,
+          "count": 26,
+          "firstWindow": true,
+          "branchCount": 1,
+          "drilldown": 1,
+          "reset": true
+        },
+        "pivotExport": {
+          "rootFilename": "pivot.xlsx",
+          "rootTotal": 52,
+          "branchFilename": "pivot-branch.xlsx",
+          "branchTotal": 2
+        },
+        "nativeMultiFilter": {
+          "sameGroupTotal": 231,
+          "crossGroupTotal": 77,
+          "records": 7,
+          "drilldown": 7,
+          "exportTotal": 77,
+          "retainedInGraph": true
+        },
+        "nativeDatePeriods": {
+          "previous": 6,
+          "both": 21,
+          "current": 15,
+          "exportTotal": 15,
+          "drilldown": 1,
+          "graphCount": 1,
+          "cleared": 3
+        },
+        "nativeSearchPanel": {
+          "candidates": 26,
+          "candidateCount": 1,
+          "selected": 2,
+          "pivotTotal": 4,
+          "drilldown": 2,
+          "exportTotal": 4,
+          "graphCount": 2,
+          "cleared": 26,
+          "unsupportedReported": true
+        }
+      },
+      "initial_installed_failure": {
+        "receipt": ".runtime/test-baseline/1797320259970949435/receipt.json",
+        "status": "failed",
+        "pitfall": "PIT-144",
+        "resolution": "Project the Search Panel in the Action Search View and preserve it through view orchestration."
       }
     }
   }
