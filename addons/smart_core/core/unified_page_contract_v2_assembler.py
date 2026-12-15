@@ -2581,6 +2581,7 @@ def _assemble_ui_contract(
                 "runtime_carrier": "ui.contract.v2.layoutContract.calendarProfile",
             },
         }
+    search_contract = _ui_search_contract(source, ui)
     if view_type in {"pivot", "graph"} and collection_view.get(view_type):
         native_analysis = _validated_analysis_projection(collection_view, view_type)
         profile_key = f"{view_type}Profile"
@@ -2612,6 +2613,11 @@ def _assemble_ui_contract(
             "domain": action_scope.get("domainRaw") or action_scope.get("domain"),
             "context": action_scope.get("contextRaw"),
             "search_view": action_facts.get("search"),
+            "search_definition": {
+                key: search_contract[key]
+                for key in ("filters", "group_by", "fields", "search_panel")
+                if key in search_contract
+            },
         })
         contract["layoutContract"][profile_key] = profile
     interaction_mode = _text(_dict(ui.get("head")).get("interaction_mode"))
@@ -2760,7 +2766,6 @@ def _assemble_ui_contract(
     data_source = _ui_contract_data_source(model=model, view_type=view_type, fields=fields, record_id=record_id, source=source, ui=ui)
     if data_source:
         contract["dataContract"]["dataSource"]["primary"] = data_source
-    search_contract = _ui_search_contract(source, ui)
     if search_contract:
         _align_search_contract_order(
             search_contract,

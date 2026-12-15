@@ -4633,7 +4633,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         )
 
         self._ensure_published_scenario_fixture()
-        self.env["ir.ui.view"].create({
+        analysis_search_view = self.env["ir.ui.view"].create({
             "name": "Native report search combination test", "model": "sc.labor.subcontract.report",
             "inherit_id": self.env.ref("smart_construction_core.view_sc_labor_subcontract_report_search").id,
             "arch_db": """<xpath expr="//search" position="inside"><separator/>
@@ -4696,6 +4696,17 @@ class TestScenarioDirectInitialization(TransactionCase):
 
         authority = published_route_authority(env)
         checks = {}
+        pinned_search_queries = {}
+
+        def analysis_contract(scene, view_type):
+            delivery = UiContractV2Handler(env).handle({"params": {
+                "source_type": "scene_contract", "scene_key": scene, "view_type": view_type,
+                "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            }}).to_legacy_dict()
+            self.assertTrue(delivery["ok"], delivery)
+            return delivery["data"]
+
         for menu_key, dimension, measure, count, amount, rows, graph_measure in (
             ("labor_subcontract_report", "fact_date", "labor_amount", 23, 271,
              ["project_id", "fact_type", "partner_id"], "subcontract_settled_amount"),
@@ -4707,13 +4718,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             self.assertEqual(len(matches), 1, matches)
             scene = matches[0]["scene_key"]
             for view_type in ("pivot", "graph"):
-                delivery = UiContractV2Handler(env).handle({"params": {
-                    "source_type": "scene_contract", "scene_key": scene, "view_type": view_type,
-                    "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
-                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-                }}).to_legacy_dict()
-                self.assertTrue(delivery["ok"], delivery)
-                view = delivery["data"]
+                view = analysis_contract(scene, view_type)
                 declared = view["layoutContract"][f"{view_type}Profile"]
                 controls = view["actionContract"]["surfacePolicies"]
                 self.assertIn("filters_primary_max", controls)
@@ -4940,6 +4945,11 @@ class TestScenarioDirectInitialization(TransactionCase):
                     self.assertEqual(combined["search"]["activeFilters"], keys)
                     self.assertEqual(combined["totals"], {"recordCount": 2, "measures": {measure: 40}})
                     self.assertEqual(query({**combined_request, "drilldown": combined["groups"][0]["key"]})["recordCount"], 2)
+                    pinned_search_queries[view_type] = (
+                        combined_request, combined["groups"][0]["key"],
+                        view["searchContract"]["nativeIdentity"]["viewId"],
+                    )
+
                     query({**combined_request, "search_filters": ["labor"], "drilldown": combined["groups"][0]["key"]},
                           "ANALYSIS_DRILLDOWN_CHANGED")
                     default_scope, _, _, _, labels, active, _date_controls = _search_scope(
@@ -5053,6 +5063,26 @@ class TestScenarioDirectInitialization(TransactionCase):
                     self.assertEqual(excluded["totals"]["recordCount"], 0)
                     query({**params, "search_filter": "missing-native-filter"}, "ANALYSIS_FILTER_UNAVAILABLE")
                 checks[f"{menu_key}.{view_type}"] = {"amount": amount, "records": count}
+        # Keep the Action, Search View, filter name and dimensions unchanged while editing its native domain.
+        original_search_arch = analysis_search_view.arch_db
+        analysis_search_view.write({"arch_db": original_search_arch.replace("2026-02-15", "2026-02-01")})
+        for view_type, (previous, drill_key, search_view_id) in pinned_search_queries.items():
+            changed = analysis_contract(previous["scene_key"], view_type)
+            changed_search = changed["searchContract"]
+            matching_filter = next(row for row in changed_search["filters"] if row["key"] == "after_mid_feb")
+            self.assertIn("2026-02-01", matching_filter["domain_raw"])
+            self.assertEqual(changed_search["nativeIdentity"]["viewId"], search_view_id)
+            current_revision = changed["layoutContract"][f"{view_type}Profile"]["queryRevision"]
+            self.assertNotEqual(previous["query_revision"], current_revision)
+            query(previous, "ANALYSIS_CONTRACT_CHANGED")
+            query({**previous, "drilldown": drill_key}, "ANALYSIS_CONTRACT_CHANGED")
+            if view_type == "pivot":
+                query({**previous, "pivot_export": "xlsx"}, "ANALYSIS_CONTRACT_CHANGED")
+            updated = {**previous, "query_revision": current_revision}
+            self.assertEqual(query(updated)["totals"], {"recordCount": 23, "measures": {"labor_amount": 271}})
+            query({**updated, "drilldown": drill_key}, "ANALYSIS_DRILLDOWN_CHANGED")
+        analysis_search_view.write({"arch_db": original_search_arch})
+        checks["search_revision"] = {"views": sorted(pinned_search_queries), "old_amount": 40, "new_amount": 271}
         # Exercise child pagination with native date buckets from the installed report.
         paging_project = self.env["project.project"].with_company(company).create({
             "name": "Analysis branch paging", "code": "ANALYSIS-PAGING", "company_id": company.id, "user_id": actor.id,
