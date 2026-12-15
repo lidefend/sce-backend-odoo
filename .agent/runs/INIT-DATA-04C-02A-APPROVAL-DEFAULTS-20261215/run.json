@@ -127,10 +127,22 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the R2 description-merge and company-policy-targeting fixes, push the existing PR branch, then read the new exact HEAD and four required CI results for independent review; do not merge or deploy.",
+  "next_exact_step": "Completed: PR #1270 was independently approved, four required CI checks succeeded on the reviewed head, and the protected squash merge completed with a byte-identical tree.",
+  "completion": {
+    "batch": "approved",
+    "mainline": "merged",
+    "pull_request": 1270,
+    "reviewed_head": "ce5b6d274164b2865c625a4fe370691c97e8a32b",
+    "merge_commit": "ce5b04d0f8710d8865409f34e8c63483bb8110af",
+    "reviewed_tree": "589a11e5344efbe0765d98647b037d83401b7cbd",
+    "merge_tree": "589a11e5344efbe0765d98647b037d83401b7cbd",
+    "tree_match": true,
+    "deployment": "not_run",
+    "user_acceptance": "not_started"
+  },
   "id": "INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215",
   "branch": "feature/init-data-04c-02a-approval-defaults",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215.yaml",
   "record": "docs/ops/iterations/init_data_04c_02a_approval_defaults_20261215.md"
 }
