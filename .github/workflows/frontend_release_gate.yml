@@ -355,13 +355,24 @@ jobs:
           control_checkout_helper="${RUNNER_TEMP}/sce-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-performance-control-checkout.sh"
           cp scripts/ci/frontend_performance_control_checkout.sh "${control_checkout_helper}"
           chmod 700 "${control_checkout_helper}"
+          identity_helper="scripts/common/frontend_release_ci_identity.sh"
           restore_candidate_checkout() {
+            if [ "$(git rev-parse HEAD)" = "${control_sha}" ]; then
+              SC_FRONTEND_RELEASE_CONTROL_SHA="${control_sha}" \
+                bash "${identity_helper}" backend-phase "${GITHUB_WORKSPACE}" stop
+            fi
             SC_PERFORMANCE_CONTROL_ROOT="${GITHUB_WORKSPACE}" \
               bash "${control_checkout_helper}" restore "${CHECKOUT_SHA}"
+            bash "${identity_helper}" backend-phase "${GITHUB_WORKSPACE}" start
           }
+          # The source tree is mounted into Odoo. Stop the current process
+          # before switching to prevent already imported modules from surviving.
           trap restore_candidate_checkout EXIT
+          bash "${identity_helper}" backend-phase "${GITHUB_WORKSPACE}" stop
           SC_PERFORMANCE_CONTROL_ROOT="${GITHUB_WORKSPACE}" \
             bash "${control_checkout_helper}" prepare "${CHECKOUT_SHA}" "${control_sha}"
+          SC_FRONTEND_RELEASE_CONTROL_SHA="${control_sha}" \
+            bash "${identity_helper}" backend-phase "${GITHUB_WORKSPACE}" start
           set +e
           DELIVERY_HARDENING_ARTIFACTS_DIR="${control_dir}" \
             DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="${PERFORMANCE_SESSION_ID}" \
@@ -505,6 +516,7 @@ jobs:
       - name: Upload current-run non-sensitive release evidence
         if: >-
           always() && (
+            steps.performance_control.outcome != 'skipped' ||
             steps.performance.outcome != 'skipped' ||
             steps.release.outcome != 'skipped' ||
             steps.payment_request_diagnostic.outcome != 'skipped'

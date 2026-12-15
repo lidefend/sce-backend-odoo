@@ -108,7 +108,7 @@ Generated from repository source files. This report is informational during the 
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 998 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 922 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
-| 706 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
+| 718 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
 | 551 | Shell script | `scripts/ops/audit_project_actions.sh` |
 
@@ -226,11 +226,11 @@ Generated from repository source files. This report is informational during the 
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 937 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 934 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
+| 925 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 916 | Python source | `scripts/verify/frontend_decision_authority.py` |
-| 915 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 908 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
@@ -292,7 +292,7 @@ Generated from repository source files. This report is informational during the 
 | 346 | Shell script | `scripts/ci/orm_result_guard.sh` |
 | 343 | YAML workflow | `.github/workflows/infra-stage-gate.yml` |
 | 330 | Shell script | `scripts/release/immutable_candidate_build.sh` |
-| 301 | Shell script | `scripts/common/frontend_release_ci_identity.sh` |
+| 326 | Shell script | `scripts/common/frontend_release_ci_identity.sh` |
 | 278 | Shell script | `scripts/verify/local_dev_payment_request_floorplan_readonly.sh` |
 | 271 | Shell script | `scripts/contract/gate_contract.sh` |
 | 271 | Shell script | `scripts/verify/production_blocker_image.sh` |

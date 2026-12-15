@@ -51,7 +51,10 @@
     "scripts/verify/frontend_delivery_hardening_browser.mjs",
     "scripts/verify/frontend_runtime_performance_sample.mjs",
     "scripts/verify/test_local_dev_runtime_performance.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    ".github/workflows/frontend_release_gate.yml",
+    "scripts/common/frontend_release_ci_identity.sh",
+    "scripts/verify/test_frontend_release_ci_identity.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -218,7 +221,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Verify same-environment payment-create timing and J09 at the precise candidate. Break down the 304 dispatch and native onchange stages.",
+  "next_exact_step": "Verify each performance phase starts Odoo from its exact checkout, then read the paired payment-create and company-switch timings and J09 browser result.",
   "verification_results": {
     "initial_product_facts": ".runtime/test-baseline/1797336470692821814/receipt.json",
     "settlement_effective_view": ".runtime/release-gate-baseline/installed-settlement-view.json",

@@ -479,6 +479,48 @@ else:
             },
         }
 
+    def test_backend_phase_binds_the_running_process_to_the_current_source(self) -> None:
+        workspace = Path(self.temp.name) / "phase-workspace"
+        trace = workspace / "trace"
+        compose = workspace / "scripts/common/compose.sh"
+        compose.parent.mkdir(parents=True)
+        compose.write_text(
+            """compose_dev() { printf 'compose:%s:%s\\n' "$SC_SOURCE_REVISION" "$*" >> "$TRACE"; }\n"""
+        )
+        entry = workspace / "config/acceptance/isolated_entry_identity.v1.env"
+        entry.parent.mkdir(parents=True)
+        entry.write_text("SC_ENTRY_NAMESPACE=test\n")
+        shell = """
+source "$VALIDATOR"
+validate_frozen_frontend_release_ci_resources() {
+  printf 'validate:%s\n' "$2" >> "$TRACE"
+  [[ "${DENY:-}" != "$2" ]]
+}
+frontend_release_ci_backend_phase "$1" "$WORKSPACE"
+"""
+        env = {
+            **os.environ,
+            "VALIDATOR": str(VALIDATOR), "WORKSPACE": str(workspace), "TRACE": str(trace),
+            "CHECKOUT_SHA": self.head, "SC_SOURCE_REVISION": self.head,
+            "COMPOSE_PROJECT_NAME": self.project,
+        }
+        control = "b" * 40
+        for operation, extra, calls in (
+            ("stop", {}, [f"compose:{self.head}:stop odoo", f"compose:{self.head}:rm -f odoo"]),
+            ("start", {"SC_FRONTEND_RELEASE_CONTROL_SHA": control},
+             [f"compose:{control}:up -d --no-deps --build --wait odoo", "validate:required"]),
+            ("start", {}, [f"compose:{self.head}:up -d --no-deps --build --wait odoo", "validate:required"]),
+            ("start", {"DENY": "optional"}, []),
+        ):
+            with self.subTest(operation=operation, extra=extra):
+                trace.unlink(missing_ok=True)
+                result = subprocess.run(
+                    ["bash", "-euo", "pipefail", "-c", shell, "test", operation],
+                    env={**env, **extra}, text=True, capture_output=True,
+                )
+                self.assertEqual(result.returncode, 2 if "DENY" in extra else 0, result.stderr)
+                self.assertEqual(trace.read_text().splitlines(), ["validate:optional", *calls])
+
     def test_resource_reuse_requires_same_frozen_sha_project_and_volumes(self) -> None:
         self.assertEqual(self.run_identity_command("freeze").returncode, 0)
         state = self.valid_resource_state()

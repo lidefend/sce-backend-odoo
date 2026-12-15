@@ -57,7 +57,11 @@
         "scripts/verify/frontend_delivery_hardening_browser.mjs",
         "scripts/verify/frontend_runtime_performance_sample.mjs",
         "scripts/verify/test_local_dev_runtime_performance.py",
-        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        ".github/workflows/frontend_release_gate.yml",
+        "scripts/common/frontend_release_ci_identity.sh",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "scripts/verify/test_frontend_release_ci_identity.py"
       ],
       "product_behavior": "Payment-read authority governs settlement compliance fields. Scene bootstrap failures use the declared error surface and recovery action. Company changes persist the authoritative session snapshot after system.init. Native onchange reuses the authorized draft projection within one execution and evaluates verified native output against it."
     },
