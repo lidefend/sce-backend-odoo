@@ -1180,3 +1180,19 @@
 - 必须：缓存源令牌绑定原生 Search View 结构和继承事实，分析查询版本绑定交付的搜索声明。
 - 验证：在安装态与真实浏览器热缓存中原地改域，核对新聚合金额，旧统计、下钻与工作簿请求拒绝。
 - 来源：NATIVE-ANALYSIS-20261215 2451cac6c .runtime/test-baseline/1797321166544105875/receipt.json
+
+### PIT-146 — 前端调用新 Intent 时必须发布其契约目录
+
+- 现象：实际分析请求可执行，但集成预检没有办法从前端清单确认分析 Intent 已发布。
+- 根因：回读覆盖了运行态处理器，生成目录与前端权威登记未同步。
+- 必须：新增 Intent 同时生成发布目录并登记前端消费出处，保持静态守卫与运行态契约证明。
+- 验证：verify.contract.catalog 与 verify.frontend.decision_authority.unit 均通过。
+- 来源：NATIVE-ANALYSIS-20261215 .runtime/native-analysis-inventory/hierarchy-generated-preflight-r2.log
+
+### PIT-147 — 分析页原生控件的职责应由设计系统接管
+
+- 现象：透视和层级筛选通过运行回读，但发布预检识别出分析页、配置面板与矩阵的原生行为绕过。
+- 根因：分析页面直接管理控件 DOM 和按钮外观，未复用设计系统控制入口。
+- 必须：使用共享折叠、单复选和按钮，原生选择器与矩阵的 HTML 语义落在设计系统适配器。
+- 验证：ci.generated_evidence.preflight 与 verify.frontend.primitive_adapter.unit 均通过，并按实际交互标签回读浏览器。
+- 来源：NATIVE-ANALYSIS-20261215 .runtime/native-analysis-inventory/hierarchy-generated-preflight-r3.log

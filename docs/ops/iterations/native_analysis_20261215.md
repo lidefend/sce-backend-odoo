@@ -163,3 +163,11 @@ ActionView 在完成页面预检后按分析视图进入场景聚合查询。查
 安装库保持 Action、Search View、筛选键和维度身份不变，只将劳务日期条件从 2 月 15 日改到 2 月 1 日。透视和图表的旧统计、旧下钻与旧 XLSX 请求在执行前返回版本冲突。获取新版本后得到 23 条、合计 271，旧范围为 2 条、合计 40。将旧下钻身份与新版本混用仍被拒绝。真实菜单浏览器保留同一场景和筛选选择，缓存热态从 77 更新到 231，旧统计、旧下钻和旧导出均被拒绝。安装态回执 `.runtime/test-baseline/1797321325650472934/receipt.json`，浏览器回执 `.runtime/native-analysis-inventory/search-revision-browser/browser-receipt.json`。
 
 层级面板后续使用原生范围方法取得父节点和汇总计数。关联字段的 `child_of` 展开走原生高权限路径，执行端还需裁决关联记录的读取范围，再与报表场景范围求交集。Odoo 的关系型 `any` 在普通多对一字段调用关联模型的原生查询规则，`auto_join` 走不同的分支，接入时要逐项验证。同一针对此层级的测试需要覆盖已授权父节点、不可读后代、分支计数和导出。 [原生面板层级与计数](https://github.com/odoo/odoo/blob/17.0/addons/web/models/models.py#L454-L522) · [Odoo 关系树域实现](https://github.com/odoo/odoo/blob/17.0/odoo/osv/expression.py#L819-L846)
+
+### 层级搜索面板
+
+层级面板直接消费发布 Search View 的多对一层级声明，复用 Odoo 的父节点、候选和汇总计数。范围计算先加关联记录读取规则，再由原生范围去掉断开的父链。用户选中父节点后，聚合、下钻与 XLSX 都使用同一批可读后代身份，并与公司、项目和报表记录权限取交集。浏览器按服务端父节点关系排列选项和计数。 [Odoo 原生层级范围](https://github.com/odoo/odoo/blob/17.0/addons/web/models/models.py#L618-L681)
+
+安装态同一报表包含可读叶子、不可读直接后代、藏在不可读父节点下的可读叶子，以及跨项目和跨公司对照。选择父节点得到 2 条、合计 30，选择末端后得到 1 条、合计 11。伪造不可见节点和沿用旧下钻身份均被拒绝。真实菜单验证父节点与中间节点计数为 2、末端为 1；父节点下钻 2 条、工作簿合计 30，切换图表保持选择，清除后恢复报表授权的 5 条。
+
+浏览器验收提交 `69ec0c5fb`，安装态提交 `da11e4d30`。两者的服务端源码及 ORM 验证输入一致，差异限于前端设计系统适配、交付门禁登记与文档。安装态回执 `.runtime/test-baseline/1797322199601716433/receipt.json`，浏览器回执 `.runtime/native-analysis-inventory/hierarchy-browser/browser-receipt.json`。集成预检同步补齐聚合 Intent 的发布目录与权威登记，分析控件和透视表迁入设计系统组合。依赖域、分组多选、扩展候选和比较期已登记为后续范围。

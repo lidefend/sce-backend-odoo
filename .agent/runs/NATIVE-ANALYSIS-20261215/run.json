@@ -198,10 +198,10 @@
   },
   "blockers": [
     "ANALYSIS-04 逐分支展开、独立轴分页、自选维度和度量以及当前主窗口和分支 XLSX 导出已有配对证据。更多报表的口径与格式仍待逐项回读。",
-    "ANALYSIS-06 原生普通多筛选、日期周期、平面搜索面板及搜索声明的查询版本绑定已验收。层级面板、依赖域、分组多选、扩展候选、比较期和完整下钻详情仍待接入。",
+    "ANALYSIS-06 普通多筛选、日期周期、平面与层级搜索面板、查询版本已验收。依赖域、分组多选、扩展候选、比较期及完整下钻详情继续跟踪。",
     "ANALYSIS-07 资金日报和综合成本的来源事实仍由 RELEASE-10 跟踪。余额快照、成本偏差率、毛利率及跨月份预算口径待验证。"
   ],
-  "next_exact_step": "Use the native Search Panel hierarchy range for parent IDs and counters. Bind parent choice to authorised descendants, prove both report and related-record rules for restricted branches, then extend the native panel to dependent comodel domains.",
+  "next_exact_step": "Publish the verified analysis candidate for protected main integration. Track dependent panel domains, comparisons and industry-specific measures as follow-up scope.",
   "verification_results": {
     "installed_candidate": "20d1cf29c5982414bcb3944fb822f1d7bf05ff9e",
     "installed_receipt": ".runtime/test-baseline/1797312383651971619/receipt.json",
@@ -992,6 +992,157 @@
         "status": "failed",
         "pitfall": "PIT-145",
         "resolution": "Identify the native Search View content and inheritance in the projection cache source token."
+      }
+    },
+    "analysis_search_panel_hierarchy": {
+      "head": "69ec0c5fba3056939c990c02bf7398255108eda7",
+      "source_fingerprint": "f3590b6475363f3269622e1050475bb3e2dcaaa882d611a2d11ebadad495fbf8",
+      "installed_head": "da11e4d307bfe3f62121cb802c1fb98c9bbf0624",
+      "installed_source_fingerprint": "9e332430bcdc34707067bc1deb245b6e43b0918ea13c563c60d34c9e5244f572",
+      "paired_change_scope": [
+        ".agent/runs/NATIVE-ANALYSIS-20261215/run.json",
+        "docs/contract/exports/intent_catalog.json",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/frontend_productization/decision-authority-inventory-v1.json",
+        "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+        "frontend/apps/web/src/components/design-system/ScNativeDisclosure.vue",
+        "frontend/apps/web/src/components/design-system/ScNativeSelect.vue",
+        "frontend/apps/web/src/components/design-system/ScRadio.vue",
+        "frontend/apps/web/src/components/design-system/ScSemanticTable.vue",
+        "frontend/apps/web/src/pages/AnalysisPage.vue",
+        "frontend/apps/web/src/pages/AnalysisPivotControls.vue",
+        "frontend/apps/web/src/pages/AnalysisPivotTable.vue",
+        "scripts/verify/frontend_decision_authority.py"
+      ],
+      "installed": ".runtime/test-baseline/1797322199601716433/receipt.json",
+      "browser": ".runtime/native-analysis-inventory/hierarchy-browser/browser-receipt.json",
+      "checks": {
+        "searchPanelHierarchy": {
+          "rootCount": 2,
+          "middleCount": 2,
+          "leafCount": 1,
+          "subtotal": 30,
+          "drilldown": 2,
+          "exportTotal": 30,
+          "retainedInGraph": true,
+          "cleared": 5,
+          "deniedBranchesHidden": true
+        },
+        "labor": {
+          "pivot": 231,
+          "count": 21,
+          "defaultGraphMeasure": "subcontract_settled_amount",
+          "changedGraphMeasure": "labor_amount",
+          "drilldown": 21,
+          "graphDrilldown": 21,
+          "detail": true,
+          "searchFilter": "labor",
+          "filterRetainedInPivot": true,
+          "transpose": true,
+          "levelCollapseAndExpand": true,
+          "rowTotal": 231,
+          "columnTotal": 231,
+          "grandTotal": 231,
+          "defaultSearchGroup": "group_type",
+          "defaultSearchFilter": true,
+          "groupedDrilldown": 21,
+          "branchRowDepth": 2,
+          "branchColumn": true,
+          "branchDrilldown": 21,
+          "searchGroupRetained": "group_project",
+          "dailyPivotGroups": 21,
+          "monthlyPivotGroups": 1,
+          "annualGraph": true,
+          "analysisListRequests": 0,
+          "listRequests": 1
+        },
+        "tax": {
+          "pivot": 52,
+          "graph": 52,
+          "defaultGraphMeasure": "output_tax_amount",
+          "count": 1,
+          "foreignExcluded": true,
+          "annualPivot": true,
+          "analysisListRequests": 0
+        },
+        "axisPaging": {
+          "rowWindow": 24,
+          "columnWindow": 24,
+          "sparseRows": 2,
+          "sparseCells": 0,
+          "lastCells": 2,
+          "grandTotal": 52
+        },
+        "pivotLayout": {
+          "dimensions": [
+            "project_id",
+            "partner_id"
+          ],
+          "measures": [
+            "labor_amount",
+            "__count"
+          ],
+          "total": 52,
+          "count": 26,
+          "firstWindow": true,
+          "branchCount": 1,
+          "drilldown": 1,
+          "reset": true
+        },
+        "pivotExport": {
+          "rootFilename": "pivot.xlsx",
+          "rootTotal": 52,
+          "branchFilename": "pivot-branch.xlsx",
+          "branchTotal": 2
+        },
+        "nativeMultiFilter": {
+          "sameGroupTotal": 231,
+          "crossGroupTotal": 77,
+          "records": 7,
+          "drilldown": 7,
+          "exportTotal": 77,
+          "retainedInGraph": true
+        },
+        "nativeDatePeriods": {
+          "previous": 6,
+          "both": 21,
+          "current": 15,
+          "exportTotal": 15,
+          "drilldown": 1,
+          "graphCount": 1,
+          "cleared": 3
+        },
+        "nativeSearchPanel": {
+          "candidates": 26,
+          "candidateCount": 1,
+          "selected": 2,
+          "pivotTotal": 4,
+          "drilldown": 2,
+          "exportTotal": 4,
+          "graphCount": 2,
+          "cleared": 26,
+          "unsupportedReported": true
+        },
+        "searchRevision": {
+          "oldAmount": 77,
+          "newAmount": 231,
+          "sameScene": true,
+          "rejected": [
+            "aggregate",
+            "drilldown",
+            "xlsx"
+          ],
+          "oldDrillWithNewRevisionRejected": true
+        }
+      },
+      "integration_preflight": {
+        "initial_failures": [
+          "PIT-146",
+          "PIT-147"
+        ],
+        "status": "passed",
+        "generated_guard_log": ".runtime/native-analysis-inventory/hierarchy-generated-release.log",
+        "primitive_guard_log": ".runtime/native-analysis-inventory/hierarchy-primitive-release.log"
       }
     }
   }
