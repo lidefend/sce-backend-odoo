@@ -19,7 +19,8 @@ rewriting Git history.
 | Professional quality | `PIT-017` validation-tool defect: the payment submitter and finance reviewer used capability-only synthetic principals but lacked the project-funding read capability required to read `payment.request.amount`. Both principals now receive that existing capability. No product ACL or record rule is broadened. |
 | Frontend release | `PIT-017` validation-tool defect: assertions compared `Intl.NumberFormat` output against one ICU symbol spelling, while supported Node 22 ICU returns `CN¥` instead of `¥`. The affected assertions accept both spellings while retaining exact grouping, decimal precision and sign checks. |
 | Frontend release | P1 declaration defect: settlement compliance visibility included business-config and material-read groups whose effective closures cannot read `payment.request`. Those two groups are removed from the four settlement fields, aligning visibility with the existing payment-request read authority without expanding access. |
-| Incremental selection | P4 ownership gap: the repository history exception registries had no explicit path-to-target registration, so the local incremental planner rejected the security-registry change. They now map to `verify.repository.clean_history`. |
+| History guard | P4 scoped-exception defect: candidate-ancestry scans treated repository-wide exceptions that remain live on other public refs as stale. Candidate mode now accepts an unused exception only when the exact blob/path is still reachable from another public ref; genuinely unreachable entries still fail `RH021`. |
+| Incremental selection | P4 ownership gap: the repository history exception registries had no explicit path-to-target registration, so the local incremental planner rejected the security-registry change. The two `config/security` registries now map to `verify.repository.clean_history`; the existing personal-data registry mapping remains unchanged so its selected target set does not widen. |
 
 The merge-policy and release-candidate gates fail because those prerequisite gates fail.
 
@@ -32,7 +33,11 @@ approval behavior, payment-request ACLs, deployment configuration or Practice.
 
 | Entry | Result |
 | --- | --- |
-| `make verify.repository.clean_history` | PASS: history, secret and personal-data scans; 54,435 blobs scanned; zero confirmed findings |
+| `make verify.repository.clean_history` | PASS: history, secret and personal-data scans; 54,479 blobs scanned; zero confirmed findings |
+| `repository_clean_history_guard.py --candidate-head 227edf142…` | PASS: candidate-ancestry scan accepts public-ref-live exceptions and retains three exact live oversized entries |
+| `make verify.repository.clean_history.unit` | PASS: 62 tests across the target and its prerequisite |
+| `make verify.trusted_scan.unit` | PASS: 80 tests |
+| `make verify.frontend.dev.incremental.unit` | PASS: 386 tests |
 | `make verify.node_component_capabilities.unit` | PASS: 17 tests |
 | `make verify.frontend.collection_view_semantics.unit` | PASS |
 | `make verify.frontend.business_semantics.unit` | PASS: 40 tests |
