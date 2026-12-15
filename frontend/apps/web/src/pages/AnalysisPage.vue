@@ -25,8 +25,9 @@
       {{ labels.defaultFilters }} {{ model.defaultFilters.join('、') }}
     </p>
     <div v-if="model.dateFilters.length" class="analysis-pivot-controls">
-      <details v-for="filter in model.dateFilters" :key="filter.key" :data-analysis-date-filter="filter.key">
-        <summary>
+      <details v-for="filter in model.dateFilters" :key="filter.key" :data-analysis-date-filter="filter.key"
+        :open="expandedDateFilter === filter.key">
+        <summary @click.prevent="emit('toggleDateFilter', filter.key)">
           {{ filter.label }}
           <span v-if="filter.activePeriods.length">
             · {{ filter.options.filter(({ key }) => filter.activePeriods.includes(key)).map(({ label }) => label).join('、') }}
@@ -165,6 +166,7 @@ import { buildAnalysisChart, type AnalysisBranchState, type AnalysisSurfaceModel
 const props = defineProps<{
   title: string;
   model: AnalysisSurfaceModel | null;
+  expandedDateFilter: string;
   viewType: AnalysisViewType;
   error: string;
   offset: number;
@@ -191,7 +193,7 @@ const props = defineProps<{
   };
 }>();
 const pivotAxes = ['row', 'column'] as const;
-const emit = defineEmits<{ searchPeriod: [key: string, period: string, checked: boolean]; searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; exportPivot: [branchId?: string]; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
+const emit = defineEmits<{ toggleDateFilter: [key: string]; searchPeriod: [key: string, period: string, checked: boolean]; searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; exportPivot: [branchId?: string]; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
 const activeMeasureNames = computed(() => props.model?.measures.map(({ name }) => name) ?? []);
 const expanded = computed(() => props.branches.map(({ id }) => id));
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);

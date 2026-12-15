@@ -524,6 +524,7 @@
         v-if="status !== 'loading'"
         :title="vm.page.title"
         :model="analysisModel"
+        :expanded-date-filter="expandedAnalysisDateFilter"
         :view-type="viewMode"
         :error="analysisError"
         :offset="analysisRequest?.offset || 0"
@@ -592,6 +593,7 @@
         @interval="selectAnalysisInterval"
         @search-group="selectAnalysisSearchGroup"
         @search-period="selectAnalysisPeriod"
+        @toggle-date-filter="toggleAnalysisDateFilter"
         @drilldown="openAnalysisDrilldown"
         @close-drilldown="clearAnalysisDrilldown"
         @open-record="openAnalysisRecord"
@@ -1111,6 +1113,7 @@ const records = ref<Array<Record<string, unknown>>>([]);
 const activitySurfaceModel = computed(() => resolveActivitySurfaceModel(actionContract.value, records.value));
 const calendarSurfaceModel = computed(() => resolveCalendarSurfaceModel(actionContract.value, records.value));
 const analysisModel = ref<AnalysisSurfaceModel | null>(null);
+const expandedAnalysisDateFilter = ref('');
 const analysisExporting = ref(false);
 const analysisExportError = ref('');
 const analysisBranches = shallowRef<AnalysisBranchState[]>([]);
@@ -2093,6 +2096,10 @@ function toggleAnalysisFilter(key: string) {
 
 function removeAnalysisFilter(key?: string) {
   replaceAnalysisFilters(key ? (analysisModel.value?.activeFilters ?? []).filter((item) => item !== key) : []);
+}
+
+function toggleAnalysisDateFilter(key: string) {
+  expandedAnalysisDateFilter.value = expandedAnalysisDateFilter.value === key ? '' : key;
 }
 
 function selectAnalysisPeriod(key: string, period: string, checked: boolean) {
