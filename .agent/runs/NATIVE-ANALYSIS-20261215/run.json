@@ -53,7 +53,9 @@
     "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
     "addons/smart_core/core/native_analysis_search_panel.py",
     "addons/smart_core/tests/test_contract_projection_json_boundaries.py",
-    ".agent/EXECUTION_PITFALLS.md"
+    ".agent/EXECUTION_PITFALLS.md",
+    "addons/smart_core/utils/load_contract_response_cache.py",
+    "addons/smart_core/tests/test_load_contract_response_cache.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -110,7 +112,8 @@
         "addons/smart_core/core/native_action_search_view.py",
         "addons/smart_core/core/native_relation_search.py",
         "addons/smart_core/core/native_search_periods.py",
-        "addons/smart_core/core/native_analysis_search_panel.py"
+        "addons/smart_core/core/native_analysis_search_panel.py",
+        "addons/smart_core/utils/load_contract_response_cache.py"
       ]
     },
     "native_analysis_assembler": {
