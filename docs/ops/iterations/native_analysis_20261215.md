@@ -117,3 +117,15 @@ ActionView 在完成页面预检后按分析视图进入场景聚合查询。查
 `a96e8a3b7` 将行轴和列轴改为独立分页。数据库先取得当页行组、列组和各自完整统计范围的边际值，再聚合两轴窗口内的交叉项。每轴最多 24 组，空白交叉窗口仍显示行列标签和全范围合计。改变一轴的页码会保留另一轴的页码，并更新分支与下钻身份。
 
 安装库核对列轴从 24 组翻到余下 2 组，行轴身份和全范围总计一致。Chromium 使用 26 个项目、26 个月份的稀疏对角样本。只翻行轴时显示剩余 2 行、首屏 24 列及 0 个交叉组，再翻列轴时显示 2 个交叉组，三个窗口的合计均为 52。劳务与税务真实菜单同时复验原生搜索、分支、隔离和下钻。配对回执见 `.runtime/test-baseline/1797316870098039701/receipt.json` 和 `.runtime/native-analysis-inventory/axis-browser/browser-receipt.json`。
+
+### 透视布局自选
+
+`a3bd5dda7` 已通过配对验收。维度和度量的可选项来自已发布的 Pivot 声明，由服务端按调用人的字段权限和可执行聚合规则投影。可在两个轴上添加、移除及调整维度顺序，至少保留一个度量。当前搜索分组拥有轴布局时，仍可切换度量。布局自选属于当前分析页面，恢复视图设置后重新采用原生默认轴和度量。 [Odoo 字段权限](https://github.com/odoo/odoo/blob/17.0/odoo/models.py#L3173-L3201)
+
+安装态用两项目、两月份和公司对照验证自选维度、计数、分支、下钻和越界拒绝。浏览器用 26 个项目、26 个月份的同一稀疏样本，在第二个轴窗口修改为项目和劳务/分包单位，选中劳务金额与原生计数。行列回到首个窗口，总金额 52、26 条。项目分支小计为 2、1 条，下钻同样为 1 条，恢复设置后保留同一统计范围。回执见 `.runtime/test-baseline/1797317432184084341/receipt.json` 和 `.runtime/native-analysis-inventory/config-browser/browser-receipt.json`。
+
+### 当前透视窗口 XLSX
+
+`30545bf55` 已通过配对验收。导出在当前场景、公司、筛选、分组和轴分页条件下重新执行同一分析查询。工作簿包含当前窗口的单元格以及服务端计算的全范围合计。分支导出使用当前分支、所在轴和分支页的条件，工作簿总计采用完整父组口径。 [Odoo 原生透视导出语义](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/pivot/pivot_renderer.js#L145-L163)
+
+安装态检查 XLSX 内容、当前轴窗口总计、分支小计和不可导出的请求。浏览器实际下载并核对了主窗口总金额 52 与项目分支 2，两条报表继续只读取分析聚合数据。回执见 `.runtime/test-baseline/1797317844131924798/receipt.json` 和 `.runtime/native-analysis-inventory/export-browser/browser-receipt.json`。
