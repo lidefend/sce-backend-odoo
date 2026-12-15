@@ -228,8 +228,8 @@ Generated from repository source files. This report is informational during the 
 | 924 | Python source | `addons/smart_core/tests/test_api_onchange_record_id_boundaries.py` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
+| 917 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 916 | Python source | `addons/smart_core/utils/idempotency.py` |
-| 916 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 915 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 908 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |

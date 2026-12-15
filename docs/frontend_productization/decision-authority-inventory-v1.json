@@ -295,9 +295,9 @@
         2475
       ],
       "occurrences": 4,
-      "classification": "unclassified",
-      "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
-      "ownerLayer": "unresolved"
+      "classification": "contract-derived",
+      "evidence": "addons/smart_core/handlers/api_data_aggregate.py",
+      "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
       "decisionKey": "R2_intent_literal|release.operator.surface|frontend/apps/web/src/views/ReleaseOperatorView.vue",
@@ -1932,12 +1932,11 @@
       "R4_business_state_literal": 130
     },
     "byClassification": {
-      "contract-derived": 82,
-      "excluded-render-interaction": 82,
-      "unclassified": 4
+      "contract-derived": 86,
+      "excluded-render-interaction": 82
     },
-    "unclassified": 4,
-    "contractDerived": 82,
+    "unclassified": 0,
+    "contractDerived": 86,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
     "excludedRenderInteraction": 82
