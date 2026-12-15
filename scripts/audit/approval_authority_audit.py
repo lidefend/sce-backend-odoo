@@ -258,7 +258,7 @@ def _source_files() -> list[Path]:
         root = ROOT / root_name
         if not root.is_dir():
             continue
-        for path in root.rglob("*"):
+        for path in sorted(root.rglob("*")):
             if not path.is_file() or path.suffix not in {".py", ".xml", ".csv"}:
                 continue
             parts = set(path.parts)
@@ -325,7 +325,7 @@ def scan_auxiliary_initialization_sources() -> dict[str, Any]:
             path for path in root.iterdir() if path.is_dir() and (path / "__manifest__.py").is_file()
         ):
             module = module_dir.name
-            for path in module_dir.rglob("*.csv"):
+            for path in sorted(module_dir.rglob("*.csv")):
                 if any(
                     part in {"tests", "migrations", "i18n", "static", "security"}
                     for part in path.parts
@@ -358,7 +358,7 @@ def scan_auxiliary_initialization_sources() -> dict[str, Any]:
             if not hook_names:
                 continue
             function_sources: dict[str, tuple[str, int, set[str], set[str]]] = {}
-            for path in module_dir.rglob("*.py"):
+            for path in sorted(module_dir.rglob("*.py")):
                 if any(part in {"tests", "migrations"} for part in path.parts):
                     continue
                 try:
@@ -666,7 +666,7 @@ def parse_model_facts() -> dict[str, ModelFact]:
             path for path in root.iterdir() if path.is_dir() and (path / "__manifest__.py").is_file()
         ):
             module = module_dir.name
-            for path in module_dir.rglob("*.py"):
+            for path in sorted(module_dir.rglob("*.py")):
                 if any(part in {"tests", "migrations"} for part in path.parts):
                     continue
                 try:

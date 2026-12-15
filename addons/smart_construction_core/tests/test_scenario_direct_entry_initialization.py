@@ -60,6 +60,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                 self.assertIn(relative, ('data/product_scenario_seed.xml', 'data/product_policy_menu_sync.xml'))
                 self.assertEqual(hashlib.sha256((root / relative).read_bytes()).hexdigest(), scope['source_sha256'][path])
         self._assert_standard_approval_initialization_facts()
+        self._assert_default_disabled_submission_flows()
         Dictionary = self.env['sc.dictionary'].sudo()
         expected_dictionaries = {
             'project_type': {
@@ -1558,17 +1559,29 @@ class TestScenarioDirectInitialization(TransactionCase):
         )
         self.assertEqual(len(payment_policy), 1)
         with self.env.cr.savepoint() as maintenance_fixture:
+            from odoo.tools.safe_eval import safe_eval
+
+            maintained_step = payment_policy.step_ids
+            maintained_definition_id = maintained_step.tier_definition_id.id
+            self.assertFalse(maintained_step.tier_definition_id.active)
+
             payment_policy.write({
                 'approval_required': True,
-                'mode': 'linear',
+                'mode': 'single',
             })
-            maintained_step = payment_policy.step_ids
+            self.assertEqual(
+                maintained_step.tier_definition_id.id,
+                maintained_definition_id,
+            )
+            self.assertTrue(maintained_step.tier_definition_id.active)
+            self.assertFalse(maintained_step.tier_definition_id.approve_sequence)
+
+            payment_policy.write({'mode': 'linear'})
             maintained_step.write({
                 'name': '企业财务复核',
                 'sequence': 25,
                 'amount_min': 1000.0,
             })
-            maintained_definition_id = maintained_step.tier_definition_id.id
             before_sync = maintained_step.read([
                 'id',
                 'name',
@@ -1594,6 +1607,50 @@ class TestScenarioDirectInitialization(TransactionCase):
                 maintained_step.tier_definition_id.id,
                 maintained_definition_id,
             )
+            self.assertTrue(maintained_step.tier_definition_id.active)
+            self.assertTrue(
+                maintained_step.tier_definition_id.approve_sequence
+            )
+            self.assertEqual(
+                safe_eval(
+                    maintained_step.tier_definition_id.definition_domain
+                ),
+                [('amount', '>=', 1000.0)],
+            )
+
+            payment_policy.write({'approval_required': False})
+            self.assertEqual(payment_policy.mode, 'none')
+            self.assertFalse(maintained_step.tier_definition_id.active)
+
+            payment_policy.write({
+                'approval_required': True,
+                'mode': 'linear',
+            })
+            self.assertEqual(
+                maintained_step.tier_definition_id.id,
+                maintained_definition_id,
+            )
+            self.assertTrue(maintained_step.tier_definition_id.active)
+            self.assertTrue(
+                maintained_step.tier_definition_id.approve_sequence
+            )
+            self.assertEqual(
+                safe_eval(
+                    maintained_step.tier_definition_id.definition_domain
+                ),
+                [('amount', '>=', 1000.0)],
+            )
+            self.assertEqual(
+                maintained_step.read([
+                    'id',
+                    'name',
+                    'sequence',
+                    'approve_group_id',
+                    'amount_min',
+                    'tier_definition_id',
+                ]),
+                before_sync,
+            )
 
             payment_policy.write({'approval_required': False})
             maintained_step.with_context(skip_delete_guard=True).unlink()
@@ -1602,6 +1659,207 @@ class TestScenarioDirectInitialization(TransactionCase):
             maintenance_fixture.rollback()
         payment_policy.invalidate_recordset()
         self.assertEqual(len(payment_policy.step_ids), 1)
+
+    def _assert_default_disabled_submission_flows(self):
+        flow_savepoint = self.env.cr.savepoint()
+        company = self.env[
+            'sc.tenant.company.registration'
+        ].sudo()._create_non_customer_space(
+            tenant_key='approval-default-disabled-flows',
+            purpose='test',
+            company_name='Approval default disabled flows',
+        ).company_id
+        base_group = self.env.ref('base.group_user')
+        native_project_group = self.env.ref('project.group_project_user')
+        non_customer_data_group = self.env.ref(
+            'smart_core.group_smart_core_non_customer_data_user'
+        )
+        material_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_material_user'
+        )
+        finance_user_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_finance_user'
+        )
+        funding_read_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_project_funding_read'
+        )
+        Users = self.env['res.users'].sudo().with_context(
+            no_reset_password=True
+        )
+        material_actor = Users.create({
+            'name': 'Approval default material actor',
+            'login': 'approval.default.material.actor',
+            'company_id': company.id,
+            'company_ids': [(6, 0, company.ids)],
+            'groups_id': [(6, 0, (
+                base_group
+                | native_project_group
+                | non_customer_data_group
+                | material_group
+            ).ids)],
+        })
+        payment_actor = Users.create({
+            'name': 'Approval default payment actor',
+            'login': 'approval.default.payment.actor',
+            'company_id': company.id,
+            'company_ids': [(6, 0, company.ids)],
+            'groups_id': [(6, 0, (
+                base_group
+                | non_customer_data_group
+                | finance_user_group
+                | funding_read_group
+            ).ids)],
+        })
+
+        with self.env.cr.savepoint() as submission_fixture:
+            approval_policy = self.env['sc.approval.policy'].sudo()
+            self.assertFalse(approval_policy.is_approval_required(
+                'project.material.plan',
+                company=company,
+            ))
+            self.assertFalse(approval_policy.is_approval_required(
+                'payment.request',
+                company=company,
+            ))
+            material_project = self.env['project.project'].sudo().with_company(
+                company
+            ).create({
+                'name': 'Approval default material project',
+                'company_id': company.id,
+                'user_id': material_actor.id,
+            })
+            material_project.message_subscribe(
+                partner_ids=[material_actor.partner_id.id]
+            )
+            unit = self.env.ref('uom.product_uom_unit')
+            MaterialCatalog = self.env['sc.material.catalog'].sudo()
+            material = MaterialCatalog.with_company(company).create({
+                'code': 'APPROVAL-DEFAULT-MATERIAL',
+                'name': '默认审批关闭材料',
+                'company_id': company.id,
+                'spec_model': 'DEFAULT-SPEC',
+                'uom_id': unit.id,
+            })
+            Plan = self.env['project.material.plan'].sudo()
+            invalid_plan = Plan.with_company(company).create({
+                'project_id': material_project.id,
+            })
+            with self.assertRaises(UserError), self.cr.savepoint():
+                invalid_plan.with_user(
+                    material_actor
+                ).with_company(company).with_context(
+                    allowed_company_ids=company.ids
+                ).action_submit()
+            self.assertEqual(invalid_plan.state, 'draft')
+            self.assertFalse(invalid_plan.review_ids)
+
+            valid_plan = Plan.with_company(company).create({
+                'project_id': material_project.id,
+                'line_ids': [(0, 0, {
+                    'material_catalog_id': material.id,
+                    'quantity': 1.0,
+                })],
+            })
+            valid_plan.with_user(
+                material_actor
+            ).with_company(company).with_context(
+                allowed_company_ids=company.ids
+            ).action_submit()
+            valid_plan.invalidate_recordset()
+            self.assertEqual(valid_plan.state, 'approved')
+            self.assertEqual(valid_plan.validation_status, 'no')
+            self.assertFalse(valid_plan.review_ids)
+
+            payment_project = self.env['project.project'].sudo().with_company(
+                company
+            ).create({
+                'name': 'Approval default payment project',
+                'company_id': company.id,
+                'funding_enabled': True,
+                'user_id': payment_actor.id,
+            })
+            payment_project.message_subscribe(
+                partner_ids=[payment_actor.partner_id.id]
+            )
+            partner = self.env['res.partner'].sudo().create({
+                'name': 'Approval default payment partner',
+            })
+            Payment = self.env['payment.request'].sudo()
+            invalid_payment = Payment.with_company(company).create({
+                'name': 'APPROVAL-DEFAULT-PAYMENT-INVALID',
+                'type': 'pay',
+                'project_id': payment_project.id,
+                'partner_id': partner.id,
+                'amount': 100.0,
+                'state': 'draft',
+            })
+            with self.assertRaises(UserError), self.cr.savepoint():
+                invalid_payment.with_user(
+                    payment_actor
+                ).with_company(company).with_context(
+                    allowed_company_ids=company.ids
+                ).action_submit()
+            self.assertEqual(invalid_payment.state, 'draft')
+            self.assertFalse(invalid_payment.review_ids)
+
+            contract = self.env['construction.contract'].sudo().with_company(
+                company
+            ).create({
+                'subject': 'Approval default payment basis',
+                'type': 'in',
+                'project_id': payment_project.id,
+                'partner_id': partner.id,
+            })
+            payment = Payment.with_company(company).create({
+                'name': 'APPROVAL-DEFAULT-PAYMENT-VALID',
+                'type': 'pay',
+                'project_id': payment_project.id,
+                'partner_id': partner.id,
+                'contract_id': contract.id,
+                'amount': 100.0,
+                'state': 'draft',
+            })
+            self.env['payment.request.line'].sudo().with_company(
+                company
+            ).create({
+                'request_id': payment.id,
+                'legacy_line_id': 'APPROVAL-DEFAULT-PAYMENT-LINE',
+                'legacy_parent_id': 'APPROVAL-DEFAULT-PAYMENT-PARENT',
+                'contract_id': contract.id,
+                'amount': payment.amount,
+                'current_pay_amount': payment.amount,
+            })
+            baseline = self.env['project.funding.baseline'].sudo().with_company(
+                company
+            ).create({
+                'project_id': payment_project.id,
+                'total_amount': 1000.0,
+                'period_start': '2026-01-01',
+                'period_end': '2026-12-31',
+                'line_ids': [(0, 0, {
+                    'name': 'Approval default funding plan',
+                    'planned_amount': 1000.0,
+                })],
+            })
+            baseline.action_activate()
+            payment.with_user(
+                payment_actor
+            ).with_company(company).with_context(
+                allowed_company_ids=company.ids
+            ).action_submit()
+            payment.invalidate_recordset()
+            self.assertEqual(payment.state, 'approved')
+            self.assertEqual(payment.validation_status, 'no')
+            self.assertFalse(payment.review_ids)
+            self.assertFalse(self.env['sc.payment.execution'].sudo().search_count([
+                ('payment_request_id', '=', payment.id),
+            ]))
+            self.assertEqual(
+                self.env['tier.review'].sudo().search_count([]),
+                0,
+            )
+            submission_fixture.rollback()
+        flow_savepoint.rollback()
 
     def _assert_role_authority_and_user_import_boundaries(self):
         from odoo.addons.smart_core.handlers.api_data_import import (

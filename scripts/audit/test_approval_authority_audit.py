@@ -7,6 +7,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.audit import approval_authority_audit as audit
 
@@ -339,6 +340,65 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
             finally:
                 audit.OUTPUT_DIR = old_output
                 audit.RUNTIME_EVIDENCE = old_runtime
+
+    def test_model_scan_order_is_independent_of_filesystem_iteration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            module = root / "addons" / "order_probe"
+            models = module / "models"
+            models.mkdir(parents=True)
+            (module / "__manifest__.py").write_text(
+                "{'name': 'order_probe'}\n",
+                encoding="utf-8",
+            )
+            for filename, method_name in (
+                ("a_model.py", "alpha_method"),
+                ("z_model.py", "omega_method"),
+            ):
+                (models / filename).write_text(
+                    "from odoo import models\n"
+                    "class Probe(models.Model):\n"
+                    "    _name = 'order.probe'\n"
+                    f"    def {method_name}(self):\n"
+                    "        return True\n",
+                    encoding="utf-8",
+                )
+
+            original_rglob = Path.rglob
+
+            def rglob_in(reverse):
+                def _walk(path, pattern):
+                    return iter(sorted(
+                        original_rglob(path, pattern),
+                        reverse=reverse,
+                    ))
+                return _walk
+
+            old_root = audit.ROOT
+            audit.ROOT = root
+            try:
+                audit.parse_model_facts.cache_clear()
+                with patch.object(Path, "rglob", rglob_in(False)):
+                    forward = audit.parse_model_facts()
+                audit.parse_model_facts.cache_clear()
+                with patch.object(Path, "rglob", rglob_in(True)):
+                    reverse = audit.parse_model_facts()
+            finally:
+                audit.parse_model_facts.cache_clear()
+                audit.ROOT = old_root
+
+            forward_methods = [
+                method.name
+                for method_list in forward["order.probe"].methods.values()
+                for method in method_list
+            ]
+            reverse_methods = [
+                method.name
+                for method_list in reverse["order.probe"].methods.values()
+                for method in method_list
+            ]
+            self.assertEqual(forward_methods, ["alpha_method", "omega_method"])
+            self.assertEqual(reverse_methods, forward_methods)
 
     def test_runtime_capture_program_compiles(self):
         program = audit._runtime_capture_program(

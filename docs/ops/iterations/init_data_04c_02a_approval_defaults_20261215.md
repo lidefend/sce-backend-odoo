@@ -48,9 +48,17 @@ this batch.
   chains only through explicit fixtures. The sole product fact selector additionally checks
   15 active policies, one stable XMLID step each, 15 inactive definitions, no instances,
   17 labels, no template markers, and enterprise step preservation across repeated sync.
+- R1 adds real non-superuser submissions in the same sole selector. A project material
+  plan and a payment request both advance to `approved` with no `tier.review`; the payment
+  request creates no payment execution. Missing material lines and a missing payment basis
+  still fail and leave draft records unchanged.
+- R1 also reopens the same prefabricated payment policy and verifies the original Tier
+  Definition identity through enabled/single, enabled/linear with a 1000 minimum, repeated
+  sync, disabled, and enabled/linear again. Name, order, group, amount, and domain survive.
 - The approval audit resolves the same runtime readback without hardcoded pass counts,
   rejects missing XMLIDs or archived default policies, and records only G-006, G-011 and
-  G-012 as closed. Generated approval, role and initialization evidence was refreshed.
+  G-012 as closed. Its source scan is now path-sorted; the same generated outputs were
+  proven byte-identical under forward and reverse filesystem traversal.
 - Approval-audit paths are registered against their existing unit/static checks so
   `ci.local.iteration` no longer rejects them as unmapped.
 
@@ -82,10 +90,12 @@ test savepoint and are rolled back. No persistent database migration was perform
 
 | Result | Tool / evidence | Status |
 | --- | --- | --- |
-| Product fact closure | `make verify.product.fact_closure.orm`, exactly 1 selector; database `sc_test_fb488017ee0f_e8e299eb0772`; obligations `database_installation` and `installed_facts_to_generated_contract` | PASS |
+| Product fact closure | `make verify.product.fact_closure.orm`, exactly 1 selector; database `sc_test_fb488017ee0f_2ae76dd25e89`; obligations `database_installation` and `installed_facts_to_generated_contract`; includes real submission and rule reactivation assertions | PASS |
 | Initialization audit runtime | Fresh disposable standard DB `sc_init_std_194868d3707f`; identity matched and cleanup `removed`; source digest `90cadecc5c8019c17a903384daee56c6adb1ec8f41b7e87a6e1de22bc8384da7` (final evidence recomputed against the unchanged installed source) | PASS |
-| Approval audit unit | `make verify.init_data.approval_audit.unit` | 14 PASS |
-| Approval generated reconciliation | `make verify.init_data.approval_audit.static` | 14 PASS |
+| Approval audit unit | `make verify.init_data.approval_audit.unit`, including filesystem-order independence | 15 PASS |
+| Approval generated reconciliation | `make verify.init_data.approval_audit.static` | 15 PASS |
+| Audit generation determinism | Normal and reversed `rglob` traversal produced 9/9 identical outputs | PASS |
+| Related approval flow unit checks | Expense, settlement, contract, material plan, purchase, payment, material settlement and payment execution methods | 8 PASS |
 | Role authority matrix | `make verify.init_data.role_authority_matrix.audit` | PASS |
 | Workflow semantics | `make verify.workflow_action_semantics.guard` | 20 PASS |
 | Generated evidence | `make ci.generated_evidence.preflight` | 18 PASS |
@@ -95,11 +105,24 @@ test savepoint and are rolled back. No persistent database migration was perform
 | Incremental iteration | `make ci.local.iteration` | PASS |
 | Agent ledger | `make verify.agent.ledger.unit` | PASS |
 
-An exploratory invocation of the broad
-`verify.payment.approval_state_machine.unit` target executed 200 tests and reported five
-fixture-interface errors in unchanged `sync_tier_definitions` and rental `action_paid`
-paths (fake objects lack `env.su`; the test module expects different stub shapes). It was
-not part of the selected validation plan and no product fix was made outside this batch.
+### R1 validation debt baseline comparison
+
+The five failing methods from the broad pure-unit target were run against clean archives
+of Base `6a09992ea248ca2ce9a69bd3f82028d6dbca878c` and the original PR candidate
+`19429c7c6e1cb4ae996a4a11d9d87e9d4715906f`:
+
+| Method | Base | Candidate |
+| --- | --- | --- |
+| `test_policy_sync_includes_disabled_steps_to_revoke_stale_definitions` | `AttributeError: 'dict' object has no attribute 'su'` | identical |
+| `test_rental_paid_summary_uses_only_attributed_canonical_posted_totals` | `AttributeError: 'Settlements' object has no attribute 'env'` | identical |
+| `test_rental_partial_or_ambiguous_payment_cannot_confirm` | `AttributeError: 'Settlements' object has no attribute 'env'` | identical |
+| `test_rental_reversal_reopens_confirmation_without_automatic_repayment` | `AttributeError: 'Settlements' object has no attribute 'env'` | identical |
+| `test_rental_settlement_payment_link_cannot_manufacture_paid_fact` | `AttributeError: 'Env' object has no attribute 'su'` | identical |
+
+Both runs executed five tests and returned five identical errors; only temporary paths,
+source line numbers shifted by the earlier template removal, and timing differed. This is
+registered as independent verification debt and is not expanded into this batch. The eight
+selected non-error methods in the same pure-unit file passed.
 
 The full standard/demo initialization ORM audit targets were not re-run: the current
 highest-priority repository invariant permits no ORM selector beyond the sole product fact
