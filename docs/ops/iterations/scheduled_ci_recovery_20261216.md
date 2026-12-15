@@ -19,6 +19,7 @@ rewriting Git history.
 | Professional quality | `PIT-017` validation-tool defect: the payment submitter and finance reviewer used capability-only synthetic principals but lacked the project-funding read capability required to read `payment.request.amount`. Both principals now receive that existing capability. No product ACL or record rule is broadened. |
 | Frontend release | `PIT-017` validation-tool defect: assertions compared `Intl.NumberFormat` output against one ICU symbol spelling, while supported Node 22 ICU returns `CN¥` instead of `¥`. The affected assertions accept both spellings while retaining exact grouping, decimal precision and sign checks. |
 | Frontend release | P1 declaration defect: settlement compliance visibility included business-config and material-read groups whose effective closures cannot read `payment.request`. Those two groups are removed from the four settlement fields, aligning visibility with the existing payment-request read authority without expanding access. |
+| Incremental selection | P4 ownership gap: the repository history exception registries had no explicit path-to-target registration, so the local incremental planner rejected the security-registry change. They now map to `verify.repository.clean_history`. |
 
 The merge-policy and release-candidate gates fail because those prerequisite gates fail.
 
@@ -38,6 +39,8 @@ approval behavior, payment-request ACLs, deployment configuration or Practice.
 | `make verify.frontend.state_dashboard.unit` | PASS: 28 tests |
 | `make verify.frontend.delivery_hardening.guard` | PASS: 47 settlement visibility tests plus delivery guards |
 | `make verify.ci.scheduled_gates` | PASS |
+| `make verify.ci.path_ownership.unit` | PASS: 33 tests |
+| `make verify.ci.workflow.contract` | PASS: 651 tests across the target and its prerequisites |
 | `make ci.generated_evidence.preflight` | PASS; all content-bound generated evidence current |
 | `make verify.agent.ledger.unit` | PASS: 18 tests |
 | `make verify.release.business_completion.orm` | PASS on clean commit `d0a3476aa`: 4/4 tests and `ORM_RESULT_GUARD=PASS` |

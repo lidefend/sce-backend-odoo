@@ -8,6 +8,7 @@
     "docs/ops/iterations/scheduled_ci_recovery_20261216.md",
     "config/security/repository_oversized_blob_exceptions.v1.json",
     "scripts/ci/personal_data_false_positives.json",
+    "config/ci/path_ownership_v1.json",
     "addons/smart_core/tests/test_node_component_capabilities.py",
     "addons/smart_core/tests/test_node_component_validation.py",
     "addons/smart_construction_core/tests/test_approval_contract_closure.py",
@@ -57,6 +58,26 @@
         "config/security/repository_oversized_blob_exceptions.v1.json",
         "scripts/ci/personal_data_false_positives.json",
         "scripts/verify/repository_clean_history_guard.py"
+      ]
+    },
+    "ci_path_ownership": {
+      "target": "verify.ci.path_ownership.unit",
+      "kind": "offline",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_path_ownership.py",
+        "make/ci.mk"
+      ]
+    },
+    "ci_workflow_contract": {
+      "target": "verify.ci.workflow.contract",
+      "kind": "offline",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        "make/ci.mk"
       ]
     },
     "node_component_capabilities": {
