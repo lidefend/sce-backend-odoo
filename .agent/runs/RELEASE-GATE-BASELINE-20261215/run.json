@@ -15,7 +15,8 @@
     "addons/smart_core/tests/test_node_component_capabilities.py",
     "addons/smart_core/tests/test_node_component_validation.py",
     "addons/smart_core/tests/test_record_error_proof.py",
-    "frontend/apps/web/scripts/collection_view_semantics_test.ts"
+    "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+    "addons/smart_construction_core/tests/test_approval_contract_closure.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -80,8 +81,21 @@
         "database_installation",
         "installed_facts_to_generated_contract"
       ]
+    },
+    "release_l3": {
+      "target": "verify.release.business_completion.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+        "scripts/ci/release_business_completion.py"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Validate the three baseline repairs and publish their separate PR for review."
+  "next_exact_step": "Validate the reviewed finance fixture on the new PR #1274 HEAD and re-read all protected checks.",
+  "verification_results": {
+    "initial_product_facts": ".runtime/test-baseline/1797336470692821814/receipt.json",
+    "settlement_effective_view": ".runtime/release-gate-baseline/installed-settlement-view.json",
+    "initial_release_l3_failure": ".runtime/test-baseline/1797337106743328610/odoo.log"
+  }
 }
