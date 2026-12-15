@@ -90,11 +90,11 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         actual = ast.literal_eval(assignment.value)
         self.assertEqual(actual, expected)
 
-    def test_role_matrix_exposes_purchase_gap_and_duplicate_group(self):
+    def test_role_matrix_exposes_purchase_manager_and_duplicate_group(self):
         constants = audit.parse_policy_constants()
         rows, scopes = audit.build_role_scope_matrix(constants, runtime=None)
         self.assertEqual(len(rows), 17)
-        self.assertEqual(scopes["purchase_manager"], [])
+        self.assertEqual(scopes["purchase_manager"], ["purchase_manager"])
         self.assertEqual(scopes["business_admin"], [])
         by_scope = {row["scope_key"]: row for row in rows}
         self.assertEqual(by_scope["contract_user"]["duplicate_group"], "true")
@@ -259,6 +259,85 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         self.assertEqual(by_id["G-006"]["status"], "GAP")
         self.assertEqual(by_id["G-011"]["status"], "GAP")
         self.assertEqual(by_id["G-012"]["status"], "CLOSED")
+
+    def test_purchase_manager_gap_requires_installed_and_materialized_role_facts(
+        self,
+    ):
+        constants = audit.parse_policy_constants()
+        records, functions = audit.parse_approval_xml()
+        policies, steps, replaced = audit.build_policy_facts(
+            constants, records, runtime=None
+        )
+        business = audit.build_business_inventory(
+            constants,
+            audit.parse_model_facts(),
+            policies,
+        )
+        _roles, role_scopes = audit.build_role_scope_matrix(
+            constants,
+            runtime=None,
+        )
+        base_runtime = {
+            "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "environment_company_id": 7,
+            "installed_role_catalog": [
+                {
+                    "role_code": "purchase_manager",
+                    "enterprise_role": True,
+                    "capability_group_xmlids": [
+                        audit.PURCHASE_APPROVAL_GROUP_XMLID,
+                    ],
+                    "business_capabilities": ["purchase.approve"],
+                },
+            ],
+            "installed_business_roles": [
+                {
+                    "code": "purchase_manager",
+                    "source_kind": "product_default",
+                    "state": "enabled",
+                    "company_id": 7,
+                    "current_version_id": 42,
+                    "capability_group_xmlids": [
+                        audit.PURCHASE_APPROVAL_GROUP_XMLID,
+                    ],
+                    "business_capabilities": ["purchase.approve"],
+                },
+            ],
+        }
+
+        def purchase_gap(runtime):
+            gaps = audit.build_gap_register(
+                policies,
+                steps,
+                replaced,
+                role_scopes,
+                business,
+                runtime,
+                constants=constants,
+                functions=functions,
+            )
+            return {
+                row["gap_id"]: row
+                for row in gaps
+            }["G-001"]
+
+        self.assertEqual(purchase_gap(base_runtime)["status"], "CLOSED")
+        missing_materialized = deepcopy(base_runtime)
+        missing_materialized["installed_business_roles"] = []
+        self.assertEqual(
+            purchase_gap(missing_materialized)["status"],
+            "GAP",
+        )
+        disabled = deepcopy(base_runtime)
+        disabled["installed_business_roles"][0]["state"] = "disabled"
+        self.assertEqual(purchase_gap(disabled)["status"], "GAP")
+        wrong_company = deepcopy(base_runtime)
+        wrong_company["installed_business_roles"][0]["company_id"] = 8
+        self.assertEqual(purchase_gap(wrong_company)["status"], "GAP")
+        unverified = deepcopy(base_runtime)
+        unverified["verification_status"] = "NOT_VERIFIED"
+        self.assertEqual(purchase_gap(unverified)["status"], "GAP")
 
     def test_static_generation_is_deterministic_and_has_required_outputs(self):
         with tempfile.TemporaryDirectory() as temp:

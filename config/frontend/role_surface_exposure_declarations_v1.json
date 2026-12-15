@@ -197,6 +197,15 @@
       "identity_evidence": "标准企业角色 purchase_user，由产品默认角色版本绑定 smart_construction_core.group_sc_role_purchase_user 身份组。",
       "rationale": "标准企业角色采用能力发现模式；可达入口由角色能力闭包、字段权限、记录规则和契约准入共同裁决。"
     },
+    "purchase_manager": {
+      "label": "采购主管",
+      "delivery_mode": "capability_discover",
+      "identity_groups": [
+        "smart_construction_core.group_sc_role_purchase_manager"
+      ],
+      "identity_evidence": "标准企业角色 purchase_manager，由产品默认角色版本绑定 smart_construction_core.group_sc_role_purchase_manager 身份组。",
+      "rationale": "标准企业角色采用能力发现模式；可达入口由角色能力闭包、字段权限、记录规则和契约准入共同裁决。"
+    },
     "material_user": {
       "label": "物资经办",
       "delivery_mode": "capability_discover",

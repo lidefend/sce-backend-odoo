@@ -186,21 +186,1119 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_194868d3707f",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_194868d3707f/capture.log",
-  "capture_log_sha256": "6b27e236082eec1fe5bee990e64ff7de6be89db2a7e9587635e56fabda57d38b",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_659c22ac71ec",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_659c22ac71ec/capture.log",
+  "capture_log_sha256": "9394aac782f07f5afe7294c203ae425a3dc67b7f6feb152e4a8e166a0f8fc3d4",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "database": "sc_init_std_194868d3707f",
+  "database": "sc_init_std_659c22ac71ec",
   "database_identity": {
-    "expected_database": "sc_init_std_194868d3707f",
+    "expected_database": "sc_init_std_659c22ac71ec",
     "matched": true,
-    "observed_database": "sc_init_std_194868d3707f"
+    "observed_database": "sc_init_std_659c22ac71ec"
   },
   "database_role": "disposable_standard",
   "environment_company_id": 1,
-  "install_log_sha256": "2bf75e9749188afc6a4c614103d8c894c66202a6156a3cb15635d267db042856",
-  "installed_source_digest": "90cadecc5c8019c17a903384daee56c6adb1ec8f41b7e87a6e1de22bc8384da7",
+  "install_log_sha256": "e97b06b56f4cca9a3f5aa32bc01177ed4f2649acaa8ad1673aa983a8cb01cad3",
+  "installed_business_roles": [
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [],
+      "capability_group_xmlids": [],
+      "code": "business_config_admin",
+      "company_id": 1,
+      "current_version_id": 1,
+      "name": "业务配置管理员",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "business.executive_approve",
+        "contract.view",
+        "cost.view",
+        "data.view",
+        "finance.view",
+        "material.view",
+        "project.view",
+        "purchase.view",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_cost_read",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_executive_approver",
+        "smart_construction_core.group_sc_cap_finance_read",
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_settlement_read"
+      ],
+      "code": "executive",
+      "company_id": 1,
+      "current_version_id": 2,
+      "name": "管理层",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.view",
+        "data.view",
+        "project.view",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "code": "owner",
+      "company_id": 1,
+      "current_version_id": 3,
+      "name": "企业负责人",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.view",
+        "cost.operate",
+        "cost.view",
+        "data.view",
+        "finance.view",
+        "material.approve",
+        "material.operate",
+        "material.view",
+        "project.approve",
+        "project.operate",
+        "project.view",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_cost_read",
+        "smart_construction_core.group_sc_cap_cost_user",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_finance_read",
+        "smart_construction_core.group_sc_cap_material_manager",
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_material_user",
+        "smart_construction_core.group_sc_cap_project_manager",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_project_user",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "code": "pm",
+      "company_id": 1,
+      "current_version_id": 4,
+      "name": "项目经理",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.operate",
+        "contract.view",
+        "data.view",
+        "partner.manage",
+        "project.view",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contact_manager",
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_contract_user",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "code": "operation_user",
+      "company_id": 1,
+      "current_version_id": 5,
+      "name": "经营经办",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.approve",
+        "contract.operate",
+        "contract.view",
+        "data.view",
+        "partner.manage",
+        "project.view",
+        "settlement.approve",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contact_manager",
+        "smart_construction_core.group_sc_cap_contract_manager",
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_contract_user",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_settlement_manager",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "code": "operation_manager",
+      "company_id": 1,
+      "current_version_id": 6,
+      "name": "经营主管",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "cost.view",
+        "data.view",
+        "finance.approve",
+        "finance.operate",
+        "finance.view",
+        "material.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_cost_read",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_finance_manager",
+        "smart_construction_core.group_sc_cap_finance_read",
+        "smart_construction_core.group_sc_cap_finance_user",
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "code": "finance",
+      "company_id": 1,
+      "current_version_id": 7,
+      "name": "财务主管",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "data.view",
+        "finance.operate",
+        "finance.view",
+        "material.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_finance_read",
+        "smart_construction_core.group_sc_cap_finance_user",
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "code": "finance_user",
+      "company_id": 1,
+      "current_version_id": 8,
+      "name": "财务经办",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.approve",
+        "contract.operate",
+        "contract.view",
+        "project.view",
+        "settlement.approve",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_manager",
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_contract_user",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_settlement_manager",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "code": "contract_manager",
+      "company_id": 1,
+      "current_version_id": 9,
+      "name": "合同管理员",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "material.view",
+        "project.view",
+        "purchase.operate",
+        "purchase.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_purchase_user"
+      ],
+      "code": "purchase_user",
+      "company_id": 1,
+      "current_version_id": 10,
+      "name": "采购经办",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "project.view",
+        "purchase.approve",
+        "purchase.operate",
+        "purchase.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_purchase_manager",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_purchase_user"
+      ],
+      "code": "purchase_manager",
+      "company_id": 1,
+      "current_version_id": 11,
+      "name": "采购主管",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "material.operate",
+        "material.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_material_user",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "code": "material_user",
+      "company_id": 1,
+      "current_version_id": 12,
+      "name": "物资经办",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "material.approve",
+        "material.operate",
+        "material.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_material_manager",
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_material_user",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "code": "material_manager",
+      "company_id": 1,
+      "current_version_id": 13,
+      "name": "物资主管",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.view",
+        "project.view",
+        "purchase.view",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "code": "settlement_user",
+      "company_id": 1,
+      "current_version_id": 14,
+      "name": "结算经办",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "cost.approve",
+        "cost.operate",
+        "cost.view",
+        "data.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_cost_manager",
+        "smart_construction_core.group_sc_cap_cost_read",
+        "smart_construction_core.group_sc_cap_cost_user",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "code": "cost",
+      "company_id": 1,
+      "current_version_id": 15,
+      "name": "成本管理",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.view",
+        "project.view",
+        "purchase.operate",
+        "purchase.view",
+        "settlement.approve",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_purchase_user",
+        "smart_construction_core.group_sc_cap_settlement_manager",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "code": "settlement_manager",
+      "company_id": 1,
+      "current_version_id": 16,
+      "name": "结算主管",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "accounting.manage",
+        "accounting.operate",
+        "accounting.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_accounting_manager",
+        "smart_construction_core.group_sc_cap_accounting_read",
+        "smart_construction_core.group_sc_cap_accounting_user",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "code": "accounting",
+      "company_id": 1,
+      "current_version_id": 17,
+      "name": "会计账务",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "project.operate",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_project_user"
+      ],
+      "code": "project_member",
+      "company_id": 1,
+      "current_version_id": 18,
+      "name": "项目成员",
+      "source_kind": "product_default",
+      "state": "enabled"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "partner.manage",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contact_manager",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "code": "partner_manager",
+      "company_id": 1,
+      "current_version_id": 19,
+      "name": "客商资料管理员",
+      "source_kind": "product_default",
+      "state": "enabled"
+    }
+  ],
+  "installed_role_catalog": [
+    {
+      "approval_handling": "platform_governance",
+      "business_capabilities": [],
+      "capability_group_xmlids": [],
+      "enterprise_role": false,
+      "group_xmlids": [
+        "smart_core.group_smart_core_admin"
+      ],
+      "identity_group_xmlids": [
+        "smart_core.group_smart_core_admin"
+      ],
+      "label": "系统管理员",
+      "role_code": "system_admin"
+    },
+    {
+      "approval_handling": "experience_only",
+      "business_capabilities": [],
+      "capability_group_xmlids": [],
+      "enterprise_role": false,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_experience"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_experience"
+      ],
+      "label": "体验用户",
+      "role_code": "experience"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [],
+      "capability_group_xmlids": [],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_business_admin",
+        "smart_construction_core.group_sc_cap_business_config_admin"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_cap_business_config_admin",
+        "smart_construction_core.group_sc_role_business_admin"
+      ],
+      "label": "业务配置管理员",
+      "role_code": "business_config_admin"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "accounting.manage",
+        "accounting.operate",
+        "accounting.view",
+        "contract.approve",
+        "contract.operate",
+        "contract.view",
+        "cost.approve",
+        "cost.operate",
+        "cost.view",
+        "data.view",
+        "equipment.approve",
+        "equipment.operate",
+        "equipment.view",
+        "finance.approve",
+        "finance.operate",
+        "finance.view",
+        "labor.approve",
+        "labor.operate",
+        "labor.view",
+        "material.approve",
+        "material.operate",
+        "material.view",
+        "partner.manage",
+        "project.approve",
+        "project.operate",
+        "project.view",
+        "purchase.approve",
+        "purchase.operate",
+        "purchase.view",
+        "quality.approve",
+        "quality.inspect",
+        "quality.rectify",
+        "safety.approve",
+        "safety.inspect",
+        "safety.rectify",
+        "settlement.approve",
+        "settlement.operate",
+        "settlement.view",
+        "subcontract.approve",
+        "subcontract.operate",
+        "subcontract.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_accounting_manager",
+        "smart_construction_core.group_sc_cap_accounting_read",
+        "smart_construction_core.group_sc_cap_accounting_user",
+        "smart_construction_core.group_sc_cap_contact_manager",
+        "smart_construction_core.group_sc_cap_contract_manager",
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_contract_user",
+        "smart_construction_core.group_sc_cap_cost_manager",
+        "smart_construction_core.group_sc_cap_cost_read",
+        "smart_construction_core.group_sc_cap_cost_user",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_equipment_manager",
+        "smart_construction_core.group_sc_cap_equipment_read",
+        "smart_construction_core.group_sc_cap_equipment_user",
+        "smart_construction_core.group_sc_cap_finance_manager",
+        "smart_construction_core.group_sc_cap_finance_read",
+        "smart_construction_core.group_sc_cap_finance_user",
+        "smart_construction_core.group_sc_cap_labor_manager",
+        "smart_construction_core.group_sc_cap_labor_read",
+        "smart_construction_core.group_sc_cap_labor_user",
+        "smart_construction_core.group_sc_cap_material_manager",
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_material_user",
+        "smart_construction_core.group_sc_cap_project_manager",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_project_user",
+        "smart_construction_core.group_sc_cap_purchase_manager",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_purchase_user",
+        "smart_construction_core.group_sc_cap_quality_manager",
+        "smart_construction_core.group_sc_cap_quality_read",
+        "smart_construction_core.group_sc_cap_quality_user",
+        "smart_construction_core.group_sc_cap_safety_manager",
+        "smart_construction_core.group_sc_cap_safety_read",
+        "smart_construction_core.group_sc_cap_safety_user",
+        "smart_construction_core.group_sc_cap_settlement_manager",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user",
+        "smart_construction_core.group_sc_cap_subcontract_manager",
+        "smart_construction_core.group_sc_cap_subcontract_read",
+        "smart_construction_core.group_sc_cap_subcontract_user"
+      ],
+      "enterprise_role": false,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_business_full"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_business_full"
+      ],
+      "label": "业务全功能",
+      "role_code": "business_full"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "business.executive_approve",
+        "contract.view",
+        "cost.view",
+        "data.view",
+        "finance.view",
+        "material.view",
+        "project.view",
+        "purchase.view",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_cost_read",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_executive_approver",
+        "smart_construction_core.group_sc_cap_finance_read",
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_settlement_read"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_executive"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_executive"
+      ],
+      "label": "管理层",
+      "role_code": "executive"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.view",
+        "data.view",
+        "project.view",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_owner"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_owner"
+      ],
+      "label": "企业负责人",
+      "role_code": "owner"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.view",
+        "cost.operate",
+        "cost.view",
+        "data.view",
+        "finance.view",
+        "material.approve",
+        "material.operate",
+        "material.view",
+        "project.approve",
+        "project.operate",
+        "project.view",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_cost_read",
+        "smart_construction_core.group_sc_cap_cost_user",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_finance_read",
+        "smart_construction_core.group_sc_cap_material_manager",
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_material_user",
+        "smart_construction_core.group_sc_cap_project_manager",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_project_user",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_project_manager",
+        "smart_construction_core.group_sc_cap_project_manager"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_project_manager"
+      ],
+      "label": "项目经理",
+      "role_code": "pm"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.operate",
+        "contract.view",
+        "data.view",
+        "partner.manage",
+        "project.view",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contact_manager",
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_contract_user",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_operation_user"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_operation_user"
+      ],
+      "label": "经营经办",
+      "role_code": "operation_user"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.approve",
+        "contract.operate",
+        "contract.view",
+        "data.view",
+        "partner.manage",
+        "project.view",
+        "settlement.approve",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contact_manager",
+        "smart_construction_core.group_sc_cap_contract_manager",
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_contract_user",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_settlement_manager",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_operation_manager"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_operation_manager"
+      ],
+      "label": "经营主管",
+      "role_code": "operation_manager"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "cost.view",
+        "data.view",
+        "finance.approve",
+        "finance.operate",
+        "finance.view",
+        "material.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_cost_read",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_finance_manager",
+        "smart_construction_core.group_sc_cap_finance_read",
+        "smart_construction_core.group_sc_cap_finance_user",
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_finance_manager",
+        "smart_construction_core.group_sc_cap_finance_manager"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_finance_manager"
+      ],
+      "label": "财务主管",
+      "role_code": "finance"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "data.view",
+        "finance.operate",
+        "finance.view",
+        "material.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_finance_read",
+        "smart_construction_core.group_sc_cap_finance_user",
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_finance_user",
+        "smart_construction_core.group_sc_cap_finance_user"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_finance_user"
+      ],
+      "label": "财务经办",
+      "role_code": "finance_user"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.approve",
+        "contract.operate",
+        "contract.view",
+        "project.view",
+        "settlement.approve",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_manager",
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_contract_user",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_settlement_manager",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_contract_admin"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_contract_admin"
+      ],
+      "label": "合同管理员",
+      "role_code": "contract_manager"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "material.view",
+        "project.view",
+        "purchase.operate",
+        "purchase.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_purchase_user"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_purchase_user"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_purchase_user"
+      ],
+      "label": "采购经办",
+      "role_code": "purchase_user"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "project.view",
+        "purchase.approve",
+        "purchase.operate",
+        "purchase.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_purchase_manager",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_purchase_user"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_purchase_manager"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_purchase_manager"
+      ],
+      "label": "采购主管",
+      "role_code": "purchase_manager"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "material.operate",
+        "material.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_material_user",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_material_user"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_material_user"
+      ],
+      "label": "物资经办",
+      "role_code": "material_user"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "material.approve",
+        "material.operate",
+        "material.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_material_manager",
+        "smart_construction_core.group_sc_cap_material_read",
+        "smart_construction_core.group_sc_cap_material_user",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_material_manager"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_material_manager"
+      ],
+      "label": "物资主管",
+      "role_code": "material_manager"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.view",
+        "project.view",
+        "purchase.view",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_settlement_user"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_settlement_user"
+      ],
+      "label": "结算经办",
+      "role_code": "settlement_user"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "cost.approve",
+        "cost.operate",
+        "cost.view",
+        "data.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_cost_manager",
+        "smart_construction_core.group_sc_cap_cost_read",
+        "smart_construction_core.group_sc_cap_cost_user",
+        "smart_construction_core.group_sc_cap_data_read",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_cost_user",
+        "smart_construction_core.group_sc_cap_cost_manager",
+        "smart_construction_core.group_sc_cap_cost_user"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_cost_user"
+      ],
+      "label": "成本管理",
+      "role_code": "cost"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "contract.view",
+        "project.view",
+        "purchase.operate",
+        "purchase.view",
+        "settlement.approve",
+        "settlement.operate",
+        "settlement.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contract_read",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_purchase_read",
+        "smart_construction_core.group_sc_cap_purchase_user",
+        "smart_construction_core.group_sc_cap_settlement_manager",
+        "smart_construction_core.group_sc_cap_settlement_read",
+        "smart_construction_core.group_sc_cap_settlement_user"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_settlement_manager"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_settlement_manager"
+      ],
+      "label": "结算主管",
+      "role_code": "settlement_manager"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "accounting.manage",
+        "accounting.operate",
+        "accounting.view",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_accounting_manager",
+        "smart_construction_core.group_sc_cap_accounting_read",
+        "smart_construction_core.group_sc_cap_accounting_user",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_accounting_read",
+        "smart_construction_core.group_sc_role_accounting_user",
+        "smart_construction_core.group_sc_role_accounting_manager"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_accounting_manager",
+        "smart_construction_core.group_sc_role_accounting_read",
+        "smart_construction_core.group_sc_role_accounting_user"
+      ],
+      "label": "会计账务",
+      "role_code": "accounting"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "project.operate",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_project_user"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_project_user",
+        "smart_construction_core.group_sc_cap_project_read",
+        "smart_construction_core.group_sc_cap_project_user"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_project_user"
+      ],
+      "label": "项目成员",
+      "role_code": "project_member"
+    },
+    {
+      "approval_handling": "enterprise_rules",
+      "business_capabilities": [
+        "partner.manage",
+        "project.view"
+      ],
+      "capability_group_xmlids": [
+        "smart_construction_core.group_sc_cap_contact_manager",
+        "smart_construction_core.group_sc_cap_project_read"
+      ],
+      "enterprise_role": true,
+      "group_xmlids": [
+        "smart_construction_core.group_sc_role_partner_manager"
+      ],
+      "identity_group_xmlids": [
+        "smart_construction_core.group_sc_role_partner_manager"
+      ],
+      "label": "客商资料管理员",
+      "role_code": "partner_manager"
+    }
+  ],
+  "installed_source_digest": "6008250b7d5d35b0cfca5e401c7619b694fb50cfbcad1c32ce22ec01b8607d7d",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",
@@ -696,13 +1794,16 @@
       "xmlid": "smart_construction_core.approval_policy_settlement_adjustment"
     }
   ],
-  "schema": "sce.init_data_04c.approval_runtime_evidence.v1",
+  "schema": "sce.init_data_04c.approval_runtime_evidence.v2",
   "summary": {
     "active_tier_definition_count": 0,
     "all_tier_definition_count": 15,
     "approval_scope_count": 17,
     "approval_scope_xmlid_count": 17,
     "initial_approval_instance_count": 0,
+    "installed_business_role_count": 19,
+    "installed_enterprise_role_count": 19,
+    "installed_role_catalog_count": 22,
     "missing_source_step_xmlids": [],
     "policy_count": 15,
     "policy_xmlid_count": 15,

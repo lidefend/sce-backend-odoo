@@ -5,6 +5,9 @@ role_code,label,prohibition,check,observed,result
 purchase_user,采购经办,不默认读取项目成本利润、合同结算或资金信息,payment_request_model_denied,none,aligned
 purchase_user,采购经办,不默认读取项目成本利润、合同结算或资金信息,contract_amount_fields_denied,none,aligned
 purchase_user,采购经办,不默认读取项目成本利润、合同结算或资金信息,material_payment_fields_denied,none,aligned
+purchase_manager,采购主管,不自动获得物资审批、库存收发、财务付款、会计核算或税务申报能力,payment_request_model_denied,none,aligned
+purchase_manager,采购主管,不自动获得物资审批、库存收发、财务付款、会计核算或税务申报能力,contract_amount_fields_denied,none,aligned
+purchase_manager,采购主管,不自动获得物资审批、库存收发、财务付款、会计核算或税务申报能力,material_payment_fields_denied,none,aligned
 material_user,物资经办,不默认读取项目成本利润、合同结算、资金支付或工资数据,payment_request_model_denied,none,aligned
 material_user,物资经办,不默认读取项目成本利润、合同结算、资金支付或工资数据,contract_amount_fields_denied,none,aligned
 material_user,物资经办,不默认读取项目成本利润、合同结算、资金支付或工资数据,material_payment_fields_denied,none,aligned

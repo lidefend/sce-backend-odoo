@@ -1,4 +1,4 @@
-# INIT-DATA-04C 企业标准审批事实审计报告（04C-02A 更新）
+# INIT-DATA-04C 企业标准审批事实审计报告（04C-02B 更新）
 
 ## 1. 结论摘要
 
@@ -18,11 +18,11 @@ Python 用户可见审批模板为 **0** 套，模板常量存在=`false`，首�
 
 隔离标准安装后，17 个审批岗位均没有有效用户，已有人选的岗位为 0 个。这意味着模块安装本身不提供审批人员，必须先完成企业人员与系统角色授权；当前运行时不会因岗位为空而在提交前给出配置阻断。
 
-问题登记结果：当前关闭 **3** 项，仍开放 **9** 项。本批只允许关闭 G-006、G-011、G-012。
+问题登记结果：当前关闭 **4** 项，仍开放 **8** 项。04C-02B 只依据安装后的标准角色事实关闭 G-001，不扩大关闭其他审批缺口。
 
 ### 四个优先问题的直接回答
 
-1. **采购审批岗位没有标准角色承接。** `purchase_manager` 在 18 个标准角色的 `approval_scopes` 中为空；采购经办角色不能自然获得采购审核资格。
+1. **采购审批岗位已有唯一标准角色来源。** 安装后的 19 个标准企业角色中，`purchase_manager` 绑定既有采购审核能力组；采购经办和物资主管不因此获得采购审核资格。
 2. **合同重复岗位映射仍然存在。** `contract_user` 与 `operation_user` 映射到同一个 `group_sc_cap_contract_user`；默认合同策略已不再预置连续多步，但企业配置时仍可能出现连续同组步骤。
 3. **项目负责人审批尚未绑定当前项目负责人。** `project_manager` 只映射能力组，OCA Tier Review 把该组全部用户代入 `reviewer_ids`，没有 `project.user_id` 过滤。后续记录规则仍可能拒绝多数用户打开单据，但审批资格分配本身不是项目动态身份。
 4. **初始化重复来源已关闭。** XML 是唯一首次安装来源，Python 模板和替换函数均已移除；安装后步骤 XMLID、Tier Definition 与清理结果逐项匹配。
@@ -47,7 +47,7 @@ Python 用户可见审批模板为 **0** 套，模板常量存在=`false`，首�
 - `专业整改/闭环状态确认`：质量、安全等整改与闭环状态，不等同于业务经营者审批。
 - `专业校验与版本发布`：成本计划校验、发布和调整版本；`版本控制`包括预算版本切换与归档；`成本期间控制`锁定/解锁成本期间。
 - `会计过账`：自研 `account.move` 扩展调用原生 `action_post` 后写入项目成本事实，不等同于企业业务审批。
-- `平台发布/运维审批`：平台维护、发布快照，不进入企业 18 角色目录。
+- `平台发布/运维审批`：平台维护、发布快照，不进入企业 19 角色目录。
 
 当前检测到未接入统一规则且含直接业务审批动作的模型：`sc.contract.change`, `sc.site.variation`。
 
@@ -122,9 +122,9 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 
 初始化来源扫描覆盖 3 个非权限/非测试 CSV 文件，发现审批初始化生产者 0 个；覆盖 15 个 manifest hook，发现直接审批初始化 hook 0 个。
 
-本批检查的 G-006、G-011、G-012 状态依次为 `CLOSED`、`CLOSED`、`CLOSED`；审批引擎、审批岗位授权关系及仍开放的 9 项缺口不随本批改变。
+本批检查的 G-006、G-011、G-012 状态依次为 `CLOSED`、`CLOSED`、`CLOSED`；审批引擎、审批岗位授权关系及仍开放的 8 项缺口不随本批改变。
 
-## 5. 18 个标准角色与 17 个审批岗位
+## 5. 19 个标准角色与 17 个审批岗位
 
 | 岗位 | 标准角色 | 重复执行组 | 标准角色为空 |
 |---|---|:---:|:---:|
@@ -141,14 +141,15 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 | `partner_manager` 客商资料审核人 | operation_manager, operation_user, partner_manager | 否 | 否 |
 | `project_manager` 项目经理审批资格 | pm | 否 | 否 |
 | `project_user` 项目部/工程部经办 | pm, project_member | 否 | 否 |
-| `purchase_manager` 采购审核人 | — | 否 | 是 |
+| `purchase_manager` 采购审核人 | purchase_manager | 否 | 否 |
 | `settlement_manager` 结算审核人 | contract_manager, operation_manager, settlement_manager | 否 | 否 |
 | `settlement_user` 结算经办人 | contract_manager, operation_manager, operation_user, owner, pm, settlement_manager, settlement_user | 否 | 否 |
 | `temporary_finance` 受限财务 | executive, finance, finance_user, pm | 否 | 否 |
 
-标准角色中为空的审批岗位：`business_admin`, `purchase_manager`。
+标准角色中为空的审批岗位：`business_admin`。
 
-其中 `business_admin` 的种子说明明确要求独立任命，不等同于业务配置管理员，因此它是保留特殊岗位而非自动标准角色。`purchase_manager` 没有对应标准角色，也没有同等标准授权路径，构成可执行性风险。
+其中 `business_admin` 的种子说明明确要求独立任命，不等同于业务配置管理员，因此它是保留特殊岗位而非自动标准角色。
+`purchase_manager` 已由标准角色 `purchase_manager` 承接，且安装后物化角色的授权快照包含 `group_sc_cap_purchase_manager` 与 `purchase.approve`；采购经办和物资主管不继承该审核能力。
 
 岗位名称不一致：无。
 
@@ -181,7 +182,7 @@ G-006 当前状态为 `CLOSED`；G-012 当前状态为 `CLOSED`。源码与隔�
 
 Tier Definition 严格对账：15 条步骤全部通过真实 `tier_definition_id` 反查；逐项比较 `tier_definition_id`、`name`、`model`、`company_id`、`active`、`sequence`、`approve_sequence`、`review_type`、`reviewer_group_xmlid`、`definition_type`、`definition_domain`、`server_action_xmlid` 与 `rejected_server_action_xmlid`，字段差异 0、缺少链接 0、重复链接 0、异常启用定义 0。
 
-本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_194868d3707f`，回读数据库 `sc_init_std_194868d3707f`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
+本次回读写入按随机数据库名隔离的 attempt 目录；期望数据库 `sc_init_std_659c22ac71ec`，回读数据库 `sc_init_std_659c22ac71ec`，身份匹配 `True`。源码摘要只在数据库身份匹配且一次性数据库删除回读成功后绑定。
 
 | 节点 | 当前实现与结论 | 状态 |
 |---|---|---|
@@ -229,7 +230,7 @@ A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行
 
 | 编号 | 状态 | 优先级 | 问题 | 影响业务 |
 |---|---|---|---|---|
-| G-001 | `GAP` | P1 | 采购审批岗位无标准企业角色承接 | purchase.order |
+| G-001 | `CLOSED` | P1 | 采购审批岗位无标准企业角色承接 | purchase.order |
 | G-002 | `GAP` | P1 | 合同模板连续步骤共享同一执行组 | construction.contract,sc.general.contract |
 | G-003 | `GAP` | P1 | 项目负责人审批资格未绑定当前项目负责人 | project_manager approval steps |
 | G-004 | `GAP` | P1 | 有效审批组为空时仍可生成无法办理的审批实例 | all enabled approval policies |
@@ -270,7 +271,7 @@ A01-A16 以源码追踪为主要依据，未在本批创建 16 组通用 ORM 行
 | 平台治理 | 4 | 已纳入业务清单。 |
 
 - 本批覆盖全部自研模块中的审批政策模型、显式 Tier Validation 模型、直接审批/确认信号模型，以及标准角色矩阵、配置处理器、工作台和 OCA 审批路径。
-- 未修改任何产品源码、初始化数据、18 角色、审批岗位、权限、前端或 Practice。
+- 04C-02B 仅新增采购主管标准角色并同步审计证据；未修改审批策略、审批引擎、审批岗位授权关系、其他 18 个标准角色、前端运行时或 Practice。
 - 默认审批链是否应启用、精简或改为可选模板，属于下一阶段产品裁定；本报告只给出事实、风险和决策入口。
 - 所有审计结果应在 `INIT-DATA-04C-02` 中逐项裁定，未裁定的模型不得由执行器自行设定默认审批。
 
