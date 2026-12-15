@@ -3,7 +3,7 @@
   "id": "RELEASE-GATE-BASELINE-20261215",
   "branch": "fix/release-gate-baseline-20261215",
   "status": "active",
-  "baseline_sha": "ce5b04d0f8710d8865409f34e8c63483bb8110af",
+  "baseline_sha": "2828c240974f7c03dc338b0279dccdc994d51ef4",
   "goal": ".agent/goals/RELEASE-GATE-BASELINE-20261215.yaml",
   "record": "docs/ops/iterations/release_gate_baseline_20261215.md",
   "scope": [

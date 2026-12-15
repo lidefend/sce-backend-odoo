@@ -9,6 +9,7 @@ finance,财务主管,authorized_companies,all,authorized_company_projects,1,1,1,
 finance_user,财务经办,authorized_companies,all,authorized_company_projects,0,1,0,0,1,0
 contract_manager,合同管理员,authorized_companies,all,authorized_company_projects,1,0,0,1,0,0
 purchase_user,采购经办,authorized_companies,all,authorized_company_projects,0,0,0,0,0,0
+purchase_manager,采购主管,authorized_companies,all,authorized_company_projects,0,0,0,0,0,0
 material_user,物资经办,authorized_companies,all,authorized_company_projects,0,0,0,0,0,0
 material_manager,物资主管,authorized_companies,all,authorized_company_projects,0,0,0,0,0,0
 settlement_user,结算经办,authorized_companies,all,authorized_company_projects,1,1,0,1,1,0

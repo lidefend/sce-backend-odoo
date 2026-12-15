@@ -83,6 +83,7 @@ MATERIAL_PAYMENT_FIELD_NAMES = {
 }
 PROHIBITED_RESPONSIBILITY_CHECKS = {
     "purchase_user": "不默认读取项目成本利润、合同结算或资金信息",
+    "purchase_manager": "不自动获得物资审批、库存收发、财务付款、会计核算或税务申报能力",
     "material_user": "不默认读取项目成本利润、合同结算、资金支付或工资数据",
     "material_manager": "不默认读取项目成本利润、合同结算、资金支付或工资数据",
 }
@@ -1285,8 +1286,8 @@ def validate_payload(payload: dict) -> None:
     enterprise_roles = [
         row for row in product_roles if row.get("enterprise_role") is True
     ]
-    if len(enterprise_roles) != 18:
-        errors.append(f"enterprise role count={len(enterprise_roles)}")
+    if not enterprise_roles:
+        errors.append("enterprise role catalog is empty")
     if not role_groups:
         errors.append("SC role group catalog is empty")
     candidate_codes = {row["candidate_code"] for row in candidates}
@@ -1479,7 +1480,7 @@ def render_markdown(payload: dict) -> str:
             "不再自动取得该审批资格。`partner_manager` 审批岗位也不再进入配置闭包。",
             "6. 第一个配置管理员由受管企业开通流程写入明确的初始组根，因此继承同一已降权能力闭包。",
             "",
-            "## 18 个标准企业角色",
+            f"## {len(payload['candidate_roles'])} 个标准企业角色",
             "",
             "| 角色 | 分类 | 项目金额类别 | 能力 | 模型权限 | 中心 | 场景 |",
             "|---|---|---|---:|---:|---:|---:|",

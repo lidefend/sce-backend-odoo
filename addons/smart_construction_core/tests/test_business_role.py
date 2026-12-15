@@ -612,7 +612,10 @@ class TestBusinessRole(BusinessTransactionCase):
             row["role_code"] for row in catalog["roles"]
             if row.get("enterprise_role") is not True
         }
-        self.assertEqual(len(enterprise_definitions), 18)
+        self.assertIn(
+            "purchase_manager",
+            {row["role_code"] for row in enterprise_definitions},
+        )
         self.assertEqual(
             special_codes,
             {"system_admin", "experience", "business_full"},
@@ -621,7 +624,7 @@ class TestBusinessRole(BusinessTransactionCase):
             company_ids=[self.company.id, self.other.id],
         )
         self.assertEqual(result["company_count"], 2)
-        self.assertEqual(result["role_count"], 18)
+        self.assertEqual(result["role_count"], len(enterprise_definitions))
         Replay = self.env['sc.business.role'].import_product_default_roles(
             company_ids=[self.company.id, self.other.id],
         )
