@@ -95,3 +95,15 @@ ActionView 在完成页面预检后按分析视图进入场景聚合查询。查
 - 分析执行暂未接管含 `search_default_*` 或原生 `group_by` 上下文的完整搜索语义。资金日报 Action 使用 `search_default_group_business_entity`，会命中分析默认筛选未接入的明确阻断。下一阶段要从发布的搜索契约解析原生分组意图，按原生视图语义应用到 Pivot 行轴或 Graph 分组。 [Odoo Pivot 搜索分组](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/pivot/pivot_model.js#L680-L698) · [Odoo Graph 搜索分组](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/graph/graph_model.js#L159-L181)
 - 资金日报与综合成本的 SQL 模型调用空投影构造方法，待 RELEASE-10 补齐行业事实来源。资金日报余额指标还需明确按账户时点取数，跨日相加会改变业务含义。
 - 项目成本偏差率和项目毛利率当前是普通 `Float` 字段，并被原生透视指定为度量。原生缺省求和会累加记录层百分比。成本预算投影还按项目、科目、WBS 和币种连接月度实际，同一份总预算会匹配多个实际月份。P1 需要先确定预算和实际的统一统计粒度，再由服务端按汇总后的分子分母计算比率。 [Odoo Float 聚合缺省值](https://github.com/odoo/odoo/blob/17.0/odoo/fields.py#L1377-L1379)
+
+### 发布搜索默认值与分析分组
+
+`7d0a3d4a2` 已完成同源码安装态和浏览器验证。生效 Search Contract 将普通筛选和分组分别放在 `filters` 和 `group_by`，均以各自的 `key` 为身份。分析入口在场景、公司和权限裁决后解析这些声明。命名默认筛选及普通字段默认值参与服务端域裁决，分组选择作为 Pivot 行轴或 Graph 分组。前端读取回执中的实际分组、行列轴和已应用默认筛选。 [Odoo Pivot 搜索分组](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/pivot/pivot_model.js#L680-L698) · [Odoo Graph 搜索分组](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/graph/graph_model.js#L159-L181)
+
+安装库使用两项目、两个月份及外公司对照，劳务仍为 23 条、271，税务为本公司 52。额外断言验证声明的项目默认值只保留对应的 22 条事实，按项目分组保留同一总计，下钻绑定调用人、公司、原生分组、筛选与分组页，无法把旧分组身份用于新分组。未发布的分组键会拒绝执行。
+
+浏览器在隔离库给实际劳务 Action 配置默认用工筛选和默认按业务层级分组，走真实菜单验证默认生效、下钻 21 条、恢复视图默认轴，以及选择按项目分组后切换图表仍保持 231。税务对照 52，两条报表分析模式均无分页明细请求。首轮回读发现分析执行误读了分组身份，随后 Chromium 复验定位了视图重建时的分组状态丢失。执行端改用发布的分组键，显式分组选择随场景导航传递。回执见 `.runtime/test-baseline/1797315795845949466/receipt.json` 和 `.runtime/native-analysis-inventory/search-browser/browser-receipt.json`。
+
+多个同时启用的命名默认筛选仍需原生 Search View 的 OR 分组边界。发布投影当前保留单个筛选的原生身份，缺少这项分组事实。现有关系搜索已经从原生视图得出组合分组，后续应复用这一事实生成机制，使分析执行直接消费经发布的组合边界。搜索面板、比较期和动态收藏表达式也仍待接管。资金日报的默认分组机制已有试点证据，资金日报来源事实与余额时点仍需单独验收。
+
+逐分支 Pivot 展开按父组及所在轴维护状态。下一步先由服务端在现有授权域内回读可见父组，再计算该父组的下一层和当前对侧轴的交叉组。总计和其他分支保留原始统计范围。 [Odoo Pivot 的分支展开与折叠](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/pivot/pivot_model.js#L413-L527)
