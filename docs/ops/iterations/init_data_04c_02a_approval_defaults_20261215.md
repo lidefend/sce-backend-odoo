@@ -139,11 +139,24 @@ closure. Their generated source inventory was refreshed; actual installation and
 readback use the dedicated disposable evidence above. Browser, full module ORM, deployment
 and release qualification remain excluded.
 
+## Final archive
+
+Independent R2 review approved the exact reviewed head
+`ce5b6d274164b2865c625a4fe370691c97e8a32b`. The four required remote checks
+(`public_guard`, `professional_quality_gate`, `frontend_release_gate` and
+`merge_policy_gate`) all succeeded on that head against main
+`6a09992ea248ca2ce9a69bd3f82028d6dbca878c`.
+
+PR #1270 was squash-merged as
+`ce5b04d0f8710d8865409f34e8c63483bb8110af`. The reviewed head tree
+`589a11e5344efbe0765d98647b037d83401b7cbd` and merged tree are identical. The daily main
+worktree fast-forwarded to the merge commit and is clean.
+
 ## Completion status
 
 | Dimension | Status |
 | --- | --- |
-| Batch acceptance | Implemented; product fact closure and scoped checks passed |
-| Mainline integration | Not started |
+| Batch acceptance | APPROVED |
+| Mainline integration | MERGED via PR #1270 (`ce5b04d0f`, tree matches reviewed head) |
 | Deployment | Not run |
-| User acceptance | Not run |
+| User acceptance | Not started |

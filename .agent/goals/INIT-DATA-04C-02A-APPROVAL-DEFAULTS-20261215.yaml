@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215
   title: Converge standard approval initialization defaults
-  status: active
+  status: completed
   formal_product_layer: P1
   layer_target: Standard enterprise approval initialization data and its audit facts
   module:
@@ -29,4 +29,12 @@ goal:
     - Frontend runtime, Practice, historical migration, deployment and automatic merge
     - General ORM suites, browser matrices and release qualification
   rollback: Revert the single topic PR; fresh installations return to the previous seed behavior, and no persistent database migration is introduced.
+  completion:
+    batch: approved
+    mainline: merged
+    pull_request: 1270
+    reviewed_head: ce5b6d274164b2865c625a4fe370691c97e8a32b
+    merge_commit: ce5b04d0f8710d8865409f34e8c63483bb8110af
+    deployment: not_run
+    user_acceptance: not_started
   run: .agent/runs/INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215/run.json
