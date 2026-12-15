@@ -1,0 +1,51 @@
+{
+  "schema_version": 2,
+  "id": "NATIVE-ANALYSIS-20261215",
+  "branch": "feat/native-analysis-20261215",
+  "status": "active",
+  "baseline_sha": "6a09992ea248ca2ce9a69bd3f82028d6dbca878c",
+  "goal": ".agent/goals/NATIVE-ANALYSIS-20261215.yaml",
+  "record": "docs/ops/iterations/native_analysis_20261215.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-ANALYSIS-20261215.yaml",
+    ".agent/runs/NATIVE-ANALYSIS-20261215/run.json",
+    "docs/ops/iterations/native_analysis_20261215.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "主线工作树源码审计，已有首发隔离库的只读原生聚合证据单列注明版本。"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.native_scene.inventory.unit",
+      "reason": "复用既有原生资产审计工具，验证当前批次源事实。产品实现启用 verify.product.fact_closure.orm。"
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "专题候选进入受保护集成时检查精确提交。"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline release",
+      "reason": "本专题的第一批资产和协议研究不晋升产品。"
+    }
+  },
+  "checks": {
+    "native_analytics_inventory": {
+      "target": "verify.native_scene.inventory.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/audit/native_scene_inventory.py",
+        "scripts/audit/test_native_scene_inventory.py",
+        "docs/ops/iterations/native_analysis_20261215.md"
+      ]
+    }
+  },
+  "blockers": [
+    "首发报表缺少完整场景聚合。资金日报、综合成本等部分报告缺有效来源投影，单列产品事实问题。"
+  ],
+  "next_exact_step": "Implement the P0 published Scene aggregate execution for the native tax and labor report pilots, starting with authorized whole-scope groups, effective date interval and server-validated drilldown."
+}

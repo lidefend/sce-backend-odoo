@@ -1,0 +1,29 @@
+schema_version: 1
+goal:
+  id: NATIVE-ANALYSIS-20261215
+  title: Odoo 原生透视表与图表平台接入
+  status: active
+  formal_product_layer: P0 统计执行及契约，P4 分析消费与验收，P1 指标语义
+  layer_target: 发布场景上的原生 Pivot 和 Graph
+  baseline:
+    branch: main
+    full_sha: 6a09992ea248ca2ce9a69bd3f82028d6dbca878c
+  objective: >-
+    复用 Odoo 原生模型、Action、View、Search View 和 ORM read_group，
+    通过现有 Contract V2 向自定义前端交付按当前发布场景授权范围计算的分析结果。
+    税务和劳务分包报表先行验收，验收结果回写首发发布缺口。
+  product_boundary:
+    standard_vs_user_specific: 通用平台执行共享，行业指标口径由行业事实声明
+    why_here: 维度、度量、公司项目范围、权限及下钻规则属于统一的场景执行边界。
+    why_not_elsewhere:
+      - 行业层继续定义业务事实、度量规则和有效的指标聚合。
+      - 前端处理分析交互、呈现与场景导航。
+      - 审批初始化、首发门禁和单报表补数沿各自任务推进。
+  acceptance:
+    - 生效 Action 与原生透视、图表和搜索配置可追溯，保留视图顺序、日期粒度、行列轴和默认度量。
+    - 在用户、公司、项目、原生记录权限和当前筛选范围内，使用 Odoo 原生聚合计算全部授权事实。
+    - 透视小计、总计、分组分页、图表与下钻都使用同一授权范围。
+    - 税务及劳务分包验证非空、跨公司、跨项目、跨页、月度分组和失效场景。
+    - 非加总指标、多币种与不同时点的余额按行业事实口径验证。
+  rollback: 逐批回退专题提交，已有发布门禁及分析范围保护继续生效。
+  run: .agent/runs/NATIVE-ANALYSIS-20261215/run.json
