@@ -64,3 +64,7 @@ P0 `smart_core` 的 `api.data.aggregate` 负责通用执行。P1 报表只提供
 39 个分析视图的原生默认语义对账发现，10 个图表里有 9 个的默认度量与当前取首项的前端实现不同。图表以最后声明的可见度量作为初始度量，缺省为计数。未显式指定堆叠时沿用原生的启用状态。税务图表的原生默认度量是销项税额，劳务分包图表默认是分包结算金额。[Odoo 图表解析](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/graph/graph_arch_parser.js#L44-L87) · [Odoo 图表默认值](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/graph/graph_view.js#L29-L44)
 
 透视明确按 `type=row` 和 `type=col` 提取初始轴。工程量清单的六项无轴声明维度保留可选资格，初始显示度量总计。关系建议透视没有显式度量，原生默认使用记录计数。契约增加有效默认值、下钻开关及堆叠配置，查询复用原生记录数执行计数，并按视图禁用下钻。浏览器实际渲染、切换和完整搜索联动仍在后续批次。 [Odoo 透视解析](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/pivot/pivot_arch_parser.js#L14-L63) · [Odoo 透视默认度量](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/pivot/pivot_view.js#L28-L45)
+
+`20d1cf29c` 的安装态唯一门槛通过。四种试点视图的月粒度、默认轴与度量、计数、堆叠及查询范围均纳入同一安装态对账。契约 Schema、页面组装和生命周期摘要已校验，Web 解码探针验证了汇总无维度以及关闭堆叠两种声明。回执见 `.runtime/test-baseline/1797312383651971619/receipt.json`。
+
+下一批从现有 ActionView 预检完成后接入统计查询。分析模式直接消费聚合回执，视图切换、筛选和下钻继续使用当前授权范围。图表复用现有 ECharts 组件并接入契约的堆叠设置，透视的行列交叉、小计和总计分别取服务端结果。两条试点需用真实菜单和浏览器确认分析模式没有分页明细汇总。

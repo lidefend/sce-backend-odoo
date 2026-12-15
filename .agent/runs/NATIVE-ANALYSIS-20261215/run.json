@@ -114,8 +114,18 @@
     }
   },
   "blockers": [
-    "ANALYSIS-02 aggregate execution passed the exact installation gate at 2b91346c3. The production Web surface still awaits analytical data consumption, full Search View filters and renderer acceptance.",
+    "两项试点已通过原生聚合与默认视图契约验收。Web 页面尚需接入统计回执、联动搜索和下钻，并完成透视与 ECharts 的真实办理验收。",
     "资金日报、综合成本等部分报告缺有效来源投影，单列产品事实问题。"
   ],
-  "next_exact_step": "Verify the parser, Contract V2 decoder and both installed pilot Actions against Odoo-native Pivot and Graph defaults."
+  "next_exact_step": "Use the Scene aggregate response for analytical views immediately after ActionView preflight, preserve the existing Search View context, and validate native row/column and ECharts rendering in the two published pilots.",
+  "verification_results": {
+    "installed_candidate": "20d1cf29c5982414bcb3944fb822f1d7bf05ff9e",
+    "installed_receipt": ".runtime/test-baseline/1797312383651971619/receipt.json",
+    "installed_evidence": [
+      "database_installation",
+      "installed_facts_to_generated_contract"
+    ],
+    "lifecycle_guard": ".runtime/native-analysis-inventory/phase-03-lifecycle-authority.json",
+    "web_decoder_probe": ".runtime/native-analysis-inventory/phase-03-decoder.log"
+  }
 }
