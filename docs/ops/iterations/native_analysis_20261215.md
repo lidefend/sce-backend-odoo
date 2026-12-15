@@ -181,3 +181,7 @@ ActionView 在完成页面预检后按分析视图进入场景聚合查询。查
 Release L3 的诊断读取了实际 Odoo 日志 `.runtime/test-baseline/1797329035841764643/odoo.log`。原选择器运行 4 个方法，其中 `test_payment_reject_consumes_the_declared_reason_before_and_at_execution` 与 `test_payment_request_control_uses_the_same_contract_and_execution_boundary` 均在付款提交前置逻辑读取 `payment.request.amount` 时被字段 ACL 拒绝。合成提交者只有财务经办能力，生产财务经办角色同时具备项目资金金额读取能力。本轮仅对齐该测试身份，保留原验证方法与生产权限策略。
 
 首轮 R1 浏览器从真实菜单复验。劳务分包同一分组的 26 条记录拆为 25 和 1，回翻保留原分组，第二页记录能进入原生详情并通过表单返回透视图。税务报表也完成详情往返，统计只包含当前公司事实。运行回执见 `.runtime/native-analysis-inventory/r1-browser/browser-receipt.json`。完整安装选择器的分析断言先通过，后续锁定菜单校验发现税务明细的原生 View Set 未同步到生成投影。已用 `contract.product_menu.generate` 重建两个发布版的锁定投影与校验和，并修正前端 lint 报出的搜索面板变量。
+
+`abf36468c` 的分析安装态和浏览器采用同一提交及源码指纹验收，配对回执见 `.runtime/native-analysis-inventory/r1-exact-paired.json`。完整安装选择器通过，浏览器复验三项动作，包括下一页、在第二页打开详情以及从表单返回透视图。
+
+Release L3 复跑进入了此前未到达的审批人工作项及表单投影。审批人的合成身份也缺少项目资金金额读取能力，分别在读取金额和生成审批按钮语义时暴露。实际日志见 `.runtime/test-baseline/1797330628176777620/odoo.log`。对齐经办和主管两个合成身份后，原有四个 ORM 用例均执行通过，断言、业务规则及生产授权保持原样。诊断回执见 `.runtime/test-baseline/1797330695872757356/receipt.json`。
