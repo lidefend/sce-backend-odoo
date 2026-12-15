@@ -372,7 +372,7 @@
         "TDesignCollapsePanel"
       ],
       "officialComponent": "collapse",
-      "productionConsumerCount": 16,
+      "productionConsumerCount": 15,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "ddcaee6dd77d6f58473ab1f96f2bd0a8ff375bfbd2393db7640466723123330c",
+  "inputDigest": "1c3da19a409dfd5fc5ae9e862b5eb3f2c064224e747946aa20aef07516e0ca68",
   "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",

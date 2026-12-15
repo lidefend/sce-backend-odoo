@@ -60,7 +60,8 @@
     "docs/contract/exports/intent_catalog.json",
     "frontend/apps/web/src/components/design-system/ScRadio.vue",
     "frontend/apps/web/src/components/design-system/ScNativeSelect.vue",
-    "frontend/apps/web/src/components/design-system/ScSemanticTable.vue"
+    "frontend/apps/web/src/components/design-system/ScSemanticTable.vue",
+    "frontend/apps/web/src/components/design-system/ScNativeDisclosure.vue"
   ],
   "environment": {
     "kind": "runtime",

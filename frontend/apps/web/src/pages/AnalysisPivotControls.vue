@@ -1,5 +1,5 @@
 <template>
-  <ScDisclosure class="pivot-controls" :title="labels.pivotLayout" data-analysis-pivot-controls>
+  <ScNativeDisclosure class="pivot-controls" :title="labels.pivotLayout" data-analysis-pivot-controls>
     <form class="pivot-form" @submit.prevent="apply">
       <div v-if="canEditAxes" class="pivot-axes">
         <fieldset v-for="axis in axes" :key="axis" :data-pivot-dimensions="axis">
@@ -43,14 +43,14 @@
         </ScButton>
       </div>
     </form>
-  </ScDisclosure>
+  </ScNativeDisclosure>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScCheckbox from '../components/design-system/ScCheckbox.vue';
-import ScDisclosure from '../components/design-system/ScDisclosure.vue';
+import ScNativeDisclosure from '../components/design-system/ScNativeDisclosure.vue';
 import ScNativeSelect from '../components/design-system/ScNativeSelect.vue';
 import type { PivotAxes, PivotAxis, PivotEdit, PivotOptions } from '../app/contracts/actionViewAnalysisContract';
 

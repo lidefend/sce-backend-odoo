@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5502`
+- Scanned files: `5503`
 - Files requiring split plan: `99`
 - Files above warning threshold: `181`
 
