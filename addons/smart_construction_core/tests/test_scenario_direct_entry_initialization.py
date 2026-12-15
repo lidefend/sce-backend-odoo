@@ -51,6 +51,12 @@ class TestScenarioDirectInitialization(TransactionCase):
         from ..services.role_surface_contract import load_role_surface_contract
         import os, json, hashlib
         scope = json.loads(os.environ.get('SC_CONFIGURATION_FACT_SCOPE') or '{}')
+        analysis = None
+        if not scope:
+            with self.env.cr.savepoint() as analysis_fixture:
+                analysis = self._assert_installed_report_aggregation()
+                analysis_fixture.rollback()
+            print("NATIVE_ANALYSIS_SCOPE=" + json.dumps(analysis, sort_keys=True), flush=True)
         if scope:
             self.assertFalse(scope.get('unresolved_fact_scope'), scope)
             self.assertEqual(scope['module'], 'smart_construction_core')
@@ -1427,6 +1433,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         payment_method_projection = self._assert_payment_execution_without_method_does_not_block_submit()
         print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
             'database': self.env.cr.dbname, 'scenarios': len(projected),
+            'native_analysis_scope': analysis,
             'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
             'direct_menus': len(menus), 'roles': len(roles),
             'centers': len(record.menu_groups), 'published_snapshot_checked': bool(snapshot),
@@ -4612,6 +4619,114 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(stale['error']['reason_code'], policy['changed_reason_code'])
         self.assertEqual(stale['code'], 409)
         self.assertNotIn('items', stale)
+
+    def _assert_installed_report_aggregation(self):
+        from odoo.addons.smart_core.delivery.runtime_route_authority import iter_published_entries, published_route_authority
+        from odoo.addons.smart_core.handlers.api_data_aggregate import ApiDataAggregateHandler
+
+        self._ensure_published_scenario_fixture()
+        registration = self.env["sc.tenant.company.registration"]
+        company = registration._create_non_customer_space(
+            tenant_key="native-analysis-facts", purpose="test", company_name="Native analysis fact test",
+        ).company_id
+        foreign = self.env.company
+        groups = self.env.ref("base.group_user") | self.env.ref("smart_core.group_smart_core_non_customer_data_user")
+        groups |= self.env.ref("smart_construction_core.group_sc_role_project_manager")
+        groups |= self.env.ref("smart_construction_core.group_sc_cap_labor_read")
+        actor = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Native analysis fact tester", "login": "native-analysis-fact-tester",
+            "company_id": company.id, "company_ids": [(6, 0, (company | foreign).ids)],
+            "groups_id": [(6, 0, groups.ids)],
+        })
+        env = company.with_user(actor).with_context(allowed_company_ids=[company.id, foreign.id]).env
+        projects = [
+            self.env["project.project"].with_company(owner).create({
+                "name": f"Analysis fact {code}", "code": code, "company_id": owner.id, "user_id": actor.id,
+            })
+            for owner, code in ((company, "ANALYSIS-A"), (company, "ANALYSIS-B"), (foreign, "ANALYSIS-C"))
+        ]
+        for project, count, date, amount in (
+            (projects[0], 21, "2026-02-11", 11),
+            (projects[0], 1, "2026-03-11", 31),
+            (projects[1], 1, "2026-03-11", 9),
+            (projects[2], 1, "2026-02-11", 800),
+        ):
+            self.env["sc.labor.usage"].with_company(project.company_id).create([{
+                "name": f"Analysis fact {project.code} {date} {index}",
+                "project_id": project.id, "usage_date": date, "labor_team": "Analysis test",
+                "work_content": "Analysis test", "worker_qty": 1, "work_hours": 1, "price_unit": amount,
+            } for index in range(count)])
+        for owner, amount in ((company, 52), (foreign, 9765)):
+            self.env["sc.tax.filing"].with_company(owner).create({
+                "name": f"Analysis tax fact {owner.id}", "company_id": owner.id,
+                "period_start": "2026-02-01", "period_end": "2026-02-28", "other_tax_adjustment": amount,
+            })
+        self.env.flush_all()
+
+        handler = ApiDataAggregateHandler(env)
+
+        def query(params, error=None):
+            result = handler.run(payload={"params": params})
+            if error:
+                self.assertEqual(result.get("error", {}).get("reason_code"), error, result)
+                return
+            self.assertIsInstance(result, tuple, result)
+            return result[0]
+
+        authority = published_route_authority(env)
+        checks = {}
+        for menu_key, dimension, measure, count, amount in (
+            ("labor_subcontract_report", "fact_date", "labor_amount", 23, 271),
+            ("tax_report", "period_end", "declared_payable_amount", 1, 52),
+        ):
+            menu = self.env.ref(f"smart_construction_core.menu_sc_product_{menu_key}_v1")
+            matches = [entry for entry in iter_published_entries(authority) if entry.get("menu_id") == menu.id]
+            self.assertEqual(len(matches), 1, matches)
+            scene = matches[0]["scene_key"]
+            for view_type in ("pivot", "graph"):
+                delivery = UiContractV2Handler(env).handle({"params": {
+                    "source_type": "scene_contract", "scene_key": scene, "view_type": view_type,
+                    "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                }}).to_legacy_dict()
+                self.assertTrue(delivery["ok"], delivery)
+                view = delivery["data"]
+                declared = view["layoutContract"][f"{view_type}Profile"]
+                self.assertIn(dimension, {item["name"] for item in declared["dimensions"] if item.get("interval") == "month"})
+                params = {
+                    "scene_key": scene, "view_type": view_type, "contract_etag": view["meta"]["etag"],
+                    "dimensions": [dimension], "measures": [measure], "limit": 1,
+                    "company_id": company.id, "context": {"current_company_id": company.id},
+                }
+                result = query(params)
+                self.assertEqual(result["totals"], {"recordCount": count, "measures": {measure: amount}})
+                self.assertEqual(result["measures"][0]["currencyId"], company.currency_id.id)
+                self.assertEqual(result["groups"][0]["ranges"][f"{dimension}:month"]["from"], "2026-02-01")
+                if menu_key == "labor_subcontract_report":
+                    self.assertEqual(result["nextOffset"], 1)
+                    drill = query({**params, "drilldown": result["groups"][0]["key"]})
+                    self.assertEqual(drill["recordCount"], 21)
+                    self.assertEqual(len(drill["recordIds"]), 1)
+                    march = query({**params, "offset": 1})
+                    self.assertEqual(march["groups"][0]["measures"][measure], 40)
+                    self.assertEqual(march["totals"], result["totals"])
+                    project_total = query({**params, "project_id": projects[0].id})
+                    self.assertEqual(project_total["totals"]["measures"][measure], 262)
+                    march_filter = query({**params, "filters": [
+                        {"field": dimension, "operator": ">=", "value": "2026-03-01"},
+                    ]})
+                    self.assertEqual(march_filter["totals"], {"recordCount": 2, "measures": {measure: 40}})
+                    query({**params, "company_id": foreign.id}, "ANALYSIS_SCOPE_DENIED")
+                    foreign_scope = handler.run(payload={"params": {**params, "project_id": projects[2].id}})
+                    if isinstance(foreign_scope, tuple):
+                        self.assertEqual(foreign_scope[0]["totals"]["recordCount"], 0)
+                    else:
+                        self.assertEqual(foreign_scope["error"]["reason_code"], "ANALYSIS_SCOPE_DENIED")
+                    query({**params, "contract_etag": "stale"}, "ANALYSIS_CONTRACT_CHANGED")
+                    query({**params, "measures": ["id"]}, "ANALYSIS_FIELD_DENIED")
+                    query({**params, "model": menu.action.res_model}, "ANALYSIS_REQUEST_INVALID")
+                checks[f"{menu_key}.{view_type}"] = {"amount": amount, "records": count}
+        return checks
 
     def _assert_installed_tax_quick_create_contract(self):
         from odoo.addons.smart_core.core.native_relation_context import load_relation_view, relation_fields

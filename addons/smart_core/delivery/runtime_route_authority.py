@@ -103,6 +103,42 @@ def _iter_published_native_scene_entries(authority: dict):
             yield key, pair, row
 
 
+def evaluate_published_action_data_scope(env, entry, *, record_id=0):
+    """Evaluate the published Action's ORM context and domain in the current company."""
+    from datetime import datetime
+
+    from odoo.tools.safe_eval import safe_eval
+
+    company_id = env.company.id
+    scope = {
+        "allowed_company_ids": [company_id],
+        "company_id": company_id,
+        "current_company_id": company_id,
+    }
+    context = {**env.context, **scope}
+    context.pop("force_company", None)
+    namespace = {
+        "uid": env.uid, "user": env.user, "context": context, **scope,
+        "active_id": record_id or context.get("active_id"),
+        "active_ids": [record_id] if record_id else context.get("active_ids") or [],
+        "active_model": str(entry.get("model") or "").strip(),
+        "context_today": lambda: datetime.now().date(),
+        "datetime": datetime,
+    }
+    raw_context = entry.get("context") or {}
+    action_context = safe_eval(raw_context, namespace) if isinstance(raw_context, str) else raw_context
+    if not isinstance(action_context, dict):
+        raise ValueError("Invalid published Action context")
+    context = {**context, **action_context, **scope}
+    context.pop("force_company", None)
+    namespace["context"] = context
+    raw_domain = entry.get("domain") or []
+    domain = safe_eval(raw_domain, namespace) if isinstance(raw_domain, str) else raw_domain
+    if not isinstance(domain, (list, tuple)):
+        raise ValueError("Invalid published Action domain")
+    return context, list(domain), action_context
+
+
 def published_native_scene_rows(authority: dict, scene_key: str) -> dict:
     """Find the native pairs the principal can resolve by this Scene key."""
     return {pair: row for key, pair, row in _iter_published_native_scene_entries(authority) if key == scene_key}

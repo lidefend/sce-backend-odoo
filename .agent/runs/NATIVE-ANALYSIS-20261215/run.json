@@ -2,7 +2,7 @@
   "schema_version": 2,
   "id": "NATIVE-ANALYSIS-20261215",
   "branch": "feat/native-analysis-20261215",
-  "status": "active",
+  "status": "verification_pending",
   "baseline_sha": "6a09992ea248ca2ce9a69bd3f82028d6dbca878c",
   "goal": ".agent/goals/NATIVE-ANALYSIS-20261215.yaml",
   "record": "docs/ops/iterations/native_analysis_20261215.md",
@@ -10,17 +10,23 @@
     ".agent/active-runs.json",
     ".agent/goals/NATIVE-ANALYSIS-20261215.yaml",
     ".agent/runs/NATIVE-ANALYSIS-20261215/run.json",
-    "docs/ops/iterations/native_analysis_20261215.md"
+    "docs/ops/iterations/native_analysis_20261215.md",
+    "addons/smart_core/core/native_analysis_query.py",
+    "addons/smart_core/delivery/runtime_route_authority.py",
+    "addons/smart_core/handlers/api_data_aggregate.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
-    "kind": "offline",
-    "authority": "主线工作树源码审计，已有首发隔离库的只读原生聚合证据单列注明版本。"
+    "kind": "runtime",
+    "authority": "一次性合成安装库验证，范围限既有税务和劳务分包发布场景。"
   },
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.native_scene.inventory.unit",
-      "reason": "复用既有原生资产审计工具，验证当前批次源事实。产品实现启用 verify.product.fact_closure.orm。"
+      "entrypoint": "make verify.product.fact_closure.orm",
+      "reason": "P0 统计执行与 P1 安装事实对账，精确执行唯一 ORM 门槛。"
     },
     "remote_integration": {
       "status": "required",
@@ -30,7 +36,7 @@
     "scheduled_release": {
       "status": "excluded",
       "entrypoint": "scheduled mainline release",
-      "reason": "本专题的第一批资产和协议研究不晋升产品。"
+      "reason": "专题候选尚未进入主线，主线发布资格由定时 CI 独立判定。"
     }
   },
   "checks": {
@@ -42,10 +48,33 @@
         "scripts/audit/test_native_scene_inventory.py",
         "docs/ops/iterations/native_analysis_20261215.md"
       ]
+    },
+    "native_analysis_installed": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/core/native_analysis_query.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "addons/smart_core/handlers/api_data_aggregate.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_construction_core/views/projection/product_tax_labor_report_views.xml",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "make/ci.mk"
+      ]
+    },
+    "native_analysis_assembler": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/delivery/runtime_route_authority.py",
+        "make/ci.mk"
+      ]
     }
   },
   "blockers": [
     "首发报表缺少完整场景聚合。资金日报、综合成本等部分报告缺有效来源投影，单列产品事实问题。"
   ],
-  "next_exact_step": "Implement the P0 published Scene aggregate execution for the native tax and labor report pilots, starting with authorized whole-scope groups, effective date interval and server-validated drilldown."
+  "next_exact_step": "Verify the two published analytical reports on the exact installation candidate before wiring the Web renderer to aggregate responses."
 }
