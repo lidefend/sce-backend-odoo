@@ -13,11 +13,11 @@
     "smart_construction_demo.sc_demo_exec_receipt_treasury_ledger",
     "smart_construction_demo.sc_demo_treasury_ledger_070_daily"
   ],
-  "fact_record_count": 5271,
+  "fact_record_count": 5273,
   "fact_record_file": "init_data_fact_inventory.csv",
-  "fact_record_sha256": "bbfa03ff4d117d989975fbad0bedf98bb8b0bad583d6405752630273f1ced867",
+  "fact_record_sha256": "ae335ad3fcfc65ba193f6ad20021939cafd86545d792ada666330d5d5c0e38f6",
   "identity": {
-    "source_digest": "1d1f7aba6f2ae5ab29e9ecce7db9db6e174629f6bb14ff4bc9c78fb48282f2d5"
+    "source_digest": "456e7f065fd3a00b234de4973d27a0ef7acfd5201cf83527d4fdc0415e16a0b1"
   },
   "initialization_source_files": [
     "addons/sc_norm_engine/__init__.py",
@@ -1853,7 +1853,7 @@
   "schema": "sce.init_data_fact_inventory.v1",
   "summary": {
     "by_layer": {
-      "L0": 4011,
+      "L0": 4013,
       "L1": 498,
       "L2": 168,
       "L3": 6,
@@ -1864,7 +1864,7 @@
       "sc_norm_engine": 40,
       "smart_construction_bootstrap": 8,
       "smart_construction_bundle": 8,
-      "smart_construction_core": 4364,
+      "smart_construction_core": 4366,
       "smart_construction_demo": 565,
       "smart_construction_portal": 6,
       "smart_construction_scene": 70,
@@ -1876,13 +1876,13 @@
       "COMPLETE": 53,
       "ISOLATE": 565,
       "KEEP": 3043,
-      "MERGE": 1297,
+      "MERGE": 1299,
       "NORMALIZE": 155,
       "TEMPLATE": 158
     },
     "csv_records": 864,
     "dynamic_unknown_count": 408,
-    "fact_rows": 5271,
+    "fact_rows": 5273,
     "hook_producers": 8,
     "initialization_source_files": 1409,
     "issue_counts": {
@@ -1893,7 +1893,7 @@
       "missing_user_visible_name": 185,
       "not_registered_in_declared_profile": 35,
       "profiles": 98,
-      "redeclared_xmlid": 1298,
+      "redeclared_xmlid": 1300,
       "target_model": 864,
       "technical_base_name": 2,
       "technical_base_xmlid": 6
@@ -1901,6 +1901,6 @@
     "migration_producers": 15,
     "model_logic_producers": 193,
     "seed_producers": 133,
-    "xml_records": 3822
+    "xml_records": 3824
   }
 }

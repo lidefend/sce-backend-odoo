@@ -722,6 +722,21 @@ ROLE_SURFACE_OVERRIDES = {
         "model_prefix_blocklist": [],
         "group_key_blocklist": [],
     },
+    "purchase_manager": {
+        "label": "采购主管",
+        "landing_scene_candidates": ["workspace.home", "projects.list"],
+        "discover_installed_capabilities": True,
+        "menu_xmlids": ["smart_construction_core.menu_sc_root"],
+        "role_home_menu_xmlids": ["smart_construction_core.menu_sc_workspace_home"],
+        "contextual_menu_xmlids": [],
+        "admin_menu_xmlids": [],
+        "denied_menu_xmlids": [],
+        "menu_blocklist_xmlids": [],
+        "action_blocklist_xmlids": [],
+        "model_blocklist": [],
+        "model_prefix_blocklist": [],
+        "group_key_blocklist": [],
+    },
     "material_user": {
         "label": "物资经办",
         "landing_scene_candidates": ["workspace.home", "projects.list"],
@@ -854,6 +869,9 @@ ROLE_GROUPS_EXPLICIT = {
     "purchase_user": {
         "smart_construction_core.group_sc_role_purchase_user",
     },
+    "purchase_manager": {
+        "smart_construction_core.group_sc_role_purchase_manager",
+    },
     "material_user": {
         "smart_construction_core.group_sc_role_material_user",
     },
@@ -918,6 +936,7 @@ ROLE_PRECEDENCE = (
     "finance_user",
     "contract_manager",
     "purchase_user",
+    "purchase_manager",
     "material_user",
     "material_manager",
     "settlement_user",

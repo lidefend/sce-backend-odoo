@@ -110,6 +110,11 @@ PROFESSIONAL_CONTROL_LABELS = {
     "project.budget": "项目预算头",
     "account.move": "会计凭证",
 }
+PURCHASE_APPROVAL_SCOPE_KEY = "purchase_manager"
+PURCHASE_APPROVAL_ROLE_CODE = "purchase_manager"
+PURCHASE_APPROVAL_GROUP_XMLID = (
+    "smart_construction_core.group_sc_cap_purchase_manager"
+)
 GENERIC_OP_METHODS = {
     "create",
     "write",
@@ -2930,6 +2935,38 @@ def build_execution_closure() -> list[dict[str, Any]]:
     ]
 
 
+def _purchase_manager_runtime_verified(
+    runtime: dict[str, Any] | None,
+) -> bool:
+    """Require installed catalog and materialized-role evidence for G-001."""
+    if not isinstance(runtime, dict):
+        return False
+    if runtime.get("verification_status") != "VERIFIED":
+        return False
+    catalog_match = any(
+        isinstance(row, dict)
+        and row.get("role_code") == PURCHASE_APPROVAL_ROLE_CODE
+        and row.get("enterprise_role") is True
+        and PURCHASE_APPROVAL_GROUP_XMLID
+        in (row.get("capability_group_xmlids") or [])
+        and "purchase.approve"
+        in (row.get("business_capabilities") or [])
+        for row in runtime.get("installed_role_catalog") or []
+    )
+    persisted_match = any(
+        isinstance(row, dict)
+        and row.get("code") == PURCHASE_APPROVAL_ROLE_CODE
+        and row.get("source_kind") == "product_default"
+        and row.get("current_version_id")
+        and PURCHASE_APPROVAL_GROUP_XMLID
+        in (row.get("capability_group_xmlids") or [])
+        and "purchase.approve"
+        in (row.get("business_capabilities") or [])
+        for row in runtime.get("installed_business_roles") or []
+    )
+    return catalog_match and persisted_match
+
+
 def build_gap_register(
     policies: list[dict[str, Any]],
     effective_steps: list[dict[str, Any]],
@@ -3035,21 +3072,36 @@ def build_gap_register(
     )
     scope_labels_closed = scope_labels_match_static and scope_labels_match_runtime
     overwrite_removed = bool(constants) and not policy_functions
+    purchase_role_has_source = PURCHASE_APPROVAL_ROLE_CODE in role_scopes.get(
+        PURCHASE_APPROVAL_SCOPE_KEY,
+        [],
+    )
+    purchase_role_runtime_verified = _purchase_manager_runtime_verified(runtime)
+    purchase_role_source_closed = (
+        purchase_role_has_source and purchase_role_runtime_verified
+    )
     gaps = [
         {
             "gap_id": "G-001",
             "priority": "P1",
-            "status": "GAP",
+            "status": "CLOSED" if purchase_role_source_closed else "GAP",
             "title": "采购审批岗位无标准企业角色承接",
             "impacted_business": "purchase.order",
             "observed_behavior": (
-                "purchase_manager has no source role in the 18 standard roles; "
-                "the approval group is separate capability-only membership"
+                "purchase_manager 标准角色在安装后的角色目录及物化角色版本中绑定 "
+                "group_sc_cap_purchase_manager，并声明 purchase.approve"
+                if purchase_role_source_closed
+                else "采购审批岗位尚无同时由标准角色目录和安装后物化角色证据承接的来源"
             ),
             "source_evidence": "docs/audit/init_data_04b/role_authority_matrix.json|"
             + policy
-            + f":{_line_at(POLICY_MODEL, '\"purchase_manager\"')}",
-            "recommendation_owner": "INIT-DATA-04C-02 role/position design",
+            + f":{_line_at(POLICY_MODEL, '\"purchase_manager\"')}|"
+            + _relative(RUNTIME_EVIDENCE),
+            "recommendation_owner": (
+                "CLOSED by INIT-DATA-04C-02B standard purchase manager role"
+                if purchase_role_source_closed
+                else "INIT-DATA-04C-02B purchase manager role design"
+            ),
         },
         {
             "gap_id": "G-002",
@@ -3787,6 +3839,9 @@ def build_payload(
         "terminal_state": "明确的完成、关闭或过账等终态；没有明确终态时标记 NOT_DEFINED。",
         "no_policy_state": "_start_submission_review 返回 false 时，源码所走无审批分支的目标状态。",
     }
+    standard_role_count = len(
+        json.loads(ROLE_MATRIX.read_text(encoding="utf-8"))["candidate_roles"]
+    )
     summary = {
         "business_models": len(business),
         "business_models_with_unified_tier": sum(
@@ -3813,7 +3868,7 @@ def build_payload(
             [step for step in effective_steps if not step["source_xmlid"]]
         ),
         "approval_scopes": len(role_rows),
-        "standard_roles": 18,
+        "standard_roles": standard_role_count,
         "unassigned_standard_scopes": missing_role_scopes,
         "duplicate_group_xmlids": shared_groups,
         "configuration_rows": len(configuration),
@@ -4115,7 +4170,7 @@ def render_report(
     replaced_xmlids = payload["matrix"]["replaced_xml_step_xmlids"]
     gaps_by_id = {gap["gap_id"]: gap for gap in gaps}
     lines = [
-        "# INIT-DATA-04C 企业标准审批事实审计报告（04C-02A 更新）",
+        "# INIT-DATA-04C 企业标准审批事实审计报告（04C-02B 更新）",
         "",
         "## 1. 结论摘要",
         "",
@@ -4183,11 +4238,18 @@ def render_report(
         ),
         "",
         f"问题登记结果：当前关闭 **{summary['gaps_closed']}** 项，仍开放 "
-        f"**{summary['gaps_open']}** 项。本批只允许关闭 G-006、G-011、G-012。",
+        f"**{summary['gaps_open']}** 项。04C-02B 只依据安装后的标准角色事实关闭 "
+        "G-001，不扩大关闭其他审批缺口。",
         "",
         "### 四个优先问题的直接回答",
         "",
-        "1. **采购审批岗位没有标准角色承接。** `purchase_manager` 在 18 个标准角色的 `approval_scopes` 中为空；采购经办角色不能自然获得采购审核资格。",
+        (
+            "1. **采购审批岗位已有唯一标准角色来源。** 安装后的 "
+            f"{summary['standard_roles']} 个标准企业角色中，`purchase_manager` "
+            "绑定既有采购审核能力组；采购经办和物资主管不因此获得采购审核资格。"
+            if gaps_by_id["G-001"]["status"] == "CLOSED"
+            else "1. **采购审批岗位尚无标准企业角色承接。** 当前角色目录或安装后物化角色尚未同时证明采购审核能力来源。"
+        ),
         "2. **合同重复岗位映射仍然存在。** `contract_user` 与 `operation_user` 映射到同一个 `group_sc_cap_contract_user`；默认合同策略已不再预置连续多步，但企业配置时仍可能出现连续同组步骤。",
         "3. **项目负责人审批尚未绑定当前项目负责人。** `project_manager` 只映射能力组，OCA Tier Review 把该组全部用户代入 `reviewer_ids`，没有 `project.user_id` 过滤。后续记录规则仍可能拒绝多数用户打开单据，但审批资格分配本身不是项目动态身份。",
         (
@@ -4217,7 +4279,7 @@ def render_report(
             "- `专业整改/闭环状态确认`：质量、安全等整改与闭环状态，不等同于业务经营者审批。",
             "- `专业校验与版本发布`：成本计划校验、发布和调整版本；`版本控制`包括预算版本切换与归档；`成本期间控制`锁定/解锁成本期间。",
             "- `会计过账`：自研 `account.move` 扩展调用原生 `action_post` 后写入项目成本事实，不等同于企业业务审批。",
-            "- `平台发布/运维审批`：平台维护、发布快照，不进入企业 18 角色目录。",
+            f"- `平台发布/运维审批`：平台维护、发布快照，不进入企业 {summary['standard_roles']} 角色目录。",
             "",
             f"当前检测到未接入统一规则且含直接业务审批动作的模型："
             + (", ".join(f"`{item}`" for item in direct_models) or "无")
@@ -4348,7 +4410,7 @@ def render_report(
             f"`{gaps_by_id['G-012']['status']}`；审批引擎、审批岗位授权关系及仍开放的 "
             f"{summary['gaps_open']} 项缺口不随本批改变。",
             "",
-            "## 5. 18 个标准角色与 17 个审批岗位",
+            f"## 5. {summary['standard_roles']} 个标准角色与 17 个审批岗位",
             "",
             "| 岗位 | 标准角色 | 重复执行组 | 标准角色为空 |",
             "|---|---|:---:|:---:|",
@@ -4368,8 +4430,14 @@ def render_report(
             + (", ".join(f"`{row['scope_key']}`" for row in empty_scopes) or "无")
             + "。",
             "",
-            "其中 `business_admin` 的种子说明明确要求独立任命，不等同于业务配置管理员，因此它是保留特殊岗位而非自动标准角色。"
-            "`purchase_manager` 没有对应标准角色，也没有同等标准授权路径，构成可执行性风险。",
+            "其中 `business_admin` 的种子说明明确要求独立任命，不等同于业务配置管理员，因此它是保留特殊岗位而非自动标准角色。",
+            (
+                "`purchase_manager` 已由标准角色 `purchase_manager` 承接，且安装后"
+                "物化角色的授权快照包含 `group_sc_cap_purchase_manager` 与 "
+                "`purchase.approve`；采购经办和物资主管不继承该审核能力。"
+                if gaps_by_id["G-001"]["status"] == "CLOSED"
+                else "`purchase_manager` 尚无同时由标准角色目录和安装后物化角色证明的承接来源。"
+            ),
             "",
             "岗位名称不一致："
             + (
@@ -4524,7 +4592,9 @@ def render_report(
         [
             "",
             "- 本批覆盖全部自研模块中的审批政策模型、显式 Tier Validation 模型、直接审批/确认信号模型，以及标准角色矩阵、配置处理器、工作台和 OCA 审批路径。",
-            "- 未修改任何产品源码、初始化数据、18 角色、审批岗位、权限、前端或 Practice。",
+            f"- 04C-02B 仅新增采购主管标准角色并同步审计证据；未修改审批策略、"
+            f"审批引擎、审批岗位授权关系、其他 {summary['standard_roles'] - 1} 个标准角色、"
+            "前端运行时或 Practice。",
             "- 默认审批链是否应启用、精简或改为可选模板，属于下一阶段产品裁定；本报告只给出事实、风险和决策入口。",
             "- 所有审计结果应在 `INIT-DATA-04C-02` 中逐项裁定，未裁定的模型不得由执行器自行设定默认审批。",
             "",
@@ -4631,6 +4701,10 @@ def _runtime_capture_program(
 import json
 from pathlib import Path
 
+from odoo.addons.smart_construction_core.services.product_default_roles import (
+    load_product_default_roles,
+)
+
 Data = env["ir.model.data"].sudo().with_context(active_test=False)
 def xmlid_map(model):
     result = {}
@@ -4696,6 +4770,42 @@ for scope in env["sc.approval.scope"].sudo().with_context(active_test=False).sea
         "user_count": len(scope.group_id.sudo().users.filtered(lambda user: user.active and not user.share)),
     })
 
+installed_role_catalog = []
+for role in load_product_default_roles(env).get("roles") or []:
+    installed_role_catalog.append({
+        "role_code": str(role.get("role_code") or ""),
+        "label": str(role.get("label") or ""),
+        "enterprise_role": role.get("enterprise_role") is True,
+        "group_xmlids": list(role.get("group_xmlids") or []),
+        "identity_group_xmlids": list(role.get("identity_group_xmlids") or []),
+        "capability_group_xmlids": list(role.get("capability_group_xmlids") or []),
+        "business_capabilities": list(role.get("business_capabilities") or []),
+        "approval_handling": str(role.get("approval_handling") or ""),
+    })
+
+installed_business_roles = []
+for role in env["sc.business.role"].sudo().with_context(active_test=False).search(
+    [("source_kind", "=", "product_default")],
+    order="company_id,sequence,code,id",
+):
+    version = role.current_version_id
+    snapshot = version.sudo().authority_snapshot if version else {}
+    installed_business_roles.append({
+        "code": str(role.code or ""),
+        "name": str(role.name or ""),
+        "company_id": int(role.company_id.id or 0),
+        "state": str(role.state or ""),
+        "source_kind": str(role.source_kind or ""),
+        "current_version_id": int(version.id or 0),
+        "capability_group_xmlids": list(
+            snapshot.get("capability_group_xmlids") or []
+        ),
+        "business_capabilities": list(
+            snapshot.get("business_capabilities") or []
+        ),
+        "approval_handling": str(snapshot.get("approval_handling") or ""),
+    })
+
 tier_definitions = []
 all_tier_definition_count = 0
 policy_target_models = set(json.loads(__TARGET_MODELS_JSON__))
@@ -4753,9 +4863,14 @@ summary = {
     "initial_approval_instance_count": env["tier.review"].sudo().search_count([]),
     "source_policy_xmlid_count": len(source_policy_xmlids),
     "source_step_xmlid_count": len(source_step_xmlids),
+    "installed_role_catalog_count": len(installed_role_catalog),
+    "installed_enterprise_role_count": sum(
+        1 for row in installed_role_catalog if row["enterprise_role"]
+    ),
+    "installed_business_role_count": len(installed_business_roles),
 }
 payload = {
-    "schema": "sce.init_data_04c.approval_runtime_evidence.v1",
+    "schema": "sce.init_data_04c.approval_runtime_evidence.v2",
     "database_role": "disposable_standard",
     "database": env.cr.dbname,
     "environment_company_id": int(env.company.id or 0),
@@ -4763,6 +4878,8 @@ payload = {
     "missing_source_step_xmlids": missing_step_xmlids,
     "policies": policies,
     "approval_scopes": scopes,
+    "installed_role_catalog": installed_role_catalog,
+    "installed_business_roles": installed_business_roles,
     "tier_definitions": tier_definitions,
     "summary": summary,
 }

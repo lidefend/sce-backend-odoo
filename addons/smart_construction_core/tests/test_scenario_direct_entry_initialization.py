@@ -1973,6 +1973,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'contract_manager',
             'cost',
             'purchase_user',
+            'purchase_manager',
             'material_user',
             'material_manager',
             'settlement_user',
@@ -1996,7 +1997,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             set(enterprise_role_contracts),
             standard_enterprise_role_codes,
         )
-        self.assertEqual(len(enterprise_role_contracts), 18)
+        self.assertEqual(len(enterprise_role_contracts), 19)
         self.assertEqual(
             set(special_identity_contracts),
             {'system_admin', 'experience', 'business_full'},
@@ -2165,6 +2166,10 @@ class TestScenarioDirectInitialization(TransactionCase):
         project_target = make_user('b02_project_target', [base_group])
         member_user = make_user('b04a_project_member', [base_group])
         purchase_target = make_user('b04b_purchase_target', [base_group])
+        purchase_manager_target = make_user(
+            'b04b_purchase_manager_target',
+            [base_group],
+        )
         material_target = make_user('b04b_material_target', [base_group])
         material_manager_target = make_user(
             'b04b_material_manager_target',
@@ -2394,6 +2399,62 @@ class TestScenarioDirectInitialization(TransactionCase):
                     definition['approval_handling'],
                 )
 
+        purchase_manager_snapshot = (
+            product_roles['purchase_manager']
+            .current_version_id.sudo()
+            .authority_snapshot
+        )
+        purchase_manager_capability_groups = set(
+            purchase_manager_snapshot['capability_group_xmlids']
+        )
+        self.assertTrue(
+            {
+                'smart_construction_core.group_sc_cap_purchase_read',
+                'smart_construction_core.group_sc_cap_purchase_user',
+                'smart_construction_core.group_sc_cap_purchase_manager',
+            }.issubset(purchase_manager_capability_groups)
+        )
+        for forbidden_group_xmlid in (
+            'smart_construction_core.group_sc_cap_material_manager',
+            'smart_construction_core.group_sc_cap_finance_manager',
+            'smart_construction_core.group_sc_cap_accounting_manager',
+            'smart_construction_core.group_sc_cap_business_config_admin',
+        ):
+            self.assertNotIn(
+                forbidden_group_xmlid,
+                purchase_manager_capability_groups,
+            )
+        self.assertEqual(
+            set(purchase_manager_snapshot['business_capabilities']),
+            {
+                'project.view',
+                'purchase.approve',
+                'purchase.operate',
+                'purchase.view',
+            },
+        )
+        purchase_policy = self.env.ref(
+            'smart_construction_core.approval_policy_purchase_order'
+        )
+        purchase_step = self.env.ref(
+            'smart_construction_core.approval_step_purchase_order_10'
+        )
+        self.assertFalse(purchase_policy.approval_required)
+        self.assertEqual(purchase_policy.mode, 'none')
+        self.assertEqual(
+            purchase_policy.manager_group_id,
+            self.env.ref(
+                'smart_construction_core.group_sc_cap_purchase_manager'
+            ),
+        )
+        self.assertEqual(purchase_step.policy_id, purchase_policy)
+        self.assertEqual(
+            purchase_step.approve_group_id,
+            self.env.ref(
+                'smart_construction_core.group_sc_cap_purchase_manager'
+            ),
+        )
+
         def assign_and_activate(role, user):
             assignment = Assignments.with_user(config_admin).with_context(
                 allowed_company_ids=company.ids
@@ -2437,6 +2498,10 @@ class TestScenarioDirectInitialization(TransactionCase):
             product_roles['purchase_user'],
             purchase_target,
         )
+        purchase_manager_assignment = assign_and_activate(
+            product_roles['purchase_manager'],
+            purchase_manager_target,
+        )
         material_assignment = assign_and_activate(
             product_roles['material_user'],
             material_target,
@@ -2445,8 +2510,37 @@ class TestScenarioDirectInitialization(TransactionCase):
             product_roles['material_manager'],
             material_manager_target,
         )
-        purchase_material_targets = (
+        purchase_approval_group = self.env.ref(
+            'smart_construction_core.group_sc_cap_purchase_manager'
+        )
+        for role_code, target_user in (
+            ('purchase_user', purchase_target),
+            ('material_manager', material_manager_target),
+        ):
+            target_user.invalidate_recordset()
+            self.assertFalse(
+                target_user.has_group(
+                    'smart_construction_core.group_sc_cap_purchase_manager'
+                ),
+                role_code,
+            )
+        purchase_manager_target.invalidate_recordset()
+        self.assertTrue(
+            purchase_manager_target.has_group(
+                'smart_construction_core.group_sc_cap_purchase_manager'
+            )
+        )
+        self.assertIn(
+            purchase_manager_assignment._source(),
+            purchase_manager_target.sudo().sc_group_authority_state['sources'],
+        )
+        procurement_material_targets = (
             ('purchase_user', purchase_target, purchase_assignment),
+            (
+                'purchase_manager',
+                purchase_manager_target,
+                purchase_manager_assignment,
+            ),
             ('material_user', material_target, material_assignment),
             (
                 'material_manager',
@@ -2454,7 +2548,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                 material_manager_assignment,
             ),
         )
-        for role_code, target_user, _assignment in purchase_material_targets:
+        for role_code, target_user, _assignment in procurement_material_targets:
             target_user.invalidate_recordset()
             self.assertTrue(
                 target_user.has_group(
@@ -2505,7 +2599,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'company_id': unauthorized_company.id,
         })
 
-        for role_code, target_user, _assignment in purchase_material_targets:
+        for role_code, target_user, _assignment in procurement_material_targets:
             target_context = {
                 'allowed_company_ids': company.ids,
             }
@@ -2599,6 +2693,15 @@ class TestScenarioDirectInitialization(TransactionCase):
             'project_id': project.id,
         })
         self.assertEqual(purchase_order.project_id, project)
+        purchase_manager_order = self.env['purchase.order'].with_user(
+            purchase_manager_target
+        ).with_context(
+            allowed_company_ids=company.ids,
+        ).create({
+            'partner_id': boundary_partner.id,
+            'project_id': project.id,
+        })
+        self.assertEqual(purchase_manager_order.project_id, project)
         material_acceptance = self.env[
             'sc.material.acceptance'
         ].with_user(material_target).with_context(
@@ -2839,7 +2942,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             (1, 700.0, 200.0, 800.0),
         )
 
-        for _role_code, target_user, assignment in purchase_material_targets:
+        for role_code, target_user, assignment in procurement_material_targets:
             assignment.action_revoke()
             assignment.invalidate_recordset()
             target_user.invalidate_recordset()
@@ -2849,8 +2952,14 @@ class TestScenarioDirectInitialization(TransactionCase):
                     'smart_construction_core.group_sc_cap_project_company_read'
                 )
             )
+            self.assertFalse(
+                target_user.has_group(
+                    'smart_construction_core.group_sc_cap_purchase_manager'
+                ),
+                role_code,
+            )
             with self.assertRaises(AccessError):
-                if target_user == purchase_target:
+                if role_code in {'purchase_user', 'purchase_manager'}:
                     self.env['purchase.order'].with_user(
                         target_user
                     ).with_context(

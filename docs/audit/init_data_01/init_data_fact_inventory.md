@@ -2,10 +2,10 @@
 
 Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_REPORT.md)
 
-- Source digest: `1d1f7aba6f2ae5ab29e9ecce7db9db6e174629f6bb14ff4bc9c78fb48282f2d5`
+- Source digest: `456e7f065fd3a00b234de4973d27a0ef7acfd5201cf83527d4fdc0415e16a0b1`
 - Initialization source files: `1409`
-- Fact rows: `5271`
-- XML records/functions: `3822`
+- Fact rows: `5273`
+- XML records/functions: `3824`
 - CSV records: `864`
 - Hook producers: `8`
 - Seed producers: `133`
@@ -17,7 +17,7 @@ Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_R
 
 | Layer | Rows |
 | --- | ---: |
-| L0 | 4011 |
+| L0 | 4013 |
 | L1 | 498 |
 | L2 | 168 |
 | L3 | 6 |
@@ -31,7 +31,7 @@ Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_R
 | COMPLETE | 53 |
 | ISOLATE | 565 |
 | KEEP | 3043 |
-| MERGE | 1297 |
+| MERGE | 1299 |
 | NORMALIZE | 155 |
 | TEMPLATE | 158 |
 
@@ -46,7 +46,7 @@ Full audit report: [INIT_DATA_01_FACT_AUDIT_REPORT.md](INIT_DATA_01_FACT_AUDIT_R
 | missing_user_visible_name | 185 |
 | not_registered_in_declared_profile | 35 |
 | profiles | 98 |
-| redeclared_xmlid | 1298 |
+| redeclared_xmlid | 1300 |
 | target_model | 864 |
 | technical_base_name | 2 |
 | technical_base_xmlid | 6 |

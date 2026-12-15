@@ -12,6 +12,7 @@ product_role,finance,财务主管,7,21,165,6,50,3,True
 product_role,finance_user,财务经办,5,16,144,6,49,2,True
 product_role,contract_manager,合同管理员,7,17,72,3,18,5,True
 product_role,purchase_user,采购经办,4,14,82,3,23,0,True
+product_role,purchase_manager,采购主管,4,15,59,3,11,1,True
 product_role,material_user,物资经办,3,13,83,3,23,0,True
 product_role,material_manager,物资主管,4,15,83,3,23,1,True
 product_role,settlement_user,结算经办,5,16,77,4,18,1,True
@@ -39,6 +40,7 @@ sc_role_group,smart_construction_core.group_sc_role_owner,SC 角色 - 企业负�
 sc_role_group,smart_construction_core.group_sc_role_partner_manager,SC 角色 - 客商资料管理员,2,11,35,3,13,1,
 sc_role_group,smart_construction_core.group_sc_role_project_manager,SC 角色 - 项目经理,13,31,184,8,72,6,
 sc_role_group,smart_construction_core.group_sc_role_project_user,SC 角色 - 项目成员,2,12,56,2,12,1,
+sc_role_group,smart_construction_core.group_sc_role_purchase_manager,SC 角色 - 采购主管,4,15,59,3,11,1,
 sc_role_group,smart_construction_core.group_sc_role_purchase_user,SC 角色 - 采购经办,4,14,82,3,23,0,
 sc_role_group,smart_construction_core.group_sc_role_settlement_manager,SC 角色 - 结算主管,7,19,77,4,18,2,
 sc_role_group,smart_construction_core.group_sc_role_settlement_user,SC 角色 - 结算经办,5,16,77,4,18,1,
