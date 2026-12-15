@@ -11,7 +11,8 @@ export type AnalysisPanelSection = {
   select: 'one' | 'multi';
   status: 'available' | 'unavailable';
   activeValues: AnalysisPanelValue[];
-  values: { id: AnalysisPanelValue; label: string; count?: number }[];
+  values: { id: AnalysisPanelValue; label: string; count?: number; depth: number }[];
+  hierarchical: boolean;
   reasonCode: string;
 };
 type Value = number | boolean | string | null;
@@ -248,12 +249,37 @@ function decodeAnalysisPanelSection(item: unknown): AnalysisPanelSection {
   }
   const values = Array.isArray(row.values) ? row.values.map((item) => {
     const value = analysisDictionary(item);
-    if (!isAnalysisPanelValue(value.id)) throw new Error('ANALYSIS_RESULT_INVALID');
-    return { id: value.id, label: requiredText(value.label),
+    const parentId = value.parentId ?? null;
+    if (!isAnalysisPanelValue(value.id) || (parentId !== null && !isAnalysisPanelValue(parentId))) {
+      throw new Error('ANALYSIS_RESULT_INVALID');
+    }
+    return { id: value.id, label: requiredText(value.label), parentId,
       count: typeof value.count === 'number' && Number.isSafeInteger(value.count) && value.count >= 0 ? value.count : undefined };
   }) : [];
+  const ordered: AnalysisPanelSection['values'] = [];
+  const hierarchical = row.hierarchical === true;
+  if (hierarchical) {
+    const children = new Map<AnalysisPanelValue | null, typeof values>();
+    for (const value of values) {
+      const siblings = children.get(value.parentId) ?? [];
+      siblings.push(value);
+      children.set(value.parentId, siblings);
+    }
+    const append = (parentId: AnalysisPanelValue | null, depth: number) => {
+      const siblings = children.get(parentId) ?? [];
+      children.delete(parentId);
+      for (const { parentId: _parentId, ...option } of siblings) {
+        ordered.push({ ...option, depth });
+        append(option.id, depth + 1);
+      }
+    };
+    append(null, 0);
+    if (ordered.length !== values.length) throw new Error('ANALYSIS_RESULT_INVALID');
+  } else {
+    for (const { parentId: _parentId, ...option } of values) ordered.push({ ...option, depth: 0 });
+  }
   return { id: requiredText(row.id), label: requiredText(row.label), select: row.select,
-    status: row.status, activeValues: row.activeValues, values, reasonCode: String(row.reason_code ?? '') };
+    status: row.status, activeValues: row.activeValues, values: ordered, hierarchical, reasonCode: String(row.reason_code ?? '') };
 }
 
 export function resolveAnalysisSurfaceModel(contract: unknown, request: AnalysisRequest, payload: unknown): AnalysisSurfaceModel {

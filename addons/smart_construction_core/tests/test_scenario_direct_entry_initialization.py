@@ -4642,7 +4642,8 @@ class TestScenarioDirectInitialization(TransactionCase):
                 <searchpanel view_types="pivot, graph">
                     <field name="fact_type" string="业务分类" enable_counters="1"/>
                     <field name="project_id" string="项目筛选" select="multi" enable_counters="1"/>
-                    <field name="partner_id" string="单位扩展" select="multi" expand="1"/>
+                    <field name="partner_id" string="单位层级" hierarchize="1" enable_counters="1"/>
+                    <field name="company_id" string="公司扩展" select="multi" expand="1"/>
                 </searchpanel>
             </xpath>""",
         })
@@ -5013,7 +5014,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                     self.assertEqual(selectors["project_id"]["attributes"]["enable_counters"], "1")
                     project_key = selectors["project_id"]["native_locator"]
                     category_key = selectors["fact_type"]["native_locator"]
-                    unsupported_key = selectors["partner_id"]["native_locator"]
+                    unsupported_key = selectors["company_id"]["native_locator"]
                     options = {row["id"]: row for row in result["search"]["panel"]}
                     self.assertEqual({row["id"]: row["count"] for row in options[project_key]["values"]},
                                      {projects[0].id: 22, projects[1].id: 1})
@@ -5138,6 +5139,77 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual([len(first_columns["groups"]), len(last_columns["groups"])], [24, 2])
         self.assertEqual(first_columns["totals"], last_columns["totals"])
         self.assertEqual(first_columns["totals"], root["totals"])
+        hierarchy_project = self.env["project.project"].with_company(company).create({
+            "name": "Analysis hierarchy scope", "code": "ANALYSIS-HIERARCHY", "company_id": company.id,
+            "user_id": actor.id,
+        })
+        partner_fixture = self.env["res.partner"]
+        hierarchy_root = partner_fixture.create({"name": "Analysis hierarchy root", "is_company": True})
+        middle, hidden, other_project, other_company = partner_fixture.create([
+            {"name": label, "parent_id": hierarchy_root.id}
+            for label in ("Analysis hierarchy middle", "Analysis hierarchy denied", "Analysis other project",
+                          "Analysis other company")
+        ])
+        leaf, detached, outside = partner_fixture.create([
+            {"name": "Analysis hierarchy leaf", "parent_id": middle.id},
+            {"name": "Analysis readable below denied", "parent_id": hidden.id},
+            {"name": "Analysis unrelated contractor"},
+        ])
+        for scope_project, partner, amount in (
+            (hierarchy_project, middle, 19), (hierarchy_project, leaf, 11), (hierarchy_project, outside, 60),
+            (hierarchy_project, hidden, 800), (hierarchy_project, detached, 300),
+            (projects[1], other_project, 600), (projects[2], other_company, 700),
+        ):
+            self.env["sc.labor.usage"].with_company(scope_project.company_id).create({
+                "name": partner.name, "project_id": scope_project.id, "contractor_id": partner.id,
+                "usage_date": "2026-05-11", "labor_team": "Analysis hierarchy", "work_content": "Scope comparison",
+                "worker_qty": 1, "work_hours": 1, "price_unit": amount,
+            })
+        hierarchy_rule = self.env["ir.rule"].create({
+            "name": "Native analysis hierarchy unreadable intermediate fixture",
+            "model_id": self.env.ref("base.model_res_partner").id,
+            "domain_force": repr([("id", "!=", hidden.id)]),
+        })
+        self.env.flush_all()
+        self.assertEqual(native.env["res.partner"].search([("id", "in", (hidden | detached).ids)]), detached.with_env(native.env))
+        for view_type, (previous, _, _) in pinned_search_queries.items():
+            current = analysis_contract(previous["scene_key"], view_type)
+            hierarchy_section = next(row for row in current["searchContract"]["search_panel"]["sections"]
+                                     if row["field"] == "partner_id")
+            hierarchy_key = hierarchy_section["native_locator"]
+            request = {**previous, "search_filters": [], "project_id": hierarchy_project.id,
+                       "query_revision": current["layoutContract"][f"{view_type}Profile"]["queryRevision"]}
+            initial = query(request)
+            self.assertEqual(initial["totals"], {"recordCount": 5, "measures": {"labor_amount": 1190}})
+            panel = next(row for row in initial["search"]["panel"] if row["id"] == hierarchy_key)
+            self.assertTrue(panel["hierarchical"])
+            self.assertEqual(
+                {item["id"]: (item["parentId"], item["count"]) for item in panel["values"]},
+                {hierarchy_root.id: (None, 2), middle.id: (hierarchy_root.id, 2), leaf.id: (middle.id, 1),
+                 outside.id: (None, 1)},
+            )
+            by_root = {**request, "search_panel": {hierarchy_key: [hierarchy_root.id]}}
+            result = query(by_root)
+            self.assertEqual(result["totals"], {"recordCount": 2, "measures": {"labor_amount": 30}})
+            drill_key = result["groups"][0]["key"]
+            drill_receipt = query({**by_root, "drilldown": drill_key})
+            self.assertEqual(drill_receipt["recordCount"], 2)
+            allowed_details = native.browse(drill_receipt["recordIds"])
+            self.assertTrue(allowed_details)
+            self.assertTrue({detail.partner_id.id for detail in allowed_details} <= {middle.id, leaf.id})
+            by_leaf = {**request, "search_panel": {hierarchy_key: [leaf.id]}}
+            self.assertEqual(query(by_leaf)["totals"], {"recordCount": 1, "measures": {"labor_amount": 11}})
+            query({**by_leaf, "drilldown": drill_key}, "ANALYSIS_DRILLDOWN_CHANGED")
+            for denied in (hidden, detached, other_project, other_company):
+                query({**request, "search_panel": {hierarchy_key: denied.ids}}, "ANALYSIS_SEARCH_PANEL_UNAVAILABLE")
+            if view_type == "pivot":
+                workbook = query({**by_root, "pivot_export": "xlsx"})
+                with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:
+                    sheet = archive.read("xl/worksheets/sheet1.xml")
+                    self.assertIn(b"<v>30</v>", sheet)
+                    self.assertNotIn(b"<v>800</v>", sheet)
+        hierarchy_rule.unlink()
+        checks["search_panel_hierarchy"] = {"views": sorted(pinned_search_queries), "amount": 30, "records": 2}
         return checks
 
     def _assert_installed_tax_quick_create_contract(self):

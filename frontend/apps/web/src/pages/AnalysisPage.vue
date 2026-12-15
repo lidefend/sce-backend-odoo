@@ -50,8 +50,9 @@
           {{ section.reasonCode === 'RELATION_SEARCH_FACET_LIMIT' ? labels.panelLimit : labels.panelUnavailable }}
         </span>
         <template v-else>
-          <div class="analysis-period-options">
-            <label v-for="option in section.values" :key="option.id">
+          <div class="analysis-period-options" :class="{ 'analysis-facet-tree': section.hierarchical }">
+            <label v-for="option in section.values" :key="option.id"
+              :style="section.hierarchical ? { marginInlineStart: `${option.depth * 1.25}rem` } : undefined">
               <input :type="section.select === 'one' ? 'radio' : 'checkbox'" :name="section.id"
                 :checked="section.activeValues.includes(option.id)"
                 @change="selectPanelValue(section, option.id, ($event.target as HTMLInputElement).checked)">
@@ -267,6 +268,7 @@ function openChartGroup(point: { seriesIndex: number; dataIndex: number }) {
 .analysis-measure { display: flex; align-items: center; gap: 8px; }
 .analysis-pivot-controls, .analysis-pivot-axis { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .analysis-period-options { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 8px 0; }
+.analysis-facet-tree { flex-direction: column; align-items: flex-start; }
 .analysis-facet { border: 0; margin: 8px 0; padding: 0; }
 .analysis-period-options label { display: inline-flex; align-items: center; gap: 4px; }
 .analysis-branch { display: grid; gap: 8px; border-top: 1px solid var(--sc-border-secondary); padding-top: 12px; }

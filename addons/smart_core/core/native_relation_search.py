@@ -388,6 +388,19 @@ def select_facet_domain(target, facets, selected):
     return domain
 
 
+def hierarchical_facet_relation_domain(target, field_name, root=None):
+    """Constrain hierarchy queries through the related model's own read rules."""
+    field = target._fields[field_name]
+    related = target.env[field.comodel_name]
+    related.check_access_rights("read")
+    if field.auto_join:
+        raise RelationSearchError("RELATION_SEARCH_FACET_UNAVAILABLE")
+    related_domain = [("id", "child_of", root)] if root is not None else [("id", "!=", False)]
+    if related._active_name and related.env.context.get("active_test", True):
+        related_domain.append((related._active_name, "=", True))
+    return [(field_name, "any", related_domain)]
+
+
 def facet_results(target, facets, domain, *, section_domains=None):
     result = []
     for facet in facets:
@@ -396,9 +409,11 @@ def facet_results(target, facets, domain, *, section_domains=None):
             field = target._fields[facet["field"]]
             if field.type != "selection":
                 target.env[field.comodel_name].check_access_rights("read")
+            hierarchical = facet.get("hierarchical", False)
+            search_domain = AND([domain, hierarchical_facet_relation_domain(target, facet["field"])]) if hierarchical else domain
             values = method(
-                facet["field"], search_domain=domain, enable_counters=facet["count"],
-                expand=False, hierarchize=False, limit=facet["limit"],
+                facet["field"], search_domain=search_domain, enable_counters=facet["count"],
+                expand=False, hierarchize=hierarchical, limit=facet["limit"],
                 **((section_domains or {}).get(facet["id"]) or {}),
             )
             rows = values.get("values", [])
@@ -412,11 +427,13 @@ def facet_results(target, facets, domain, *, section_domains=None):
             result.append({"id": facet["id"], "status": "unavailable", "reason_code": "RELATION_SEARCH_FACET_UNAVAILABLE"})
             continue
         row = {"id": facet["id"]}
+        parent_field = values.get("parent_field") if hierarchical else None
         if values.get("error_msg"):
             row.update(status="unavailable", reason_code="RELATION_SEARCH_FACET_LIMIT")
         else:
             row.update(status="available", values=[
                 {"id": value["id"], "label": value["display_name"],
+                 **({"parentId": value[parent_field] or None} if parent_field else {}),
                  **({"count": value["__count"]} if facet["count"] else {})}
                 for value in rows
             ])

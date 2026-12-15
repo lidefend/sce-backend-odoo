@@ -1,12 +1,14 @@
 """Execute the Search Panel sections belonging to a published analysis view."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 
 from odoo.exceptions import AccessError
 from odoo.osv.expression import AND
 
 from .native_analysis_query import AnalysisQueryError
-from .native_relation_search import RelationSearchError, facet_results, select_facet_domain
+from .native_relation_search import (
+    RelationSearchError, facet_results, hierarchical_facet_relation_domain, select_facet_domain,
+)
 
 
 def _panel_error():
@@ -51,9 +53,10 @@ def _sections(model, rows):
         if (counts[name] == 1 and field_type in {"many2one", "many2many", "selection"}
                 and field.store and selection in {"one", "multi"}
                 and (field_type != "many2many" or selection == "multi")
-                and not (row.get("domain_raw") or row.get("groupby") or expand or hierarchical)
+                and not (row.get("domain_raw") or row.get("groupby") or expand)
+                and (not hierarchical or not field.auto_join)
                 and limit > 0):
-            section.update(available=True, count=count, limit=limit)
+            section.update(available=True, count=count, limit=limit, hierarchical=hierarchical)
     return sections
 
 
@@ -70,6 +73,30 @@ def _selected_values(sections, context, params):
     }
 
 
+def _hierarchy_choice_domain(model, authority_domain, section, root):
+    """Use the native range to keep only complete, readable descendant paths."""
+    field_name = section["field"]
+    branch_scope = AND([authority_domain, hierarchical_facet_relation_domain(model, field_name, root)])
+    reply, = facet_results(model, [{**section, "count": False}], branch_scope)
+    if reply["status"] != "available":
+        raise _panel_error()
+    children = defaultdict(list)
+    value_ids = set()
+    for item in reply["values"]:
+        children[item.get("parentId")].append(item["id"])
+        value_ids.add(item["id"])
+    if root not in value_ids:
+        raise _panel_error()
+    branch, pending = set(), [root]
+    while pending:
+        node = pending.pop()
+        if node in branch:
+            raise _panel_error()
+        branch.add(node)
+        pending.extend(children[node])
+    return [(field_name, "in", sorted(branch))]
+
+
 def resolve_analysis_search_panel(model, published, authority_domain, search_domain, context, params, *, controls):
     """Apply selected categories and filters, and compute each range without its own selection."""
     rows = [
@@ -83,7 +110,11 @@ def resolve_analysis_search_panel(model, published, authority_domain, search_dom
     for key, values in selected.items():
         try:
             domain = select_facet_domain(model, sections, {key: values})
-            name = sections[key]["field"]
+            section = sections[key]
+            name = section["field"]
+            if section["hierarchical"]:
+                choices[key] = _hierarchy_choice_domain(model, authority_domain, section, values[0])
+                continue
             if len(set(values)) != len(values) or any(
                 not model.search_count(AND([authority_domain, [(name, "in", [value])]]), limit=1)
                 for value in values
@@ -113,7 +144,8 @@ def resolve_analysis_search_panel(model, published, authority_domain, search_dom
         )}
         panel = [
             {**ranges.get(key, {"id": key, "status": "unavailable", "reason_code": "ANALYSIS_SEARCH_PANEL_UNSUPPORTED"}),
-             "label": section["label"], "select": section["select"], "activeValues": selected.get(key, [])}
+             "label": section["label"], "select": section["select"], "activeValues": selected.get(key, []),
+             "hierarchical": section.get("hierarchical", False)}
             for key, section in sections.items()
         ]
     return AND([search_domain, *choices.values()]) if choices else search_domain, panel
