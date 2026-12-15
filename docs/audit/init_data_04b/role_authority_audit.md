@@ -2,7 +2,7 @@
 
 本报告由源码与配置静态提取，不修改 Odoo 运行时授权，也不把浏览器可达性当作证明。
 
-- source_digest: `68b05f20ac8b87afe79722a8926b033b142141299f87c7c537da8e0ef3ccd4df`
+- source_digest: `58bd5527319e79b0a812c9e8b96c369e8414f0ebdf64eac82f360fd65c431a31`
 - product_identity_role_count: 21
 - standard_enterprise_role_count: 18
 - sc_role_group_count: 23

@@ -140,11 +140,42 @@ class ReviewAuthorityTests(unittest.TestCase):
         for op in ("write", "create", "unlink"):
             self.assertEqual(node.find(f"field[@name='perm_{op}']").get("eval"), "False")
 
-    def test_finance_step_is_standard_product_not_demo_only(self):
-        tree = ast.parse((CORE / "models/support/approval_policy.py").read_text())
-        values = [ast.literal_eval(n.value) for n in ast.walk(tree) if isinstance(n, ast.Assign)
-                  and any(isinstance(t, ast.Name) and t.id == "USER_VISIBLE_APPROVAL_TEMPLATES" for t in n.targets)]
-        self.assertIn("finance_manager", [scope for _, scope in values[0]["general_contract_approval"]["steps"]])
+    def test_general_contract_suggestion_is_xml_owned(self):
+        root = ET.parse(
+            CORE / "data/approval_policy_seed.xml"
+        ).getroot()
+        policy = root.find(".//record[@id='approval_policy_general_contract']")
+        self.assertEqual(policy.find("field[@name='approval_required']").text, "0")
+        self.assertEqual(policy.find("field[@name='mode']").text, "none")
+        step = root.find(".//record[@id='approval_step_general_contract_10']")
+        self.assertEqual(
+            step.find("field[@name='approval_scope_key']").text,
+            "contract_manager",
+        )
+
+        tree = ast.parse(
+            (CORE / "models/support/approval_policy.py").read_text()
+        )
+        approval_class = next(
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ClassDef)
+            and node.name == "ScApprovalPolicy"
+        )
+        self.assertFalse(any(
+            isinstance(node, ast.FunctionDef)
+            and node.name == "apply_user_visible_approval_templates"
+            for node in approval_class.body
+        ))
+        self.assertFalse(any(
+            isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Name)
+                and target.id == "USER_VISIBLE_APPROVAL_TEMPLATES"
+                for target in node.targets
+            )
+            for node in approval_class.body
+        ))
 
 
 if __name__ == "__main__":

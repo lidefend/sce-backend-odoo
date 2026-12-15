@@ -59,6 +59,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                 relative = path.removeprefix('addons/smart_construction_core/')
                 self.assertIn(relative, ('data/product_scenario_seed.xml', 'data/product_policy_menu_sync.xml'))
                 self.assertEqual(hashlib.sha256((root / relative).read_bytes()).hexdigest(), scope['source_sha256'][path])
+        self._assert_standard_approval_initialization_facts()
         Dictionary = self.env['sc.dictionary'].sudo()
         expected_dictionaries = {
             'project_type': {
@@ -1441,6 +1442,7 @@ class TestScenarioDirectInitialization(TransactionCase):
             'payment_funding_advisory_projection': 'matched',
             'form_onchange_authorization': 'matched',
             'practice_configuration_contracts': 'matched',
+            'standard_approval_defaults': 'matched',
             'account_chart_acceptance_identity': 'matched',
             'account_chart_cascade': account_chart_cascade,
             'project_manager_payment_form_authority': 'matched',
@@ -1451,6 +1453,155 @@ class TestScenarioDirectInitialization(TransactionCase):
             'mobile_row_entry_delivery': 'matched',
             'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
         }, sort_keys=True))
+
+    def _assert_standard_approval_initialization_facts(self):
+        source = (
+            Path(__file__).resolve().parents[1]
+            / 'data'
+            / 'approval_policy_seed.xml'
+        )
+        root = ElementTree.parse(source).getroot()
+
+        def field(node, name):
+            child = node.find("field[@name='%s']" % name)
+            return (child.text or '').strip() if child is not None else ''
+
+        policy_nodes = [
+            node for node in root.findall('.//record')
+            if node.get('model') == 'sc.approval.policy'
+        ]
+        step_nodes = [
+            node for node in root.findall('.//record')
+            if node.get('model') == 'sc.approval.step'
+        ]
+        self.assertEqual(len(policy_nodes), 15)
+        self.assertEqual(len(step_nodes), 15)
+
+        Policy = self.env['sc.approval.policy'].sudo()
+        policies = Policy.browse()
+        for node in policy_nodes:
+            policy = self.env.ref(
+                'smart_construction_core.%s' % node.get('id')
+            ).sudo()
+            policies |= policy
+            self.assertEqual(Policy.search_count([('code', '=', field(node, 'code'))]), 1)
+            self.assertTrue(policy.active)
+            self.assertFalse(policy.approval_required)
+            self.assertEqual(policy.mode, 'none')
+            self.assertEqual(len(policy.step_ids), 1)
+            self.assertNotIn(
+                'user_visible_approval_template',
+                policy.note or '',
+            )
+        self.assertEqual(len(policies), len(policy_nodes))
+
+        expected_step_xmlids = {
+            'smart_construction_core.%s' % node.get('id')
+            for node in step_nodes
+        }
+        steps = policies.mapped('step_ids')
+        self.assertEqual(len(steps), len(step_nodes))
+        self.assertEqual(
+            set(steps.get_external_id().values()),
+            expected_step_xmlids,
+        )
+
+        target_models = sorted(set(policies.mapped('target_model')))
+        for target_model in target_models:
+            self.assertFalse(
+                Policy.is_approval_required(
+                    target_model,
+                    company=self.env.company,
+                ),
+                target_model,
+            )
+        definitions = self.env['tier.definition'].sudo().with_context(
+            active_test=False
+        ).search([('model', 'in', target_models)])
+        linked_definitions = steps.mapped('tier_definition_id')
+        self.assertEqual(len(definitions), len(steps))
+        self.assertFalse(set(definitions.ids) - set(linked_definitions.ids))
+        self.assertFalse(set(linked_definitions.ids) - set(definitions.ids))
+        self.assertEqual(len(linked_definitions), len(steps))
+        self.assertFalse(definitions.filtered('active'))
+        self.assertEqual(
+            self.env['tier.review'].sudo().search_count([]),
+            0,
+        )
+
+        scope_source = (
+            Path(__file__).resolve().parents[1]
+            / 'data'
+            / 'approval_scope_seed.xml'
+        )
+        scope_root = ElementTree.parse(scope_source).getroot()
+        scope_nodes = [
+            node for node in scope_root.findall('.//record')
+            if node.get('model') == 'sc.approval.scope'
+        ]
+        self.assertEqual(len(scope_nodes), 17)
+        for node in scope_nodes:
+            scope = self.env.ref(
+                'smart_construction_core.%s' % node.get('id')
+            ).sudo()
+            self.assertEqual(scope.name, field(node, 'name'))
+
+        approval_class = type(Policy)
+        self.assertFalse(hasattr(approval_class, 'USER_VISIBLE_APPROVAL_TEMPLATES'))
+        self.assertFalse(hasattr(approval_class, 'USER_VISIBLE_TEMPLATE_MARKER'))
+        self.assertFalse(
+            hasattr(approval_class, 'apply_user_visible_approval_templates')
+        )
+
+        payment_policy = policies.filtered(
+            lambda policy: policy.code == 'payment_request_approval'
+        )
+        self.assertEqual(len(payment_policy), 1)
+        with self.env.cr.savepoint() as maintenance_fixture:
+            payment_policy.write({
+                'approval_required': True,
+                'mode': 'linear',
+            })
+            maintained_step = payment_policy.step_ids
+            maintained_step.write({
+                'name': '企业财务复核',
+                'sequence': 25,
+                'amount_min': 1000.0,
+            })
+            maintained_definition_id = maintained_step.tier_definition_id.id
+            before_sync = maintained_step.read([
+                'id',
+                'name',
+                'sequence',
+                'approve_group_id',
+                'amount_min',
+                'tier_definition_id',
+            ])
+            payment_policy.sync_tier_definitions()
+            payment_policy.sync_tier_definitions()
+            self.assertEqual(
+                maintained_step.read([
+                    'id',
+                    'name',
+                    'sequence',
+                    'approve_group_id',
+                    'amount_min',
+                    'tier_definition_id',
+                ]),
+                before_sync,
+            )
+            self.assertEqual(
+                maintained_step.tier_definition_id.id,
+                maintained_definition_id,
+            )
+
+            payment_policy.write({'approval_required': False})
+            maintained_step.with_context(skip_delete_guard=True).unlink()
+            payment_policy.sync_tier_definitions()
+            self.assertFalse(payment_policy.step_ids)
+            maintenance_fixture.rollback()
+        payment_policy.invalidate_recordset()
+        self.assertEqual(len(payment_policy.step_ids), 1)
 
     def _assert_role_authority_and_user_import_boundaries(self):
         from odoo.addons.smart_core.handlers.api_data_import import (

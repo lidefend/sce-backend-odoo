@@ -63,6 +63,28 @@
       "local_targeted": true
     },
     {
+      "id": "init_data_approval_initialization_audit",
+      "patterns": [
+        "scripts/audit/approval_authority_audit.py",
+        "scripts/audit/test_approval_authority_audit.py",
+        "scripts/verify/user_role_approval_matrix_guard.py",
+        "docs/audit/init_data_04c/**",
+        "docs/ops/iterations/init_data_04c_02a_approval_defaults_20261215.md"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.init_data.approval_audit.unit",
+        "verify.init_data.approval_audit.static",
+        "verify.agent.ledger.unit",
+        "verify.ci.path_ownership.unit"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "contract_v2_render_authority_tooling",
       "patterns": [
         "scripts/verify/contract_v2_render_authority_matrix.py",

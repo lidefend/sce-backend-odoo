@@ -1,0 +1,136 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6a09992ea248ca2ce9a69bd3f82028d6dbca878c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215.yaml",
+    ".agent/runs/INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215/run.json",
+    "docs/ops/iterations/init_data_04c_02a_approval_defaults_20261215.md",
+    "docs/architecture/approval_step_maintenance_upgrade.md",
+    "addons/smart_construction_core/data/approval_policy_seed.xml",
+    "addons/smart_construction_core/data/approval_policy_tier_sync.xml",
+    "addons/smart_construction_core/data/approval_scope_seed.xml",
+    "addons/smart_construction_core/models/support/approval_policy.py",
+    "addons/smart_construction_core/tests/test_approval_scope_authority.py",
+    "addons/smart_construction_core/tests/test_approval_step_upgrade.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "scripts/audit/approval_authority_audit.py",
+    "scripts/audit/test_approval_authority_audit.py",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/test/payment_approval_upgrade_rehearsal.py",
+    "scripts/verify/test_general_contract_review_authority.py",
+    "scripts/verify/test_local_test_runner.py",
+    "scripts/verify/user_role_approval_matrix_guard.py",
+    "config/ci/path_ownership_v1.json",
+    "make/init_data_audit.mk",
+    "demo_addons/smart_construction_demo/tests/test_demo_supplemental_flows.py",
+    "docs/audit/init_data_04c/approval_authority_audit.md",
+    "docs/audit/init_data_04c/approval_business_inventory.csv",
+    "docs/audit/init_data_04c/approval_initialization_inventory.csv",
+    "docs/audit/init_data_04c/approval_role_scope_matrix.csv",
+    "docs/audit/init_data_04c/approval_runtime_behavior.csv",
+    "docs/audit/init_data_04c/approval_configuration_surface.csv",
+    "docs/audit/init_data_04c/approval_execution_closure.csv",
+    "docs/audit/init_data_04c/approval_gap_register.csv",
+    "docs/audit/init_data_04c/approval_authority_matrix.json",
+    "docs/audit/init_data_04c/approval_runtime_evidence.json",
+    "docs/audit/init_data_04b/role_authority_audit.md",
+    "docs/audit/init_data_04b/role_authority_matrix.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing offline checks plus registered Make entries with explicit per-check authoritative readbacks; no persistent database or service identity is reused."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected static and non-zero targeted approval checks plus the sole governed product fact selector; refresh audit evidence only for changed inputs."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact PR head and current target base on the four required protected checks before review."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a PR batch; release qualification is evaluated only after mainline integration on an exact main head/tree and does not substitute for PR CI."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared frontend contract or frontend runtime input is changed."
+    }
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/data",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ],
+      "readback": {
+        "artifact": ".runtime/init-data-04c-02a-product-fact-closure.log"
+      }
+    },
+    "approval_audit_unit": {
+      "target": "verify.init_data.approval_audit.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/audit/approval_authority_audit.py",
+        "scripts/audit/test_approval_authority_audit.py",
+        "scripts/verify/user_role_approval_matrix_guard.py",
+        "make/init_data_audit.mk",
+        "config/ci/path_ownership_v1.json"
+      ]
+    },
+    "approval_audit_static": {
+      "target": "verify.init_data.approval_audit.static",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/data",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "scripts/audit/approval_authority_audit.py",
+        "docs/audit/init_data_04c",
+        "make/init_data_audit.mk",
+        "config/ci/path_ownership_v1.json"
+      ],
+      "readback": {
+        "artifact": ".runtime/init_data_04c/approval_runtime_readback.json"
+      }
+    },
+    "approval_audit_runtime": {
+      "target": "verify.init_data.approval_audit.runtime",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/data",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "scripts/audit/approval_authority_audit.py",
+        "docs/audit/init_data_04c",
+        "make/init_data_audit.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified candidate, push the feature branch and open one GitHub PR for independent review; do not merge or deploy.",
+  "id": "INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215",
+  "branch": "feature/init-data-04c-02a-approval-defaults",
+  "status": "active",
+  "goal": ".agent/goals/INIT-DATA-04C-02A-APPROVAL-DEFAULTS-20261215.yaml",
+  "record": "docs/ops/iterations/init_data_04c_02a_approval_defaults_20261215.md"
+}

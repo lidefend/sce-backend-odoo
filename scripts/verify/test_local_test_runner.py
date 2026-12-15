@@ -58,21 +58,20 @@ class LocalTestRunnerTest(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 runner.upgrade_rehearsal_outcome(invalid, 'payment_approval_order', database)
 
-    def test_actual_template_initializer_does_not_write_in_installed_or_upgrade_state(self):
+    def test_actual_template_initializer_is_removed(self):
         import ast
-        from types import SimpleNamespace
         path = runner.ROOT / 'addons/smart_construction_core/models/support/approval_policy.py'
         tree = ast.parse(path.read_text())
-        method = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
-                      and node.name == 'apply_user_visible_approval_templates')
-        method.decorator_list = []
-        namespace = {}
-        exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), namespace)
-        for state in ('installed', 'to upgrade', 'to remove'):
-            module_model = SimpleNamespace(sudo=lambda: SimpleNamespace(search=lambda *a, **k: SimpleNamespace(state=state)))
-            owner = SimpleNamespace(env={'ir.module.module': module_model})
-            # No writable model is supplied: any seed access in an upgrade fails.
-            self.assertTrue(namespace['apply_user_visible_approval_templates'](owner))
+        self.assertFalse(any(
+            isinstance(node, ast.FunctionDef)
+            and node.name == 'apply_user_visible_approval_templates'
+            for node in ast.walk(tree)
+        ))
+        sync = runner.ROOT / 'addons/smart_construction_core/data/approval_policy_tier_sync.xml'
+        self.assertNotIn(
+            'apply_user_visible_approval_templates',
+            sync.read_text(),
+        )
 
     def profile_file(self, root, **changes):
         values = dict(runner.PROFILE_IDENTITY, SC_ENVIRONMENT='dev', DB_PASSWORD='private', ADMIN_PASSWD='private', JWT_SECRET='private')

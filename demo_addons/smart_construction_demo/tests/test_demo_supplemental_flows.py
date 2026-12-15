@@ -718,13 +718,26 @@ class SupplementalFlows(unittest.TestCase):
             target.id: ast.literal_eval(node.value)
             for node in ast.walk(policy_tree) if isinstance(node, ast.Assign)
             for target in node.targets if isinstance(target, ast.Name)
-            and target.id in ("APPROVAL_SCOPE_GROUP_XMLIDS", "USER_VISIBLE_APPROVAL_TEMPLATES")
+            and target.id == "APPROVAL_SCOPE_GROUP_XMLIDS"
         }
         scopes = assignments["APPROVAL_SCOPE_GROUP_XMLIDS"]
-        templates = assignments["USER_VISIBLE_APPROVAL_TEMPLATES"]
-        for name, template in templates.items():
-            for _label, scope in template["steps"]:
-                self.assertIn(scopes[scope], seats, (name, scope))
+        seed_path = (
+            ROOT.parents[1]
+            / "addons/smart_construction_core/data/approval_policy_seed.xml"
+        )
+        seed = ElementTree.parse(seed_path).getroot()
+        for step in seed.findall(
+            ".//record[@model='sc.approval.step']"
+        ):
+            scope_key = step.find(
+                "field[@name='approval_scope_key']"
+            ).text
+            group_xmlid = scopes[scope_key]
+            self.assertIn(
+                group_xmlid,
+                seats,
+                (step.get("id"), scope_key),
+            )
 
     def test_user_role_replacement_reenrolls_before_return(self):
         events = []
