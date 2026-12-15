@@ -186,20 +186,20 @@
     "smart_construction_core.approval_step_settlement_order_10",
     "smart_construction_core.approval_step_treasury_reconciliation_10"
   ],
-  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_a783facde0ea",
-  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_a783facde0ea/capture.log",
-  "capture_log_sha256": "87e589c20f2924ad97a8dbadb485f483797c818a487020a7b0de8ba11efb3627",
+  "capture_attempt_output": ".runtime/init_data_04c/standard/attempts/sc_init_std_659c22ac71ec",
+  "capture_log": ".runtime/init_data_04c/standard/attempts/sc_init_std_659c22ac71ec/capture.log",
+  "capture_log_sha256": "9394aac782f07f5afe7294c203ae425a3dc67b7f6feb152e4a8e166a0f8fc3d4",
   "cleanup": "removed",
   "cleanup_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "database": "sc_init_std_a783facde0ea",
+  "database": "sc_init_std_659c22ac71ec",
   "database_identity": {
-    "expected_database": "sc_init_std_a783facde0ea",
+    "expected_database": "sc_init_std_659c22ac71ec",
     "matched": true,
-    "observed_database": "sc_init_std_a783facde0ea"
+    "observed_database": "sc_init_std_659c22ac71ec"
   },
   "database_role": "disposable_standard",
   "environment_company_id": 1,
-  "install_log_sha256": "f1bd6b0dc9f135de9b428c8db7ff182ddc52b2ce50f045968ecfa8465a6f11d6",
+  "install_log_sha256": "e97b06b56f4cca9a3f5aa32bc01177ed4f2649acaa8ad1673aa983a8cb01cad3",
   "installed_business_roles": [
     {
       "approval_handling": "enterprise_rules",
@@ -1298,7 +1298,7 @@
       "role_code": "partner_manager"
     }
   ],
-  "installed_source_digest": "354e2ea641afea2df3632ed69986084d5e1557dc8c6ad12411acdb60ac1d9a00",
+  "installed_source_digest": "6008250b7d5d35b0cfca5e401c7619b694fb50cfbcad1c32ce22ec01b8607d7d",
   "missing_source_step_xmlids": [],
   "modules": [
     "sc_norm_engine",

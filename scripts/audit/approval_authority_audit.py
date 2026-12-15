@@ -2941,7 +2941,13 @@ def _purchase_manager_runtime_verified(
     """Require installed catalog and materialized-role evidence for G-001."""
     if not isinstance(runtime, dict):
         return False
-    if runtime.get("verification_status") != "VERIFIED":
+    if (
+        runtime.get("verification_status") != "VERIFIED"
+        or runtime.get("cleanup") != "removed"
+    ):
+        return False
+    expected_company_id = runtime.get("environment_company_id")
+    if not isinstance(expected_company_id, int) or expected_company_id <= 0:
         return False
     catalog_match = any(
         isinstance(row, dict)
@@ -2957,6 +2963,8 @@ def _purchase_manager_runtime_verified(
         isinstance(row, dict)
         and row.get("code") == PURCHASE_APPROVAL_ROLE_CODE
         and row.get("source_kind") == "product_default"
+        and row.get("state") == "enabled"
+        and row.get("company_id") == expected_company_id
         and row.get("current_version_id")
         and PURCHASE_APPROVAL_GROUP_XMLID
         in (row.get("capability_group_xmlids") or [])
@@ -3088,8 +3096,10 @@ def build_gap_register(
             "title": "采购审批岗位无标准企业角色承接",
             "impacted_business": "purchase.order",
             "observed_behavior": (
-                "purchase_manager 标准角色在安装后的角色目录及物化角色版本中绑定 "
-                "group_sc_cap_purchase_manager，并声明 purchase.approve"
+                "purchase_manager 标准角色在安装公司 "
+                f"#{runtime.get('environment_company_id')} 中已启用，"
+                "物化角色版本绑定 group_sc_cap_purchase_manager，"
+                "并声明 purchase.approve"
                 if purchase_role_source_closed
                 else "采购审批岗位尚无同时由标准角色目录和安装后物化角色证据承接的来源"
             ),

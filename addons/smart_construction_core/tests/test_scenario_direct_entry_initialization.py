@@ -1903,6 +1903,95 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(material_policy.company_id, original_material_company)
         self.assertEqual(payment_policy.company_id, original_payment_company)
 
+    def _assert_purchase_manager_procurement_scene_reachability(
+        self,
+        purchase_manager,
+        company,
+    ):
+        from odoo.addons.smart_core.delivery.scene_identity import (
+            native_delegate_scene_key,
+        )
+
+        with self.env.cr.savepoint() as scene_fixture:
+            self._ensure_published_scenario_fixture()
+            visible_menu_ids = self.env['ir.ui.menu'].with_user(
+                purchase_manager
+            ).with_context(
+                allowed_company_ids=company.ids,
+            )._visible_menu_ids(debug=False)
+            for (
+                menu_xmlid,
+                action_xmlid,
+                expected_model,
+            ) in (
+                (
+                    'smart_construction_core.menu_sc_material_purchase_request',
+                    'smart_construction_core.action_sc_material_purchase_request',
+                    'sc.material.purchase.request',
+                ),
+                (
+                    'smart_construction_core.menu_sc_material_rfq',
+                    'smart_construction_core.action_sc_material_rfq',
+                    'sc.material.rfq',
+                ),
+            ):
+                menu = self.env.ref(menu_xmlid)
+                action = self.env.ref(action_xmlid)
+                self.assertEqual(menu.action, action)
+                self.assertEqual(action.res_model, expected_model)
+                self.assertIn(menu.id, visible_menu_ids)
+                menu_external = menu.get_external_id().get(menu.id)
+                action_external = action.get_external_id().get(action.id)
+                scene_key = native_delegate_scene_key(
+                    menu_id=menu.id,
+                    action_id=action.id,
+                    menu_xmlid=menu_external,
+                    action_xmlid=action_external,
+                )
+                role_env = menu.with_user(purchase_manager).with_context(
+                    allowed_company_ids=company.ids,
+                ).env
+                response = UiContractV2Handler(
+                    role_env,
+                    su_env=role_env['ir.model'].sudo().env,
+                ).handle({
+                    'op': 'action_open',
+                    'model': action.res_model,
+                    'action_id': action.id,
+                    'menu_id': menu.id,
+                    'scene_key': scene_key,
+                    'view_type': 'tree',
+                    'client_type': 'web_pc',
+                    'accepted_contract_versions': ['2.7.x'],
+                    'client_contract_capabilities': list(
+                        WEB_CLIENT_CONTRACT_CAPABILITIES
+                    ),
+                    'delivery_profile': 'full',
+                    'context': {'company_id': company.id},
+                })
+                envelope = (
+                    response.to_legacy_dict()
+                    if hasattr(response, 'to_legacy_dict')
+                    else response
+                )
+                self.assertTrue(
+                    envelope.get('ok', True),
+                    envelope.get('error'),
+                )
+                contract = envelope['data']
+                scene = contract['sceneEnvelope']
+                target = scene['nativeTarget']
+                self.assertEqual(scene['identity']['key'], scene_key)
+                self.assertEqual(
+                    (
+                        target['model'],
+                        target['menuId'],
+                        target['actionId'],
+                    ),
+                    (expected_model, menu.id, action.id),
+                )
+            scene_fixture.rollback()
+
     def _assert_role_authority_and_user_import_boundaries(self):
         from odoo.addons.smart_core.handlers.api_data_import import (
             ApiDataImportHandler,
@@ -2533,6 +2622,10 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertIn(
             purchase_manager_assignment._source(),
             purchase_manager_target.sudo().sc_group_authority_state['sources'],
+        )
+        self._assert_purchase_manager_procurement_scene_reachability(
+            purchase_manager_target,
+            company,
         )
         procurement_material_targets = (
             ('purchase_user', purchase_target, purchase_assignment),

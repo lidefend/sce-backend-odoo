@@ -2,7 +2,7 @@
 
 本报告由源码与配置静态提取，不修改 Odoo 运行时授权，也不把浏览器可达性当作证明。
 
-- source_digest: `e9b17a76a755a22e4939afd94eb2b66efcd1d5f274caeda443c3d7b563d5b1db`
+- source_digest: `53b50285b57d97631c225345e9a73bff66cc937aaba8d9a7757e1a3cea884e37`
 - product_identity_role_count: 22
 - standard_enterprise_role_count: 19
 - sc_role_group_count: 24
@@ -24,12 +24,12 @@
 | 财务经办 (`finance_user`) | 5 | 5 | 16 | 144 | 6 | 49 | 2 |
 | 合同管理员 (`contract_manager`) | 7 | 7 | 17 | 72 | 3 | 18 | 5 |
 | 采购经办 (`purchase_user`) | 4 | 4 | 14 | 82 | 3 | 23 | 0 |
-| 采购主管 (`purchase_manager`) | 4 | 4 | 15 | 59 | 3 | 11 | 1 |
+| 采购主管 (`purchase_manager`) | 4 | 4 | 15 | 59 | 3 | 13 | 1 |
 | 物资经办 (`material_user`) | 3 | 3 | 13 | 83 | 3 | 23 | 0 |
 | 物资主管 (`material_manager`) | 4 | 4 | 15 | 83 | 3 | 23 | 1 |
-| 结算经办 (`settlement_user`) | 5 | 5 | 16 | 77 | 4 | 18 | 1 |
+| 结算经办 (`settlement_user`) | 5 | 5 | 16 | 77 | 4 | 20 | 1 |
 | 成本管理 (`cost`) | 5 | 5 | 16 | 88 | 4 | 20 | 2 |
-| 结算主管 (`settlement_manager`) | 7 | 7 | 19 | 77 | 4 | 18 | 2 |
+| 结算主管 (`settlement_manager`) | 7 | 7 | 19 | 77 | 4 | 20 | 2 |
 | 会计账务 (`accounting`) | 4 | 4 | 23 | 58 | 3 | 14 | 0 |
 | 项目成员 (`project_member`) | 2 | 2 | 12 | 56 | 2 | 12 | 1 |
 | 客商资料管理员 (`partner_manager`) | 2 | 2 | 11 | 35 | 3 | 13 | 1 |
@@ -57,10 +57,10 @@
 | SC 角色 - 客商资料管理员 (`smart_construction_core.group_sc_role_partner_manager`) | 2 | 11 | 35 | 3 | 13 | 1 |
 | SC 角色 - 项目经理 (`smart_construction_core.group_sc_role_project_manager`) | 13 | 31 | 184 | 8 | 72 | 6 |
 | SC 角色 - 项目成员 (`smart_construction_core.group_sc_role_project_user`) | 2 | 12 | 56 | 2 | 12 | 1 |
-| SC 角色 - 采购主管 (`smart_construction_core.group_sc_role_purchase_manager`) | 4 | 15 | 59 | 3 | 11 | 1 |
+| SC 角色 - 采购主管 (`smart_construction_core.group_sc_role_purchase_manager`) | 4 | 15 | 59 | 3 | 13 | 1 |
 | SC 角色 - 采购经办 (`smart_construction_core.group_sc_role_purchase_user`) | 4 | 14 | 82 | 3 | 23 | 0 |
-| SC 角色 - 结算主管 (`smart_construction_core.group_sc_role_settlement_manager`) | 7 | 19 | 77 | 4 | 18 | 2 |
-| SC 角色 - 结算经办 (`smart_construction_core.group_sc_role_settlement_user`) | 5 | 16 | 77 | 4 | 18 | 1 |
+| SC 角色 - 结算主管 (`smart_construction_core.group_sc_role_settlement_manager`) | 7 | 19 | 77 | 4 | 20 | 2 |
+| SC 角色 - 结算经办 (`smart_construction_core.group_sc_role_settlement_user`) | 5 | 16 | 77 | 4 | 20 | 1 |
 | SC 角色 - 受限财务 (`smart_construction_core.group_sc_role_temporary_finance`) | 2 | 14 | 115 | 5 | 29 | 1 |
 
 ## 业务配置管理员专项核查
@@ -115,12 +115,12 @@
 | 财务经办 (`finance_user`) | 标准企业角色事实完整 | funding | 5 | 144 | 6 | 49 |
 | 合同管理员 (`contract_manager`) | 标准企业角色事实完整 | operating | 7 | 72 | 3 | 18 |
 | 采购经办 (`purchase_user`) | 标准企业角色事实完整 | — | 4 | 82 | 3 | 23 |
-| 采购主管 (`purchase_manager`) | 标准企业角色事实完整 | — | 4 | 59 | 3 | 11 |
+| 采购主管 (`purchase_manager`) | 标准企业角色事实完整 | — | 4 | 59 | 3 | 13 |
 | 物资经办 (`material_user`) | 标准企业角色事实完整 | — | 3 | 83 | 3 | 23 |
 | 物资主管 (`material_manager`) | 标准企业角色事实完整 | — | 4 | 83 | 3 | 23 |
-| 结算经办 (`settlement_user`) | 标准企业角色事实完整 | operating, funding | 5 | 77 | 4 | 18 |
+| 结算经办 (`settlement_user`) | 标准企业角色事实完整 | operating, funding | 5 | 77 | 4 | 20 |
 | 成本管理 (`cost`) | 标准企业角色事实完整 | operating, cost_profit | 5 | 88 | 4 | 20 |
-| 结算主管 (`settlement_manager`) | 标准企业角色事实完整 | operating, funding | 7 | 77 | 4 | 18 |
+| 结算主管 (`settlement_manager`) | 标准企业角色事实完整 | operating, funding | 7 | 77 | 4 | 20 |
 | 会计账务 (`accounting`) | 标准企业角色事实完整 | operating, funding, cost_profit | 4 | 58 | 3 | 14 |
 | 项目成员 (`project_member`) | 标准企业角色事实完整 | — | 2 | 56 | 2 | 12 |
 | 客商资料管理员 (`partner_manager`) | 标准企业角色事实完整 | — | 2 | 35 | 3 | 13 |

@@ -279,6 +279,8 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
         )
         base_runtime = {
             "verification_status": "VERIFIED",
+            "cleanup": "removed",
+            "environment_company_id": 7,
             "installed_role_catalog": [
                 {
                     "role_code": "purchase_manager",
@@ -293,6 +295,8 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
                 {
                     "code": "purchase_manager",
                     "source_kind": "product_default",
+                    "state": "enabled",
+                    "company_id": 7,
                     "current_version_id": 42,
                     "capability_group_xmlids": [
                         audit.PURCHASE_APPROVAL_GROUP_XMLID,
@@ -325,6 +329,12 @@ class ApprovalAuthorityAuditTest(unittest.TestCase):
             purchase_gap(missing_materialized)["status"],
             "GAP",
         )
+        disabled = deepcopy(base_runtime)
+        disabled["installed_business_roles"][0]["state"] = "disabled"
+        self.assertEqual(purchase_gap(disabled)["status"], "GAP")
+        wrong_company = deepcopy(base_runtime)
+        wrong_company["installed_business_roles"][0]["company_id"] = 8
+        self.assertEqual(purchase_gap(wrong_company)["status"], "GAP")
         unverified = deepcopy(base_runtime)
         unverified["verification_status"] = "NOT_VERIFIED"
         self.assertEqual(purchase_gap(unverified)["status"], "GAP")

@@ -109,6 +109,26 @@ The sole required ORM product entry remains
   expectations. Generated role bytes, source digests, XML Role source statements, and
   hand-authored wording were regenerated from the canonical XML.
 
+### R1 audit and reachability correction
+
+- G-001 closure now requires the materialized `purchase_manager` role to be enabled,
+  belong to the installation environment company, be backed by a current product-default
+  version, carry the purchase approval capability group, and declare `purchase.approve`.
+  Missing role materialization, a disabled role, a role in a different company, or an
+  unverified/disposable-database cleanup state leaves G-001 open.
+- The approval-audit unit includes explicit negative cases for a disabled role and a role
+  materialized in the wrong company.
+- Menu declarations for 采购申请、询比价 and 报价单 now name the same purchase capability
+  groups as their actions. This removes the pre-parity static mismatch without widening
+  data ACLs or granting material approval/operations. The role authority matrix now
+  reports the procurement scenes for `purchase_manager`.
+- The sole product fact selector now uses the assigned purchase-manager principal and
+  the installed published fixture to verify that 采购申请 and 询比价 are visible native
+  menu entries and that `UiContractV2Handler` issues valid Contract V2 envelopes whose
+  scene identity and native target match both installed scenes.
+- The disposable-source product policy and approval evidence were regenerated from the
+  R1 source and rerun with fresh isolated databases.
+
 ## Installed facts
 
 | Fact | Result |
@@ -121,6 +141,8 @@ The sole required ORM product entry remains
 | Purchase approval business capability | `purchase.approve` |
 | Default purchase approval | disabled |
 | Suggested purchase step XMLID | retained |
+| Purchase-manager formal procurement scenes | 采购申请、询比价 |
+| Scene evidence | visible menu + action-open Contract V2 |
 | Purchase approval gaps closed by this batch | G-001 only |
 | Remaining open approval gaps | 8 |
 
@@ -132,23 +154,21 @@ finance-manager, accounting-manager, or business-configuration capability groups
 
 | Result | Tool / evidence | Status |
 | --- | --- | --- |
-| Product fact closure | `make verify.product.fact_closure.orm`, exactly 1 selector; fresh database `sc_test_61f211463ce1_2e4333414734`; obligations `database_installation` and `installed_facts_to_generated_contract`; role snapshot, assignment, order creation, negative separation, and revocation verified | PASS |
-| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; disposable DB `sc_init_std_a783facde0ea`; expected/observed database identity matched; 22 catalog roles and 19 materialized enterprise roles; cleanup `removed` | PASS |
-| Approval audit unit | Executed as the prerequisite of `make verify.init_data.approval_audit.static`; generated evidence reconciliation also passed | 16 PASS |
-| Role authority matrix | `make verify.init_data.role_authority_matrix.audit`; 22 product identities, 19 standard roles, purchase_manager mapped only to the purchase approval scope | PASS |
+| Product fact closure | `make verify.product.fact_closure.orm`, exactly 1 selector; fresh database `sc_test_61f211463ce1_915ee6f33512`; obligations `database_installation` and `installed_facts_to_generated_contract`; role snapshot, assignment, order creation, procurement scene Contract V2, negative separation, and revocation verified | PASS |
+| Approval runtime audit | `make verify.init_data.approval_audit.runtime`; disposable DB `sc_init_std_659c22ac71ec`; expected/observed database identity matched; 22 catalog roles and 19 enabled, same-company materialized enterprise roles; cleanup `removed` | PASS |
+| Approval audit unit | `make verify.init_data.approval_audit.unit`; R1 includes enabled-state and company-identity negative cases | 16 PASS |
+| Role authority matrix | `make verify.init_data.role_authority_matrix.audit`; 22 product identities, 19 standard roles, purchase_manager mapped to the purchase approval scope and 13 visible scenes including 采购申请 and 询比价 | PASS |
 | Role surface exposure | `make verify.frontend.role_surface_exposure_declaration.guard`; 11 unit tests and guard | PASS |
 | Product menu contract | `make verify.product.menu.contract_v1.guard`; 8 unit tests and runtime-aligned contract guard | PASS |
 | Scene role policy consistency | `make verify.scene.role.policy.consistency.guard` | PASS |
 | Workflow action semantics | `make verify.workflow_action_semantics.guard` | 20 PASS |
 | Initialization inventory | `make verify.init_data.fact_inventory.static`; source-derived inventory refreshed to 19 roles | 17 PASS |
-| Generated evidence | `make ci.generated_evidence.preflight`; all content-bound reports current | 18 PASS |
+| Generated evidence | `make ci.generated_evidence.preflight`; all content-bound reports current after R1 refresh | 18 PASS |
 | Incremental preflight | `make ci.local.iteration`; policy, boundary, and plan reconciliation completed | PASS |
 | Agent ledger | `make verify.agent.ledger.unit` | 18 PASS |
 
-The approval-audit unit test ran inside the static audit command and is reported there;
-the separate duplicate target was not rerun after the static command. No broad module ORM
-baseline, browser matrix, frontend build, persistent migration, deployment, or release
-qualification was selected.
+No broad module ORM baseline, browser matrix, frontend build, persistent migration,
+deployment, or release qualification was selected.
 
 ## Completion status
 

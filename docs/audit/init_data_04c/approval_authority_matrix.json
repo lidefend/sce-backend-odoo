@@ -2474,7 +2474,7 @@
     {
       "gap_id": "G-001",
       "impacted_business": "purchase.order",
-      "observed_behavior": "purchase_manager 标准角色在安装后的角色目录及物化角色版本中绑定 group_sc_cap_purchase_manager，并声明 purchase.approve",
+      "observed_behavior": "purchase_manager 标准角色在安装公司 #1 中已启用，物化角色版本绑定 group_sc_cap_purchase_manager，并声明 purchase.approve",
       "priority": "P1",
       "recommendation_owner": "CLOSED by INIT-DATA-04C-02B standard purchase manager role",
       "source_evidence": "docs/audit/init_data_04b/role_authority_matrix.json|addons/smart_construction_core/models/support/approval_policy.py:78|docs/audit/init_data_04c/approval_runtime_evidence.json",
@@ -6372,7 +6372,7 @@
   ],
   "runtime_evidence": {
     "cleanup": "removed",
-    "installed_source_digest": "354e2ea641afea2df3632ed69986084d5e1557dc8c6ad12411acdb60ac1d9a00",
+    "installed_source_digest": "6008250b7d5d35b0cfca5e401c7619b694fb50cfbcad1c32ce22ec01b8607d7d",
     "path": "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "present": true,
     "summary": {
@@ -6422,7 +6422,7 @@
     "verification_status": "STATIC_ONLY",
     "xml_files_scanned": 364
   },
-  "source_digest": "354e2ea641afea2df3632ed69986084d5e1557dc8c6ad12411acdb60ac1d9a00",
+  "source_digest": "6008250b7d5d35b0cfca5e401c7619b694fb50cfbcad1c32ce22ec01b8607d7d",
   "status_definitions": {
     "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",

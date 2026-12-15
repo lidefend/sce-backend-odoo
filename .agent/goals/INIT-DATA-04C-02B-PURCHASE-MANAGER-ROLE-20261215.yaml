@@ -22,7 +22,8 @@ goal:
     - purchase_user and material_manager do not acquire purchase approval capability or approval qualification.
     - The purchase approval policy remains disabled with its existing suggested step and XMLID.
     - The sole product fact selector proves installed role facts, assignment, authorization and revocation for purchase_manager.
-    - Role authority and approval audit evidence report G-001 closed only from installed role facts; no other approval gap is closed.
+    - The sole product fact selector proves that the purchase manager can see and open the installed procurement request and inquiry Contract V2 scenes through the existing role assignment.
+    - Role authority and approval audit evidence report G-001 closed only when the installed purchaser-manager role is enabled in the installation company; no other approval gap is closed.
   exclusions:
     - Existing purchase capability-group inheritance or ACL changes
     - Enabling purchase approval or seeding approvers

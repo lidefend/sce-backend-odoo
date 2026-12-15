@@ -8,6 +8,7 @@
     "docs/ops/iterations/init_data_04c_02b_purchase_manager_role_20261215.md",
     "addons/smart_construction_core/security/sc_role_groups.xml",
     "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+    "addons/smart_construction_core/views/menu_business_taxonomy.xml",
     "addons/smart_construction_core/data/product_policy_menu_sync.xml",
     "addons/smart_construction_core/data/product_menu_source.json",
     "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
@@ -86,6 +87,7 @@
       "inputs": [
         "addons/smart_construction_core/data/product_policy_menu_sync.xml",
         "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
       ],
       "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
@@ -103,6 +105,7 @@
       "inputs": [
         "scripts/audit/build_role_authority_matrix.py",
         "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
         "docs/audit/init_data_04b",
         "make/init_data_audit.mk"
       ]
@@ -124,6 +127,8 @@
         "scripts/audit/approval_authority_audit.py",
         "docs/audit/init_data_04c",
         "addons/smart_construction_core/data",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
         "make/init_data_audit.mk"
       ]
     },
@@ -134,6 +139,8 @@
         "scripts/audit/approval_authority_audit.py",
         "addons/smart_construction_core/data/product_policy_menu_sync.xml",
         "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
         "make/init_data_audit.mk"
       ]
     },
@@ -158,7 +165,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Review the clean candidate diff, commit on the current branch, publish one independent review PR, then read the exact PR head and four required CI results; do not merge or deploy.",
+  "next_exact_step": "Commit the R1 audit and scene-reachability corrections on the existing branch, update PR #1273, then read the new exact head and four required CI results; do not merge or deploy.",
   "id": "INIT-DATA-04C-02B-PURCHASE-MANAGER-ROLE-20261215",
   "branch": "feature/init-data-04c-02b-purchase-manager-role",
   "status": "active",
