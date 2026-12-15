@@ -83,5 +83,64 @@ function mount(props){const root=node('root');const app=renderer.createApp(compo
  assert.equal(flatten(mounted.root).filter(el=>el.type==='button').length,0);mounted.app.unmount();
  declaration=null;mounted=mount({errorCode:404});assert.ok(text(mounted.root).includes('ContractGapError'));mounted.app.unmount();
  declaration=contract;mounted=mount({errorCode:422});assert.equal(flatten(mounted.root).filter(el=>el.type==='button').length,0);mounted.app.unmount();
+
+ // The Scene bootstrap owns failures before either form or collection mounts.
+ const route = {name:'page', params:{sceneKey:'payments.request'}, query:{}};
+ const sceneKey = route.params.sceneKey;
+ let sceneReads = 0;
+ const SceneSurface = vue.defineComponent({setup:()=>()=>vue.h('main', {'data-paid-scene':'ready'})});
+ class FixtureApiError extends Error {
+   constructor() {
+     super('Failed to fetch');
+     this.status = 0;
+     this.reasonCode = 'NETWORK_ERROR';
+     this.traceId = 'fixture-network-trace';
+   }
+ }
+ Object.assign(mocks, {
+   'vue-router': {useRoute:()=>route, useRouter:()=>({push:async path=>navigations.push(path)})},
+   '../stores/session': {useSessionStore:()=>({isReady:true, get errorStateContract(){return declaration;}})},
+   '../app/activityPageCacheIdentity': {resolveActivityRouteKey:()=>sceneKey},
+   '../app/contextEpoch': {
+     currentContextEpoch:()=>0, isCurrentContextEpoch:()=>true, onContextEpochChange:()=>()=>{},
+   },
+   '../app/routeContextNavigation': {routeContextNavigationPending:vue.ref(false)},
+   '../components/product-record/ProductFormLoadingSkeleton.vue': {default:SceneSurface},
+   '../components/StatusPanel.vue': {default:component},
+   '../api/client': {ApiError:FixtureApiError},
+   '../app/contracts/v2/client': {loadSceneContractV2:async()=>{
+     if (++sceneReads === 1) throw new FixtureApiError();
+     return {snapshot:{}, store:{}, traceId:'fixture-loaded'};
+   }},
+   '../app/contracts/v2/pageNavigationRead': {sceneNavigationOptions:()=>({recordId:45}), takeSceneNavigationRead:()=>null},
+   '../app/contracts/v2/pageRenderers': {pageRendererLoaders:{collection:async()=>SceneSurface, form:async()=>SceneSurface}},
+   './contractForm/prepareSceneCreateDefaults': {prepareSceneCreateDefaults:()=>{}},
+   '../app/contracts/v2/pageEntry': {
+     providePageContractBootstrap:()=>{}, resolveScenePageKey:value=>value,
+     resolveScenePageView:()=>({viewType:'form', renderKind:'form'}),
+     sceneContractActionIdentity:()=>({actionId:17, menuId:18, model:'payment.request'}),
+   },
+ });
+ const sceneSfc=compiler.parse(fs.readFileSync('frontend/apps/web/src/pages/ContractPageRoute.vue','utf8')).descriptor;
+ const ScenePage=evaluate(compiler.compileScript(sceneSfc,{id:'test-scene-page',inlineTemplate:true}).content).default;
+ const sceneRoot=node('root');
+ const sceneApp=renderer.createApp(ScenePage);
+ const settled=async()=>{await new Promise(resolve=>setImmediate(resolve));await vue.nextTick();};
+ sceneApp.mount(sceneRoot);
+ await settled();
+ const network=declaration.states.find(row=>row.statuses.includes(0));
+ const sceneError=flatten(sceneRoot).find(el=>el.props?.['data-error-kind']===network.kind);
+ assert.ok(sceneError);
+ assert.ok(text(sceneError).includes(network.title));
+ assert.ok(text(sceneError).includes(network.message));
+ assert.ok(!text(sceneError).includes('Failed to fetch'));
+ button=flatten(sceneError).find(el=>el.props?.['data-recovery-action']===network.action.kind);
+ assert.equal(text(button),network.action.label);
+ await button.props.onClick();
+ await settled();
+ assert.equal(sceneReads,2);
+ assert.ok(flatten(sceneRoot).some(el=>el.props?.['data-paid-scene']==='ready'));
+ sceneApp.unmount();
+ console.log('Scene bootstrap uses declared network surface and retries the same Scene PASS');
  console.log('real StatusPanel render/click/contract-gap PASS');
 })().catch(error=>{console.error(error);process.exitCode=1;});

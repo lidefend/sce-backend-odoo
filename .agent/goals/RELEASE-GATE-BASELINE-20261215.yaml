@@ -36,9 +36,13 @@
         "scripts/verify/test_frontend_action_view_page_actions_guard.py",
         "scripts/verify/contract_v2_entry_equivalence_guard.py",
         "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
-        "scripts/verify/data_scope_declarations.json"
+        "scripts/verify/data_scope_declarations.json",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "scripts/verify/frontend_delivery_hardening_guard.py",
+        "scripts/verify/frontend_page_contract_boundary_guard.py",
+        "scripts/verify/error_state_component_test.cjs"
       ],
-      "product_behavior": "Payment-read authority governs settlement compliance fields."
+      "product_behavior": "Payment-read authority governs settlement compliance fields. Scene bootstrap failures use the declared error surface and recovery action."
     },
     "exclusions": [
       "Merge and deployment",

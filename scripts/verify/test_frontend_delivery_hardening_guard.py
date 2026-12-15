@@ -111,7 +111,7 @@ class ReleaseHardeningRouteContractTest(unittest.TestCase):
             "route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey",
             page,
         )
-        self.assertIn("if (identityKey !== loadedIdentity.value || !bootstrap.value) reload();", page)
+        self.assertIn("if (identityKey !== loadedIdentity.value || !bootstrap.value) void reload();", page)
         self.assertIn("if (!revalidate && reusable && loadedIdentity.value === identity.key && bootstrap.value)", page)
         self.assertNotIn("() => route.fullPath,\n  () => { void loadPageContract(); }", page)
 

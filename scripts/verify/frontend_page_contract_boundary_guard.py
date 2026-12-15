@@ -543,7 +543,14 @@ def main() -> int:
     scene_page = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
     _check_required(
         _read(scene_page),
-        ["loadSceneContractV2(identity.sceneKey, identity.options)", "<ScErrorState", "errorMessage.value = errorText(error);"],
+        [
+            "loadSceneContractV2(identity.sceneKey, identity.options)",
+            "<StatusPanel",
+            ':error-code="transportError?.status"',
+            ':reason-code="transportError?.reasonCode"',
+            ':contract-defect="loadDefect"',
+            ':on-retry="reload"',
+        ],
         scene_page.relative_to(ROOT).as_posix(),
         errors,
     )

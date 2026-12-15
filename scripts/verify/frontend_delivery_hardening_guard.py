@@ -461,12 +461,16 @@ require(
     "const ownSceneKey = resolveScenePageKey(route.params.sceneKey);",
     "route.name !== 'page' || resolveScenePageKey(route.params.sceneKey) !== ownSceneKey",
     "const loadedIdentity = ref('');",
-    "if (identityKey !== loadedIdentity.value || !bootstrap.value) reload();",
+    '<StatusPanel',
+    ':error-code="transportError?.status"',
+    ':on-retry="reload"',
+    "if (identityKey !== loadedIdentity.value || !bootstrap.value) void reload();",
     "if (!revalidate && reusable && loadedIdentity.value === identity.key && bootstrap.value)",
 )
 forbid(
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "() => route.fullPath,\n  () => { void loadPageContract(); }",
+    "<ScErrorState",
 )
 
 delivery_hardening_browser = require(

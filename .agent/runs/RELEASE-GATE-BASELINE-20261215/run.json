@@ -28,7 +28,12 @@
     "scripts/verify/test_frontend_action_view_page_actions_guard.py",
     "scripts/verify/contract_v2_entry_equivalence_guard.py",
     "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
-    "scripts/verify/data_scope_declarations.json"
+    "scripts/verify/data_scope_declarations.json",
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "scripts/verify/frontend_delivery_hardening_guard.py",
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "scripts/verify/error_state_component_test.cjs",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -149,10 +154,24 @@
         "addons/smart_core/handlers/api_data_batch.py",
         "addons/smart_core/models/api_data_batch_result.py"
       ]
+    },
+    "scene_error_recovery": {
+      "target": "verify.frontend.delivery_hardening.guard",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "scripts/verify/frontend_delivery_hardening_guard.py",
+        "scripts/verify/frontend_page_contract_boundary_guard.py",
+        "scripts/verify/error_state_component_test.cjs",
+        "addons/smart_core/core/error_state_contract.py",
+        "frontend/apps/web/src/components/StatusPanel.vue",
+        "frontend/apps/web/src/api/client.ts",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Re-read frontend and professional quality gates for the updated baseline repair.",
+  "next_exact_step": "Read all current candidate checks including the frontend J09 runtime recovery journey after the Scene bootstrap repair.",
   "verification_results": {
     "initial_product_facts": ".runtime/test-baseline/1797336470692821814/receipt.json",
     "settlement_effective_view": ".runtime/release-gate-baseline/installed-settlement-view.json",
@@ -162,6 +181,7 @@
     "frontend_broad_baseline": ".runtime/release-gate-baseline/frontend-release-unit.log",
     "remote_l3_verified": ".runtime/release-gate-baseline/l3-remote/verified.json",
     "remote_entry_equivalence_failure": ".runtime/release-gate-baseline/remote-professional-final.log",
-    "company_scope_declaration_check": ".runtime/release-gate-baseline/data-scope-fixed.log"
+    "company_scope_declaration_check": ".runtime/release-gate-baseline/data-scope-fixed.log",
+    "remote_scene_network_recovery_failure": ".runtime/release-gate-baseline/remote-frontend-full-units.log"
   }
 }
