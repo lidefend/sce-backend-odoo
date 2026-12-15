@@ -163,11 +163,11 @@
     }
   },
   "blockers": [
-    "ANALYSIS-04 逐分支展开、自选维度和透视度量、按轴翻页仍待验收。行列边际合计、整轴升降层级和转置已关闭。",
-    "ANALYSIS-06 已关闭发布搜索分组、单一命名默认筛选、声明的基础字段默认值和查询绑定下钻。多个命名默认筛选的原生域组合、搜索面板、比较期和完整下钻详情页仍待接入。",
+    "ANALYSIS-04 逐分支展开、分支子组翻页、行轴列轴独立翻页、稀疏窗口及全范围合计已通过配对验证。自选维度、透视度量及导出仍待收口。",
+    "ANALYSIS-06 已绑定下钻到当前场景、筛选、轴窗口与分支。多项命名默认筛选的原生组合、搜索面板、比较期和下钻详情页仍待接入。",
     "ANALYSIS-07 资金日报、综合成本的来源事实仍由 RELEASE-10 跟踪。资金余额期末快照、成本偏差率和毛利率、跨月份预算去重待按行业事实验证。"
   ],
-  "next_exact_step": "Return bounded Pivot row and column hierarchy windows and verify per-branch expansion and drilldown using installed fixtures with multiple parents and months; retain server-calculated full-scope margins.",
+  "next_exact_step": "Expose the authorised native Pivot dimension and measure choices in the existing analysis profile; verify the same independent axis windows, server totals and bounded branch queries after changing the layout.",
   "verification_results": {
     "installed_candidate": "20d1cf29c5982414bcb3944fb822f1d7bf05ff9e",
     "installed_receipt": ".runtime/test-baseline/1797312383651971619/receipt.json",
@@ -311,6 +311,104 @@
           "foreignExcluded": true,
           "annualPivot": true,
           "analysisListRequests": 0
+        }
+      }
+    },
+    "analysis_pivot_branch_expansion": {
+      "head": "7a6a6eb2cda12bac82ff5c30a1afa7f525218c60",
+      "source_fingerprint": "d2cd415ebde26d742c463b2cbf1ae0f5b8668e999040757761e5d9190f666d93",
+      "installed": ".runtime/test-baseline/1797316555348530327/receipt.json",
+      "browser": ".runtime/native-analysis-inventory/branch-browser/browser-receipt.json",
+      "checks": {
+        "labor": {
+          "pivot": 231,
+          "count": 21,
+          "defaultGraphMeasure": "subcontract_settled_amount",
+          "changedGraphMeasure": "labor_amount",
+          "drilldown": 21,
+          "graphDrilldown": 21,
+          "detail": true,
+          "searchFilter": "labor",
+          "filterRetainedInPivot": true,
+          "transpose": true,
+          "levelCollapseAndExpand": true,
+          "rowTotal": 231,
+          "columnTotal": 231,
+          "grandTotal": 231,
+          "defaultSearchGroup": "group_type",
+          "defaultSearchFilter": true,
+          "groupedDrilldown": 21,
+          "branchRowDepth": 2,
+          "branchColumn": true,
+          "branchDrilldown": 21,
+          "searchGroupRetained": "group_project",
+          "dailyPivotGroups": 21,
+          "monthlyPivotGroups": 1,
+          "annualGraph": true,
+          "analysisListRequests": 0,
+          "listRequests": 1
+        },
+        "tax": {
+          "pivot": 52,
+          "graph": 52,
+          "defaultGraphMeasure": "output_tax_amount",
+          "count": 1,
+          "foreignExcluded": true,
+          "annualPivot": true,
+          "analysisListRequests": 0
+        }
+      }
+    },
+    "analysis_pivot_axis_windows": {
+      "head": "a96e8a3b766254e8a74b9ad43dc32726aa055610",
+      "source_fingerprint": "6a0b4b1a851f9b578714148300127831bbc74266687a2329d47cab63b1c8491f",
+      "installed": ".runtime/test-baseline/1797316870098039701/receipt.json",
+      "browser": ".runtime/native-analysis-inventory/axis-browser/browser-receipt.json",
+      "checks": {
+        "labor": {
+          "pivot": 231,
+          "count": 21,
+          "defaultGraphMeasure": "subcontract_settled_amount",
+          "changedGraphMeasure": "labor_amount",
+          "drilldown": 21,
+          "graphDrilldown": 21,
+          "detail": true,
+          "searchFilter": "labor",
+          "filterRetainedInPivot": true,
+          "transpose": true,
+          "levelCollapseAndExpand": true,
+          "rowTotal": 231,
+          "columnTotal": 231,
+          "grandTotal": 231,
+          "defaultSearchGroup": "group_type",
+          "defaultSearchFilter": true,
+          "groupedDrilldown": 21,
+          "branchRowDepth": 2,
+          "branchColumn": true,
+          "branchDrilldown": 21,
+          "searchGroupRetained": "group_project",
+          "dailyPivotGroups": 21,
+          "monthlyPivotGroups": 1,
+          "annualGraph": true,
+          "analysisListRequests": 0,
+          "listRequests": 1
+        },
+        "tax": {
+          "pivot": 52,
+          "graph": 52,
+          "defaultGraphMeasure": "output_tax_amount",
+          "count": 1,
+          "foreignExcluded": true,
+          "annualPivot": true,
+          "analysisListRequests": 0
+        },
+        "axisPaging": {
+          "rowWindow": 24,
+          "columnWindow": 24,
+          "sparseRows": 2,
+          "sparseCells": 0,
+          "lastCells": 2,
+          "grandTotal": 52
         }
       }
     }
