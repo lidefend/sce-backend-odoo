@@ -67,3 +67,13 @@ P0 在单次联动请求内复用已按字段和表单权限接受的草稿投�
 `592fd8761` 的远端安装态验证和 Release L3 均通过。完整性能门禁在主线对照阶段提前终止，项目立项的 `api.onchange` 返回 500，候选尚未测量。远端日志确认切换主线工作树后测量仍复用同一 Odoo 进程，而 Compose 将工作树源码挂载进该进程。身份风险沿用 PIT-130。[失败回执](https://github.com/lidefend/sce-backend-odoo/actions/runs/49621853648)
 
 受管工作流在切换源码前停止并移除本轮 Odoo 容器，从对应工作树构建并启动新进程，用容器内的源码版本环境变量验证当前测量阶段。两轮使用原有的隔离数据库、Redis 和测量预算。对照失败提前退出时保留其非敏感测量回执。定向测试覆盖切换顺序、两个源码身份、不匹配时拒绝启动以及证据上传条件。
+
+### Browser recovery and My Work scene target
+
+The full frontend run [49625381905](https://github.com/lidefend/sce-backend-odoo/actions/runs/49625381905) completed its same-environment comparison. The relative gate passed. Payment create measured 2,559 ms on the control and 2,566 ms on the candidate, above the 1,600 ms absolute budget. Company switching improved from 1,293 ms to 1,171 ms. J09 passed real network retry, conflict refresh, and expired-session recovery. This closes the original control-run failure and the J09 recovery blocker.
+
+J10 timed out after keyboard activation of the payment card's detail button. The card payload supplied a native record route without the scene identity consumed by the workspace. The payment work projection now reuses the principal's published read routes for both the list shortcut and the record target. A detail route requires the exact payment menu/action pair, an authorized form view, and a unique scene identity. The browser consumes that scene and record ID and presents an unavailable message when either is absent. The existing native execution metadata retains its separate action admission. The candidate still needs exact-head J10 and J11 browser evidence.
+
+The existing My Work currency presentation unit also reproduced a locale-dependent expectation on the same source as main, using Node 22.17.0 and ICU 77.1. The test now exercises the documented browser-language input for both zh-CN and en-US, whose CNY displays differ. The money formatter is unchanged.
+
+Open contract gap found in the same audit. Assigned tier reviews can carry record-specific authority even when the reviewer has no menu. The generic review work-item producer currently exposes that authority through a native record URL. It still needs a published scene target carrying the review origin, with service-side reassignment, record, company, and project checks. The payment-card fix does not reinterpret that raw URL as a scene.

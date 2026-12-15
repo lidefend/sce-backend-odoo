@@ -257,10 +257,13 @@ function overflowActions(item: ProductMyWorkItem) {
 
 function openItem(item: ProductMyWorkItem) {
   const sceneKey = String(item.scene_key || item.target.scene_key || '').trim();
-  if (!sceneKey) return;
-  void router.push(buildPagePath(sceneKey, {
-    record_id: Number(item.target.record_id || 0) || undefined,
-  }));
+  const recordId = Number(item.target.record_id);
+  if (!sceneKey || !Number.isSafeInteger(recordId) || recordId <= 0) {
+    feedback.value = '当前事项的详情入口不可用。';
+    feedbackError.value = true;
+    return;
+  }
+  void router.push(buildPagePath(sceneKey, { record_id: recordId }));
 }
 
 async function beginAction(item: ProductMyWorkItem, action: ProductMyWorkAction) {

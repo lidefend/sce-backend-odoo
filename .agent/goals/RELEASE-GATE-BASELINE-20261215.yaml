@@ -61,7 +61,12 @@
         ".github/workflows/frontend_release_gate.yml",
         "scripts/common/frontend_release_ci_identity.sh",
         "scripts/verify/test_frontend_delivery_hardening_guard.py",
-        "scripts/verify/test_frontend_release_ci_identity.py"
+        "scripts/verify/test_frontend_release_ci_identity.py",
+        "addons/smart_construction_core/services/payment_request_work_item_service.py",
+        "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
+        "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+        "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts",
+        "scripts/verify/fe_polish_b1_presentation_test.ts"
       ],
       "product_behavior": "Payment-read authority governs settlement compliance fields. Scene bootstrap failures use the declared error surface and recovery action. Company changes persist the authoritative session snapshot after system.init. Native onchange reuses the authorized draft projection within one execution and evaluates verified native output against it."
     },
