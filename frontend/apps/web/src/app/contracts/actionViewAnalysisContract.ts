@@ -50,6 +50,7 @@ export type AnalysisSurfaceModel = {
   rowAxisSize: number;
   pivotMargins: PivotMargins | null;
   pivotOptions?: PivotOptions;
+  pivotExport: boolean;
   pivotLinks: Record<PivotAxis, Record<string, string>>;
   pivotWindow?: Record<PivotAxis, { offset: number; previousOffset: number | null; nextOffset: number | null }>;
   pivotAxisEntries?: Record<PivotAxis, { key: string; label: string }[]>;
@@ -359,7 +360,7 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
       : [],
     recordCount: totals.recordCount, nextOffset: typeof response.nextOffset === 'number' ? response.nextOffset : null,
     rowAxisSize: axes?.row.length ?? 0,
-    pivotMargins, pivotLinks, pivotAxisEntries, pivotWindow, pivotOptions,
+    pivotMargins, pivotLinks, pivotAxisEntries, pivotWindow, pivotOptions, pivotExport: response.pivotExport === 'xlsx',
     pivotLevels: axes ? {
       row: dimensions.slice(0, axes.row.length),
       column: dimensions.slice(axes.row.length),

@@ -4621,6 +4621,10 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertNotIn('items', stale)
 
     def _assert_installed_report_aggregation(self):
+        from base64 import b64decode
+        from io import BytesIO
+        from zipfile import ZipFile
+
         from odoo.addons.smart_core.core.native_analysis_query import run_native_analysis
         from odoo.addons.smart_core.delivery.runtime_route_authority import iter_published_entries, published_route_authority
         from odoo.addons.smart_core.handlers.api_data_aggregate import (
@@ -4755,6 +4759,22 @@ class TestScenarioDirectInitialization(TransactionCase):
                             query({**custom_branch_request, "drilldown": custom_cell["key"]})["recordCount"],
                             custom_cell["recordCount"],
                         )
+                        for request, expected_name in ((custom_request, "pivot.xlsx"),
+                                                       (custom_branch_request, "pivot-branch.xlsx")):
+                            workbook = query({**request, "pivot_export": "xlsx"})
+                            self.assertEqual(workbook["file_name"], expected_name)
+                            self.assertEqual(
+                                workbook["mime_type"],
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            )
+                            with ZipFile(BytesIO(b64decode(workbook["content_b64"]))) as archive:
+                                self.assertIn("xl/worksheets/sheet1.xml", archive.namelist())
+                                sheet = archive.read("xl/worksheets/sheet1.xml")
+                                self.assertNotIn(b"<f>", sheet)
+                                self.assertIn(b"<v>271</v>" if expected_name == "pivot.xlsx" else b"<v>262</v>", sheet)
+                        query({**custom_request, "pivot_export": "csv"}, "ANALYSIS_EXPORT_UNAVAILABLE")
+                        query({**custom_request, "pivot_export": "xlsx", "drilldown": "stale"},
+                              "ANALYSIS_EXPORT_UNAVAILABLE")
                         query({**custom_branch_request, "pivot_layout": {"row": rows, "column": [dimension]}},
                               "ANALYSIS_BRANCH_CHANGED")
                         query({**custom_request, "pivot_layout": {"row": [rows[0], "id"], "column": [dimension]}},

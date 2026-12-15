@@ -1,7 +1,11 @@
 <template>
   <section class="analysis-page" :data-analysis-view="viewType" :data-analysis-state="model ? 'ready' : 'unavailable'">
     <slot name="toolbar" />
-    <ScInlineState v-if="!model" state="error" :label="error || labels.chartUnavailable" />
+    <div v-if="!model" class="analysis-pivot-controls">
+      <ScInlineState state="error" :label="error || labels.chartUnavailable" />
+      <ScButton v-if="viewType === 'pivot' && pivotCustomized" type="button" size="small" variant="secondary"
+        @click="emit('pivotReset')">{{ labels.resetLayout }}</ScButton>
+    </div>
     <template v-else>
     <label v-if="model.measureOptions.length > 1" class="analysis-measure">
       {{ labels.measure }}
@@ -40,6 +44,12 @@
         <ScButton type="button" size="small" variant="ghost" :disabled="model.pivotLevels[axis].length === 0" @click="emit('pivotLevel', axis, -1)">{{ labels.collapse }}</ScButton>
         <ScButton type="button" size="small" variant="ghost" :disabled="model.pivotLevels[axis].length >= pivotLimits[axis]" @click="emit('pivotLevel', axis, 1)">{{ labels.expand }}</ScButton>
       </div>
+    </div>
+    <div v-if="model.pivotExport" class="analysis-pivot-controls">
+      <ScButton type="button" size="small" variant="secondary" :disabled="exporting || !model.recordCount" @click="emit('exportPivot')">
+        {{ labels.exportPivot }}
+      </ScButton>
+      <ScInlineState v-if="exportError" state="error" :label="exportError" />
     </div>
     <dl class="analysis-totals" :aria-label="labels.totalLabel" data-analysis-totals>
       <div><dt>{{ labels.recordCount }}</dt><dd>{{ model.recordCount }}</dd></div>
@@ -81,6 +91,9 @@
     >
       <header class="analysis-branch-header">
         <h3>{{ branch.label }}</h3>
+        <ScButton v-if="branch.model?.pivotExport" type="button" size="small" variant="secondary"
+          :disabled="exporting || !branch.model.recordCount" @click="emit('exportPivot', branch.id)"
+        >{{ labels.exportBranch }}</ScButton>
         <ScButton type="button" size="small" variant="ghost" @click="emit('closeBranch', branch.id)">
           {{ labels.closeBranch }}
         </ScButton>
@@ -146,10 +159,13 @@ const props = defineProps<{
   branches: AnalysisBranchState[];
   pivotLimits: Record<PivotAxis, number>;
   pivotCustomized: boolean;
+  exporting: boolean;
+  exportError: string;
   labels: {
     totalLabel: string; measure: string; rowGroup: string; recordCount: string; emptyTitle: string; emptyHint: string;
     searchGroup: string; viewGrouping: string; defaultGrouping: string; defaultFilters: string;
     axisPage: string; interval: string; intervalLabels: Record<string, string>;
+    exportPivot: string; exportBranch: string;
     pivotLayout: string; addDimension: string; moveUp: string; moveDown: string; removeDimension: string;
     applyLayout: string; resetLayout: string;
     columnGroup: string; transpose: string; collapse: string; expand: string;
@@ -158,7 +174,7 @@ const props = defineProps<{
   };
 }>();
 const pivotAxes = ['row', 'column'] as const;
-const emit = defineEmits<{ searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
+const emit = defineEmits<{ searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotEdit: [edit: PivotEdit]; pivotReset: []; exportPivot: [branchId?: string]; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
 const activeMeasureNames = computed(() => props.model?.measures.map(({ name }) => name) ?? []);
 const expanded = computed(() => props.branches.map(({ id }) => id));
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);

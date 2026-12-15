@@ -534,6 +534,8 @@
         :record-entry-available="analysisRecordEntryAvailable"
         :pivot-limits="analysisPivotLimits"
         :pivot-customized="analysisPivotCustomized"
+        :exporting="analysisExporting"
+        :export-error="analysisExportError"
         :branches="analysisBranches"
         :labels="{
           totalLabel: t('analysis_total', '合计'),
@@ -548,6 +550,8 @@
           moveDown: t('analysis_move_down', '下移'),
           applyLayout: t('analysis_apply_layout', '应用'),
           resetLayout: t('analysis_reset_layout', '恢复视图设置'),
+          exportPivot: t('analysis_export_window', '导出当前窗口'),
+          exportBranch: t('analysis_export_branch', '导出分支窗口'),
           expandBranch: t('analysis_expand_branch', '展开分支'),
           closeBranch: t('analysis_close_branch', '收起分支'),
           loadingBranch: t('analysis_loading_branch', '正在读取分支'),
@@ -579,6 +583,7 @@
         @pivot-level="changePivotLevel"
         @pivot-edit="editPivotLayout"
         @pivot-reset="resetPivotLayout"
+        @export-pivot="exportAnalysisPivot"
         @branch="openAnalysisBranch"
         @close-branch="closeAnalysisBranch"
         @branch-page="pageAnalysisBranch"
@@ -721,6 +726,7 @@ import { resolveCalendarSurfaceModel } from '../app/contracts/actionViewCalendar
 import ActivityPage from '../pages/ActivityPage.vue';
 import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivityContract';
 import AnalysisPage from '../pages/AnalysisPage.vue';
+import { downloadBase64 } from '../app/runtime/actionViewSelectionExportRuntime';
 import {
   buildAnalysisRequest, pivotLevelLimits, resolveAnalysisSurfaceModel, type AnalysisRequest, type PivotAxis, type PivotEdit, type PivotSelection,
   type AnalysisBranchState, type AnalysisIntervalSelection, type AnalysisSurfaceModel, type AnalysisViewType,
@@ -1103,6 +1109,8 @@ const records = ref<Array<Record<string, unknown>>>([]);
 const activitySurfaceModel = computed(() => resolveActivitySurfaceModel(actionContract.value, records.value));
 const calendarSurfaceModel = computed(() => resolveCalendarSurfaceModel(actionContract.value, records.value));
 const analysisModel = ref<AnalysisSurfaceModel | null>(null);
+const analysisExporting = ref(false);
+const analysisExportError = ref('');
 const analysisBranches = shallowRef<AnalysisBranchState[]>([]);
 const analysisError = ref('');
 const analysisRequest = ref<AnalysisRequest | null>(null);
@@ -2227,6 +2235,33 @@ function pageAnalysisBranch(id: string, offset: number) {
   void fetchAnalysisBranch(updated);
 }
 
+async function exportAnalysisPivot(branchId?: string) {
+  const query = analysisRequest.value;
+  const branch = analysisBranches.value.find(({ id }) => id === branchId);
+  const model = branchId ? branch?.model : analysisModel.value;
+  if (!query || !model?.pivotExport || !model.recordCount || analysisExporting.value) return;
+  const generation = latestLoadGeneration;
+  const ownsExport = () => isListLoadCurrent(generation);
+  analysisExporting.value = true;
+  analysisExportError.value = '';
+  try {
+    const file = await intentRequest<{ file_name: string; mime_type: string; content_b64: string }>({
+      intent: 'api.data.aggregate',
+      params: { ...query, ...(branch ? { pivot_branch: branch.query } : {}), pivot_export: 'xlsx' },
+      silentErrors: true,
+    });
+    if (!ownsExport() || (branch && !analysisBranches.value.includes(branch))) return;
+    if (typeof file.file_name !== 'string' || !file.file_name.endsWith('.xlsx')
+      || file.mime_type !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      || typeof file.content_b64 !== 'string' || !file.content_b64) throw new Error('ANALYSIS_EXPORT_RESULT_INVALID');
+    downloadBase64(file.file_name, file.mime_type, file.content_b64);
+  } catch (err) {
+    if (ownsExport()) analysisExportError.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    if (ownsExport()) analysisExporting.value = false;
+  }
+}
+
 function pagePivotAxis(axis: PivotAxis, offset: number) {
   const windows = analysisModel.value?.pivotWindow;
   if (!windows || (offset !== windows[axis].previousOffset && offset !== windows[axis].nextOffset)) return;
@@ -2260,6 +2295,7 @@ function editPivotLayout(edit: PivotEdit) {
     delete analysisIntervals.pivot;
   }
   if (edit.measures?.length) analysisPivot.layout.measures = edit.measures;
+  analysisPivotCustomized.value = true;
   void requestLoadPage(false);
 }
 
@@ -2313,6 +2349,8 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
   pendingPivotWindow = undefined;
   clearAnalysisDrilldown();
   analysisBranches.value = [];
+  analysisExporting.value = false;
+  analysisExportError.value = '';
   analysisError.value = '';
   try {
     const query = buildAnalysisRequest(contract, type, resolveEffectiveRequestContext(), {

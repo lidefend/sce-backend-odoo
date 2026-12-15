@@ -136,7 +136,7 @@
         "TDesignAlert"
       ],
       "officialComponent": "alert",
-      "productionConsumerCount": 129,
+      "productionConsumerCount": 130,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -263,7 +263,7 @@
         "TDesignButton"
       ],
       "officialComponent": "button",
-      "productionConsumerCount": 516,
+      "productionConsumerCount": 519,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -830,7 +830,7 @@
         "TDesignLoading"
       ],
       "officialComponent": "loading",
-      "productionConsumerCount": 122,
+      "productionConsumerCount": 123,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "a991a6480a30c0808a78f5410eb6406859b7cd2a7fd0b8d34b356de5540f2d62",
+  "inputDigest": "41e13cc751986b4f9c2ed9eb5d7c8b423851d18bc016dd844c981d15d56f0370",
   "rawBehaviorSurfaces": [
     {
       "assessment": "unassessed",

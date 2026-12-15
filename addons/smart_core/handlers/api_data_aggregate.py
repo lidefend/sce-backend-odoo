@@ -8,6 +8,7 @@ from odoo.osv.expression import AND, OR
 from ..core.base_handler import BaseIntentHandler
 from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from ..core.intent_operation_policy import nested_params
+from ..core.native_analysis_export import export_pivot_window, xlsxwriter
 from ..core.native_analysis_query import (
     DATE_INTERVALS, AnalysisQueryError, pivot_layout_options, run_native_analysis, validate_pivot_layout,
 )
@@ -27,7 +28,7 @@ from ..delivery.runtime_route_authority import (
 
 REQUEST_KEYS = {
     "scene_key", "view_type", "query_revision", "dimensions", "measures",
-    "filters", "project_id", "offset", "limit", "drilldown", "pivot_axes", "pivot_layout", "pivot_branch", "pivot_window", "intervals",
+    "filters", "project_id", "offset", "limit", "drilldown", "pivot_axes", "pivot_layout", "pivot_branch", "pivot_window", "pivot_export", "intervals",
     # The standard Intent carrier also sends the selected business context.
     "context", "current_project_id", "company_id", "current_company_id",
     "operation_strategy", "operationStrategy", "lang", "tz",
@@ -266,6 +267,10 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             or (project is not None and (type(project) is not int or project <= 0))
         ):
             raise AnalysisQueryError("ANALYSIS_REQUEST_INVALID", "分析请求必须提供场景、视图及契约版本")
+        exporting = "pivot_export" in params
+        if exporting and (params["pivot_export"] != "xlsx" or view_type != "pivot"
+                          or "pivot_window" not in params or "drilldown" in params or xlsxwriter is None):
+            raise AnalysisQueryError("ANALYSIS_EXPORT_UNAVAILABLE", "当前分析窗口无法导出", 422)
         if any(source.get(key) for source in (self.context, request_context)
                for key in ("preview_token", "business_config_preview_token")):
             raise AccessError("ANALYSIS_PREVIEW_NOT_AUTHORIZED")
@@ -352,6 +357,14 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             profile, execution = _search_analysis_layout(profile, params, groups, selected)
             execution.pop("pivot_layout", None)
         result = run_native_analysis(model, scoped, profile, execution, search_fields=search_fields)
+        if view_type == "pivot" and "pivot_window" in execution and "drilldown" not in params:
+            if exporting:
+                if not result.get("totals", {}).get("recordCount"):
+                    raise AnalysisQueryError("ANALYSIS_EXPORT_UNAVAILABLE", "当前透视范围没有可导出的记录", 422)
+                axes = (result.get("pivotBranch") or {}).get("axes") or execution["pivot_axes"]
+                title = contract.get("pageInfo", {}).get("title")
+                return export_pivot_window(result, axes, title)
+            result["pivotExport"] = "xlsx" if xlsxwriter is not None else None
         if "drilldown" not in params:
             result["search"] = {
                 "groups": [{"key": key, "label": item[0]} for key, item in groups.items()],
