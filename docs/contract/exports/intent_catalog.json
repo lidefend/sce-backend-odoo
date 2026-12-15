@@ -385,6 +385,32 @@
       "behavioral_acceptance": "not_established_by_catalog"
     },
     {
+      "intent": "api.data.aggregate",
+      "owner": {
+        "module": "addons/smart_core/handlers/api_data_aggregate.py",
+        "class": "ApiDataAggregateHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 0,
+      "request_schema_hint": [
+        "context",
+        "pivot_export",
+        "project_id",
+        "query_revision",
+        "scene_key",
+        "view_type"
+      ],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
       "intent": "api.data.batch",
       "owner": {
         "module": "addons/smart_core/handlers/api_data_batch.py",
@@ -978,7 +1004,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 12,
+      "test_refs": 13,
       "request_schema_hint": [
         "changed",
         "changed[]",
@@ -1919,6 +1945,7 @@
       "request_schema_hint": [
         "attachment_id",
         "id",
+        "if_match",
         "model",
         "record_id",
         "res_id"
@@ -2316,7 +2343,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 1,
+      "test_refs": 2,
       "request_schema_hint": [
         "include_audit",
         "limit",
@@ -3423,7 +3450,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 40,
+      "test_refs": 43,
       "request_schema_hint": [
         "button",
         "button.actionId",
@@ -3439,7 +3466,8 @@
         "record_id",
         "res_id",
         "res_model",
-        "scene_key"
+        "scene_key",
+        "work_item_origin"
       ],
       "response_data_schema_hint": [
         "effect",
@@ -3566,9 +3594,10 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 4,
+      "test_refs": 5,
       "request_schema_hint": [
         "data",
+        "if_match",
         "mimetype",
         "model",
         "name",
@@ -26042,7 +26071,7 @@
       ],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 955,
+      "test_refs": 975,
       "request_schema_hint": [
         "company_id",
         "credential",
@@ -28982,7 +29011,10 @@
       "stability": "stable",
       "has_idempotency_window": false,
       "test_refs": 0,
-      "request_schema_hint": [],
+      "request_schema_hint": [
+        "params",
+        "projection"
+      ],
       "response_data_schema_hint": [
         "audiences",
         "audiences[]",
@@ -40436,7 +40468,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 231,
+      "test_refs": 232,
       "request_schema_hint": [
         "op",
         "source_mode"
@@ -40790,7 +40822,8 @@
         "viewType",
         "view_id",
         "view_type",
-        "view_types"
+        "view_types",
+        "work_item_origin"
       ],
       "response_data_schema_hint": [
         "actionContract",

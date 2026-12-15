@@ -55,7 +55,9 @@
     "addons/smart_core/tests/test_contract_projection_json_boundaries.py",
     ".agent/EXECUTION_PITFALLS.md",
     "addons/smart_core/utils/load_contract_response_cache.py",
-    "addons/smart_core/tests/test_load_contract_response_cache.py"
+    "addons/smart_core/tests/test_load_contract_response_cache.py",
+    "scripts/verify/frontend_decision_authority.py",
+    "docs/contract/exports/intent_catalog.json"
   ],
   "environment": {
     "kind": "runtime",
