@@ -15,6 +15,7 @@ CONTRACT_HELPERS = ROOT / "frontend/apps/web/src/app/contracts/unifiedPageContra
 STRICT_SCHEMA = ROOT / "frontend/apps/web/src/app/contracts/v2/schema.ts"
 STRICT_TYPES = ROOT / "frontend/apps/web/src/app/contracts/v2/types.ts"
 STRICT_STORE = ROOT / "frontend/apps/web/src/app/contracts/v2/store.ts"
+STRICT_SNAPSHOT_SELECTORS = STRICT_STORE.with_name("snapshotSelectors.ts")
 ACTION_SEMANTICS_INVALID_MARKER = "actionSemanticsInvalid"
 ACTION_SEMANTICS_INVALID_CONSUMERS = (
     ROOT / "frontend/apps/web/src/pages/contractForm/canonicalFormActionExecutor.ts",
@@ -855,7 +856,9 @@ def main() -> int:
             violations.append(
                 f"{_relative(STRICT_SCHEMA)}: strict V2 status decoder must not accept compatibility alias {token}"
             )
-    strict_store_source = STRICT_STORE.read_text(encoding="utf-8")
+    strict_store_source = "\n".join(
+        file.read_text(encoding="utf-8") for file in (STRICT_STORE, STRICT_SNAPSHOT_SELECTORS)
+    )
     for token in FORBIDDEN_STRICT_STORE_META_EXTENSION_TOKENS:
         if token in strict_store_source:
             violations.append(

@@ -17,7 +17,15 @@
     "addons/smart_core/tests/test_record_error_proof.py",
     "frontend/apps/web/scripts/collection_view_semantics_test.ts",
     "addons/smart_construction_core/tests/test_approval_contract_closure.py",
-    "scripts/verify/frontend_navigation_initialization_race.test.mjs"
+    "scripts/verify/frontend_navigation_initialization_race.test.mjs",
+    "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+    "frontend/apps/web/src/app/contracts/v2/snapshotSelectors.ts",
+    "frontend/apps/web/src/app/contracts/v2/store.ts",
+    "frontend/apps/web/src/pages/contractForm/contractRuntimeVm.ts",
+    "scripts/verify/frontend_scene_component_bridge_guard.py",
+    "scripts/verify/frontend_v2_policy_projection_guard.py",
+    "scripts/verify/frontend_action_view_page_actions_guard.py",
+    "scripts/verify/test_frontend_action_view_page_actions_guard.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -101,15 +109,33 @@
         "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
         "frontend/apps/web/src/app/contract/contractGap.ts"
       ]
+    },
+    "frontend_release_units": {
+      "target": "verify.frontend.release.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+        "frontend/apps/web/src/app/contracts/v2/snapshotSelectors.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/pages/contractForm/contractRuntimeVm.ts",
+        "scripts/verify/frontend_scene_component_bridge_guard.py",
+        "scripts/verify/frontend_v2_policy_projection_guard.py",
+        "scripts/verify/frontend_action_view_page_actions_guard.py",
+        "scripts/verify/test_frontend_action_view_page_actions_guard.py",
+        "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/pnpm-lock.yaml"
+      ]
     }
   },
   "blockers": [],
-  "next_exact_step": "Read back Release L3 and frontend navigation verification on the latest PR #1274 candidate.",
+  "next_exact_step": "Read the full local frontend release unit receipt and exact PR #1274 integration checks.",
   "verification_results": {
     "initial_product_facts": ".runtime/test-baseline/1797336470692821814/receipt.json",
     "settlement_effective_view": ".runtime/release-gate-baseline/installed-settlement-view.json",
     "initial_release_l3_failure": ".runtime/test-baseline/1797337106743328610/odoo.log",
     "release_l3_fixed": ".runtime/release-gate-baseline/l3-fixed/release-business-completion.json",
-    "initial_remote_frontend": ".runtime/release-gate-baseline/remote-frontend-initial.log"
+    "initial_remote_frontend": ".runtime/release-gate-baseline/remote-frontend-initial.log",
+    "frontend_broad_baseline": ".runtime/release-gate-baseline/frontend-release-unit.log"
   }
 }

@@ -25,7 +25,15 @@
         "addons/smart_core/tests/test_record_error_proof.py",
         "frontend/apps/web/scripts/collection_view_semantics_test.ts",
         "addons/smart_construction_core/tests/test_approval_contract_closure.py",
-        "scripts/verify/frontend_navigation_initialization_race.test.mjs"
+        "scripts/verify/frontend_navigation_initialization_race.test.mjs",
+        "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+        "frontend/apps/web/src/app/contracts/v2/snapshotSelectors.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/pages/contractForm/contractRuntimeVm.ts",
+        "scripts/verify/frontend_scene_component_bridge_guard.py",
+        "scripts/verify/frontend_v2_policy_projection_guard.py",
+        "scripts/verify/frontend_action_view_page_actions_guard.py",
+        "scripts/verify/test_frontend_action_view_page_actions_guard.py"
       ],
       "product_behavior": "Payment-read authority governs settlement compliance fields."
     },
