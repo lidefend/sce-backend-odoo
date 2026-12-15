@@ -197,3 +197,9 @@ S2-02 复用标准字段的 `boolean_true`、`boolean_false` 标签，页面与 
 R1 的远端专业门禁还发现严格 Schema 解码器中的诊断字符串被字段键白名单提取。R2 将该处换为具体字段说明，保留解码拒绝、分析渲染器的错误码和既有守卫。
 
 发布性能阻断独立登记。远端同环境控制版 `ce5b04d0f` 的付款申请新建表单中位数为 3692 ms，R1 `a683ba6aa` 为 4146 ms，均超出门禁的 1600 ms 中位数预算。R1 的 `ui.contract.v2` 条件读取中位数为 1218 ms，`api.onchange` 为 1999 ms。当前确认瓶颈在新建表单串行请求，现有证据尚不足以把差值归因于具体改动。R2 保留现行预算、复测规则和付款办理链，证据见 [同环境前端发布性能回执](https://github.com/lidefend/sce-backend-odoo/actions/runs/49520062409)。
+
+候选 `e0a3529d6` 的布尔安装态与浏览器同源码配对，见 `.runtime/native-analysis-inventory/r2-final-paired.json`。远端原有 Release L3 四用例回执与精确提交、源码树和日志校验和匹配。
+
+该候选的完整专业门禁还运行了原生视图解析器离线用例，发现 Search 的测试 XML 节点与真实 lxml 的哈希语义不一致，以及 Graph 会静默丢弃缺字段元数据的维度。补齐测试替身的节点身份哈希后，普通筛选与重复分组保留独立身份。Graph 仍滤掉已知的不支持分组类型，缺元数据的声明保留给 Contract V2 严格校验。真实 lxml 路径和不加载第三方包的替身路径均通过原有 61 个用例。
+
+同次远端前端性能门禁采用现行同环境判定通过。付款新建中位数为 2962 ms，主线控制为 2997 ms，均高于 1600 ms 的绝对目标。随后的发布审计在结算合规字段与付款读取资格一致性守卫出现 8 个分组失败。用原样主线 `ce5b04d0f` 的文件独立重放了同一断言，复现相同的 8 个分组。该项单独登记，涉及结算字段可见性与付款读取授权。证据见 [远端前端发布门禁](https://github.com/lidefend/sce-backend-odoo/actions/runs/49523935607) 和 `.runtime/native-analysis-inventory/r2-main-settlement-guard.log`。

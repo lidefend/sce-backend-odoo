@@ -217,7 +217,7 @@ class _KanbanPivotGraphParserMixin:
                         })
                     else:
                         metadata = self._analysis_field_metadata(fld, fields_info)
-                        if metadata["fieldType"] not in self._GRAPH_GROUPABLE_TYPES:
+                        if metadata["fieldType"] and metadata["fieldType"] not in self._GRAPH_GROUPABLE_TYPES:
                             continue
                         dimensions.append({
                             **metadata,
