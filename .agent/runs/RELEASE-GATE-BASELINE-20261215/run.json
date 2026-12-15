@@ -39,7 +39,9 @@
     "frontend/apps/web/src/stores/session.ts",
     "scripts/verify/contract_form_runtime_state_protocol_guard.py",
     "scripts/verify/contract_governance_list_surface_split_guard.py",
-    "scripts/verify/frontend_dev_incremental.py"
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -196,7 +198,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Read the new candidate professional and frontend gates, including the governed company and form timing comparison and J09 browser recovery.",
+  "next_exact_step": "Verify the exact role precedence guard and resolve the payment-create contract and onchange performance bottleneck.",
   "verification_results": {
     "initial_product_facts": ".runtime/test-baseline/1797336470692821814/receipt.json",
     "settlement_effective_view": ".runtime/release-gate-baseline/installed-settlement-view.json",

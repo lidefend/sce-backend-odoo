@@ -45,7 +45,9 @@
         "frontend/apps/web/src/stores/session.ts",
         "scripts/verify/contract_form_runtime_state_protocol_guard.py",
         "scripts/verify/contract_governance_list_surface_split_guard.py",
-        "scripts/verify/frontend_dev_incremental.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py"
       ],
       "product_behavior": "Payment-read authority governs settlement compliance fields. Scene bootstrap failures use the declared error surface and recovery action. Company changes persist the authoritative session snapshot after system.init."
     },
