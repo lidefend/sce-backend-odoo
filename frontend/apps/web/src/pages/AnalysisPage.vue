@@ -9,6 +9,15 @@
         <option v-for="option in model.measureOptions" :key="option.name" :value="option.name">{{ option.label }}</option>
       </select>
     </label>
+    <div v-if="model.pivotLevels && (pivotLimits.row || pivotLimits.column)" class="analysis-pivot-controls">
+      <ScButton type="button" size="small" variant="secondary" @click="emit('transpose')">{{ labels.transpose }}</ScButton>
+      <div v-for="axis in pivotAxes" v-show="pivotLimits[axis]" :key="axis" class="analysis-pivot-axis" :data-analysis-axis="axis">
+        <span>{{ axis === 'row' ? labels.rowGroup : labels.columnGroup }}</span>
+        <span v-if="model.pivotLevels[axis].length">{{ model.pivotLevels[axis].map(({ label }) => label).join(' / ') }}</span>
+        <ScButton type="button" size="small" variant="ghost" :disabled="model.pivotLevels[axis].length === 0" @click="emit('pivotLevel', axis, -1)">{{ labels.collapse }}</ScButton>
+        <ScButton type="button" size="small" variant="ghost" :disabled="model.pivotLevels[axis].length >= pivotLimits[axis]" @click="emit('pivotLevel', axis, 1)">{{ labels.expand }}</ScButton>
+      </div>
+    </div>
     <dl class="analysis-totals" :aria-label="labels.totalLabel" data-analysis-totals>
       <div><dt>{{ labels.recordCount }}</dt><dd>{{ model.recordCount }}</dd></div>
       <div v-for="measure in model.measures" :key="measure.name">
@@ -24,9 +33,13 @@
             <th v-for="column in matrix.columns" :key="column.key" scope="colgroup" :colspan="model.measures.length">
               {{ column.label || labels.totalLabel }}
             </th>
+            <th v-if="model.pivotLevels?.column.length" scope="colgroup" :colspan="model.measures.length">{{ labels.totalLabel }}</th>
           </tr>
           <tr>
             <template v-for="column in matrix.columns" :key="column.key">
+              <th v-for="measure in model.measures" :key="measure.name" scope="col">{{ measure.label }}</th>
+            </template>
+            <template v-if="model.pivotLevels?.column.length">
               <th v-for="measure in model.measures" :key="measure.name" scope="col">{{ measure.label }}</th>
             </template>
           </tr>
@@ -45,8 +58,22 @@
                 <span v-else>{{ displayMeasure(row.cells.get(column.key)?.measures[measure.name]) }}</span>
               </td>
             </template>
+            <template v-if="model.pivotLevels?.column.length">
+              <td v-for="measure in model.measures" :key="measure.name" data-analysis-row-total>{{ displayMeasure(row.totals[measure.name]) }}</td>
+            </template>
           </tr>
         </tbody>
+        <tfoot v-if="model.pivotLevels?.row.length">
+          <tr>
+            <th scope="row">{{ labels.totalLabel }}</th>
+            <template v-for="column in matrix.columns" :key="column.key">
+              <td v-for="measure in model.measures" :key="measure.name" data-analysis-column-total>{{ displayMeasure(column.totals[measure.name]) }}</td>
+            </template>
+            <template v-if="model.pivotLevels?.column.length">
+              <td v-for="measure in model.measures" :key="measure.name" data-analysis-grand-total>{{ displayMeasure(model.totals[measure.name]) }}</td>
+            </template>
+          </tr>
+        </tfoot>
       </table>
     </div>
     <ChartDatasetPanel v-else-if="chart" :model="chart" @point="openChartGroup" />
@@ -85,7 +112,7 @@ import ChartDatasetPanel from '../components/chart/ChartDatasetPanel.vue';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScEmptyState from '../components/design-system/ScEmptyState.vue';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
-import { buildAnalysisChart, buildPivotMatrix, type AnalysisSurfaceModel, type AnalysisViewType } from '../app/contracts/actionViewAnalysisContract';
+import { buildAnalysisChart, buildPivotMatrix, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis } from '../app/contracts/actionViewAnalysisContract';
 
 const props = defineProps<{
   title: string;
@@ -98,12 +125,15 @@ const props = defineProps<{
   drilldown: { recordIds: number[]; recordCount: number } | null;
   drilldownError: string;
   recordEntryAvailable: boolean;
+  pivotLimits: Record<PivotAxis, number>;
   labels: {
     totalLabel: string; measure: string; rowGroup: string; recordCount: string; emptyTitle: string; emptyHint: string;
+    columnGroup: string; transpose: string; collapse: string; expand: string;
     chartUnavailable: string; previous: string; next: string; record: string; loading: string; close: string;
   };
 }>();
-const emit = defineEmits<{ page: [offset: number]; measure: [name: string]; drilldown: [key: string]; closeDrilldown: []; openRecord: [id: number] }>();
+const pivotAxes = ['row', 'column'] as const;
+const emit = defineEmits<{ transpose: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string]; closeDrilldown: []; openRecord: [id: number] }>();
 const matrix = computed(() => props.model?.viewType === 'pivot' ? buildPivotMatrix(props.model) : null);
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);
 
@@ -132,6 +162,8 @@ function openChartGroup(point: { seriesIndex: number; dataIndex: number }) {
 .analysis-totals dt { color: var(--sc-text-secondary); font-size: 13px; }
 .analysis-totals dd { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
 .analysis-measure { display: flex; align-items: center; gap: 8px; }
+.analysis-pivot-controls, .analysis-pivot-axis { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.analysis-table tfoot td, .analysis-table td[data-analysis-row-total] { font-weight: 600; }
 .analysis-table-wrap { overflow: auto; }
 .analysis-table { width: 100%; border-collapse: collapse; }
 .analysis-table th, .analysis-table td { padding: 8px 12px; border: 1px solid var(--sc-border-secondary); text-align: end; white-space: nowrap; }

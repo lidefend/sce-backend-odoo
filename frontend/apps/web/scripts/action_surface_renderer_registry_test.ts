@@ -71,11 +71,12 @@ const pivotContract = {
 };
 const query = {
   view_type: 'pivot' as const, scene_key: 'entry.test', query_revision: 'a'.repeat(64), context: {},
-  dimensions: ['project_id'], measures: ['amount'],
+  dimensions: ['project_id'], measures: ['amount'], pivot_axes: { row: ['project_id'], column: [] },
 };
 const aggregate = {
   scope: 'filtered_dataset', dimensions: profile.dimensions, measures: profile.measures,
-  groups: [{ key: 'first', values: [[7, 'Project A']], measures: { amount: 12 } }],
+  groups: [{ key: 'first', values: [[7, 'Project A']], measures: { amount: 12 }, axisKeys: { row: 'project-a', column: 'all' } }],
+  pivotMargins: { row: [{ key: 'project-a', measures: { amount: 12 } }], column: [{ key: 'all', measures: { amount: 231 } }] },
   totals: { measures: { amount: 231 }, recordCount: 21 },
   nextOffset: 1,
 };
@@ -84,7 +85,9 @@ assert.equal(pivotModel.totals.amount, 231);
 assert.equal(pivotModel.recordCount, 21);
 assert.equal(pivotModel.nextOffset, 1);
 assert.equal(buildPivotMatrix(pivotModel).rows[0]?.label, 'Project A');
-assert.equal(buildPivotMatrix(pivotModel).rows[0]?.cells.get('[]')?.measures.amount, 12);
+assert.equal(buildPivotMatrix(pivotModel).rows[0]?.cells.get('all')?.measures.amount, 12);
+assert.equal(buildPivotMatrix(pivotModel).columns[0]?.totals.amount, 231);
+assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, { ...aggregate, pivotMargins: { row: [], column: [] } }));
 assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, [{ project_id: 7, amount: 12 }]));
 assert.throws(() => resolveAnalysisSurfaceModel(pivotContract, query, { ...aggregate, totals: { recordCount: 21 } }));
 

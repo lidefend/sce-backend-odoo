@@ -1,7 +1,7 @@
 """Execute native analysis for a caller-scoped recordset and a projected view."""
 
 from odoo import _
-from odoo.osv.expression import AND
+from odoo.osv.expression import AND, OR
 
 from .contract_lifecycle import payload_sha256
 
@@ -138,11 +138,81 @@ def _group_identity(group, groupby):
     return payload_sha256(keys)
 
 
+def _pivot_axes(params, profile, groupby):
+    axes = params.get("pivot_axes")
+    if axes is None:
+        return None
+    if params.get("view_type") != "pivot" or not isinstance(axes, dict) or set(axes) != {"row", "column"}:
+        raise AnalysisQueryError("ANALYSIS_AXES_INVALID", "透视行列轴无效")
+    row, column = axes["row"], axes["column"]
+    defaults = profile.get("defaults") or {}
+    first = [name.split(":")[0] for name in defaults.get("rowGroupBy", [])]
+    second = [name.split(":")[0] for name in defaults.get("columnGroupBy", [])]
+    if (not isinstance(row, list) or not isinstance(column, list)
+            or row + column != params.get("dimensions", [])
+            or not (
+                (row == first[:len(row)] and column == second[:len(column)])
+                or (row == second[:len(row)] and column == first[:len(column)])
+            )):
+        raise AnalysisQueryError("ANALYSIS_AXES_INVALID", "透视行列轴须遵循当前视图声明")
+    return {"row": groupby[:len(row)], "column": groupby[len(row):]}
+
+
+def _aggregate_values(group, measures):
+    return {"measures": _measure_values(group, measures), "recordCount": group["analysis_record_count"]}
+
+
+def _pivot_margin_domain(model, grouping, visible):
+    """Use visible axis keys to avoid materializing unrelated margins."""
+    cases = []
+    for group in visible.values():
+        conditions = []
+        for spec in grouping:
+            name = spec.split(":")[0]
+            field_type = model._fields[name].type
+            value = group[spec]
+            if field_type in {"date", "datetime"}:
+                bounds = (group.get("__range") or {}).get(spec)
+                if bounds:
+                    conditions.extend([(name, ">=", bounds["from"]), (name, "<", bounds["to"])])
+                elif not value:
+                    conditions.append((name, "=", False))
+            elif field_type in {"many2one", "selection", "boolean", "char", "integer"}:
+                conditions.append((name, "=", value[0] if isinstance(value, (tuple, list)) else value))
+        if not conditions:
+            return []
+        cases.append(conditions)
+    return OR(cases)
+
+
+def _pivot_margins(model, domain, fields, measures, axes, window, groupby, total):
+    margins = {}
+    for axis, grouping in axes.items():
+        visible = {_group_identity(group, grouping): group for group in window}
+        if not visible:
+            margins[axis] = []
+            continue
+        if not grouping:
+            results = [total]
+        elif grouping == groupby:
+            results = window
+        else:
+            # Compute each margin at its own grain over the same authorised dataset.
+            narrowed = AND([domain, _pivot_margin_domain(model, grouping, visible)])
+            results = model.read_group(narrowed, fields, grouping, lazy=False)
+        margins[axis] = [
+            {"key": key, **_aggregate_values(group, measures)}
+            for group in results if (key := _group_identity(group, grouping)) in visible
+        ]
+    return margins
+
+
 def run_native_analysis(model, scope_domain, profile, params, *, search_fields=()):
     model.check_access_rights("read")
     dimensions = _select_fields(model, profile["dimensions"], params.get("dimensions", []), allow_empty=True)
     measures = _select_fields(model, profile["measures"], params.get("measures"), native_count=True)
     dimensions, groupby = _dimension_specs(model, dimensions)
+    axes = _pivot_axes(params, profile, groupby)
     domain = AND([scope_domain, _filter_domain(model, profile, params.get("filters", []), search_fields)])
     measures, fields = _measure_specs(model, domain, measures)
     offset, limit = params.get("offset", 0), params.get("limit", 100)
@@ -169,8 +239,9 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
         "key": _group_identity(group, groupby),
         "values": [group[name] for name in groupby],
         "ranges": group.get("__range") or {},
-        "measures": _measure_values(group, measures),
-        "recordCount": group["analysis_record_count"],
+        **_aggregate_values(group, measures),
+        **({"axisKeys": {axis: _group_identity(group, grouping) for axis, grouping in axes.items()}}
+           if axes is not None else {}),
     } for group in window[:limit]]
     return {
         "scope": "filtered_dataset",
@@ -178,5 +249,7 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
         "measures": measures,
         "groups": groups,
         "nextOffset": offset + limit if len(window) > limit else None,
-        "totals": {"measures": _measure_values(total, measures), "recordCount": total["analysis_record_count"]},
+        "totals": _aggregate_values(total, measures),
+        **({"pivotMargins": _pivot_margins(model, domain, fields, measures, axes, window[:limit], groupby, total)}
+           if axes is not None else {}),
     }

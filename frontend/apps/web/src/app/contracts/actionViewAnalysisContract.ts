@@ -7,6 +7,12 @@ export type AnalysisViewType = 'pivot' | 'graph';
 type Value = number | boolean | string | null;
 export type AnalysisField = { name: string; label: string; fieldType: string; selection?: unknown };
 
+export type PivotAxis = 'row' | 'column';
+export type PivotAxes = Record<PivotAxis, string[]>;
+export type PivotLayout = { swapped: boolean; depths: Record<PivotAxis, number | undefined> };
+export type PivotSelection = { scene: string; revision: string; layout: PivotLayout };
+type PivotMargins = Record<PivotAxis, Map<string, Record<string, Value>>>;
+
 export type AnalysisRequest = {
   scene_key: string;
   query_revision: string;
@@ -20,12 +26,15 @@ export type AnalysisRequest = {
   filters?: { field: unknown; operator: unknown; value: unknown }[];
   search_term?: string;
   drilldown?: string;
+  pivot_axes?: PivotAxes;
 };
 
-type AnalysisPoint = { key: string; keys: string[]; labels: string[]; measures: Record<string, Value> };
+type AnalysisPoint = { key: string; keys: string[]; labels: string[]; axisKeys?: Record<PivotAxis, string>; measures: Record<string, Value> };
 export type AnalysisSurfaceModel = {
   viewType: AnalysisViewType;
   rowAxisSize: number;
+  pivotMargins: PivotMargins | null;
+  pivotLevels: { row: AnalysisField[]; column: AnalysisField[] } | null;
   dimensionCount: number;
   measures: AnalysisField[];
   measureOptions: AnalysisField[];
@@ -67,6 +76,13 @@ function viewProfile(contract: unknown, type: AnalysisViewType) {
   return { profile, declaredMeasures: profile.measures.map(analysisDictionary), defaults: analysisDictionary(profile.defaults) };
 }
 
+export function pivotLevelLimits(contract: unknown, swapped: boolean): Record<PivotAxis, number> {
+  const { defaults } = viewProfile(contract, 'pivot');
+  const row = names(defaults.rowGroupBy).length;
+  const column = names(defaults.columnGroupBy).length;
+  return swapped ? { row: column, column: row } : { row, column };
+}
+
 export function buildAnalysisRequest(
   contract: unknown, viewType: AnalysisViewType, context: Dict, filter: {
     preset: string;
@@ -75,6 +91,7 @@ export function buildAnalysisRequest(
     domain: unknown[];
     hasUnsupportedDomain: boolean;
     measure?: string;
+    pivot?: PivotSelection;
   },
 ): AnalysisRequest {
   const { profile, declaredMeasures, defaults } = viewProfile(contract, viewType);
@@ -84,21 +101,33 @@ export function buildAnalysisRequest(
     const [field, operator, value] = item;
     return { field, operator, value };
   });
-  const grouping = viewType === 'pivot'
-    ? [...names(defaults.rowGroupBy), ...names(defaults.columnGroupBy)] : names(defaults.groupBy);
-  const dimensions = grouping.map((item) => item.split(':')[0]);
+  const snapshot = analysisDictionary(analysisDictionary(contract).snapshot ?? contract);
+  const identity = analysisDictionary(analysisDictionary(snapshot.sceneEnvelope).identity);
+  const scene = requiredText(identity.key);
+  const revision = requiredText(profile.queryRevision);
+  const pivot = filter.pivot?.scene === scene && filter.pivot.revision === revision ? filter.pivot.layout : undefined;
+  let axes: PivotAxes | undefined;
+  if (viewType === 'pivot') {
+    const row = names(defaults.rowGroupBy).map((item) => item.split(':')[0]);
+    const column = names(defaults.columnGroupBy).map((item) => item.split(':')[0]);
+    const active = pivot?.swapped ? { row: column, column: row } : { row, column };
+    axes = {
+      row: active.row.slice(0, pivot?.depths.row ?? active.row.length),
+      column: active.column.slice(0, pivot?.depths.column ?? active.column.length),
+    };
+  }
+  const dimensions = axes ? [...axes.row, ...axes.column] : names(defaults.groupBy).map((item) => item.split(':')[0]);
   if (new Set(dimensions).size !== dimensions.length) throw new Error('ANALYSIS_GROUPING_UNAVAILABLE');
   const defaultMeasure = viewType === 'graph' ? requiredText(defaults.measure) : '';
   const selected = viewType === 'graph' && filter.measure
     && (filter.measure === defaultMeasure || declaredMeasures.some((item) => item.name === filter.measure && !item.invisible))
     ? filter.measure : defaultMeasure;
-  const snapshot = analysisDictionary(analysisDictionary(contract).snapshot ?? contract);
-  const identity = analysisDictionary(analysisDictionary(snapshot.sceneEnvelope).identity);
   return {
-    scene_key: requiredText(identity.key),
-    query_revision: requiredText(profile.queryRevision),
+    scene_key: scene,
+    query_revision: revision,
     view_type: viewType,
     dimensions,
+    ...(axes ? { pivot_axes: axes } : {}),
     measures: viewType === 'pivot' ? names(defaults.measures) : [selected],
     context,
     ...(filter.preset ? { search_filter: filter.preset } : {}),
@@ -153,13 +182,33 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
     || JSON.stringify(measures.map(({ name }) => name)) !== JSON.stringify(request.measures)) {
     throw new Error('ANALYSIS_RESULT_INVALID');
   }
+  const axes = request.pivot_axes;
+  if (request.view_type === 'pivot' && !axes) throw new Error('ANALYSIS_RESULT_INVALID');
+  const rawMargins = analysisDictionary(response.pivotMargins);
+  const decodeMargins = (axis: PivotAxis) => {
+    const entries = rawMargins[axis];
+    if (!Array.isArray(entries)) throw new Error('ANALYSIS_RESULT_INVALID');
+    const margins = new Map(entries.map((item) => {
+      const entry = analysisDictionary(item);
+      return [requiredText(entry.key), measureValues(entry.measures, measures)] as const;
+    }));
+    if (margins.size !== entries.length) throw new Error('ANALYSIS_RESULT_INVALID');
+    return margins;
+  };
+  const pivotMargins = axes ? { row: decodeMargins('row'), column: decodeMargins('column') } : null;
   const groups = response.groups.map((row) => {
     const group = analysisDictionary(row);
     const values = group.values;
     if (!Array.isArray(values) || values.length !== dimensions.length) throw new Error('ANALYSIS_RESULT_INVALID');
     const ranges = analysisDictionary(group.ranges);
+    const keys = analysisDictionary(group.axisKeys);
+    const axisKeys = axes ? { row: requiredText(keys.row), column: requiredText(keys.column) } : undefined;
+    if (axisKeys && (!pivotMargins?.row.has(axisKeys.row) || !pivotMargins.column.has(axisKeys.column))) {
+      throw new Error('ANALYSIS_RESULT_INVALID');
+    }
     return {
       key: requiredText(group.key),
+      axisKeys,
       keys: dimensions.map((field, index) => {
         const interval = analysisDictionary(response.dimensions[index]).interval;
         const range = interval ? ranges[`${field.name}:${interval}`] : null;
@@ -183,7 +232,12 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
       ? [...declaredMeasures.filter((item) => !item.invisible).map(decodeField), ...measures.filter((item) => item.name === '__count')]
       : [],
     recordCount: totals.recordCount, nextOffset: typeof response.nextOffset === 'number' ? response.nextOffset : null,
-    rowAxisSize: request.view_type === 'pivot' ? names(defaults.rowGroupBy).length : 0,
+    rowAxisSize: axes?.row.length ?? 0,
+    pivotMargins,
+    pivotLevels: axes ? {
+      row: dimensions.slice(0, axes.row.length),
+      column: dimensions.slice(axes.row.length),
+    } : null,
     dimensionCount: dimensions.length,
     graphType: request.view_type === 'graph' && defaults.cumulated === false ? graphType as ChartType : null,
     stacked: defaults.stacked === true, drilldownAllowed: defaults.disableLinking === false,
@@ -191,20 +245,24 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
 }
 
 export function buildPivotMatrix(model: AnalysisSurfaceModel) {
-  const rows = new Map<string, { key: string; label: string; cells: Map<string, AnalysisPoint> }>();
-  const columns = new Map<string, string>();
+  const rows = new Map<string, { key: string; label: string; cells: Map<string, AnalysisPoint>; totals: Record<string, Value> }>();
+  const columns = new Map<string, { key: string; label: string; totals: Record<string, Value> }>();
   for (const point of model.groups) {
-    const rowKey = JSON.stringify(point.keys.slice(0, model.rowAxisSize));
-    const columnKey = JSON.stringify(point.keys.slice(model.rowAxisSize));
+    if (!point.axisKeys) throw new Error('ANALYSIS_RESULT_INVALID');
+    const { row: rowKey, column: columnKey } = point.axisKeys;
     const row = rows.get(rowKey) ?? {
       key: rowKey, label: point.labels.slice(0, model.rowAxisSize).join(' / '), cells: new Map(),
+      totals: model.pivotMargins?.row.get(rowKey) ?? {},
     };
     if (row.cells.has(columnKey)) throw new Error('ANALYSIS_RESULT_INVALID');
     row.cells.set(columnKey, point);
     rows.set(rowKey, row);
-    columns.set(columnKey, point.labels.slice(model.rowAxisSize).join(' / '));
+    columns.set(columnKey, {
+      key: columnKey, label: point.labels.slice(model.rowAxisSize).join(' / '),
+      totals: model.pivotMargins?.column.get(columnKey) ?? {},
+    });
   }
-  return { rows: [...rows.values()], columns: [...columns].map(([key, label]) => ({ key, label })) };
+  return { rows: [...rows.values()], columns: [...columns.values()] };
 }
 
 export function buildAnalysisChart(model: AnalysisSurfaceModel, title: string, totalLabel: string): ChartDatasetViewModel | null {

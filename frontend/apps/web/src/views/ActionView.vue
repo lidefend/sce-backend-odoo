@@ -532,10 +532,15 @@
         :drilldown="analysisDrilldown"
         :drilldown-error="analysisDrilldownError"
         :record-entry-available="analysisRecordEntryAvailable"
+        :pivot-limits="analysisPivotLimits"
         :labels="{
           totalLabel: t('analysis_total', '合计'),
           measure: t('analysis_measure', '度量'),
           rowGroup: t('analysis_row_group', '行分组'),
+          columnGroup: t('analysis_column_group', '列分组'),
+          transpose: t('analysis_transpose', '交换行列'),
+          expand: t('analysis_expand_level', '展开下一层'),
+          collapse: t('analysis_collapse_level', '折叠一层'),
           recordCount: t('analysis_record_count', '记录数'),
           emptyTitle: t('analysis_empty_title', '暂无分析数据'),
           emptyHint: t('analysis_empty_hint', '当前筛选范围内没有可汇总的数据。'),
@@ -548,6 +553,8 @@
         }"
         @page="pageAnalysis"
         @measure="selectAnalysisMeasure"
+        @pivot-level="changePivotLevel"
+        @transpose="transposePivot"
         @drilldown="openAnalysisDrilldown"
         @close-drilldown="clearAnalysisDrilldown"
         @open-record="openAnalysisRecord"
@@ -684,7 +691,7 @@ import ActivityPage from '../pages/ActivityPage.vue';
 import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivityContract';
 import AnalysisPage from '../pages/AnalysisPage.vue';
 import {
-  buildAnalysisRequest, resolveAnalysisSurfaceModel, type AnalysisRequest,
+  buildAnalysisRequest, pivotLevelLimits, resolveAnalysisSurfaceModel, type AnalysisRequest, type PivotAxis, type PivotSelection,
   type AnalysisSurfaceModel, type AnalysisViewType,
 } from '../app/contracts/actionViewAnalysisContract';
 import { intentRequest } from '../api/intents';
@@ -1074,6 +1081,8 @@ const analysisDrilldownError = ref('');
 let analysisDrilldownOwner = 0;
 let pendingAnalysisOffset: number | undefined;
 let selectedAnalysisMeasure = '';
+let analysisPivot: PivotSelection | undefined;
+const analysisPivotLimits = ref<Record<PivotAxis, number>>({ row: 0, column: 0 });
 const listTotalCount = ref<number | null>(null);
 const listOffset = ref(readActivityListOffset(route.query.list_offset));
 const listAggregates = ref<Record<string, Record<string, unknown>>>({});
@@ -2137,6 +2146,22 @@ function selectAnalysisMeasure(name: string) {
   void requestLoadPage(false);
 }
 
+function transposePivot() {
+  if (!analysisPivot || !analysisRequest.value?.pivot_axes) return;
+  const { swapped, depths } = analysisPivot.layout;
+  analysisPivot.layout = { swapped: !swapped, depths: { row: depths.column, column: depths.row } };
+  void requestLoadPage(false);
+}
+
+function changePivotLevel(axis: PivotAxis, step: number) {
+  const active = analysisRequest.value?.pivot_axes?.[axis];
+  if (!analysisPivot || !active) return;
+  const depth = active.length + step;
+  if (depth < 0 || depth > analysisPivotLimits.value[axis]) return;
+  analysisPivot.layout.depths[axis] = depth;
+  void requestLoadPage(false);
+}
+
 async function loadAnalysis(contract: unknown, type: AnalysisViewType, generation: number) {
   const offset = pendingAnalysisOffset ?? 0;
   pendingAnalysisOffset = undefined;
@@ -2148,10 +2173,17 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
       favorite: activeSavedFilterKey.value,
       term: searchTerm.value,
       measure: selectedAnalysisMeasure,
+      pivot: analysisPivot,
       domain: mergeActiveFilterDomain([...activeCustomFilterDomain.value, ...activeGroupSummaryDomain.value]),
       hasUnsupportedDomain: Boolean(routeQueryMap.value.domain_raw || routeQueryMap.value.context_raw
         || (Array.isArray(scene.value?.filters) && scene.value.filters.length)),
     });
+    if (type === 'pivot' && (analysisPivot?.scene !== query.scene_key || analysisPivot.revision !== query.query_revision)) {
+      analysisPivot = {
+        scene: query.scene_key, revision: query.query_revision,
+        layout: { swapped: false, depths: { row: undefined, column: undefined } },
+      };
+    }
     const payload = { ...query, offset };
     const response = await intentRequest<unknown>({ intent: 'api.data.aggregate', params: payload });
     if (!isListLoadCurrent(generation)) return;
@@ -2160,6 +2192,7 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
       ? [...analysisPageHistory.value, previous] : analysisPageHistory.value.slice(0, -1);
     analysisModel.value = resolveAnalysisSurfaceModel(contract, payload, response);
     analysisRequest.value = payload;
+    if (type === 'pivot' && analysisPivot) analysisPivotLimits.value = pivotLevelLimits(contract, analysisPivot.layout.swapped);
   } catch (err) {
     if (!isListLoadCurrent(generation)) return;
     analysisModel.value = null;

@@ -4621,6 +4621,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertNotIn('items', stale)
 
     def _assert_installed_report_aggregation(self):
+        from odoo.addons.smart_core.core.native_analysis_query import run_native_analysis
         from odoo.addons.smart_core.delivery.runtime_route_authority import iter_published_entries, published_route_authority
         from odoo.addons.smart_core.handlers.api_data_aggregate import ApiDataAggregateHandler
 
@@ -4715,6 +4716,44 @@ class TestScenarioDirectInitialization(TransactionCase):
                     "dimensions": [dimension], "measures": [measure], "limit": 1,
                     "company_id": company.id, "context": {"current_company_id": company.id},
                 }
+                if view_type == "pivot":
+                    axes = {"row": rows[:1], "column": [dimension]}
+                    pivot_request = {**params, "pivot_axes": axes, "dimensions": axes["row"] + axes["column"]}
+                    pivot = query(pivot_request)
+                    cell = pivot["groups"][0]
+                    margins = {
+                        axis: {item["key"]: item["measures"][measure] for item in items}
+                        for axis, items in pivot["pivotMargins"].items()
+                    }
+                    if menu_key == "labor_subcontract_report":
+                        self.assertEqual(margins["row"][cell["axisKeys"]["row"]], 262)
+                        self.assertEqual(margins["column"][cell["axisKeys"]["column"]], 231)
+                        self.assertEqual(pivot["nextOffset"], 1)
+                        self.assertEqual(query({**pivot_request, "drilldown": cell["key"]})["recordCount"], 21)
+                        native = env[menu.action.res_model].with_context(allowed_company_ids=[company.id])
+                        average_profile = {**declared, "measures": [
+                            {**next(item for item in declared["measures"] if item["name"] == measure), "aggregate": "avg"},
+                        ]}
+                        average = run_native_analysis(native, [("company_id", "=", company.id)],
+                                                      average_profile, pivot_request)
+                        self.assertAlmostEqual(average["pivotMargins"]["row"][0]["measures"][measure], 262 / 22)
+                        self.assertAlmostEqual(average["totals"]["measures"][measure], 271 / 23)
+                    else:
+                        self.assertEqual(margins["row"][cell["axisKeys"]["row"]], 52)
+                        self.assertEqual(margins["column"][cell["axisKeys"]["column"]], 52)
+                    self.assertEqual(pivot["totals"]["measures"][measure], amount)
+                    transposed = query({**pivot_request, "limit": 10,
+                        "pivot_axes": {"row": axes["column"], "column": axes["row"]},
+                        "dimensions": [dimension, rows[0]],
+                    })
+                    self.assertEqual(transposed["totals"], pivot["totals"])
+                    self.assertEqual({item["measures"][measure] for item in transposed["pivotMargins"]["row"]},
+                                     {231, 40} if menu_key == "labor_subcontract_report" else {52})
+                    collapsed = query({**pivot_request, "pivot_axes": {"row": [], "column": [dimension]},
+                                       "dimensions": [dimension]})
+                    self.assertEqual(collapsed["totals"], pivot["totals"])
+                    query({**pivot_request, "pivot_axes": {"row": rows[1:2], "column": [dimension]},
+                           "dimensions": [rows[1], dimension]}, "ANALYSIS_AXES_INVALID")
                 result = query(params)
                 self.assertEqual(result["totals"], {"recordCount": count, "measures": {measure: amount}})
                 self.assertEqual(result["measures"][0]["currencyId"], company.currency_id.id)
