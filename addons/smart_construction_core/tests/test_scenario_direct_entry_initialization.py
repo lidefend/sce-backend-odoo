@@ -4902,6 +4902,23 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertEqual(root["totals"], first["totals"])
         self.assertEqual(root["totals"], last["totals"])
         self.assertEqual(root["totals"], {"recordCount": 26, "measures": {"labor_amount": 52}})
+        axis_profile = {**profile, "defaults": {**profile["defaults"],
+                                                "rowGroupBy": ["project_id"], "columnGroupBy": ["fact_date:day"]}}
+        axis_params = {**paging_params, "dimensions": ["project_id", "fact_date"],
+                       "pivot_axes": {"row": ["project_id"], "column": ["fact_date"]},
+                       "intervals": {"fact_date": "day"}, "pivot_window": {"row": 0, "column": 0}}
+        first_columns = run_native_analysis(native, scope, axis_profile, axis_params)
+        next_column = first_columns["pivotWindow"]["column"]["nextOffset"]
+        self.assertEqual(next_column, 24)
+        self.assertEqual(first_columns["pivotWindow"]["row"]["offset"], 0)
+        last_columns = run_native_analysis(native, scope, axis_profile, {
+            **axis_params, "pivot_window": {"row": 0, "column": next_column},
+        })
+        self.assertEqual(last_columns["pivotWindow"]["column"]["previousOffset"], 0)
+        self.assertEqual(first_columns["pivotAxisEntries"]["row"], last_columns["pivotAxisEntries"]["row"])
+        self.assertEqual([len(first_columns["groups"]), len(last_columns["groups"])], [24, 2])
+        self.assertEqual(first_columns["totals"], last_columns["totals"])
+        self.assertEqual(first_columns["totals"], root["totals"])
         return checks
 
     def _assert_installed_tax_quick_create_contract(self):

@@ -8,6 +8,7 @@ from .contract_lifecycle import payload_sha256
 
 DATE_INTERVALS = ("year", "quarter", "month", "week", "day")
 AGGREGATE_OPERATORS = {"sum", "avg", "min", "max", "count", "count_distinct", "bool_and", "bool_or"}
+PIVOT_AXIS_SIZE = 24
 PIVOT_BRANCH_SIZE = 25
 PIVOT_BRANCH_FIELDS = {"date", "datetime", "many2one", "selection", "boolean", "char", "integer"}
 FILTER_OPERATORS = {"=", "!=", "<", "<=", ">", ">=", "in", "not in"}
@@ -211,6 +212,45 @@ def _pivot_margins(model, domain, fields, measures, axes, window, groupby, total
     return margins
 
 
+def _axis_entries(axes, axis_rows):
+    return {
+        axis: [{"key": _group_identity(group, grouping), "values": [group[spec] for spec in grouping]}
+               for group in axis_rows[axis]]
+        for axis, grouping in axes.items()
+    }
+
+
+def _axis_margins(axes, axis_rows, measures):
+    return {
+        axis: [{"key": _group_identity(group, grouping), **_aggregate_values(group, measures)} for group in axis_rows[axis]]
+        for axis, grouping in axes.items()
+    }
+
+
+def _read_pivot_axes(model, domain, fields, axes, offsets):
+    if (not axes or not isinstance(offsets, dict) or set(offsets) != set(axes)
+            or any(type(offset) is not int or offset < 0 or offset % PIVOT_AXIS_SIZE for offset in offsets.values())
+            or any(offsets[axis] and not grouping for axis, grouping in axes.items())):
+        raise AnalysisQueryError("ANALYSIS_PAGE_INVALID", "透视行列分页参数无效")
+    pages, navigation = {}, {}
+    for axis, grouping in axes.items():
+        offset = offsets[axis]
+        results = model.read_group(domain, fields, grouping, offset=offset, limit=PIVOT_AXIS_SIZE + 1, lazy=False)
+        pages[axis] = results[:PIVOT_AXIS_SIZE]
+        navigation[axis] = {
+            "offset": offset, "previousOffset": offset - PIVOT_AXIS_SIZE if offset else None,
+            "nextOffset": offset + PIVOT_AXIS_SIZE if len(results) > PIVOT_AXIS_SIZE else None,
+        }
+    return pages, navigation
+
+
+def _visible_axis_domain(axes, pages):
+    return AND([
+        OR([group["__domain"] for group in pages[axis]])
+        for axis, grouping in axes.items() if grouping
+    ])
+
+
 def _branch_capable(model, axes, configured, axis):
     current = axes[axis]
     declared = configured[axis]
@@ -228,18 +268,18 @@ def _branch_key(query_key, axis, parent, offset, group, grouping):
     return payload_sha256([query_key, axis, parent, offset, _group_identity(group, grouping)])
 
 
-def _branch_links(model, query_key, axes, configured, page, *, parent=None, offset=0, active_axis=None):
+def _branch_links(model, query_key, axes, configured, axis_rows, *, parent=None, offset=0, active_axis=None):
     return {
         axis: {
             _group_identity(group, grouping): _branch_key(query_key, axis, parent, offset, group, grouping)
-            for group in page
+            for group in axis_rows[axis]
         }
         for axis, grouping in axes.items()
         if (active_axis is None or axis == active_axis) and _branch_capable(model, axes, configured, axis)
     }
 
 
-def _resolve_branch(model, domain, fields, measures, profile, params, query_key, axes, configured, root_page):
+def _resolve_branch(model, domain, fields, measures, profile, params, query_key, axes, configured, root_rows, *, native_windows=False):
     branch = params.get("pivot_branch")
     if not axes or not isinstance(branch, dict) or set(branch) != {"axis", "path", "offset"}:
         raise AnalysisQueryError("ANALYSIS_BRANCH_INVALID", "透视分支身份无效")
@@ -255,9 +295,14 @@ def _resolve_branch(model, domain, fields, measures, profile, params, query_key,
         raise AnalysisQueryError("ANALYSIS_BRANCH_INVALID", "透视分支身份无效")
 
     opposite = "column" if axis == "row" else "row"
-    visible = {_group_identity(group, axes[opposite]): group for group in root_page}
-    opposite_scope = _pivot_margin_domain(model, axes[opposite], visible) if axes[opposite] and visible else []
-    page, parent = root_page, None
+    visible = {_group_identity(group, axes[opposite]): group for group in root_rows[opposite]}
+    if native_windows:
+        opposite_scope = _visible_axis_domain(
+            {opposite: axes[opposite]}, {opposite: root_rows[opposite]},
+        )
+    else:
+        opposite_scope = _pivot_margin_domain(model, axes[opposite], visible) if axes[opposite] and visible else []
+    page, parent = root_rows[axis], None
     axes = dict(axes)
     descriptors = {item["name"]: item for item in profile["dimensions"]}
 
@@ -269,7 +314,7 @@ def _resolve_branch(model, domain, fields, measures, profile, params, query_key,
             page = model.read_group(domain, fields, grouping, offset=node["offset"], limit=PIVOT_BRANCH_SIZE, lazy=False)
         match = next((group for group in page
                       if _branch_key(query_key, axis, parent, node["offset"], group, grouping) == node["key"]), None)
-        if match is not None and not index:
+        if match is not None and not index and not native_windows:
             parent_key = _group_identity(match, grouping)
             candidates = model.read_group(
                 AND([domain, _pivot_margin_domain(model, grouping, {parent_key: match})]),
@@ -297,7 +342,7 @@ def _resolve_branch(model, domain, fields, measures, profile, params, query_key,
         projected, _ = _dimension_specs(model, [descriptors[name]], {name: grain} if separator else {})
         dimensions.extend(projected)
     child_groups = {_group_identity(group, grouping): group for group in children}
-    bounds = _pivot_margin_domain(model, grouping, child_groups) if children else []
+    bounds = _visible_axis_domain({axis: grouping}, {axis: children}) if children else []
     cells = model.read_group(AND([domain, bounds, opposite_scope]), fields, groupby, lazy=False) if children else []
     cells = [group for group in cells
              if _group_identity(group, grouping) in child_groups and _group_identity(group, axes[opposite]) in visible]
@@ -307,23 +352,12 @@ def _resolve_branch(model, domain, fields, measures, profile, params, query_key,
     ]
     axis_rows = {axis: children, opposite: list(visible.values())}
 
-    def axis_key(group, side):
-        return _group_identity(group, axes[side])
-
     return {
         "domain": domain, "cells": cells, "dimensions": dimensions, "groupby": groupby, "axes": axes,
-        "links": _branch_links(model, query_key, axes, configured, children, parent=parent, offset=offset, active_axis=axis),
+        "links": _branch_links(model, query_key, axes, configured, {axis: children}, parent=parent, offset=offset, active_axis=axis),
         "next_offset": offset + PIVOT_BRANCH_SIZE if len(window) > PIVOT_BRANCH_SIZE else None,
-        "margins": {
-            side: [{"key": axis_key(group, side), **_aggregate_values(group, measures)} for group in results]
-            for side, results in ((axis, children), (opposite, opposite_margins))
-        },
-        "entries": {
-            side: [{
-                "key": axis_key(group, side), "values": [group[spec] for spec in axes[side]],
-            } for group in results]
-            for side, results in axis_rows.items()
-        },
+        "margins": _axis_margins(axes, {axis: children, opposite: opposite_margins}, measures),
+        "entries": _axis_entries(axes, axis_rows),
         "identity": {"axis": axis, "path": path, "offset": offset,
                      "axes": {name: [spec.split(":")[0] for spec in values] for name, values in axes.items()}},
     }
@@ -340,21 +374,34 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
     offset, limit = params.get("offset", 0), params.get("limit", 100)
     if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 200:
         raise AnalysisQueryError("ANALYSIS_PAGE_INVALID", "分析分组分页参数无效")
-    if groupby:
-        window = model.read_group(domain, fields, groupby, offset=offset, limit=limit + 1, lazy=False)
+    root_rows, axis_navigation = None, None
+    if "pivot_window" in params:
+        root_rows, axis_navigation = _read_pivot_axes(model, domain, fields, axes, params["pivot_window"])
+        visible = AND([domain, _visible_axis_domain(axes, root_rows)])
+        window = model.read_group(visible, fields, groupby, lazy=False) if groupby else []
+        allowed = {side: {_group_identity(group, axes[side]) for group in root_rows[side]} for side in axes}
+        window = [
+            group for group in window
+            if all(_group_identity(group, grouping) in allowed[side] for side, grouping in axes.items())
+        ]
+        next_offset = None
     else:
-        window = []
+        window = model.read_group(domain, fields, groupby, offset=offset, limit=limit + 1, lazy=False) if groupby else []
+        next_offset = offset + limit if len(window) > limit else None
+        window = window[:limit]
     query_key = payload_sha256({
         "scene": params.get("scene_key"), "revision": params.get("query_revision"),
         "user": model.env.uid, "company": model.env.company.id, "domain": domain,
-        "groupby": groupby, "offset": offset, "limit": limit,
+        "groupby": groupby, "offset": offset, "limit": limit, "pivot_window": params.get("pivot_window"),
     })
 
     branch = None
-    next_offset = offset + limit if len(window) > limit else None
-    window = window[:limit]
+    axis_rows = root_rows if root_rows is not None else {side: window for side in (axes or {})}
     if "pivot_branch" in params:
-        branch = _resolve_branch(model, domain, fields, measures, profile, params, query_key, axes, configured, window)
+        branch = _resolve_branch(
+            model, domain, fields, measures, profile, params, query_key, axes, configured, axis_rows,
+            native_windows=root_rows is not None,
+        )
         domain, window, dimensions = branch["domain"], branch["cells"], branch["dimensions"]
         groupby, axes, next_offset = branch["groupby"], branch["axes"], branch["next_offset"]
 
@@ -373,7 +420,12 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
                 records = model.search(scoped, order="id", limit=limit)
                 return {"groupKey": drilldown, "recordIds": records.ids, "recordCount": model.search_count(scoped)}
         raise AnalysisQueryError("ANALYSIS_DRILLDOWN_CHANGED", "当前筛选或分析分组已更新，请重新查询", 409)
-    total = model.read_group(domain, fields, [], lazy=False)[0]
+    total = next(
+        (root_rows[axis][0] for axis, grouping in (axes or {}).items() if not grouping and root_rows and root_rows[axis]),
+        None,
+    ) if not branch else None
+    if total is None:
+        total = model.read_group(domain, fields, [], lazy=False)[0]
     groups = [{
         "key": drill_key(group),
         "values": [group[name] for name in groupby],
@@ -382,6 +434,18 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
         **({"axisKeys": {axis: _group_identity(group, grouping) for axis, grouping in axes.items()}}
            if axes is not None else {}),
     } for group in window]
+    extras = {}
+    if axes:
+        if branch:
+            extras = {"pivotMargins": branch["margins"], "pivotLinks": branch["links"],
+                      "pivotBranch": branch["identity"], "pivotAxisEntries": branch["entries"]}
+        else:
+            margins = _axis_margins(axes, root_rows, measures) if root_rows is not None else _pivot_margins(
+                model, domain, fields, measures, axes, window, groupby, total,
+            )
+            extras = {"pivotMargins": margins, "pivotLinks": _branch_links(model, query_key, axes, configured, axis_rows)}
+            if root_rows is not None:
+                extras.update(pivotAxisEntries=_axis_entries(axes, root_rows), pivotWindow=axis_navigation)
     return {
         "scope": "filtered_dataset",
         "dimensions": dimensions,
@@ -389,9 +453,5 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
         "groups": groups,
         "nextOffset": next_offset,
         "totals": _aggregate_values(total, measures),
-        **({
-            "pivotMargins": branch["margins"] if branch else _pivot_margins(model, domain, fields, measures, axes, window, groupby, total),
-            "pivotLinks": branch["links"] if branch else _branch_links(model, query_key, axes, configured, window),
-        } if axes is not None else {}),
-        **({"pivotBranch": branch["identity"], "pivotAxisEntries": branch["entries"]} if branch else {}),
+        **extras,
     }

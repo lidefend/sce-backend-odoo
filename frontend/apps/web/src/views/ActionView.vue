@@ -559,6 +559,7 @@
           emptyTitle: t('analysis_empty_title', '暂无分析数据'),
           emptyHint: t('analysis_empty_hint', '当前筛选范围内没有可汇总的数据。'),
           chartUnavailable: t('analysis_chart_unavailable', '当前数据无法按已声明的图型展示'),
+          axisPage: t('analysis_axis_page', '分组分页'),
           previous: t('analysis_previous_groups', '上一组结果'),
           next: t('analysis_next_groups', '下一组结果'),
           record: t('analysis_record', '记录'),
@@ -571,6 +572,7 @@
         @branch="openAnalysisBranch"
         @close-branch="closeAnalysisBranch"
         @branch-page="pageAnalysisBranch"
+        @pivot-page="pagePivotAxis"
         @transpose="transposePivot"
         @interval="selectAnalysisInterval"
         @search-group="selectAnalysisSearchGroup"
@@ -1099,6 +1101,7 @@ const analysisDrilldown = ref<{ recordCount: number; recordIds: number[] } | nul
 const analysisDrilling = ref(false);
 const analysisDrilldownError = ref('');
 let analysisDrilldownOwner = 0;
+let pendingPivotWindow: Record<PivotAxis, number> | undefined;
 let pendingAnalysisOffset: number | undefined;
 let selectedAnalysisMeasure = '';
 let analysisPivot: PivotSelection | undefined;
@@ -2213,6 +2216,13 @@ function pageAnalysisBranch(id: string, offset: number) {
   void fetchAnalysisBranch(updated);
 }
 
+function pagePivotAxis(axis: PivotAxis, offset: number) {
+  const windows = analysisModel.value?.pivotWindow;
+  if (!windows || (offset !== windows[axis].previousOffset && offset !== windows[axis].nextOffset)) return;
+  pendingPivotWindow = { row: windows.row.offset, column: windows.column.offset, [axis]: offset };
+  void requestLoadPage(false);
+}
+
 function pageAnalysis(offset: number) {
   pendingAnalysisOffset = offset;
   void requestLoadPage(false);
@@ -2269,6 +2279,8 @@ function selectAnalysisInterval(field: string, interval: string) {
 async function loadAnalysis(contract: unknown, type: AnalysisViewType, generation: number) {
   const offset = pendingAnalysisOffset ?? 0;
   pendingAnalysisOffset = undefined;
+  const pivotWindow = pendingPivotWindow ?? { row: 0, column: 0 };
+  pendingPivotWindow = undefined;
   clearAnalysisDrilldown();
   analysisBranches.value = [];
   analysisError.value = '';
@@ -2292,7 +2304,7 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
         layout: { swapped: false, depths: { row: undefined, column: undefined } },
       };
     }
-    const payload = { ...query, offset };
+    const payload = { ...query, offset, ...(type === 'pivot' ? { pivot_window: pivotWindow } : {}) };
     const response = await intentRequest<unknown>({ intent: 'api.data.aggregate', params: payload });
     if (!isListLoadCurrent(generation)) return;
     const previous = analysisRequest.value?.offset ?? 0;

@@ -44,14 +44,27 @@
       </div>
     </dl>
     <ScEmptyState v-if="!model.recordCount" :title="labels.emptyTitle" :description="labels.emptyHint" />
-    <AnalysisPivotTable v-else-if="model.viewType === 'pivot' && model.groups.length"
+    <AnalysisPivotTable v-else-if="model.viewType === 'pivot' && (model.groups.length || (model.dimensionCount && model.pivotAxisEntries?.row.length))"
       :title="title" :model="model" :labels="labels" :expanded="expanded"
       @branch="(axis, key, label) => emit('branch', axis, key, label)"
       @drilldown="emit('drilldown', $event)"
     />
     <ChartDatasetPanel v-else-if="chart" :model="chart" @point="openChartGroup" />
     <ScInlineState v-else-if="model.viewType === 'graph'" state="error" :label="labels.chartUnavailable" />
-    <div v-if="offset || model.nextOffset !== null" class="analysis-pagination">
+    <template v-if="model.pivotWindow">
+      <div v-for="axis in pivotAxes" v-show="model.pivotWindow[axis].previousOffset !== null || model.pivotWindow[axis].nextOffset !== null"
+        :key="axis" class="analysis-pagination" :data-analysis-axis-page="axis"
+      >
+        <span>{{ axis === 'row' ? labels.rowGroup : labels.columnGroup }} {{ labels.axisPage }}</span>
+        <ScButton v-if="model.pivotWindow[axis].previousOffset !== null" type="button" size="small" variant="secondary"
+          @click="emit('pivotPage', axis, model.pivotWindow[axis].previousOffset)"
+        >{{ labels.previous }}</ScButton>
+        <ScButton v-if="model.pivotWindow[axis].nextOffset !== null" type="button" size="small" variant="secondary"
+          @click="emit('pivotPage', axis, model.pivotWindow[axis].nextOffset)"
+        >{{ labels.next }}</ScButton>
+      </div>
+    </template>
+    <div v-else-if="offset || model.nextOffset !== null" class="analysis-pagination">
       <ScButton v-if="offset" type="button" size="small" variant="secondary" @click="emit('page', previousOffset)">
         {{ labels.previous }}
       </ScButton>
@@ -130,14 +143,14 @@ const props = defineProps<{
   labels: {
     totalLabel: string; measure: string; rowGroup: string; recordCount: string; emptyTitle: string; emptyHint: string;
     searchGroup: string; viewGrouping: string; defaultGrouping: string; defaultFilters: string;
-    interval: string; intervalLabels: Record<string, string>;
+    axisPage: string; interval: string; intervalLabels: Record<string, string>;
     columnGroup: string; transpose: string; collapse: string; expand: string;
     expandBranch: string; closeBranch: string; loadingBranch: string;
     chartUnavailable: string; previous: string; next: string; record: string; loading: string; close: string;
   };
 }>();
 const pivotAxes = ['row', 'column'] as const;
-const emit = defineEmits<{ searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
+const emit = defineEmits<{ searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; pivotPage: [axis: PivotAxis, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
 const expanded = computed(() => props.branches.map(({ id }) => id));
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);
 

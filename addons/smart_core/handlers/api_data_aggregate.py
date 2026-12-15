@@ -25,7 +25,7 @@ from ..delivery.runtime_route_authority import (
 
 REQUEST_KEYS = {
     "scene_key", "view_type", "query_revision", "dimensions", "measures",
-    "filters", "project_id", "offset", "limit", "drilldown", "pivot_axes", "pivot_branch", "intervals",
+    "filters", "project_id", "offset", "limit", "drilldown", "pivot_axes", "pivot_branch", "pivot_window", "intervals",
     # The standard Intent carrier also sends the selected business context.
     "context", "current_project_id", "company_id", "current_company_id",
     "operation_strategy", "operationStrategy", "lang", "tz",

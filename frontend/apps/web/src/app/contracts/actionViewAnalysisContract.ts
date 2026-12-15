@@ -30,6 +30,7 @@ export type AnalysisRequest = {
   drilldown?: string;
   pivot_axes?: PivotAxes;
   pivot_branch?: PivotBranchQuery;
+  pivot_window?: Record<PivotAxis, number>;
   intervals?: Record<string, string>;
 };
 
@@ -44,6 +45,7 @@ export type AnalysisSurfaceModel = {
   rowAxisSize: number;
   pivotMargins: PivotMargins | null;
   pivotLinks: Record<PivotAxis, Record<string, string>>;
+  pivotWindow?: Record<PivotAxis, { offset: number; previousOffset: number | null; nextOffset: number | null }>;
   pivotAxisEntries?: Record<PivotAxis, { key: string; label: string }[]>;
   pivotLevels: { row: AnalysisField[]; column: AnalysisField[] } | null;
   dimensionCount: number;
@@ -284,10 +286,22 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
       return { key: requiredText(row.key), label: fields.map((field, index) => displayValue(values[index], field)).join(' / ') };
     });
   };
-  const pivotAxisEntries = request.pivot_branch && axes ? {
+  const pivotAxisEntries = (request.pivot_branch || request.pivot_window) && axes ? {
     row: decodeAxisEntries('row', dimensions.slice(0, axes.row.length)),
     column: decodeAxisEntries('column', dimensions.slice(axes.row.length)),
   } : undefined;
+  const windows = analysisDictionary(response.pivotWindow);
+  const axisWindow = (axis: PivotAxis) => {
+    const entry = analysisDictionary(windows[axis]);
+    const offset = request.pivot_window?.[axis];
+    if (offset === undefined || entry.offset !== offset
+      || (entry.previousOffset !== null && (!Number.isSafeInteger(entry.previousOffset) || Number(entry.previousOffset) < 0 || Number(entry.previousOffset) >= offset))
+      || (entry.nextOffset !== null && (!Number.isSafeInteger(entry.nextOffset) || Number(entry.nextOffset) <= offset))) {
+      throw new Error('ANALYSIS_RESULT_INVALID');
+    }
+    return { offset, previousOffset: entry.previousOffset as number | null, nextOffset: entry.nextOffset as number | null };
+  };
+  const pivotWindow = request.pivot_window && !request.pivot_branch ? { row: axisWindow('row'), column: axisWindow('column') } : undefined;
   const groups = response.groups.map((row) => {
     const group = analysisDictionary(row);
     const values = group.values;
@@ -325,7 +339,7 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
       : [],
     recordCount: totals.recordCount, nextOffset: typeof response.nextOffset === 'number' ? response.nextOffset : null,
     rowAxisSize: axes?.row.length ?? 0,
-    pivotMargins, pivotLinks, pivotAxisEntries,
+    pivotMargins, pivotLinks, pivotAxisEntries, pivotWindow,
     pivotLevels: axes ? {
       row: dimensions.slice(0, axes.row.length),
       column: dimensions.slice(axes.row.length),
