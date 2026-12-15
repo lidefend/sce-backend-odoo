@@ -4732,6 +4732,28 @@ class TestScenarioDirectInitialization(TransactionCase):
                         self.assertEqual(margins["column"][cell["axisKeys"]["column"]], 231)
                         self.assertEqual(pivot["nextOffset"], 1)
                         self.assertEqual(query({**pivot_request, "drilldown": cell["key"]})["recordCount"], 21)
+                        row_key = pivot["pivotLinks"]["row"][cell["axisKeys"]["row"]]
+                        branch_request = {**pivot_request, "pivot_branch": {
+                            "axis": "row", "path": [{"key": row_key, "offset": 0}], "offset": 0,
+                        }}
+                        branch = query(branch_request)
+                        self.assertEqual(branch["totals"], {"recordCount": 22, "measures": {measure: 262}})
+                        self.assertEqual(branch["groups"][0]["measures"][measure], 231)
+                        self.assertEqual(branch["pivotBranch"]["axes"], {
+                            "row": ["project_id", "fact_type"], "column": [dimension],
+                        })
+                        self.assertEqual(query({**branch_request, "drilldown": branch["groups"][0]["key"]})["recordCount"], 21)
+                        query({**pivot_request, "drilldown": branch["groups"][0]["key"]}, "ANALYSIS_DRILLDOWN_CHANGED")
+                        query({**branch_request, "project_id": projects[1].id}, "ANALYSIS_BRANCH_CHANGED")
+                        child_key = branch["pivotLinks"]["row"][branch["groups"][0]["axisKeys"]["row"]]
+                        deeper = query({**branch_request, "pivot_branch": {
+                            **branch_request["pivot_branch"], "path": [
+                                {"key": row_key, "offset": 0}, {"key": child_key, "offset": 0},
+                            ],
+                        }})
+                        self.assertEqual(deeper["totals"], branch["totals"])
+                        self.assertEqual(deeper["pivotBranch"]["axes"]["row"], rows)
+                        self.assertEqual(deeper["pivotLinks"], {})
                         native = env[menu.action.res_model].with_context(allowed_company_ids=[company.id])
                         average_profile = {**declared, "measures": [
                             {**next(item for item in declared["measures"] if item["name"] == measure), "aggregate": "avg"},
@@ -4749,6 +4771,18 @@ class TestScenarioDirectInitialization(TransactionCase):
                         "dimensions": [dimension, rows[0]],
                     })
                     self.assertEqual(transposed["totals"], pivot["totals"])
+                    if menu_key == "labor_subcontract_report":
+                        column_request = {**pivot_request, "limit": 10,
+                                          "pivot_axes": {"row": [dimension], "column": [rows[0]]},
+                                          "dimensions": [dimension, rows[0]]}
+                        project_cells = [item for item in transposed["groups"] if item["values"][1][0] == projects[0].id]
+                        column_key = transposed["pivotLinks"]["column"][project_cells[0]["axisKeys"]["column"]]
+                        column_branch = query({**column_request, "pivot_branch": {
+                            "axis": "column", "path": [{"key": column_key, "offset": 0}], "offset": 0,
+                        }})
+                        self.assertEqual(column_branch["totals"]["measures"][measure], 262)
+                        self.assertEqual({item["measures"][measure] for item in column_branch["groups"]}, {231, 31})
+                        self.assertEqual(column_branch["pivotBranch"]["axes"]["column"], ["project_id", "fact_type"])
                     self.assertEqual({item["measures"][measure] for item in transposed["pivotMargins"]["row"]},
                                      {231, 40} if menu_key == "labor_subcontract_report" else {52})
                     collapsed = query({**pivot_request, "pivot_axes": {"row": [], "column": [dimension]},
@@ -4830,6 +4864,44 @@ class TestScenarioDirectInitialization(TransactionCase):
                     self.assertEqual(excluded["totals"]["recordCount"], 0)
                     query({**params, "search_filter": "missing-native-filter"}, "ANALYSIS_FILTER_UNAVAILABLE")
                 checks[f"{menu_key}.{view_type}"] = {"amount": amount, "records": count}
+        # Exercise child pagination with native date buckets from the installed report.
+        paging_project = self.env["project.project"].with_company(company).create({
+            "name": "Analysis branch paging", "code": "ANALYSIS-PAGING", "company_id": company.id, "user_id": actor.id,
+        })
+        self.env["sc.labor.usage"].with_company(company).create([{
+            "name": f"Analysis branch day {day}", "project_id": paging_project.id, "usage_date": f"2026-04-{day:02d}",
+            "labor_team": "Analysis branch paging", "work_content": "Analysis branch paging",
+            "worker_qty": 1, "work_hours": 1, "price_unit": 2,
+        } for day in range(1, 27)])
+        self.env.flush_all()
+        native = env["sc.labor.subcontract.report"].with_context(allowed_company_ids=[company.id])
+        profile = {
+            "dimensions": [
+                {"name": "project_id", "label": "Project", "fieldType": "many2one"},
+                {"name": "fact_date", "label": "Date", "fieldType": "date"},
+            ],
+            "measures": [{"name": "labor_amount", "label": "Amount", "fieldType": "monetary"}],
+            "defaults": {"rowGroupBy": ["project_id", "fact_date:day"], "columnGroupBy": [], "disableLinking": False},
+        }
+        paging_params = {
+            "view_type": "pivot", "dimensions": ["project_id"], "measures": ["labor_amount"],
+            "pivot_axes": {"row": ["project_id"], "column": []},
+        }
+        scope = [("company_id", "=", company.id), ("project_id", "=", paging_project.id)]
+        root = run_native_analysis(native, scope, profile, paging_params)
+        key = next(iter(root["pivotLinks"]["row"].values()))
+        path = [{"key": key, "offset": 0}]
+        first = run_native_analysis(native, scope, profile, {
+            **paging_params, "pivot_branch": {"axis": "row", "path": path, "offset": 0},
+        })
+        last = run_native_analysis(native, scope, profile, {
+            **paging_params, "pivot_branch": {"axis": "row", "path": path, "offset": first["nextOffset"]},
+        })
+        self.assertEqual([len(first["groups"]), len(last["groups"])], [25, 1])
+        self.assertIsNone(last["nextOffset"])
+        self.assertEqual(root["totals"], first["totals"])
+        self.assertEqual(root["totals"], last["totals"])
+        self.assertEqual(root["totals"], {"recordCount": 26, "measures": {"labor_amount": 52}})
         return checks
 
     def _assert_installed_tax_quick_create_contract(self):

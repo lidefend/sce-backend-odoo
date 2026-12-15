@@ -289,10 +289,11 @@
       "literal": "api.data.aggregate",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        2137,
-        2231
+        2146,
+        2178,
+        2296
       ],
-      "occurrences": 2,
+      "occurrences": 3,
       "classification": "unclassified",
       "remediation": "register this decision in scripts/verify/frontend_decision_authority.py with a classification and an authority pointer, or make it render/interaction by declaring the class explicitly",
       "ownerLayer": "unresolved"
@@ -1498,7 +1499,7 @@
       "literal": "fallback",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1359
+        1367
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1525,7 +1526,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3213
+        3278
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1909,19 +1910,19 @@
     }
   ],
   "summary": {
-    "totalFindings": 165,
+    "totalFindings": 166,
     "distinctDecisions": 131,
     "byRule": {
-      "R2_intent_literal": 25,
+      "R2_intent_literal": 26,
       "R3_router_literal_destination": 11,
       "R4_business_state_literal": 129
     },
     "byClassification": {
       "contract-derived": 81,
       "excluded-render-interaction": 82,
-      "unclassified": 2
+      "unclassified": 3
     },
-    "unclassified": 2,
+    "unclassified": 3,
     "contractDerived": 81,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,

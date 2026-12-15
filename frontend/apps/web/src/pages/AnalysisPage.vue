@@ -44,57 +44,11 @@
       </div>
     </dl>
     <ScEmptyState v-if="!model.recordCount" :title="labels.emptyTitle" :description="labels.emptyHint" />
-    <div v-else-if="matrix?.rows.length" class="analysis-table-wrap">
-      <table class="analysis-table" :aria-label="title">
-        <thead>
-          <tr>
-            <th scope="col" :rowspan="2">{{ labels.rowGroup }}</th>
-            <th v-for="column in matrix.columns" :key="column.key" scope="colgroup" :colspan="model.measures.length">
-              {{ column.label || labels.totalLabel }}
-            </th>
-            <th v-if="model.pivotLevels?.column.length" scope="colgroup" :colspan="model.measures.length">{{ labels.totalLabel }}</th>
-          </tr>
-          <tr>
-            <template v-for="column in matrix.columns" :key="column.key">
-              <th v-for="measure in model.measures" :key="measure.name" scope="col">{{ measure.label }}</th>
-            </template>
-            <template v-if="model.pivotLevels?.column.length">
-              <th v-for="measure in model.measures" :key="measure.name" scope="col">{{ measure.label }}</th>
-            </template>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in matrix.rows" :key="row.key">
-            <th scope="row">{{ row.label || labels.totalLabel }}</th>
-            <template v-for="column in matrix.columns" :key="column.key">
-              <td v-for="measure in model.measures" :key="measure.name">
-                <button
-                  v-if="model.drilldownAllowed && row.cells.has(column.key)"
-                  class="analysis-cell"
-                  type="button"
-                  @click="emit('drilldown', row.cells.get(column.key)!.key)"
-                >{{ displayMeasure(row.cells.get(column.key)?.measures[measure.name]) }}</button>
-                <span v-else>{{ displayMeasure(row.cells.get(column.key)?.measures[measure.name]) }}</span>
-              </td>
-            </template>
-            <template v-if="model.pivotLevels?.column.length">
-              <td v-for="measure in model.measures" :key="measure.name" data-analysis-row-total>{{ displayMeasure(row.totals[measure.name]) }}</td>
-            </template>
-          </tr>
-        </tbody>
-        <tfoot v-if="model.pivotLevels?.row.length">
-          <tr>
-            <th scope="row">{{ labels.totalLabel }}</th>
-            <template v-for="column in matrix.columns" :key="column.key">
-              <td v-for="measure in model.measures" :key="measure.name" data-analysis-column-total>{{ displayMeasure(column.totals[measure.name]) }}</td>
-            </template>
-            <template v-if="model.pivotLevels?.column.length">
-              <td v-for="measure in model.measures" :key="measure.name" data-analysis-grand-total>{{ displayMeasure(model.totals[measure.name]) }}</td>
-            </template>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+    <AnalysisPivotTable v-else-if="model.viewType === 'pivot' && model.groups.length"
+      :title="title" :model="model" :labels="labels" :expanded="expanded"
+      @branch="(axis, key, label) => emit('branch', axis, key, label)"
+      @drilldown="emit('drilldown', $event)"
+    />
     <ChartDatasetPanel v-else-if="chart" :model="chart" @point="openChartGroup" />
     <ScInlineState v-else-if="model.viewType === 'graph'" state="error" :label="labels.chartUnavailable" />
     <div v-if="offset || model.nextOffset !== null" class="analysis-pagination">
@@ -105,6 +59,32 @@
         {{ labels.next }}
       </ScButton>
     </div>
+    <section v-for="branch in branches" :key="branch.id" class="analysis-branch"
+      :data-analysis-branch="branch.query.axis" :aria-busy="branch.loading"
+    >
+      <header class="analysis-branch-header">
+        <h3>{{ branch.label }}</h3>
+        <ScButton type="button" size="small" variant="ghost" @click="emit('closeBranch', branch.id)">
+          {{ labels.closeBranch }}
+        </ScButton>
+      </header>
+      <p v-if="branch.loading" role="status">{{ labels.loadingBranch }}</p>
+      <ScInlineState v-else-if="branch.error" state="error" :label="branch.error" />
+      <template v-else-if="branch.model">
+        <AnalysisPivotTable :title="branch.label" :model="branch.model" :labels="labels" :expanded="expanded"
+          @branch="(axis, key, label) => emit('branch', axis, key, label, branch.id)"
+          @drilldown="emit('drilldown', $event, branch.id)"
+        />
+        <div v-if="branch.previous.length || branch.model.nextOffset !== null" class="analysis-pagination">
+          <ScButton v-if="branch.previous.length" type="button" size="small" variant="secondary"
+            @click="emit('branchPage', branch.id, branch.previous[branch.previous.length - 1])"
+          >{{ labels.previous }}</ScButton>
+          <ScButton v-if="branch.model.nextOffset !== null" type="button" size="small" variant="secondary"
+            @click="emit('branchPage', branch.id, branch.model.nextOffset)"
+          >{{ labels.next }}</ScButton>
+        </div>
+      </template>
+    </section>
     <section v-if="drilldown || drilldownError || drilling" class="analysis-drilldown" aria-live="polite" data-analysis-drilldown>
       <ScButton type="button" size="small" variant="ghost" @click="emit('closeDrilldown')">{{ labels.close }}</ScButton>
       <p v-if="drilling">{{ labels.loading }}</p>
@@ -127,11 +107,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import AnalysisPivotTable from './AnalysisPivotTable.vue';
 import ChartDatasetPanel from '../components/chart/ChartDatasetPanel.vue';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScEmptyState from '../components/design-system/ScEmptyState.vue';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
-import { buildAnalysisChart, buildPivotMatrix, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis } from '../app/contracts/actionViewAnalysisContract';
+import { buildAnalysisChart, type AnalysisBranchState, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis } from '../app/contracts/actionViewAnalysisContract';
 
 const props = defineProps<{
   title: string;
@@ -144,18 +125,20 @@ const props = defineProps<{
   drilldown: { recordIds: number[]; recordCount: number } | null;
   drilldownError: string;
   recordEntryAvailable: boolean;
+  branches: AnalysisBranchState[];
   pivotLimits: Record<PivotAxis, number>;
   labels: {
     totalLabel: string; measure: string; rowGroup: string; recordCount: string; emptyTitle: string; emptyHint: string;
     searchGroup: string; viewGrouping: string; defaultGrouping: string; defaultFilters: string;
     interval: string; intervalLabels: Record<string, string>;
     columnGroup: string; transpose: string; collapse: string; expand: string;
+    expandBranch: string; closeBranch: string; loadingBranch: string;
     chartUnavailable: string; previous: string; next: string; record: string; loading: string; close: string;
   };
 }>();
 const pivotAxes = ['row', 'column'] as const;
-const emit = defineEmits<{ searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string]; closeDrilldown: []; openRecord: [id: number] }>();
-const matrix = computed(() => props.model?.viewType === 'pivot' ? buildPivotMatrix(props.model) : null);
+const emit = defineEmits<{ searchGroup: [key: string]; interval: [field: string, interval: string]; transpose: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string, branchId?: string]; branch: [axis: PivotAxis, key: string, label: string, parentId?: string]; closeBranch: [id: string]; branchPage: [id: string, offset: number]; closeDrilldown: []; openRecord: [id: number] }>();
+const expanded = computed(() => props.branches.map(({ id }) => id));
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);
 
 function selectMeasure(event: Event) {
@@ -193,13 +176,9 @@ function openChartGroup(point: { seriesIndex: number; dataIndex: number }) {
 .analysis-totals dd { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
 .analysis-measure { display: flex; align-items: center; gap: 8px; }
 .analysis-pivot-controls, .analysis-pivot-axis { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.analysis-table tfoot td, .analysis-table td[data-analysis-row-total] { font-weight: 600; }
-.analysis-table-wrap { overflow: auto; }
-.analysis-table { width: 100%; border-collapse: collapse; }
-.analysis-table th, .analysis-table td { padding: 8px 12px; border: 1px solid var(--sc-border-secondary); text-align: end; white-space: nowrap; }
-.analysis-table th { background: var(--sc-bg-secondary); }
-.analysis-table th:first-child { text-align: start; }
-.analysis-cell { padding: 0; border: 0; background: transparent; color: var(--sc-semantic-surface-interactive); font: inherit; cursor: pointer; }
+.analysis-branch { display: grid; gap: 8px; border-top: 1px solid var(--sc-border-secondary); padding-top: 12px; }
+.analysis-branch-header { display: flex; align-items: center; justify-content: space-between; }
+.analysis-branch-header h3 { margin: 0; }
 .analysis-pagination { display: flex; justify-content: flex-end; gap: 8px; }
 .analysis-drilldown ul { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
 </style>

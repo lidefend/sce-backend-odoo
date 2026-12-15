@@ -533,12 +533,16 @@
         :drilldown-error="analysisDrilldownError"
         :record-entry-available="analysisRecordEntryAvailable"
         :pivot-limits="analysisPivotLimits"
+        :branches="analysisBranches"
         :labels="{
           totalLabel: t('analysis_total', '合计'),
           measure: t('analysis_measure', '度量'),
           rowGroup: t('analysis_row_group', '行分组'),
           columnGroup: t('analysis_column_group', '列分组'),
           transpose: t('analysis_transpose', '交换行列'),
+          expandBranch: t('analysis_expand_branch', '展开分支'),
+          closeBranch: t('analysis_close_branch', '收起分支'),
+          loadingBranch: t('analysis_loading_branch', '正在读取分支'),
           expand: t('analysis_expand_level', '展开下一层'),
           collapse: t('analysis_collapse_level', '折叠一层'),
           interval: t('analysis_date_interval', '日期粒度'),
@@ -564,6 +568,9 @@
         @page="pageAnalysis"
         @measure="selectAnalysisMeasure"
         @pivot-level="changePivotLevel"
+        @branch="openAnalysisBranch"
+        @close-branch="closeAnalysisBranch"
+        @branch-page="pageAnalysisBranch"
         @transpose="transposePivot"
         @interval="selectAnalysisInterval"
         @search-group="selectAnalysisSearchGroup"
@@ -704,7 +711,7 @@ import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivity
 import AnalysisPage from '../pages/AnalysisPage.vue';
 import {
   buildAnalysisRequest, pivotLevelLimits, resolveAnalysisSurfaceModel, type AnalysisRequest, type PivotAxis, type PivotSelection,
-  type AnalysisIntervalSelection, type AnalysisSurfaceModel, type AnalysisViewType,
+  type AnalysisBranchState, type AnalysisIntervalSelection, type AnalysisSurfaceModel, type AnalysisViewType,
 } from '../app/contracts/actionViewAnalysisContract';
 import { intentRequest } from '../api/intents';
 import StatusPanel from '../components/StatusPanel.vue';
@@ -1084,6 +1091,7 @@ const records = ref<Array<Record<string, unknown>>>([]);
 const activitySurfaceModel = computed(() => resolveActivitySurfaceModel(actionContract.value, records.value));
 const calendarSurfaceModel = computed(() => resolveCalendarSurfaceModel(actionContract.value, records.value));
 const analysisModel = ref<AnalysisSurfaceModel | null>(null);
+const analysisBranches = shallowRef<AnalysisBranchState[]>([]);
 const analysisError = ref('');
 const analysisRequest = ref<AnalysisRequest | null>(null);
 const analysisPageHistory = ref<number[]>([]);
@@ -2124,9 +2132,10 @@ function openAnalysisRecord(id: number) {
   }) as never);
 }
 
-async function openAnalysisDrilldown(key: string) {
+async function openAnalysisDrilldown(key: string, branchId?: string) {
   const query = analysisRequest.value;
-  if (!query || !analysisModel.value?.drilldownAllowed) return;
+  const branch = analysisBranches.value.find(({ id }) => id === branchId);
+  if (!query || !analysisModel.value?.drilldownAllowed || (branchId && !branch?.model)) return;
   clearAnalysisDrilldown();
   const owner = analysisDrilldownOwner;
   const generation = latestLoadGeneration;
@@ -2134,7 +2143,7 @@ async function openAnalysisDrilldown(key: string) {
   const active = () => owner === analysisDrilldownOwner && isListLoadCurrent(generation);
   try {
     const reply = await intentRequest<{ recordCount: number; recordIds: number[] }>({
-      intent: 'api.data.aggregate', params: { ...query, drilldown: key }, silentErrors: true,
+      intent: 'api.data.aggregate', params: { ...query, ...(branch ? { pivot_branch: branch.query } : {}), drilldown: key }, silentErrors: true,
     });
     if (!active()) return;
     if (!Number.isSafeInteger(reply.recordCount) || reply.recordCount < 0
@@ -2147,6 +2156,61 @@ async function openAnalysisDrilldown(key: string) {
   } finally {
     if (active()) analysisDrilling.value = false;
   }
+}
+
+function closeAnalysisBranch(id: string) {
+  analysisBranches.value = analysisBranches.value.filter(({ query }) => !query.path.some(({ key }) => key === id));
+  clearAnalysisDrilldown();
+}
+
+async function fetchAnalysisBranch(branch: AnalysisBranchState) {
+  const query = analysisRequest.value;
+  const contract = actionContract.value;
+  if (!query || !contract) return;
+  const generation = latestLoadGeneration;
+  const payload = { ...query, pivot_branch: branch.query };
+  const replace = (finished: AnalysisBranchState) => {
+    if (isListLoadCurrent(generation) && analysisBranches.value.includes(branch)) {
+      analysisBranches.value = analysisBranches.value.map((item) => item === branch ? finished : item);
+    }
+  };
+  try {
+    const response = await intentRequest<unknown>({ intent: 'api.data.aggregate', params: payload, silentErrors: true });
+    replace({ ...branch, model: resolveAnalysisSurfaceModel(contract, payload, response), loading: false });
+  } catch (err) {
+    replace({ ...branch, error: err instanceof Error ? err.message : String(err), loading: false });
+  }
+}
+
+function openAnalysisBranch(axis: PivotAxis, id: string, label: string, parentId?: string) {
+  if (analysisBranches.value.some((branch) => branch.id === id)) {
+    closeAnalysisBranch(id);
+    return;
+  }
+  const parent = analysisBranches.value.find((branch) => branch.id === parentId);
+  if (parentId && (!parent?.model || parent.query.axis !== axis)) return;
+  const branch: AnalysisBranchState = {
+    id, label, query: {
+      axis, path: [...(parent?.query.path ?? []), { key: id, offset: parent?.query.offset ?? 0 }], offset: 0,
+    },
+    previous: [], model: null, loading: true, error: '',
+  };
+  analysisBranches.value = [...analysisBranches.value, branch];
+  void fetchAnalysisBranch(branch);
+}
+
+function pageAnalysisBranch(id: string, offset: number) {
+  const branch = analysisBranches.value.find((item) => item.id === id);
+  if (!branch?.model || (offset !== branch.model.nextOffset && offset !== branch.previous.at(-1))) return;
+  const updated = {
+    ...branch, query: { ...branch.query, offset }, model: null, loading: true, error: '',
+    previous: offset > branch.query.offset ? [...branch.previous, branch.query.offset] : branch.previous.slice(0, -1),
+  };
+  clearAnalysisDrilldown();
+  analysisBranches.value = analysisBranches.value.filter((item) =>
+    item === branch || !item.query.path.some(({ key }) => key === id),
+  ).map((item) => item === branch ? updated : item);
+  void fetchAnalysisBranch(updated);
 }
 
 function pageAnalysis(offset: number) {
@@ -2206,6 +2270,7 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
   const offset = pendingAnalysisOffset ?? 0;
   pendingAnalysisOffset = undefined;
   clearAnalysisDrilldown();
+  analysisBranches.value = [];
   analysisError.value = '';
   try {
     const query = buildAnalysisRequest(contract, type, resolveEffectiveRequestContext(), {

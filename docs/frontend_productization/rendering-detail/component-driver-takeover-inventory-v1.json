@@ -136,7 +136,7 @@
         "TDesignAlert"
       ],
       "officialComponent": "alert",
-      "productionConsumerCount": 128,
+      "productionConsumerCount": 129,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -263,7 +263,7 @@
         "TDesignButton"
       ],
       "officialComponent": "button",
-      "productionConsumerCount": 504,
+      "productionConsumerCount": 509,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -830,7 +830,7 @@
         "TDesignLoading"
       ],
       "officialComponent": "loading",
-      "productionConsumerCount": 121,
+      "productionConsumerCount": 122,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,17 +1498,24 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "6affa022337a9b942924d12f06322e2a422fa3f4a823c4983a3f61db187bca8e",
+  "inputDigest": "76959615ba89204a86003a62c23900b8a369d68a5e4976a15d92bb9abc8ae4d6",
   "rawBehaviorSurfaces": [
     {
       "assessment": "unassessed",
       "productLayer": "P0-P2/P4",
       "rawBehaviorTags": [
-        "button",
-        "select",
-        "table"
+        "select"
       ],
       "source": "frontend/apps/web/src/pages/AnalysisPage.vue"
+    },
+    {
+      "assessment": "unassessed",
+      "productLayer": "P0-P2/P4",
+      "rawBehaviorTags": [
+        "button",
+        "table"
+      ],
+      "source": "frontend/apps/web/src/pages/AnalysisPivotTable.vue"
     }
   ],
   "schemaVersion": "frontend-component-driver-takeover/v1",
@@ -1530,7 +1537,7 @@
     "not_required": 38,
     "officialComponents": 71,
     "requiredDrivers": 33,
-    "unassessedRawBehaviorSurfaces": 1,
+    "unassessedRawBehaviorSurfaces": 2,
     "unassessedRequiredTakeovers": 0
   }
 }
