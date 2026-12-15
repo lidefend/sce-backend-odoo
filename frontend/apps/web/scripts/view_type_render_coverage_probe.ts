@@ -212,8 +212,9 @@ const aggregate = (profile: typeof pivotProfile | typeof graphProfile, value: un
 });
 const request = { scene_key: 'entry.test', query_revision: 'a'.repeat(64), measures: ['amount'], context: {} };
 const pivotModel = resolveAnalysisSurfaceModel(createContractV2Store(decodedPivot),
-  { ...request, view_type: 'pivot', dimensions: ['date'], pivot_axes: { row: [], column: ['date'] } }, {
+  { ...request, view_type: 'pivot', dimensions: ['date'], pivot_axes: { row: [], column: ['date'] }, intervals: { date: 'month' } }, {
     ...aggregate(pivotProfile, '2026-09'),
+    dimensions: [{ ...pivotProfile.dimensions[0], interval: 'month', intervalOptions: ['year', 'quarter', 'month', 'week', 'day'] }],
     groups: [{ key: 'group', values: ['2026-09'], measures: { amount: 20 }, axisKeys: { row: 'all', column: 'month' } }],
     pivotMargins: { row: [{ key: 'all', measures: { amount: 231 } }], column: [{ key: 'month', measures: { amount: 20 } }] },
   });

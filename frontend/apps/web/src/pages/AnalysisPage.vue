@@ -9,6 +9,14 @@
         <option v-for="option in model.measureOptions" :key="option.name" :value="option.name">{{ option.label }}</option>
       </select>
     </label>
+    <div v-if="model.intervals.length" class="analysis-pivot-controls">
+      <label v-for="item in model.intervals" :key="item.field.name" class="analysis-measure">
+        {{ item.field.label }}{{ labels.interval }}
+        <select :data-analysis-interval="item.field.name" :value="item.value" @change="selectInterval(item.field.name, $event)">
+          <option v-for="option in item.options" :key="option" :value="option">{{ labels.intervalLabels[option] ?? option }}</option>
+        </select>
+      </label>
+    </div>
     <div v-if="model.pivotLevels && (pivotLimits.row || pivotLimits.column)" class="analysis-pivot-controls">
       <ScButton type="button" size="small" variant="secondary" @click="emit('transpose')">{{ labels.transpose }}</ScButton>
       <div v-for="axis in pivotAxes" v-show="pivotLimits[axis]" :key="axis" class="analysis-pivot-axis" :data-analysis-axis="axis">
@@ -128,18 +136,23 @@ const props = defineProps<{
   pivotLimits: Record<PivotAxis, number>;
   labels: {
     totalLabel: string; measure: string; rowGroup: string; recordCount: string; emptyTitle: string; emptyHint: string;
+    interval: string; intervalLabels: Record<string, string>;
     columnGroup: string; transpose: string; collapse: string; expand: string;
     chartUnavailable: string; previous: string; next: string; record: string; loading: string; close: string;
   };
 }>();
 const pivotAxes = ['row', 'column'] as const;
-const emit = defineEmits<{ transpose: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string]; closeDrilldown: []; openRecord: [id: number] }>();
+const emit = defineEmits<{ interval: [field: string, interval: string]; transpose: []; pivotLevel: [axis: PivotAxis, step: number]; page: [offset: number]; measure: [name: string]; drilldown: [key: string]; closeDrilldown: []; openRecord: [id: number] }>();
 const matrix = computed(() => props.model?.viewType === 'pivot' ? buildPivotMatrix(props.model) : null);
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);
 
 function selectMeasure(event: Event) {
   const field = (event.target as HTMLSelectElement).value;
   if (props.model?.measureOptions.some(({ name }) => name === field)) emit('measure', field);
+}
+
+function selectInterval(field: string, event: Event) {
+  emit('interval', field, (event.target as HTMLSelectElement).value);
 }
 
 function displayMeasure(value: unknown): string {

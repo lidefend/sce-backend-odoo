@@ -541,6 +541,12 @@
           transpose: t('analysis_transpose', '交换行列'),
           expand: t('analysis_expand_level', '展开下一层'),
           collapse: t('analysis_collapse_level', '折叠一层'),
+          interval: t('analysis_date_interval', '日期粒度'),
+          intervalLabels: {
+            year: t('analysis_interval_year', '年'), quarter: t('analysis_interval_quarter', '季度'),
+            month: t('analysis_interval_month', '月'), week: t('analysis_interval_week', '周'),
+            day: t('analysis_interval_day', '日'),
+          },
           recordCount: t('analysis_record_count', '记录数'),
           emptyTitle: t('analysis_empty_title', '暂无分析数据'),
           emptyHint: t('analysis_empty_hint', '当前筛选范围内没有可汇总的数据。'),
@@ -555,6 +561,7 @@
         @measure="selectAnalysisMeasure"
         @pivot-level="changePivotLevel"
         @transpose="transposePivot"
+        @interval="selectAnalysisInterval"
         @drilldown="openAnalysisDrilldown"
         @close-drilldown="clearAnalysisDrilldown"
         @open-record="openAnalysisRecord"
@@ -692,7 +699,7 @@ import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivity
 import AnalysisPage from '../pages/AnalysisPage.vue';
 import {
   buildAnalysisRequest, pivotLevelLimits, resolveAnalysisSurfaceModel, type AnalysisRequest, type PivotAxis, type PivotSelection,
-  type AnalysisSurfaceModel, type AnalysisViewType,
+  type AnalysisIntervalSelection, type AnalysisSurfaceModel, type AnalysisViewType,
 } from '../app/contracts/actionViewAnalysisContract';
 import { intentRequest } from '../api/intents';
 import StatusPanel from '../components/StatusPanel.vue';
@@ -1082,6 +1089,7 @@ let analysisDrilldownOwner = 0;
 let pendingAnalysisOffset: number | undefined;
 let selectedAnalysisMeasure = '';
 let analysisPivot: PivotSelection | undefined;
+const analysisIntervals: Partial<Record<AnalysisViewType, AnalysisIntervalSelection>> = {};
 const analysisPivotLimits = ref<Record<PivotAxis, number>>({ row: 0, column: 0 });
 const listTotalCount = ref<number | null>(null);
 const listOffset = ref(readActivityListOffset(route.query.list_offset));
@@ -2162,6 +2170,20 @@ function changePivotLevel(axis: PivotAxis, step: number) {
   void requestLoadPage(false);
 }
 
+function selectAnalysisInterval(field: string, interval: string) {
+  const query = analysisRequest.value;
+  if (!query || !analysisModel.value?.intervals.some(({ field: item, options }) =>
+    item.name === field && options.includes(interval))) return;
+  const previous = analysisIntervals[query.view_type];
+  const values = previous?.scene === query.scene_key && previous.revision === query.query_revision
+    ? previous.values : {};
+  analysisIntervals[query.view_type] = {
+    scene: query.scene_key, revision: query.query_revision, view: query.view_type,
+    values: { ...values, [field]: interval },
+  };
+  void requestLoadPage(false);
+}
+
 async function loadAnalysis(contract: unknown, type: AnalysisViewType, generation: number) {
   const offset = pendingAnalysisOffset ?? 0;
   pendingAnalysisOffset = undefined;
@@ -2174,6 +2196,7 @@ async function loadAnalysis(contract: unknown, type: AnalysisViewType, generatio
       term: searchTerm.value,
       measure: selectedAnalysisMeasure,
       pivot: analysisPivot,
+      intervals: analysisIntervals[type],
       domain: mergeActiveFilterDomain([...activeCustomFilterDomain.value, ...activeGroupSummaryDomain.value]),
       hasUnsupportedDomain: Boolean(routeQueryMap.value.domain_raw || routeQueryMap.value.context_raw
         || (Array.isArray(scene.value?.filters) && scene.value.filters.length)),

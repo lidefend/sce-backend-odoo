@@ -4755,6 +4755,16 @@ class TestScenarioDirectInitialization(TransactionCase):
                     query({**pivot_request, "pivot_axes": {"row": rows[1:2], "column": [dimension]},
                            "dimensions": [rows[1], dimension]}, "ANALYSIS_AXES_INVALID")
                 result = query(params)
+                self.assertEqual(result["dimensions"][0]["intervalOptions"], ["year", "quarter", "month", "week", "day"])
+                annual_request = {**params, "intervals": {dimension: "year"}}
+                annual = query(annual_request)
+                self.assertEqual(annual["dimensions"][0]["interval"], "year")
+                self.assertEqual(annual["groups"][0]["measures"][measure], amount)
+                self.assertEqual(annual["totals"], result["totals"])
+                self.assertIsNone(annual["nextOffset"])
+                self.assertEqual(query({**annual_request, "drilldown": annual["groups"][0]["key"]})["recordCount"], count)
+                query({**params, "intervals": {dimension: "hour"}}, "ANALYSIS_INTERVAL_UNSUPPORTED")
+                query({**params, "intervals": {measure: "day"}}, "ANALYSIS_INTERVAL_UNSUPPORTED")
                 self.assertEqual(result["totals"], {"recordCount": count, "measures": {measure: amount}})
                 self.assertEqual(result["measures"][0]["currencyId"], company.currency_id.id)
                 count_result = query({**params, "dimensions": [], "measures": ["__count"]})

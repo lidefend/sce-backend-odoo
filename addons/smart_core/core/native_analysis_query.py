@@ -6,7 +6,7 @@ from odoo.osv.expression import AND, OR
 from .contract_lifecycle import payload_sha256
 
 
-DATE_INTERVALS = {"year", "quarter", "month", "week", "day"}
+DATE_INTERVALS = ("year", "quarter", "month", "week", "day")
 AGGREGATE_OPERATORS = {"sum", "avg", "min", "max", "count", "count_distinct", "bool_and", "bool_or"}
 FILTER_OPERATORS = {"=", "!=", "<", "<=", ">", ">=", "in", "not in"}
 
@@ -56,7 +56,9 @@ def _filter_domain(model, profile, filters, search_fields):
     return domain
 
 
-def _dimension_specs(model, selected):
+def _dimension_specs(model, selected, intervals):
+    if not isinstance(intervals, dict) or set(intervals) - {item["name"] for item in selected}:
+        raise AnalysisQueryError("ANALYSIS_INTERVAL_UNSUPPORTED", "日期粒度须用于当前已选择的日期维度", 422)
     descriptors, groupby = [], []
     for item in selected:
         name = item["name"]
@@ -64,14 +66,16 @@ def _dimension_specs(model, selected):
         if not field.store:
             raise AnalysisQueryError("ANALYSIS_DIMENSION_UNSUPPORTED", "该原生维度尚不能在数据库中分组", 422)
         interval = item.get("interval")
+        descriptor = dict(item)
         if field.type in {"date", "datetime"}:
-            interval = interval or "month"
+            interval = intervals.get(name, interval or "month")
             if interval not in DATE_INTERVALS:
                 raise AnalysisQueryError("ANALYSIS_INTERVAL_UNSUPPORTED", "当前日期粒度尚未接入", 422)
-        elif interval:
+            descriptor["intervalOptions"] = list(DATE_INTERVALS)
+        elif interval or name in intervals:
             raise AnalysisQueryError("ANALYSIS_INTERVAL_UNSUPPORTED", "日期粒度需要日期维度", 422)
         groupby.append(f"{name}:{interval}" if interval else name)
-        descriptors.append({**item, "interval": interval})
+        descriptors.append({**descriptor, "interval": interval})
     return descriptors, groupby
 
 
@@ -211,7 +215,7 @@ def run_native_analysis(model, scope_domain, profile, params, *, search_fields=(
     model.check_access_rights("read")
     dimensions = _select_fields(model, profile["dimensions"], params.get("dimensions", []), allow_empty=True)
     measures = _select_fields(model, profile["measures"], params.get("measures"), native_count=True)
-    dimensions, groupby = _dimension_specs(model, dimensions)
+    dimensions, groupby = _dimension_specs(model, dimensions, params.get("intervals", {}))
     axes = _pivot_axes(params, profile, groupby)
     domain = AND([scope_domain, _filter_domain(model, profile, params.get("filters", []), search_fields)])
     measures, fields = _measure_specs(model, domain, measures)

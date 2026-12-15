@@ -27,6 +27,12 @@ export type AnalysisRequest = {
   search_term?: string;
   drilldown?: string;
   pivot_axes?: PivotAxes;
+  intervals?: Record<string, string>;
+};
+
+type AnalysisInterval = { field: AnalysisField; value: string; options: string[] };
+export type AnalysisIntervalSelection = {
+  scene: string; revision: string; view: AnalysisViewType; values: Record<string, string>;
 };
 
 type AnalysisPoint = { key: string; keys: string[]; labels: string[]; axisKeys?: Record<PivotAxis, string>; measures: Record<string, Value> };
@@ -37,6 +43,7 @@ export type AnalysisSurfaceModel = {
   pivotLevels: { row: AnalysisField[]; column: AnalysisField[] } | null;
   dimensionCount: number;
   measures: AnalysisField[];
+  intervals: AnalysisInterval[];
   measureOptions: AnalysisField[];
   groups: AnalysisPoint[];
   totals: Record<string, Value>;
@@ -92,6 +99,7 @@ export function buildAnalysisRequest(
     hasUnsupportedDomain: boolean;
     measure?: string;
     pivot?: PivotSelection;
+    intervals?: AnalysisIntervalSelection;
   },
 ): AnalysisRequest {
   const { profile, declaredMeasures, defaults } = viewProfile(contract, viewType);
@@ -118,6 +126,9 @@ export function buildAnalysisRequest(
   }
   const dimensions = axes ? [...axes.row, ...axes.column] : names(defaults.groupBy).map((item) => item.split(':')[0]);
   if (new Set(dimensions).size !== dimensions.length) throw new Error('ANALYSIS_GROUPING_UNAVAILABLE');
+  const selection = filter.intervals;
+  const intervals = selection?.scene === scene && selection.revision === revision && selection.view === viewType
+    ? Object.fromEntries(Object.entries(selection.values).filter(([field]) => dimensions.includes(field))) : {};
   const defaultMeasure = viewType === 'graph' ? requiredText(defaults.measure) : '';
   const selected = viewType === 'graph' && filter.measure
     && (filter.measure === defaultMeasure || declaredMeasures.some((item) => item.name === filter.measure && !item.invisible))
@@ -128,6 +139,7 @@ export function buildAnalysisRequest(
     view_type: viewType,
     dimensions,
     ...(axes ? { pivot_axes: axes } : {}),
+    ...(Object.keys(intervals).length ? { intervals } : {}),
     measures: viewType === 'pivot' ? names(defaults.measures) : [selected],
     context,
     ...(filter.preset ? { search_filter: filter.preset } : {}),
@@ -178,6 +190,18 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
   }
   const dimensions = response.dimensions.map(decodeField);
   const measures = response.measures.map(decodeField);
+  const intervals = response.dimensions.flatMap((dimension, index) => {
+    const row = analysisDictionary(dimension);
+    const field = dimensions[index];
+    const requested = request.intervals?.[field.name];
+    if (requested && requested !== row.interval) throw new Error('ANALYSIS_RESULT_INVALID');
+    if (row.intervalOptions === undefined) return [];
+    const value = requiredText(row.interval);
+    const options = names(row.intervalOptions);
+    if (!['date', 'datetime'].includes(field.fieldType) || !options.includes(value)
+      || options.length !== new Set(options).size) throw new Error('ANALYSIS_RESULT_INVALID');
+    return [{ field, value, options }];
+  });
   if (JSON.stringify(dimensions.map(({ name }) => name)) !== JSON.stringify(request.dimensions)
     || JSON.stringify(measures.map(({ name }) => name)) !== JSON.stringify(request.measures)) {
     throw new Error('ANALYSIS_RESULT_INVALID');
@@ -227,7 +251,7 @@ export function resolveAnalysisSurfaceModel(contract: unknown, request: Analysis
     throw new Error('ANALYSIS_GRAPH_TYPE_UNSUPPORTED');
   }
   return {
-    groups, measures, viewType: request.view_type, totals: measureValues(totals.measures, measures),
+    groups, measures, intervals, viewType: request.view_type, totals: measureValues(totals.measures, measures),
     measureOptions: request.view_type === 'graph'
       ? [...declaredMeasures.filter((item) => !item.invisible).map(decodeField), ...measures.filter((item) => item.name === '__count')]
       : [],
