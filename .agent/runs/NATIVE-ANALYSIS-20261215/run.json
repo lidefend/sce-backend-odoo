@@ -26,7 +26,19 @@
     "docs/architecture/unified_page_contract_v2/examples/form_project.json",
     "docs/architecture/unified_page_contract_v2/examples/list_project.json",
     "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
-    "docs/architecture/unified_page_contract_v2/examples/tree_project.json"
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "frontend/apps/web/scripts/action_surface_renderer_registry_test.ts",
+    "frontend/apps/web/scripts/view_type_render_coverage_probe.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewLoadMainPhaseRuntime.ts",
+    "frontend/apps/web/src/app/contracts/actionViewAnalysisContract.ts",
+    "frontend/apps/web/src/app/presentation/chartDataset.ts",
+    "frontend/apps/web/src/components/chart/ChartDatasetPanel.vue",
+    "frontend/apps/web/src/components/chart/chartAdapter.ts",
+    "frontend/apps/web/src/pages/AnalysisPage.vue",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/apps/web/src/app/contracts/v2/types.ts",
+    "scripts/verify/test_view_type_render_coverage_guard.py",
+    "scripts/verify/view_type_render_coverage_guard.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -75,7 +87,8 @@
         "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
         "frontend/apps/web/src/app/contracts/v2/schema.ts",
         "addons/smart_core/core/contract_lifecycle.py",
-        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py"
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/core/project_context.py"
       ]
     },
     "native_analysis_assembler": {
@@ -111,13 +124,42 @@
         "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
         "docs/architecture/unified_page_contract_v2/examples/tree_project.json"
       ]
+    },
+    "native_analysis_web": {
+      "target": "verify.frontend.action_surface_renderer_registry.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/action_surface_renderer_registry_test.ts",
+        "frontend/apps/web/scripts/view_type_render_coverage_probe.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewLoadMainPhaseRuntime.ts",
+        "frontend/apps/web/src/app/contracts/actionViewAnalysisContract.ts",
+        "frontend/apps/web/src/app/presentation/chartDataset.ts",
+        "frontend/apps/web/src/components/chart/ChartDatasetPanel.vue",
+        "frontend/apps/web/src/components/chart/chartAdapter.ts",
+        "frontend/apps/web/src/pages/AnalysisPage.vue",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/api_data_aggregate.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/types.ts",
+        "scripts/verify/test_view_type_render_coverage_guard.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "scripts/verify/view_type_render_coverage_guard.py"
+      ]
     }
   },
   "blockers": [
-    "两项试点已通过原生聚合与默认视图契约验收。Web 页面尚需接入统计回执、联动搜索和下钻，并完成透视与 ECharts 的真实办理验收。",
-    "资金日报、综合成本等部分报告缺有效来源投影，单列产品事实问题。"
+    "Report analysis browser journey and whole-source pairing pending. Dynamic grouping, subtotal quantities and full contextual search remain separately tracked."
   ],
-  "next_exact_step": "Use the Scene aggregate response for analytical views immediately after ActionView preflight, preserve the existing Search View context, and validate native row/column and ECharts rendering in the two published pilots.",
+  "next_exact_step": "Verify published Scene analytics after replacing the analytical browser data path and preserving supported search operations.",
   "verification_results": {
     "installed_candidate": "20d1cf29c5982414bcb3944fb822f1d7bf05ff9e",
     "installed_receipt": ".runtime/test-baseline/1797312383651971619/receipt.json",

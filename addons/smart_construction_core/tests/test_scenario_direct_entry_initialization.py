@@ -4694,6 +4694,11 @@ class TestScenarioDirectInitialization(TransactionCase):
                 self.assertTrue(delivery["ok"], delivery)
                 view = delivery["data"]
                 declared = view["layoutContract"][f"{view_type}Profile"]
+                controls = view["actionContract"]["surfacePolicies"]
+                self.assertIn("filters_primary_max", controls)
+                self.assertGreaterEqual(controls["filters_max"], controls["filters_primary_max"])
+                self.assertIn("actions_primary_max", controls)
+                self.assertGreaterEqual(controls["actions_max"], controls["actions_primary_max"])
                 self.assertIn(dimension, {item["name"] for item in declared["dimensions"] if item.get("interval") == "month"})
                 defaults = declared["defaults"]
                 self.assertIs(defaults["disableLinking"], False)
@@ -4706,7 +4711,7 @@ class TestScenarioDirectInitialization(TransactionCase):
                     self.assertTrue(defaults["stacked"])
                     self.assertEqual(defaults["groupBy"][0], f"{dimension}:month")
                 params = {
-                    "scene_key": scene, "view_type": view_type, "contract_etag": view["meta"]["etag"],
+                    "scene_key": scene, "view_type": view_type, "query_revision": declared["queryRevision"],
                     "dimensions": [dimension], "measures": [measure], "limit": 1,
                     "company_id": company.id, "context": {"current_company_id": company.id},
                 }
@@ -4737,9 +4742,13 @@ class TestScenarioDirectInitialization(TransactionCase):
                         self.assertEqual(foreign_scope[0]["totals"]["recordCount"], 0)
                     else:
                         self.assertEqual(foreign_scope["error"]["reason_code"], "ANALYSIS_SCOPE_DENIED")
-                    query({**params, "contract_etag": "stale"}, "ANALYSIS_CONTRACT_CHANGED")
+                    query({**params, "query_revision": "stale"}, "ANALYSIS_CONTRACT_CHANGED")
                     query({**params, "measures": ["id"]}, "ANALYSIS_FIELD_DENIED")
                     query({**params, "model": menu.action.res_model}, "ANALYSIS_REQUEST_INVALID")
+                    self.assertEqual(query({**params, "search_filter": "labor"})["totals"], result["totals"])
+                    excluded = query({**params, "search_filter": "subcontract"})
+                    self.assertEqual(excluded["totals"]["recordCount"], 0)
+                    query({**params, "search_filter": "missing-native-filter"}, "ANALYSIS_FILTER_UNAVAILABLE")
                 checks[f"{menu_key}.{view_type}"] = {"amount": amount, "records": count}
         return checks
 

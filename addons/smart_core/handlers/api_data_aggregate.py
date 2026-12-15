@@ -1,6 +1,7 @@
 """Whole-scope analysis of the current published Scene and native view."""
 
 from odoo.exceptions import AccessError, UserError
+from odoo.osv.expression import AND, OR
 
 from ..core.base_handler import BaseIntentHandler
 from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
@@ -21,12 +22,50 @@ from ..delivery.runtime_route_authority import (
 
 
 REQUEST_KEYS = {
-    "scene_key", "view_type", "contract_etag", "dimensions", "measures",
+    "scene_key", "view_type", "query_revision", "dimensions", "measures",
     "filters", "project_id", "offset", "limit", "drilldown",
     # The standard Intent carrier also sends the selected business context.
     "context", "current_project_id", "company_id", "current_company_id",
     "operation_strategy", "operationStrategy", "lang", "tz",
+    "search_filter", "favorite_filter", "search_term",
 }
+
+
+def _search_scope(model, scoped, entry, contract, params):
+    search = contract.get("searchContract") or {}
+    domains = [scoped]
+    for param, collection, identity in (
+        ("search_filter", "filters", "key"),
+        ("favorite_filter", "saved_filters", "id"),
+    ):
+        if param not in params:
+            continue
+        requested = params[param]
+        matches = [row for row in search.get(collection) or []
+                   if isinstance(row, dict) and str(row.get(identity, "")) == requested]
+        if not isinstance(requested, str) or not requested or len(matches) != 1:
+            raise AnalysisQueryError("ANALYSIS_FILTER_UNAVAILABLE", "当前视图无法应用所选筛选", 422)
+        row = matches[0]
+        _, domain, filter_context = evaluate_published_action_data_scope(model.env, {
+            "model": entry["model"],
+            "domain": row.get("domain_raw") or row.get("domain"),
+            "context": row.get("context_raw") or row.get("context"),
+        })
+        if filter_context:
+            raise AnalysisQueryError("ANALYSIS_FILTER_CONTEXT_UNAVAILABLE", "当前分析暂不支持该筛选上下文", 422)
+        domains.append(domain)
+    declared_fields = {row.get("name") or row.get("field") for row in search.get("fields") or []}
+    term = params.get("search_term", "")
+    if not isinstance(term, str) or len(term) > 200:
+        raise AnalysisQueryError("ANALYSIS_SEARCH_INVALID", "分析搜索内容无效")
+    if term.strip():
+        searchable = [name for name in sorted(declared_fields - {None, ""})
+                      if name in model._fields and model._fields[name].type in {"char", "text"}]
+        if not searchable:
+            raise AnalysisQueryError("ANALYSIS_SEARCH_UNAVAILABLE", "该分析视图缺少可用的原生文本搜索字段", 422)
+        model.check_field_access_rights("read", searchable)
+        domains.append(OR([[(name, "ilike", term.strip())] for name in searchable]))
+    return AND(domains), declared_fields
 
 
 class ApiDataAggregateHandler(BaseIntentHandler):
@@ -55,12 +94,12 @@ class ApiDataAggregateHandler(BaseIntentHandler):
     def _aggregate(self, params):
         scene = params.get("scene_key")
         view_type = params.get("view_type")
-        etag = params.get("contract_etag")
+        revision = params.get("query_revision")
         project = params.get("project_id")
         request_context = params.get("context", {})
         if (
             params.keys() - REQUEST_KEYS or not isinstance(scene, str) or not scene.strip()
-            or view_type not in ("pivot", "graph") or not isinstance(etag, str) or not etag
+            or view_type not in ("pivot", "graph") or not isinstance(revision, str) or not revision
             or not isinstance(request_context, dict)
             or (project is not None and (type(project) is not int or project <= 0))
         ):
@@ -111,11 +150,11 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             or contract.get("pageInfo", {}).get("viewType") != view_type
         ):
             raise AccessError("ANALYSIS_VIEW_NOT_AUTHORIZED")
-        if etag != (contract.get("meta") or {}).get("etag"):
-            raise AnalysisQueryError("ANALYSIS_CONTRACT_CHANGED", "分析视图契约已更新，请重新打开页面", 409)
         profile = (contract.get("layoutContract") or {}).get(f"{view_type}Profile")
         if not profile:
             raise AnalysisQueryError("ANALYSIS_PROFILE_UNAVAILABLE", "当前视图缺少原生分析声明", 422)
+        if revision != profile.get("queryRevision"):
+            raise AnalysisQueryError("ANALYSIS_CONTRACT_CHANGED", "分析视图契约已更新，请重新打开页面", 409)
 
         env = self.env(context={
             "allowed_company_ids": [company],
@@ -143,4 +182,5 @@ class ApiDataAggregateHandler(BaseIntentHandler):
             "current_project_id": selected,
             "operation_strategy": next(iter(strategies), ""),
         }, context)
-        return run_native_analysis(model, scoped, profile, params)
+        scoped, search_fields = _search_scope(model, scoped, entry, contract, params)
+        return run_native_analysis(model, scoped, profile, params, search_fields=search_fields)

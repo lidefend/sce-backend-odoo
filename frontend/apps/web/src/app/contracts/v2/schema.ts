@@ -1437,7 +1437,7 @@ function decodeAnalysisProfile(
     return undefined;
   }
   const viewSpecificKeys = viewType === 'pivot' ? [] : ['typeDefault'];
-  rejectUnknownKeys(raw, ['measures', 'dimensions', 'defaults', ...viewSpecificKeys, 'sourceAuthority'], path, issues);
+  rejectUnknownKeys(raw, ['measures', 'dimensions', 'defaults', ...viewSpecificKeys, 'sourceAuthority', 'queryRevision'], path, issues);
   const decodeRows = (key: 'measures' | 'dimensions') => requiredArray(raw, key, path, issues)
     .map((item, index) => {
       if (isRecord(item) && asString(item.name)) return item;
@@ -1458,10 +1458,15 @@ function decodeAnalysisProfile(
   for (const key of booleanKeys) requiredBoolean(defaults, key, defaultsPath, issues, false);
   requiredDisplayString(defaults, 'order', defaultsPath, issues);
   if (viewType === 'graph') requiredString(defaults, 'measure', defaultsPath, issues);
+  const queryRevision = requiredString(raw, 'queryRevision', path, issues);
+  if (queryRevision && !/^[a-f0-9]{64}$/.test(queryRevision)) {
+    issues.push({ path: `${path}.queryRevision`, message: 'must be a SHA-256 digest' });
+  }
   return {
     measures,
     dimensions,
     defaults,
+    queryRevision,
     ...(viewType === 'graph' ? { typeDefault: requiredString(raw, 'typeDefault', path, issues) } : {}),
     sourceAuthority,
   };

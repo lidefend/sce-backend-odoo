@@ -1,83 +1,143 @@
 <template>
-  <section
-    class="analysis-page"
-    :data-analysis-view="model.viewType"
-    :data-analysis-state="model.ok ? 'ready' : 'unavailable'"
-    :data-analysis-reason="model.reasonCode"
-  >
+  <section class="analysis-page" :data-analysis-view="viewType" :data-analysis-state="model ? 'ready' : 'unavailable'">
     <slot name="toolbar" />
-    <header class="analysis-head">
-      <div>
-        <p class="analysis-eyebrow">{{ model.viewType === 'pivot' ? labels.pivotEyebrow : labels.graphEyebrow }}</p>
-        <h2>{{ title }}</h2>
+    <ScInlineState v-if="!model" state="error" :label="error || labels.chartUnavailable" />
+    <template v-else>
+    <label v-if="model.measureOptions.length > 1" class="analysis-measure">
+      {{ labels.measure }}
+      <select :value="model.measures[0]?.name" @change="selectMeasure">
+        <option v-for="option in model.measureOptions" :key="option.name" :value="option.name">{{ option.label }}</option>
+      </select>
+    </label>
+    <dl class="analysis-totals" :aria-label="labels.totalLabel" data-analysis-totals>
+      <div><dt>{{ labels.recordCount }}</dt><dd>{{ model.recordCount }}</dd></div>
+      <div v-for="measure in model.measures" :key="measure.name">
+        <dt>{{ measure.label }}</dt><dd>{{ displayMeasure(model.totals[measure.name]) }}</dd>
       </div>
-      <p class="analysis-count">{{ model.rows.length }} {{ labels.groupSuffix }}</p>
-    </header>
-    <ScInlineState v-if="!model.ok" state="error" :label="`${labels.unavailable}：${model.reasonCode}`" />
-    <ScEmptyState v-else-if="!model.rows.length" :title="labels.emptyTitle" :description="labels.emptyHint" />
-    <ScTable
-      v-else-if="model.viewType === 'pivot'"
-      :data="model.rows"
-      :columns="tableColumns"
-      row-key="__key"
-      appearance="worksheet"
-      :label="title"
-      table-content-width="960px"
-    />
-    <div v-else class="analysis-chart" role="img" :aria-label="title" :data-graph-type="model.graphType">
-      <article v-for="row in graphRows" :key="row.key" class="analysis-bar-row">
-        <p class="analysis-bar-label" :title="row.label">{{ row.label }}</p>
-        <div class="analysis-bar-track"><span class="analysis-bar-fill" :style="{ width: `${row.percent}%` }" /></div>
-        <p class="analysis-bar-value">{{ row.value }}</p>
-      </article>
+    </dl>
+    <ScEmptyState v-if="!model.recordCount" :title="labels.emptyTitle" :description="labels.emptyHint" />
+    <div v-else-if="matrix?.rows.length" class="analysis-table-wrap">
+      <table class="analysis-table" :aria-label="title">
+        <thead>
+          <tr>
+            <th scope="col" :rowspan="2">{{ labels.rowGroup }}</th>
+            <th v-for="column in matrix.columns" :key="column.key" scope="colgroup" :colspan="model.measures.length">
+              {{ column.label || labels.totalLabel }}
+            </th>
+          </tr>
+          <tr>
+            <template v-for="column in matrix.columns" :key="column.key">
+              <th v-for="measure in model.measures" :key="measure.name" scope="col">{{ measure.label }}</th>
+            </template>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in matrix.rows" :key="row.key">
+            <th scope="row">{{ row.label || labels.totalLabel }}</th>
+            <template v-for="column in matrix.columns" :key="column.key">
+              <td v-for="measure in model.measures" :key="measure.name">
+                <button
+                  v-if="model.drilldownAllowed && row.cells.has(column.key)"
+                  class="analysis-cell"
+                  type="button"
+                  @click="emit('drilldown', row.cells.get(column.key)!.key)"
+                >{{ displayMeasure(row.cells.get(column.key)?.measures[measure.name]) }}</button>
+                <span v-else>{{ displayMeasure(row.cells.get(column.key)?.measures[measure.name]) }}</span>
+              </td>
+            </template>
+          </tr>
+        </tbody>
+      </table>
     </div>
+    <ChartDatasetPanel v-else-if="chart" :model="chart" @point="openChartGroup" />
+    <ScInlineState v-else-if="model.viewType === 'graph'" state="error" :label="labels.chartUnavailable" />
+    <div v-if="offset || model.nextOffset !== null" class="analysis-pagination">
+      <ScButton v-if="offset" type="button" size="small" variant="secondary" @click="emit('page', previousOffset)">
+        {{ labels.previous }}
+      </ScButton>
+      <ScButton v-if="model.nextOffset !== null" type="button" size="small" variant="secondary" @click="emit('page', model.nextOffset)">
+        {{ labels.next }}
+      </ScButton>
+    </div>
+    <section v-if="drilldown || drilldownError || drilling" class="analysis-drilldown" aria-live="polite" data-analysis-drilldown>
+      <ScButton type="button" size="small" variant="ghost" @click="emit('closeDrilldown')">{{ labels.close }}</ScButton>
+      <p v-if="drilling">{{ labels.loading }}</p>
+      <ScInlineState v-else-if="drilldownError" state="error" :label="drilldownError" />
+      <template v-else-if="drilldown">
+        <p>{{ labels.recordCount }} {{ drilldown.recordCount }}</p>
+        <ul v-if="drilldown.recordIds.length">
+          <li v-for="id in drilldown.recordIds" :key="id">
+            <ScButton v-if="recordEntryAvailable" type="button" size="small" variant="ghost" @click="emit('openRecord', id)">
+              {{ labels.record }} #{{ id }}
+            </ScButton>
+            <span v-else>{{ labels.record }} #{{ id }}</span>
+          </li>
+        </ul>
+      </template>
+    </section>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import ChartDatasetPanel from '../components/chart/ChartDatasetPanel.vue';
+import ScButton from '../components/design-system/ScButton.vue';
 import ScEmptyState from '../components/design-system/ScEmptyState.vue';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
-import ScTable from '../components/design-system/ScTable.vue';
-import type { AnalysisSurfaceModel } from '../app/contracts/actionViewAnalysisContract';
+import { buildAnalysisChart, buildPivotMatrix, type AnalysisSurfaceModel, type AnalysisViewType } from '../app/contracts/actionViewAnalysisContract';
 
 const props = defineProps<{
   title: string;
-  model: AnalysisSurfaceModel;
+  model: AnalysisSurfaceModel | null;
+  viewType: AnalysisViewType;
+  error: string;
+  offset: number;
+  previousOffset: number;
+  drilling: boolean;
+  drilldown: { recordIds: number[]; recordCount: number } | null;
+  drilldownError: string;
+  recordEntryAvailable: boolean;
   labels: {
-    pivotEyebrow: string; graphEyebrow: string; groupSuffix: string;
-    unavailable: string; emptyTitle: string; emptyHint: string;
+    totalLabel: string; measure: string; rowGroup: string; recordCount: string; emptyTitle: string; emptyHint: string;
+    chartUnavailable: string; previous: string; next: string; record: string; loading: string; close: string;
   };
 }>();
+const emit = defineEmits<{ page: [offset: number]; measure: [name: string]; drilldown: [key: string]; closeDrilldown: []; openRecord: [id: number] }>();
+const matrix = computed(() => props.model?.viewType === 'pivot' ? buildPivotMatrix(props.model) : null);
+const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);
 
-const tableColumns = computed(() => [...props.model.dimensions, ...props.model.measures].map((field) => ({
-  colKey: field.name, title: field.label, ellipsis: false,
-})));
-const graphRows = computed(() => {
-  const measure = props.model.measures[0];
-  if (!measure) return [];
-  const rows = props.model.rows.map((row) => ({
-    key: row.__key, label: row.__label, value: Number(row[measure.name] || 0),
-  }));
-  const maximum = Math.max(0, ...rows.map((row) => Math.abs(row.value)));
-  return rows.map((row) => ({ ...row, percent: maximum > 0 ? Math.max(2, Math.abs(row.value) / maximum * 100) : 0 }));
-});
+function selectMeasure(event: Event) {
+  const field = (event.target as HTMLSelectElement).value;
+  if (props.model?.measureOptions.some(({ name }) => name === field)) emit('measure', field);
+}
+
+function displayMeasure(value: unknown): string {
+  if (typeof value === 'number') return new Intl.NumberFormat(undefined, { maximumFractionDigits: 12 }).format(value);
+  return typeof value === 'string' ? value : '—';
+}
+
+function openChartGroup(point: { seriesIndex: number; dataIndex: number }) {
+  if (!props.model?.drilldownAllowed || !chart.value) return;
+  const series = chart.value.series[point.seriesIndex];
+  const item = chart.value.chartType === 'pie' ? series?.points[point.dataIndex]
+    : series?.points.find(({ dimensionValue }) => dimensionValue === chart.value?.categories[point.dataIndex]);
+  if (item?.groupKey) emit('drilldown', item.groupKey);
+}
 </script>
 
 <style scoped>
 .analysis-page { display: grid; gap: 16px; min-width: 0; }
-.analysis-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
-.analysis-eyebrow, .analysis-count { margin: 0; color: var(--sc-text-secondary); font-size: 13px; }
-.analysis-head h2 { margin: 4px 0 0; font-size: 20px; color: var(--sc-text-primary); }
-.analysis-chart { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--sc-border-secondary); border-radius: 10px; background: var(--sc-bg-container); }
-.analysis-bar-row { display: grid; grid-template-columns: minmax(120px, 220px) minmax(120px, 1fr) minmax(72px, auto); gap: 12px; align-items: center; }
-.analysis-bar-label, .analysis-bar-value { margin: 0; font-size: 13px; }
-.analysis-bar-label { display: -webkit-box; min-width: 0; overflow: hidden; overflow-wrap: anywhere; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.analysis-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
-.analysis-bar-track { height: 12px; overflow: hidden; border-radius: 999px; background: var(--sc-bg-secondary); }
-.analysis-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--sc-semantic-surface-interactive); }
-@media (max-width: 640px) {
-  .analysis-bar-row { grid-template-columns: 1fr auto; }
-  .analysis-bar-track { grid-column: 1 / -1; grid-row: 2; }
-}
+.analysis-totals { display: flex; flex-wrap: wrap; gap: 16px 28px; margin: 0; }
+.analysis-totals dt { color: var(--sc-text-secondary); font-size: 13px; }
+.analysis-totals dd { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+.analysis-measure { display: flex; align-items: center; gap: 8px; }
+.analysis-table-wrap { overflow: auto; }
+.analysis-table { width: 100%; border-collapse: collapse; }
+.analysis-table th, .analysis-table td { padding: 8px 12px; border: 1px solid var(--sc-border-secondary); text-align: end; white-space: nowrap; }
+.analysis-table th { background: var(--sc-bg-secondary); }
+.analysis-table th:first-child { text-align: start; }
+.analysis-cell { padding: 0; border: 0; background: transparent; color: var(--sc-semantic-surface-interactive); font: inherit; cursor: pointer; }
+.analysis-pagination { display: flex; justify-content: flex-end; gap: 8px; }
+.analysis-drilldown ul { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
 </style>

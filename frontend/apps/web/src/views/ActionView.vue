@@ -519,51 +519,61 @@
         />
       </template>
     </ActivityPage>
-    <AnalysisPage
-      v-else-if="viewMode === 'pivot' || viewMode === 'graph'"
-      :title="vm.page.title"
-      :model="analysisSurfaceModel"
-      :labels="{
-        pivotEyebrow: t('analysis_pivot_eyebrow', '原生透视分析'),
-        graphEyebrow: t('analysis_graph_eyebrow', '原生图表分析'),
-        groupSuffix: t('analysis_group_suffix', '个分组'),
-        unavailable: t('analysis_unavailable', '分析视图契约不可用'),
-        emptyTitle: t('analysis_empty_title', '暂无分析数据'),
-        emptyHint: t('analysis_empty_hint', '当前筛选范围内没有可汇总的数据。'),
-      }"
-    >
-      <template v-if="showTopActionToolbar" #toolbar>
-        <ActionSurfaceToolbar
-          v-bind="collectionToolbarProps"
-          v-on="collectionToolbarEvents"
-          :show-filter="false"
-          :filter-primary="[]"
-          :filter-overflow="[]"
-          :show-saved-filter="false"
-          :saved-filter-primary="[]"
-          :saved-filter-overflow="[]"
-          :sort-options="[]"
-          :show-group="false"
-          :group-primary="[]"
-          :group-overflow="[]"
-          :custom-filter-enabled="false"
-          :custom-filter-fields="[]"
-          :active-filter-key="''"
-          :active-saved-filter-key="''"
-          :sort-value="''"
-          :custom-filter-label="toolbarUiLabel('custom_filter', '自定义筛选')"
-          :custom-group-label="toolbarUiLabel('custom_group', '自定义分组')"
-          :favorite-save-label="toolbarUiLabel('favorite_save', '收藏')"
-          :active-custom-filter-label="''"
-          :active-group-label="''"
-          :active-group-key="''"
-          :custom-group-enabled="false"
-          :custom-group-fields="[]"
-          :favorite-save-enabled="false"
-          :active-condition-count="0"
-        />
-      </template>
-    </AnalysisPage>
+    <template v-else-if="viewMode === 'pivot' || viewMode === 'graph'">
+      <AnalysisPage
+        v-if="status !== 'loading'"
+        :title="vm.page.title"
+        :model="analysisModel"
+        :view-type="viewMode"
+        :error="analysisError"
+        :offset="analysisRequest?.offset || 0"
+        :previous-offset="analysisPageHistory.at(-1) || 0"
+        :drilling="analysisDrilling"
+        :drilldown="analysisDrilldown"
+        :drilldown-error="analysisDrilldownError"
+        :record-entry-available="analysisRecordEntryAvailable"
+        :labels="{
+          totalLabel: t('analysis_total', '合计'),
+          measure: t('analysis_measure', '度量'),
+          rowGroup: t('analysis_row_group', '行分组'),
+          recordCount: t('analysis_record_count', '记录数'),
+          emptyTitle: t('analysis_empty_title', '暂无分析数据'),
+          emptyHint: t('analysis_empty_hint', '当前筛选范围内没有可汇总的数据。'),
+          chartUnavailable: t('analysis_chart_unavailable', '当前数据无法按已声明的图型展示'),
+          previous: t('analysis_previous_groups', '上一组结果'),
+          next: t('analysis_next_groups', '下一组结果'),
+          record: t('analysis_record', '记录'),
+          loading: t('analysis_drilldown_loading', '正在读取分组记录'),
+          close: t('analysis_close_drilldown', '关闭明细'),
+        }"
+        @page="pageAnalysis"
+        @measure="selectAnalysisMeasure"
+        @drilldown="openAnalysisDrilldown"
+        @close-drilldown="clearAnalysisDrilldown"
+        @open-record="openAnalysisRecord"
+      >
+        <template v-if="showTopActionToolbar" #toolbar>
+          <ActionSurfaceToolbar
+            v-bind="collectionQueryToolbarProps"
+            v-on="collectionQueryToolbarEvents"
+            :total-count="analysisModel?.recordCount ?? null"
+            :show-filter="contractFilterChips.length > 0"
+            :filter-primary="contractPrimaryFilterChips"
+            :filter-overflow="contractOverflowFilterChips"
+            :show-saved-filter="contractSavedFilterChips.length > 0"
+            :saved-filter-primary="savedFilterPrimaryChips"
+            :saved-filter-overflow="savedFilterOverflowChips"
+            :sort-options="[]"
+            :show-group="false"
+            :custom-group-enabled="false"
+            :favorite-save-enabled="false"
+            :active-condition-count="toolbarActiveConditionCount"
+            @clear-all="clearAllListConditions"
+          />
+        </template>
+      </AnalysisPage>
+      <ProductLoadingSkeleton v-else :title="vm.page.title" :loading-label="t('analysis_loading', '正在读取分析结果')" />
+    </template>
     <section v-else-if="isSectionVisible('advanced_view', { defaultEnabled: pageSectionEnabled('advanced_view', true), tag: 'section' })" class="advanced-view" :style="getSectionStyle('advanced_view')">
       <header class="advanced-view-head">
         <h3>{{ vm.content.advanced?.title }}</h3>
@@ -673,7 +683,11 @@ import { resolveCalendarSurfaceModel } from '../app/contracts/actionViewCalendar
 import ActivityPage from '../pages/ActivityPage.vue';
 import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivityContract';
 import AnalysisPage from '../pages/AnalysisPage.vue';
-import { resolveAnalysisSurfaceModel } from '../app/contracts/actionViewAnalysisContract';
+import {
+  buildAnalysisRequest, resolveAnalysisSurfaceModel, type AnalysisRequest,
+  type AnalysisSurfaceModel, type AnalysisViewType,
+} from '../app/contracts/actionViewAnalysisContract';
+import { intentRequest } from '../api/intents';
 import StatusPanel from '../components/StatusPanel.vue';
 import DevContextPanel from '../components/DevContextPanel.vue';
 import GroupSummaryBar from '../components/GroupSummaryBar.vue';
@@ -1050,11 +1064,16 @@ const lastTraceId = ref('');
 const records = ref<Array<Record<string, unknown>>>([]);
 const activitySurfaceModel = computed(() => resolveActivitySurfaceModel(actionContract.value, records.value));
 const calendarSurfaceModel = computed(() => resolveCalendarSurfaceModel(actionContract.value, records.value));
-const analysisSurfaceModel = computed(() => resolveAnalysisSurfaceModel(
-  actionContract.value,
-  viewMode.value === 'graph' ? 'graph' : 'pivot',
-  records.value,
-));
+const analysisModel = ref<AnalysisSurfaceModel | null>(null);
+const analysisError = ref('');
+const analysisRequest = ref<AnalysisRequest | null>(null);
+const analysisPageHistory = ref<number[]>([]);
+const analysisDrilldown = ref<{ recordCount: number; recordIds: number[] } | null>(null);
+const analysisDrilling = ref(false);
+const analysisDrilldownError = ref('');
+let analysisDrilldownOwner = 0;
+let pendingAnalysisOffset: number | undefined;
+let selectedAnalysisMeasure = '';
 const listTotalCount = ref<number | null>(null);
 const listOffset = ref(readActivityListOffset(route.query.list_offset));
 const listAggregates = ref<Record<string, Record<string, unknown>>>({});
@@ -2063,6 +2082,96 @@ const {
   contractGroupByChips: routeGroupByChips,
   activeGroupByField,
 });
+function clearAnalysisDrilldown() {
+  analysisDrilldownOwner += 1;
+  analysisDrilldown.value = null;
+  analysisDrilldownError.value = '';
+  analysisDrilling.value = false;
+}
+
+const analysisRecordEntryAvailable = computed(() =>
+  actionContract.value?.snapshot.nativeActionContract?.viewSet.orderedViews.some(
+    (entry) => entry.viewType === 'form' && entry.projectionStatus === 'ready' && entry.rendererStatus === 'ready',
+  ) === true,
+);
+
+function openAnalysisRecord(id: number) {
+  if (!analysisRecordEntryAvailable.value || !analysisDrilldown.value?.recordIds.includes(id)) return;
+  void router.push(buildPageRouteTarget(analysisRequest.value?.scene_key, {
+    ...resolveWorkspaceContextQuery(), record_id: id, view_mode: 'form', render_profile: 'readonly',
+  }) as never);
+}
+
+async function openAnalysisDrilldown(key: string) {
+  const query = analysisRequest.value;
+  if (!query || !analysisModel.value?.drilldownAllowed) return;
+  clearAnalysisDrilldown();
+  const owner = analysisDrilldownOwner;
+  const generation = latestLoadGeneration;
+  analysisDrilling.value = true;
+  const active = () => owner === analysisDrilldownOwner && isListLoadCurrent(generation);
+  try {
+    const reply = await intentRequest<{ recordCount: number; recordIds: number[] }>({
+      intent: 'api.data.aggregate', params: { ...query, drilldown: key }, silentErrors: true,
+    });
+    if (!active()) return;
+    if (!Number.isSafeInteger(reply.recordCount) || reply.recordCount < 0
+      || !Array.isArray(reply.recordIds) || reply.recordIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+      throw new Error('ANALYSIS_DRILLDOWN_RESULT_INVALID');
+    }
+    analysisDrilldown.value = reply;
+  } catch (err) {
+    if (active()) analysisDrilldownError.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    if (active()) analysisDrilling.value = false;
+  }
+}
+
+function pageAnalysis(offset: number) {
+  pendingAnalysisOffset = offset;
+  void requestLoadPage(false);
+}
+
+function selectAnalysisMeasure(name: string) {
+  selectedAnalysisMeasure = name;
+  void requestLoadPage(false);
+}
+
+async function loadAnalysis(contract: unknown, type: AnalysisViewType, generation: number) {
+  const offset = pendingAnalysisOffset ?? 0;
+  pendingAnalysisOffset = undefined;
+  clearAnalysisDrilldown();
+  analysisError.value = '';
+  try {
+    const query = buildAnalysisRequest(contract, type, resolveEffectiveRequestContext(), {
+      preset: activeContractFilterKey.value,
+      favorite: activeSavedFilterKey.value,
+      term: searchTerm.value,
+      measure: selectedAnalysisMeasure,
+      domain: mergeActiveFilterDomain([...activeCustomFilterDomain.value, ...activeGroupSummaryDomain.value]),
+      hasUnsupportedDomain: Boolean(routeQueryMap.value.domain_raw || routeQueryMap.value.context_raw
+        || (Array.isArray(scene.value?.filters) && scene.value.filters.length)),
+    });
+    const payload = { ...query, offset };
+    const response = await intentRequest<unknown>({ intent: 'api.data.aggregate', params: payload });
+    if (!isListLoadCurrent(generation)) return;
+    const previous = analysisRequest.value?.offset ?? 0;
+    analysisPageHistory.value = offset === 0 ? [] : offset > previous
+      ? [...analysisPageHistory.value, previous] : analysisPageHistory.value.slice(0, -1);
+    analysisModel.value = resolveAnalysisSurfaceModel(contract, payload, response);
+    analysisRequest.value = payload;
+  } catch (err) {
+    if (!isListLoadCurrent(generation)) return;
+    analysisModel.value = null;
+    analysisRequest.value = null;
+    const message = err instanceof Error ? err.message : String(err);
+    analysisError.value = message === 'ANALYSIS_FILTER_UNAVAILABLE'
+      ? t('analysis_filter_unavailable', '分析暂不能继承当前筛选。请清除筛选或切回表格。')
+      : message;
+  }
+  status.value = 'ok';
+}
+
 const collectionOperationOwner = computed(() => {
   if (!isComponentActive.value || routeContextNavigationPending.value || !ownedActivityKey.value) return '';
   return JSON.stringify([
@@ -2777,6 +2886,7 @@ const {
     buildLoadSuccessDynamicInput,
     buildLoadSuccessPhaseInput,
     captureListReadScope,
+    loadAnalysis,
   }),
 });
 

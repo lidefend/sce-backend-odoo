@@ -2598,6 +2598,21 @@ def _assemble_ui_contract(
         }
         if view_type == "graph":
             profile["typeDefault"] = _text(native_analysis.get("type_default"), "bar")
+        action_facts = _dict(native_action_contract)
+        action_scope = _dict(action_facts.get("actionScope"))
+        analysis_views = [
+            (item.get("viewId"), item.get("viewXmlId"))
+            for item in _list(_dict(action_facts.get("viewSet")).get("orderedViews"))
+            if isinstance(item, dict) and item.get("viewType") == view_type
+        ]
+        profile["queryRevision"] = payload_sha256({
+            "profile": profile,
+            "action": action_facts.get("identity"),
+            "views": analysis_views,
+            "domain": action_scope.get("domainRaw") or action_scope.get("domain"),
+            "context": action_scope.get("contextRaw"),
+            "search_view": action_facts.get("search"),
+        })
         contract["layoutContract"][profile_key] = profile
     interaction_mode = _text(_dict(ui.get("head")).get("interaction_mode"))
     if interaction_mode:
@@ -8004,11 +8019,23 @@ def _ensure_native_surface_policies(
     contract: dict[str, Any],
     source: dict[str, Any],
 ) -> None:
-    """Publish V2 list-surface policy defaults from native source facts."""
+    """Publish shared collection controls and list-specific policies."""
 
     _complete_native_list_primary_field(contract, source)
     view_type = _text(_dict(contract.get("pageInfo")).get("viewType")).lower()
-    if view_type not in {"tree", "list", "kanban"}:
+    if view_type not in {"tree", "list", "kanban", "pivot", "graph"}:
+        return
+    action_contract = _dict(contract.get("actionContract"))
+    surface_policies = _dict(action_contract.get("surfacePolicies"))
+    source_policies = _dict(source.get("surface_policies"))
+    surface_policies = {**deepcopy(source_policies), **surface_policies}
+    surface_policies.setdefault("filters_primary_max", 4)
+    surface_policies.setdefault("filters_max", 8)
+    surface_policies.setdefault("actions_primary_max", 3)
+    surface_policies.setdefault("actions_max", 8)
+    action_contract["surfacePolicies"] = surface_policies
+    contract["actionContract"] = action_contract
+    if view_type in {"pivot", "graph"}:
         return
     layout_contract = _dict(contract.get("layoutContract"))
     list_profile = _dict(layout_contract.get("listProfile"))
@@ -8032,14 +8059,6 @@ def _ensure_native_surface_policies(
         list_profile["preference_policy"] = preference_policy
         layout_contract["listProfile"] = list_profile
         contract["layoutContract"] = layout_contract
-    action_contract = _dict(contract.get("actionContract"))
-    surface_policies = _dict(action_contract.get("surfacePolicies"))
-    source_policies = _dict(source.get("surface_policies"))
-    surface_policies = {**deepcopy(source_policies), **surface_policies}
-    surface_policies.setdefault("filters_primary_max", 4)
-    surface_policies.setdefault("filters_max", 8)
-    surface_policies.setdefault("actions_primary_max", 3)
-    surface_policies.setdefault("actions_max", 8)
     surface_policies.setdefault("delete_mode", "none")
     surface_policies.setdefault("batch_policy", {
         "enabled": False,

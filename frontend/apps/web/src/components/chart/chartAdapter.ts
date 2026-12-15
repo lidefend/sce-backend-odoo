@@ -125,10 +125,18 @@ export function buildChartOption(
   model: ChartDatasetViewModel,
   palette: ChartPalette,
 ): Record<string, unknown> {
+  const categoryLabel = (key: string) => model.categoryLabels?.[key] ?? key;
   const base: Record<string, unknown> = {
     animation: false,
     tooltip: {
       trigger: model.chartType === 'pie' ? 'item' : 'axis',
+      ...(model.categoryLabels && model.chartType !== 'pie' ? {
+        renderMode: 'richText',
+        formatter: (items: { axisValue: string; seriesName: string; data: number | null }[]) => [
+          categoryLabel(items[0]?.axisValue ?? ''),
+          ...items.filter(({ data }) => data !== null).map(({ seriesName, data }) => `${seriesName}: ${data}`),
+        ].join('\n'),
+      } : {}),
     },
   };
 
@@ -143,7 +151,7 @@ export function buildChartOption(
           radius: ['38%', '66%'],
           center: ['50%', '50%'],
           data: first.points.map((point) => ({
-            name: point.dimensionValue,
+            name: categoryLabel(point.dimensionValue),
             value: point.value,
           })),
           color: palette.series,
@@ -155,7 +163,7 @@ export function buildChartOption(
 
   const seriesList = model.series.map((entry, index) => {
     const data = alignPointsToCategories(entry, model.categories);
-    if (model.chartType === 'bar' && model.series.length === 1) {
+    if (model.chartType === 'bar' && model.series.length === 1 && !model.categoryLabels) {
       // 单系列柱状图：逐柱涨红跌绿（ADR-002 条件 5 核心场景）。
       return {
         name: entry.name || entry.metricLabel || model.title,
@@ -170,6 +178,7 @@ export function buildChartOption(
       data,
       color: palette.series[index % palette.series.length],
       symbolSize: 6,
+      ...(model.stacked && model.chartType === 'bar' ? { stack: 'native' } : {}),
     };
   });
 
@@ -183,7 +192,7 @@ export function buildChartOption(
     xAxis: {
       type: 'category',
       data: model.categories,
-      axisLabel: { fontSize: 12 },
+      axisLabel: { fontSize: 12, ...(model.categoryLabels ? { formatter: categoryLabel } : {}) },
     },
     yAxis: {
       type: 'value',

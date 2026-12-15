@@ -36,15 +36,16 @@ def _select_fields(model, declared, requested, *, allow_empty=False, native_coun
     return [fields[name] for name in requested]
 
 
-def _filter_domain(model, profile, filters):
+def _filter_domain(model, profile, filters, search_fields):
     if not isinstance(filters, list):
         raise AnalysisQueryError("ANALYSIS_FILTER_INVALID", "分析筛选必须为列表")
+    declared = [*profile["dimensions"], *({"name": name} for name in search_fields if name)]
     domain = []
     for item in filters:
         if not isinstance(item, dict) or set(item) != {"field", "operator", "value"}:
             raise AnalysisQueryError("ANALYSIS_FILTER_INVALID", "分析筛选项无效")
         name, operator, value = item["field"], item["operator"], item["value"]
-        _select_fields(model, profile["dimensions"], [name])
+        _select_fields(model, declared, [name])
         if not isinstance(operator, str) or operator not in FILTER_OPERATORS:
             raise AnalysisQueryError("ANALYSIS_FILTER_INVALID", "分析筛选操作无效")
         values = value if isinstance(value, list) else [value]
@@ -137,12 +138,12 @@ def _group_identity(group, groupby):
     return payload_sha256(keys)
 
 
-def run_native_analysis(model, scope_domain, profile, params):
+def run_native_analysis(model, scope_domain, profile, params, *, search_fields=()):
     model.check_access_rights("read")
     dimensions = _select_fields(model, profile["dimensions"], params.get("dimensions", []), allow_empty=True)
     measures = _select_fields(model, profile["measures"], params.get("measures"), native_count=True)
     dimensions, groupby = _dimension_specs(model, dimensions)
-    domain = AND([scope_domain, _filter_domain(model, profile, params.get("filters", []))])
+    domain = AND([scope_domain, _filter_domain(model, profile, params.get("filters", []), search_fields)])
     measures, fields = _measure_specs(model, domain, measures)
     offset, limit = params.get("offset", 0), params.get("limit", 100)
     if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 200:

@@ -2522,7 +2522,8 @@
         "measures",
         "dimensions",
         "defaults",
-        "sourceAuthority"
+        "sourceAuthority",
+        "queryRevision"
       ],
       "properties": {
         "measures": {
@@ -2579,6 +2580,10 @@
             }
           },
           "additionalProperties": false
+        },
+        "queryRevision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         },
         "sourceAuthority": {
           "$ref": "#/$defs/pivotSourceAuthority"
@@ -2682,7 +2687,8 @@
         "dimensions",
         "typeDefault",
         "defaults",
-        "sourceAuthority"
+        "sourceAuthority",
+        "queryRevision"
       ],
       "properties": {
         "measures": {
@@ -2742,6 +2748,10 @@
             }
           },
           "additionalProperties": false
+        },
+        "queryRevision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         },
         "sourceAuthority": {
           "$ref": "#/$defs/graphSourceAuthority"

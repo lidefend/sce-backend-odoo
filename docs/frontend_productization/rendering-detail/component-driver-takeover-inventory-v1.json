@@ -136,7 +136,7 @@
         "TDesignAlert"
       ],
       "officialComponent": "alert",
-      "productionConsumerCount": 126,
+      "productionConsumerCount": 128,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -263,7 +263,7 @@
         "TDesignButton"
       ],
       "officialComponent": "button",
-      "productionConsumerCount": 497,
+      "productionConsumerCount": 501,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -830,7 +830,7 @@
         "TDesignLoading"
       ],
       "officialComponent": "loading",
-      "productionConsumerCount": 119,
+      "productionConsumerCount": 121,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1248,7 +1248,7 @@
         "TDesignTableRowData"
       ],
       "officialComponent": "table",
-      "productionConsumerCount": 27,
+      "productionConsumerCount": 26,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,8 +1498,19 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "f001f6f035d0761905eec3e8f322e4f40d45b44e075bd0ed381b6d157ddde3c9",
-  "rawBehaviorSurfaces": [],
+  "inputDigest": "784795e29846722a659dda8482fdc3a51cc8fd380d80f0dec771d0e08c51e679",
+  "rawBehaviorSurfaces": [
+    {
+      "assessment": "unassessed",
+      "productLayer": "P0-P2/P4",
+      "rawBehaviorTags": [
+        "button",
+        "select",
+        "table"
+      ],
+      "source": "frontend/apps/web/src/pages/AnalysisPage.vue"
+    }
+  ],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",
   "scopeExclusions": [
@@ -1519,7 +1530,7 @@
     "not_required": 38,
     "officialComponents": 71,
     "requiredDrivers": 33,
-    "unassessedRawBehaviorSurfaces": 0,
+    "unassessedRawBehaviorSurfaces": 1,
     "unassessedRequiredTakeovers": 0
   }
 }
