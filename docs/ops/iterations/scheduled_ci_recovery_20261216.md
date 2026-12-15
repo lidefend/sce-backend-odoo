@@ -40,6 +40,7 @@ approval behavior, payment-request ACLs, deployment configuration or Practice.
 | `make verify.ci.scheduled_gates` | PASS |
 | `make ci.generated_evidence.preflight` | PASS; all content-bound generated evidence current |
 | `make verify.agent.ledger.unit` | PASS: 18 tests |
-| `make verify.release.business_completion.orm` | Isolated ORM execution passed 4/4 tests with `ORM_RESULT_GUARD=PASS`; the governed target still requires a clean committed exact receipt, which is generated after commit |
+| `make verify.release.business_completion.orm` | PASS on clean commit `d0a3476aa`: 4/4 tests and `ORM_RESULT_GUARD=PASS` |
+| `make verify.product.fact_closure.orm` | PASS: sole selector `TestScenarioDirectInitialization.test_installed_database_facts_match_contract`, 1/1 test, database installation and installed-fact/generated-contract obligations |
 
 No merge, deployment or Practice change is performed by this batch.

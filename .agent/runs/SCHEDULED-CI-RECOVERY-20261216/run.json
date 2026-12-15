@@ -81,6 +81,23 @@
         "artifact": ".runtime/scheduled-ci-recovery-release-business-completion.log"
       }
     },
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ],
+      "readback": {
+        "artifact": ".runtime/scheduled-ci-recovery-product-fact-closure.log"
+      }
+    },
     "frontend_collection_currency": {
       "target": "verify.frontend.collection_view_semantics.unit",
       "kind": "offline",
@@ -136,7 +153,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the verified candidate, publish the single recovery PR, and observe all four required checks on its exact head.",
+  "next_exact_step": "Publish the verified clean candidate and observe all four required checks on its exact head.",
   "id": "SCHEDULED-CI-RECOVERY-20261216",
   "branch": "fix/scheduled-ci-recovery-20261216",
   "status": "active",
