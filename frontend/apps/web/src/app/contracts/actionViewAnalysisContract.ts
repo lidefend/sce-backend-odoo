@@ -148,13 +148,19 @@ function viewProfile(contract: unknown, type: AnalysisViewType) {
     || authority.projection_only !== true || authority.no_business_fact_authority !== true) {
     throw new Error('ANALYSIS_SOURCE_AUTHORITY_MISSING');
   }
-  return { profile, search: page.searchContract, declaredMeasures: profile.measures.map(analysisDictionary), defaults: analysisDictionary(profile.defaults) };
+  return {
+    profile,
+    search: page.searchContract,
+    declaredMeasures: profile.measures.map(analysisDictionary),
+    declaredDimensions: profile.dimensions.map(analysisDictionary),
+    defaults: analysisDictionary(profile.defaults),
+  };
 }
 
 export function pivotLevelLimits(contract: unknown, layout: PivotLayout): Record<PivotAxis, number> {
-  const { profile, defaults } = viewProfile(contract, 'pivot');
-  const row = layout.axes?.row.length ?? groupFields(defaults.rowGroupBy, profile.dimensions).length;
-  const column = layout.axes?.column.length ?? groupFields(defaults.columnGroupBy, profile.dimensions).length;
+  const { declaredDimensions, defaults } = viewProfile(contract, 'pivot');
+  const row = layout.axes?.row.length ?? groupFields(defaults.rowGroupBy, declaredDimensions).length;
+  const column = layout.axes?.column.length ?? groupFields(defaults.columnGroupBy, declaredDimensions).length;
   const { swapped } = layout;
   return swapped ? { row: column, column: row } : { row, column };
 }
@@ -175,7 +181,7 @@ export function buildAnalysisRequest(
     searchGroup?: string;
   },
 ): AnalysisRequest {
-  const { profile, declaredMeasures, defaults } = viewProfile(contract, viewType);
+  const { profile, declaredMeasures, declaredDimensions, defaults } = viewProfile(contract, viewType);
   if (filter.hasUnsupportedDomain) throw new Error('ANALYSIS_FILTER_UNAVAILABLE');
   const filters = filter.domain.map((item) => {
     if (!Array.isArray(item) || item.length !== 3) throw new Error('ANALYSIS_FILTER_UNAVAILABLE');
@@ -190,8 +196,8 @@ export function buildAnalysisRequest(
   let axes: PivotAxes | undefined;
   let orderedLayout: PivotAxes | undefined;
   if (viewType === 'pivot') {
-    const row = pivot?.axes?.row ?? groupFields(defaults.rowGroupBy, profile.dimensions);
-    const column = pivot?.axes?.column ?? groupFields(defaults.columnGroupBy, profile.dimensions);
+    const row = pivot?.axes?.row ?? groupFields(defaults.rowGroupBy, declaredDimensions);
+    const column = pivot?.axes?.column ?? groupFields(defaults.columnGroupBy, declaredDimensions);
     const active = pivot?.swapped ? { row: column, column: row } : { row, column };
     if (pivot?.axes) orderedLayout = active;
     axes = {
@@ -199,7 +205,7 @@ export function buildAnalysisRequest(
       column: active.column.slice(0, pivot?.depths.column ?? active.column.length),
     };
   }
-  const dimensions = axes ? [...axes.row, ...axes.column] : groupFields(defaults.groupBy, profile.dimensions);
+  const dimensions = axes ? [...axes.row, ...axes.column] : groupFields(defaults.groupBy, declaredDimensions);
   if (new Set(dimensions).size !== dimensions.length) throw new Error('ANALYSIS_GROUPING_UNAVAILABLE');
   const selection = filter.intervals;
   const searchGroup = filter.searchGroup;
