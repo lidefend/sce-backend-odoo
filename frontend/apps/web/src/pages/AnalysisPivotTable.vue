@@ -37,7 +37,7 @@
               <td v-for="measure in model.measures" :key="measure.name">
                 <ScButton
                   v-if="model.drilldownAllowed && row.cells.has(column.key)"
-                  class="analysis-cell" type="button" variant="ghost" appearance="metric" size="small"
+                  type="button" variant="ghost" appearance="metric" size="small"
                   @click="emit('drilldown', row.cells.get(column.key)!.key)"
                 >{{ displayMeasure(row.cells.get(column.key)?.measures[measure.name]) }}</ScButton>
                 <span v-else>{{ displayMeasure(row.cells.get(column.key)?.measures[measure.name]) }}</span>
@@ -109,5 +109,4 @@ function displayMeasure(value: unknown): string {
 .analysis-table th { background: var(--sc-bg-secondary); }
 .analysis-table th:first-child { text-align: start; }
 .analysis-table tfoot td, .analysis-table td[data-analysis-row-total] { font-weight: 600; }
-.analysis-cell { padding: 0; border: 0; background: transparent; color: var(--sc-semantic-surface-interactive); font: inherit; cursor: pointer; }
 </style>
