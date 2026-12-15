@@ -57,7 +57,10 @@
     "addons/smart_core/utils/load_contract_response_cache.py",
     "addons/smart_core/tests/test_load_contract_response_cache.py",
     "scripts/verify/frontend_decision_authority.py",
-    "docs/contract/exports/intent_catalog.json"
+    "docs/contract/exports/intent_catalog.json",
+    "frontend/apps/web/src/components/design-system/ScRadio.vue",
+    "frontend/apps/web/src/components/design-system/ScNativeSelect.vue",
+    "frontend/apps/web/src/components/design-system/ScSemanticTable.vue"
   ],
   "environment": {
     "kind": "runtime",

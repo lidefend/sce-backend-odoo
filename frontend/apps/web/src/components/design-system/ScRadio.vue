@@ -14,7 +14,7 @@
     :aria-invalid="invalid || undefined"
     :aria-describedby="describedBy"
     @change="onChange"
-  />
+  ><slot /></TDesignRadio>
 </template>
 
 <script setup lang="ts">

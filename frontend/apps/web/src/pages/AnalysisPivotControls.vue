@@ -1,6 +1,5 @@
 <template>
-  <details class="pivot-controls" data-analysis-pivot-controls>
-    <summary>{{ labels.pivotLayout }}</summary>
+  <ScDisclosure class="pivot-controls" :title="labels.pivotLayout" data-analysis-pivot-controls>
     <form class="pivot-form" @submit.prevent="apply">
       <div v-if="canEditAxes" class="pivot-axes">
         <fieldset v-for="axis in axes" :key="axis" :data-pivot-dimensions="axis">
@@ -22,19 +21,18 @@
               >{{ labels.removeDimension }}</ScButton>
             </li>
           </ol>
-          <select :data-pivot-add-dimension="axis" :aria-label="labels.addDimension"
+          <ScNativeSelect :data-pivot-add-dimension="axis" :aria-label="labels.addDimension"
             :disabled="!remainingDimensions.length" :value="''" @change="addDimension(axis, $event)">
             <option value="">{{ labels.addDimension }}</option>
             <option v-for="field in remainingDimensions" :key="field.name" :value="field.name">{{ field.label }}</option>
-          </select>
+          </ScNativeSelect>
         </fieldset>
       </div>
       <fieldset class="pivot-measures">
         <legend>{{ labels.measure }}</legend>
-        <label v-for="field in options.measures" :key="field.name">
-          <input type="checkbox" v-model="draftMeasures" :value="field.name" :data-pivot-measure="field.name" />
-          {{ field.label }}
-        </label>
+        <ScCheckbox v-for="field in options.measures" :key="field.name" :label="field.label"
+          :checked="draftMeasures.includes(field.name)" :data-pivot-measure="field.name"
+          @change="selectMeasure(field.name, $event)" />
       </fieldset>
       <div class="pivot-actions">
         <ScButton type="submit" size="small" :disabled="!draftMeasures.length || (!axesChanged && !measuresChanged)">
@@ -45,12 +43,15 @@
         </ScButton>
       </div>
     </form>
-  </details>
+  </ScDisclosure>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import ScButton from '../components/design-system/ScButton.vue';
+import ScCheckbox from '../components/design-system/ScCheckbox.vue';
+import ScDisclosure from '../components/design-system/ScDisclosure.vue';
+import ScNativeSelect from '../components/design-system/ScNativeSelect.vue';
 import type { PivotAxes, PivotAxis, PivotEdit, PivotOptions } from '../app/contracts/actionViewAnalysisContract';
 
 const props = defineProps<{
@@ -102,6 +103,10 @@ function moveDimension(axis: PivotAxis, index: number, step: number) {
   fields.splice(target, 0, field);
 }
 
+function selectMeasure(name: string, checked: boolean) {
+  draftMeasures.value = checked ? [...draftMeasures.value, name] : draftMeasures.value.filter((item) => item !== name);
+}
+
 function apply() {
   if (!draftMeasures.value.length) return;
   const edit: PivotEdit = {};
@@ -112,12 +117,10 @@ function apply() {
 </script>
 
 <style scoped>
-.pivot-controls > summary { cursor: pointer; width: fit-content; }
 .pivot-form { display: grid; gap: 12px; margin-top: 8px; }
 .pivot-axes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
 .pivot-form fieldset { border: 1px solid var(--sc-border-secondary); border-radius: 6px; margin: 0; min-width: 0; padding: 8px 12px; }
 .pivot-axis-fields { display: grid; gap: 4px; list-style: none; padding: 0; margin: 0 0 8px; }
 .pivot-axis-fields li, .pivot-measures, .pivot-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 .pivot-axis-fields li > span { flex: 1 1 8em; }
-.pivot-measures label { display: flex; align-items: center; gap: 6px; }
 </style>

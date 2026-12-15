@@ -263,7 +263,7 @@
         "TDesignButton"
       ],
       "officialComponent": "button",
-      "productionConsumerCount": 520,
+      "productionConsumerCount": 521,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -336,7 +336,7 @@
         "TDesignCheckbox"
       ],
       "officialComponent": "checkbox",
-      "productionConsumerCount": 19,
+      "productionConsumerCount": 22,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -372,7 +372,7 @@
         "TDesignCollapsePanel"
       ],
       "officialComponent": "collapse",
-      "productionConsumerCount": 13,
+      "productionConsumerCount": 16,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1018,7 +1018,7 @@
         "TDesignRadioGroup"
       ],
       "officialComponent": "radio",
-      "productionConsumerCount": 6,
+      "productionConsumerCount": 7,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,38 +1498,8 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "2946cffbe216a0701cac738177fe46c9cb9cae3078b981f240a3e0522bc4768d",
-  "rawBehaviorSurfaces": [
-    {
-      "assessment": "unassessed",
-      "productLayer": "P0-P2/P4",
-      "rawBehaviorTags": [
-        "details",
-        "input",
-        "select"
-      ],
-      "source": "frontend/apps/web/src/pages/AnalysisPage.vue"
-    },
-    {
-      "assessment": "unassessed",
-      "productLayer": "P0-P2/P4",
-      "rawBehaviorTags": [
-        "details",
-        "input",
-        "select"
-      ],
-      "source": "frontend/apps/web/src/pages/AnalysisPivotControls.vue"
-    },
-    {
-      "assessment": "unassessed",
-      "productLayer": "P0-P2/P4",
-      "rawBehaviorTags": [
-        "button",
-        "table"
-      ],
-      "source": "frontend/apps/web/src/pages/AnalysisPivotTable.vue"
-    }
-  ],
+  "inputDigest": "e0f50c6a3f3806d3bd0075f7f41f743ecf3ca99349d8ce4228d9115b6e65cba6",
+  "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",
   "scopeExclusions": [
@@ -1549,7 +1519,7 @@
     "not_required": 38,
     "officialComponents": 71,
     "requiredDrivers": 33,
-    "unassessedRawBehaviorSurfaces": 3,
+    "unassessedRawBehaviorSurfaces": 0,
     "unassessedRequiredTakeovers": 0
   }
 }

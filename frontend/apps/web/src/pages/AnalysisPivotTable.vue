@@ -1,6 +1,6 @@
 <template>
   <div v-if="matrix.rows.length" class="analysis-table-wrap">
-    <table class="analysis-table" :aria-label="title">
+    <ScSemanticTable class="analysis-table" :aria-label="title">
       <thead>
         <tr>
           <th scope="col" :rowspan="2">{{ labels.rowGroup }}</th>
@@ -35,12 +35,11 @@
           </th>
             <template v-for="column in matrix.columns" :key="column.key">
               <td v-for="measure in model.measures" :key="measure.name">
-                <button
+                <ScButton
                   v-if="model.drilldownAllowed && row.cells.has(column.key)"
-                  class="analysis-cell"
-                  type="button"
+                  class="analysis-cell" type="button" variant="ghost" appearance="metric" size="small"
                   @click="emit('drilldown', row.cells.get(column.key)!.key)"
-                >{{ displayMeasure(row.cells.get(column.key)?.measures[measure.name]) }}</button>
+                >{{ displayMeasure(row.cells.get(column.key)?.measures[measure.name]) }}</ScButton>
                 <span v-else>{{ displayMeasure(row.cells.get(column.key)?.measures[measure.name]) }}</span>
               </td>
             </template>
@@ -60,13 +59,14 @@
             </template>
           </tr>
         </tfoot>
-      </table>
+      </ScSemanticTable>
     </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import ScButton from '../components/design-system/ScButton.vue';
+import ScSemanticTable from '../components/design-system/ScSemanticTable.vue';
 import { buildPivotMatrix, type AnalysisSurfaceModel, type PivotAxis } from '../app/contracts/actionViewAnalysisContract';
 
 const props = defineProps<{

@@ -9,41 +9,34 @@
     <template v-else>
     <label v-if="model.measureOptions.length > 1" class="analysis-measure">
       {{ labels.measure }}
-      <select :value="model.measures[0]?.name" @change="selectMeasure">
+      <ScNativeSelect :value="model.measures[0]?.name" @change="selectMeasure">
         <option v-for="option in model.measureOptions" :key="option.name" :value="option.name">{{ option.label }}</option>
-      </select>
+      </ScNativeSelect>
     </label>
     <label v-if="model.searchGroups.length" class="analysis-measure">
       {{ labels.searchGroup }}
-      <select data-analysis-search-group :value="model.selectedSearchGroups.length > 1 ? null : model.selectedSearchGroups[0] ?? ''" @change="selectSearchGroup">
+      <ScNativeSelect data-analysis-search-group :value="model.selectedSearchGroups.length > 1 ? null : model.selectedSearchGroups[0] ?? ''" @change="selectSearchGroup">
         <option v-if="model.selectedSearchGroups.length > 1" :value="null" disabled>{{ labels.defaultGrouping }}</option>
         <option value="">{{ labels.viewGrouping }}</option>
         <option v-for="group in model.searchGroups" :key="group.key" :value="group.key">{{ group.label }}</option>
-      </select>
+      </ScNativeSelect>
     </label>
     <p v-if="model.defaultFilters.length" class="analysis-default-filters">
       {{ labels.defaultFilters }} {{ model.defaultFilters.join('、') }}
     </p>
     <div v-if="model.dateFilters.length" class="analysis-pivot-controls">
-      <details v-for="filter in model.dateFilters" :key="filter.key" :data-analysis-date-filter="filter.key"
-        :open="expandedDateFilter === filter.key">
-        <summary @click.prevent="emit('toggleDateFilter', filter.key)">
-          {{ filter.label }}
-          <span v-if="filter.activePeriods.length">
-            · {{ filter.options.filter(({ key }) => filter.activePeriods.includes(key)).map(({ label }) => label).join('、') }}
-          </span>
-        </summary>
+      <ScDisclosure v-for="filter in model.dateFilters" :key="filter.key" :data-analysis-date-filter="filter.key"
+        :title="dateFilterTitle(filter)" :open="expandedDateFilter === filter.key"
+        @update:open="emit('toggleDateFilter', filter.key)">
         <div class="analysis-period-options" role="group" :aria-label="filter.label">
-          <label v-for="option in filter.options" :key="option.key">
-            <input type="checkbox" :checked="filter.activePeriods.includes(option.key)"
-              @change="emit('searchPeriod', filter.key, option.key, ($event.target as HTMLInputElement).checked)">
-            {{ option.label }}
-          </label>
+          <ScCheckbox v-for="option in filter.options" :key="option.key" :label="option.label"
+            :checked="filter.activePeriods.includes(option.key)"
+            @change="emit('searchPeriod', filter.key, option.key, $event)" />
         </div>
-      </details>
+      </ScDisclosure>
     </div>
-    <details v-if="model.panel.length" :open="searchPanelOpen" data-analysis-search-panel>
-      <summary @click.prevent="emit('toggleSearchPanel')">{{ labels.searchPanel }}</summary>
+    <ScDisclosure v-if="model.panel.length" :title="labels.searchPanel" :open="searchPanelOpen" data-analysis-search-panel
+      @update:open="emit('toggleSearchPanel')">
       <fieldset v-for="section in model.panel" :key="section.id" :data-panel-section="section.id" class="analysis-facet">
         <legend>{{ section.label }}</legend>
         <span v-if="section.status !== 'available'">
@@ -51,19 +44,21 @@
         </span>
         <template v-else>
           <div class="analysis-period-options" :class="{ 'analysis-facet-tree': section.hierarchical }">
-            <label v-for="option in section.values" :key="option.id"
+            <div v-for="option in section.values" :key="option.id"
               :style="section.hierarchical ? { marginInlineStart: `${option.depth * 1.25}rem` } : undefined">
-              <input :type="section.select === 'one' ? 'radio' : 'checkbox'" :name="section.id"
-                :checked="section.activeValues.includes(option.id)"
-                @change="selectPanelValue(section, option.id, ($event.target as HTMLInputElement).checked)">
-              {{ option.label }}<span v-if="option.count !== undefined">（{{ option.count }}）</span>
-            </label>
+              <ScRadio v-if="section.select === 'one'" :value="option.id" :name="section.id"
+                :label="panelOptionLabel(option)" :checked="section.activeValues.includes(option.id)"
+                @change="selectPanelValue(section, option.id, $event)"
+              >{{ panelOptionLabel(option) }}</ScRadio>
+              <ScCheckbox v-else :label="panelOptionLabel(option)" :checked="section.activeValues.includes(option.id)"
+                @change="selectPanelValue(section, option.id, $event)" />
+            </div>
           </div>
           <ScButton v-if="section.activeValues.length" type="button" size="small" variant="ghost"
             @click="emit('searchPanel', section.id, [])">{{ labels.panelClear }}</ScButton>
         </template>
       </fieldset>
-    </details>
+    </ScDisclosure>
     <AnalysisPivotControls v-if="model.pivotOptions" :options="model.pivotOptions"
       :measures="activeMeasureNames" :axis-locked="model.selectedSearchGroups.length > 0"
       :customized="pivotCustomized" :labels="labels" @apply="emit('pivotEdit', $event)" @reset="emit('pivotReset')"
@@ -71,9 +66,9 @@
     <div v-if="model.intervals.length" class="analysis-pivot-controls">
       <label v-for="item in model.intervals" :key="item.field.name" class="analysis-measure">
         {{ item.field.label }}{{ labels.interval }}
-        <select :data-analysis-interval="item.field.name" :value="item.value" @change="selectInterval(item.field.name, $event)">
+        <ScNativeSelect :data-analysis-interval="item.field.name" :value="item.value" @change="selectInterval(item.field.name, $event)">
           <option v-for="option in item.options" :key="option" :value="option">{{ labels.intervalLabels[option] ?? option }}</option>
-        </select>
+        </ScNativeSelect>
       </label>
     </div>
     <div v-if="model.pivotLevels && !model.selectedSearchGroups.length && (pivotLimits.row || pivotLimits.column)" class="analysis-pivot-controls">
@@ -181,6 +176,10 @@ import AnalysisPivotControls from './AnalysisPivotControls.vue';
 import AnalysisPivotTable from './AnalysisPivotTable.vue';
 import ChartDatasetPanel from '../components/chart/ChartDatasetPanel.vue';
 import ScButton from '../components/design-system/ScButton.vue';
+import ScCheckbox from '../components/design-system/ScCheckbox.vue';
+import ScDisclosure from '../components/design-system/ScDisclosure.vue';
+import ScNativeSelect from '../components/design-system/ScNativeSelect.vue';
+import ScRadio from '../components/design-system/ScRadio.vue';
 import ScEmptyState from '../components/design-system/ScEmptyState.vue';
 import ScInlineState from '../components/design-system/ScInlineState.vue';
 import { buildAnalysisChart, type AnalysisBranchState, type AnalysisPanelSection, type AnalysisPanelValue, type AnalysisSurfaceModel, type AnalysisViewType, type PivotAxis, type PivotEdit } from '../app/contracts/actionViewAnalysisContract';
@@ -224,6 +223,15 @@ const emit = defineEmits<{ toggleSearchPanel: []; searchPanel: [key: string, val
 const activeMeasureNames = computed(() => props.model?.measures.map(({ name }) => name) ?? []);
 const expanded = computed(() => props.branches.map(({ id }) => id));
 const chart = computed(() => props.model?.viewType === 'graph' ? buildAnalysisChart(props.model, props.title, props.labels.totalLabel) : null);
+
+function dateFilterTitle(filter: AnalysisSurfaceModel['dateFilters'][number]) {
+  const labels = filter.options.filter(({ key }) => filter.activePeriods.includes(key)).map(({ label }) => label);
+  return labels.length ? `${filter.label} · ${labels.join('、')}` : filter.label;
+}
+
+function panelOptionLabel(option: AnalysisPanelSection['values'][number]) {
+  return option.count === undefined ? option.label : `${option.label}（${option.count}）`;
+}
 
 function selectPanelValue(section: AnalysisPanelSection, value: AnalysisPanelValue, checked: boolean) {
   const selected = new Set(section.select === 'one' ? [] : section.activeValues);
@@ -270,7 +278,6 @@ function openChartGroup(point: { seriesIndex: number; dataIndex: number }) {
 .analysis-period-options { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 8px 0; }
 .analysis-facet-tree { flex-direction: column; align-items: flex-start; }
 .analysis-facet { border: 0; margin: 8px 0; padding: 0; }
-.analysis-period-options label { display: inline-flex; align-items: center; gap: 4px; }
 .analysis-branch { display: grid; gap: 8px; border-top: 1px solid var(--sc-border-secondary); padding-top: 12px; }
 .analysis-branch-header { display: flex; align-items: center; justify-content: space-between; }
 .analysis-branch-header h3 { margin: 0; }
