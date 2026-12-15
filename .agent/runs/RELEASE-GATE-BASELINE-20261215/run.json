@@ -27,7 +27,8 @@
     "scripts/verify/frontend_action_view_page_actions_guard.py",
     "scripts/verify/test_frontend_action_view_page_actions_guard.py",
     "scripts/verify/contract_v2_entry_equivalence_guard.py",
-    "scripts/verify/test_contract_v2_entry_equivalence_guard.py"
+    "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
+    "scripts/verify/data_scope_declarations.json"
   ],
   "environment": {
     "kind": "runtime",
@@ -138,6 +139,16 @@
         "frontend/apps/web/src/app/contracts/v2/client.ts",
         "addons/smart_core/handlers/ui_contract_v2.py"
       ]
+    },
+    "batch_company_boundary": {
+      "target": "verify.sc_data_scope.rule_coverage",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/data_scope_declarations.json",
+        "addons/smart_core/core/batch_result_protocol.py",
+        "addons/smart_core/handlers/api_data_batch.py",
+        "addons/smart_core/models/api_data_batch_result.py"
+      ]
     }
   },
   "blockers": [],
@@ -150,6 +161,7 @@
     "initial_remote_frontend": ".runtime/release-gate-baseline/remote-frontend-initial.log",
     "frontend_broad_baseline": ".runtime/release-gate-baseline/frontend-release-unit.log",
     "remote_l3_verified": ".runtime/release-gate-baseline/l3-remote/verified.json",
-    "remote_entry_equivalence_failure": ".runtime/release-gate-baseline/remote-professional-final.log"
+    "remote_entry_equivalence_failure": ".runtime/release-gate-baseline/remote-professional-final.log",
+    "company_scope_declaration_check": ".runtime/release-gate-baseline/data-scope-fixed.log"
   }
 }
