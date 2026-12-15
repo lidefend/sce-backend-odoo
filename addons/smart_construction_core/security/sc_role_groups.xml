@@ -161,6 +161,16 @@
             ])]"/>
         </record>
 
+        <record id="group_sc_role_purchase_manager" model="res.groups">
+            <field name="name">SC 角色 - 采购主管</field>
+            <field name="category_id" ref="smart_construction_core.module_category_smart_construction"/>
+            <field name="implied_ids" eval="[(6, 0, [
+                ref('smart_construction_core.group_sc_cap_project_workspace_read'),
+                ref('smart_construction_core.group_sc_cap_project_company_read'),
+                ref('smart_construction_core.group_sc_cap_purchase_manager')
+            ])]"/>
+        </record>
+
         <!-- 财务角色 -->
         <record id="group_sc_role_finance_user" model="res.groups">
             <field name="name">SC 角色 - 财务经办</field>

@@ -1,0 +1,34 @@
+schema_version: 1
+goal:
+  id: INIT-DATA-04C-02B-PURCHASE-MANAGER-ROLE-20261215
+  title: Add the standard enterprise purchase manager role
+  status: active
+  formal_product_layer: P1
+  layer_target: Standard enterprise role catalog, role identity group and derived approval-audit facts
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: enterprise_standard_product_fact
+  objective: Add one standard enterprise purchase manager role that reuses the existing purchase approval capability group, without widening purchase operators or material managers and without enabling purchase approval by default.
+  why_here: The standard enterprise role catalog and purchase capability mapping are construction-industry product facts. Existing Odoo and SC capability groups remain the sole physical authorization authority.
+  why_not_elsewhere:
+    - No new capability group, ACL framework or approval engine is introduced.
+    - The purchase approval capability group keeps its existing inherited permissions.
+    - The purchase approval rule remains disabled with its existing suggested step and XMLID.
+    - G-004 effective-approver validation and later dynamic-approver topics remain separate.
+    - Deployment, Practice, persistent migration and user acceptance are outside this batch.
+  acceptance:
+    - The standard enterprise role catalog contains nineteen roles, including purchase_manager as the only new role.
+    - purchase_manager binds the existing group_sc_cap_purchase_manager through an enterprise identity group and is available through the existing role import, assignment and revocation path.
+    - purchase_user and material_manager do not acquire purchase approval capability or approval qualification.
+    - The purchase approval policy remains disabled with its existing suggested step and XMLID.
+    - The sole product fact selector proves installed role facts, assignment, authorization and revocation for purchase_manager.
+    - The sole product fact selector proves that the purchase manager can see and open the installed procurement request and inquiry Contract V2 scenes through the existing role assignment.
+    - Role authority and approval audit evidence report G-001 closed only when the installed purchaser-manager role is enabled in the installation company; no other approval gap is closed.
+  exclusions:
+    - Existing purchase capability-group inheritance or ACL changes
+    - Enabling purchase approval or seeding approvers
+    - G-004 and other approval runtime gaps
+    - Frontend runtime, Practice, historical migration, deployment and automatic merge
+    - General Odoo ORM suites, full module ORM and browser matrices
+  rollback: Revert the single topic PR; the previous eighteen-role catalog and generated evidence are restored without a persistent database migration.
+  run: .agent/runs/INIT-DATA-04C-02B-PURCHASE-MANAGER-ROLE-20261215/run.json

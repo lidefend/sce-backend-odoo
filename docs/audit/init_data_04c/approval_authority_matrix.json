@@ -2474,11 +2474,11 @@
     {
       "gap_id": "G-001",
       "impacted_business": "purchase.order",
-      "observed_behavior": "purchase_manager has no source role in the 18 standard roles; the approval group is separate capability-only membership",
+      "observed_behavior": "purchase_manager 标准角色在安装公司 #1 中已启用，物化角色版本绑定 group_sc_cap_purchase_manager，并声明 purchase.approve",
       "priority": "P1",
-      "recommendation_owner": "INIT-DATA-04C-02 role/position design",
-      "source_evidence": "docs/audit/init_data_04b/role_authority_matrix.json|addons/smart_construction_core/models/support/approval_policy.py:78",
-      "status": "GAP",
+      "recommendation_owner": "CLOSED by INIT-DATA-04C-02B standard purchase manager role",
+      "source_evidence": "docs/audit/init_data_04b/role_authority_matrix.json|addons/smart_construction_core/models/support/approval_policy.py:78|docs/audit/init_data_04c/approval_runtime_evidence.json",
+      "status": "CLOSED",
       "title": "采购审批岗位无标准企业角色承接"
     },
     {
@@ -6148,7 +6148,7 @@
       "company_scope": "Tier Definition is company-scoped; group membership itself is global; record rules and workbench authorization gate cross-company access",
       "current_group_user_count": 0,
       "duplicate_group": "false",
-      "empty_in_standard_roles": "true",
+      "empty_in_standard_roles": "false",
       "evidence": "addons/smart_construction_core/models/support/approval_policy.py:70|addons_external/oca_server_ux/base_tier_validation/models/tier_review.py:156",
       "group_xmlid": "smart_construction_core.group_sc_cap_purchase_manager",
       "label_mismatch": "false",
@@ -6158,9 +6158,9 @@
       "scope_key": "purchase_manager",
       "scope_label": "采购审核人",
       "shared_group_with": "",
-      "standard_role_count": 0,
-      "standard_role_labels": "",
-      "standard_roles": "",
+      "standard_role_count": 1,
+      "standard_role_labels": "采购主管",
+      "standard_roles": "purchase_manager",
       "verification_status": "STATIC_ONLY"
     },
     {
@@ -6372,7 +6372,7 @@
   ],
   "runtime_evidence": {
     "cleanup": "removed",
-    "installed_source_digest": "90cadecc5c8019c17a903384daee56c6adb1ec8f41b7e87a6e1de22bc8384da7",
+    "installed_source_digest": "6008250b7d5d35b0cfca5e401c7619b694fb50cfbcad1c32ce22ec01b8607d7d",
     "path": "docs/audit/init_data_04c/approval_runtime_evidence.json",
     "present": true,
     "summary": {
@@ -6381,6 +6381,9 @@
       "approval_scope_count": 17,
       "approval_scope_xmlid_count": 17,
       "initial_approval_instance_count": 0,
+      "installed_business_role_count": 19,
+      "installed_enterprise_role_count": 19,
+      "installed_role_catalog_count": 22,
       "missing_source_step_xmlids": [],
       "policy_count": 15,
       "policy_xmlid_count": 15,
@@ -6419,7 +6422,7 @@
     "verification_status": "STATIC_ONLY",
     "xml_files_scanned": 364
   },
-  "source_digest": "90cadecc5c8019c17a903384daee56c6adb1ec8f41b7e87a6e1de22bc8384da7",
+  "source_digest": "6008250b7d5d35b0cfca5e401c7619b694fb50cfbcad1c32ce22ec01b8607d7d",
   "status_definitions": {
     "CLOSED": "已由当前源码事实及对应安装回读对账关闭，作用范围仅限该登记缺口。",
     "GAP": "已确认的配置、权限、生命周期或初始化缺口，本批只登记不修复。",
@@ -6465,8 +6468,8 @@
     "fresh_install_empty_approval_scopes": 17,
     "fresh_install_populated_approval_scopes": 0,
     "gaps": 12,
-    "gaps_closed": 3,
-    "gaps_open": 9,
+    "gaps_closed": 4,
+    "gaps_open": 8,
     "inactive_orphan_tier_definitions": 0,
     "installed_active_tier_definitions": 0,
     "installed_policies": 15,
@@ -6489,7 +6492,7 @@
     "seed_policies_requiring_approval": 0,
     "seed_policies_with_one_suggested_step": 15,
     "source_files_scanned": 1391,
-    "standard_roles": 18,
+    "standard_roles": 19,
     "tier_definition_duplicate_step_links": 0,
     "tier_definition_exact_match_steps": 15,
     "tier_definition_field_mismatches": 0,
@@ -6504,8 +6507,7 @@
     "tier_server_action_mapped_models": 49,
     "tier_server_actions": 98,
     "unassigned_standard_scopes": [
-      "business_admin",
-      "purchase_manager"
+      "business_admin"
     ],
     "unclaimed_tier_server_actions": 0,
     "unified_lifecycle_models": 50,

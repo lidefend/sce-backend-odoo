@@ -3,7 +3,7 @@
   "id": "NATIVE-ANALYSIS-20261215",
   "branch": "feature/native-analysis-20261215",
   "status": "verification_pending",
-  "baseline_sha": "ce5b04d0f8710d8865409f34e8c63483bb8110af",
+  "baseline_sha": "2828c240974f7c03dc338b0279dccdc994d51ef4",
   "goal": ".agent/goals/NATIVE-ANALYSIS-20261215.yaml",
   "record": "docs/ops/iterations/native_analysis_20261215.md",
   "scope": [
@@ -221,7 +221,7 @@
     "结算合规可见性门禁。主线 ce5b04d0f 与候选 e0a3529d6 的 payment.request 读取资格对齐断言均出现相同的 8 个分组失败。R2 未修改结算和生产权限。",
     "基线人民币金额断言移交第二条线。ce5b04d0f 与 be47d05de 的同环境回执均在 en-US 默认语言下复现。"
   ],
-  "next_exact_step": "Read back exact PR #1271 R3 HEAD and required checks before independent review. Track the baseline CNY locale issue on the second workstream.",
+  "next_exact_step": "Check the sole installed product fact selector on the synced main, then verify the shared release baseline and exact PR integration.",
   "verification_results": {
     "installed_candidate": "20d1cf29c5982414bcb3944fb822f1d7bf05ff9e",
     "installed_receipt": ".runtime/test-baseline/1797312383651971619/receipt.json",

@@ -1,0 +1,174 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "ce5b04d0f8710d8865409f34e8c63483bb8110af",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-04C-02B-PURCHASE-MANAGER-ROLE-20261215.yaml",
+    ".agent/runs/INIT-DATA-04C-02B-PURCHASE-MANAGER-ROLE-20261215/run.json",
+    "docs/ops/iterations/init_data_04c_02b_purchase_manager_role_20261215.md",
+    "addons/smart_construction_core/security/sc_role_groups.xml",
+    "addons/smart_construction_core/security/runtime_user_permission_groups.xml",
+    "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+    "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "config/frontend/role_surface_exposure_declarations_v1.json",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "scripts/audit/approval_authority_audit.py",
+    "scripts/audit/test_approval_authority_audit.py",
+    "scripts/audit/build_role_authority_matrix.py",
+    "scripts/verify/user_role_approval_matrix_guard.py",
+    "docs/audit/init_data_04c/approval_authority_audit.md",
+    "docs/audit/init_data_04c/approval_authority_matrix.json",
+    "docs/audit/init_data_04c/approval_business_inventory.csv",
+    "docs/audit/init_data_04c/approval_initialization_inventory.csv",
+    "docs/audit/init_data_04c/approval_role_scope_matrix.csv",
+    "docs/audit/init_data_04c/approval_runtime_behavior.csv",
+    "docs/audit/init_data_04c/approval_configuration_surface.csv",
+    "docs/audit/init_data_04c/approval_execution_closure.csv",
+    "docs/audit/init_data_04c/approval_gap_register.csv",
+    "docs/audit/init_data_04c/approval_runtime_evidence.json",
+    "docs/audit/init_data_04b/candidate_role_feasibility.csv",
+    "docs/audit/init_data_04b/project_amount_authorization_matrix.csv",
+    "docs/audit/init_data_04b/project_data_scope_alignment.csv",
+    "docs/audit/init_data_04b/role_authority_audit.md",
+    "docs/audit/init_data_04b/role_authority_matrix.json",
+    "docs/audit/init_data_04b/role_authority_matrix_summary.csv",
+    "docs/audit/init_data_04b/role_prohibited_responsibility_alignment.csv",
+    "docs/audit/init_data_04b/role_scenario_visibility_matrix.csv",
+    "docs/audit/init_data_04b/standard_role_catalog.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.csv",
+    "docs/audit/init_data_01/init_data_fact_inventory.json",
+    "docs/audit/init_data_01/init_data_fact_inventory.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local Make tools and the registered disposable standard-install runtime; no persistent database or service identity is reused."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected role, policy, audit and generated-evidence checks plus the sole governed product fact selector; refresh runtime evidence only from its governed isolated installation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact PR head and current target base on the four required protected checks before review."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a PR batch; release qualification is evaluated only after mainline integration and does not substitute for PR CI."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The canonical product role catalog and frontend exposure declaration change together; no frontend runtime code changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "product_fact_closure": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ],
+      "readback": {
+        "artifact": ".runtime/init-data-04c-02b-product-fact-closure.log"
+      }
+    },
+    "role_authority_matrix": {
+      "target": "verify.init_data.role_authority_matrix.audit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/audit/build_role_authority_matrix.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "docs/audit/init_data_04b",
+        "make/init_data_audit.mk"
+      ]
+    },
+    "approval_audit_unit": {
+      "target": "verify.init_data.approval_audit.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/audit/approval_authority_audit.py",
+        "scripts/audit/test_approval_authority_audit.py",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
+        "make/init_data_audit.mk"
+      ]
+    },
+    "approval_audit_static": {
+      "target": "verify.init_data.approval_audit.static",
+      "kind": "offline",
+      "inputs": [
+        "scripts/audit/approval_authority_audit.py",
+        "docs/audit/init_data_04c",
+        "addons/smart_construction_core/data",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
+        "make/init_data_audit.mk"
+      ]
+    },
+    "approval_audit_runtime": {
+      "target": "verify.init_data.approval_audit.runtime",
+      "kind": "runtime",
+      "inputs": [
+        "scripts/audit/approval_authority_audit.py",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
+        "make/init_data_audit.mk"
+      ]
+    },
+    "workflow_action_semantics": {
+      "target": "verify.workflow_action_semantics.guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+        "scripts/verify/workflow_action_semantics_completeness_guard.py"
+      ]
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "kind": "offline",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals",
+        ".agent/runs",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "make/codex.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the R1 audit and scene-reachability corrections on the existing branch, update PR #1273, then read the new exact head and four required CI results; do not merge or deploy.",
+  "id": "INIT-DATA-04C-02B-PURCHASE-MANAGER-ROLE-20261215",
+  "branch": "feature/init-data-04c-02b-purchase-manager-role",
+  "status": "active",
+  "goal": ".agent/goals/INIT-DATA-04C-02B-PURCHASE-MANAGER-ROLE-20261215.yaml",
+  "record": "docs/ops/iterations/init_data_04c_02b_purchase_manager_role_20261215.md"
+}

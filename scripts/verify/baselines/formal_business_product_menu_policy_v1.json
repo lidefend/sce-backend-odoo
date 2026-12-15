@@ -37,8 +37,8 @@
   "role_catalog": {
     "catalog_version": "v1",
     "source_authority": "formal_business_product_menu_policy.v1",
-    "basis": "18 standard enterprise business roles plus independent platform, experience and controlled compatibility identities",
-    "delivery_rule": "default_roles is the identity catalog carried by the product contract. Rows marked enterprise_role=true are the 18 standard enterprise roles materialized by product-default initialization; rows marked enterprise_role=false remain independent platform, experience or controlled identities and are never imported into the enterprise role catalog. A role declaration never grants access by itself: delivered authority remains the intersection with the principal's real group, field and record-rule facts. Each enterprise role declares its responsibility, prohibited duties, capability combination, project amount categories, data scope and enterprise-rule approval handling.",
+    "basis": "standard enterprise business roles plus independent platform, experience and controlled compatibility identities",
+    "delivery_rule": "default_roles is the identity catalog carried by the product contract. Rows marked enterprise_role=true are the standard enterprise roles materialized by product-default initialization; rows marked enterprise_role=false remain independent platform, experience or controlled identities and are never imported into the enterprise role catalog. A role declaration never grants access by itself: delivered authority remains the intersection with the principal's real group, field and record-rule facts. Each enterprise role declares its responsibility, prohibited duties, capability combination, project amount categories, data scope and enterprise-rule approval handling.",
     "synthetic_role_codes": [
       "restricted"
     ],
@@ -489,9 +489,36 @@
         ]
       },
       {
+        "role_code": "purchase_manager",
+        "label": "采购主管",
+        "precedence": 77,
+        "enterprise_role": true,
+        "company_scope_mode": "authorized_companies",
+        "operation_strategy_scope": "all",
+        "description": "统筹采购询价、采购订单和采购履约，并承担企业审批规则指定的采购审核。",
+        "prohibited_responsibilities": [
+          "不自动获得物资审批、库存收发、财务付款、会计核算或税务申报能力",
+          "不默认执行采购审批，也不预置实际审批人员",
+          "不维护企业角色、人员授权、审批策略或系统配置"
+        ],
+        "project_amount_access": [],
+        "project_data_scope": "authorized_company_projects",
+        "approval_handling": "enterprise_rules",
+        "business_capabilities": [
+          "project.view",
+          "purchase.approve",
+          "purchase.operate",
+          "purchase.view"
+        ],
+        "exclusive_surface": false,
+        "group_xmlids": [
+          "smart_construction_core.group_sc_role_purchase_manager"
+        ]
+      },
+      {
         "role_code": "material_user",
         "label": "物资经办",
-        "precedence": 77,
+        "precedence": 78,
         "enterprise_role": true,
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
@@ -517,7 +544,7 @@
       {
         "role_code": "material_manager",
         "label": "物资主管",
-        "precedence": 78,
+        "precedence": 79,
         "enterprise_role": true,
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
@@ -544,7 +571,7 @@
       {
         "role_code": "settlement_user",
         "label": "结算经办",
-        "precedence": 79,
+        "precedence": 80,
         "enterprise_role": true,
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
@@ -575,7 +602,7 @@
       {
         "role_code": "cost",
         "label": "成本管理",
-        "precedence": 80,
+        "precedence": 81,
         "enterprise_role": true,
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
@@ -609,7 +636,7 @@
       {
         "role_code": "settlement_manager",
         "label": "结算主管",
-        "precedence": 82,
+        "precedence": 83,
         "enterprise_role": true,
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
@@ -642,7 +669,7 @@
       {
         "role_code": "accounting",
         "label": "会计账务",
-        "precedence": 85,
+        "precedence": 86,
         "enterprise_role": true,
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
@@ -674,7 +701,7 @@
       {
         "role_code": "project_member",
         "label": "项目成员",
-        "precedence": 90,
+        "precedence": 91,
         "enterprise_role": true,
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
@@ -702,7 +729,7 @@
       {
         "role_code": "partner_manager",
         "label": "客商资料管理员",
-        "precedence": 95,
+        "precedence": 96,
         "enterprise_role": true,
         "company_scope_mode": "authorized_companies",
         "operation_strategy_scope": "all",
@@ -892,6 +919,12 @@
           "partner_manager": {
             "landing_scene_candidates": [
               "workspace.home"
+            ]
+          },
+          "purchase_manager": {
+            "landing_scene_candidates": [
+              "workspace.home",
+              "projects.list"
             ]
           }
         }
@@ -13069,6 +13102,12 @@
           "partner_manager": {
             "landing_scene_candidates": [
               "workspace.home"
+            ]
+          },
+          "purchase_manager": {
+            "landing_scene_candidates": [
+              "workspace.home",
+              "projects.list"
             ]
           }
         }
