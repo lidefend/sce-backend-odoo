@@ -4,8 +4,8 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5491`
-- Files requiring split plan: `98`
+- Scanned files: `5493`
+- Files requiring split plan: `99`
 - Files above warning threshold: `181`
 
 ## Split Plan Required
@@ -34,6 +34,7 @@ Generated from repository source files. This report is informational during the 
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3416 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3409 | Python source | `addons/smart_core/delivery/menu_service.py` |
+| 3382 | Python source | `scripts/audit/approval_authority_audit.py` |
 | 3183 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3098 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3049 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
@@ -323,6 +324,7 @@ Generated from repository source files. This report is informational during the 
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3416 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3409 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |
+| 3382 | split_plan_required | Python source | `scripts/audit/approval_authority_audit.py` |
 | 3183 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 3098 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3049 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
@@ -380,7 +382,6 @@ Generated from repository source files. This report is informational during the 
 | 1679 | split_plan_required | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1665 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1652 | split_plan_required | Python source | `scripts/release/release_publication.py` |
-| 1645 | split_plan_required | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 
 ## Interpretation
 

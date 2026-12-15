@@ -1,0 +1,217 @@
+{
+  "schema_version": 2,
+  "id": "INIT-DATA-04C-01-APPROVAL-AUTHORITY-20261215",
+  "branch": "audit/init-data-04c-01-approval-authority",
+  "status": "verification_pending",
+  "baseline_sha": "c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50",
+  "goal": ".agent/goals/INIT-DATA-04C-01-APPROVAL-AUTHORITY-20261215.yaml",
+  "record": "docs/ops/iterations/init_data_04c_01_approval_authority_20261215.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/INIT-DATA-04C-01-APPROVAL-AUTHORITY-20261215.yaml",
+    ".agent/runs/INIT-DATA-04C-01-APPROVAL-AUTHORITY-20261215/run.json",
+    "docs/ops/iterations/init_data_04c_01_approval_authority_20261215.md",
+    "docs/audit/init_data_04c/approval_authority_audit.md",
+    "docs/audit/init_data_04c/approval_business_inventory.csv",
+    "docs/audit/init_data_04c/approval_initialization_inventory.csv",
+    "docs/audit/init_data_04c/approval_role_scope_matrix.csv",
+    "docs/audit/init_data_04c/approval_runtime_behavior.csv",
+    "docs/audit/init_data_04c/approval_configuration_surface.csv",
+    "docs/audit/init_data_04c/approval_execution_closure.csv",
+    "docs/audit/init_data_04c/approval_gap_register.csv",
+    "docs/audit/init_data_04c/approval_authority_matrix.json",
+    "docs/audit/init_data_04c/approval_runtime_evidence.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "make/init_data_audit.mk",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/audit/approval_authority_audit.py",
+    "scripts/audit/test_approval_authority_audit.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing offline Python checks and the registered local.clean profile through the existing disposable init-data audit helpers; no persistent development, sample, acceptance, customer or production database mutation."
+  },
+  "layer": {
+    "formal_product_layer": "P4 read-only approval audit",
+    "layer_target": "Source, initialization, installed database and role-to-approval reconciliation",
+    "module": [
+      "smart_core",
+      "smart_construction_core",
+      "smart_construction_scene"
+    ],
+    "standard_vs_user_specific": "platform audit of standard construction product facts",
+    "why_here": "The audit spans XML/Python initialization, OCA Tier Validation, standard enterprise roles and backend configuration/workbench surfaces.",
+    "why_not_elsewhere": [
+      "No product behavior is changed.",
+      "Default approval policies are a later owner design decision.",
+      "Audit output is not a regular CI gate or product delivery claim."
+    ],
+    "blast_radius": "Audit tooling, generated reports and run metadata only; product runtime and installed business data are untouched.",
+    "exclusions": [
+      "product source and initialization data",
+      "standard role or permission changes",
+      "default approval policy design",
+      "frontend, Practice, migration and deployment"
+    ]
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.init_data.approval_audit.unit verify.init_data.approval_audit.static",
+      "reason": "Non-zero unit checks for source parsing, missing-position detection and deterministic output, followed by generated-evidence consistency."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The standalone audit tool, generated reports and repository metadata must integrate against the current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This read-only audit does not qualify or deploy a product release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend runtime or shared contract production code is changed."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "approval_audit_unit": {
+      "target": "verify.init_data.approval_audit.unit",
+      "inputs": [
+        "scripts/audit/approval_authority_audit.py",
+        "scripts/audit/test_approval_authority_audit.py",
+        "make/init_data_audit.mk",
+        "Makefile"
+      ],
+      "kind": "offline"
+    },
+    "approval_audit_static": {
+      "target": "verify.init_data.approval_audit.static",
+      "inputs": [
+        "scripts/audit/approval_authority_audit.py",
+        "scripts/audit/test_approval_authority_audit.py",
+        "addons/smart_construction_core/models/support/approval_policy.py",
+        "addons/smart_construction_core/models/support/approval_scope.py",
+        "addons/smart_construction_core/models/support/tier_definition_ext.py",
+        "addons/smart_construction_core/data/approval_policy_seed.xml",
+        "addons/smart_construction_core/data/approval_scope_seed.xml",
+        "addons/smart_construction_core/data/approval_policy_tier_sync.xml",
+        "addons/smart_construction_core/handlers/approval_policy_configuration.py",
+        "addons/smart_construction_core/services/review_work_item_service.py",
+        "docs/audit/init_data_04b/role_authority_matrix.json",
+        "docs/audit/init_data_04c/approval_runtime_evidence.json",
+        "docs/audit/init_data_04c"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/INIT-DATA-04C-01-APPROVAL-AUTHORITY-20261215.yaml",
+        ".agent/runs/INIT-DATA-04C-01-APPROVAL-AUTHORITY-20261215/run.json",
+        "docs/ops/iterations/init_data_04c_01_approval_authority_20261215.md"
+      ],
+      "kind": "offline"
+    },
+    "verification_lane_coverage": {
+      "target": "verify.verification.lane_coverage",
+      "inputs": [
+        "scripts/audit/verification_lane_coverage.py",
+        "scripts/audit/test_verification_lane_coverage.py",
+        "scripts/audit/verification_lane_baseline.json",
+        "scripts/audit/verification_lane_dispositions.json",
+        "scripts/audit/verification_lane_exemptions.json",
+        "make/guards.mk",
+        "make/init_data_audit.mk",
+        "Makefile"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "layer": "L0 identity and preflight",
+      "command": "make agent.pitfalls.read; git identity and worktree preflight",
+      "stage_identity": "main=c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50; audit/init-data-04c-01-approval-authority clean",
+      "status": "passed",
+      "note": "Independent audit worktree created through the governed workspace entry; no persistent environment or product source changed."
+    },
+    {
+      "layer": "gate responsibility preflight",
+      "command": "stable-baseline invariant responsibility declaration",
+      "stage_identity": "HEAD=c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50 plus audit-only uncommitted scope",
+      "status": "passed",
+      "note": "Required: exact identity, unit/static audit checks and exact-head PR CI. Excluded: product runtime baseline, contract freeze, frontend build/browser, Quick, release and deployment because no product source or contract changes."
+    },
+    {
+      "layer": "L1/L2 audit tooling",
+      "command": "make verify.init_data.approval_audit.unit",
+      "stage_identity": "HEAD=c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50 plus audit-only dirty scope",
+      "status": "passed",
+      "test_count": 10,
+      "note": "Source parsing, template replacement, role/position mapping, Server Action completeness, gap detection and deterministic generation passed."
+    },
+    {
+      "layer": "L1 generated evidence",
+      "command": "make verify.init_data.approval_audit.static",
+      "stage_identity": "HEAD=c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50 plus audit-only dirty scope",
+      "status": "passed",
+      "test_count": 10,
+      "note": "Regenerated reports are byte-identical and the committed installed-database evidence matches the current source digest."
+    },
+    {
+      "layer": "L2 isolated installation readback",
+      "command": "make verify.init_data.approval_audit.runtime",
+      "stage_identity": "disposable local.clean database sc_appr_audit_5b8bb68bad; source digest 826d77ea0c68f80217a93e7b34ddbbdcabc1b93d8c6ad394be8794731df8ac69",
+      "status": "passed",
+      "note": "Captured 15 policies, 35 steps, 27 xmlidless steps, 17 positions, 42 Tier Definitions (35 matched and 7 inactive orphans). The database was removed through the registered profile and independently read back as absent. This verifies installation facts, not business approval execution."
+    },
+    {
+      "layer": "L1 governance ledger",
+      "command": "make verify.agent.ledger.unit",
+      "stage_identity": "HEAD=c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50 plus audit-only dirty scope",
+      "status": "passed",
+      "test_count": 18,
+      "note": "Active-run binding, goal/run/record consistency and target declarations passed."
+    },
+    {
+      "layer": "L1 repository generated evidence",
+      "command": "make ci.generated_evidence.preflight",
+      "stage_identity": "HEAD=c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50 plus audit-only dirty scope",
+      "status": "passed",
+      "test_count": 18,
+      "note": "Generated test inventory, complexity report, split queue, frontend component-driver inventory and contract evidence are current after adding the audit scripts. This platform gate does not replace the audit checks."
+    },
+    {
+      "layer": "L1 verification-lane accounting",
+      "command": "make audit.verification.lane_coverage.check",
+      "stage_identity": "HEAD=c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50 plus audit-only dirty scope",
+      "status": "passed",
+      "test_count": 77,
+      "note": "The two new zero-reference Make targets were registered as on-demand data-governance audit entries and added to the frozen identity ratchet; no Quick, scheduled CI or product gate was expanded."
+    },
+    {
+      "layer": "local unified enumeration",
+      "command": "make ci.local.iteration",
+      "stage_identity": "HEAD=c3fbba9648d3effe4a7597f9bb49b0b4cf17ef50 plus audit-only dirty scope",
+      "status": "not_run",
+      "failure_class": "scope_excluded",
+      "note": "The first attempt stopped because the independent worktree lacked frontend node_modules; this was recovered through the governed offline entry make fe.install.cached. The impact plan required only governance_static, while the generalized execution list still contained unrelated product frontend and ORM targets. Per this audit-only batch boundary, those targets were not executed; the exact audit unit/static/ledger checks and generated-evidence preflight were used instead."
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Publish one exact-head PR in review mode and observe the four required checks without merging or changing product policies."
+}

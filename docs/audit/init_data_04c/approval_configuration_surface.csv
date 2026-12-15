@@ -1,0 +1,13 @@
+capability,status,behavior,evidence,verification_status
+查看全部可配置审批业务,SUPPORTED,审批规则 selection 提供 50 个业务模型，规则页按业务模型读取当前公司或共享规则。,addons/smart_construction_core/handlers/approval_policy_configuration.py:223,STATIC_ONLY
+启用、关闭审批,SUPPORTED,approval_required/mode 归一化后保存，并同步 Tier Definition。,addons/smart_construction_core/handlers/approval_policy_configuration.py:242,STATIC_ONLY
+增加审批步骤,SUPPORTED,steps_set 对缺少 id 的步骤创建新 sc.approval.step，并重写 sequence。,addons/smart_construction_core/handlers/approval_policy_configuration.py:425,STATIC_ONLY
+删除审批步骤,PARTIAL,低代码 steps_set 对缺失步骤执行 active=false，不物理 unlink；原生表单可删除 one2many 行。,addons/smart_construction_core/handlers/approval_policy_configuration.py:431,STATIC_ONLY
+调整审批顺序,SUPPORTED,steps_set 按提交数组重写 sequence，Tier Definition 使用负向优先级同步。,addons/smart_construction_core/handlers/approval_policy_configuration.py:411,STATIC_ONLY
+设置审批岗位,SUPPORTED,步骤仅允许 17 个已声明 scope_key，并映射到对应 res.groups。,addons/smart_construction_core/handlers/approval_policy_configuration.py:352,STATIC_ONLY
+设置金额条件,SUPPORTED,按模型声明的金额字段生成 Tier domain；未声明金额字段时拒绝金额条件。,addons/smart_construction_core/models/support/approval_policy.py:839,STATIC_ONLY
+查看岗位对应人员,SUPPORTED,原生审批岗位人员菜单只读展示 17 岗位、人数及授权用户；人员仍由系统角色授权生成。,addons/smart_construction_core/views/support/approval_scope_views.xml:1|addons/smart_construction_core/models/support/approval_scope.py:46,STATIC_ONLY
+识别无有效人员的岗位,PARTIAL,岗位人员列表显示 user_count=0，但审批规则保存只校验岗位存在，不阻止选择没有有效用户的岗位。,addons/smart_construction_core/handlers/approval_policy_configuration.py:363,STATIC_ONLY
+设置不同企业审批规则,SUPPORTED,配置写当前公司规则；运行时本地公司规则优先于共享规则。,addons/smart_construction_core/models/support/approval_policy.py:330,STATIC_ONLY
+保存后同步运行规则,PARTIAL,保存后会调用 sync_tier_definitions，但该同步原地修改 Tier Definition，可能影响已存在的审批实例。,addons/smart_construction_core/models/support/approval_policy.py:872,STATIC_ONLY
+配置管理员不因维护审批配置获得业务审批权,SUPPORTED,business_config_admin 标准角色的 approval_scopes 为空；配置处理器使用 sudo 代理维护规则，不自动授予审批组。,addons/smart_construction_core/handlers/approval_policy_configuration.py:109|docs/audit/init_data_04b/role_authority_matrix.json,STATIC_ONLY

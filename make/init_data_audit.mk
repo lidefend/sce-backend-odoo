@@ -23,3 +23,19 @@ verify.init_data.demo.orm: guard.prod.forbid
 verify.init_data.role_authority_matrix.audit: guard.prod.forbid
 	@python3 -m py_compile scripts/audit/build_role_authority_matrix.py
 	@python3 scripts/audit/build_role_authority_matrix.py --check
+
+# INIT-DATA-04C-01 is a read-only approval audit lane. It is intentionally not
+# part of Quick, scheduled CI or any regular product gate.
+.PHONY: verify.init_data.approval_audit.unit \
+	verify.init_data.approval_audit.static \
+	verify.init_data.approval_audit.runtime
+
+verify.init_data.approval_audit.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/audit/approval_authority_audit.py scripts/audit/test_approval_authority_audit.py
+	@python3 -m unittest -v scripts.audit.test_approval_authority_audit
+
+verify.init_data.approval_audit.static: guard.prod.forbid verify.init_data.approval_audit.unit
+	@python3 scripts/audit/approval_authority_audit.py verify
+
+verify.init_data.approval_audit.runtime: guard.prod.forbid
+	@python3 scripts/audit/approval_authority_audit.py capture-runtime
