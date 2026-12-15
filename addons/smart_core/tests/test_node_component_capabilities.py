@@ -157,7 +157,8 @@ class DeliveryTests(unittest.TestCase):
                 if key not in {'source_type', 'sourceType', 'scene_key', 'sceneKey'}
             }
             native.update(
-                model='res.partner',
+                model=self.fixture.record._name,
+                record_id=self.fixture.record.id,
                 view_type='form',
                 client_type=client_type,
                 delivery_profile=delivery_profile,
@@ -181,7 +182,7 @@ class DeliveryTests(unittest.TestCase):
                     'client_contract_capabilities': caps,
                     'accepted_contract_versions': ['2.7.x'],
                 }
-                params.update({'source_type': 'scene_contract', 'scene_key': 'fixture'} if scene else {'model': 'res.partner'})
+                params.update({'source_type': 'scene_contract', 'scene_key': 'fixture'} if scene else {'model': self.fixture.record._name})
                 with patch.object(module, 'trim_unified_page_contract_v2', side_effect=lambda c, **kw: c) as trim:
                     result = handler.handle(payload={'params': params})
                 self.assertEqual(result.ok, bool(caps), result)
@@ -205,7 +206,7 @@ class DeliveryTests(unittest.TestCase):
                     self.route_scene_to_fixture_model(handler)
                 for caps in ([], CAPS[1:], CAPS):
                     params = {
-                        'model': 'res.partner',
+                        'model': self.fixture.record._name,
                         'client_type': 'web_pc',
                         'client_contract_capabilities': caps,
                         'accepted_contract_versions': ['2.7.x'],

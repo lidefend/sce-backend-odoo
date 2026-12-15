@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "RELEASE-GATE-BASELINE-20261215",
+    "status": "active",
+    "title": "Restore release gates on mainline",
+    "formal_product_layer": "P0/P1/P4",
+    "layer_target": "P1 native settlement field visibility and P4 frontend and platform fixtures",
+    "module": [
+      "smart_core",
+      "smart_construction_core",
+      "frontend/web"
+    ],
+    "standard_vs_user_specific": "standard product and shared validation",
+    "objective": "Restore the mainline validation baseline observed by PR #1271 R3.",
+    "why_here": "The settlement view owns visibility and the test fixtures own their locale and model identity.",
+    "why_not_elsewhere": [
+      "Runtime money formatting and component negotiation already apply their declared authorities."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "addons/smart_core/tests/test_node_component_capabilities.py",
+        "addons/smart_core/tests/test_node_component_validation.py",
+        "addons/smart_core/tests/test_record_error_proof.py",
+        "frontend/apps/web/scripts/collection_view_semantics_test.ts"
+      ],
+      "product_behavior": "Payment-read authority governs settlement compliance fields."
+    },
+    "exclusions": [
+      "Merge and deployment",
+      "Changes to the native analysis candidate",
+      "Expanding model permissions or the ORM selection"
+    ],
+    "run": ".agent/runs/RELEASE-GATE-BASELINE-20261215/run.json"
+  }
+}

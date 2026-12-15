@@ -1,0 +1,87 @@
+{
+  "schema_version": 2,
+  "id": "RELEASE-GATE-BASELINE-20261215",
+  "branch": "fix/release-gate-baseline-20261215",
+  "status": "active",
+  "baseline_sha": "ce5b04d0f8710d8865409f34e8c63483bb8110af",
+  "goal": ".agent/goals/RELEASE-GATE-BASELINE-20261215.yaml",
+  "record": "docs/ops/iterations/release_gate_baseline_20261215.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/RELEASE-GATE-BASELINE-20261215.yaml",
+    ".agent/runs/RELEASE-GATE-BASELINE-20261215/run.json",
+    "docs/ops/iterations/release_gate_baseline_20261215.md",
+    "addons/smart_construction_core/views/core/settlement_views.xml",
+    "addons/smart_core/tests/test_node_component_capabilities.py",
+    "addons/smart_core/tests/test_node_component_validation.py",
+    "addons/smart_core/tests/test_record_error_proof.py",
+    "frontend/apps/web/scripts/collection_view_semantics_test.ts"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Registered local.test profile and isolated worktree database."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Check the failing units and the sole installed product fact selector."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head PR checks",
+      "reason": "Verify the baseline repair on current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "Scheduled release applies after protected integration."
+    }
+  },
+  "checks": {
+    "collection": {
+      "target": "verify.frontend.collection_view_semantics.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+        "frontend/apps/web/src/utils/localizedDisplay.ts",
+        "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts"
+      ]
+    },
+    "component": {
+      "target": "verify.node_component_capabilities.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/tests/test_node_component_capabilities.py",
+        "addons/smart_core/tests/test_node_component_validation.py",
+        "addons/smart_core/tests/test_record_error_proof.py",
+        "addons/smart_core/handlers/ui_contract_v2.py"
+      ]
+    },
+    "settlement": {
+      "target": "verify.frontend.delivery_hardening.guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "scripts/verify/role_capability_group_authority_guard.py"
+      ]
+    },
+    "product_facts": {
+      "target": "verify.product.fact_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/views/core/settlement_views.xml",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py"
+      ],
+      "selector": "TestScenarioDirectInitialization.test_installed_database_facts_match_contract",
+      "evidence_obligations": [
+        "database_installation",
+        "installed_facts_to_generated_contract"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Validate the three baseline repairs and publish their separate PR for review."
+}
