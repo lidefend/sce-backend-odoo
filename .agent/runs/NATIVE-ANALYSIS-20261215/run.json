@@ -16,7 +16,17 @@
     "addons/smart_core/handlers/api_data_aggregate.py",
     "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Kanban Pivot Graph.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "frontend/apps/web/src/app/contracts/v2/schema.ts",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json"
   ],
   "environment": {
     "kind": "runtime",
@@ -59,7 +69,13 @@
         "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
         "addons/smart_construction_core/views/projection/product_tax_labor_report_views.xml",
         "addons/smart_core/handlers/ui_contract_v2.py",
-        "make/ci.mk"
+        "make/ci.mk",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Kanban Pivot Graph.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py"
       ]
     },
     "native_analysis_assembler": {
@@ -69,12 +85,37 @@
         "scripts/verify/unified_page_contract_v2_assembler_guard.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/delivery/runtime_route_authority.py",
-        "make/ci.mk"
+        "make/ci.mk",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py"
+      ]
+    },
+    "native_analysis_defaults": {
+      "target": "verify.unified_page_contract.v2.schema",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Kanban Pivot Graph.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts"
+      ]
+    },
+    "native_analysis_lifecycle": {
+      "target": "verify.backend.contract_lifecycle.authority",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/contract_lifecycle.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "scripts/verify/backend_contract_lifecycle_authority_guard.py",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json"
       ]
     }
   },
   "blockers": [
-    "首发报表缺少完整场景聚合。资金日报、综合成本等部分报告缺有效来源投影，单列产品事实问题。"
+    "ANALYSIS-02 aggregate execution passed the exact installation gate at 2b91346c3. The production Web surface still awaits analytical data consumption, full Search View filters and renderer acceptance.",
+    "资金日报、综合成本等部分报告缺有效来源投影，单列产品事实问题。"
   ],
-  "next_exact_step": "Verify the two published analytical reports on the exact installation candidate before wiring the Web renderer to aggregate responses."
+  "next_exact_step": "Verify the parser, Contract V2 decoder and both installed pilot Actions against Odoo-native Pivot and Graph defaults."
 }

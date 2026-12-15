@@ -2533,13 +2533,52 @@
         },
         "dimensions": {
           "type": "array",
-          "minItems": 1,
           "items": {
             "$ref": "#/$defs/analysisField"
           }
         },
         "defaults": {
-          "type": "object"
+          "type": "object",
+          "required": [
+            "rowGroupBy",
+            "columnGroupBy",
+            "measures",
+            "disableLinking",
+            "order"
+          ],
+          "properties": {
+            "rowGroupBy": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "columnGroupBy": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "measures": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "disableLinking": {
+              "type": "boolean"
+            },
+            "order": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         },
         "sourceAuthority": {
           "$ref": "#/$defs/pivotSourceAuthority"
@@ -2642,6 +2681,7 @@
         "measures",
         "dimensions",
         "typeDefault",
+        "defaults",
         "sourceAuthority"
       ],
       "properties": {
@@ -2653,7 +2693,6 @@
         },
         "dimensions": {
           "type": "array",
-          "minItems": 1,
           "items": {
             "$ref": "#/$defs/analysisField"
           }
@@ -2661,6 +2700,48 @@
         "typeDefault": {
           "type": "string",
           "minLength": 1
+        },
+        "defaults": {
+          "type": "object",
+          "required": [
+            "groupBy",
+            "disableLinking",
+            "stacked",
+            "cumulated",
+            "cumulatedStart",
+            "measure",
+            "order"
+          ],
+          "properties": {
+            "groupBy": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "disableLinking": {
+              "type": "boolean"
+            },
+            "stacked": {
+              "type": "boolean"
+            },
+            "cumulated": {
+              "type": "boolean"
+            },
+            "cumulatedStart": {
+              "type": "boolean"
+            },
+            "measure": {
+              "type": "string",
+              "minLength": 1
+            },
+            "order": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         },
         "sourceAuthority": {
           "$ref": "#/$defs/graphSourceAuthority"

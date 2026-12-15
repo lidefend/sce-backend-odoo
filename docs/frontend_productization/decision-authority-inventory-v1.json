@@ -690,7 +690,7 @@
       "literal": "allow",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1976
+        1983
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -703,7 +703,7 @@
       "literal": "coming_soon",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1976
+        1983
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -716,7 +716,7 @@
       "literal": "deny",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1976
+        1983
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -729,7 +729,7 @@
       "literal": "draft",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1665
+        1672
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -742,7 +742,7 @@
       "literal": "pending",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1976
+        1983
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -756,7 +756,7 @@
       "literal": "preview",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1665
+        1672
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -770,7 +770,7 @@
       "literal": "published",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1665
+        1672
       ],
       "occurrences": 1,
       "classification": "contract-derived",

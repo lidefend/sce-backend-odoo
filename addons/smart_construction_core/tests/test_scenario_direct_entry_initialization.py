@@ -4675,9 +4675,11 @@ class TestScenarioDirectInitialization(TransactionCase):
 
         authority = published_route_authority(env)
         checks = {}
-        for menu_key, dimension, measure, count, amount in (
-            ("labor_subcontract_report", "fact_date", "labor_amount", 23, 271),
-            ("tax_report", "period_end", "declared_payable_amount", 1, 52),
+        for menu_key, dimension, measure, count, amount, rows, graph_measure in (
+            ("labor_subcontract_report", "fact_date", "labor_amount", 23, 271,
+             ["project_id", "fact_type", "partner_id"], "subcontract_settled_amount"),
+            ("tax_report", "period_end", "declared_payable_amount", 1, 52,
+             ["company_id", "state"], "output_tax_amount"),
         ):
             menu = self.env.ref(f"smart_construction_core.menu_sc_product_{menu_key}_v1")
             matches = [entry for entry in iter_published_entries(authority) if entry.get("menu_id") == menu.id]
@@ -4693,6 +4695,16 @@ class TestScenarioDirectInitialization(TransactionCase):
                 view = delivery["data"]
                 declared = view["layoutContract"][f"{view_type}Profile"]
                 self.assertIn(dimension, {item["name"] for item in declared["dimensions"] if item.get("interval") == "month"})
+                defaults = declared["defaults"]
+                self.assertIs(defaults["disableLinking"], False)
+                if view_type == "pivot":
+                    self.assertEqual(defaults["rowGroupBy"], rows)
+                    self.assertEqual(defaults["columnGroupBy"], [f"{dimension}:month"])
+                    self.assertIn(measure, defaults["measures"])
+                else:
+                    self.assertEqual(defaults["measure"], graph_measure)
+                    self.assertTrue(defaults["stacked"])
+                    self.assertEqual(defaults["groupBy"][0], f"{dimension}:month")
                 params = {
                     "scene_key": scene, "view_type": view_type, "contract_etag": view["meta"]["etag"],
                     "dimensions": [dimension], "measures": [measure], "limit": 1,
@@ -4701,6 +4713,9 @@ class TestScenarioDirectInitialization(TransactionCase):
                 result = query(params)
                 self.assertEqual(result["totals"], {"recordCount": count, "measures": {measure: amount}})
                 self.assertEqual(result["measures"][0]["currencyId"], company.currency_id.id)
+                count_result = query({**params, "dimensions": [], "measures": ["__count"]})
+                self.assertEqual(count_result["groups"], [])
+                self.assertEqual(count_result["totals"], {"recordCount": count, "measures": {"__count": count}})
                 self.assertEqual(result["groups"][0]["ranges"][f"{dimension}:month"]["from"], "2026-02-01")
                 if menu_key == "labor_subcontract_report":
                     self.assertEqual(result["nextOffset"], 1)

@@ -3051,6 +3051,12 @@ class PageAssembler:
         if vt == "graph":
             gtype = cfg.get("type", nested.get("type", nested.get("type_default", "bar")))
             cfg["type"] = str(gtype or "bar")
+            native_type = nested.get("type_default") or cfg.get("type_default")
+            if native_type:
+                cfg["type_default"] = native_type
+            defaults = nested.get("defaults", cfg.get("defaults"))
+            if isinstance(defaults, dict):
+                cfg["defaults"] = defaults
             cfg["measure"] = str(cfg.get("measure", nested.get("measure", "")) or "")
             cfg["dimension"] = str(cfg.get("dimension", nested.get("dimension", "")) or "")
             for key in ("measures", "dimensions", "chart_policy"):

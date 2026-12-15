@@ -1,5 +1,6 @@
 """Execute native analysis for a caller-scoped recordset and a projected view."""
 
+from odoo import _
 from odoo.osv.expression import AND
 
 from .contract_lifecycle import payload_sha256
@@ -17,16 +18,21 @@ class AnalysisQueryError(ValueError):
         self.status = status
 
 
-def _select_fields(model, declared, requested, *, allow_empty=False):
+def _select_fields(model, declared, requested, *, allow_empty=False, native_count=False):
     if (not isinstance(requested, list)
             or (not requested and not allow_empty)
             or any(not isinstance(name, str) or not name for name in requested)
             or len(set(requested)) != len(requested)):
         raise AnalysisQueryError("ANALYSIS_SELECTION_INVALID", "分析字段选择无效")
-    fields = {entry["name"]: entry for entry in declared}
-    if any(name not in fields or name not in model._fields for name in requested):
+    fields = {
+        entry["name"]: entry for entry in declared
+        if not entry.get("invisible") and entry["name"] in model._fields
+    }
+    if native_count:
+        fields["__count"] = {"name": "__count", "label": _("Count"), "fieldType": "integer"}
+    if any(name not in fields for name in requested):
         raise AnalysisQueryError("ANALYSIS_FIELD_DENIED", "当前分析视图未声明该字段", 403)
-    model.check_field_access_rights("read", requested)
+    model.check_field_access_rights("read", [name for name in requested if name != "__count"])
     return [fields[name] for name in requested]
 
 
@@ -95,6 +101,9 @@ def _measure_specs(model, domain, selected):
     currencies = {}
     for index, item in enumerate(selected):
         name = item["name"]
+        if name == "__count":
+            descriptors.append({**item, "operator": "count"})
+            continue
         field = model._fields[name]
         operation = item.get("aggregate") or field.group_operator
         if not field.store or operation not in AGGREGATE_OPERATORS:
@@ -112,7 +121,10 @@ def _measure_specs(model, domain, selected):
 
 
 def _measure_values(group, measures):
-    return {item["name"]: group.get(f"analysis_value_{index}") for index, item in enumerate(measures)}
+    return {
+        item["name"]: group["analysis_record_count"] if item["name"] == "__count" else group.get(f"analysis_value_{index}")
+        for index, item in enumerate(measures)
+    }
 
 
 def _group_identity(group, groupby):
@@ -128,7 +140,7 @@ def _group_identity(group, groupby):
 def run_native_analysis(model, scope_domain, profile, params):
     model.check_access_rights("read")
     dimensions = _select_fields(model, profile["dimensions"], params.get("dimensions", []), allow_empty=True)
-    measures = _select_fields(model, profile["measures"], params.get("measures"))
+    measures = _select_fields(model, profile["measures"], params.get("measures"), native_count=True)
     dimensions, groupby = _dimension_specs(model, dimensions)
     domain = AND([scope_domain, _filter_domain(model, profile, params.get("filters", []))])
     measures, fields = _measure_specs(model, domain, measures)
@@ -141,6 +153,8 @@ def run_native_analysis(model, scope_domain, profile, params):
         window = []
     drilldown = params.get("drilldown")
     if drilldown is not None:
+        if (profile.get("defaults") or {}).get("disableLinking") is not False:
+            raise AnalysisQueryError("ANALYSIS_DRILLDOWN_DENIED", "当前原生分析视图未启用下钻", 403)
         if not isinstance(drilldown, str) or not drilldown:
             raise AnalysisQueryError("ANALYSIS_DRILLDOWN_INVALID", "分析下钻身份无效")
         for group in window[:limit]:

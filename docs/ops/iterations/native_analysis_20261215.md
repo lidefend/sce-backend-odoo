@@ -56,3 +56,11 @@ P0 `smart_core` 的 `api.data.aggregate` 负责通用执行。P1 报表只提供
 请求使用 `scene_key`、`view_type`、原页面的 `contract_etag`、`dimensions` 与 `measures`。可用 `filters` 依据已声明维度收窄查询范围，`project_id` 收窄已接管项目范围的报表，`offset` 和 `limit` 控制分组翻页。全范围总计独立执行，分组页大小不影响总计。下钻使用同一筛选和分组页提交 `drilldown` 分组标识，由服务端重新取得原生分组域，再读取一页记录 ID 和范围计数。
 
 试点阶段继续跟踪完整搜索视图筛选、行列小计、动态维度粒度、下钻页面和报表特有指标。多币种现阶段会明确阻断无法证明统一币种的度量，行业换算及期末余额等口径在 ANALYSIS-07 对账。
+
+`2b91346c3` 安装态唯一门槛通过。劳务报表在透视和图表都取得 23 条授权事实，合计 271。二月组下钻为 21 条，分组翻页仍保留全量总计。税务两个视图都取得本公司一条，合计 52。项目筛选、外公司排除、过期契约及未声明字段均已对账；安装态回执见 `.runtime/test-baseline/1797311695433580701/receipt.json`。
+
+### ANALYSIS-03 原生默认布局与计数
+
+39 个分析视图的原生默认语义对账发现，10 个图表里有 9 个的默认度量与当前取首项的前端实现不同。图表以最后声明的可见度量作为初始度量，缺省为计数。未显式指定堆叠时沿用原生的启用状态。税务图表的原生默认度量是销项税额，劳务分包图表默认是分包结算金额。[Odoo 图表解析](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/graph/graph_arch_parser.js#L44-L87) · [Odoo 图表默认值](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/graph/graph_view.js#L29-L44)
+
+透视明确按 `type=row` 和 `type=col` 提取初始轴。工程量清单的六项无轴声明维度保留可选资格，初始显示度量总计。关系建议透视没有显式度量，原生默认使用记录计数。契约增加有效默认值、下钻开关及堆叠配置，查询复用原生记录数执行计数，并按视图禁用下钻。浏览器实际渲染、切换和完整搜索联动仍在后续批次。 [Odoo 透视解析](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/pivot/pivot_arch_parser.js#L14-L63) · [Odoo 透视默认度量](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/views/pivot/pivot_view.js#L28-L45)

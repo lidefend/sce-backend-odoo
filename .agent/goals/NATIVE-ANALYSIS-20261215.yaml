@@ -3,7 +3,7 @@ goal:
   id: NATIVE-ANALYSIS-20261215
   title: Odoo 原生透视表与图表平台接入
   status: active
-  formal_product_layer: P0 统计执行及契约，P4 分析消费与验收，P1 指标语义
+  formal_product_layer: P0 统计执行、契约及通用前端消费，P1 指标语义，P4 验收
   layer_target: 发布场景上的原生 Pivot 和 Graph
   baseline:
     branch: main

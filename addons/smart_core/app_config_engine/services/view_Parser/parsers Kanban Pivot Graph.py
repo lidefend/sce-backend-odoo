@@ -17,6 +17,10 @@ class _KanbanPivotGraphParserMixin:
     SOURCE_KIND = "odoo_kanban_pivot_graph_view_parser_mixin"
     SOURCE_AUTHORITIES = ("ir.ui.view:kanban", "ir.ui.view:pivot", "ir.ui.view:graph", "ir.model.fields")
     NO_BUSINESS_FACT_AUTHORITY = True
+    _GRAPH_GROUPABLE_TYPES = {
+        "boolean", "char", "date", "datetime", "integer",
+        "many2one", "many2many", "selection", "tags",
+    }
 
     @classmethod
     def source_authority_contract(cls) -> dict:
@@ -129,6 +133,7 @@ class _KanbanPivotGraphParserMixin:
             "name": name,
             "label": node.get('string') or native.get('string'),
             "fieldType": native.get('type'),
+            "invisible": node.get("invisible") in ("1", "True"),
         }
         if native.get('type') == 'selection':
             result["selection"] = native.get('selection')
@@ -137,6 +142,7 @@ class _KanbanPivotGraphParserMixin:
     # ---------------- pivot 解析 ----------------
     def _parse_pivot_view(self, arch, fields_info, root=None):
         measures, dimensions = [], []
+        defaults = {}
         try:
             if root is not None or arch:
                 if root is None:
@@ -144,7 +150,7 @@ class _KanbanPivotGraphParserMixin:
                 for fld in root.xpath('.//field[@name]'):
                     name = fld.get('name')
                     ftype = fld.get('type')
-                    if ftype == 'measure':
+                    if ftype == 'measure' or fld.get("operator") is not None:
                         measures.append({
                             **self._analysis_field_metadata(fld, fields_info),
                             "aggregate": fld.get('aggregate') or None
@@ -161,14 +167,38 @@ class _KanbanPivotGraphParserMixin:
                         **self._analysis_field_metadata(ms, fields_info),
                         "aggregate": ms.get('aggregate') or None
                     })
+                active_measures = [item["name"] for item in measures if not item["invisible"]]
+                if not active_measures or self._analysis_boolean(root, "display_quantity"):
+                    active_measures.insert(0, "__count")
+                defaults = {
+                    "rowGroupBy": self._analysis_groups(dimensions, "row"),
+                    "columnGroupBy": self._analysis_groups(dimensions, "col"),
+                    "measures": active_measures,
+                    "disableLinking": self._analysis_boolean(root, "disable_linking"),
+                    "order": root.get("default_order") or "",
+                }
         except Exception:
             _logger.exception("parse pivot view failed")
-        return {"measures": measures, "dimensions": dimensions, "defaults": {}}
+        return {"measures": measures, "dimensions": dimensions, "defaults": defaults}
+
+    @staticmethod
+    def _analysis_boolean(root, name, default=False):
+        value = root.get(name)
+        return str(value).lower() in ("1", "true") if value is not None else default
+
+    @staticmethod
+    def _analysis_groups(dimensions, axis=None):
+        return [
+            item["name"] + (f":{item['interval']}" if item["interval"] else "")
+            for item in dimensions
+            if not item["invisible"] and (axis is None or item.get("axis") == axis)
+        ]
 
     # ---------------- graph 解析 ----------------
     def _parse_graph_view(self, arch, fields_info, root=None):
         measures, dimensions = [], []
         type_default = "bar"
+        defaults = {}
         try:
             if root is not None or arch:
                 if root is None:
@@ -177,15 +207,20 @@ class _KanbanPivotGraphParserMixin:
                 for fld in root.xpath('.//field[@name]'):
                     name = fld.get('name')
                     ftype = fld.get('type')
-                    if (ftype == 'measure'):
+                    if name == "id":
+                        continue
+                    if ftype == 'measure':
                         measures.append({
                             **self._analysis_field_metadata(fld, fields_info),
                             "aggregate": fld.get('aggregate') or None,
                             "format": fld.get('format') or None
                         })
-                    elif ftype in (None, 'row', 'x'):
+                    else:
+                        metadata = self._analysis_field_metadata(fld, fields_info)
+                        if metadata["fieldType"] not in self._GRAPH_GROUPABLE_TYPES:
+                            continue
                         dimensions.append({
-                            **self._analysis_field_metadata(fld, fields_info),
+                            **metadata,
                             "interval": fld.get('interval') or None
                         })
                 for ms in root.xpath('.//measure[@name]'):
@@ -195,6 +230,16 @@ class _KanbanPivotGraphParserMixin:
                         "aggregate": ms.get('aggregate') or None,
                         "format": ms.get('format') or None
                     })
+                visible = [item["name"] for item in measures if not item["invisible"]]
+                defaults = {
+                    "groupBy": self._analysis_groups(dimensions),
+                    "measure": visible[-1] if visible else "__count",
+                    "disableLinking": self._analysis_boolean(root, "disable_linking"),
+                    "stacked": self._analysis_boolean(root, "stacked", True),
+                    "cumulated": self._analysis_boolean(root, "cumulated"),
+                    "cumulatedStart": self._analysis_boolean(root, "cumulated_start"),
+                    "order": (root.get("order") or "").upper(),
+                }
         except Exception:
             _logger.exception("parse graph view failed")
-        return {"type_default": type_default, "measures": measures, "dimensions": dimensions}
+        return {"type_default": type_default, "measures": measures, "dimensions": dimensions, "defaults": defaults}

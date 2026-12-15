@@ -1436,8 +1436,8 @@ function decodeAnalysisProfile(
     issues.push({ path, message: 'must be an object' });
     return undefined;
   }
-  const viewSpecificKey = viewType === 'pivot' ? 'defaults' : 'typeDefault';
-  rejectUnknownKeys(raw, ['measures', 'dimensions', viewSpecificKey, 'sourceAuthority'], path, issues);
+  const viewSpecificKeys = viewType === 'pivot' ? [] : ['typeDefault'];
+  rejectUnknownKeys(raw, ['measures', 'dimensions', 'defaults', ...viewSpecificKeys, 'sourceAuthority'], path, issues);
   const decodeRows = (key: 'measures' | 'dimensions') => requiredArray(raw, key, path, issues)
     .map((item, index) => {
       if (isRecord(item) && asString(item.name)) return item;
@@ -1447,15 +1447,22 @@ function decodeAnalysisProfile(
     .filter((item): item is ContractV2Dictionary => Boolean(item));
   const measures = decodeRows('measures');
   const dimensions = decodeRows('dimensions');
-  if (!dimensions.length) issues.push({ path: `${path}.dimensions`, message: 'must not be empty' });
   const sourceAuthority = decodeAnalysisSourceAuthority(raw.sourceAuthority, viewType, `${path}.sourceAuthority`, issues);
   if (!sourceAuthority) return undefined;
+  const defaults = requiredRecord(raw, 'defaults', path, issues);
+  const defaultsPath = `${path}.defaults`;
+  const arrayKeys = viewType === 'pivot' ? ['rowGroupBy', 'columnGroupBy', 'measures'] : ['groupBy'];
+  const booleanKeys = viewType === 'pivot' ? ['disableLinking'] : ['disableLinking', 'stacked', 'cumulated', 'cumulatedStart'];
+  rejectUnknownKeys(defaults, [...arrayKeys, ...booleanKeys, 'order', ...(viewType === 'graph' ? ['measure'] : [])], defaultsPath, issues);
+  for (const key of arrayKeys) decodeUniqueStringArray(defaults[key], `${defaultsPath}.${key}`, issues);
+  for (const key of booleanKeys) requiredBoolean(defaults, key, defaultsPath, issues, false);
+  requiredDisplayString(defaults, 'order', defaultsPath, issues);
+  if (viewType === 'graph') requiredString(defaults, 'measure', defaultsPath, issues);
   return {
     measures,
     dimensions,
-    ...(viewType === 'pivot'
-      ? { defaults: requiredRecord(raw, 'defaults', path, issues) }
-      : { typeDefault: requiredString(raw, 'typeDefault', path, issues) }),
+    defaults,
+    ...(viewType === 'graph' ? { typeDefault: requiredString(raw, 'typeDefault', path, issues) } : {}),
     sourceAuthority,
   };
 }
