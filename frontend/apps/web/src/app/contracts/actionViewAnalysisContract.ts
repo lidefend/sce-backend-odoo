@@ -249,8 +249,8 @@ function decodeAnalysisPanelSection(item: unknown): AnalysisPanelSection {
   }
   const values = Array.isArray(row.values) ? row.values.map((item) => {
     const value = analysisDictionary(item);
-    const parentId = value.parentId ?? null;
-    if (!isAnalysisPanelValue(value.id) || (parentId !== null && !isAnalysisPanelValue(parentId))) {
+    const parentId = isAnalysisPanelValue(value.parentId) ? value.parentId : null;
+    if (!isAnalysisPanelValue(value.id) || (value.parentId != null && parentId === null)) {
       throw new Error('ANALYSIS_RESULT_INVALID');
     }
     return { id: value.id, label: requiredText(value.label), parentId,

@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "id": "NATIVE-ANALYSIS-20261215",
-  "branch": "feat/native-analysis-20261215",
+  "branch": "feature/native-analysis-20261215",
   "status": "verification_pending",
   "baseline_sha": "6a09992ea248ca2ce9a69bd3f82028d6dbca878c",
   "goal": ".agent/goals/NATIVE-ANALYSIS-20261215.yaml",

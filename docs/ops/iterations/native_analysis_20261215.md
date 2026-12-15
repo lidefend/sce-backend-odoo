@@ -1,6 +1,6 @@
 # Odoo 原生透视表与图表接入专题
 
-专题工作树为 `/home/lidefend/workspace/sce-backend-odoo-native-analysis-20261215`，分支为 `feat/native-analysis-20261215`，基线为主线 `6a09992ea248ca2ce9a69bd3f82028d6dbca878c`。首发使用阻断的修复与验收继续由 `fix/scene-entry-repair-20261213` 跟踪。
+专题工作树为 `/home/lidefend/workspace/sce-backend-odoo-native-analysis-20261215`，分支为 `feature/native-analysis-20261215`，基线为主线 `6a09992ea248ca2ce9a69bd3f82028d6dbca878c`。首发使用阻断的修复与验收继续由 `fix/scene-entry-repair-20261213` 跟踪。
 
 ## ANALYSIS-01 资产核对和真实统计对照
 
