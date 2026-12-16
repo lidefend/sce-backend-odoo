@@ -374,6 +374,27 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Replay the exact payment create response in Chromium
+        if: env.PERF09_RELATION_AUDIT == '1'
+        env:
+          VITE_ENABLE_CREATE_INITIALIZATION: '1'
+          VITE_CREATE_INITIALIZATION_SCENE: ${{ env.PERF08_PAYMENT_SCENE }}
+        run: |
+          set -euo pipefail
+          pnpm -C frontend/apps/web exec playwright install chromium
+          SC_CREATE_INITIALIZATION_SCENE="${VITE_CREATE_INITIALIZATION_SCENE}" \
+            docker compose up -d --no-deps --force-recreate --wait odoo
+          make --no-print-directory verify.frontend.payment_create_response_replay.audit
+
+      - name: Upload payment create browser replay
+        if: env.PERF09_RELATION_AUDIT == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: payment-create-browser-replay-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}
+          path: artifacts/frontend-delivery-hardening/payment-create-response-replay.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Measure same-environment performance control
         id: performance_control
         if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1' && env.PERF09_RELATION_AUDIT != '1'

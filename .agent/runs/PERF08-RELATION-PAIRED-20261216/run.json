@@ -10,7 +10,8 @@
     "docs/engineering_convergence",
     "scripts/ci/test_ci_risk_workflow_contract.py",
     "make/runtime_ops.mk",
-    "scripts/verify/payment_relation_dialog_cost_audit.py"
+    "scripts/verify/payment_relation_dialog_cost_audit.py",
+    "scripts/verify/payment_create_response_replay.mjs"
   ],
   "environment": {
     "kind": "offline",
@@ -25,7 +26,7 @@
     "remote_integration": {
       "status": "required",
       "entrypoint": "ci.frontend_release_gate.dispatch",
-      "reason": "PERF-09 read-only dialog attribution and parity prototypes on the exact c57 product tree in a disposable acceptance fixture"
+      "reason": "Read-only PERF-09 attribution and E1–E4 causal replay of the exact c57 product tree"
     },
     "scheduled_release": {
       "status": "excluded",
@@ -55,7 +56,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Read PERF-09 stage cost and parity, then compare a safe candidate without profiling only if the diagnostic establishes a worthwhile saving.",
+  "next_exact_step": "Compare matched E1–E3 full handler output, then read E4 browser timing and derive the first production boundary change.",
   "id": "PERF08-RELATION-PAIRED-20261216",
   "branch": "fix/perf08-relation-paired-20261216",
   "status": "active",

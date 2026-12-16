@@ -1927,3 +1927,20 @@ verify.frontend.payment_relation_dialog_cost.audit: guard.prod.forbid check-comp
 	  bash scripts/ops/odoo_shell_exec.sh < scripts/verify/payment_relation_dialog_cost_audit.py > "$$log" 2>&1; \
 	python3 -c 'import json, sys; print(json.dumps(json.loads(next(line.removeprefix("PERF09_RESULT=") for line in open(sys.argv[1]) if line.startswith("PERF09_RESULT="))), indent=2))' \
 	  "$$log" > artifacts/frontend-delivery-hardening/payment-relation-dialog-cost.json
+
+.PHONY: verify.frontend.payment_create_response_replay.audit
+verify.frontend.payment_create_response_replay.audit: guard.prod.forbid check-compose-project check-compose-env
+	@set -eu; \
+	test "$${GITHUB_ACTIONS:-}" = true && test "$${PERF09_RELATION_AUDIT:-}" = 1; \
+	$(MAKE) --no-print-directory frontend.acceptance.release.build DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
+	trap '$(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
+	$(MAKE) --no-print-directory backend.acceptance.up; \
+	$(MAKE) --no-print-directory acceptance.runtime.login_probe; \
+	FRONTEND_ACCEPTANCE_MODE=production FRONTEND_ACCEPTANCE_STATIC_DIST="$$(pwd)/frontend/apps/web/dist-release" \
+	  $(MAKE) --no-print-directory frontend.acceptance.up; \
+	target_output="$$(SC_FRONTEND_RELEASE_CI_ENTRY=1 bash scripts/dev/frontend_acceptance_operation_entry.sh delivery-hardening-runtime-ids)"; \
+	targets_line="$$(printf '%s\n' "$$target_output" | grep '^FRONTEND_DELIVERY_HARDENING_TARGETS_JSON=' | tail -1)"; \
+	test -n "$$targets_line"; export "$$targets_line"; \
+	$(RUN_ENV) DB_NAME=$(FRONTEND_ACCEPTANCE_DB) SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 \
+	  FRONTEND_URL=http://127.0.0.1:5175 GIT_SHA=$$(git rev-parse HEAD) \
+	  node scripts/verify/payment_create_response_replay.mjs
