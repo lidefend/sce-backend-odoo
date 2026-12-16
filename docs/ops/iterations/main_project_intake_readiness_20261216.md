@@ -13,3 +13,16 @@ times for both controls in each of ten cold samples. The controls remained
 attached and no long task was observed between the ready frame and driver
 confirmation. This is consistent with retry scheduling. The paired probe is
 needed to distinguish scheduling lag from product latency in a real run.
+
+The paired browser run 49707275840 at `a6b5dbc29` recorded five
+cold-open samples with 7–9 ms between the first ready frame and the
+bounded driver confirmation. The original confirmation landed 67–417 ms
+after the frame. The payment amount wait saved a paired median of 228 ms.
+The direct driver confirmation remains the measurement boundary for the
+bounded method, and relative qualification fails closed across different
+readiness protocols.
+
+A diagnostic dispatch of this evidence commit uses its first parent as the
+control. The checkout pair has identical frontend runtime and readiness
+measurement code, so both reports use the bounded protocol. This diagnostic
+does not qualify a mainline release.
