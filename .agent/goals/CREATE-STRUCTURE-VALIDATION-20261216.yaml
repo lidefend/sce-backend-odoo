@@ -1,0 +1,14 @@
+schema_version: 1
+goal:
+  id: CREATE-STRUCTURE-VALIDATION-20261216
+  title: Validate native payment structure reuse in a disposable acceptance carrier
+  status: active
+  formal_product_layer: P4
+  supporting_layers: [P0]
+  layer_target: Hosted isolated verification of the existing product path
+  module: [smart_core]
+  standard_vs_user_specific: shared_platform
+  baseline:
+    branch: fix/main-create-contract-reuse-20261216
+    full_sha: fb7823130ad69b750e7fc5ceb9fdc026f3be8fd0
+  exclusions: [full release workflow, merge, deploy, production probes]

@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "id": "CREATE-STRUCTURE-VALIDATION-20261216",
+  "branch": "fix/create-structure-validation-20261216",
+  "baseline_sha": "fb7823130ad69b750e7fc5ceb9fdc026f3be8fd0",
+  "status": "active",
+  "scope": [
+    "make/runtime_ops.mk",
+    "scripts/dev/frontend_acceptance_operation_entry.sh",
+    "scripts/verify/frontend_payment_create_structure.py",
+    ".agent/active-runs.json",
+    ".agent/goals/CREATE-STRUCTURE-VALIDATION-20261216.yaml",
+    "docs/ops/iterations/CREATE-STRUCTURE-VALIDATION-20261216.md",
+    ".agent/runs/CREATE-STRUCTURE-VALIDATION-20261216/run.json"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "hosted disposable payment acceptance"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.unified_page_contract.v2.assembler",
+      "reason": "Verify governed targeted assembly"
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "reason": "Use explicit focused payment diagnostic only"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "reason": "Main remains frozen"
+    }
+  },
+  "checks": {},
+  "next_exact_step": "Confirm two live warm payment layout plans in the focused diagnostic.",
+  "goal": ".agent/goals/CREATE-STRUCTURE-VALIDATION-20261216.yaml",
+  "record": "docs/ops/iterations/CREATE-STRUCTURE-VALIDATION-20261216.md"
+}
