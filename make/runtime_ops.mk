@@ -1929,6 +1929,17 @@ verify.frontend.payment_source_stage.audit: guard.prod.forbid check-compose-proj
 	python3 -c 'import json, sys; print(json.dumps(json.loads(next(line.removeprefix("PERF10_RESULT=") for line in open(sys.argv[1]) if line.startswith("PERF10_RESULT="))), indent=2))' \
 	  "$$log" > artifacts/frontend-delivery-hardening/payment-native-source-cost.json
 
+.PHONY: verify.frontend.payment_source_scope.parity
+verify.frontend.payment_source_scope.parity: guard.prod.forbid check-compose-project check-compose-env
+	@set -eu; \
+	test "$${GITHUB_ACTIONS:-}" = true && test "$${PERF09_RELATION_AUDIT:-}" = 1; \
+	log="$$(mktemp)"; trap 'rm -f "$$log"' EXIT; \
+	$(RUN_ENV) DB_NAME=sc_frontend_acceptance SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 ODOO_SHELL_RUN_ISOLATED=1 \
+	  bash scripts/ops/odoo_shell_exec.sh < scripts/verify/payment_source_scope_parity.py > "$$log" 2>&1 \
+	  || { sed -n -E '/^PERF10_(PROGRESS|ERROR)=/p; /File "<(string|stdin)>", line [0-9]+/p; s/^([[:alnum:]_.]+Error):.*/error_type=\1/p' "$$log"; exit 1; }; \
+	python3 -c 'import json, sys; print(json.dumps(json.loads(next(line.removeprefix("PERF10_SCOPE_RESULT=") for line in open(sys.argv[1]) if line.startswith("PERF10_SCOPE_RESULT="))), indent=2))' \
+	  "$$log" > artifacts/frontend-delivery-hardening/payment-source-scope-parity.json
+
 .PHONY: verify.frontend.payment_create_response_replay.audit
 verify.frontend.payment_create_response_replay.audit: guard.prod.forbid check-compose-project check-compose-env
 	@set -eu; \

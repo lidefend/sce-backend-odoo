@@ -146,3 +146,11 @@ class TestNativeActionSelectionAlignment(TransactionCase):
         self.assertNotIn("create", bound_row.get("visible_profiles") or [])
         self.assertEqual(bound_row.get("visible_profiles"), ["edit", "readonly", "list"])
         self.assertFalse(hasattr(config, "_scan_view_buttons"))
+        model_config = self.env["app.action.config"].with_context(
+            contract_projection_readonly=True,
+        )
+        create_config = model_config._generate_from_ir_actions("res.partner", render_profile="create")
+        self.assertEqual(create_config.actions_def, [])
+        self.assertEqual(create_config.version, config.version)
+        edit_config = model_config._generate_from_ir_actions("res.partner", render_profile="edit")
+        self.assertEqual(edit_config.actions_def, config.actions_def)

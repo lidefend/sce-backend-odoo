@@ -62,7 +62,8 @@ jobs:
       PERF08_OPT_IN_CONTROL: 945e42772b005d315aa78deb538864d9f421b747
       PERF08_PAYMENT_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
       PERF09_REPEAT_BROWSER_REPLAY: '0'
-      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fix/perf08-relation-paired-20261216' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
+      PERF10_CONTROL: c57b34c00d1c58a08ad9ef08d715e4a149f69c8c
+      PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/fix/perf08-relation-paired-20261216' && inputs.performance_diagnostic_control_sha == '945e42772b005d315aa78deb538864d9f421b747' && '1' || '0' }}
 
     steps:
       - name: Checkout the authoritative code object
@@ -118,7 +119,9 @@ jobs:
             test "${GITHUB_REF}" != refs/heads/main
             test "${PAYMENT_REQUEST_DIAGNOSTIC:-0}" != 1
             printf '%s' "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" | grep -Eq '^[0-9a-f]{40}$'
-            test "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" = "${PERF08_OPT_IN_CONTROL}"
+            if [ "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" != "${PERF10_CONTROL}" ]; then
+              test "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA}" = "${PERF08_OPT_IN_CONTROL}"
+            fi
           fi
           mode='${{ steps.risk.outputs.frontend_mode }}'
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
@@ -246,6 +249,8 @@ jobs:
           pnpm -C frontend install --frozen-lockfile
           if [ "${PERF09_RELATION_AUDIT:-0}" = 1 ]; then
             echo 'Read-only handler audit does not use a browser'
+          elif [ "${PERFORMANCE_DIAGNOSTIC_CONTROL_SHA:-}" = "${PERF10_CONTROL:-c57b34c00d1c58a08ad9ef08d715e4a149f69c8c}" ]; then
+            pnpm -C frontend/apps/web exec playwright install chromium
           elif [ '${{ steps.effective_lane.outputs.frontend_mode }}' = 'standard' ] || \
             [ '${{ steps.effective_lane.outputs.frontend_mode }}' = 'full' ] || \
             [ '${{ steps.effective_lane.outputs.run_contract_diagnostic }}' = 'true' ]; then
@@ -400,6 +405,25 @@ jobs:
           name: payment-create-browser-replay-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}
           path: artifacts/frontend-delivery-hardening/payment-create-response-replay.json
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Compare narrowed source contracts before performance sampling
+        id: perf10_scope
+        if: env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == env.PERF10_CONTROL
+        run: |
+          set -euo pipefail
+          make --no-print-directory acceptance.frontend.fixture DB_NAME=sc_frontend_acceptance
+          make --no-print-directory acceptance.frontend.release_snapshot DB_NAME=sc_frontend_acceptance
+          make --no-print-directory verify.frontend.payment_source_scope.parity
+          jq -e '.differences == [] and (.cases | length == 5)' artifacts/frontend-delivery-hardening/payment-source-scope-parity.json >/dev/null
+
+      - name: Upload source scope parity
+        if: ${{ always() && steps.perf10_scope.outcome != 'skipped' && env.PERFORMANCE_DIAGNOSTIC_CONTROL_SHA == env.PERF10_CONTROL }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: payment-source-scope-parity-${{ github.run_id }}-${{ env.CHECKOUT_SHA }}
+          path: artifacts/frontend-delivery-hardening/payment-source-scope-parity.json
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Measure same-environment performance control

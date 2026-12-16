@@ -281,12 +281,15 @@ class PageAssembler:
         "res.groups",
     }
 
-    def __init__(self, env, su_env=None, *, include_relation_search_dialogs=True):
+    def __init__(
+        self, env, su_env=None, *, include_relation_search_dialogs=True, include_validator_defaults_sample=True,
+    ):
         """
         env:  运行态环境（必须带当前用户，用于 ORM 自动应用记录规则、用户筛选等）
         su_env: 提权环境（默认 env.sudo()），用于收集模型/视图/权限等“元数据”，避免被权限阻塞
         """
         self.include_relation_search_dialogs = include_relation_search_dialogs
+        self.include_validator_defaults_sample = include_validator_defaults_sample
         self.env = env
         # 旧：self.su_env = su_env or env.sudo()  # 会报错：Environment 没有 sudo()
         # 新：优先使用传入的 su_env；否则用 request.env.sudo()；再不行用任意模型 sudo 后取其 env
@@ -949,7 +952,9 @@ class PageAssembler:
 
         # 6) 动作按钮 + 工具栏（元数据可 su_env，最终显隐由前端结合 groups/permissions 再次裁剪）
         try:
-            acfg = su['app.action.config']._generate_from_ir_actions(model)
+            acfg = su['app.action.config']._generate_from_ir_actions(
+                model, render_profile=requested_render_profile,
+            )
             buttons_data = acfg.with_env(env).get_action_contract(
                 filter_runtime=True,
                 check_model_acl=True,
@@ -997,6 +1002,7 @@ class PageAssembler:
             vcfg2 = su['app.validator.config']._generate_from_validators(
                 model,
                 fields_get_snapshot=model_fields_snapshot,
+                include_defaults_sample=self.include_validator_defaults_sample,
             )
             data["validator"] = vcfg2.get_validator_contract()
             versions["validator"] = vcfg2.version

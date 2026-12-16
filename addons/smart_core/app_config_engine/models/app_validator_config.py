@@ -53,7 +53,7 @@ class AppValidatorConfig(models.Model):
     # ================== 生成（聚合校验规则） ==================
 
     @api.model
-    def _generate_from_validators(self, model_name, fields_get_snapshot=None):
+    def _generate_from_validators(self, model_name, fields_get_snapshot=None, *, include_defaults_sample=True):
         """
         基于 fields_get + _sql_constraints 生成可前置校验规则
         - 注意：不尝试解析 @api.constrains（无法可靠枚举）
@@ -74,7 +74,11 @@ class AppValidatorConfig(models.Model):
                 field_rules=field_rules,
                 record_rules=record_rules,
                 # 默认值样本不进入哈希，避免动态值导致版本抖动
-                defaults_sample=self._safe_defaults_sample(Model, fget)
+                defaults_sample=(
+                    self._safe_defaults_sample(Model, fget)
+                    if include_defaults_sample or not self.env.context.get('contract_projection_readonly')
+                    else {}
+                ),
             )
 
             # 稳定哈希：排除 defaults_sample

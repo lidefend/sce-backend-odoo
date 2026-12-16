@@ -81,7 +81,7 @@ class AppActionConfig(models.Model):
     # ================== 生成（聚合 Odoo 各类动作） ==================
 
     @api.model
-    def _generate_from_ir_actions(self, model_name):
+    def _generate_from_ir_actions(self, model_name, *, render_profile=''):
         """
         为“某个模型”聚合标准化动作清单，并持久化（不变更不涨版）。
         只投影 Odoo 明确绑定到模型的上下文动作。
@@ -94,11 +94,14 @@ class AppActionConfig(models.Model):
             if model_name not in self.env:
                 raise ValueError(_("模型不存在：%s") % model_name)
 
-            # 1) 只扫描显式 binding 来源（sudo 仅读定义，运行时再与用户 ACL 求交）
+            runtime_readonly = bool(self.env.context.get('contract_projection_readonly'))
+            # Native contextual bindings require an existing record or a selection.
+            # Create forms get their own buttons from the effective native view.
             actions = []
-            actions += self._scan_window_actions(model_name)
-            actions += self._scan_server_actions(model_name)
-            actions += self._scan_url_actions(model_name)
+            if not (runtime_readonly and render_profile == 'create'):
+                actions += self._scan_window_actions(model_name)
+                actions += self._scan_server_actions(model_name)
+                actions += self._scan_url_actions(model_name)
 
             # 2) 去重与稳定排序（按 key 去重；排序保证哈希稳定）
             uniq = {}
@@ -121,7 +124,7 @@ class AppActionConfig(models.Model):
                 "config_hash": new_hash,
                 "last_generated": fields.Datetime.now(),
             }
-            if self.env.context.get('contract_projection_readonly'):
+            if runtime_readonly:
                 vals["version"] = cfg.version if cfg else 0
                 vals["meta_info"] = {
                     "source": self._source_contract(model_name),
