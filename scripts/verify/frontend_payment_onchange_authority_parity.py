@@ -12,6 +12,7 @@ from odoo.addons.smart_core.delivery.runtime_route_authority import (
 )
 from odoo.addons.smart_core.handlers.api_onchange import ApiOnchangeHandler
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+from odoo.addons.smart_core.handlers.ui_contract_v2_projection import project_onchange_widget_status
 from odoo.addons.smart_construction_scene.handlers.scenario_activation import _catalog
 from odoo.addons.smart_construction_scene.services.business_scene_enablement import menu_key
 from odoo.addons.smart_construction_scene.services.tenant_scene_activation import write_tenant_enablement
@@ -21,10 +22,24 @@ CORE = "smart_construction_core."
 RESULT_PREFIX = "PAYMENT_ONCHANGE_AUTHORITY_PARITY_JSON="
 
 
+def semantic_equal(reference, candidate):
+    if type(reference) is not type(candidate):
+        return False
+    if isinstance(reference, dict):
+        return reference.keys() == candidate.keys() and all(
+            semantic_equal(value, candidate[key]) for key, value in reference.items()
+        )
+    if isinstance(reference, list):
+        return len(reference) == len(candidate) and all(
+            semantic_equal(left, right) for left, right in zip(reference, candidate)
+        )
+    return reference == candidate
+
+
 def compare_maps(reference, candidate):
     return sorted(
         key for key in reference.keys() | candidate.keys()
-        if key not in reference or key not in candidate or reference[key] != candidate[key]
+        if key not in reference or key not in candidate or not semantic_equal(reference[key], candidate[key])
     )
 
 
@@ -37,14 +52,14 @@ def response_facts(response):
     data = response.get("data") or {}
     return {
         "ok": response.get("ok") is True,
-        "code": response.get("code") or error.get("code"),
+        "code": response.get("code", error.get("code")),
         "reason": error.get("reason_code"),
-        "applied_fields": data.get("applied_fields") or [],
-        "patch": data.get("patch") or {},
-        "modifiers_patch": data.get("modifiers_patch") or {},
-        "line_patches": data.get("line_patches") or [],
-        "warnings": data.get("warnings") or [],
-        "widgets": widget_occurrences,
+        **{
+            key: data[key]
+            for key in ("applied_fields", "patch", "modifiers_patch", "line_patches", "warnings")
+            if key in data
+        },
+        **({"widgets": widget_occurrences} if "widgetStatus" in (patch.get("statusPatch") or {}) else {}),
     }
 
 
@@ -62,6 +77,12 @@ def execute(actor, params, *, authority_only):
                 "elapsed_ms": round((monotonic() - started) * 1000, 1),
             })
             raise
+        elapsed_ms = round((monotonic() - started) * 1000, 1)
+        raw_values = params.get("values") or {}
+        values = ApiOnchangeHandler(actor)._normalize_values(record, raw_values)
+        draft_widgets, admitted = project_onchange_widget_status(
+            form, source, ("project_id", "partner_id", "amount", "state"), values, writable,
+        )
         page = form.get("pageInfo") or {}
         status = (form.get("statusContract") or {}).get("globalStatus") or {}
         context = ((form.get("dataContract") or {}).get("dataMeta") or {}).get("sourceContext") or {}
@@ -80,7 +101,9 @@ def execute(actor, params, *, authority_only):
             "page_visible": status.get("pageVisible"),
             "page_auth": status.get("pageAuth"),
             "write_fields": sorted(writable),
-            "elapsed_ms": round((monotonic() - started) * 1000, 1),
+            "draft_admitted_fields": sorted(admitted),
+            "draft_widget_states": draft_widgets,
+            "elapsed_ms": elapsed_ms,
         })
         return form, source, writable
 
@@ -99,14 +122,15 @@ def compare(actor, params, *, expect_allowed, expected_identity):
         {key: value for key, value in call.items() if key != "elapsed_ms"} for call in calls
     ]
     field_diffs = {
-        key: compare_maps(reference.get(key, {}), candidate.get(key, {}))
+        key: compare_maps(reference[key], candidate[key])
         for key in ("patch", "modifiers_patch", "widgets")
+        if isinstance(reference.get(key), dict) and isinstance(candidate.get(key), dict)
     }
     different = compare_maps(reference, candidate)
-    authority_same = compare_calls(before) == compare_calls(after)
+    authority_same = semantic_equal(compare_calls(before), compare_calls(after))
     identity_diffs = [
         key for key, value in expected_identity.items()
-        if any(call.get(key) != value for call in before + after if not call.get("denial"))
+        if any(key not in call or not semantic_equal(call[key], value) for call in before + after if not call.get("denial"))
     ]
     if reference["ok"] != expect_allowed:
         observation = "UNEXPECTED_REFERENCE_STATUS"
@@ -171,7 +195,112 @@ def compare_revoked_scene(shell, actor, params, identity, menu_xmlid):
     return comparison
 
 
-def main(shell):
+def compare_revoked_amount(shell, actor, params, identity):
+    profile = {
+        "model": identity["model"],
+        "field_name": "amount",
+        "action_id": identity["action_id"],
+        "view_id": identity["view_id"],
+        "company_id": identity["company_id"],
+    }
+    baseline = compare(actor, params, expect_allowed=True, expected_identity=identity)
+    if baseline["result"] != "PASS" or "amount" not in baseline["reference_status"]["applied_fields"]:
+        return {"result": "FAIL", "observation": "AMOUNT_BASELINE_NOT_ADMITTED"}
+    try:
+        with shell.cr.savepoint():
+            policy = shell["ui.form.field.policy"].sudo().create({
+                **profile, "active": True, "visible": False,
+            })
+            shell.flush_all()
+            revoked = compare(actor, params, expect_allowed=True, expected_identity=identity)
+            policy_id = policy.id
+            raise _RollbackRevocation
+    except _RollbackRevocation:
+        shell.registry.clear_cache()
+    restored = compare(actor, params, expect_allowed=True, expected_identity=identity)
+    revoked["amount_excluded"] = all(
+        "amount" not in revoked[key]["applied_fields"] for key in ("reference_status", "candidate_status")
+    )
+    revoked["rollback_verified"] = (
+        not shell["ui.form.field.policy"].browse(policy_id).exists()
+        and restored["result"] == "PASS"
+        and "amount" in restored["reference_status"]["applied_fields"]
+    )
+    if not revoked["amount_excluded"] or not revoked["rollback_verified"]:
+        revoked["result"] = "FAIL"
+    return revoked
+
+
+def compare_duplicate_amount(shell, actor, params, identity):
+    def amount_widgets(comparison):
+        return (comparison["reference_authority"] or [{}])[0].get("draft_widget_states", {}).get("amount", [])
+
+    baseline = compare(actor, params, expect_allowed=True, expected_identity=identity)
+    if baseline["result"] != "PASS":
+        return baseline
+    try:
+        with shell.cr.savepoint():
+            extension = shell["ir.ui.view"].sudo().create({
+                "name": "payment.authority.comparison.duplicate.amount",
+                "type": "form",
+                "model": identity["model"],
+                "inherit_id": identity["view_id"],
+                "arch_db": """<xpath expr="//sheet" position="inside">
+                    <group name="authority_comparison_container">
+                        <field name="amount" readonly="1"/>
+                    </group>
+                </xpath>""",
+            })
+            shell.flush_all()
+            duplicate = compare(actor, params, expect_allowed=True, expected_identity=identity)
+            extension_id = extension.id
+            raise _RollbackRevocation
+    except _RollbackRevocation:
+        shell.registry.clear_cache()
+    restored = compare(actor, params, expect_allowed=True, expected_identity=identity)
+    rows = amount_widgets(duplicate)
+    duplicate["distinct_amount_occurrences"] = len({row["widgetId"] for row in rows})
+    duplicate["mixed_occurrence_readonly"] = {row.get("readonly") for row in rows} >= {False, True}
+    duplicate["rollback_verified"] = (
+        not shell["ir.ui.view"].browse(extension_id).exists()
+        and restored["result"] == "PASS"
+        and semantic_equal(amount_widgets(baseline), amount_widgets(restored))
+    )
+    if not (
+        duplicate["distinct_amount_occurrences"] > len(amount_widgets(baseline))
+        and duplicate["mixed_occurrence_readonly"]
+        and duplicate["rollback_verified"]
+    ):
+        duplicate["result"] = "FAIL"
+    return duplicate
+
+
+def compare_payment_draft(actor, params, identity, record):
+    values = {
+        **params["values"], "amount": float(record.amount or 1),
+        "project_id": record.project_id.id,
+    }
+    initial = {**params, "values": values, "changed_fields": ["project_id", "amount"]}
+    initial_result = compare(actor, initial, expect_allowed=True, expected_identity=identity)
+    occurrences = (initial_result["reference_authority"] or [{}])[0].get("draft_widget_states", {})
+    initial_result["duplicate_fields"] = {
+        name: len(rows) for name, rows in occurrences.items() if len(rows) > 1
+    }
+    values = {**values, "partner_id": record.partner_id.id, "amount": values["amount"] + 1}
+    followup = {**params, "values": values, "changed_fields": ["partner_id", "amount"]}
+    followup_result = compare(actor, followup, expect_allowed=True, expected_identity=identity)
+    forged = {**followup, "values": {**values, "state": "approved"}}
+    forged_result = compare(actor, forged, expect_allowed=True, expected_identity=identity)
+    _, baseline_facts = execute(actor, followup, authority_only=False)
+    _, forged_facts = execute(actor, forged, authority_only=False)
+    differences = compare_maps(baseline_facts, forged_facts)
+    forged_result["different_keys_after_readonly_state"] = differences
+    if differences:
+        forged_result["result"] = "FAIL"
+    return initial_result, followup_result, forged_result
+
+
+def main(shell, browser_params):
     if shell.cr.dbname != "sc_frontend_acceptance":
         raise ValueError("expected the disposable frontend acceptance database")
     menu_xmlid = CORE + "menu_sc_user_payment_apply"
@@ -215,7 +344,24 @@ def main(shell):
         "company_id": first.company_id.id,
         "model": action.res_model,
     }
+    if (
+        not isinstance(browser_params, dict)
+        or browser_params.get("model") != identity["model"]
+        or browser_params.get("view_id") != identity["view_id"]
+        or browser_params.get("res_id")
+        or browser_params.get("include_v2_patch") is not True
+        or not browser_params.get("changed_fields")
+        or not isinstance(browser_params.get("values"), dict)
+    ):
+        return {"schema_version": 1, "result": "ERROR", "error_type": "InvalidFirstPaymentOnchangeCapture"}
+    draft_initial, draft_followup, forged_draft = compare_payment_draft(finance_env, browser_params, identity, first)
     results = {
+        "browser_first_create": compare(finance_env, browser_params, expect_allowed=True, expected_identity=identity),
+        "draft_initial": draft_initial,
+        "draft_followup": draft_followup,
+        "unauthorized_draft_state": forged_draft,
+        "revoked_amount_policy": compare_revoked_amount(shell, finance_env, params, identity),
+        "duplicate_amount_occurrence": compare_duplicate_amount(shell, finance_env, params, identity),
         "create": compare(finance_env, params, expect_allowed=True, expected_identity=identity),
         "edit": compare(finance_env, {**params, "res_id": first.id}, expect_allowed=True, expected_identity=identity),
         "different_company": compare(
@@ -246,7 +392,7 @@ def main(shell):
 
 if "env" in globals():
     try:
-        report = main(env)
+        report = main(env, PAYMENT_BROWSER_ONCHANGE)
     except Exception as error:
         report = {"schema_version": 1, "result": "ERROR", "error_type": type(error).__name__}
     finally:

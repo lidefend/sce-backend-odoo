@@ -112,7 +112,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v271"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v272"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1584,6 +1584,7 @@ class UiContractV2Handler(BaseIntentHandler):
             self._refresh_native_form_projection(source_contract)
         draft_feedback_proof = controlled_draft_proof(source_contract)
         node_validation_proof = {}
+        authority_only = bool(onchange_authorization and getattr(self, "_onchange_authority_only", False))
         contract_v2 = assemble_unified_page_contract_v2(
             source_contract,
             node_actor_env=self.env,
@@ -1597,6 +1598,7 @@ class UiContractV2Handler(BaseIntentHandler):
             trace_id=trace_id,
             stage_timings=assembler_stages,
             contract_version=negotiation["contractVersion"],
+            seal_delivery=not authority_only,
         )
         if not requested_view_type_matches(contract_v2, requested_view_type):
             raise FormConfigurationError("REQUESTED_VIEW_TYPE_MISMATCH", "pageInfo.viewType")
@@ -1723,7 +1725,7 @@ class UiContractV2Handler(BaseIntentHandler):
             relation_parent=self.env[model] if is_create_request and model in self.env else None,
         )
         relation_search_projected = False
-        if not (onchange_authorization and getattr(self, "_onchange_authority_only", False)):
+        if not authority_only:
             relation_search_projected = self._project_form_relation_actions(
                 contract_v2, model=model, action_id=action_id, menu_id=menu_id,
                 record_id=runtime_record_id, record=record_fact_record, is_create=is_create_request,
