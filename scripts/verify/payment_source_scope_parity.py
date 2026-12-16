@@ -191,7 +191,7 @@ base_governance = view_governance(baseline)
 governance_scope_verified = (
     "tree" in base_governance and
     view_governance(candidate) == {key: value for key, value in base_governance.items() if key != "tree"}
-    and baseline["list_return"]["data"]["pageInfo"]["viewType"] == "tree"
+    and assembler.requested_view_type_matches(baseline["list_return"]["data"], "tree")
     and not list(differences(baseline["list_return"], candidate["list_return"]))
 )
 proof = {
