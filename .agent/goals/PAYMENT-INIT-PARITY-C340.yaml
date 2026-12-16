@@ -1,0 +1,14 @@
+schema_version: 1
+goal:
+  id: PAYMENT-INIT-PARITY-C340
+  title: Isolated hosted request-local equality proof
+  status: active
+  formal_product_layer: P4
+  layer_target: Payment initialization fixture
+  module: [smart_core, frontend]
+  standard_vs_user_specific: shared_platform
+  baseline:
+    branch: main
+    full_sha: c340c7540ccc687849346b7c46a1c4aa51f2f125
+  objective: Compare server-owned authority reuse on one real browser input.
+  exclusions: [production wiring, merge, deploy, performance qualification]

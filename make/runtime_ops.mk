@@ -1505,11 +1505,27 @@ verify.frontend.payment_request.diagnostic: guard.prod.forbid check-compose-proj
 	test -n "$$targets_line" || { printf '%s\n' "$$target_output"; exit 2; }; \
 	export "$$targets_line"; \
 	test -n "$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-}"; \
-	trap '$(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
+	PAYMENT_ONCHANGE_COMPARISON_INPUT=""; \
+	if [ "$${PAYMENT_REQUEST_DIAGNOSTIC:-0}" = 1 ]; then \
+	  PAYMENT_ONCHANGE_COMPARISON_INPUT="$$(mktemp "$${RUNNER_TEMP:?}/payment-onchange-input.XXXXXX")"; \
+	fi; \
+	export PAYMENT_ONCHANGE_COMPARISON_INPUT; \
+	trap 'if [ -n "$$PAYMENT_ONCHANGE_COMPARISON_INPUT" ]; then rm -f -- "$$PAYMENT_ONCHANGE_COMPARISON_INPUT"; fi; $(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
 	$(MAKE) --no-print-directory backend.acceptance.up; \
 	$(MAKE) --no-print-directory acceptance.runtime.login_probe SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}"; \
 	FRONTEND_ACCEPTANCE_MODE=production FRONTEND_ACCEPTANCE_STATIC_DIST="$$(pwd)/frontend/apps/web/dist-release" $(MAKE) --no-print-directory frontend.acceptance.up; \
-	$(RUN_ENV) DB_NAME=$(FRONTEND_ACCEPTANCE_DB) SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 FRONTEND_URL=$${FRONTEND_URL:-http://127.0.0.1:5175} GIT_SHA=$$(git rev-parse HEAD) ARTIFACTS_DIR=artifacts/frontend-delivery-hardening DELIVERY_HARDENING_PAYMENT_REQUEST_DIAGNOSTIC=1 FRONTEND_DELIVERY_HARDENING_TARGETS_JSON="$${FRONTEND_DELIVERY_HARDENING_TARGETS_JSON}" node scripts/verify/frontend_delivery_hardening_browser.mjs
+	$(RUN_ENV) DB_NAME=$(FRONTEND_ACCEPTANCE_DB) SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 FRONTEND_URL=$${FRONTEND_URL:-http://127.0.0.1:5175} GIT_SHA=$$(git rev-parse HEAD) ARTIFACTS_DIR=artifacts/frontend-delivery-hardening DELIVERY_HARDENING_PAYMENT_REQUEST_DIAGNOSTIC=1 FRONTEND_DELIVERY_HARDENING_TARGETS_JSON="$${FRONTEND_DELIVERY_HARDENING_TARGETS_JSON}" node scripts/verify/frontend_delivery_hardening_browser.mjs; \
+	if [ "$${PAYMENT_REQUEST_DIAGNOSTIC:-0}" = 1 ]; then \
+	  parity_output="$$(SC_FRONTEND_RELEASE_CI_ENTRY=1 SC_ACCEPTANCE_RUNTIME_PROFILE="$${SC_ACCEPTANCE_RUNTIME_PROFILE:-local}" bash scripts/dev/frontend_acceptance_operation_entry.sh payment-create-init-prototype 2>&1)"; \
+	  parity_line="$$(printf '%s\n' "$$parity_output" | sed -n 's/^PAYMENT_CREATE_INIT_PROTOTYPE_JSON=//p' | tail -1)"; \
+	  test -n "$$parity_line" || { printf '%s\n' "$$parity_output"; exit 2; }; \
+	  mkdir -p artifacts/frontend-release-audit; \
+	  printf '%s\n' "$$parity_line" | jq --arg source_sha "$$(git rev-parse HEAD)" \
+	    --arg run_id "$${GITHUB_RUN_ID:?}" --arg run_attempt "$${GITHUB_RUN_ATTEMPT:?}" \
+	    '. + {source_sha: $$source_sha, run_id: $$run_id, run_attempt: $$run_attempt}' \
+	    > artifacts/frontend-release-audit/payment-create-init-prototype.json; \
+	  jq -e '.result == "PASS"' artifacts/frontend-release-audit/payment-create-init-prototype.json >/dev/null; \
+	fi; \
 
 verify.frontend.release.unit: verify.frontend.j13_required_value_semantics.unit verify.frontend.canonical_form_presenter.unit verify.frontend.create_default_hydration.unit verify.frontend.create_record_user_journey.unit verify.frontend.native_collaboration_presentation.unit verify.frontend.contract_render_profile.unit verify.frontend.static.image.decoupling
 verify.frontend.release.unit: verify.frontend.cross_model_action_navigation.unit

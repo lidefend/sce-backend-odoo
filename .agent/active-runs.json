@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "branches": {
+    "fix/payment-init-parity-c340": ".agent/runs/PAYMENT-INIT-PARITY-C340/run.json",
     "fix/payment-state-authority-20261216": ".agent/runs/PAYMENT-STATE-AUTHORITY-20261216/run.json",
     "fix/main-readiness-protocol-20261216": ".agent/runs/MAIN-READINESS-PROTOCOL-20261216/run.json",
     "audit/BASELINE-EVIDENCE-01-20261123": ".agent/runs/BASELINE-EVIDENCE-01/run.json",

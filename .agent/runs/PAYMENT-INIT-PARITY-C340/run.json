@@ -1,0 +1,46 @@
+{
+  "schema_version": 2,
+  "id": "PAYMENT-INIT-PARITY-C340",
+  "branch": "fix/payment-init-parity-c340",
+  "baseline_sha": "c340c7540ccc687849346b7c46a1c4aa51f2f125",
+  "status": "active",
+  "scope": [
+    ".agent/goals/PAYMENT-INIT-PARITY-C340.yaml",
+    "docs/ops/iterations/PAYMENT-INIT-PARITY-C340.md",
+    ".agent/runs/PAYMENT-INIT-PARITY-C340/run.json",
+    ".agent/active-runs.json",
+    "scripts/verify/payment_create_init_prototype_shell.py",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "make/runtime_ops.mk",
+    "scripts/dev/frontend_acceptance_operation_entry.sh",
+    "scripts/verify/payment_create_init_prototype.py",
+    "scripts/verify/test_payment_create_init_prototype.py",
+    "docs/ops/iterations/PAYMENT-INIT-PROTOTYPE-20261216.md",
+    ".agent/goals/PAYMENT-INIT-PROTOTYPE-20261216.yaml",
+    ".agent/runs/PAYMENT-INIT-PROTOTYPE-20261216/run.json",
+    "addons/smart_core/core/create_initial_input.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "disposable isolated hosted frontend acceptance fixture"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.release_tools.unit",
+      "reason": "Verify private harness wiring."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "reason": "A separately focused hosted diagnostic is evidence only, with no PR or product activation."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "reason": "No release qualification."
+    }
+  },
+  "checks": {},
+  "next_exact_step": "Verify first browser input in one focused fixture.",
+  "goal": ".agent/goals/PAYMENT-INIT-PARITY-C340.yaml",
+  "record": "docs/ops/iterations/PAYMENT-INIT-PARITY-C340.md"
+}
