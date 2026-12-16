@@ -55,7 +55,7 @@
                         <field name="can_review" invisible="1"/>
                         <field name="payment_execution_ids" invisible="1"/>
                         <field name="has_active_payment_execution" invisible="1"/>
-                        <field name="state" widget="statusbar" statusbar_visible="draft,submit,rejected,approve,approved,done,cancel"/>
+                        <field name="state" widget="statusbar" readonly="1" statusbar_visible="draft,submit,rejected,approve,approved,done,cancel"/>
                     </header>
                     <sheet>
                         <div class="oe_title">
