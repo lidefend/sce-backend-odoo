@@ -95,6 +95,7 @@ def exercise(registry, uid, context, record_id, baseline):
         if len(assembly_source) != 2:
             raise ValueError("could not identify the initialized source")
         source = assembly_source[-1]
+        form("list_return", view_type="tree")
         active = created["sceneEnvelope"]["nativeTarget"]
         view_id = created["dataContract"]["dataMeta"]["sourceContext"]["formViewId"]
         form("existing_readonly", render_profile="readonly", record_id=record_id)
@@ -171,6 +172,7 @@ allowed = {
     prefix + "meta.etag",
     prefix + "meta.contractSha256",
     prefix + "meta.snapshotId",
+    prefix + "runtimeContract.governance.view_orchestration.views.tree",
 }
 tree_index = active_create(baseline)["nativeActionContract"]["viewSet"]["orderedViews"].index(before)
 for field in ("projectionStatus", "reasonCode"):
@@ -181,6 +183,17 @@ integrity_verified = all(
     == "upc-v2-sha256-" + active_create(cases)["meta"]["lifecycle"]["integrity"]["contractSha256"]
     for cases in (baseline, candidate)
 )
+def view_governance(cases):
+    return active_create(cases)["runtimeContract"]["governance"]["view_orchestration"]["views"]
+
+
+base_governance = view_governance(baseline)
+governance_scope_verified = (
+    "tree" in base_governance and
+    view_governance(candidate) == {key: value for key, value in base_governance.items() if key != "tree"}
+    and baseline["list_return"]["data"]["pageInfo"]["viewType"] == "tree"
+    and not list(differences(baseline["list_return"], candidate["list_return"]))
+)
 proof = {
     "differences": wire_paths,
     "unexpected_differences": sorted(set(wire_paths) - allowed),
@@ -190,6 +203,8 @@ proof = {
     "source_provenance_verified": provenance_verified,
     "list_identity_verified": identity_verified,
     "integrity_verified": integrity_verified,
-    "delivery_equivalent": identity_verified and provenance_verified and integrity_verified and set(wire_paths) <= allowed,
+    "governance_scope_verified": governance_scope_verified,
+    "delivery_equivalent": identity_verified and provenance_verified and integrity_verified and governance_scope_verified
+        and set(wire_paths) <= allowed,
 }
 print("PERF10_SCOPE_RESULT=" + json.dumps(proof), flush=True)
