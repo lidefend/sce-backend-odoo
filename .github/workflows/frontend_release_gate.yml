@@ -59,7 +59,7 @@ jobs:
       PERFORMANCE_CONTROL_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
       PERFORMANCE_CONTROL_REPORT: artifacts/frontend-delivery-hardening/control/performance.json
       PERFORMANCE_SESSION_ID: ${{ github.run_id }}:${{ github.run_attempt }}
-      PERF08_OPT_IN_CONTROL: 945e42772b005d315aa78deb538864d9f421b747
+      PERF08_OPT_IN_CONTROL: c57b34c00d1c58a08ad9ef08d715e4a149f69c8c
       PERF08_PAYMENT_SCENE: entry.smart_construction_core.menu_sc_user_payment_apply
       PERF09_REPEAT_BROWSER_REPLAY: '0'
       PERF09_RELATION_AUDIT: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/audit/perf10-list-form-structure-20261216' && inputs.performance_diagnostic_control_sha != '' && '1' || '0' }}
